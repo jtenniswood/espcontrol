@@ -416,6 +416,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "color:var(--text);font-size:.875rem;line-height:1.4;font-family:inherit;text-align:left;" +
         "cursor:pointer;box-sizing:border-box}" +
         ".sp-entity-option:hover,.sp-entity-option:focus{background:var(--accent-soft);outline:none}" +
+        ".sp-entity-catalog-error{padding:10px 12px;color:#f66f81;font-size:.8rem;line-height:1.35}" +
         ".sp-field-error{font-size:.75rem;color:#f66f81;margin-top:6px;line-height:1.35}" +
         ".sp-icon-picker{position:relative}" +
         ".sp-icon-picker-input{width:100%;padding:10px 12px;padding-left:36px;background:var(--surface2);" +
