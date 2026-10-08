@@ -58,6 +58,7 @@ enum class CardTypeId : uint8_t {
   WIFI_QR_CARD,
   WEATHER_FORECAST,
   FLIGHTS,
+  POWER,
   UNKNOWN,
 };
 
@@ -106,6 +107,7 @@ enum class CardDriverId : uint8_t {
   WIFI_QR,
   TIMER,
   FLIGHTS,
+  POWER,
   UNKNOWN,
 };
 
@@ -176,6 +178,7 @@ inline CardTypeId card_type_id(const std::string &type) {
   if (type == "wifi_qr_card") return CardTypeId::WIFI_QR_CARD;
   if (type == "weather_forecast") return CardTypeId::WEATHER_FORECAST;
   if (type == "flights") return CardTypeId::FLIGHTS;
+  if (type == "power") return CardTypeId::POWER;
   return CardTypeId::UNKNOWN;
 }
 
@@ -226,6 +229,7 @@ inline CardRuntimeSpec card_runtime_spec(CardTypeId type) {
     case CardTypeId::WIFI_QR_CARD: return {type, CardDriverId::WIFI_QR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_SUBPAGE)};
     case CardTypeId::WEATHER_FORECAST: return {type, CardDriverId::WEATHER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     case CardTypeId::FLIGHTS: return {type, CardDriverId::FLIGHTS, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::POWER: return {type, CardDriverId::POWER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBPAGE)};
     default: return {};
   }
 }
@@ -307,6 +311,8 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_ACTIONS = "actions";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_ACTIVE_COLOR = "active_color";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_ALARM_CARD_TYPE = "alarm_card_type";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_AREA = "area";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_BATTERY_ENTITY = "battery_entity";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_BATTERY_SOC_ENTITY = "battery_soc_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_CENTER_CLOCK = "center_clock";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_CLIMATE_TABS = "climate_tabs";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_COLOR_RULES = "color_rules";
@@ -327,6 +333,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_FAN_LIGHT_ENTITY = "fan_light_en
 constexpr const char *CARD_CONTRACT_OPTION_NAME_FAN_TABS = "fan_tabs";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_GARAGE_MODE = "garage_mode";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_GATE_MODE = "gate_mode";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_GRID_ENTITY = "grid_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_HIDDEN = "hidden";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_HUMIDITY_SOURCE = "humidity_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_ICON_DISPLAY = "icon_display";
@@ -338,6 +345,8 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_IMAGE_MODAL_REFRESH_INTERVAL = "
 constexpr const char *CARD_CONTRACT_OPTION_NAME_IMAGE_MODAL_REFRESH_MODE = "image_modal_refresh_mode";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_IMAGE_MODAL_REFRESH_TRIGGER = "image_modal_refresh_trigger";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_INTERNAL_MODE = "internal_mode";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_INVERT_BATTERY = "invert_battery";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_INVERT_GRID = "invert_grid";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_LABEL_DISPLAY = "label_display";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_LARGE_NUMBERS = "large_numbers";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_LAWN_MOWER_MODE = "lawn_mower_mode";
@@ -363,6 +372,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_RAINFALL_SOURCE = "rainfall_sour
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SCREENSAVER_ON_LOCK = "screensaver_on_lock";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SCRIPT_FIELDS = "script_fields";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SECURITY = "security";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_SOLAR_ENTITY = "solar_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SPEAKER_GROUP_ENTITY = "speaker_group_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SSID64 = "ssid64";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_STATE_ENTITY = "state_entity";
@@ -634,6 +644,7 @@ inline const char *card_contract_card_label(const std::string &type) {
   if (type == "wifi_qr_card") return "QR Card";
   if (type == "weather_forecast") return "Weather Forecast";
   if (type == "flights") return "Flights";
+  if (type == "power") return "Power";
   return type.empty() ? "Switch" : type.c_str();
 }
 
@@ -683,6 +694,7 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
   if (type == "wifi_qr_card") return true;
   if (type == "weather_forecast") return true;
   if (type == "flights") return true;
+  if (type == "power") return true;
   return false;
 }
 
@@ -732,6 +744,7 @@ inline const char *card_contract_default_icon_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Travel";
+  if (type == "power") return "Auto";
   return "Auto";
 }
 
@@ -781,6 +794,7 @@ inline const char *card_contract_default_icon_on_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Auto";
+  if (type == "power") return "Auto";
   return "Auto";
 }
 
@@ -857,6 +871,7 @@ inline const char *card_contract_subpage_type_code(const std::string &type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "power") return "PW";
   return type.c_str();
 }
 
@@ -902,6 +917,7 @@ inline std::string card_contract_subpage_type_from_code(const std::string &code)
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "PW") return "power";
   return code;
 }
 
@@ -947,6 +963,7 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "power") return "PW";
   return type;
 }
 
@@ -992,5 +1009,6 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "PW") return "power";
   return code;
 }

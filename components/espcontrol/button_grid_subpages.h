@@ -60,6 +60,13 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
   // Shared colours must survive the card-specific option cleanup below.
   const std::string card_colors = card_color_options_normalized(b.options);
   b.options = options_without_card_colors(b.options);
+  if (normalize_saved_config_power(b, espcontrol::power::normalize_options)) {
+    if (!card_colors.empty()) {
+      if (!b.options.empty()) b.options += ',';
+      b.options += card_colors;
+    }
+    return b;
+  }
   if (brightness_slider_type(b.type) && !b.sensor.empty()) b.sensor.clear();
   if (fan_card_type(b.type)) {
     b.sensor.clear();
