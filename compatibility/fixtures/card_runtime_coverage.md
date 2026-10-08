@@ -55,6 +55,7 @@ It records the declared runtime surface; it does not move executable behaviour i
 | wifi_qr | canonical | wifi_qr | subscriptions, actions, modal, subpage | wifi_qr | wifi_qr | WIFI_QR | 2 |
 | wifi_qr_card | canonical | wifi_qr | subscriptions, actions, modal, subpage | wifi_qr_card | wifi_qr_card | WIFI_QR | 2 |
 | weather_forecast | accepted_legacy_input | weather | informationOnly, subscriptions, actions, modal, runtimeAllocation, subpage | weather | weather_forecast | WEATHER | 1 |
+| power | canonical | power | informationOnly, subpage | power | power | POWER | 2 |
 
 ## Runtime-only type decisions
 
