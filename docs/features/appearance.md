@@ -47,6 +47,14 @@ Choose a mode:
 
 Automatic keeps the last appearance while time or solar data is unavailable, and starts in Dark after a fresh boot until that data is known. The clock screensaver keeps its black background and saved text colour.
 
+## Wallpaper
+
+Upload a JPEG, PNG or WebP image under **Wallpaper** to place it behind the cards on the physical panel and in the browser preview. Images are resized to a maximum of 480 pixels on the longest side and centred to fill the screen. Choose an image with a similar aspect ratio to your display for less cropping.
+
+With a wallpaper, card backgrounds use an 80% fill so the image shows through while labels and icons retain their normal colours. Camera images, cover art and QR codes keep their own content. The wallpaper also appears on subpages; setup screens, modals and screensavers keep their existing backgrounds.
+
+Uploads and **Remove wallpaper** apply immediately. The image is stored on the display and survives restarts. Removing it restores solid card backgrounds. Wallpapers are separate from configuration backups and are cleared by resetting customisation or factory settings. Older firmware or partition layouts without image storage show the wallpaper control as unavailable.
+
 ## Idle
 
 If you navigate to a [subpage](/features/subpages) or leave a popup open and walk away, the panel can automatically return to the home screen after a set amount of time. This keeps the display on the main card grid so it's ready to use the next time you glance at it.

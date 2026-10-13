@@ -1,4 +1,5 @@
 import { additionalSupportingMode, additionalSupportingSample } from "./card_supporting_information";
+import { wallpaperCardColor } from "./wallpaper";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import { cardContractCard } from "../generated/card_contract";
@@ -131,6 +132,12 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
     function renderPreview(this: any) {
         if (state.activeTab !== "screen") return;
         const previewColors = PREVIEW_THEME_COLORS[previewEffectiveTheme(state)];
+        const hasWallpaper = !!els.wallpaperUrl;
+        if (els.previewScreen) {
+            els.previewScreen.style.backgroundImage = hasWallpaper ? 'url("' + els.wallpaperUrl + '")' : "";
+            els.previewScreen.style.backgroundSize = "cover";
+            els.previewScreen.style.backgroundPosition = "center";
+        }
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
         weatherLayout.disconnect();
