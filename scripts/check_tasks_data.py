@@ -109,6 +109,8 @@ TASKS = (
              "components/espcontrol/backlight.h",
              "components/espcontrol/theme_settings.h",
              "components/espcontrol/power_flow_model.h",
+             "components/espcontrol/power_card_data.h",
+             "components/espcontrol/power_flow_layout.h",
              "components/espcontrol/power_card_config.h",
              "components/espcontrol/i18n_generated.h",
              "components/espcontrol/display_mode_controller.h",

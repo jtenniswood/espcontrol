@@ -1177,6 +1177,7 @@ inline bool grid_card_uses_sensor_surface(
   }
   switch (context.runtime.driver) {
     case Driver::SENSOR:
+    case Driver::POWER:
     case Driver::STATUS_ENTITY:
     case Driver::WEATHER:
     case Driver::FLIGHTS:
