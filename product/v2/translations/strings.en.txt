@@ -324,3 +324,9 @@ charging=Charging
 discharging=Discharging
 importing=Importing
 exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
