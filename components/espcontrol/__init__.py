@@ -14,6 +14,7 @@ from esphome.components.esp32 import (
     add_idf_sdkconfig_option,
     get_esp32_variant,
 )
+from esphome.components.lvgl.defines import add_lv_use
 import esphome.config_validation as cv
 from esphome.const import CONF_FRAMEWORK, CONF_ID, __version__
 from esphome.core import CORE, CoroPriority, Version, coroutine_with_priority
@@ -97,8 +98,15 @@ async def _apply_psram_allocator_choice():
         add_idf_sdkconfig_option("CONFIG_SPIRAM_USE_CAPS_ALLOC", False)
 
 
+def register_power_flow_widgets():
+    # Power Flow creates native lines in C++, so YAML's widget discovery cannot
+    # find this dependency. Register it before LVGL emits its configuration.
+    add_lv_use("line")
+
+
 @coroutine_with_priority(CoroPriority.DIAGNOSTICS)
 async def to_code(config):
+    register_power_flow_widgets()
     # Run before safe_mode's early return and before any preference consumers.
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")

@@ -772,6 +772,8 @@ target_compile_features(power_ui_test PRIVATE cxx_std_17)
 target_compile_options(power_ui_test PRIVATE -Wall -Wextra -Werror)
 target_include_directories(power_ui_test PRIVATE ../../components/espcontrol)
 add_test(NAME power_ui_test COMMAND power_ui_test)
+add_test(NAME power_codegen_test COMMAND ${Python3_EXECUTABLE}
+  ${CMAKE_CURRENT_SOURCE_DIR}/power_codegen_test.py)
 
 add_test(NAME gsl3680_startup_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
