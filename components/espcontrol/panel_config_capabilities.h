@@ -17,7 +17,7 @@ constexpr uint16_t PANEL_CONFIG_API_VERSION = 1;
 constexpr uint16_t PANEL_CONFIG_WEB_ASSET_VERSION = 2;
 // Size of the response without custom icons; each custom icon adds at most
 // PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON ("10FFFD" in quotes, comma).
-constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 896;
+constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 944;
 constexpr size_t PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON = 9;
 // Reader depth and writable depth are separate rollout capabilities. A
 // depth-two reader must ship before a release can enable durable graph writes.
@@ -69,7 +69,8 @@ inline size_t panel_config_capabilities_json_capacity() {
 inline bool write_panel_config_capabilities_json(char *output,
                                                  size_t output_capacity,
                                                  size_t *output_size,
-                                                 size_t durable_document_bytes = 0) {
+                                                 size_t durable_document_bytes = 0,
+                                                 bool wallpaper_available = false) {
   if (output == nullptr || output_size == nullptr || output_capacity == 0)
     return false;
   int written = std::snprintf(
