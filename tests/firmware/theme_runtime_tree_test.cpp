@@ -174,6 +174,8 @@ void lv_obj_add_state(lv_obj_t *obj, int state) { obj->state |= state; }
 void lv_obj_clear_state(lv_obj_t *obj, int state) { obj->state &= ~state; }
 std::vector<uint32_t> image_theme_colors;
 inline void image_card_refresh_theme(uint32_t color) { image_theme_colors.push_back(color); }
+int power_theme_refresh_count = 0;
+void power_cards_refresh_theme() { ++power_theme_refresh_count; }
 #include "theme_runtime_ui.h"
 
 void register_theme_grid(lv_obj_t *page, BtnSlot *slots, const bool *neutral, int count,
