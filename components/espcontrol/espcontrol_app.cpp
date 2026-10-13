@@ -36,6 +36,7 @@
 #include "panel_identity_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
+#include "wallpaper_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
 // loop; no HTTP-task request or full configuration read is needed.
@@ -58,6 +59,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::register_panel_identity_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
+  espcontrol::register_wallpaper_endpoint(*server);
   register_local_sensor_endpoint(*server);
   register_local_action_endpoint(*server);
   espcontrol::configuration::register_panel_config_capabilities_endpoint(*server);
@@ -612,6 +614,7 @@ void EspControlApp::loop() {
     retry_configuration_compatibility();
   }
   if (shutting_down_) return;
+  wallpaper_tick();
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
