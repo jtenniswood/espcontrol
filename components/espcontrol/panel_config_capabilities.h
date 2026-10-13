@@ -9,6 +9,7 @@
 #include "panel_config_representation.h"
 #include "configuration_release_policy.h"
 #include "device_ui_limits.h"
+#include "wallpaper_format.h"
 
 namespace espcontrol::configuration {
 
@@ -17,7 +18,7 @@ constexpr uint16_t PANEL_CONFIG_API_VERSION = 1;
 constexpr uint16_t PANEL_CONFIG_WEB_ASSET_VERSION = 2;
 // Size of the response without custom icons; each custom icon adds at most
 // PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON ("10FFFD" in quotes, comma).
-constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 944;
+constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 1024;
 constexpr size_t PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON = 9;
 // Reader depth and writable depth are separate rollout capabilities. A
 // depth-two reader must ship before a release can enable durable graph writes.
@@ -75,13 +76,21 @@ inline bool write_panel_config_capabilities_json(char *output,
     return false;
   int written = std::snprintf(
       output, output_capacity,
-      "{\"wallpaper\":{\"version\":1,\"available\":%s,\"opacity\":true},\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
+      "{\"wallpaper\":{\"version\":1,\"available\":%s,\"opacity\":true,\"jpeg\":%s,\"max_side\":%u,\"max_pixels\":%u,\"max_bytes\":%u},\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
       "\"max_durable_document_bytes\":%u,\"max_runtime_cards\":%u,\"max_runtime_pages\":%u,\"max_page_store_bytes\":%u,\"max_state_metadata_bytes\":%u,\"max_ha_state_bytes\":%u,"
       "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u,\"preserves_inactive_records\":%s},\"web_assets\":{\"versions\":[%u],"
       "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1,\"extended_rules\":true},"
       "\"reset\":{\"modes\":[\"customization\",\"factory\"],\"status\":\"/api/v1/reset\"},"
       "\"icons\":{\"custom\":[",
       wallpaper_available ? "true" : "false",
+#ifdef USE_ARTWORK_IMAGE_JPEG_SUPPORT
+      "true",
+#else
+      "false",
+#endif
+      static_cast<unsigned>(WALLPAPER_JPEG_MAX_SIDE),
+      static_cast<unsigned>(WALLPAPER_JPEG_MAX_PIXELS),
+      static_cast<unsigned>(WALLPAPER_MAX_BYTES),
       static_cast<unsigned>(PANEL_CONFIG_API_VERSION),
       panel_config_read_supported() && panel_config_write_supported() ? "1,2" : "1",
       static_cast<unsigned>(PANEL_CONFIG_DURABLE_WRITE_VERSION),
