@@ -442,6 +442,7 @@ async function installRoutes(context, slug, options = {}) {
           identity: options.identityState ? { version: 1 } : undefined,
           clock_bar: options.clockBarState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
+          wallpaper: options.wallpaperState ? { version: 1, available: true } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
             max_record_body_bytes: nativeState.maxRecordBodyBytes, max_v2_document_bytes: 524288,
@@ -468,6 +469,7 @@ async function installRoutes(context, slug, options = {}) {
           identity: options.identityState ? { version: 1 } : undefined,
           clock_bar: options.clockBarState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
+          wallpaper: options.wallpaperState ? { version: 1, available: true } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
       });

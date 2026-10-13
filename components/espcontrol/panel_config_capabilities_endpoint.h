@@ -12,6 +12,7 @@
 #include "esphome/components/web_server_idf/web_server_idf.h"
 #include "panel_config_http_context.h"
 #include "panel_config_http_limits.h"
+#include "wallpaper.h"
 
 namespace espcontrol::configuration {
 
@@ -44,7 +45,8 @@ class PanelConfigCapabilitiesHandler final
     if (!response ||
         !write_panel_config_capabilities_json(response.get(), capacity,
                                               &response_size,
-                                              panel_config_writable_document_bytes())) {
+                                              panel_config_writable_document_bytes(),
+                                              wallpaper_store().available())) {
       httpd_resp_send_err(raw_request, HTTPD_500_INTERNAL_SERVER_ERROR,
                           "Could not build capabilities response");
       return;
