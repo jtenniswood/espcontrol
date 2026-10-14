@@ -1,5 +1,6 @@
 import { state } from "../state/app_instance";
 import type { PanelConfigDocument } from "../model";
+import * as EspControlModel from "../model";
 import type { ConfigPersistenceFeature } from "./config_post_api";
 import type { ConfigCodecFeature } from "./config_codec";
 import type { ApplicationLayoutState } from "./application_context";
@@ -46,6 +47,8 @@ export function createAppConfigEventsFeature(
         b.type = parsed.type;
         b.precision = parsed.precision;
         b.options = parsed.options;
+        EspControlModel.setCardBackgroundAssetId(
+            b, EspControlModel.cardBackgroundAssetId(parsed));
         if (migrateConfig && !state.nativeConfigLoading && !state.nativeTransferActive)
             configPersistence.saveButtonConfig(slot);
         renderQueue.schedule();

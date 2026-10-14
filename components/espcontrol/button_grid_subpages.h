@@ -246,6 +246,9 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
     b.options = sensor_card_options_normalized(b.options, b.precision);
   }
   retain_additional_card_supporting_information(b.options, b.type, b.sensor, b.precision, original_options);
+  if (card_background_supported_card(b.type, b.sensor)) {
+    append_card_background_options(b.options, original_options);
+  }
   if (!card_colors.empty()) {
     if (!b.options.empty()) b.options += ",";
     b.options += card_colors;

@@ -64,6 +64,7 @@ import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_opt
 import {
     IMAGE_ICON_OPTION,
     MEDIA_COVER_ART_OPTION,
+    copyCardBackgroundOptions,
     copyLargeNumbersOption,
 } from "./config_option_core";
 import {
@@ -468,6 +469,7 @@ export function createConfigCodecFeature(
     function normalizeButtonConfig(this: any, b?: any) {
         const originalOptions = b?.options;
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
+        var originalOptions: any = b ? b.options : "";
         if (b)
             b.options = withoutCardColorOptions(b.options || "");
         if (b)
@@ -518,6 +520,8 @@ export function createConfigCodecFeature(
             b.options = "";
         }
         if (b) b.options = preserveAdditionalSupportingInformation(b, originalOptions);
+        if (b)
+            b.options = copyCardBackgroundOptions(b.options, originalOptions, b);
         if (b && cardColorOptions) b.options = [b.options || "", cardColorOptions].filter(Boolean).join(",");
         return b;
     }
@@ -789,6 +793,7 @@ export function createConfigCodecFeature(
             precision = "";
         }
         options = preserveAdditionalSupportingInformation({ type, sensor, precision, entity: b?.entity, options }, originalOptions);
+        options = copyCardBackgroundOptions(options, b && b.options, b || { type: type });
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
         return trimConfigFields([
             (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : savedSubpageEntity(b),
