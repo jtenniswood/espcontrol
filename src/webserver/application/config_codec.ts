@@ -63,6 +63,7 @@ import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_opt
 import {
     IMAGE_ICON_OPTION,
     MEDIA_COVER_ART_OPTION,
+    copyCardBackgroundOptions,
     copyLargeNumbersOption,
 } from "./config_option_core";
 import {
@@ -465,6 +466,7 @@ export function createConfigCodecFeature(
     }
     function normalizeButtonConfig(this: any, b?: any) {
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
+        var originalOptions: any = b ? b.options : "";
         if (b)
             b.options = withoutCardColorOptions(b.options || "");
         if (b)
@@ -511,6 +513,8 @@ export function createConfigCodecFeature(
         else if (b && !normalizedSavedSensor && !normalizedSavedSwitch && !normalizedSavedAccess && !normalizedSavedOccupancy && !normalizedSavedStatic && !normalizedSavedFan && !normalizedSavedMower && b.type !== "action" && b.type !== "alarm" && b.type !== "alarm_action" && !isClimateCardType(b.type) && b.type !== "webhook" && b.type !== "media" && b.type !== "subpage" && b.type !== "image" && b.type !== "wifi_qr" && b.type !== "wifi_qr_card" && b.type !== "light_control" && b.type !== "vacuum" && b.type !== "weather" && !cardLargeNumbersSupported(b)) {
             b.options = "";
         }
+        if (b)
+            b.options = copyCardBackgroundOptions(b.options, originalOptions, b);
         if (b && cardColorOptions) b.options = [b.options || "", cardColorOptions].filter(Boolean).join(",");
         return b;
     }
@@ -776,6 +780,7 @@ export function createConfigCodecFeature(
             unit = "";
             precision = "";
         }
+        options = copyCardBackgroundOptions(options, b && b.options, b || { type: type });
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
         return trimConfigFields([
             (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : (b && b.entity || ""),

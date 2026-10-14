@@ -17,6 +17,7 @@
 
 #include "button_grid.h"
 #include "configuration_main_loop.h"
+#include "panel_config_asset_references.h"
 #include "configuration_release_policy.h"
 #include "configuration_service.h"
 #include "configuration_store.h"
@@ -55,6 +56,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   if (server == nullptr) return;
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
+  espcontrol::card_asset_http::register_endpoints(*server);
   espcontrol::register_panel_identity_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
@@ -343,6 +345,51 @@ void EspControlApp::apply_boot_configuration() {
              static_cast<unsigned>(loaded.status));
     return;
   }
+  native_configuration_applied_ = true;
+}
+
+CardAssetReferenceState EspControlApp::check_recovery_references(
+    void *context, const std::string &id) {
+  auto *app = static_cast<EspControlApp *>(context);
+  if (app == nullptr) return CardAssetReferenceState::UNAVAILABLE;
+  if (!app->native_configuration_requested()) return CardAssetReferenceState::USE_LEGACY;
+  auto *runtime = app->native_configuration_runtime_.get();
+  auto *service = app->core_.configuration_service();
+  if (!app->native_configuration_initialized_ || !app->native_configuration_applied_ ||
+      runtime == nullptr || runtime->slot_capacity == 0 || service == nullptr)
+    return CardAssetReferenceState::UNAVAILABLE;
+  configuration::ConfigurationBuffer buffer(allocate_configuration_slot, release_configuration_slot);
+  auto *document = buffer.allocate(runtime->slot_capacity);
+  if (!document) return CardAssetReferenceState::UNAVAILABLE;
+  const auto loaded = service->load(document, runtime->slot_capacity);
+  bool referenced = false;
+  if (!loaded.ok() || !panel_config_references_asset(document, loaded.document_size, id, referenced))
+    return CardAssetReferenceState::UNAVAILABLE;
+  return referenced ? CardAssetReferenceState::REFERENCED : CardAssetReferenceState::UNREFERENCED;
+}
+
+bool EspControlApp::clear_card_asset_references(void *context, const std::string &id) {
+  auto *app = static_cast<EspControlApp *>(context);
+  if (app == nullptr || !app->native_configuration_initialized_) return false;
+  auto *service = app->core_.configuration_service();
+  if (service == nullptr) return false;
+  // This buffer belongs to this transaction, not the HTTP handler or startup
+  // recovery. Keep the large document off the small device task stack/heap.
+  const size_t capacity = service->maximum_document_size();
+  std::unique_ptr<uint8_t, decltype(&free)> buffer(
+      static_cast<uint8_t *>(heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)), &free);
+  if (!buffer) return false;
+  struct Context { const std::string &id; } transform_context{id};
+  const auto result = service->transform_current(buffer.get(), capacity,
+      [](void *context, uint8_t *document, size_t &size) {
+        return clear_panel_config_asset_references(document, size,
+            static_cast<Context *>(context)->id);
+      }, &transform_context);
+  if (result.status != configuration::ServiceStatus::OK) {
+    ESP_LOGE(TAG, "Card image reference transaction failed (%u)", static_cast<unsigned>(result.status));
+    return false;
+  }
+  return true;
 }
 
 void EspControlApp::apply_configuration_text_refresh() {
@@ -440,6 +487,13 @@ void EspControlApp::setup() {
     cards::set_card_runtime_registry_service(&core_.card_runtime_registry());
   } else {
     ESP_LOGE(TAG, "Application core failed to start");
+  }
+  card_assets_.set_recovery_reference_callback(&EspControlApp::check_recovery_references, this);
+  if (native_configuration_requested())
+    card_assets_.set_reference_transaction_callback(
+        &EspControlApp::clear_card_asset_references, this);
+  if (!card_assets_.start()) {
+    ESP_LOGE(TAG, "Card asset service failed to start");
   }
 
   // Let the display settle before loading and applying the native layout.
@@ -615,6 +669,7 @@ void EspControlApp::loop() {
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
+  card_assets_.loop();
   // The app core starts before WiFi so Home Assistant boot automations are
   // safe. The IDF web server starts later, so retry idempotent registrations.
   if (shutting_down_) return;
@@ -637,6 +692,7 @@ void EspControlApp::on_shutdown() {
   if (application_scene_) application_scene_->stop();
   esphome::artwork_image::TransferObserver::instance().set({}, {});
   cards::set_card_runtime_registry_service(nullptr);
+  card_assets_.stop();
   core_.stop();
 }
 
