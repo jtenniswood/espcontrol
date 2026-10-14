@@ -76,7 +76,7 @@ inline bool write_panel_config_capabilities_json(char *output,
     return false;
   int written = std::snprintf(
       output, output_capacity,
-      "{\"wallpaper\":{\"version\":1,\"available\":%s,\"opacity\":true,\"state_opacity\":true,\"jpeg\":%s,\"max_side\":%u,\"max_pixels\":%u,\"max_bytes\":%u},\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
+      "{\"background\":{\"version\":1},\"wallpaper\":{\"version\":1,\"available\":%s,\"opacity\":true,\"state_opacity\":true,\"jpeg\":%s,\"max_side\":%u,\"max_pixels\":%u,\"max_bytes\":%u},\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
       "\"max_durable_document_bytes\":%u,\"max_runtime_cards\":%u,\"max_runtime_pages\":%u,\"max_page_store_bytes\":%u,\"max_state_metadata_bytes\":%u,\"max_ha_state_bytes\":%u,"
       "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u,\"preserves_inactive_records\":%s},\"web_assets\":{\"versions\":[%u],"
       "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1,\"extended_rules\":true},"
