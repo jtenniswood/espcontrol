@@ -974,6 +974,7 @@ function composeApplicationContext(): ApplicationContext {
     fields, settingsHelpers, coverArtScreensaver, mediaPlayback,
   );
   const systemSection = createSettingsSystemSectionFeature({
+    cardImages,
     buildIdentityCard: identity.buildCard,
     buildWifiCard: () => buildWifiSettingsCard(dom.fetch, fields.makeCollapsibleCard, async () => {
       const response = await requestApi.postButtonPress("Apply Configuration");
