@@ -81,6 +81,8 @@ The idle timer runs independently from the [screensaver](/settings/sleep#screens
 
 ## Clock Bar
 
+Clock-bar text, titles and status icons have a dark offset shadow so they stay readable over a wallpaper on the panel and in the browser preview.
+
 The top bar has fixed positions: temperature on the left, time in the middle, and connectivity on the right.
 
 ### Clock Bar Settings
