@@ -7797,6 +7797,19 @@
         ]
       },
       {
+        "key": "screen_saver_show_wallpaper",
+        "domain": "switch",
+        "name": "Screen Saver: Show Wallpaper",
+        "objectIds": [
+          "screen_saver__show_wallpaper",
+          "screen_saver_show_wallpaper",
+          "clock_screensaver_show_wallpaper"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "screen_saver_show_date",
         "domain": "switch",
         "name": "Screen Saver: Show Date",
