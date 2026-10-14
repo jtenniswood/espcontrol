@@ -29,6 +29,8 @@ In a card's **Custom Colours**, choose its **Active state colour**:
 
 Sensor, Door/Window, and Presence cards also need **Active Colour** enabled in their card settings. Artwork, full QR images, and status colours keep their own appearance.
 
+Uploaded card backgrounds stay fully opaque, including when a card is pressed, active or unavailable. The web preview also shows these images at full opacity.
+
 ## Card Style
 
 Open **Screen > Appearance > Card Style** on your [device setup page](/features/setup).
