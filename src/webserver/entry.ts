@@ -949,6 +949,7 @@ function composeApplicationContext(): ApplicationContext {
     fields, settingsHelpers, coverArtScreensaver, mediaPlayback,
   );
   const systemSection = createSettingsSystemSectionFeature({
+    cardImages,
     buildIdentityCard: identity.buildCard,
     nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
