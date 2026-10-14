@@ -83,6 +83,8 @@ The idle timer runs independently from the [screensaver](/settings/sleep#screens
 
 The clock bar is the narrow status area at the top of the panel. Enable it in **Screen > Appearance > Clock Bar**, then edit its elements in the **Layout** preview.
 
+Clock-bar text, titles and status icons have a dark offset shadow so they stay readable over a wallpaper on the panel and in the browser preview.
+
 ### Add and arrange elements
 
 Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** and pick an element type to add it to that group. You can also right-click blank space and choose **Add element**, or focus the clock bar and press **Shift+F10**. Select one element to **Edit** it. Set **Prominence** to **Subtle** to make it 40% transparent. The **…** menu also opens when you right-click an element.
