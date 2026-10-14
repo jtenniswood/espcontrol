@@ -160,6 +160,8 @@ export interface AppState {
   screensaverCameraSupported: boolean;
   clockWallpaperSupported: boolean;
   clockWallpaperOn: boolean;
+  clockWallpaperDimmingSupported: boolean;
+  clockWallpaperDimming: number;
   clockDateSupported: boolean;
   clockDateOn: boolean;
   clockOverlaySupported: boolean;

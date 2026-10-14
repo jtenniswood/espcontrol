@@ -2,9 +2,15 @@
   "schemaVersion": 1,
   "bundles": [
     {
+<<<<<<< HEAD
       "id": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
       "sha256": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
       "path": "bundles/cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d/www.js",
+=======
+      "id": "fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202",
+      "sha256": "fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202",
+      "path": "bundles/fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202/www.js",
+>>>>>>> 835a5219c (Add wallpaper dimming to the clock screensaver)
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -23,9 +29,15 @@
       "webAssetVersion": 2
     },
     {
+<<<<<<< HEAD
       "id": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
       "sha256": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
       "path": "bundles/cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d/www.js",
+=======
+      "id": "fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202",
+      "sha256": "fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202",
+      "path": "bundles/fa9965a306f03a1a59c960c0dd1e3d629d3ee3b35df9f5c28fdcf2e5dd194202/www.js",
+>>>>>>> 835a5219c (Add wallpaper dimming to the clock screensaver)
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
