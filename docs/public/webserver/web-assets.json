@@ -2,15 +2,9 @@
   "schemaVersion": 1,
   "bundles": [
     {
-<<<<<<< HEAD
-      "id": "9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69",
-      "sha256": "9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69",
-      "path": "bundles/9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69/www.js",
-=======
-      "id": "94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a",
-      "sha256": "94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a",
-      "path": "bundles/94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a/www.js",
->>>>>>> 841ffdd22 (Add Show Wallpaper toggle to Clock screensaver)
+      "id": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
+      "sha256": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
+      "path": "bundles/cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -29,15 +23,9 @@
       "webAssetVersion": 2
     },
     {
-<<<<<<< HEAD
-      "id": "9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69",
-      "sha256": "9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69",
-      "path": "bundles/9f3074b6ccc4c8f65cd0914c99324b1ab29e852237b6b30a1ecc74e178249f69/www.js",
-=======
-      "id": "94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a",
-      "sha256": "94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a",
-      "path": "bundles/94334eeb9834796edcd00b48f0dc0c67adce40b6b0e18b37a7de3d7470d5ad2a/www.js",
->>>>>>> 841ffdd22 (Add Show Wallpaper toggle to Clock screensaver)
+      "id": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
+      "sha256": "cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d",
+      "path": "bundles/cfc167f48a78fdfaef3ca25178cf28ffdcc9eb64833f9339bc29a23feb6daa6d/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",

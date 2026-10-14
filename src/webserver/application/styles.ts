@@ -525,7 +525,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-screensaver-mode{margin-bottom:24px}" +
         ".sp-screensaver-sensor-fields{padding-bottom:12px}" +
         ".sp-clock-brightness-field{margin:18px 0 22px}" +
-        ".sp-clock-brightness-field>.sp-toggle-row{padding:12px 0}" +
+        ".sp-clock-brightness-field>.sp-toggle-row{padding:0;margin-bottom:8px}" +
         ".sp-cond-field{padding:0 0 4px;display:none}" +
         ".sp-cond-field.sp-visible{display:block}" +
         ".sp-action-confirm-section.sp-visible{margin-bottom:28px}" +
