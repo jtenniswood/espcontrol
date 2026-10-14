@@ -62,6 +62,8 @@ If only one music source fails, collect [USB logs](/reference/collect-usb-logs) 
 
 ## Screensaver
 
+**Show Wallpaper** appears above **Show date** when Clock is selected. It is on by default and uses your selected Appearance background, including Colour mode. Turn it off for a solid black Clock screensaver. The setting is shared by Timer and Sensor modes, applies immediately and survives restarts. It does not change the background on other screens. Update the panel firmware if the toggle is not shown.
+
 Open **Screen > Sleep & Schedule > Screensaver** on your [device setup page](/features/setup). Touch the sleeping panel to wake it.
 
 ### Choose When It Starts
