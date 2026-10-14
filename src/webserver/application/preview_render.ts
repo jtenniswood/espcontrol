@@ -133,13 +133,15 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         if (state.activeTab !== "screen") return;
         const previewColors = PREVIEW_THEME_COLORS[previewEffectiveTheme(state)];
         const hasWallpaper = !!els.wallpaperUrl;
+        const hasBackground = hasWallpaper || !!els.backgroundColour;
         const wallpaperPreview = document.getElementById("sp-wallpaper-preview");
         if (wallpaperPreview) {
-            wallpaperPreview.style.setProperty("--wallpaper-standard-color", wallpaperCardColor(previewColors.surfaceCard, hasWallpaper, els.wallpaperOpacityPercent));
-            wallpaperPreview.style.setProperty("--wallpaper-active-color", wallpaperCardColor(state.onColor || WEB_UI_COLORS.primary, hasWallpaper, els.wallpaperActiveOpacityPercent));
+            wallpaperPreview.style.setProperty("--wallpaper-standard-color", wallpaperCardColor(previewColors.surfaceCard, hasBackground, els.wallpaperOpacityPercent));
+            wallpaperPreview.style.setProperty("--wallpaper-active-color", wallpaperCardColor(state.onColor || WEB_UI_COLORS.primary, hasBackground, els.wallpaperActiveOpacityPercent));
         }
         if (els.previewScreen) {
             els.previewScreen.style.backgroundImage = hasWallpaper ? 'url("' + els.wallpaperUrl + '")' : "";
+            els.previewScreen.style.backgroundColor = els.backgroundColour ? "#" + els.backgroundColour : "";
             els.previewScreen.style.backgroundSize = "cover";
             els.previewScreen.style.backgroundPosition = "center";
         }
