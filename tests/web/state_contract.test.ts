@@ -115,6 +115,7 @@ export function runStateContractTests(): void {
     coverArt: "switch-screen_saver__cover_art",
     cameraDimming: "number-screen_saver__camera_dimming",
     clockWallpaper: "switch-screen_saver__show_wallpaper",
+    clockWallpaperDimming: "number-screen_saver__wallpaper_dimming",
     clockDate: "switch-screen_saver__show_date",
     clockOverlay: "switch-screen_saver__clock_overlay",
     metadataOverlay: "switch-screen_saver__metadata_overlay",
