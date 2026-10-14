@@ -14,6 +14,9 @@ struct MemoryStorage : Storage {
       {{"espcontrol_pin", "settings"}, "saved PIN and enabled state"},
       {{"espcontrol_gpio", "settings"}, "saved GPIO assignments"},
       {{"espcontrol_cb", "layout"}, "saved clock bar"},
+      {{"espcontrol_wall", "opacity"}, "legacy transparency"},
+      {{"espcontrol_wall", "opacities"}, "standard and active transparency"},
+      {{"espcontrol_wall", "layout"}, "wallpaper storage version"},
       {{"espcontrol_rst", "journal"}, "intent"}, {{"wifi", "platform"}, "network"}};
   bool slot_a = true, slot_b = true;
   int calls = 0, fail_at = -1;
@@ -75,6 +78,9 @@ void interrupted_resets_resume(Mode mode) {
       assert(!s.records.count({"espcontrol_pin", "settings"}));
       assert(!s.records.count({"espcontrol_gpio", "settings"}));
       assert(!s.records.count({"espcontrol_cb", "layout"}));
+      assert(!s.records.count({"espcontrol_wall", "opacity"}));
+      assert(!s.records.count({"espcontrol_wall", "opacities"}));
+      assert(!s.records.count({"espcontrol_wall", "layout"}));
       assert(!s.records.count({"esphome", "layout"}) && !s.records.count({"espcontrol_cfg", "slot_b"}));
     }
   }

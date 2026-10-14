@@ -36,7 +36,7 @@ inline bool preserve_key(Mode mode, const std::string &ns, const std::string &ke
   if (ns == "espcontrol_rst") return true;
   if (mode == Mode::FACTORY) return false;
   if (ns == "espcontrol_cfg" || ns == "espcontrol_id" || ns == "espcontrol_pin" || ns == "espcontrol_cb" ||
-      ns == "espcontrol_gpio") return false;
+      ns == "espcontrol_gpio" || ns == "espcontrol_wall") return false;
   if (ns != "esphome") return true;  // Platform network/calibration records.
   return key == std::to_string(wifi_key) || key == "88491486" ||
          key == std::to_string(FACTORY_WIFI_RESET_DONE_KEY);
