@@ -343,8 +343,11 @@ void EspControlApp::apply_boot_configuration() {
   if (!loaded.ok()) {
     ESP_LOGE(TAG, "Native configuration could not reload for the live grid (%u)",
              static_cast<unsigned>(loaded.status));
+    this->set_timeout("native-configuration-apply", 5000,
+                      [this]() { this->apply_boot_configuration(); });
     return;
   }
+  runtime->boot_configuration_pending = false;
   native_configuration_applied_ = true;
 }
 
@@ -362,6 +365,8 @@ CardAssetReferenceState EspControlApp::check_recovery_references(
   auto *document = buffer.allocate(runtime->slot_capacity);
   if (!document) return CardAssetReferenceState::UNAVAILABLE;
   const auto loaded = service->load(document, runtime->slot_capacity);
+  if (loaded.status == configuration::ServiceStatus::EMPTY)
+    return CardAssetReferenceState::UNREFERENCED;
   bool referenced = false;
   if (!loaded.ok() || !panel_config_references_asset(document, loaded.document_size, id, referenced))
     return CardAssetReferenceState::UNAVAILABLE;
@@ -541,12 +546,13 @@ void EspControlApp::initialize_native_configuration() {
       core_.configuration_service();
   if (panel_config_service == nullptr) {
     ESP_LOGE(TAG, "Native configuration service is unavailable");
-    native_configuration_initialized_ = true;
-    register_panel_config_endpoints();
+    defer_native_configuration_initialization();
     return;
   }
   if (!runtime.text_bindings.configured()) {
     ESP_LOGW(TAG, "Native configuration sources are not configured");
+    defer_native_configuration_initialization();
+    return;
   } else {
     panel_config_service->set_runtime_adapter(nullptr);
     if (!runtime.storage_ready) {
@@ -644,7 +650,10 @@ void EspControlApp::initialize_native_configuration() {
       // Browser PUT requests still apply immediately through the runtime
       // adapter; this deferral is strictly for startup restoration.
       runtime.boot_configuration_pending = true;
-      this->set_timeout(1000, [this]() { this->apply_boot_configuration(); });
+      this->set_timeout("native-configuration-apply", 1000,
+                        [this]() { this->apply_boot_configuration(); });
+    } else if (live_document.status == configuration::ServiceStatus::EMPTY) {
+      native_configuration_applied_ = true;
     }
   }
   native_configuration_initialized_ = true;

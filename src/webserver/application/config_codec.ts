@@ -666,7 +666,7 @@ export function createConfigCodecFeature(
             options = normalizeClimateOptions(options, true);
         }
         else if (type === "media") {
-            options = normalizeMediaOptions(options, sensor);
+            options = normalizeMediaOptions(options, sensor, b);
         }
         else if (type === "weather") {
             options = normalizeWeatherOptions(options, { precision });
