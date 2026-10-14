@@ -163,7 +163,7 @@ function registerCards(context: ApplicationContext) {
   registerAlarmCardTypes(registry, context.configuration.accessClimateAlarm, context.controllers.renderQueue, fields, cardUi);
   registerTimerCardTypes(registry);
   registerFlightsCardTypes(registry, cardUi);
-  registerPowerCardTypes(registry);
+  registerPowerCardTypes(registry, fields);
   registerCalendarCardTypes(registry, context.configuration.dateTimeOptions, fields);
   registerClimateCardTypes(
     registry,
