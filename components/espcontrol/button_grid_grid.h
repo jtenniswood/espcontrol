@@ -681,7 +681,7 @@ inline void setup_card_visual(BtnSlot &s, const ParsedCfg &p,
     espcontrol::cards::sensor_driver_apply_background(s, palette);
     return;
   }
-  if (espcontrol::cards::power_driver_setup_visual(s, p, context, palette)) return;
+  if (espcontrol::cards::power_driver_setup_visual(s, p, context, palette, cfg, col_span)) return;
   if (espcontrol::cards::image_driver_setup_visual(s, p, context, palette)) {
     espcontrol::cards::image_driver_attach_interaction(s, p, context);
     espcontrol::cards::image_driver_refresh_layout(s, p, context);
@@ -1063,7 +1063,7 @@ inline void refresh_card_layout(BtnSlot &s, const ParsedCfg &p,
     espcontrol::cards::weather_driver_refresh_layout(s, p, context, display, row_span, col_span);
     return;
   }
-  if (espcontrol::cards::power_driver_refresh_layout(s, context)) return;
+  if (espcontrol::cards::power_driver_refresh_layout(s, context, cfg, col_span)) return;
   if (espcontrol::cards::navigation_driver_refresh_layout(
         s, p, context, cfg)) return;
 
@@ -1179,7 +1179,6 @@ inline bool grid_card_uses_sensor_surface(
   }
   switch (context.runtime.driver) {
     case Driver::SENSOR:
-    case Driver::POWER:
     case Driver::STATUS_ENTITY:
     case Driver::WEATHER:
     case Driver::FLIGHTS:
