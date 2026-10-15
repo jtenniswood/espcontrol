@@ -535,3 +535,4 @@
 - "\U000F5001"  # pause
 - "\U000F5002"  # skip_previous
 - "\U000F5003"  # skip_next
+- "\U000F00DC"  # mdi-brightness-3 (Clock bar night mode indicator)
