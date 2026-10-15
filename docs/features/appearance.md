@@ -5,7 +5,7 @@ description: Configure EspControl active colour, card style, theme, idle timeout
 
 # Appearance
 
-Open **Screen > Appearance** on your [device setup page](/features/setup). Use the sections below to change your cards, choose a theme, choose a background, return home after inactivity, or configure the top bar.
+Open **Screen > Appearance** on your [device setup page](/features/setup). Use the sections below to change your cards, choose a theme, customize the wallpaper, return home after inactivity, or configure the top bar.
 
 Changes are saved on the panel and included in [backups](/settings/system#backup). Check the physical screen after making changes.
 
@@ -47,9 +47,9 @@ Choose a mode:
 
 Automatic keeps the last appearance while time or solar data is unavailable, and starts in Dark after a fresh boot until that data is known. The clock screensaver keeps its saved text colour with the selected wallpaper, colour, or a black background.
 
-## Background
+## Wallpaper {#background}
 
-Choose **Wallpaper** or **Colour** under **Background**. Wallpaper is the default. Colour uses the same preset swatches and custom colour picker as the other appearance controls. Switching to Colour keeps your uploaded wallpaper, so you can switch back without uploading it again. Your mode and colour are saved on the display and survive restarts.
+Choose **Wallpaper** or **Colour** under the **Wallpaper** panel. Wallpaper is the default. Colour uses the same preset swatches and custom colour picker as the other appearance controls. Switching to Colour keeps your uploaded wallpaper, so you can switch back without uploading it again. Your mode and colour are saved on the display and survive restarts.
 
 Use **Upload Image** in the **Wallpaper** tab to upload a JPEG, PNG or WebP background for the physical panel and browser preview. The preview matches your display’s screen ratio and card grid, including rotation. It shows standard and active card fills over the selected background and updates as you adjust transparency. Use **Upload Image** again to replace it, or the trash icon to remove it.
 
