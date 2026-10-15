@@ -45,7 +45,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     screensaverSensorSupported: false, screensaverSensor: { entity: "", label: "", unit: "" },
     screensaverCameraEntity: "", screensaverCameraImageMode: "Fit", screensaverCameraDimming: 0, screensaverCameraDimmingSupported: false, screensaverCameraSupported: false,
     clockWallpaperSupported: false, clockWallpaperOn: true,
-    clockWallpaperDimmingSupported: false, clockWallpaperDimming: 0,
+    clockWallpaperDimmingSupported: false, clockWallpaperDimming: 25,
     clockDateSupported: false, clockDateOn: false,
     clockOverlaySupported: false,
     screensaverMetadataEntity: "",
