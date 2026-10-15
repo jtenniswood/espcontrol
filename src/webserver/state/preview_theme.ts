@@ -16,7 +16,7 @@ export const PREVIEW_THEME_COLORS = {
 } as const;
 
 const SENSOR_SURFACE_CARD_TYPES: ReadonlySet<string> = new Set([
-  "power", "sensor", "local_sensor", "door_window", "presence", "weather",
+  "sensor", "local_sensor", "door_window", "presence", "weather",
   "weather_forecast", "flights", "calendar", "clock", "timezone",
 ]);
 
