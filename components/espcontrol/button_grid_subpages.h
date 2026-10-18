@@ -61,13 +61,7 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
   const auto original_options = b.options;
   const std::string card_colors = card_color_options_normalized(b.options);
   b.options = options_without_card_colors(b.options);
-  if (normalize_saved_config_power(b, espcontrol::power::normalize_options)) {
-    if (!card_colors.empty()) {
-      if (!b.options.empty()) b.options += ',';
-      b.options += card_colors;
-    }
-    return b;
-  }
+  normalize_saved_config_power(b, espcontrol::power::normalize_options);
   if (brightness_slider_type(b.type) && !b.sensor.empty()) b.sensor.clear();
   if (fan_card_type(b.type)) {
     b.sensor.clear();
@@ -245,7 +239,7 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
       b.type != "webhook" && b.type != "wifi_qr" && b.type != "wifi_qr_card" &&
       b.type != "sensor" && b.type != "door_window" && b.type != "presence" &&
       b.type != "subpage" && b.type != "light_control" && b.type != "media" &&
-      b.type != "image" && b.type != "weather" && b.type != "flights" &&
+      b.type != "image" && b.type != "weather" && b.type != "flights" && b.type != "power" &&
       !fan_card_type(b.type) && !card_large_numbers_supported(p)) {
     b.options.clear();
   }
