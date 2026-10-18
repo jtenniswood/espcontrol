@@ -1057,3 +1057,73 @@ devices, especially native touch/pressed contrast, wide/legacy card layout,
 parent subpage chevron, four-digit W/long labels, outward flow/SOC/status fit,
 open-modal themes, HUD restoration and reconnect/rebuild cleanup. No device
 was flashed, no rebase/main changes occurred, and Phase 4B has not started.
+
+
+## Phase 4B: upstream reconciliation (2026-10-18)
+
+The original base was `a406208906f900058da4c063d1e0c3eeeff9af6a`.
+The verified upstream integration target is
+`7c92df26cc8b95cd89780b366ae812bb8af169de` (93 commits later).
+Merge upstream into the published feature branch; do not rebase or force-push.
+Remote recovery tag `archive/energy-dashboard-pre-phase4b-20261018` preserves
+`f09cf4dd6b0abaeffd106a3ef316059bf61a9818`. Fork/main remains unchanged.
+
+| Overlap | Resolution |
+| --- | --- |
+| Card colors/contrast/corners | Retain upstream palettes, color options, contrast events and continuous corners; adapt Power consumers. |
+| Parser/subpages | Strip/preserve upstream shared colors around Power normalization; no early return losing custom colors. |
+| Weather/action dispatch/modal enum | Keep new forecast driver, lifecycle and modal alongside Power; neither replaces the other. |
+| Theme refresh | Preserve upstream image/card behavior and Power ownership until shared contrast adaptation. |
+| Web persistence/backup | Keep upstream native APIs, reset/session/PIN behavior and advertised byte capacity; layer Power placement/entity checks. |
+| Resize handles | Reuse upstream handles; filter unsupported Power targets and retain commit-time neighbor/width checks. |
+| Editor/preview CSS | Keep upstream foreground variables, color controls, naming and scaling, plus narrow Power content/layout extension. |
+| Fonts/device generation | Use upstream conditional small-text role instead of assuming a font exists on every profile. |
+| Translations/contract/runtime inventory | Retain both upstream additions and Power definitions; regenerate with existing tools. |
+| Native/browser tests | Keep upstream P4, weather, upload, speaker, PIN and lifecycle coverage together with Power cases. |
+| Generated output | Rebuild contracts, i18n, device profiles, runtime fixtures, web assets and snapshot; do not copy stale feature output. |
+
+Upstream #2237 deliberately increased card/subpage capacity to 4 KiB. Power
+must use advertised capacity, preserving the 255-byte fallback for older firmware.
+This supersedes earlier Phase 1-4A storage notes; the compact format stays nine
+fields and oversized input is still rejected, never truncated. Public docs and
+Power editor help now describe the current contract rather than imposing 255
+bytes on new firmware. Added tests cover both advertised and legacy limits.
+
+The generic secondary-label extension remains necessary: current upstream has
+no equivalent shared helper. The setting-controlled subpage-chevron correction
+is retained; no global unconditional-chevron rule is introduced. New upstream
+forecast, media, unavailable sensor, display timing, web upload and connection
+fixes are preserved. Windows CRLF import affected the captive-portal hash check;
+normalizing the local HTML line endings and regenerating its existing headers
+restored parity without changing provisioning behavior or weakening the test.
+
+
+### Phase 4B measurement and geometry refinements
+
+- Native measurement grouping: the previous Power-only reservation stretched
+  the value label, detaching W. Keep value and container at `LV_SIZE_CONTENT`,
+  limit the value's maximum width, and retain the shared sensor constructor,
+  fonts, zero column padding, bottom alignment and existing unit padding.
+  Host tests compile the actual constructor and upstream contrast functions;
+  browser cases cover adjacent units/baselines at 9/923/1042/3500/35000 W.
+- Reuse upstream `apply_button_colors`, contrast events and descendant sync.
+  Remove Power's extra foreground-refresh callback/algorithm; Power registers
+  only its navigation click. The theme runtime UI is now identical to upstream.
+- Center reference is the actual measured LVGL panel content bounds after the
+  native shell applies its HUD/screen-safe layout. Previously only the top Back
+  row reduced the diagram, shifting its center by half that asymmetric inset.
+  Keep one full-panel center and reserve measured Back/status clearance equally
+  at top and bottom. This distinguishes the visual reference from drawable bounds;
+  changing Back size cannot move the center. The shared modal shell is unchanged.
+- Elbows retain v0.32 quadratic geometry with 16 bounded segments instead of 8,
+  plus straight endpoints (19 points/path). Integer LVGL coordinates round to
+  nearest pixel instead of truncating; supported float builds retain subpixels.
+  The live path array grows by 448 bytes, geometry temporary by 896 bytes; no
+  timers, LVGL objects, per-frame allocations or new rendering dependencies.
+  Midpoint chord error at the maximum 40px radius is below 0.06px. Pixel-grid
+  quantization and software rasterizer limitations still need physical review;
+  this is not a claim of perfect antialiasing.
+- Tests cover full-panel centering with multiple Back sizes, symmetric nodes,
+  bounds on square/landscape/portrait profiles, bounded storage, fixed endpoints,
+  exact reversible Grid/Battery buffers including integer rounding, HUD restore,
+  themes/custom colors, subscriptions and repeated close/rebuild lifecycles.
