@@ -128,6 +128,7 @@ uint32_t millis() {
 // @contexts
 constexpr uint32_t MEDIA_GROUP_ACTION_TIMEOUT_MS = 12000;
 constexpr uint32_t MEDIA_SEEK_PENDING_TIMEOUT_MS = 3000;
+constexpr uint32_t MEDIA_MUTE_PENDING_TIMEOUT_MS = 1500;
 constexpr float MEDIA_SEEK_MATCH_TOLERANCE_SECONDS = 2.0f;
 // @production-function media_control_modal_ui
 struct BtnSlot {
@@ -316,6 +317,7 @@ void send_media_player_action(const std::string& entity, const std::string& acti
 void send_media_playback_action(const std::string& entity, const std::string& action) {
   send(entity, action);
 }
+void send_media_mute_action(const std::string&, bool) {}
 void send_media_shuffle_action(const std::string& entity, bool enabled) {
   send(entity, "shuffle", enabled);
 }
@@ -388,6 +390,8 @@ int media_control_clamp_volume(MediaControlCtx*, int);
 float media_control_current_position_seconds(MediaControlCtx*);
 void media_control_refresh_power(MediaControlCtx*);
 void media_control_refresh_playback_modes(MediaControlCtx*);
+void media_control_refresh_mute(MediaControlCtx*);
+void media_control_mute_pending_timer_cb(lv_timer_t*);
 void media_control_refresh_speakers(MediaControlCtx*);
 void media_control_refresh_group_volume(MediaControlCtx* ctx) {
   media_control_refresh_volume(ctx);
@@ -413,6 +417,7 @@ void media_control_update_progress_fill(lv_obj_t*, lv_obj_t*, lv_obj_t*, int, lv
 void media_control_update_progress_handle(lv_obj_t*, lv_obj_t*, int) {}
 int media_clamp_percent(int);
 bool media_control_shuffle_supported(MediaControlCtx*);
+bool media_control_mute_supported(const MediaControlCtx*);
 bool media_control_repeat_supported(MediaControlCtx*);
 media::PowerCommand media_control_power_command(MediaControlCtx*);
 void media_control_refresh_volume_controls(MediaControlCtx*);
@@ -426,6 +431,11 @@ void media_control_apply_tab_visibility();
 // @production-function media_control_refresh_progress
 // @production-function media_control_refresh_power
 // @production-function media_control_style_playback_mode_button
+// @production-function media_control_mute_supported
+// @production-function media_control_mute_pending_active
+// @production-function media_control_refresh_mute
+// @production-function media_control_mute_pending_timer_cb
+// @production-function media_control_send_mute_action
 // @production-function media_control_refresh_playback_modes
 // @production-function media_clamp_percent
 // @production-function media_volume_set_button_enabled
@@ -466,6 +476,7 @@ void media_control_clear_tab_content();
 // @production-function media_control_group_action_result
 // @production-function media_control_toggle_speaker
 // @production-function media_control_create_speaker_volume_button
+// @production-function media_control_apply_mute_state
 // @production-function media_control_apply_snapshot
 // @production-function media_status_text
 // @production-function media_control_card_label
