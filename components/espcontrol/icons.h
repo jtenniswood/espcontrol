@@ -50,6 +50,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Wind arrow-bottom-left",             "\U000F0042"},
     {"Wind arrow-left",                    "\U000F004D"},
     {"Wind arrow-top-left",                "\U000F005B"},
+    {"Login Variant",                      "\U000F05FC"},
     {"Chevron Left",                       "\U000F0141"},
     {"Chevron Right",                      "\U000F0142"},
     {"Account",                            "\U000F0004"},

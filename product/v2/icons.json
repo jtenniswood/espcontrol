@@ -166,6 +166,12 @@
       "name": "Wind arrow-top-left",
       "codepoint": "F005B",
       "mdi": "arrow-top-left"
+    },
+    {
+      "name": "Login Variant",
+      "codepoint": "F05FC",
+      "mdi": "login-variant",
+      "comment": "Media Source tab (matches Home Assistant's source icon)"
     }
   ],
   "icons": [
