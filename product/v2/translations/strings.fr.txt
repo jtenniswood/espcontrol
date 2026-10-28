@@ -328,3 +328,7 @@ grid=Réseau
 battery=Batterie
 inferred_flows=Flux estimés
 inconsistent_readings=Mesures incohérentes
+
+power_no_measurement=Sans mesure
+power_readings_only=Mesures seules
+power_stale=Périmé

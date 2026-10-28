@@ -328,3 +328,7 @@ grid=Grid
 battery=Battery
 inferred_flows=Inferred flows
 inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Ingen mätning
+power_readings_only=Endast värden
+power_stale=Inaktuellt

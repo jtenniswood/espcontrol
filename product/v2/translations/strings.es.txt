@@ -328,3 +328,7 @@ grid=Red
 battery=Batería
 inferred_flows=Flujos estimados
 inconsistent_readings=Lecturas incoherentes
+
+power_no_measurement=Sin medición
+power_readings_only=Solo lecturas
+power_stale=Obsoleto

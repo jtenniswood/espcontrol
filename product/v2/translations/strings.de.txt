@@ -328,3 +328,7 @@ grid=Netz
 battery=Batterie
 inferred_flows=Geschätzte Flüsse
 inconsistent_readings=Inkonsistente Messwerte
+
+power_no_measurement=Nicht gemessen
+power_readings_only=Nur Messwerte
+power_stale=Veraltet

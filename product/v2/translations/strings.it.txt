@@ -328,3 +328,7 @@ grid=Rete
 battery=Batteria
 inferred_flows=Flussi stimati
 inconsistent_readings=Letture incoerenti
+
+power_no_measurement=Non misurato
+power_readings_only=Solo letture
+power_stale=Obsoleto

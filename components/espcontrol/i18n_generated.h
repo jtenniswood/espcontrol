@@ -608,6 +608,9 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Lige nu";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen måling";
+  if (std::strcmp(text, "Readings only") == 0) return "Kun målinger";
+  if (std::strcmp(text, "Stale") == 0) return "Forældet";
   return text;
 }
 
@@ -907,6 +910,9 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Battery") == 0) return "Batterie";
   if (std::strcmp(text, "Inferred flows") == 0) return "Geschätzte Flüsse";
   if (std::strcmp(text, "Inconsistent readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(text, "No measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(text, "Readings only") == 0) return "Nur Messwerte";
+  if (std::strcmp(text, "Stale") == 0) return "Veraltet";
   return text;
 }
 
@@ -1216,6 +1222,9 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Battery") == 0) return "Batería";
   if (std::strcmp(text, "Inferred flows") == 0) return "Flujos estimados";
   if (std::strcmp(text, "Inconsistent readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(text, "No measurement") == 0) return "Sin medición";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo lecturas";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -1519,6 +1528,9 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nyt";
+  if (std::strcmp(text, "No measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(text, "Readings only") == 0) return "Vain lukemat";
+  if (std::strcmp(text, "Stale") == 0) return "Vanhentunut";
   return text;
 }
 
@@ -1822,6 +1834,9 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Battery") == 0) return "Batterie";
   if (std::strcmp(text, "Inferred flows") == 0) return "Flux estimés";
   if (std::strcmp(text, "Inconsistent readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(text, "No measurement") == 0) return "Sans mesure";
+  if (std::strcmp(text, "Readings only") == 0) return "Mesures seules";
+  if (std::strcmp(text, "Stale") == 0) return "Périmé";
   return text;
 }
 
@@ -2736,6 +2751,9 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Battery") == 0) return "Batteria";
   if (std::strcmp(text, "Inferred flows") == 0) return "Flussi stimati";
   if (std::strcmp(text, "Inconsistent readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(text, "No measurement") == 0) return "Non misurato";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo letture";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -3335,6 +3353,9 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Discharging") == 0) return "Ontladen";
   if (std::strcmp(text, "Importing") == 0) return "Importeren";
   if (std::strcmp(text, "Exporting") == 0) return "Exporteren";
+  if (std::strcmp(text, "No measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(text, "Readings only") == 0) return "Alleen waarden";
+  if (std::strcmp(text, "Stale") == 0) return "Verouderd";
   return text;
 }
 
@@ -3634,6 +3655,9 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Obecnie";
+  if (std::strcmp(text, "No measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(text, "Readings only") == 0) return "Tylko odczyty";
+  if (std::strcmp(text, "Stale") == 0) return "Nieaktualne";
   return text;
 }
 
@@ -4245,6 +4269,9 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Discharging") == 0) return "A descarregar";
   if (std::strcmp(text, "Importing") == 0) return "A importar";
   if (std::strcmp(text, "Exporting") == 0) return "A exportar";
+  if (std::strcmp(text, "No measurement") == 0) return "Sem medição";
+  if (std::strcmp(text, "Readings only") == 0) return "Apenas leituras";
+  if (std::strcmp(text, "Stale") == 0) return "Desatualizado";
   return text;
 }
 
@@ -5751,6 +5778,9 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Just nu";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(text, "Readings only") == 0) return "Endast värden";
+  if (std::strcmp(text, "Stale") == 0) return "Inaktuellt";
   return text;
 }
 
@@ -6683,6 +6713,9 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "battery") == 0) return "Battery";
   if (std::strcmp(key, "inferred_flows") == 0) return "Inferred flows";
   if (std::strcmp(key, "inconsistent_readings") == 0) return "Inconsistent readings";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "No measurement";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Readings only";
+  if (std::strcmp(key, "power_stale") == 0) return "Stale";
   return key;
 }
 
@@ -7293,6 +7326,9 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Lige nu";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen måling";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Kun målinger";
+  if (std::strcmp(key, "power_stale") == 0) return "Forældet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7598,6 +7634,9 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "battery") == 0) return "Batterie";
   if (std::strcmp(key, "inferred_flows") == 0) return "Geschätzte Flüsse";
   if (std::strcmp(key, "inconsistent_readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Nur Messwerte";
+  if (std::strcmp(key, "power_stale") == 0) return "Veraltet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7914,6 +7953,9 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "battery") == 0) return "Batería";
   if (std::strcmp(key, "inferred_flows") == 0) return "Flujos estimados";
   if (std::strcmp(key, "inconsistent_readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sin medición";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo lecturas";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8225,6 +8267,9 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nyt";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Vain lukemat";
+  if (std::strcmp(key, "power_stale") == 0) return "Vanhentunut";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8535,6 +8580,9 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "battery") == 0) return "Batterie";
   if (std::strcmp(key, "inferred_flows") == 0) return "Flux estimés";
   if (std::strcmp(key, "inconsistent_readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sans mesure";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Mesures seules";
+  if (std::strcmp(key, "power_stale") == 0) return "Périmé";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9472,6 +9520,9 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "battery") == 0) return "Batteria";
   if (std::strcmp(key, "inferred_flows") == 0) return "Flussi stimati";
   if (std::strcmp(key, "inconsistent_readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Non misurato";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo letture";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10082,6 +10133,9 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "discharging") == 0) return "Ontladen";
   if (std::strcmp(key, "importing") == 0) return "Importeren";
   if (std::strcmp(key, "exporting") == 0) return "Exporteren";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Alleen waarden";
+  if (std::strcmp(key, "power_stale") == 0) return "Verouderd";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10389,6 +10443,9 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Obecnie";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Tylko odczyty";
+  if (std::strcmp(key, "power_stale") == 0) return "Nieaktualne";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11014,6 +11071,9 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "discharging") == 0) return "A descarregar";
   if (std::strcmp(key, "importing") == 0) return "A importar";
   if (std::strcmp(key, "exporting") == 0) return "A exportar";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sem medição";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Apenas leituras";
+  if (std::strcmp(key, "power_stale") == 0) return "Desatualizado";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12558,6 +12618,9 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Just nu";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Endast värden";
+  if (std::strcmp(key, "power_stale") == 0) return "Inaktuellt";
   return espcontrol_i18n_key_en(key);
 }
 
