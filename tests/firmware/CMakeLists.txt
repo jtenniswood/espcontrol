@@ -783,6 +783,14 @@ target_compile_features(power_ui_cpp20_test PRIVATE cxx_std_20)
 target_compile_options(power_ui_cpp20_test PRIVATE -Wall -Wextra -Werror -fno-exceptions)
 target_include_directories(power_ui_cpp20_test PRIVATE ../../components/espcontrol)
 add_test(NAME power_ui_cpp20_test COMMAND power_ui_cpp20_test)
+# Exercise the same rendering/lifetime path without opt-in hardware logging.
+add_executable(power_ui_quiet_test ${POWER_UI_TEST_SOURCE})
+add_dependencies(power_ui_quiet_test power_ui_test)
+target_compile_features(power_ui_quiet_test PRIVATE cxx_std_20)
+target_compile_options(power_ui_quiet_test PRIVATE -Wall -Wextra -Werror -fno-exceptions)
+target_compile_definitions(power_ui_quiet_test PRIVATE ESPCONTROL_POWER_DIAGNOSTICS=0)
+target_include_directories(power_ui_quiet_test PRIVATE ../../components/espcontrol)
+add_test(NAME power_ui_quiet_test COMMAND power_ui_quiet_test)
 add_test(NAME power_codegen_test COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/power_codegen_test.py)
 
