@@ -152,14 +152,15 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.active_color = true;
     out.icon = out.icon_on = "";
     out.default_label = "Timer";
-  } else if (type == "internal") {
+  } else if (type == "internal" || type == "gpio_relay") {
     out.kind = BasicCardKind::LOCAL_RELAY;
     out.unit = {};
     out.sensor = {};
     out.push_feedback = card_runtime_internal_push_mode(std::string(store.field(*card, CardField::SENSOR)));
     out.active_color = !out.push_feedback;
     out.default_label = "Relay";
-    if (out.icon.empty() || out.icon == "Auto") out.icon = out.push_feedback ? "Gesture Tap" : "Power Plug";
+    if (out.icon.empty() || out.icon == "Auto")
+      out.icon = out.push_feedback ? "Gesture Tap" : (type == "gpio_relay" ? "Lightbulb Outline" : "Power Plug");
     if (out.icon_on.empty() || out.icon_on == "Auto" || out.push_feedback) out.icon_on = out.icon;
     if (out.label.empty() && !out.entity.empty()) {
       const auto registered = relay ? relay->registered_label(out.entity) : std::string_view{};
@@ -635,7 +636,7 @@ std::string_view basic_folder_child_indicator(const PageStore &store,CardId id) 
       return {};
     return store.field(*card, CardField::ENTITY);
   }
-  if (type == "internal")
+  if (type == "internal" || type == "gpio_relay")
     return PageLocalRelayRuntime::toggle(store, *card) ? store.field(*card, CardField::ENTITY)
                                                        : std::string_view{};
   return type.empty() || type == "light_switch" || type == "light_temperature" || type == "light_control" ||

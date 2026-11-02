@@ -89,7 +89,8 @@
       "webhook": "product/v2/cards/webhook.json",
       "": "product/v2/cards/default_switch.json",
       "timer": "product/v2/cards/timer.json",
-      "flights": "product/v2/cards/flights.json"
+      "flights": "product/v2/cards/flights.json",
+      "gpio_relay": "product/v2/cards/gpio_relay.json"
     },
     "devices": {
       "guition-esp32-p4-jc8012p4a1": "product/v2/devices/guition-esp32-p4-jc8012p4a1.json",

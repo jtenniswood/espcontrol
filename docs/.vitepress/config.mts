@@ -414,6 +414,7 @@ export default defineConfig({
           { text: 'Flights', link: '/card-types/flights' },
           { text: 'Garage Door', link: '/card-types/garage-doors' },
           { text: 'Gate', link: '/card-types/gates' },
+          { text: 'GPIO Relay', link: '/card-types/gpio-relays' },
           { text: 'Internal', link: '/card-types/internal-relays' },
           { text: 'Lawn Mower', link: '/card-types/lawn-mower' },
           { text: 'Lights', link: '/card-types/lights' },

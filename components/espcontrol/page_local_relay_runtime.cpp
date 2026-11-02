@@ -44,7 +44,8 @@ PageLocalRelayRuntime::~PageLocalRelayRuntime() {
   retire_active();
 }
 bool PageLocalRelayRuntime::toggle(const PageStore& store, const CardDefinition& card) {
-  return store.field(card, CardField::TYPE) == "internal" &&
+  const auto type = store.field(card, CardField::TYPE);
+  return (type == "internal" || type == "gpio_relay") &&
          !card_runtime_internal_push_mode(std::string(store.field(card, CardField::SENSOR)));
 }
 bool PageLocalRelayRuntime::prepare(const PageStore& store) {
