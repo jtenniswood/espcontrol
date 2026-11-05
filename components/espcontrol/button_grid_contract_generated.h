@@ -331,7 +331,6 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_COVER_TABS = "cover_tabs";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_DATE_TIME_MODE = "date_time_mode";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_EXCLUDE_BATTERY = "exclude_battery";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_EXCLUDE_GRID = "exclude_grid";
-constexpr const char *CARD_CONTRACT_OPTION_NAME_EXCLUDE_HOME = "exclude_home";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_EXCLUDE_SOLAR = "exclude_solar";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_FAN_LIGHT_ENTITY = "fan_light_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_FAN_TABS = "fan_tabs";
