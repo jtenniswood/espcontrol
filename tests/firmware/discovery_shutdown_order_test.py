@@ -46,6 +46,7 @@ struct EspControlApp : Component {
   NativeConfigurationRuntime *native_configuration_runtime_=&runtime_;
   Resolver home_assistant_endpoint_;
   Core core_;
+  struct Assets { void stop() {} } card_assets_;
   bool shutting_down_=false;
   struct Scene { void stop() {} };
   Scene *application_scene_=nullptr;
