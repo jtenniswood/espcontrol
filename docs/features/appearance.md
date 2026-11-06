@@ -105,3 +105,11 @@ Existing clock bar arrangements are preserved until you edit them. The complete 
 Tap a **Settings** element to open Settings, including while another control is open. Settings closes that control first; **Back** returns to the underlying page. The cards use the device's normal grid and show **Back**, **IP address**, **Wi-Fi quality** on Wi-Fi builds, **Build**, then the device name.
 
 Once a PIN has been saved in **Pin Protection** or a [Screen Lock card](/card-types/screen-lock), Settings also shows **Screen Lock**. It uses the same PIN and remains available with **Require PIN after wake** off. Clearing the saved PIN removes the button.
+
+## Image Library
+
+Open **Screen > Appearance > Image Library**, below **Clock Bar**, to manage uploaded card backgrounds. The panel shows thumbnails, image names, and how many cards use each image.
+
+Use **Upload** to add an image, **Rename** to change its name without changing card assignments, or **Delete** to remove it. Deleting a used image asks for confirmation and clears its card backgrounds first. Unavailable actions are hidden; older partition layouts show the [image-storage setup guide](/features/image-storage).
+
+To assign a stored image to a card, open **Layout**, edit the card, and choose **Background > Image**.
