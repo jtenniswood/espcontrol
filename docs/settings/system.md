@@ -117,7 +117,7 @@ Nested-page backups require firmware that supports those pages and must be resto
 
 A backup from a compatible, different-sized panel can change the visible layout. Check it afterward. Restoring a name uses the destination panel's own hardware suffix and restarts it after the restore.
 
-When restoring a backup with images, the panel saves the images with the restored card settings. An interrupted import is cleaned up on restart. Configuration-only backups can also be restored on panels without image storage.
+Image files are staged until the restored card settings are saved, then committed before other display settings and any panel-name restart. If a later setting fails, the saved layout keeps its images. If the connection drops during the layout save, check the display before retrying; recovery keeps images referenced by the saved layout and cleans up unused staged files. Configuration-only backups can also be restored on panels without image storage.
 
 ### Compatibility Notes
 
