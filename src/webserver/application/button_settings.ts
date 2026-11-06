@@ -10,6 +10,7 @@ import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
 import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
+import { cardBackgroundImage } from "./config_option_core";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
 import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
@@ -136,7 +137,9 @@ export function createButtonSettingsFeature(
         cardColorHeader.appendChild(resetCardColors);
         cardAppearance.section.appendChild(cardColorEditor);
         panel.appendChild(cardAppearance.panel);
-        return { editor: cardColorEditor, section: cardAppearance.section, reset: resetCardColors };
+        return { panel: cardAppearance.panel, section: cardAppearance.section,
+            button: cardAppearance.button, reset: resetCardColors,
+            editor: cardColorEditor, presets: presetGrid };
     }
     function renderBackButtonSettings(this: any, container?: any, c?: any) {
         if (!c.isSub || c.selected[0] !== -2)
@@ -1151,7 +1154,62 @@ export function createButtonSettingsFeature(
             };
         }
         groupCardSettingsFields(panel, idPrefix);
-        renderCardBackgroundControl(panel, b, typeHelpers);
+        if (colourControls) {
+            const backgroundColour = colourControls;
+            var backgroundTabs: ReturnType<typeof segmentControl>;
+            const colourPanel = document.createElement("div");
+            function showBackgroundMode(mode: string) {
+                colourPanel.hidden = mode !== "colour";
+                backgroundColour.reset.hidden = mode !== "colour";
+                imageControls.field.hidden = mode !== "image";
+                for (const key of ["colour", "image"]) {
+                    const tab = backgroundTabs.buttons[key];
+                    tab.classList.toggle("active", key === mode);
+                    tab.setAttribute("aria-selected", String(key === mode));
+                    tab.tabIndex = key === mode ? 0 : -1;
+                }
+            }
+            var imageControls = renderCardBackgroundControl(backgroundColour.section, b, {
+                ...typeHelpers,
+                onBackgroundChange() {
+                    showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
+                },
+            });
+            if (imageControls) {
+                for (const child of Array.from(backgroundColour.section.children)) {
+                    if (child !== imageControls.field) colourPanel.appendChild(child as Element);
+                }
+                backgroundColour.section.insertBefore(colourPanel, imageControls.field);
+                backgroundColour.button.querySelector("span").textContent = "Background";
+                backgroundTabs = segmentControl([["colour", "Colour"], ["image", "Image"]], "colour", (mode: string) => {
+                    if (mode === "colour" && cardBackgroundImage(b)) imageControls.clear();
+                    showBackgroundMode(mode);
+                });
+                backgroundTabs.segment.setAttribute("role", "tablist");
+                backgroundTabs.segment.setAttribute("aria-label", "Card background");
+                for (const key of ["colour", "image"]) {
+                    const tab = backgroundTabs.buttons[key];
+                    const content = key === "colour" ? colourPanel : imageControls.field;
+                    tab.id = idPrefix + "background-" + key + "-tab";
+                    tab.setAttribute("role", "tab");
+                    content.id = idPrefix + "background-" + key + "-panel";
+                    content.setAttribute("role", "tabpanel");
+                    content.setAttribute("aria-labelledby", tab.id);
+                    tab.setAttribute("aria-controls", content.id);
+                }
+                backgroundTabs.segment.addEventListener("keydown", (event: KeyboardEvent) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                    if (!Object.values(backgroundTabs.buttons).includes(event.target)) return;
+                    event.preventDefault();
+                    const key = event.key === "Home" ? "colour" : event.key === "End" ? "image"
+                        : event.target === backgroundTabs.buttons.colour ? "image" : "colour";
+                    backgroundTabs.buttons[key].click();
+                    backgroundTabs.buttons[key].focus();
+                });
+                backgroundColour.section.insertBefore(backgroundTabs.segment, colourPanel);
+                showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
+            }
+        }
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
