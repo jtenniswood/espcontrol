@@ -131,6 +131,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-weather-day[hidden]{display:none}.sp-weather-day .mdi,.sp-flights-reading .mdi{font-size:var(--btn-icon);line-height:1;margin-bottom:auto}" +
         ".sp-flights-reading{flex:1;line-height:1.2}.sp-flights-count{flex-shrink:0}" +
         ".sp-weather-grid .sp-weather-day{justify-content:center}.sp-weather-grid .sp-weather-day .mdi{margin-bottom:var(--weather-icon-gap)}" +
+        ".sp-btn-has-bg .sp-weather-days{--card-text-color:#fff;color:#fff;text-shadow:1px 1px rgba(0,0,0,.8)}" +
+        ".sp-btn-has-bg .sp-weather-temperature-high{opacity:1}" +
         ".sp-card-sublabel{font-size:var(--btn-small-text);color:var(--card-text-color,var(--preview-text-primary));opacity:.7}" +
         ".sp-card-sublabel{white-space:nowrap}" +
         ".sp-card-sublabel-line{display:block;margin-top:.2em}" +
