@@ -5,13 +5,15 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/string_ref.h"
 #include "esphome/core/version.h"
+#include "request_body_context.h"
 #include <esp_http_server.h>
 
-#include <atomic>
 #include <array>
+#include <atomic>
 #include <functional>
 #include <list>
 #include <map>
+#include <memory>
 #include <span>
 #include <string>
 #include <utility>
@@ -114,6 +116,11 @@ class AsyncWebServerRequest {
  public:
   ~AsyncWebServerRequest();
 
+  RequestBodyContext *body_context() const { return body_context_.get(); }
+  void set_body_context(std::unique_ptr<RequestBodyContext> context) {
+    body_context_ = std::move(context);
+  }
+
   http_method method() const { return static_cast<http_method>(this->req_->method); }
   static constexpr size_t URL_BUF_SIZE = CONFIG_HTTPD_MAX_URI_LEN + 1;  ///< Buffer size for url_to()
   /// Write URL (without query string) to buffer, returns StringRef pointing to buffer.
@@ -200,6 +207,7 @@ class AsyncWebServerRequest {
   bool hasHeader(const char *name) const;
 
  protected:
+  std::unique_ptr<RequestBodyContext> body_context_;
   httpd_req_t *req_;
   AsyncWebServerResponse *rsp_{};
   // Use vector instead of map/unordered_map: most requests have 0-3 params, so linear search
@@ -351,6 +359,8 @@ class AsyncEventSourceResponse {
   std::string event_buffer_{""};
   size_t event_bytes_sent_{0};
   uint16_t consecutive_send_failures_{0};
+  uint32_t configuration_generation_{0};
+  bool configuration_generation_sent_{false};
   bool close_requested_{false};
   bool close_queued_{false};
   std::atomic<bool> close_work_pending_{false};
