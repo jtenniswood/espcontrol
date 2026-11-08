@@ -220,7 +220,7 @@ export class NativePanelConfigClient {
   }
 
   async readDocument(): Promise<PanelConfigDocument | "unavailable" | "legacy"> {
-    if (!await this.discover()) return this.canFallbackToLegacy() ? "legacy" : "unavailable";
+    if (!await this.discover()) return this.canUseLegacyFallback() ? "legacy" : "unavailable";
     try {
       for (let attempt = 0; attempt < 2; ++attempt) {
         const version = this.documentVersion_;
