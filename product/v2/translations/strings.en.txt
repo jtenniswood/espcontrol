@@ -342,3 +342,11 @@ lock_unlocked=Unlocked
 speakers_ungrouped=Ungrouped
 presence_detected=Detected
 presence_clear=Clear
+
+# Notification card
+notification=Notification
+information=Information
+warning=Warning
+alert=Alert
+acknowledge=Acknowledge
+no_notifications=No notifications

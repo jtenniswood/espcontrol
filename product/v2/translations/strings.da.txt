@@ -340,3 +340,11 @@ lock_unlocked=Låst op
 speakers_ungrouped=Ikke grupperet
 presence_detected=Registreret
 presence_clear=Klart
+
+# Notification card
+notification=Notifikation
+information=Information
+warning=Advarsel
+alert=Alarm
+acknowledge=Kvittér
+no_notifications=Ingen notifikationer

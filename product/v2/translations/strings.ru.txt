@@ -340,3 +340,11 @@ lock_unlocked=Отперто
 speakers_ungrouped=Без группы
 presence_detected=Обнаружено
 presence_clear=Свободно
+
+# Notification card
+notification=Уведомление
+information=Информация
+warning=Предупреждение
+alert=Тревога
+acknowledge=Подтвердить
+no_notifications=Нет уведомлений

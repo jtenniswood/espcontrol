@@ -340,3 +340,11 @@ lock_unlocked=Desbloqueado
 speakers_ungrouped=Sin agrupar
 presence_detected=Detectado
 presence_clear=Despejado
+
+# Notification card
+notification=Notificación
+information=Información
+warning=Advertencia
+alert=Alerta
+acknowledge=Confirmar
+no_notifications=Sin notificaciones

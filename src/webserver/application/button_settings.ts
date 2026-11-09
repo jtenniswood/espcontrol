@@ -829,6 +829,7 @@ export function createButtonSettingsFeature(
             requireField: requireField,
             requireEntityDomain: requireEntityDomain,
             clearFieldError: clearFieldError,
+            showFieldError: showFieldError,
             toggleRow: toggleRow,
             cardSize: c.sizes[slot] || 1,
             idPrefix: idPrefix,
@@ -907,7 +908,7 @@ export function createButtonSettingsFeature(
         const hasConditionalColourSettings = sensorColours || actionColours;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
         let resetConditionalColours: (() => void) | undefined;
-        if (b.type !== "image" && b.type !== "wifi_qr_card") {
+        if (b.type !== "image" && b.type !== "wifi_qr_card" && b.type !== "notification") {
             let refreshActiveColourControls: (() => void) | undefined;
             // Keep the draft choice while Matching or Global is selected.
             let customActiveColor = configOptionValue(b.options, "card_on_color");

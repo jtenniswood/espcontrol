@@ -340,3 +340,11 @@ lock_unlocked=Kilidi açık
 speakers_ungrouped=Gruplanmamış
 presence_detected=Algılandı
 presence_clear=Boş
+
+# Notification card
+notification=Bildirim
+information=Bilgi
+warning=Uyarı
+alert=Alarm
+acknowledge=Onayla
+no_notifications=Bildirim yok

@@ -340,3 +340,11 @@ lock_unlocked=Sbloccato
 speakers_ungrouped=Non raggruppato
 presence_detected=Rilevato
 presence_clear=Libero
+
+# Notification card
+notification=Notifica
+information=Informazione
+warning=Avviso
+alert=Allarme
+acknowledge=Conferma
+no_notifications=Nessuna notifica

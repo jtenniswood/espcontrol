@@ -340,3 +340,11 @@ lock_unlocked=Odklenjeno
 speakers_ungrouped=Brez skupine
 presence_detected=Zaznano
 presence_clear=Prosto
+
+# Notification card
+notification=Obvestilo
+information=Informacija
+warning=Opozorilo
+alert=Alarm
+acknowledge=Potrdi
+no_notifications=Ni obvestil
