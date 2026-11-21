@@ -180,35 +180,37 @@ int main() {
   // The retry loop and retained metadata must wait for a different token.
   const std::string old_picture = "http://ha/api/camera_proxy/camera.test?token=old";
   const std::string new_picture = "http://ha/api/camera_proxy/camera.test?token=new";
-  for (bool expanded : {false, true}) {
-    reset();
-    auto &card = contexts[0];
-    card.entity_id = "camera.test";
-    card.modal = expanded;
-    card.source_url = old_picture;
-    card.next_download_retry_ms = esphome::now + 2000;
-    const std::string failed_url = old_picture + (expanded ? "&width=480" : "&width=150");
-    image_card_reject_camera_token(&card, 403, failed_url);
-    image_card_reject_camera_token(&card, 401, "http://ha/unrelated?token=old");
-    image_card_reject_camera_token(&card, 401, "http://ha/api/camera_proxy/camera.other?token=old");
-    assert(card.source_url == old_picture && card.next_download_retry_ms == esphome::now + 2000);
-    assert(camera_metadata_refreshes == 0);
+  for (int status : {401, 403}) {
+    for (bool expanded : {false, true}) {
+      reset();
+      auto &card = contexts[0];
+      card.entity_id = "camera.test";
+      card.modal = expanded;
+      card.source_url = old_picture;
+      card.next_download_retry_ms = esphome::now + 2000;
+      const std::string failed_url = old_picture + (expanded ? "&width=480" : "&width=150");
+      image_card_reject_camera_token(&card, 500, failed_url);
+      image_card_reject_camera_token(&card, status, "http://ha/unrelated?token=old");
+      image_card_reject_camera_token(&card, status, "http://ha/api/camera_proxy/camera.other?token=old");
+      assert(card.source_url == old_picture && card.next_download_retry_ms == esphome::now + 2000);
+      assert(camera_metadata_refreshes == 0);
 
-    image_card_reject_camera_token(&card, 401, failed_url);
-    assert(card.source_url.empty() && card.next_download_retry_ms == 0);
-    assert(camera_metadata_refreshes == 1);
-    esphome::now += 30000;
-    image_card_refresh_due();
-    image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=old");
-    assert(tile_requests == 0 && modal_requests == 0 && card.source_url.empty());
+      image_card_reject_camera_token(&card, status, failed_url);
+      assert(card.source_url.empty() && card.next_download_retry_ms == 0);
+      assert(camera_metadata_refreshes == 1);
+      esphome::now += 30000;
+      image_card_refresh_due();
+      image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=old");
+      assert(tile_requests == 0 && modal_requests == 0 && card.source_url.empty());
 
-    image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=new");
-    assert(card.source_url == new_picture);
-    assert(tile_requests == !expanded && modal_requests == expanded);
-    image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=old");
-    image_card_reject_camera_token(&card, 401, failed_url);
-    assert(card.source_url == new_picture);  // A late event cannot remove a newer source.
-    assert(tile_requests == !expanded && modal_requests == expanded);
+      image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=new");
+      assert(card.source_url == new_picture);
+      assert(tile_requests == !expanded && modal_requests == expanded);
+      image_card_handle_picture(&card, "/api/camera_proxy/camera.test?token=old");
+      image_card_reject_camera_token(&card, status, failed_url);
+      assert(card.source_url == new_picture);  // A late event cannot remove a newer source.
+      assert(tile_requests == !expanded && modal_requests == expanded);
+    }
   }
 
   // Returning to a cached image on a subpage must reload discarded playback

@@ -11,6 +11,7 @@
 #include "esp_heap_caps.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "mbedtls/sha256.h"
 #endif
 
 #include "esphome/core/version.h"
@@ -1788,9 +1789,20 @@ inline bool image_card_uses_rejected_camera_token(const ImageCardCtx *ctx, const
 
 inline void image_card_reject_camera_token(ImageCardCtx *ctx, int status,
                                            const std::string &url) {
-  if (status != 401 || !ctx->active) return;
+  if ((status != 401 && status != 403) || !ctx->active) return;
   const auto token = image_card_camera_proxy_token(ctx, url);
   if (token.empty()) return;
+
+#ifdef ESP_PLATFORM
+  unsigned char digest[32];
+  if (status == 403 &&
+      mbedtls_sha256(reinterpret_cast<const unsigned char *>(token.data()),
+                     token.size(), digest, 0) == 0) {
+    ESP_LOGD("image_card", "Camera proxy rejected %s: token_sha256_prefix=%02x%02x%02x%02x%02x%02x",
+             ctx->entity_id.c_str(), unsigned(digest[0]), unsigned(digest[1]), unsigned(digest[2]),
+             unsigned(digest[3]), unsigned(digest[4]), unsigned(digest[5]));
+  }
+#endif
 
   // Tile and expanded requests use different sizes but share the same token.
   // Remove the rejected source from both retry paths and ignore retained copies.
