@@ -34,13 +34,15 @@ class FlushTask {
     rotated_ = allocate_(bytes);
 #endif
     if constexpr (DOUBLE_BUFFER) second_ = allocate_(bytes);
-    queue_ = xQueueCreate(1, sizeof(Job));
-    done_ = xSemaphoreCreateBinary();
+    if constexpr (USE_WORKER) {
+      queue_ = xQueueCreate(1, sizeof(Job));
+      done_ = xSemaphoreCreateBinary();
+    }
 
     ppa_client_config_t config{};
     config.oper_type = PPA_OPERATION_SRM;
     config.max_pending_trans_num = 1;
-    if ((DOUBLE_BUFFER && second_ == nullptr) || queue_ == nullptr || done_ == nullptr ||
+    if ((DOUBLE_BUFFER && second_ == nullptr) || (USE_WORKER && (queue_ == nullptr || done_ == nullptr)) ||
 #ifndef USE_ESPCONTROL_DIRECT_DSI
         rotated_ == nullptr ||
 #endif
@@ -50,8 +52,9 @@ class FlushTask {
     }
 
     panel_ = &panel;
-    if (xTaskCreatePinnedToCore(run_, "v3_display", 4096, this, uxTaskPriorityGet(nullptr), &worker_,
-                                1 - xPortGetCoreID()) != pdPASS) {
+    if (USE_WORKER &&
+        xTaskCreatePinnedToCore(run_, "v3_display", 4096, this, uxTaskPriorityGet(nullptr), &worker_,
+                               1 - xPortGetCoreID()) != pdPASS) {
       cleanup_();
       return 0;
     }
@@ -62,8 +65,10 @@ class FlushTask {
     if constexpr (DOUBLE_BUFFER)
       lv_display_set_buffers(display, first->data, second_, first->data_size, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush_);
-    lv_display_set_flush_wait_cb(display, [](lv_display_t *) { instance().finish_(); });
-    lv_display_add_event_cb(display, [](lv_event_t *) { instance().finish_(); }, LV_EVENT_REFR_READY, nullptr);
+    if constexpr (USE_WORKER) {
+      lv_display_set_flush_wait_cb(display, [](lv_display_t *) { instance().finish_(); });
+      lv_display_add_event_cb(display, [](lv_event_t *) { instance().finish_(); }, LV_EVENT_REFR_READY, nullptr);
+    }
 #ifdef USE_ESPCONTROL_DIRECT_DSI
     return DOUBLE_BUFFER ? bytes : 0;
 #else
@@ -93,6 +98,11 @@ class FlushTask {
 #else
   static constexpr bool DOUBLE_BUFFER = true;
 #endif
+#ifdef USE_ESPCONTROL_SYNC_FLUSH
+  static constexpr bool USE_WORKER = false;
+#else
+  static constexpr bool USE_WORKER = true;
+#endif
 
   static size_t aligned_(size_t bytes) { return (bytes + ALIGNMENT - 1) & ~(ALIGNMENT - 1); }
 
@@ -117,19 +127,26 @@ class FlushTask {
 
   static void flush_(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
     auto &task = instance();
-    task.finish_();
+    if constexpr (USE_WORKER) task.finish_();
     Job job{*area, pixels, {area->x1, area->y1, lv_area_get_width(area), lv_area_get_height(area)}, {}};
-    // LVGL waits before reusing a single buffer or submitting its next region
-    // when double buffered. The refresh-end callback
-    // also drains the last region before ESPHome can write the panel again.
     if (!task.lvgl_->is_paused() &&
         task.lvgl_->get_rotation() == esphome::display::DISPLAY_ROTATION_90_DEGREES &&
         plan_clockwise_region(job.input, task.panel_->get_width_internal(), task.panel_->get_height_internal(),
-                              task.capacity_, job.output) && xQueueSend(task.queue_, &job, 0) == pdTRUE) {
-      task.pending_job_ = job;
-      task.pending_ = true;
-      if (lv_display_flush_is_last(display)) task.finish_();
-      return;
+                              task.capacity_, job.output)) {
+      if constexpr (USE_WORKER) {
+        // LVGL waits before reusing a single buffer or submitting its next
+        // region when double buffered. Drain the last region before returning.
+        if (xQueueSend(task.queue_, &job, 0) == pdTRUE) {
+          task.pending_job_ = job;
+          task.pending_ = true;
+          if (lv_display_flush_is_last(display)) task.finish_();
+          return;
+        }
+      } else if (task.rotate_and_transfer_(job)) {
+        ++task.processed_regions_;
+        lv_display_flush_ready(display);
+        return;
+      }
     }
     task.original_flush_(display, area, pixels);
   }

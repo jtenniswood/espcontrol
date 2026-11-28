@@ -150,6 +150,11 @@ the two-buffer direct build to see how much rendering benefits from overlap
 with pixel transfers. Expect zero additional worker pixel-buffer bytes and
 nonzero worker regions. LVGL waits before reusing its only draw buffer.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-direct-dsi-sync.yaml`
+profile calls the accelerator from the LVGL flush callback. Use the
+single-buffer worker build as its control. Expect nonzero `native_flush_regions`
+and no `display_worker` in `cpu_task_ticks` for the synchronous profile.
+
 ```sh
 npm run test:device-runtime -- --host 192.168.6.103 --capture-display --output build/display-baseline
 python3 scripts/summarize_display_benchmark.py build/display-baseline/display-benchmark.log
