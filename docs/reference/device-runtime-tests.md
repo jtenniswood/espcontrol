@@ -252,6 +252,15 @@ and Web Serial manifest. Use the original V3 factory profile as the
 compatibility control for provisioning, Home Assistant discovery and
 actions, and OTA. The pilot exposes the regular V3 API.
 
+Include `builds/support/v3_scanout_benchmark.yaml` as an extra package in
+both the standard and native V3 test builds to time redraws against the
+display's DPI vertical-sync signal. Compare `render_us` from LVGL render
+start through frame transfer and `to_vsync_us` from that point to the
+first subsequent vertical sync. Check the dropped sample count before
+comparing timings. The electrical measurement ends at panel synchronization.
+Physical touch acquisition and the LCD's visible response require separate
+measurements.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

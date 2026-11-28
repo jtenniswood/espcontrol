@@ -18,6 +18,10 @@
 
 #include "esp_lcd_mipi_dsi.h"
 
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+#include <atomic>
+#endif
+
 namespace esphome::mipi_dsi {
 
 constexpr static const char *const TAG = "display.mipi_dsi";
@@ -90,6 +94,11 @@ class MipiDsi final : public display::Display {
   void *rgb565_scanout_buffer();
 #endif
 
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  void arm_scanout_sample();
+  bool take_scanout_sample(uint32_t &vsync_us);
+#endif
+
 #ifdef USE_ESPCONTROL_STAGED_DSI
   size_t enable_staged_draw(size_t bytes);
   void set_staged_refresh(bool active);
@@ -130,6 +139,14 @@ class MipiDsi final : public display::Display {
   esp_lcd_dsi_bus_handle_t bus_handle_{};
   esp_lcd_panel_io_handle_t io_handle_{};
   SemaphoreHandle_t io_lock_{};
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  static bool scanout_vsync_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *context);
+  static bool scanout_transfer_done_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *context);
+  enum class ScanoutSampleState : uint32_t { IDLE, ARMED, READY };
+  static_assert(std::atomic<ScanoutSampleState>::is_always_lock_free);
+  std::atomic<ScanoutSampleState> scanout_sample_state_{ScanoutSampleState::IDLE};
+  uint32_t scanout_sample_us_{0};
+#endif
 #ifdef USE_ESPCONTROL_STAGED_DSI
   bool wait_for_staged_draw_();
   bool try_staged_draw_(int x, int y, int width, int height, const uint8_t *pixels);

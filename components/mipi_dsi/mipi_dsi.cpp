@@ -4,6 +4,10 @@
 #include "dpi_timing.h"
 #include "esp_clk_tree.h"
 #include "esphome/core/helpers.h"
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+#include "esp_attr.h"
+#include "esp_timer.h"
+#endif
 #ifdef USE_ESPCONTROL_STAGED_DSI
 #include <cstring>
 #include "esp_heap_caps.h"
@@ -17,12 +21,43 @@ namespace esphome::mipi_dsi {
 // Maximum bytes to log for init commands (truncated if larger)
 static constexpr size_t MIPI_DSI_MAX_CMD_LOG_BYTES = 64;
 
-static bool notify_refresh_ready(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *edata, void *user_ctx) {
+static bool
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+IRAM_ATTR
+#endif
+notify_refresh_ready(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *edata, void *user_ctx) {
   SemaphoreHandle_t sem = static_cast<SemaphoreHandle_t>(user_ctx);
   BaseType_t need_yield = pdFALSE;
   xSemaphoreGiveFromISR(sem, &need_yield);
   return (need_yield == pdTRUE);
 }
+
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+void MipiDsi::arm_scanout_sample() {
+  this->scanout_sample_state_.store(ScanoutSampleState::ARMED, std::memory_order_release);
+}
+
+bool MipiDsi::take_scanout_sample(uint32_t &vsync_us) {
+  if (this->scanout_sample_state_.load(std::memory_order_acquire) != ScanoutSampleState::READY) return false;
+  vsync_us = this->scanout_sample_us_;
+  this->scanout_sample_state_.store(ScanoutSampleState::IDLE, std::memory_order_release);
+  return true;
+}
+
+bool IRAM_ATTR MipiDsi::scanout_vsync_(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t *, void *context) {
+  auto &panel = *static_cast<MipiDsi *>(context);
+  if (panel.scanout_sample_state_.load(std::memory_order_acquire) == ScanoutSampleState::ARMED) {
+    panel.scanout_sample_us_ = static_cast<uint32_t>(esp_timer_get_time());
+    panel.scanout_sample_state_.store(ScanoutSampleState::READY, std::memory_order_release);
+  }
+  return false;
+}
+
+bool IRAM_ATTR MipiDsi::scanout_transfer_done_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data,
+                                              void *context) {
+  return notify_refresh_ready(panel, data, static_cast<MipiDsi *>(context)->io_lock_);
+}
+#endif
 
 void MipiDsi::smark_failed(const LogString *message, esp_err_t err) {
   ESP_LOGE(TAG, "%s: %s", LOG_STR_ARG(message), esp_err_to_name(err));
@@ -249,11 +284,19 @@ void MipiDsi::setup() {
     }
   }
   this->io_lock_ = xSemaphoreCreateBinary();
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  esp_lcd_dpi_panel_event_callbacks_t cbs{};
+  cbs.on_color_trans_done = scanout_transfer_done_;
+  cbs.on_vsync = scanout_vsync_;
+  void *callback_context = this;
+#else
   esp_lcd_dpi_panel_event_callbacks_t cbs = {
       .on_color_trans_done = notify_refresh_ready,
   };
+  void *callback_context = this->io_lock_;
+#endif
 
-  err = (esp_lcd_dpi_panel_register_event_callbacks(this->handle_, &cbs, this->io_lock_));
+  err = (esp_lcd_dpi_panel_register_event_callbacks(this->handle_, &cbs, callback_context));
   if (err != ESP_OK) {
     this->smark_failed(LOG_STR("Failed to register callbacks"), err);
     return;

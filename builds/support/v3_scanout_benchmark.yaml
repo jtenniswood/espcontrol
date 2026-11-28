@@ -1,0 +1,16 @@
+# Use with the standard or native V3 profile to time refresh against DPI VSYNC.
+esphome:
+  build_flags:
+    - -DUSE_ESPCONTROL_SCANOUT_BENCHMARK
+  includes:
+    - display_scanout_benchmark.h
+  on_boot:
+    - priority: -110
+      then:
+        - lambda: |-
+            espcontrol::display_benchmark::scanout_probe().attach(id(main_lvgl)->get_disp(), *id(my_display));
+
+interval:
+  - interval: 10ms
+    then:
+      - lambda: 'espcontrol::display_benchmark::scanout_probe().poll();'
