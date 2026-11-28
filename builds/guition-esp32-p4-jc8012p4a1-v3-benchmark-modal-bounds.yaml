@@ -1,8 +1,0 @@
-# Restrict redraws to the climate panel while retaining its touch-blocking overlay.
-packages:
-  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-light-actions.yaml
-
-esphome:
-  build_path: build/espcontrol-jc8012p4a1-v3-modal-bounds
-  build_flags:
-    - -DUSE_ESPCONTROL_CLIMATE_MODAL_PANEL_BOUNDS

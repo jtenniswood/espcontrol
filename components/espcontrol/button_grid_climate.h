@@ -2154,7 +2154,7 @@ inline void climate_control_layout_modal(ClimateControlCtx *ctx) {
   if (!compact_portrait && chip_gap < (compact_control ? 10 : 16)) chip_gap = compact_control ? 10 : 16;
 
   control_modal_apply_panel_layout(ui.overlay, ui.panel, layout,
-    control_modal_card_radius(ctx->btn), control_modal_uses_panel_bounds(ControlModalKind::CLIMATE));
+    control_modal_card_radius(ctx->btn));
   control_modal_apply_back_button_layout(ui.back_btn, layout);
   ClimateControlVisibleTabs visible_tabs = climate_control_visible_tabs(ctx);
   ControlModalTabLayout tabs_layout = climate_control_calc_tab_layout(ctx, layout);
