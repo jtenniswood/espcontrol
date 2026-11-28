@@ -189,6 +189,13 @@ profile on the same panel. Check `timer_runs`, `command_runs`, the worker's
 remaining stack, and `lvgl_timer_task` in the CPU breakdown. Compare idle and
 interaction timing and memory before relying on a dedicated task for a pilot.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-deadline.yaml` profile
+skips the task handoff while LVGL's next timer is still in the future. It keeps
+the same stack size, core and display transfers. Compare it with the serialized
+UI task profile. Record `skipped_timer_runs` and check ordinary and rapid taps,
+the configured long press, rotation and wake, and pending Home Assistant
+updates. Use idle windows with equal redraw work when comparing CPU.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

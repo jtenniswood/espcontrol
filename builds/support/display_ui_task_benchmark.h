@@ -19,10 +19,11 @@ inline void start_ui_task() {
 inline void report_ui_task() {
   auto &task = DisplayUiTask::instance();
   if (!task.worker()) return;
-  ESP_LOGI("display_ui_task", "timer_runs=%lu command_runs=%lu stack_free=%lu",
+  ESP_LOGI("display_ui_task", "timer_runs=%lu command_runs=%lu stack_free=%lu skipped_timer_runs=%lu",
            static_cast<unsigned long>(task.timer_runs()),
            static_cast<unsigned long>(task.command_runs()),
-           static_cast<unsigned long>(uxTaskGetStackHighWaterMark(task.worker())));
+           static_cast<unsigned long>(uxTaskGetStackHighWaterMark(task.worker())),
+           static_cast<unsigned long>(task.skipped_timer_runs()));
 }
 
 }  // namespace espcontrol::display_benchmark

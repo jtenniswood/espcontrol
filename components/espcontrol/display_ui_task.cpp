@@ -15,6 +15,9 @@ DisplayUiTask &DisplayUiTask::instance() {
 bool DisplayUiTask::start() {
   if (worker_) return true;
   caller_ = xTaskGetCurrentTaskHandle();
+#ifdef USE_ESPCONTROL_UI_TASK_DEADLINE
+  deadline_ = {};
+#endif
   finished_ = xSemaphoreCreateBinary();
   if (!finished_) return false;
   if (xTaskCreatePinnedToCore(worker_loop, "v3_ui", STACK_BYTES, this, uxTaskPriorityGet(caller_),
@@ -51,7 +54,22 @@ uint32_t DisplayUiTask::run(Work work, void *context) {
 
 uint32_t DisplayUiTask::timer_work(void *) { return __real_lv_timer_handler(); }
 
-uint32_t DisplayUiTask::timer_handler() { return run(timer_work); }
+uint32_t DisplayUiTask::timer_handler() {
+#ifdef USE_ESPCONTROL_UI_TASK_DEADLINE
+  if (worker_ && xTaskGetCurrentTaskHandle() == caller_) {
+    const uint32_t now = lv_tick_get();
+    // LVGL invalidates this cache when a timer is created, made ready,
+    // reset or resumed. Both tasks access LVGL serially in this profile.
+    const uint32_t remaining = deadline_.remaining(now, lv_timer_get_time_until_next());
+    if (remaining != 0) {
+      ++skipped_timer_runs_;
+      return remaining;
+    }
+    deadline_.record_pass(now);
+  }
+#endif
+  return run(timer_work);
+}
 
 void DisplayUiTask::worker_loop(void *context) {
   auto &task = *static_cast<DisplayUiTask *>(context);

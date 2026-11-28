@@ -750,6 +750,11 @@ target_compile_features(light_ui_state_inbox_test PRIVATE cxx_std_17)
 target_compile_options(light_ui_state_inbox_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(light_ui_state_inbox_test PRIVATE ../../components/espcontrol)
 add_test(NAME light_ui_state_inbox_test COMMAND light_ui_state_inbox_test)
+add_executable(display_ui_deadline_test display_ui_deadline_test.cpp)
+target_compile_features(display_ui_deadline_test PRIVATE cxx_std_17)
+target_compile_options(display_ui_deadline_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(display_ui_deadline_test PRIVATE ../../components/espcontrol)
+add_test(NAME display_ui_deadline_test COMMAND display_ui_deadline_test)
 add_test(NAME p4_pipeline_runtime_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/p4_pipeline_runtime_test.py)

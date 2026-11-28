@@ -6,6 +6,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#ifdef USE_ESPCONTROL_UI_TASK_DEADLINE
+#include "display_ui_deadline.h"
+#endif
 
 namespace espcontrol {
 
@@ -25,6 +28,13 @@ class DisplayUiTask {
   TaskHandle_t worker() const { return worker_; }
   uint32_t timer_runs() const { return timer_runs_; }
   uint32_t command_runs() const { return command_runs_; }
+  uint32_t skipped_timer_runs() const {
+#ifdef USE_ESPCONTROL_UI_TASK_DEADLINE
+    return skipped_timer_runs_;
+#else
+    return 0;
+#endif
+  }
 
  private:
   static void worker_loop(void *context);
@@ -38,6 +48,10 @@ class DisplayUiTask {
   uint32_t result_{0};
   uint32_t timer_runs_{0};
   uint32_t command_runs_{0};
+#ifdef USE_ESPCONTROL_UI_TASK_DEADLINE
+  DisplayUiDeadline deadline_;
+  uint32_t skipped_timer_runs_{0};
+#endif
 };
 
 }  // namespace espcontrol

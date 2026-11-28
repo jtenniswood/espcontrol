@@ -1,0 +1,8 @@
+# Compare timer deadline checks without changing the UI task's stack or core.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-task.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-ui-deadline
+  build_flags:
+    - -DUSE_ESPCONTROL_UI_TASK_DEADLINE
