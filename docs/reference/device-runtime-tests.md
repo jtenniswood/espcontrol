@@ -144,6 +144,12 @@ reports nonzero `native_flush_regions` and half the worker's `native_flush_bytes
 Compare `lvgl_flushed_pixels` to confirm both runs submitted comparable work.
 Use high-speed video to check scanout, since writes and scanout can overlap.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-direct-dsi-single-buffer.yaml`
+profile uses the same direct path with one LVGL draw buffer. Compare it with
+the two-buffer direct build to see how much rendering benefits from overlap
+with pixel transfers. Expect zero additional worker pixel-buffer bytes and
+nonzero worker regions. LVGL waits before reusing its only draw buffer.
+
 ```sh
 npm run test:device-runtime -- --host 192.168.6.103 --capture-display --output build/display-baseline
 python3 scripts/summarize_display_benchmark.py build/display-baseline/display-benchmark.log
