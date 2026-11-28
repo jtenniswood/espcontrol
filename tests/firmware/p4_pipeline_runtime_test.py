@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 production = (root / "components/artwork_image/artwork_image.cpp").read_text()
-pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif", 1)[0]
+pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif\n\ninline bool is_color_on", 1)[0]
 pipeline = "struct P4PipelineJob {" + pipeline.replace(" private:", " public:")
 source = r'''
 #include <algorithm>
