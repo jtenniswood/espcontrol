@@ -745,6 +745,11 @@ target_compile_features(remote_navigation_queue_test PRIVATE cxx_std_17)
 target_compile_options(remote_navigation_queue_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(remote_navigation_queue_test PRIVATE ../../components/espcontrol)
 add_test(NAME remote_navigation_queue_test COMMAND remote_navigation_queue_test)
+add_executable(light_ui_state_inbox_test light_ui_state_inbox_test.cpp)
+target_compile_features(light_ui_state_inbox_test PRIVATE cxx_std_17)
+target_compile_options(light_ui_state_inbox_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(light_ui_state_inbox_test PRIVATE ../../components/espcontrol)
+add_test(NAME light_ui_state_inbox_test COMMAND light_ui_state_inbox_test)
 add_test(NAME p4_pipeline_runtime_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/p4_pipeline_runtime_test.py)

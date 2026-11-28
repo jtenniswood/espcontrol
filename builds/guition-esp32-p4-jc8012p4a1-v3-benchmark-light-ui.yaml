@@ -1,0 +1,8 @@
+# Route Home Assistant light updates through the V3 display owner.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-remote-navigation.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-light-ui
+  build_flags:
+    - -DUSE_ESPCONTROL_LIGHT_UI_INBOX

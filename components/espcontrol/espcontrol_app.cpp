@@ -1,4 +1,7 @@
 #include "espcontrol_app.h"
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+#include "light_ui_state_inbox.h"
+#endif
 #include "device_reset.h"
 #include "espcontrol_mcp_endpoint.h"
 #include "display_capture_endpoint.h"
@@ -622,6 +625,9 @@ void EspControlApp::loop() {
     retry_configuration_compatibility();
   }
   if (shutting_down_) return;
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  if (auto pump = light_ui_pump()) pump();
+#endif
 #ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
   // ESPHome still owns LVGL in this profile. This pump runs even while
   // refresh is paused, so closing a modal does not have to wake the panel.
@@ -642,6 +648,9 @@ void EspControlApp::loop() {
 }
 
 void EspControlApp::on_safe_shutdown() {
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  light_ui_pump() = nullptr;
+#endif
 #ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
   remote_navigation_.close();
 #endif

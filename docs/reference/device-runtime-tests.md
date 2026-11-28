@@ -172,6 +172,14 @@ open and close pairs in order, including while the display is asleep or Home
 Assistant reconnects. Verify that a stopped wake script cannot open stale
 controls and that the paired Home Assistant actions retain their arguments.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-light-ui.yaml` profile
+delivers Home Assistant Light Control state to the current display owner. Test
+a light card on the main grid and on a subpage. Open its modal and change the
+brightness and colour temperature from Home Assistant while dragging and after
+release. Reconfigure the card while state updates are arriving and verify the
+replacement card receives only its own state. Compare the visible value and the
+Home Assistant command sent on release with the remote navigation profile.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during
