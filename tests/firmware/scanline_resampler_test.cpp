@@ -155,6 +155,14 @@ int main() {
     assert(!std::memcmp(wide.data(), fast.data(), wide.size() * sizeof(ResampleColor)));
   }
 
+  // The hardware JPEG frame path uses the unbounded fast filter without an
+  // axis cache. Check the V3 benchmark's 720p-to-tile resize geometry.
+  std::vector<ResampleColor> jpeg(1280 * 720);
+  for (size_t i = 0; i < jpeg.size(); ++i) jpeg[i] = radar[i % radar.size()];
+  const auto jpeg_wide = resize(jpeg, 1280, 720, 512, 288, 512, 288);
+  const auto jpeg_fast = resize(jpeg, 1280, 720, 512, 288, 512, 288, 0, 0, true);
+  assert(!std::memcmp(jpeg_wide.data(), jpeg_fast.data(), jpeg_wide.size() * sizeof(ResampleColor)));
+
   // Native-arithmetic bounds, extreme fit dimensions and fallback must
   // preserve the wide filter exactly, including fully bright colour sums.
   for (const auto &dimensions : {std::pair{16384, 1}, std::pair{1, 16384},

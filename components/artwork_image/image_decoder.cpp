@@ -162,6 +162,9 @@ void ImageDecoder::draw_rgb565_block(int x, int y, int w, int h, const uint8_t *
       this->y_offset_, this->x_scale_, this->y_scale_, x, y, w, h, data);
 }
 
+#if defined(USE_ESPCONTROL_FAST_RGB565_RESIZE) && defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("O3")))
+#endif
 void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes,
                                      const uint8_t *data) {
   if (this->failed_ || !data || width <= 0 || height <= 0 ||
@@ -198,16 +201,25 @@ void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes,
   const bool big_endian = this->image_->is_big_endian();
   for (int y = 0; y < height; y++) {
     const uint8_t *row = data + static_cast<size_t>(y) * stride_bytes;
-    if (!this->resampler_.push_row(y, [row, big_endian](int x) {
-          const uint16_t pixel = big_endian ? (row[x * 2] << 8) | row[x * 2 + 1]
-                                            : row[x * 2] | (row[x * 2 + 1] << 8);
-          const uint8_t r = (pixel >> 11) & 31, g = (pixel >> 5) & 63, b = pixel & 31;
-          return ResampleColor{static_cast<uint8_t>((r << 3) | (r >> 2)),
-                               static_cast<uint8_t>((g << 2) | (g >> 4)),
-                               static_cast<uint8_t>((b << 3) | (b >> 2))};
-        }, [this](int x, int y, ResampleColor color) {
-          this->image_->draw_pixel_(x, y, Color(color.r, color.g, color.b, 0xFF));
-        })) {
+    const auto read_pixel = [row, big_endian](int x) {
+      const uint16_t pixel = big_endian ? (row[x * 2] << 8) | row[x * 2 + 1]
+                                        : row[x * 2] | (row[x * 2 + 1] << 8);
+      const uint8_t r = (pixel >> 11) & 31, g = (pixel >> 5) & 63, b = pixel & 31;
+      return ResampleColor{static_cast<uint8_t>((r << 3) | (r >> 2)),
+                           static_cast<uint8_t>((g << 2) | (g >> 4)),
+                           static_cast<uint8_t>((b << 3) | (b >> 2))};
+    };
+    const auto emit = [this](int x, int y, ResampleColor color) {
+      this->image_->draw_pixel_(x, y, Color(color.r, color.g, color.b, 0xFF));
+    };
+#ifdef USE_ESPCONTROL_FAST_RGB565_RESIZE
+    // The existing fast filter uses bounded 32-bit arithmetic and keeps the
+    // wide path for dimensions beyond its exact range.
+    const bool completed = this->resampler_.push_row_fast(y, read_pixel, emit);
+#else
+    const bool completed = this->resampler_.push_row(y, read_pixel, emit);
+#endif
+    if (!completed) {
       this->failed_ = true;
       break;
     }
