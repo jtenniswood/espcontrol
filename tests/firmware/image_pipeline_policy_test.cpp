@@ -12,6 +12,7 @@ using esphome::artwork_image::image_pipeline_cached_target_changed;
 using esphome::artwork_image::image_pipeline_memory_failure;
 using esphome::artwork_image::image_pipeline_modal_max_target_side;
 using esphome::artwork_image::image_resize_aspect_differs;
+using esphome::artwork_image::image_resize_geometry;
 using esphome::artwork_image::image_pipeline_should_cancel_modal_cleanup;
 using esphome::artwork_image::image_pipeline_should_preempt_stale_modal;
 using esphome::artwork_image::image_pipeline_should_retain_modal_cache;
@@ -291,6 +292,19 @@ int main() {
   assert(!image_resize_aspect_differs(600, 600, 320, 320));
   assert(!image_resize_aspect_differs(1200, 800, 480, 320));
   assert(image_resize_aspect_differs(1200, 800, 320, 480));
+
+  const auto native = image_resize_geometry(1280, 720, 0, 288, false);
+  assert(native.width == 1280 && native.height == 720);
+  assert(native.content_width == 1280 && native.content_height == 720);
+  const auto tile = image_resize_geometry(1280, 720, 512, 288, false);
+  assert(tile.content_width == 512 && tile.content_height == 288);
+  assert(tile.offset_x == 0 && tile.offset_y == 0);
+  const auto fit = image_resize_geometry(600, 600, 480, 320, false);
+  assert(fit.content_width == 320 && fit.content_height == 320);
+  assert(fit.offset_x == 80 && fit.offset_y == 0);
+  const auto crop = image_resize_geometry(600, 600, 480, 320, true);
+  assert(crop.content_width == 480 && crop.content_height == 480);
+  assert(crop.offset_x == 0 && crop.offset_y == -80);
 
   // PPA stores scale in sixteenth-step units. The old arbitrary ratio was
   // truncated (for example 0.672 to 0.625), leaving noisy right/bottom strips.

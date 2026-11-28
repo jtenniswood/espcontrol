@@ -150,6 +150,16 @@ static esp_err_t insecure_local_http_event_handler(esp_http_client_event_t *evt)
 #endif
 
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+static P4JpegTarget p4_jpeg_target(const ArtworkImage &image, ImageFormat format) {
+  return {image.get_fixed_width(), image.get_fixed_height(), image.get_resize_mode() == ImageResizeMode::COVER,
+          image.is_big_endian(),
+          image.hardware_acceleration_enabled() && !image.has_transparency() &&
+              image.image_type() == ImageType::IMAGE_TYPE_RGB565 &&
+              (format == ImageFormat::AUTO || format == ImageFormat::JPEG)};
+}
+#endif
+
 struct P4PipelineJob {
   ArtworkImage *owner{nullptr};
   uint32_t generation{0};
@@ -158,6 +168,9 @@ struct P4PipelineJob {
   char *url{nullptr};
   std::vector<http_request::Header> headers;
   std::atomic<bool> cancelled{false};
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+  P4JpegTarget jpeg_target;
+#endif
 
   ~P4PipelineJob() { heap_caps_free(this->url); }
 };
@@ -173,6 +186,11 @@ struct P4PipelineResult {
   uint32_t response_ready_ms{0};
   uint32_t first_byte_ms{0};
   uint32_t transfer_complete_ms{0};
+
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+  P4JpegTarget jpeg_target;
+  P4DecodedJpeg jpeg;
+#endif
 
   ~P4PipelineResult() { heap_caps_free(this->data); }
 
@@ -215,7 +233,11 @@ class P4ImagePipeline {
   }
 
   bool submit(ArtworkImage *owner, uint32_t generation, uint8_t priority,
-              const std::string &url, std::vector<http_request::Header> &headers) {
+              const std::string &url, std::vector<http_request::Header> &headers
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+              , const P4JpegTarget &jpeg_target
+#endif
+              ) {
     if (!this->ready_ || !owner || url.empty()) return false;
     auto *job = new (std::nothrow) P4PipelineJob();
     if (!job) return false;
@@ -229,6 +251,9 @@ class P4ImagePipeline {
     job->owner = owner;
     job->generation = generation;
     job->priority = priority;
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+    job->jpeg_target = jpeg_target;
+#endif
 
     this->lock_();
     this->cancel_locked_(owner);
@@ -303,6 +328,13 @@ class P4ImagePipeline {
         P4PipelineJob *job = this->next_job_();
         if (!job) break;
         P4PipelineResult *result = this->perform_(job);
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+        if (result && result->error == ESP_OK && result->status != HTTP_CODE_NOT_MODIFIED &&
+            p4_pipeline_http_status_is_success(result->status, is_ha_media_proxy_url(job->url))) {
+          result->jpeg_target = job->jpeg_target;
+          decode_p4_jpeg_in_background(result->data, result->size, job->jpeg_target, job->cancelled, result->jpeg);
+        }
+#endif
         this->lock_();
         this->active_ = nullptr;
         if (job->cancelled.load()) {
@@ -709,34 +741,8 @@ void ArtworkImage::release() {
 }
 
 size_t ArtworkImage::resize_(int width_in, int height_in) {
-  int width = this->fixed_width_;
-  int height = this->fixed_height_;
-  int content_width = width;
-  int content_height = height;
-  int offset_x = 0;
-  int offset_y = 0;
-  if (this->is_auto_resize_()) {
-    width = width_in;
-    height = height_in;
-    content_width = width;
-    content_height = height;
-  } else if (width_in > 0 && height_in > 0) {
-    if (image_resize_aspect_differs(width_in, height_in, this->fixed_width_, this->fixed_height_)) {
-      double width_scale = static_cast<double>(this->fixed_width_) / width_in;
-      double height_scale = static_cast<double>(this->fixed_height_) / height_in;
-      double scale = this->resize_mode_ == ImageResizeMode::COVER
-        ? std::max(width_scale, height_scale)
-        : std::min(width_scale, height_scale);
-      content_width = std::max(1, (static_cast<int>(width_in * scale) + 3) & ~3);
-      content_height = std::max(1, (static_cast<int>(height_in * scale) + 3) & ~3);
-      if (this->resize_mode_ != ImageResizeMode::COVER) {
-        if (content_width > this->fixed_width_) content_width = this->fixed_width_;
-        if (content_height > this->fixed_height_) content_height = this->fixed_height_;
-      }
-      offset_x = (this->fixed_width_ - content_width) / 2;
-      offset_y = (this->fixed_height_ - content_height) / 2;
-    }
-  }
+  const auto [width, height, content_width, content_height, offset_x, offset_y] = image_resize_geometry(
+      width_in, height_in, this->fixed_width_, this->fixed_height_, this->resize_mode_ == ImageResizeMode::COVER);
   size_t new_size = this->get_buffer_size_(width, height);
   if (!this->retired_buffers_.empty()) {
     ESP_LOGI(TAG, "Freeing retired artwork buffers before next decode: need=%zu retired_bytes=%zu",
@@ -1602,7 +1608,11 @@ bool ArtworkImage::start_p4_pipeline_(std::vector<http_request::Header> &headers
   this->p4_pipeline_generation_++;
   if (!P4ImagePipeline::instance().submit(
           this, this->p4_pipeline_generation_, static_cast<uint8_t>(this->p4_pipeline_priority_),
-          this->url_, headers)) {
+          this->url_, headers
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+          , p4_jpeg_target(*this, this->format_)
+#endif
+          )) {
     return false;
   }
   this->p4_pipeline_pending_ = true;
@@ -1678,6 +1688,27 @@ bool ArtworkImage::consume_p4_pipeline_result_() {
     this->fail_download_();
     return true;
   }
+
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+  if (result->jpeg.data && result->jpeg_target == p4_jpeg_target(*this, this->format_)) {
+    this->cleanup_retired_buffers_(true);
+    this->discard_decode_buffer_();
+    const auto &geometry = result->jpeg.geometry;
+    this->decode_buffer_ = std::exchange(result->jpeg.data, nullptr);
+    this->decode_buffer_width_ = geometry.width;
+    this->decode_buffer_height_ = geometry.height;
+    this->decode_content_width_ = geometry.content_width;
+    this->decode_content_height_ = geometry.content_height;
+    this->decode_offset_x_ = geometry.offset_x;
+    this->decode_offset_y_ = geometry.offset_y;
+    this->decode_started_ms_ = result->jpeg.started_ms;
+    this->peak_download_buffer_size_ = std::max(this->peak_download_buffer_size_, result->size);
+    delete result;
+    this->fill_fit_background_();
+    this->finish_download_();
+    return true;
+  }
+#endif
 
   size_t result_size = result->size;
   uint8_t *result_data = result->release_data();

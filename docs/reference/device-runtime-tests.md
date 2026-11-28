@@ -189,3 +189,11 @@ The summary drops an unfinished final report so CPU, frame timing, and touch
 counts describe the same interval. Capture at least two complete reports.
 For older captures without event counts, the summary uses the next report as
 the boundary and discards the last report.
+
+For a worker comparison, add `-DUSE_ESPCONTROL_P4_BACKGROUND_JPEG` to the fast-resize
+profile. The same hardware decoder and fit geometry apply. The worker path handles
+opaque RGB565 JPEGs received by the local P4 image pipeline. Confirm the hardware
+decode log has the `[worker]` suffix for each requested image, and confirm the
+numbered LVGL updates still arrive. Test fallback separately with progressive
+JPEGs, with a target-size change during transfer, and with cancelled refreshes
+before considering enabling this for users.
