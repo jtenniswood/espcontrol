@@ -654,6 +654,13 @@ void EspControlApp::loop() {
     if (applied && command.on_success) command.on_success();
   }
 #endif
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  for (std::size_t i = 0; i < LightUiActionQueue::CAPACITY; ++i) {
+    const auto action = light_ui_actions().take();
+    if (action.entity_id.empty()) break;
+    light_control_apply_action(action.kind, action.entity_id, action.value, action.min_kelvin, action.max_kelvin);
+  }
+#endif
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
@@ -665,6 +672,9 @@ void EspControlApp::loop() {
 }
 
 void EspControlApp::on_safe_shutdown() {
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  light_ui_actions().close();
+#endif
 #ifdef USE_ESPCONTROL_UI_TASK
   DisplayUiTask::instance().stop();
 #endif

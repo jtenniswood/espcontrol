@@ -1,4 +1,5 @@
 #include "remote_navigation_queue.h"
+#include "light_ui_action_queue.h"
 
 #include <cassert>
 #include <vector>
@@ -29,4 +30,21 @@ int main() {
   queue.close();
   assert(!queue.take().apply);
   assert(!queue.post({[] { return true; }, {}}));
+
+  using espcontrol::LightUiActionKind;
+  espcontrol::LightUiActionQueue light_actions;
+  std::string entity_id = "light.living_room";
+  assert(light_actions.post({LightUiActionKind::BRIGHTNESS, entity_id, 0}));
+  assert(light_actions.post({LightUiActionKind::TEMPERATURE, entity_id, 55, 2700, 6500}));
+  assert(light_actions.post({LightUiActionKind::POWER, entity_id, 1}));
+  entity_id.clear();
+  const auto brightness = light_actions.take();
+  assert(brightness.kind == LightUiActionKind::BRIGHTNESS && brightness.value == 0);
+  assert(brightness.entity_id == "light.living_room");
+  const auto temperature = light_actions.take();
+  assert(temperature.kind == LightUiActionKind::TEMPERATURE && temperature.value == 55);
+  assert(temperature.min_kelvin == 2700 && temperature.max_kelvin == 6500);
+  const auto power = light_actions.take();
+  assert(power.kind == LightUiActionKind::POWER && power.value == 1);
+  assert(light_actions.take().entity_id.empty());
 }

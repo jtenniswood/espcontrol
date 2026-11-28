@@ -203,6 +203,13 @@ Compare it with the deadline profile and include a tap with both edges in one
 loop, a drag followed by release, and a held touch. Verify that an idle screen
 still responds to Home Assistant-driven redraws.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-light-actions.yaml`
+profile queues outgoing Light Control modal commands for ESPHome to send after
+the UI operation ends. On the same panel, exercise power, brightness, colour
+temperature, and colour presets against Home Assistant. Check that commands
+arrive in order when switching controls quickly. A scripted LVGL release on
+the UI task can verify the command path independently of physical touch timing.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

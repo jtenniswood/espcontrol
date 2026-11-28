@@ -26,6 +26,7 @@ class DisplayUiTask {
   uint32_t timer_handler();
 
   TaskHandle_t worker() const { return worker_; }
+  bool is_worker() const { return worker_ && xTaskGetCurrentTaskHandle() == worker_; }
   uint32_t timer_runs() const { return timer_runs_; }
   uint32_t command_runs() const { return command_runs_; }
   uint32_t skipped_timer_runs() const {

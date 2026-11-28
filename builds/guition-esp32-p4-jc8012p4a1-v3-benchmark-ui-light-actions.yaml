@@ -1,0 +1,8 @@
+# Dispatch Light Control commands through ESPHome after the UI callback returns.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-touch-idle.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-ui-light-actions
+  build_flags:
+    - -DUSE_ESPCONTROL_LIGHT_UI_ACTIONS

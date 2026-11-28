@@ -14,6 +14,10 @@
 #include "media_volume_capability.h"
 #include "number_slider_policy.h"
 #include "light_ui_state_inbox.h"
+#include "light_ui_action_queue.h"
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+#include "display_ui_task.h"
+#endif
 #ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
 #include <algorithm>
 #include <memory>
@@ -803,6 +807,39 @@ inline void light_control_style_slider(lv_obj_t *slider, uint32_t accent_color) 
   lv_obj_set_style_height(slider, 0, LV_PART_KNOB);
 }
 
+inline void light_control_apply_action(espcontrol::LightUiActionKind kind, const std::string &entity_id,
+                                       int value, int min_kelvin, int max_kelvin) {
+  switch (kind) {
+    case espcontrol::LightUiActionKind::POWER:
+      if (value) send_turn_on_action(entity_id);
+      else send_turn_off_action(entity_id);
+      break;
+    case espcontrol::LightUiActionKind::BRIGHTNESS:
+      send_slider_action(entity_id, value);
+      break;
+    case espcontrol::LightUiActionKind::TEMPERATURE:
+      send_light_temp_action(entity_id, value, min_kelvin, max_kelvin);
+      break;
+    case espcontrol::LightUiActionKind::RGB:
+      send_light_rgb_action(entity_id, static_cast<uint32_t>(value));
+      break;
+  }
+}
+
+inline void light_control_send_action(espcontrol::LightUiActionKind kind, const std::string &entity_id,
+                                      int value, int min_kelvin = 0, int max_kelvin = 0) {
+  if (entity_id.empty()) return;
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  if (espcontrol::DisplayUiTask::instance().worker()) {
+    if (!espcontrol::light_ui_actions().post({kind, entity_id, value, min_kelvin, max_kelvin})) {
+      ESP_LOGW("light_control", "Light action queue is full or shutting down");
+    }
+    return;
+  }
+#endif
+  light_control_apply_action(kind, entity_id, value, min_kelvin, max_kelvin);
+}
+
 inline void light_control_toggle_modal_power() {
   LightControlModalUi &ui = light_control_modal_ui();
   if (!light_modal_action_allowed(ui.active) || !ui.active->available) return;
@@ -811,8 +848,7 @@ inline void light_control_toggle_modal_power() {
   light_control_apply_card_visual(ui.active);
   light_control_set_modal_value(ui.active, light_control_display_pct(ui.active));
   light_control_apply_modal_power(ui.active);
-  if (turn_on) send_turn_on_action(ui.active->entity_id);
-  else send_turn_off_action(ui.active->entity_id);
+  light_control_send_action(espcontrol::LightUiActionKind::POWER, ui.active->entity_id, turn_on);
 }
 
 inline lv_obj_t *light_control_create_power_button(lv_obj_t *parent, const lv_font_t *font,
@@ -1074,7 +1110,7 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
     light_control_update_slider_fill(
       slider, ui.slider_fill, ui.slider_handle, pct, lv_color_hex(ui.active->accent_color));
     light_control_update_slider_handle(slider, ui.slider_handle, pct);
-    send_slider_action(ui.active->entity_id, pct);
+    light_control_send_action(espcontrol::LightUiActionKind::BRIGHTNESS, ui.active->entity_id, pct);
   }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(ui.slider, [](lv_event_t *e) {
     LightControlModalUi &ui = light_control_modal_ui();
@@ -1123,8 +1159,9 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
       slider, ui.temp_slider_fill, ui.temp_slider_handle, pct,
       kelvin_to_fill_color(kelvin, ui.active->kelvin_min, ui.active->kelvin_max));
     light_control_update_slider_handle(slider, ui.temp_slider_handle, lv_slider_get_value(slider));
-    send_light_temp_action(
-      ui.active->entity_id, light_control_kelvin_to_command_pct(ui.active, kelvin),
+    light_control_send_action(
+      espcontrol::LightUiActionKind::TEMPERATURE, ui.active->entity_id,
+      light_control_kelvin_to_command_pct(ui.active, kelvin),
       ui.active->kelvin_min, ui.active->kelvin_max);
   }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(ui.temp_slider, [](lv_event_t *e) {
@@ -1191,9 +1228,11 @@ inline void light_control_rebuild_color_grid(LightControlCtx *ctx) {
         int pct = slider_clamp_pct(click->kelvin_pct);
         ui.active->current_kelvin = light_control_pct_to_kelvin(ui.active, pct);
         light_control_set_temp_modal_value(ui.active, ui.active->current_kelvin);
-        send_light_temp_action(ui.active->entity_id, pct, ui.active->kelvin_min, ui.active->kelvin_max);
+        light_control_send_action(espcontrol::LightUiActionKind::TEMPERATURE, ui.active->entity_id,
+                                  pct, ui.active->kelvin_min, ui.active->kelvin_max);
       } else {
-        send_light_rgb_action(ui.active->entity_id, click->color);
+        light_control_send_action(espcontrol::LightUiActionKind::RGB, ui.active->entity_id,
+                                  static_cast<int>(click->color));
       }
     }, LV_EVENT_CLICKED, const_cast<LightColorPreset *>(click));
   }
