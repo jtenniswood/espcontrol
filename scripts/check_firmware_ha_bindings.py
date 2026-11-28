@@ -8263,7 +8263,8 @@ def run_self_test() -> int:
         api.parent.mkdir(parents=True)
         original = (ROOT / "common/device/api_open_modal.yaml").read_text()
         scripts = root / "common/device/api_remote_actions.yaml"
-        scripts.write_text((ROOT / "common/device/api_remote_actions.yaml").read_text())
+        original_scripts = (ROOT / "common/device/api_remote_actions.yaml").read_text()
+        scripts.write_text(original_scripts)
         package = root / "packages.yaml"
         package.write_text(
             "packages:\n"
@@ -8274,11 +8275,9 @@ def run_self_test() -> int:
         assert not firmware_open_modal_api_errors(root, (package,))
         for token in ("mode: restart", "espcontrol_can_open_modal", "script.wait: screensaver_wake",
                       "dispatch_remote_navigation", "espcontrol_open_modal", "espcontrol_navigation_ready", "id(home_screen_idle_check).execute();"):
-            source_path = api if token in original else scripts
-            source_text = original if source_path == api else scripts.read_text(encoding="utf-8")
-            source_path.write_text(source_text.replace(token, "removed"))
+            scripts.write_text(original_scripts.replace(token, "removed"))
             assert firmware_open_modal_api_errors(root, (package,)), token
-            source_path.write_text(source_text)
+        scripts.write_text(original_scripts)
         manifest = root / "devices/manifest.json"
         manifest.parent.mkdir(parents=True)
         manifest.write_text(
