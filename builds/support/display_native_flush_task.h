@@ -25,15 +25,25 @@ class FlushTask {
     original_flush_ = lv_display_get_flush_cb(display);
     if (first == nullptr || first->data_size == 0 || original_flush_ == nullptr) return 0;
     const size_t bytes = aligned_(first->data_size);
-    second_ = allocate_(bytes);
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+    scanout_ = panel.rgb565_scanout_buffer();
+    const auto line_bytes = static_cast<size_t>(panel.get_width_internal()) * sizeof(uint16_t);
+    if (scanout_ == nullptr || reinterpret_cast<uintptr_t>(scanout_) % ALIGNMENT != 0 || line_bytes % ALIGNMENT != 0)
+      return 0;
+#else
     rotated_ = allocate_(bytes);
+#endif
+    second_ = allocate_(bytes);
     queue_ = xQueueCreate(1, sizeof(Job));
     done_ = xSemaphoreCreateBinary();
 
     ppa_client_config_t config{};
     config.oper_type = PPA_OPERATION_SRM;
     config.max_pending_trans_num = 1;
-    if (second_ == nullptr || rotated_ == nullptr || queue_ == nullptr || done_ == nullptr ||
+    if (second_ == nullptr || queue_ == nullptr || done_ == nullptr ||
+#ifndef USE_ESPCONTROL_DIRECT_DSI
+        rotated_ == nullptr ||
+#endif
         ppa_register_client(&config, &ppa_) != ESP_OK) {
       cleanup_();
       return 0;
@@ -53,7 +63,11 @@ class FlushTask {
     lv_display_set_flush_cb(display, flush_);
     lv_display_set_flush_wait_cb(display, [](lv_display_t *) { instance().finish_(); });
     lv_display_add_event_cb(display, [](lv_event_t *) { instance().finish_(); }, LV_EVENT_REFR_READY, nullptr);
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+    return bytes;
+#else
     return 2 * bytes;
+#endif
   }
 
   uint32_t processed_regions() const { return processed_regions_; }
@@ -85,12 +99,14 @@ class FlushTask {
     if (queue_ != nullptr) vQueueDelete(queue_);
     if (done_ != nullptr) vSemaphoreDelete(done_);
     heap_caps_free(second_);
+#ifndef USE_ESPCONTROL_DIRECT_DSI
     heap_caps_free(rotated_);
+    rotated_ = nullptr;
+#endif
     ppa_ = nullptr;
     queue_ = nullptr;
     done_ = nullptr;
     second_ = nullptr;
-    rotated_ = nullptr;
   }
 
   static void flush_(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
@@ -141,19 +157,31 @@ class FlushTask {
     config.in.pic_w = config.in.block_w = job.input.width;
     config.in.pic_h = config.in.block_h = job.input.height;
     config.in.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+    config.out.buffer = scanout_;
+    config.out.pic_w = panel_->get_width_internal();
+    config.out.pic_h = panel_->get_height_internal();
+    config.out.buffer_size = static_cast<size_t>(config.out.pic_w) * config.out.pic_h * sizeof(uint16_t);
+    config.out.block_offset_x = job.output.x;
+    config.out.block_offset_y = job.output.y;
+#else
     config.out.buffer = rotated_;
     config.out.buffer_size = aligned_(static_cast<size_t>(job.output.width) * job.output.height * sizeof(uint16_t));
     config.out.pic_w = job.output.width;
     config.out.pic_h = job.output.height;
+#endif
     config.out.srm_cm = PPA_SRM_COLOR_MODE_RGB565;
     config.rotation_angle = PPA_SRM_ROTATION_ANGLE_270;
     config.scale_x = config.scale_y = 1.0f;
     config.mode = PPA_TRANS_MODE_BLOCKING;
     if (ppa_do_scale_rotate_mirror(ppa_, &config) != ESP_OK) return false;
 
+    // The direct profile has already written to the scanout buffer over DMA.
+#ifndef USE_ESPCONTROL_DIRECT_DSI
     static_cast<esphome::display::Display &>(*panel_).draw_pixels_at(
         job.output.x, job.output.y, job.output.width, job.output.height, rotated_,
         esphome::display::COLOR_BITNESS_565, false);
+#endif
     return true;
   }
 
@@ -166,7 +194,11 @@ class FlushTask {
   TaskHandle_t worker_{nullptr};
   ppa_client_handle_t ppa_{nullptr};
   uint8_t *second_{nullptr};
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+  void *scanout_{nullptr};
+#else
   uint8_t *rotated_{nullptr};
+#endif
   size_t capacity_{0};
   Job pending_job_{};
   uint32_t processed_regions_{0};

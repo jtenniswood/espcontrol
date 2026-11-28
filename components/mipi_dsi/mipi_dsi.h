@@ -86,6 +86,10 @@ class MipiDsi final : public display::Display {
 
   void dump_config() override;
 
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+  void *rgb565_scanout_buffer();
+#endif
+
 #ifdef USE_ESPCONTROL_STAGED_DSI
   size_t enable_staged_draw(size_t bytes);
   void set_staged_refresh(bool active);

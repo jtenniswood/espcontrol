@@ -136,6 +136,14 @@ normal ESPHome flush. Use `native_flush_regions` to confirm the worker ran,
 `cpu_task_ticks` to compare the ESPHome loop and display worker. Confirm
 visible output after rotation, wake, and repeated full-screen redraws.
 
+Compare `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-direct-dsi.yaml`
+with the dedicated worker build to isolate the copy into the LCD framebuffer.
+The direct build rotates eligible RGB565 regions into the existing scanout
+buffer and allocates only the second LVGL draw buffer. Check that the summary
+reports nonzero `native_flush_regions` and half the worker's `native_flush_bytes`.
+Compare `lvgl_flushed_pixels` to confirm both runs submitted comparable work.
+Use high-speed video to check scanout, since writes and scanout can overlap.
+
 ```sh
 npm run test:device-runtime -- --host 192.168.6.103 --capture-display --output build/display-baseline
 python3 scripts/summarize_display_benchmark.py build/display-baseline/display-benchmark.log

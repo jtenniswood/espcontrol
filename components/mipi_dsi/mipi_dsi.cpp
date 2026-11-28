@@ -318,6 +318,16 @@ void MipiDsi::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8
   this->write_to_display_(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad);
 }
 
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+void *MipiDsi::rgb565_scanout_buffer() {
+  if (this->is_failed() || this->handle_ == nullptr || this->color_depth_ != display::COLOR_BITNESS_565)
+    return nullptr;
+  // setup() allocates one framebuffer for this panel.
+  void *buffer = nullptr;
+  return esp_lcd_dpi_panel_get_frame_buffer(this->handle_, 1, &buffer) == ESP_OK ? buffer : nullptr;
+}
+#endif
+
 #ifdef USE_ESPCONTROL_STAGED_DSI
 size_t MipiDsi::enable_staged_draw(size_t bytes) {
   if (this->is_failed() || this->io_lock_ == nullptr || bytes == 0) return 0;
