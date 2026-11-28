@@ -262,6 +262,24 @@ comparing timings. The electrical measurement ends at panel synchronization.
 Physical touch acquisition and the LCD's visible response require separate
 measurements.
 
+The native V3 build also reports `scanout_direct` for accelerated writes into
+the display framebuffer. `phase_us` records the time since the last DPI sync
+interrupt at submission, and `transfer_us` measures the blocking accelerator
+call. `row` and `height` give the destination rows in panel coordinates.
+`crossed_vsync` records whether a new sync arrived during the measured write.
+Use this to find transitions to film. The sync interrupt alone cannot show
+which pixels the LCD displayed during a write.
+
+For the visible check, record the same V3 panel, orientation, dashboard, and
+backlight settings with the camera fixed. Use 120 fps or faster if available
+and keep the finger and squarely framed display visible. Record the original,
+the pilot, and a repeat of the original. Use the same local tap action and
+capture 45 taps per run. Record the first frame with finger contact and the
+first frame with the expected visible response. Compare median and p95 latency
+using the capture timestamps. Look for horizontal discontinuities during
+full-screen transitions at each supported orientation and use a static
+screen clip to identify artifacts from the camera.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

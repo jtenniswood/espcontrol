@@ -10,6 +10,11 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#if defined(USE_ESPCONTROL_DIRECT_DSI) && defined(USE_ESPCONTROL_SCANOUT_BENCHMARK)
+#include <cinttypes>
+#include "esp_timer.h"
+#include "esphome/core/log.h"
+#endif
 
 namespace espcontrol::display_native_flush {
 
@@ -198,7 +203,20 @@ class FlushTask {
     config.rotation_angle = PPA_SRM_ROTATION_ANGLE_270;
     config.scale_x = config.scale_y = 1.0f;
     config.mode = PPA_TRANS_MODE_BLOCKING;
+#if defined(USE_ESPCONTROL_DIRECT_DSI) && defined(USE_ESPCONTROL_SCANOUT_BENCHMARK)
+    const uint32_t sync_before_us = panel_->last_scanout_vsync_us();
+    const auto transfer_started_us = static_cast<uint32_t>(esp_timer_get_time());
+#endif
     if (ppa_do_scale_rotate_mirror(ppa_, &config) != ESP_OK) return false;
+#if defined(USE_ESPCONTROL_DIRECT_DSI) && defined(USE_ESPCONTROL_SCANOUT_BENCHMARK)
+    if (sync_before_us != 0) {
+      const uint32_t sync_after_us = panel_->last_scanout_vsync_us();
+      const auto transfer_ended_us = static_cast<uint32_t>(esp_timer_get_time());
+      ESP_LOGI("scanout_direct", "phase_us=%" PRIu32 " transfer_us=%" PRIu32 " row=%d height=%d crossed_vsync=%d",
+               transfer_started_us - sync_before_us, transfer_ended_us - transfer_started_us,
+               job.output.y, job.output.height, sync_before_us != sync_after_us);
+    }
+#endif
 
     // The direct profile has already written to the scanout buffer over DMA.
 #ifndef USE_ESPCONTROL_DIRECT_DSI

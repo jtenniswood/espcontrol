@@ -46,8 +46,10 @@ bool MipiDsi::take_scanout_sample(uint32_t &vsync_us) {
 
 bool IRAM_ATTR MipiDsi::scanout_vsync_(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t *, void *context) {
   auto &panel = *static_cast<MipiDsi *>(context);
+  const auto now_us = static_cast<uint32_t>(esp_timer_get_time());
+  panel.last_scanout_vsync_us_.store(now_us, std::memory_order_relaxed);
   if (panel.scanout_sample_state_.load(std::memory_order_acquire) == ScanoutSampleState::ARMED) {
-    panel.scanout_sample_us_ = static_cast<uint32_t>(esp_timer_get_time());
+    panel.scanout_sample_us_ = now_us;
     panel.scanout_sample_state_.store(ScanoutSampleState::READY, std::memory_order_release);
   }
   return false;

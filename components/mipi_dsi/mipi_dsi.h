@@ -97,6 +97,7 @@ class MipiDsi final : public display::Display {
 #ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
   void arm_scanout_sample();
   bool take_scanout_sample(uint32_t &vsync_us);
+  uint32_t last_scanout_vsync_us() const { return this->last_scanout_vsync_us_.load(std::memory_order_relaxed); }
 #endif
 
 #ifdef USE_ESPCONTROL_STAGED_DSI
@@ -144,7 +145,9 @@ class MipiDsi final : public display::Display {
   static bool scanout_transfer_done_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *context);
   enum class ScanoutSampleState : uint32_t { IDLE, ARMED, READY };
   static_assert(std::atomic<ScanoutSampleState>::is_always_lock_free);
+  static_assert(std::atomic<uint32_t>::is_always_lock_free);
   std::atomic<ScanoutSampleState> scanout_sample_state_{ScanoutSampleState::IDLE};
+  std::atomic<uint32_t> last_scanout_vsync_us_{0};
   uint32_t scanout_sample_us_{0};
 #endif
 #ifdef USE_ESPCONTROL_STAGED_DSI
