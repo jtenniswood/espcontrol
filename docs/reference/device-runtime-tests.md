@@ -155,6 +155,17 @@ profile calls the accelerator from the LVGL flush callback. Use the
 single-buffer worker build as its control. Expect nonzero `native_flush_regions`
 and no `display_worker` in `cpu_task_ticks` for the synchronous profile.
 
+For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
+in each local profile and supply `benchmark_jpeg_url` for a test image served on
+the local network. The fixture draws the image in the lower-right corner during
+the test. Call `benchmark_start_images` before the timed actions.
+Call `benchmark_request_image` at the same points in each modal sequence and
+use the numbered `benchmark_jpeg` log entries to verify that every image reached
+LVGL. Finish with `benchmark_stop_images`. Keep the JPEGs and display settings
+the same across the runs. Compare the standard resize path with
+`-DUSE_ESPCONTROL_FAST_RGB565_RESIZE` in `esphome.build_flags` to isolate the
+effect of the faster filter when the device scales the image in software.
+
 ```sh
 npm run test:device-runtime -- --host 192.168.6.103 --capture-display --output build/display-baseline
 python3 scripts/summarize_display_benchmark.py build/display-baseline/display-benchmark.log
