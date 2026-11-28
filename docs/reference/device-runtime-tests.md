@@ -243,6 +243,15 @@ Then compare `benchmark_mask_enable` off and on using the same modal
 workload. Include the render time when closing the modal and revealing the
 dashboard.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-native-pilot.yaml` profile uses
+the normal V3 factory configuration with the same two local LVGL patches.
+It enables the smaller draw buffer, direct display transfer, buffered touch
+and both rendering changes on the ESPHome loop. Build it with the same
+factory substitutions and generate the standard factory image, OTA image
+and Web Serial manifest. Use the original V3 factory profile as the
+compatibility control for provisioning, Home Assistant discovery and
+actions, and OTA. The pilot exposes the regular V3 API.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

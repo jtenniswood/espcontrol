@@ -1,0 +1,35 @@
+esp32:
+  framework:
+    components:
+      - name: lvgl/lvgl
+        path: !env_var ESPCONTROL_V3_LVGL_SOURCE
+
+esphome:
+  build_flags:
+    - -DUSE_ESPCONTROL_DIRECT_DSI
+    - -DUSE_ESPCONTROL_SINGLE_DRAW_BUFFER
+    - -DUSE_ESPCONTROL_SYNC_FLUSH
+    - -DUSE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
+    - -DUSE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+    - -DUSE_ESPCONTROL_LIGHT_UI_INBOX
+  includes:
+    - display_native_flush.h
+    - display_native_flush_task.h
+    - display_touch_samples.h
+    - display_native_touch.h
+    - display_lvgl_v3_pilot.h
+  on_boot:
+    - priority: -90
+      then:
+        - lambda: |-
+            espcontrol::display_native_flush::FlushTask::instance().attach(*id(main_lvgl), *id(my_display));
+    - priority: -100
+      then:
+        - lambda: |-
+            static espcontrol::display_runtime::NativeTouchInput touch;
+            if (!touch.attach(*id(main_lvgl), *id(main_lvgl_touch), *id(my_touchscreen))) {
+              ESP_LOGW("native_touch", "Pointer input unavailable, using ESPHome input");
+            }
+
+lvgl:
+  buffer_size: 25%
