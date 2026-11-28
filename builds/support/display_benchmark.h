@@ -50,13 +50,13 @@ class Probe final : public esphome::touchscreen::TouchListener {
              "psram_free=%zu psram_min=%zu psram_largest=%zu draw_buffer_bytes=%" PRIu32
              " dsi_staging_bytes=%zu dsi_staged_submissions=%" PRIu32
              " native_flush_bytes=%zu native_flush_regions=%" PRIu32
-             " task_count=%u total_runtime=%" PRIu64 " lost=%u event_count=%zu",
+             " flushed_pixels=%" PRIu64 " task_count=%u total_runtime=%" PRIu64 " lost=%u event_count=%zu",
              esp_timer_get_time(),
              heap_caps_get_free_size(INTERNAL), heap_caps_get_minimum_free_size(INTERNAL),
              heap_caps_get_largest_free_block(INTERNAL), heap_caps_get_free_size(EXTERNAL),
              heap_caps_get_minimum_free_size(EXTERNAL), heap_caps_get_largest_free_block(EXTERNAL),
              draw_buffer_bytes_, dsi_staging_bytes_, dsi_staged_submissions_ != nullptr ? dsi_staged_submissions_() : 0,
-             native_flush_bytes_, native_flush_regions_ != nullptr ? native_flush_regions_() : 0,
+             native_flush_bytes_, native_flush_regions_ != nullptr ? native_flush_regions_() : 0, flushed_pixels_,
              static_cast<unsigned>(task_count),
              static_cast<uint64_t>(total_runtime), lost_, used_);
     const auto reporting_task = xTaskGetCurrentTaskHandle();
@@ -100,7 +100,12 @@ class Probe final : public esphome::touchscreen::TouchListener {
     switch (lv_event_get_code(event)) {
       case LV_EVENT_RENDER_START: probe.record_('D'); break;
       case LV_EVENT_RENDER_READY: probe.record_('R'); break;
-      case LV_EVENT_FLUSH_START: probe.record_('F'); break;
+      case LV_EVENT_FLUSH_START: {
+        auto *area = static_cast<const lv_area_t *>(lv_event_get_param(event));
+        if (area != nullptr) probe.flushed_pixels_ += lv_area_get_size(area);
+        probe.record_('F');
+        break;
+      }
       case LV_EVENT_FLUSH_FINISH: probe.record_('C'); break;
       case LV_EVENT_FLUSH_WAIT_START: probe.record_('W'); break;
       case LV_EVENT_FLUSH_WAIT_FINISH: probe.record_('A'); break;
@@ -126,6 +131,7 @@ class Probe final : public esphome::touchscreen::TouchListener {
   size_t native_flush_bytes_{0};
   uint32_t (*native_flush_regions_)() = nullptr;
   TaskHandle_t native_flush_worker_{nullptr};
+  uint64_t flushed_pixels_{0};
   size_t used_{0};
   unsigned lost_{0};
   bool attached_{false};

@@ -131,9 +131,9 @@ def analyze(lines):
     if elapsed <= 0 or any(delta < 0 or delta > elapsed for delta in idle):
         raise ValueError("CPU counters wrapped or disagree. Capture a shorter interval.")
     busy = 2 * elapsed - sum(idle)
-    def counter_delta(key):
+    def counter_delta(key, counter_bits=32):
         if key in first and key in last:
-            return (last[key] - first[key]) % (1 << 32)
+            return (last[key] - first[key]) % (1 << counter_bits)
         return None
 
     first_tasks = {task["id"]: task for task in first["tasks"]}
@@ -156,6 +156,7 @@ def analyze(lines):
         "dsi_staged_submissions": counter_delta("dsi_staged_submissions"),
         "native_flush_bytes": last.get("native_flush_bytes"),
         "native_flush_regions": counter_delta("native_flush_regions"),
+        "lvgl_flushed_pixels": counter_delta("flushed_pixels", counter_bits=64),
         "render_timings_us": {name: summary(values) for name, values in sorted(timings.items())},
         "touches": {"presses": touch_counts["T"], "releases": touch_counts["U"]},
     }

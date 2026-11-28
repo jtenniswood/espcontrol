@@ -147,6 +147,8 @@ commit, orientation, dashboard, and action count alongside each capture. The
 summary reports elapsed time, combined CPU busy time, CPU use in core order
 (0, 1), minimum heap availability, touch counts, and LVGL timings. Refresh intervals
 include idle gaps, so compare them within the same continuous interaction.
+Compare `lvgl_flushed_pixels` over equal workloads to measure how many pixels
+the firmware submits to the display driver.
 The render timings break out time inside flush callbacks and buffer waits. The
 remaining render time includes LVGL work and task scheduling. Hardware can
 continue transferring while LVGL draws, so this measures time spent by LVGL in
