@@ -226,6 +226,13 @@ covered-pixel count increased. Then run the same open and close workload on
 the same firmware with `benchmark_cover_enable` set to false and true in turn.
 Record CPU use and render timings as well as the covered-pixel count.
 
+To measure the cost of the separate UI task, leave the cover optimization
+enabled and repeat the workload with `benchmark_cover_ui_worker` set to
+true and false. The panel reports `ui_worker` after each change. Record
+idle and modal CPU use, render p95, and free internal RAM. Run the checksum
+check after each change to verify the drawing path still produces the same
+pixels.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

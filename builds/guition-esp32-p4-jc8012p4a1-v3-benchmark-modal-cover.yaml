@@ -15,6 +15,16 @@ esphome:
 
 api:
   actions:
+    - action: benchmark_cover_ui_worker
+      variables:
+        enabled: bool
+      then:
+        - lambda: |-
+            auto &task = espcontrol::DisplayUiTask::instance();
+            if (enabled) task.start();
+            else task.stop();
+            espcontrol::display_benchmark::probe().set_ui_worker(task.worker());
+            ESP_LOGI("cover_cull", "ui_worker=%d", task.worker() != nullptr);
     - action: benchmark_cover_enable
       variables:
         enabled: bool
@@ -24,8 +34,10 @@ api:
     - action: benchmark_cover_report
       then:
         - lambda: |-
-            ESP_LOGI("cover_cull", "enabled=%d covered_pixels=%llu", benchmark_cover_cull_enabled,
-                     static_cast<unsigned long long>(espcontrol_benchmark_covered_pixels));
+            ESP_LOGI("cover_cull", "enabled=%d covered_pixels=%llu ui_worker=%d",
+                     benchmark_cover_cull_enabled,
+                     static_cast<unsigned long long>(espcontrol_benchmark_covered_pixels),
+                     espcontrol::DisplayUiTask::instance().worker() != nullptr);
     - action: benchmark_cover_pixels
       then:
         - lambda: |-
