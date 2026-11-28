@@ -600,6 +600,14 @@ void EspControlApp::initialize_native_configuration() {
   register_panel_config_endpoints();
 }
 
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+void EspControlApp::enqueue_remote_navigation(RemoteNavigationCommand command) {
+  if (!remote_navigation_.post(std::move(command))) {
+    ESP_LOGW("navigation", "Remote navigation queue is full or shutting down");
+  }
+}
+#endif
+
 void EspControlApp::loop() {
   if (shutting_down_) return;
   if (native_configuration_initialization_pending_ &&
@@ -614,6 +622,15 @@ void EspControlApp::loop() {
     retry_configuration_compatibility();
   }
   if (shutting_down_) return;
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+  // ESPHome still owns LVGL in this profile. This pump runs even while
+  // refresh is paused, so closing a modal does not have to wake the panel.
+  for (std::size_t i = 0; i < RemoteNavigationQueue::CAPACITY; ++i) {
+    auto command = remote_navigation_.take();
+    if (!command.apply) break;
+    if (command.apply() && command.on_success) command.on_success();
+  }
+#endif
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
@@ -625,6 +642,9 @@ void EspControlApp::loop() {
 }
 
 void EspControlApp::on_safe_shutdown() {
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+  remote_navigation_.close();
+#endif
   // ESPHome runs all safe-shutdown hooks before any on_shutdown hook. mDNS
   // shuts down before this AFTER_WIFI component, freeing outstanding query
   // handles, so release our discovery query while the service is still alive.

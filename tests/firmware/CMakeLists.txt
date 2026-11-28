@@ -740,6 +740,11 @@ target_compile_features(display_touch_samples_test PRIVATE cxx_std_17)
 target_compile_options(display_touch_samples_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(display_touch_samples_test PRIVATE ../../builds/support)
 add_test(NAME display_touch_samples_test COMMAND display_touch_samples_test)
+add_executable(remote_navigation_queue_test remote_navigation_queue_test.cpp)
+target_compile_features(remote_navigation_queue_test PRIVATE cxx_std_17)
+target_compile_options(remote_navigation_queue_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(remote_navigation_queue_test PRIVATE ../../components/espcontrol)
+add_test(NAME remote_navigation_queue_test COMMAND remote_navigation_queue_test)
 add_test(NAME p4_pipeline_runtime_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/p4_pipeline_runtime_test.py)

@@ -164,6 +164,14 @@ a three-second long press and the first tap after the screen sleeps. Repeat
 after rotation. Measure physical tap-to-visible response with the same setup on
 both builds.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-remote-navigation.yaml`
+profile routes remote navigation, modal and subpage mutations through a bounded
+command queue. ESPHome still owns the UI loop during this stage. Compare against
+the native-touch profile, with the same display and touch settings. Exercise
+open and close pairs in order, including while the display is asleep or Home
+Assistant reconnects. Verify that a stopped wake script cannot open stale
+controls and that the paired Home Assistant actions retain their arguments.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

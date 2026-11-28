@@ -11,9 +11,15 @@ script:
       - script.execute: screensaver_wake
       - script.wait: screensaver_wake
       - lambda: |-
-          espcontrol_navigate(target, id(main_page)->obj);
-      - script.execute: screensaver_idle_check
-      - script.execute: home_screen_idle_check
+          id(espcontrol_app).dispatch_remote_navigation(
+            [target] {
+              espcontrol_navigate(target, id(main_page)->obj);
+              return true;
+            },
+            [] {
+              id(screensaver_idle_check).execute();
+              id(home_screen_idle_check).execute();
+            });
 
   - id: open_entity_modal
     mode: restart
@@ -31,15 +37,17 @@ script:
           then:
             - script.execute: screensaver_wake
             - script.wait: screensaver_wake
-            - if:
-                condition:
-                  lambda: |-
+            - lambda: |-
+                id(espcontrol_app).dispatch_remote_navigation(
+                  [entity_id] {
                     return espcontrol_open_modal(entity_id,
                       !id(connectivity_setup_display_active) && !id(ha_connection_warning_active) &&
                       espcontrol_navigation_ready());
-                then:
-                  - script.execute: screensaver_idle_check
-                  - script.execute: home_screen_idle_check
+                  },
+                  [] {
+                    id(screensaver_idle_check).execute();
+                    id(home_screen_idle_check).execute();
+                  });
 
   - id: open_remote_subpage
     mode: restart
@@ -57,18 +65,17 @@ script:
           then:
             - script.execute: screensaver_wake
             - script.wait: screensaver_wake
-            - if:
-                condition:
-                  lambda: |-
-                    return espcontrol_can_open_subpage(label,
+            - lambda: |-
+                id(espcontrol_app).dispatch_remote_navigation(
+                  [label] {
+                    const bool ready =
                       !id(connectivity_setup_display_active) && !id(ha_connection_warning_active) &&
-                      espcontrol_navigation_ready());
-                then:
-                  - lambda: |-
-                      espcontrol_open_subpage(label,
-                        !id(connectivity_setup_display_active) && !id(ha_connection_warning_active) &&
-                        grid_phase2_complete() &&
-                        !navigation_home_targets().empty(),
-                        id(main_page)->obj);
-                  - script.execute: screensaver_idle_check
-                  - script.execute: home_screen_idle_check
+                      espcontrol_navigation_ready();
+                    if (!espcontrol_can_open_subpage(label, ready)) return false;
+                    espcontrol_open_subpage(label, ready, id(main_page)->obj);
+                    return true;
+                  },
+                  [] {
+                    id(screensaver_idle_check).execute();
+                    id(home_screen_idle_check).execute();
+                  });

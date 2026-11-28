@@ -14,6 +14,10 @@
 #include "panel_config_text_storage.h"
 #include "panel_identity.h"
 
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+#include "remote_navigation_queue.h"
+#endif
+
 namespace espcontrol {
 
 namespace configuration {
@@ -63,6 +67,16 @@ class EspControlApp : public esphome::Component {
   void request_configuration_text_refresh() {
     configuration_text_refresh_pending_ = true;
   }
+  template<typename Apply, typename OnSuccess = void (*)()>
+  void dispatch_remote_navigation(Apply apply, OnSuccess on_success = [] {}) {
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+    enqueue_remote_navigation({std::move(apply), std::move(on_success)});
+#else
+    if (apply()) on_success();
+#endif
+  }
+
+
   void set_panel_config_device_profile(const char *device_profile);
   void set_panel_config_button_order(configuration::PanelConfigField *button_order);
   void set_panel_config_button_on_color(configuration::PanelConfigField *button_on_color);
@@ -112,6 +126,10 @@ class EspControlApp : public esphome::Component {
   // the framework's allocators and component setup are ready.
   std::unique_ptr<NativeConfigurationRuntime> native_configuration_runtime_;
   EspControlAppCore core_{};
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+  void enqueue_remote_navigation(RemoteNavigationCommand command);
+  RemoteNavigationQueue remote_navigation_;
+#endif
   HomeAssistantEndpointResolver home_assistant_endpoint_{};
   ApplicationSceneRuntime* application_scene_{nullptr};
   bool application_scene_required_{false};

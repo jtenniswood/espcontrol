@@ -13,13 +13,20 @@ api:
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.stop: remote_navigate
-        - lambda: 'espcontrol_close_modal();'
+        - lambda: |-
+            id(espcontrol_app).dispatch_remote_navigation([] {
+              espcontrol_close_modal();
+              return true;
+            });
     - action: close_subpage
       then:
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.stop: remote_navigate
-        - lambda: 'espcontrol_close_subpage(id(main_page)->obj);'
+        - lambda: |-
+            id(espcontrol_app).dispatch_remote_navigation([] {
+              return espcontrol_close_subpage(id(main_page)->obj);
+            });
     - action: open_subpage
       variables:
         label: string
