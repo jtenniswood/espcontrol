@@ -269,9 +269,10 @@ the test. Call `benchmark_start_images` before the timed actions.
 Call `benchmark_request_image` at the same points in each modal sequence and
 use the numbered `benchmark_jpeg` log entries to verify that every image reached
 LVGL. Finish with `benchmark_stop_images`. Keep the JPEGs and display settings
-the same across the runs. Compare the standard resize path with
-`-DUSE_ESPCONTROL_FAST_RGB565_RESIZE` in `esphome.build_flags` to isolate the
-effect of the faster filter when the device scales the image in software.
+the same across the runs. The V3 native pilot enables the faster RGB565 resize
+filter. To measure that filter by itself, add
+`-DUSE_ESPCONTROL_FAST_RGB565_RESIZE` to `esphome.build_flags` in a copy of the
+reference profile and compare the two builds using the same image workload.
 
 For a worker comparison, add `-DUSE_ESPCONTROL_P4_BACKGROUND_JPEG` to the fast-resize
 profile. The worker handles opaque RGB565 JPEGs received by the local P4 image

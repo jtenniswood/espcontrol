@@ -17,6 +17,7 @@ esphome:
     - -DUSE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
     - -DUSE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
     - -DUSE_ESPCONTROL_LIGHT_UI_INBOX
+    - -DUSE_ESPCONTROL_FAST_RGB565_RESIZE
   includes:
     - display_native_flush.h
     - display_native_flush_task.h
