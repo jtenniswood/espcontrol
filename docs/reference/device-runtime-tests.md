@@ -180,6 +180,15 @@ release. Reconfigure the card while state updates are arriving and verify the
 replacement card receives only its own state. Compare the visible value and the
 Home Assistant command sent on release with the remote navigation profile.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-task.yaml` profile
+runs LVGL timer passes, queued remote navigation, and pending Light Control
+updates on a FreeRTOS task on the other core. ESPHome waits for each operation
+to finish and runs its completion callbacks on its own loop. Legacy widget
+access still runs on that loop between handoffs. Compare with the light UI
+profile on the same panel. Check `timer_runs`, `command_runs`, the worker's
+remaining stack, and `lvgl_timer_task` in the CPU breakdown. Compare idle and
+interaction timing and memory before relying on a dedicated task for a pilot.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

@@ -137,7 +137,7 @@ def analyze(lines):
         return None
 
     first_tasks = {task["id"]: task for task in first["tasks"]}
-    role_names = {1: "esphome_loop", 2: "display_worker"}
+    role_names = {1: "esphome_loop", 2: "display_worker", 3: "lvgl_timer_task"}
     role_ticks = {
         role_names[task["role"]]: task["runtime"] - first_tasks[task["id"]]["runtime"]
         for task in last["tasks"]

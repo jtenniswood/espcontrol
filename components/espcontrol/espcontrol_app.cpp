@@ -1,4 +1,5 @@
 #include "espcontrol_app.h"
+#include "display_ui_task.h"
 #ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
 #include "light_ui_state_inbox.h"
 #endif
@@ -626,7 +627,16 @@ void EspControlApp::loop() {
   }
   if (shutting_down_) return;
 #ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
-  if (auto pump = light_ui_pump()) pump();
+  if (auto pump = light_ui_pump(); pump && light_ui_work_pending().load()) {
+#ifdef USE_ESPCONTROL_UI_TASK
+    DisplayUiTask::instance().run([](void *) -> uint32_t {
+      if (auto apply = light_ui_pump()) apply();
+      return 0;
+    });
+#else
+    pump();
+#endif
+  }
 #endif
 #ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
   // ESPHome still owns LVGL in this profile. This pump runs even while
@@ -634,7 +644,14 @@ void EspControlApp::loop() {
   for (std::size_t i = 0; i < RemoteNavigationQueue::CAPACITY; ++i) {
     auto command = remote_navigation_.take();
     if (!command.apply) break;
-    if (command.apply() && command.on_success) command.on_success();
+#ifdef USE_ESPCONTROL_UI_TASK
+    const bool applied = DisplayUiTask::instance().run([](void *work) -> uint32_t {
+      return static_cast<RemoteNavigationCommand *>(work)->apply();
+    }, &command);
+#else
+    const bool applied = command.apply();
+#endif
+    if (applied && command.on_success) command.on_success();
   }
 #endif
   home_assistant_endpoint_.loop();
@@ -648,6 +665,9 @@ void EspControlApp::loop() {
 }
 
 void EspControlApp::on_safe_shutdown() {
+#ifdef USE_ESPCONTROL_UI_TASK
+  DisplayUiTask::instance().stop();
+#endif
 #ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
   light_ui_pump() = nullptr;
 #endif

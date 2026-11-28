@@ -38,6 +38,8 @@ class Probe final : public esphome::touchscreen::TouchListener {
     native_flush_worker_ = worker;
   }
 
+  void set_ui_worker(TaskHandle_t worker) { ui_worker_ = worker; }
+
   void report() {
     if (!attached_) return;
 
@@ -69,7 +71,8 @@ class Probe final : public esphome::touchscreen::TouchListener {
         if (task.xHandle == xTaskGetIdleTaskHandleForCore(core)) idle_core = core;
       }
       const unsigned role = task.xHandle == reporting_task ? 1 :
-                            task.xHandle == native_flush_worker_ ? 2 : 0;
+                            task.xHandle == native_flush_worker_ ? 2 :
+                            task.xHandle == ui_worker_ ? 3 : 0;
       ESP_LOGI(TAG, "task id=%u idle_core=%d role=%u runtime=%" PRIu64, static_cast<unsigned>(task.xTaskNumber),
                idle_core, role, static_cast<uint64_t>(task.ulRunTimeCounter));
     }
@@ -131,6 +134,7 @@ class Probe final : public esphome::touchscreen::TouchListener {
   size_t native_flush_bytes_{0};
   uint32_t (*native_flush_regions_)() = nullptr;
   TaskHandle_t native_flush_worker_{nullptr};
+  TaskHandle_t ui_worker_{nullptr};
   uint64_t flushed_pixels_{0};
   size_t used_{0};
   unsigned lost_{0};
