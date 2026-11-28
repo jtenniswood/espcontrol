@@ -1,8 +1,13 @@
-esp32:
-  framework:
-    components:
-      - name: lvgl/lvgl
-        path: !env_var ESPCONTROL_V3_LVGL_SOURCE
+external_components:
+  - source:
+      type: git
+      url: ${espcontrol_component_url}
+      ref: ${espcontrol_component_ref}
+      path: components
+    components: [v3_native_display]
+    refresh: 1s
+
+v3_native_display:
 
 esphome:
   build_flags:

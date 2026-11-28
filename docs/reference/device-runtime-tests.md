@@ -244,7 +244,8 @@ workload. Include the render time when closing the modal and revealing the
 dashboard.
 
 The `builds/guition-esp32-p4-jc8012p4a1-v3-native-pilot.yaml` profile uses
-the normal V3 factory configuration with the same two local LVGL patches.
+the normal V3 factory configuration. ESPHome fetches the pinned LVGL source
+and applies both patches in the build directory.
 It enables the smaller draw buffer, direct display transfer, buffered touch
 and both rendering changes on the ESPHome loop. Build it with the same
 factory substitutions and generate the standard factory image, OTA image
