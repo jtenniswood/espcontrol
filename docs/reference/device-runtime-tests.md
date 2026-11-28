@@ -210,6 +210,14 @@ temperature, and colour presets against Home Assistant. Check that commands
 arrive in order when switching controls quickly. A scripted LVGL release on
 the UI task can verify the command path independently of physical touch timing.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-modal-bounds.yaml`
+profile restricts the climate modal's transparent overlay to its panel bounds
+for drawing while retaining its full-screen touch interception. Compare the
+same climate card with the Light Control command profile. Record pixels
+submitted, LVGL render p95 and CPU use in the scripted open and close workload.
+Check both screen corners for click-through, the original panel and close
+button positions, and the return to the dashboard after closing.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

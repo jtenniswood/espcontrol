@@ -726,9 +726,18 @@ inline ControlModalLayout control_modal_calc_layout(int width_compensation_perce
   return layout;
 }
 
-inline void control_modal_style_overlay(lv_obj_t *overlay) {
+inline bool control_modal_uses_panel_bounds(ControlModalKind kind) {
+#ifdef USE_ESPCONTROL_CLIMATE_MODAL_PANEL_BOUNDS
+  return kind == ControlModalKind::CLIMATE;
+#else
+  (void)kind;
+  return false;
+#endif
+}
+
+inline void control_modal_style_overlay(lv_obj_t *overlay, bool panel_bounds = false) {
   if (!overlay) return;
-  lv_obj_set_size(overlay, lv_pct(100), lv_pct(100));
+  if (!panel_bounds) lv_obj_set_size(overlay, lv_pct(100), lv_pct(100));
   lv_obj_set_style_bg_opa(overlay, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(overlay, 0, LV_PART_MAIN);
@@ -757,11 +766,18 @@ inline lv_obj_t *control_modal_create_panel(lv_obj_t *overlay, lv_coord_t radius
 
 inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
                                              const ControlModalLayout &layout,
-                                             lv_coord_t radius) {
-  if (overlay) lv_obj_set_size(overlay, lv_pct(100), lv_pct(100));
+                                             lv_coord_t radius, bool panel_bounds = false) {
+  if (overlay && panel_bounds) {
+    lv_obj_set_pos(overlay, layout.panel_x, layout.panel_y);
+    lv_obj_set_size(overlay, layout.panel_w, layout.panel_h);
+    // The transparent overlay still intercepts taps outside the panel.
+    lv_obj_set_ext_click_area(overlay, std::max(layout.sw, layout.sh));
+  } else if (overlay) {
+    lv_obj_set_size(overlay, lv_pct(100), lv_pct(100));
+  }
   if (!panel) return;
   lv_obj_set_size(panel, layout.panel_w, layout.panel_h);
-  lv_obj_set_pos(panel, layout.panel_x, layout.panel_y);
+  lv_obj_set_pos(panel, panel_bounds ? 0 : layout.panel_x, panel_bounds ? 0 : layout.panel_y);
   lv_obj_set_style_radius(panel, radius, LV_PART_MAIN);
 }
 
@@ -1016,7 +1032,8 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
     ESP_LOGW("control_modal", "Unable to create modal overlay");
     return shell;
   }
-  control_modal_style_overlay(shell.overlay);
+  const bool panel_bounds = control_modal_uses_panel_bounds(kind);
+  control_modal_style_overlay(shell.overlay, panel_bounds);
 
   shell.panel = control_modal_create_panel(shell.overlay, radius);
   if (!shell.panel) {
@@ -1025,7 +1042,7 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
     shell.overlay = nullptr;
     return shell;
   }
-  control_modal_apply_panel_layout(shell.overlay, shell.panel, shell.layout, radius);
+  control_modal_apply_panel_layout(shell.overlay, shell.panel, shell.layout, radius, panel_bounds);
 
   if (button_text) {
     shell.close_btn = control_modal_create_round_button(
