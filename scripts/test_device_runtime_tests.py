@@ -65,6 +65,27 @@ class DisplayBenchmarkSummaryTests(unittest.TestCase):
         self.assertEqual(result["native_flush_bytes"], 1024000)
         self.assertEqual(result["cpu_task_ticks"], {"esphome_loop": 100, "display_worker": 150})
 
+    def test_render_transfer_timing_counts_overlapping_callback_and_wait_once(self):
+        memory = "internal_free=100 internal_min=90 internal_largest=80 psram_free=200 psram_min=180 psram_largest=160"
+        records = [
+            f"sample time_us=1000 {memory} task_count=2 total_runtime=1000 lost=0 event_count=0",
+            "task id=1 idle_core=0 runtime=500",
+            "task id=2 idle_core=1 runtime=750",
+            f"sample time_us=2000 {memory} task_count=2 total_runtime=2000 lost=0 event_count=3",
+            "task id=1 idle_core=0 runtime=1250",
+            "task id=2 idle_core=1 runtime=1750",
+            "events D:1500 F:1800 W:1900",
+            f"sample time_us=3000 {memory} task_count=2 total_runtime=3000 lost=0 event_count=6",
+            "task id=1 idle_core=0 runtime=2000",
+            "task id=2 idle_core=1 runtime=2750",
+            "events C:2100 A:2200 F:2300 C:2400 R:2700 V:2800",
+        ]
+        result = analyze(f"[I][display_benchmark:42]: {record}" for record in records)
+        timings = result["render_timings_us"]
+        self.assertEqual(timings["render"]["p95"], 1200)
+        self.assertEqual(timings["render_flush_and_wait"]["p95"], 500)
+        self.assertEqual(timings["render_outside_flush_and_wait"]["p95"], 700)
+
     def test_partial_terminal_trace_does_not_extend_the_cpu_or_touch_window(self):
         memory = "internal_free=100 internal_min=90 internal_largest=80 psram_free=200 psram_min=180 psram_largest=160"
         reports = []

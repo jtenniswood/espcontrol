@@ -147,7 +147,10 @@ commit, orientation, dashboard, and action count alongside each capture. The
 summary reports elapsed time and combined busy time for both CPU cores,
 minimum heap availability, touch counts, and LVGL timings. Refresh intervals
 include idle gaps, so compare them within the same continuous interaction.
-The timer spans instrumented firmware work. Use high-speed video to measure
+The render timings break out time inside flush callbacks and buffer waits. The
+remaining render time includes LVGL work and task scheduling. Hardware can
+continue transferring while LVGL draws, so this measures time spent by LVGL in
+those phases. Use high-speed video to measure
 touch-to-visible feedback and check scanout for tearing. Repeat the normal
 installer, OTA, and existing Home Assistant automation checks before rollout.
 The summary drops an unfinished final report so CPU, frame timing, and touch

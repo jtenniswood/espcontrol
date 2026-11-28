@@ -75,9 +75,12 @@ def analyze(lines):
     previous = 0
     flushed_this_refresh = False
     touch_counts = {"T": 0, "U": 0}
+    flush_window_start = 0
+    render_flush_time = 0
 
     # The first report contains events from before the first CPU snapshot.
     # Measure CPU and display activity over the same window.
+    # Count overlapping flush callbacks and waits as one span within a render.
     for sample in samples[1:]:
         for code, timestamp in sample["events"]:
             now = int(timestamp)
@@ -96,7 +99,21 @@ def analyze(lines):
             if code in PAIR:
                 start, label = PAIR[code]
                 if start in starts:
-                    timings.setdefault(label, []).append(now - starts.pop(start))
+                    started = starts.pop(start)
+                    event_duration = now - started
+                    timings.setdefault(label, []).append(event_duration)
+                    if code in "CA" and "D" in starts and "F" not in starts and "W" not in starts:
+                        render_flush_time += now - max(starts["D"], flush_window_start)
+                    if code == "R":
+                        flush_time = render_flush_time
+                        if "F" in starts or "W" in starts:
+                            flush_time += now - max(started, flush_window_start)
+                        timings.setdefault("render_flush_and_wait", []).append(flush_time)
+                        timings.setdefault("render_outside_flush_and_wait", []).append(event_duration - flush_time)
+            if code in "FW" and "F" not in starts and "W" not in starts:
+                flush_window_start = now
+            if code == "D":
+                render_flush_time = 0
             if code in "DFWV":
                 starts[code] = now
 
