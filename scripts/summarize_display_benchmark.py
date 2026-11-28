@@ -127,7 +127,7 @@ def analyze(lines):
     first, last = samples[0], samples[-1]
     elapsed = last["total_runtime"] - first["total_runtime"]
     first_idle, last_idle = idle_counters(first), idle_counters(last)
-    idle = [last_idle[core] - first_idle[core] for core in first_idle]
+    idle = [last_idle[core] - first_idle[core] for core in (0, 1)]
     if elapsed <= 0 or any(delta < 0 or delta > elapsed for delta in idle):
         raise ValueError("CPU counters wrapped or disagree. Capture a shorter interval.")
     busy = 2 * elapsed - sum(idle)
@@ -148,6 +148,7 @@ def analyze(lines):
         "discarded_terminal_sample": discarded_terminal_sample,
         "cpu_busy_counter_ticks": busy,
         "cpu_busy_percent_both_cores": 100 * busy / (2 * elapsed),
+        "cpu_busy_percent_per_core": [100 * (elapsed - delta) / elapsed for delta in idle],
         "cpu_task_ticks": role_ticks,
         "memory_min_bytes": {key: min(sample[key] for sample in samples) for key in MEMORY_FIELDS},
         "lvgl_draw_buffer_bytes": last.get("draw_buffer_bytes"),

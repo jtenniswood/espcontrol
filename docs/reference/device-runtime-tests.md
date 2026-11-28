@@ -144,8 +144,8 @@ python3 scripts/summarize_display_benchmark.py build/display-baseline/display-be
 Use equal-duration idle, slider/navigation and image-heavy workloads, and
 alternate baseline and candidate runs on the same panel. Record the firmware
 commit, orientation, dashboard, and action count alongside each capture. The
-summary reports elapsed time and combined busy time for both CPU cores,
-minimum heap availability, touch counts, and LVGL timings. Refresh intervals
+summary reports elapsed time, combined CPU busy time, CPU use in core order
+(0, 1), minimum heap availability, touch counts, and LVGL timings. Refresh intervals
 include idle gaps, so compare them within the same continuous interaction.
 The render timings break out time inside flush callbacks and buffer waits. The
 remaining render time includes LVGL work and task scheduling. Hardware can

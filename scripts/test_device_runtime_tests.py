@@ -43,6 +43,7 @@ class DisplayBenchmarkSummaryTests(unittest.TestCase):
         self.assertEqual(result["dsi_staging_bytes"], 512000)
         self.assertEqual(result["dsi_staged_submissions"], 12)
         self.assertEqual(result["cpu_busy_percent_both_cores"], 12.5)
+        self.assertEqual(result["cpu_busy_percent_per_core"], [25, 0])
         self.assertEqual(result["render_timings_us"]["refresh_interval"]["p95"], 300)
 
     def test_dedicated_worker_regions_and_cpu_are_reported_over_the_capture(self):
