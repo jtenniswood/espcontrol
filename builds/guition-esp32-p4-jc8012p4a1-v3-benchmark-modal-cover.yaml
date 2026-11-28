@@ -1,0 +1,57 @@
+# Compare drawing with and without opaque climate-modal clipping on the same firmware.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-light-actions.yaml
+
+esp32:
+  framework:
+    components:
+      - name: lvgl/lvgl
+        path: !env_var ESPCONTROL_V3_LVGL_SOURCE
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-modal-cover
+  includes:
+    - support/display_lvgl_modal_cover.h
+
+api:
+  actions:
+    - action: benchmark_cover_enable
+      variables:
+        enabled: bool
+      then:
+        - lambda: |-
+            benchmark_cover_cull_enabled = enabled;
+    - action: benchmark_cover_report
+      then:
+        - lambda: |-
+            ESP_LOGI("cover_cull", "enabled=%d covered_pixels=%llu", benchmark_cover_cull_enabled,
+                     static_cast<unsigned long long>(espcontrol_benchmark_covered_pixels));
+    - action: benchmark_cover_pixels
+      then:
+        - lambda: |-
+            struct FrameSource {
+              esphome::mipi_dsi::MipiDsi *panel;
+              lv_display_t *display;
+            } source{id(my_display), id(main_lvgl)->get_disp()};
+            espcontrol::DisplayUiTask::instance().run([](void *data) -> uint32_t {
+              auto &frame = *static_cast<FrameSource *>(data);
+              if (!frame.panel || !frame.display) return 0;
+              auto *scanout = static_cast<const uint8_t *>(frame.panel->rgb565_scanout_buffer());
+              if (!scanout || !climate_control_modal_ui().panel) return 0;
+              const size_t bytes = static_cast<size_t>(frame.panel->get_width()) * frame.panel->get_height() * 2;
+              const auto render = [&frame, scanout, bytes](bool cull) {
+                benchmark_cover_cull_enabled = cull;
+                lv_obj_invalidate(lv_screen_active());
+                lv_refr_now(frame.display);
+                return esp_rom_crc32_le(0, scanout, bytes);
+              };
+              const bool prior = benchmark_cover_cull_enabled;
+              const uint32_t control = render(false);
+              const uint32_t candidate = render(true);
+              const uint32_t repeat = render(false);
+              benchmark_cover_cull_enabled = prior;
+              ESP_LOGI("cover_cull", "crc_control=%08lx crc_candidate=%08lx crc_repeat=%08lx",
+                       static_cast<unsigned long>(control), static_cast<unsigned long>(candidate),
+                       static_cast<unsigned long>(repeat));
+              return 1;
+            }, &source);

@@ -210,6 +210,22 @@ temperature, and colour presets against Home Assistant. Check that commands
 arrive in order when switching controls quickly. A scripted LVGL release on
 the UI task can verify the command path independently of physical touch timing.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-modal-cover.yaml` profile
+compares drawing with and without skipping the dashboard under the opaque
+part of the climate modal. Make a local copy of `managed_components/lvgl__lvgl`
+from a V3 build with LVGL 9.6.0, excluding the component manager's
+`.component_hash` and `CHECKSUMS.json` files. Apply
+`builds/support/lvgl_modal_cover_9_6_0.patch` from the root of the copy and set
+`ESPCONTROL_V3_LVGL_SOURCE` to that directory before building. The profile starts
+with the optimization disabled.
+
+Open the climate modal and call `benchmark_cover_pixels` to compare full
+RGB565 scanout checksums with the optimization off, on, then off. Require all
+three checksums to match and use `benchmark_cover_report` to confirm the
+covered-pixel count increased. Then run the same open and close workload on
+the same firmware with `benchmark_cover_enable` set to false and true in turn.
+Record CPU use and render timings as well as the covered-pixel count.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during
