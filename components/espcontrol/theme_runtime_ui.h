@@ -30,12 +30,16 @@ inline uint32_t theme_grid_correct_color(uint32_t raw_rgb,
                                targets.green_percent, targets.blue_percent);
 }
 
+inline uint32_t current_grid_correct_color(uint32_t raw_rgb) {
+  return theme_grid_correct_color(raw_rgb, theme_grid_targets());
+}
+
 inline uint32_t current_grid_sensor_color() {
-  return theme_grid_correct_color(current_theme().surface_secondary, theme_grid_targets());
+  return current_grid_correct_color(current_theme().surface_secondary);
 }
 
 inline uint32_t current_grid_sensor_surface_color() {
-  return theme_grid_correct_color(current_theme().surface_sensor, theme_grid_targets());
+  return current_grid_correct_color(current_theme().surface_sensor);
 }
 
 inline uint32_t theme_grid_state_text_color(lv_obj_t *button, lv_style_selector_t state) {

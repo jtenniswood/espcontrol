@@ -8317,6 +8317,62 @@ async function assertWeatherReadingEditors(browser) {
   }
 }
 
+async function assertSensorThresholdColours(browser) {
+  const slug = "esp32-p4-86";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "sensor.room_humidity;Humidity;Auto;Auto;sensor.room_humidity;%;sensor;;active_color";
+  const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
+  try {
+    await installRoutes(context, slug, { nativeState });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    const openColours = async () => {
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      await page.locator('.sp-main [data-slot="1"]').click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Custom Colours", exact: true }).click();
+    };
+    const lower = page.getByLabel("Lower threshold", { exact: true });
+    const upper = page.getByLabel("Upper threshold", { exact: true });
+    const within = page.getByLabel("Within range (inclusive)", { exact: true });
+    const toggle = page.getByText("Threshold colours", { exact: true });
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await openColours();
+    assert(!(await lower.isVisible()), "Thresholds are opt-in");
+    await toggle.click();
+    await lower.fill("70");
+    await upper.fill("65.5");
+    await save.click();
+    assert.strictEqual(await upper.getAttribute("aria-invalid"), "true");
+    assert(!nativeState.document.buttons[1].includes("threshold_colors"));
+    await lower.fill("35");
+    assert.strictEqual(await upper.getAttribute("aria-invalid"), null);
+    await within.fill("#123ABC");
+    await save.click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes(
+      "threshold_colors=35/65.5/EA3323/123ABC/EA3323"), "Numeric Sensor thresholds saved");
+    await page.reload();
+    await openColours();
+    assert.strictEqual(await lower.inputValue(), "35");
+    assert.strictEqual(await upper.inputValue(), "65.5");
+    assert.strictEqual(await within.inputValue(), "123ABC");
+    await toggle.click();
+    await save.click();
+    await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("threshold_colors"),
+      "Numeric Sensor thresholds cleared");
+    assert(nativeState.document.buttons[1].includes("active_color"));
+    await openColours();
+    await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    await page.locator("#sp-inp-sensor-type").selectOption("time");
+    assert(!(await toggle.isVisible()), "Time Sensors hide threshold colours");
+    console.log("Numeric Sensor threshold validation, save, reload, and clearing passed on the 4-inch P4 profile.");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertFlightsPreviewLayout(browser) {
   const slug = "guition-esp32-p4-jc8012p4a1-v3";
   const nativeState = nativeConfigState(slug);
@@ -8494,6 +8550,10 @@ async function assertFlightsPreviewLayout(browser) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
+      await assertSensorThresholdColours(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_FLIGHTS_PREVIEW_ONLY === "1") {
       await assertFlightsPreviewLayout(browser);
       return;
@@ -8618,6 +8678,7 @@ async function assertFlightsPreviewLayout(browser) {
 
     await assertRainfallEditor(browser);
     await assertWeatherReadingEditors(browser);
+    await assertSensorThresholdColours(browser);
     await assertFlightsPreviewLayout(browser);
     await assertWeatherWidthScaling(browser);
     await assertS3ForecastEditorLayout(browser);

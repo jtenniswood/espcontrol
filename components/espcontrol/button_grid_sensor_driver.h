@@ -207,7 +207,9 @@ inline bool sensor_driver_bind_data(
       subscribe_sensor_value(
         slot.sensor_lbl, config.sensor, parse_precision(config.precision),
         slot.unit_lbl, config.unit, slot.btn,
-        sensor_active_color_enabled(config), palette.on_val, true, palette.custom_background ? palette.surface_sensor_val : UINT32_MAX);
+        sensor_active_color_enabled(config), palette.on_val, true,
+        palette.custom_background ? palette.surface_sensor_val : UINT32_MAX,
+        parse_sensor_threshold_colors(cfg_option_value(config.options, SENSOR_THRESHOLD_COLORS_OPTION)));
     }
     if (config.label.empty()) subscribe_friendly_name(slot.text_lbl, config.sensor);
   }

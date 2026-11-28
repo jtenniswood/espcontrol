@@ -264,6 +264,10 @@ constexpr const char *card_runtime_option_name_time_unit() {
   return CARD_CONTRACT_OPTION_NAME_TIME_UNIT;
 }
 
+constexpr const char *card_runtime_option_name_threshold_colors() {
+  return CARD_CONTRACT_OPTION_NAME_THRESHOLD_COLORS;
+}
+
 constexpr const char *card_runtime_option_name_state_low_label() {
   return CARD_CONTRACT_OPTION_NAME_STATE_LOW_LABEL;
 }

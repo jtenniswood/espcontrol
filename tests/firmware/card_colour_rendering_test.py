@@ -55,6 +55,7 @@ uint32_t lv_color_hex(uint32_t rgb) { return rgb; }
 void theme_set_content_background(lv_obj_t *, bool) {}
 uint32_t current_grid_sensor_surface_color() { return current_theme().surface_sensor; }
 uint32_t current_grid_sensor_color() { return current_theme().surface_secondary; }
+uint32_t current_grid_correct_color(uint32_t rgb) { return rgb; }
 void lv_obj_set_style_bg_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->background[selector] = rgb; }
 void lv_obj_set_style_text_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->text[selector] = rgb; }
 constexpr int LV_GRAD_DIR_HOR = 1;
@@ -182,7 +183,8 @@ groups = (
     ("button_grid_grid.h", "", ("apply_subpage_back_colors",)),
     ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_apply_background",)),
     ("button_grid_weather_driver.h", "espcontrol::cards", ("weather_driver_apply_background",)),
-    ("button_grid_subscriptions.h", "", ("apply_sensor_active_color", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
+    ("clock_bar.h", "", ("format_fixed_decimal",)),
+    ("button_grid_subscriptions.h", "", ("apply_sensor_background", "apply_sensor_active_color", "subscribe_sensor_value", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
     ("button_grid_status_entity_driver.h", "espcontrol::cards", ("status_entity_driver_matches", "status_entity_driver_state_active", "status_entity_driver_active_color_enabled", "status_entity_driver_bind_data")),
     ("button_grid_alarm.h", "", ("alarm_theme_off_color", "alarm_set_card_state_colors")),
     ("button_grid_media.h", "", ("media_cover_art_apply_theme", "media_control_refresh_speaker_row")),
@@ -525,6 +527,38 @@ int main() {
         }
       }
     }
+  }
+  // Colour the unrounded reading, while keeping the value, unit and foreground in sync.
+  const auto threshold_config = parse_cfg(
+    "sensor.room;Room;Auto;Auto;sensor.room;%;sensor;;"
+    "active_color,threshold_colors=35/65/000000/FFFFFF/EA3323");
+  const auto thresholds = parse_sensor_threshold_colors(
+    cfg_option_value(threshold_config.options, SENSOR_THRESHOLD_COLORS_OPTION));
+  assert(thresholds.enabled);
+  for (uint32_t custom : {UINT32_MAX, uint32_t{0x6633B9}}) {
+    lv_obj_t button, label, value, unit;
+    button.children = {&label, &value, &unit};
+    subscribe_sensor_value(&value, threshold_config.sensor, 0, &unit, "%",
+                           &button, true, 0xFFAA00, true, custom, thresholds);
+    const auto &update = subscriptions.at(threshold_config.sensor);
+    struct Reading { const char *state; const char *display; uint32_t background; };
+    const Reading readings[] = {
+      {"34.9", "35", 0x000000}, {"35", "35", 0xFFFFFF}, {"48", "48", 0xFFFFFF},
+      {"65", "65", 0xFFFFFF}, {"65.1", "65", 0xEA3323}, {"unavailable", "", 0},
+      {"48garbage", "", 0}, {"nan", "", 0}, {"48", "48", 0xFFFFFF},
+    };
+    for (const auto &reading : readings) {
+      update(esphome::StringRef(reading.state));
+      const bool valid = reading.display[0] != '\0';
+      const uint32_t bg = valid ? reading.background :
+        (custom == UINT32_MAX ? current_grid_sensor_surface_color() : custom);
+      const uint32_t fg = valid || custom != UINT32_MAX
+        ? display_text_color_for_bg(bg) : current_theme().text_primary;
+      assert(button.background[0] == bg);
+      assert(value.content == reading.display && unit.content == (valid ? "%" : ""));
+      assert(label.text[0] == fg && value.text[0] == fg && unit.text[0] == fg);
+    }
+    subscriptions.erase(threshold_config.sensor);
   }
   // Icon Sensors use the same unknown treatment while preserving configured icons.
   for (bool active_colour : {false, true}) {

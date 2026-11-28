@@ -1,6 +1,8 @@
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
-import { configOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
+import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
+import { SENSOR_THRESHOLD_COLORS_OPTION, sensorThresholdColorsSupported, sensorThresholdNumber } from "../model/sensor_threshold_colors";
+import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
@@ -66,7 +68,7 @@ export function createButtonSettingsFeature(
     const { defaultTypeForPicker: defaultButtonTypeForPicker, pickerOptions: buttonTypePickerOptionList, registryValue: buttonTypeRegistryValue, render: renderPreview } = preview;
     const { deleteSlot, emptyButtonConfig } = interactions;
     const {
-        applyCardMetadataFields, condField, disclosureSection, fieldLabel, fieldWithControl,
+        applyCardMetadataFields, colorField, condField, disclosureSection, fieldLabel, fieldWithControl,
         groupCardSettingsFields, markCardPrimaryField, renderBasicCardFields,
         renderCardActiveColorToggle, renderCardEntityField, renderCardIconPair,
         renderCardIconPicker, renderCardLargeNumbersToggle, renderCardModeSelector,
@@ -230,11 +232,13 @@ export function createButtonSettingsFeature(
         panel.className = "sp-panel";
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
+        let syncThresholdVisibility: (() => void) | undefined;
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
         }
         function saveField(this: any, field?: any, val?: any) {
             markDraftDirty();
+            if (field === "precision") syncThresholdVisibility?.();
         }
         function fieldContainer(this: any, input?: any) {
             return input && input.closest ? input.closest(".sp-field") : null;
@@ -880,6 +884,7 @@ export function createButtonSettingsFeature(
                     saveField("options", b.options);
                     renderPreview();
                 });
+            let syncThresholdActiveColour: ((enabled: boolean) => void) | undefined;
             if (b.type !== "flights") {
                 var activeColorField = document.createElement("div");
                 activeColorField.className = "sp-field";
@@ -917,6 +922,71 @@ export function createButtonSettingsFeature(
                 refreshActiveColourControls = syncActiveColorControls;
                 syncActiveColorControls();
                 colourControls.editor.appendChild(activeColorField);
+                syncThresholdActiveColour = enabled => { activeColorField.style.display = enabled ? "none" : ""; };
+            }
+            if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
+                const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
+                const [lowerValue = "", upperValue = "", below = "EA3323", within = "64AD54", above = "EA3323"] = saved.split("/");
+                const enabled = toggleRow("Threshold colours", idPrefix + "threshold-colours", !!saved);
+                const settings = document.createElement("div");
+                settings.className = "sp-card-color-editor";
+                const supported = () => sensorThresholdColorsSupported(b.precision);
+                const isActive = () => supported() && enabled.input.checked;
+
+                function thresholdField(label: string, suffix: string, value: string): HTMLInputElement {
+                    const input = textInput(idPrefix + suffix, value);
+                    input.type = "number";
+                    input.step = "any";
+                    settings.appendChild(fieldWithControl(label, input.id, input));
+                    input.addEventListener("input", updateThresholds);
+                    return input;
+                }
+
+                const lower = thresholdField("Lower threshold", "threshold-lower", lowerValue);
+                const upper = thresholdField("Upper threshold", "threshold-upper", upperValue);
+                const validLower = () => Number.isFinite(sensorThresholdNumber(lower.value));
+                const validUpper = () => Number.isFinite(sensorThresholdNumber(upper.value)) &&
+                    (!validLower() || sensorThresholdNumber(lower.value) < sensorThresholdNumber(upper.value));
+                requireField(lower, "Enter a valid lower threshold.", isActive, validLower);
+                requireField(upper, "Enter an upper threshold greater than the lower threshold.", isActive, validUpper);
+
+                const colours = [
+                    ["Below lower threshold", "threshold-below", below],
+                    ["Within range (inclusive)", "threshold-within", within],
+                    ["Above upper threshold", "threshold-above", above],
+                ].map(([label, suffix, value]) => {
+                    const id = idPrefix + suffix;
+                    const row = colorField(id, value, updateThresholds);
+                    const input = row.querySelector("input[type=text]") as HTMLInputElement;
+                    row.querySelector("input[type=color]").setAttribute("aria-label", label + " colour");
+                    settings.appendChild(fieldWithControl(label, id, row));
+                    input.addEventListener("input", updateThresholds);
+                    requireField(input, "Enter a six-digit hex colour.", isActive,
+                        (hex: string) => /^#?[0-9a-f]{6}$/i.test(hex.trim()));
+                    return input;
+                });
+
+                function updateThresholds() {
+                    const hexValues = colours.map(input => input.value.trim().replace(/^#/, "").toUpperCase().replace(/\//g, ""));
+                    const value = isActive() ? [lower.value, upper.value, ...hexValues].join("/") : "";
+                    b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, value);
+                    if (!isActive() || validUpper()) clearFieldError(upper);
+                    saveField("options", b.options);
+                }
+
+                syncThresholdVisibility = () => {
+                    const applies = supported();
+                    if (!applies) enabled.input.checked = false;
+                    enabled.row.style.display = applies ? "" : "none";
+                    settings.style.display = isActive() ? "" : "none";
+                    syncThresholdActiveColour?.(isActive());
+                };
+                enabled.input.addEventListener("change", () => {
+                    syncThresholdVisibility?.();
+                    updateThresholds();
+                });
+                colourControls.editor.append(enabled.row, settings);
+                syncThresholdVisibility();
             }
         }
         groupCardSettingsFields(panel, idPrefix);

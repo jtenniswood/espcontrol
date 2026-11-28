@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <limits>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "button_grid_card_runtime.h"
@@ -42,6 +43,7 @@ constexpr const char *SENSOR_STATE_OUTPUT_2_OPTION = card_runtime_option_name_st
 constexpr const char *SENSOR_STATE_LOW_LABEL_OPTION = card_runtime_option_name_state_low_label();
 constexpr const char *SENSOR_STATE_HIGH_LABEL_OPTION = card_runtime_option_name_state_high_label();
 constexpr const char *SENSOR_TIME_UNIT_OPTION = card_runtime_option_name_time_unit();
+constexpr const char *SENSOR_THRESHOLD_COLORS_OPTION = card_runtime_option_name_threshold_colors();
 constexpr const char *IMAGE_LABEL_OPTION = card_runtime_option_name_image_label();
 constexpr const char *IMAGE_ICON_OPTION = card_runtime_option_name_image_icon();
 constexpr const char *IMAGE_MODAL_MODE_OPTION = card_runtime_option_name_image_modal_mode();
@@ -698,6 +700,68 @@ inline std::string media_cover_art_secondary_entity(const ParsedCfg &p) {
   return espcontrol::media::decode_config_v1(p).secondary_entity;
 }
 
+struct SensorThresholdColors {
+  float lower = 0.0f;
+  float upper = 0.0f;
+  uint32_t below = 0;
+  uint32_t within = 0;
+  uint32_t above = 0;
+  bool enabled = false;
+
+  uint32_t color_for(float reading) const {
+    if (reading < lower) return below;
+    if (reading > upper) return above;
+    return within;
+  }
+};
+
+// The input is followed by either a field separator or a null terminator.
+inline bool parse_sensor_threshold_number(std::string_view value, float &number) {
+  if (value.empty() || value.find_first_not_of("0123456789.+-eE") != std::string_view::npos)
+    return false;
+  char *end = nullptr;
+  number = std::strtof(value.data(), &end);
+  return end == value.data() + value.size() && std::isfinite(number);
+}
+
+inline bool sensor_threshold_colors_supported(const std::string &precision) {
+  return precision != "icon" && precision != "text" && precision != "time";
+}
+
+inline SensorThresholdColors parse_sensor_threshold_colors(const std::string &value) {
+  std::string_view fields[5];
+  std::string_view remaining(value);
+  for (size_t i = 0; i < 4; ++i) {
+    const size_t separator = remaining.find('/');
+    if (separator == std::string_view::npos) return {};
+    fields[i] = remaining.substr(0, separator);
+    remaining.remove_prefix(separator + 1);
+  }
+  fields[4] = remaining;
+
+  SensorThresholdColors result;
+  if (!parse_sensor_threshold_number(fields[0], result.lower) ||
+      !parse_sensor_threshold_number(fields[1], result.upper) ||
+      result.lower >= result.upper) return {};
+
+  uint32_t *const colors[] = {&result.below, &result.within, &result.above};
+  for (size_t i = 0; i < 3; ++i) {
+    const auto hex = fields[i + 2];
+    if (hex.size() != 6 || hex.find_first_not_of("0123456789ABCDEFabcdef") != std::string_view::npos)
+      return {};
+    *colors[i] = std::strtoul(hex.data(), nullptr, 16);
+  }
+  result.enabled = true;
+  return result;
+}
+
+inline std::string normalized_sensor_threshold_colors(const std::string &options,
+                                                       const std::string &precision) {
+  if (!sensor_threshold_colors_supported(precision)) return "";
+  const auto value = cfg_option_value(options, SENSOR_THRESHOLD_COLORS_OPTION);
+  return parse_sensor_threshold_colors(value).enabled ? value : "";
+}
+
 inline std::string sensor_card_options_normalized(const std::string &options,
                                                   const std::string &precision) {
   std::string out;
@@ -709,6 +773,11 @@ inline std::string sensor_card_options_normalized(const std::string &options,
   if (precision != "time" && cfg_option_token_present(options, "active_color")) {
     if (!out.empty()) out += ",";
     out += "active_color";
+  }
+  const auto threshold_colors = normalized_sensor_threshold_colors(options, precision);
+  if (!threshold_colors.empty()) {
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_THRESHOLD_COLORS_OPTION) + "=" + threshold_colors;
   }
   if (precision == "text" && cfg_option_token_present(options, SENSOR_STATE_LABELS_OPTION)) {
     if (!out.empty()) out += ",";

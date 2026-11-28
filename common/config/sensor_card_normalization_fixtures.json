@@ -1,5 +1,35 @@
 [
   {
+    "name": "numeric sensor preserves complete threshold colours alongside legacy active colour",
+    "input": "sensor.room_temp;Room Temp;Auto;Auto;sensor.room_temp;°C;sensor;1;threshold_colors=-2.5/20.5/000000/64AD54/EA3323,active_color,ignored=1",
+    "expected": {
+      "entity": "sensor.room_temp",
+      "label": "Room Temp",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.room_temp",
+      "unit": "°C",
+      "type": "sensor",
+      "precision": "1",
+      "options": "active_color,threshold_colors=-2.5/20.5/000000/64AD54/EA3323"
+    }
+  },
+  {
+    "name": "numeric sensor drops inverted threshold colours as a group",
+    "input": "sensor.humidity;Humidity;Auto;Auto;sensor.humidity;%;sensor;;threshold_colors=65/35/EA3323/64AD54/EA3323,active_color",
+    "expected": {
+      "entity": "sensor.humidity",
+      "label": "Humidity",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.humidity",
+      "unit": "%",
+      "type": "sensor",
+      "precision": "",
+      "options": "active_color"
+    }
+  },
+  {
     "name": "numeric sensor preserves large numbers",
     "input": "sensor.room_temp;Room Temp;Auto;Auto;sensor.room_temp;deg C;sensor;1;large_numbers,ignored=1",
     "expected": {
@@ -31,7 +61,7 @@
   },
   {
     "name": "icon sensor drops unsupported large numbers",
-    "input": "binary_sensor.patio;Patio;Door Closed;Door Open;binary_sensor.patio;;sensor;icon;large_numbers,active_color",
+    "input": "binary_sensor.patio;Patio;Door Closed;Door Open;binary_sensor.patio;;sensor;icon;large_numbers,active_color,threshold_colors=0/1/EA3323/64AD54/EA3323",
     "expected": {
       "entity": "binary_sensor.patio",
       "label": "Patio",
