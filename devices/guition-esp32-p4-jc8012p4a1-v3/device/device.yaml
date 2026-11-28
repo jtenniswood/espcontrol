@@ -593,7 +593,8 @@ lvgl:
   rotation: 90
   byte_order: little_endian
   touchscreens:
-    - touchscreen_id: my_touchscreen
+    - id: main_lvgl_touch
+      touchscreen_id: my_touchscreen
       long_press_time: 3s
 
 script:

@@ -155,6 +155,15 @@ profile calls the accelerator from the LVGL flush callback. Use the
 single-buffer worker build as its control. Expect nonzero `native_flush_regions`
 and no `display_worker` in `cpu_task_ticks` for the synchronous profile.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-native-touch.yaml` profile
+routes the touchscreen's press, movement and release samples to an EspControl
+buffer. It keeps the existing LVGL input timer for held touches and schedules an
+earlier read when a sample arrives. Compare it with the synchronous single-buffer
+profile. On the panel, check a quick tap, a continuous slider drag, subpage swipe,
+a three-second long press and the first tap after the screen sleeps. Repeat
+after rotation. Measure physical tap-to-visible response with the same setup on
+both builds.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during
