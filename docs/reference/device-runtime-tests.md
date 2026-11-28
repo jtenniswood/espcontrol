@@ -166,6 +166,18 @@ the same across the runs. Compare the standard resize path with
 `-DUSE_ESPCONTROL_FAST_RGB565_RESIZE` in `esphome.build_flags` to isolate the
 effect of the faster filter when the device scales the image in software.
 
+For a worker comparison, add `-DUSE_ESPCONTROL_P4_BACKGROUND_JPEG` to the fast-resize
+profile. The worker handles opaque RGB565 JPEGs received by the local P4 image
+pipeline. Confirm the hardware decode log has the `[worker]` suffix for each
+requested image and that the numbered LVGL updates still arrive. Keep the same
+request cadence on both builds. For each requested image, record time to the
+numbered LVGL update and the round-trip times of 10 authenticated native API
+device-info requests starting just after the image request, with 50 ms between
+queries. Compare both overall API latency and the slowest query in each image
+window. This measures API responsiveness during image processing. Use the
+physical touch check separately. Test progressive JPEG fallback, a target-size
+change during transfer, and cancelled updates before enabling the worker for users.
+
 ```sh
 npm run test:device-runtime -- --host 192.168.6.103 --capture-display --output build/display-baseline
 python3 scripts/summarize_display_benchmark.py build/display-baseline/display-benchmark.log
@@ -189,11 +201,3 @@ The summary drops an unfinished final report so CPU, frame timing, and touch
 counts describe the same interval. Capture at least two complete reports.
 For older captures without event counts, the summary uses the next report as
 the boundary and discards the last report.
-
-For a worker comparison, add `-DUSE_ESPCONTROL_P4_BACKGROUND_JPEG` to the fast-resize
-profile. The same hardware decoder and fit geometry apply. The worker path handles
-opaque RGB565 JPEGs received by the local P4 image pipeline. Confirm the hardware
-decode log has the `[worker]` suffix for each requested image, and confirm the
-numbered LVGL updates still arrive. Test fallback separately with progressive
-JPEGs, with a target-size change during transfer, and with cancelled refreshes
-before considering enabling this for users.
