@@ -233,6 +233,16 @@ idle and modal CPU use, render p95, and free internal RAM. Run the checksum
 check after each change to verify the drawing path still produces the same
 pixels.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-masked-layer.yaml`
+profile adds direct composition of eligible rounded-card layers. Apply
+`builds/support/lvgl_masked_layer_9_6_0.patch` to the same local LVGL copy
+after the modal cover patch. Enable the cover optimization and keep the UI
+task disabled for both test runs. Call `benchmark_mask_pixels` on the
+dashboard and require matching checksums and a positive masked-pixel count.
+Then compare `benchmark_mask_enable` off and on using the same modal
+workload. Include the render time when closing the modal and revealing the
+dashboard.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during
