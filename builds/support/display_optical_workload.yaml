@@ -1,0 +1,67 @@
+# Optional high-contrast target for paired V3 camera captures.
+globals:
+  - id: benchmark_optical_target
+    type: lv_obj_t*
+    initial_value: 'nullptr'
+  - id: benchmark_optical_step_count
+    type: uint32_t
+    initial_value: '0'
+
+api:
+  actions:
+    - action: benchmark_optical_begin
+      then:
+        - script.execute: screensaver_wake
+        - script.wait: screensaver_wake
+        - lambda: |-
+            auto *&target = id(benchmark_optical_target);
+            if (target != nullptr) return;
+            id(benchmark_optical_step_count) = 0;
+            target = lv_obj_create(lv_layer_top());
+            lv_obj_remove_style_all(target);
+            lv_obj_set_size(target, lv_pct(100), lv_pct(100));
+            lv_obj_center(target);
+            lv_obj_remove_flag(target, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_add_flag(target, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_set_style_bg_color(target, lv_color_white(), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(target, LV_OPA_COVER, LV_PART_MAIN);
+
+            auto *right = lv_obj_create(target);
+            lv_obj_remove_style_all(right);
+            lv_obj_set_size(right, lv_pct(50), lv_pct(100));
+            lv_obj_align(right, LV_ALIGN_RIGHT_MID, 0, 0);
+            lv_obj_remove_flag(right, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_remove_flag(right, LV_OBJ_FLAG_SCROLLABLE);
+            lv_obj_set_style_bg_color(right, lv_color_black(), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(right, LV_OPA_COVER, LV_PART_MAIN);
+
+            auto *label = lv_label_create(target);
+            lv_label_set_text(label, "TAP");
+            lv_obj_set_style_bg_color(label, lv_color_hex(0x505050), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(label, LV_OPA_COVER, LV_PART_MAIN);
+            lv_obj_set_style_text_color(label, lv_color_white(), LV_PART_MAIN);
+            lv_obj_set_style_pad_all(label, 16, LV_PART_MAIN);
+            lv_obj_remove_flag(label, LV_OBJ_FLAG_CLICKABLE);
+            lv_obj_center(label);
+
+            lv_obj_add_event_cb(target, [](lv_event_t *event) {
+              auto *target = lv_event_get_target_obj(event);
+              auto *right = static_cast<lv_obj_t *>(lv_event_get_user_data(event));
+              const bool inverted = (++id(benchmark_optical_step_count) % 2) != 0;
+              lv_obj_set_style_bg_color(target, inverted ? lv_color_black() : lv_color_white(), LV_PART_MAIN);
+              lv_obj_set_style_bg_color(right, inverted ? lv_color_white() : lv_color_black(), LV_PART_MAIN);
+              ESP_LOGI("optical_bench", "step=%lu", static_cast<unsigned long>(id(benchmark_optical_step_count)));
+            }, LV_EVENT_PRESSED, right);
+            ESP_LOGI("optical_bench", "ready");
+    - action: benchmark_optical_step
+      then:
+        - lambda: |-
+            if (auto *target = id(benchmark_optical_target)) lv_obj_send_event(target, LV_EVENT_PRESSED, nullptr);
+    - action: benchmark_optical_end
+      then:
+        - lambda: |-
+            auto *&target = id(benchmark_optical_target);
+            if (target == nullptr) return;
+            lv_obj_delete(target);
+            target = nullptr;
+            ESP_LOGI("optical_bench", "closed");

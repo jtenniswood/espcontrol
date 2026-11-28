@@ -270,15 +270,19 @@ call. `row` and `height` give the destination rows in panel coordinates.
 Use this to find transitions to film. The sync interrupt alone cannot show
 which pixels the LCD displayed during a write.
 
-For the visible check, record the same V3 panel, orientation, dashboard, and
-backlight settings with the camera fixed. Use 120 fps or faster if available
-and keep the finger and squarely framed display visible. Record the original,
-the pilot, and a repeat of the original. Use the same local tap action and
-capture 45 taps per run. Record the first frame with finger contact and the
-first frame with the expected visible response. Compare median and p95 latency
-using the capture timestamps. Look for horizontal discontinuities during
-full-screen transitions at each supported orientation and use a static
-screen clip to identify artifacts from the camera.
+For the visible check, include `builds/support/display_optical_workload.yaml`
+in both V3 test builds. Call `benchmark_optical_begin` to show the **TAP** target.
+On a press, its black and white halves trade places across the full display.
+Keep the panel, orientation, backlight settings, and camera position fixed.
+Use 120 fps or faster if available and keep the finger and display in view.
+Capture 45 physical taps per run on the original, the pilot, and a repeat of
+the original. For each tap, record the first frame with finger contact and the
+first frame with visible feedback. Compare median and p95 latency using the
+capture timestamps. Look for horizontal discontinuities during full-screen
+transitions at each supported orientation. `benchmark_optical_step` triggers
+one transition for unattended tearing recordings. Use a static clip to
+identify camera artifacts, and call `benchmark_optical_end` to return to the
+dashboard.
 
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
