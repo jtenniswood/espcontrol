@@ -20,6 +20,9 @@ class NativeTouchInput final : public esphome::touchscreen::TouchListener {
     timer_ = lv_indev_get_read_timer(device);
     lv_indev_set_driver_data(device, this);
     lv_indev_set_read_cb(device, read_);
+#ifdef USE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
+    lv_timer_pause(timer_);
+#endif
     touchscreen.register_listener(this);
     return true;
   }
@@ -44,9 +47,13 @@ class NativeTouchInput final : public esphome::touchscreen::TouchListener {
 
  private:
   void publish_(PointerSample sample) {
-    // Both callbacks currently run on ESPHome's loop. Make the normal
-    // LVGL timer due without running widget callbacks from the touch callback.
-    if (samples_.push(sample)) lv_timer_ready(timer_);
+    // Make the LVGL timer due without running widget callbacks from the
+    // touchscreen listener. The two paths are serialized by the UI profile.
+    if (!samples_.push(sample)) return;
+#ifdef USE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
+    if (lv_timer_get_paused(timer_)) lv_timer_resume(timer_);
+#endif
+    lv_timer_ready(timer_);
   }
 
   static void read_(lv_indev_t *device, lv_indev_data_t *data) {
@@ -60,6 +67,11 @@ class NativeTouchInput final : public esphome::touchscreen::TouchListener {
       input.display_->rotate_coordinates(data->point.x, data->point.y);
     }
     data->continue_reading = input.samples_.pending();
+#ifdef USE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
+    // Keep periodic reads during a hold for LVGL's long-press timing. In
+    // timer mode LVGL also consumes every buffered edge in this pass.
+    if (!sample.pressed && !data->continue_reading) lv_timer_pause(input.timer_);
+#endif
   }
 
   PointerSamples samples_;

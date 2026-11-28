@@ -196,6 +196,13 @@ UI task profile. Record `skipped_timer_runs` and check ordinary and rapid taps,
 the configured long press, rotation and wake, and pending Home Assistant
 updates. Use idle windows with equal redraw work when comparing CPU.
 
+The `builds/guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-touch-idle.yaml`
+profile pauses the pointer's periodic timer until a new touch sample arrives.
+A held touch still uses LVGL's timer for long press and repeat events.
+Compare it with the deadline profile and include a tap with both edges in one
+loop, a drag followed by release, and a held touch. Verify that an idle screen
+still responds to Home Assistant-driven redraws.
+
 For a repeatable JPEG workload, include `builds/support/display_jpeg_workload.yaml`
 in each local profile and supply `benchmark_jpeg_url` for a test image served on
 the local network. The fixture draws the image in the lower-right corner during

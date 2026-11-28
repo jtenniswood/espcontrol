@@ -1,0 +1,8 @@
+# Let the UI task idle without periodic reads of a released pointer.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-ui-deadline.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-ui-touch-idle
+  build_flags:
+    - -DUSE_ESPCONTROL_TOUCH_PAUSE_WHEN_IDLE
