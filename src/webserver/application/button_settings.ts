@@ -1,9 +1,14 @@
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
-import { SENSOR_THRESHOLD_COLORS_OPTION, sensorThresholdColorsSupported, sensorThresholdNumber } from "../model/sensor_threshold_colors";
+import {
+    decodeSensorColorRules, encodeSensorColorRules, SENSOR_COLOR_RULES_OPTION,
+    SENSOR_THRESHOLD_COLORS_OPTION, sensorColorRulesSupported, sensorThresholdColorsSupported,
+    sensorThresholdNumber, sensorThresholdRules, validSensorColorEntity, validSensorColorRule,
+} from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
+import { createSensorColorRulesEditor } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
 import { iconSlug, mdiIcon, textSpan } from "./ui_primitives";
@@ -928,8 +933,11 @@ export function createButtonSettingsFeature(
         if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
             const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
             const [lowerValue = "", upperValue = "", ...savedColours] = saved.split("/");
-            const thresholdPanel = disclosureSection("Threshold colours", idPrefix + "threshold-colours-panel", false);
-            const enabled = toggleRow("Enable threshold colours", idPrefix + "threshold-colours", !!saved);
+            const savedRules = decodeSensorColorRules(configOptionValue(b.options, SENSOR_COLOR_RULES_OPTION));
+            const advanced = savedRules ?? { entity: "", rules: [] };
+            const canUseRules = configPersistence.supportsSensorColorRules();
+            const thresholdPanel = disclosureSection("Conditional colours", idPrefix + "threshold-colours-panel", false);
+            const enabled = toggleRow("Enable conditional colours", idPrefix + "threshold-colours", !!saved || !!savedRules);
             const settings = document.createElement("div");
             settings.className = "sp-threshold-settings";
             const inputs = document.createElement("div");
@@ -937,8 +945,13 @@ export function createButtonSettingsFeature(
             const pickers = document.createElement("div");
             pickers.className = "sp-card-color-editor sp-threshold-pickers";
             settings.append(inputs, pickers);
-            const supported = () => sensorThresholdColorsSupported(b.precision);
+            const simpleSupported = () => sensorThresholdColorsSupported(b.precision);
+            const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision));
+            let mode = savedRules || !simpleSupported() ? "rules" : "thresholds";
+            const useRules = () => mode === "rules" || !simpleSupported();
             const isActive = () => supported() && enabled.input.checked;
+            const simpleActive = () => isActive() && !useRules();
+            const rulesActive = () => isActive() && useRules();
 
             function thresholdField(label: string, suffix: string, value: string): HTMLInputElement {
                 const input = textInput(idPrefix + suffix, value);
@@ -954,8 +967,8 @@ export function createButtonSettingsFeature(
             const validLower = () => Number.isFinite(sensorThresholdNumber(lower.value));
             const validUpper = () => Number.isFinite(sensorThresholdNumber(upper.value)) &&
                 (!validLower() || sensorThresholdNumber(lower.value) < sensorThresholdNumber(upper.value));
-            requireField(lower, "Enter a valid lower threshold.", isActive, validLower);
-            requireField(upper, "Enter an upper threshold greater than the lower threshold.", isActive, validUpper);
+            requireField(lower, "Enter a valid lower threshold.", simpleActive, validLower);
+            requireField(upper, "Enter an upper threshold greater than the lower threshold.", simpleActive, validUpper);
 
             const colours = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"].map((label, index) => {
                 const colour = { value: savedColours[index] || "" };
@@ -967,29 +980,55 @@ export function createButtonSettingsFeature(
                 picker.id = idPrefix + "threshold-colour-" + index;
                 picker.tabIndex = -1;
                 pickers.appendChild(fieldWithControl(label, undefined, picker));
-                requireField(picker, "Choose a colour for this range.", isActive, () => Boolean(colour.value));
+                requireField(picker, "Choose a colour for this range.", simpleActive, () => Boolean(colour.value));
                 return colour;
             });
 
+            const simpleValue = () => [lower.value, upper.value, ...colours.map(colour => colour.value)].join("/");
+            const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds);
+            const validRules = () => canUseRules && advanced.rules.length > 0 && advanced.rules.every(validSensorColorRule);
+            requireField(rulesEditor.entity, "Enter a Home Assistant entity ID.", rulesActive,
+                () => validSensorColorEntity(advanced.entity));
+            requireField(rulesEditor.rules, canUseRules
+                ? "Add at least one rule and complete its condition and colour."
+                : "Update the panel firmware to save advanced colour rules.", rulesActive, validRules);
+            const modeField = selectField("Colour mode", idPrefix + "threshold-colour-mode",
+                [["thresholds", "Thresholds"], ["rules", "Advanced rules"]], mode, () => {
+                    mode = modeField.select.value;
+                    if (useRules() && !advanced.rules.length && validLower() && validUpper() &&
+                        colours.every(colour => colour.value)) {
+                        advanced.rules = sensorThresholdRules(simpleValue());
+                        rulesEditor.refresh();
+                    }
+                    syncThresholdVisibility?.();
+                    updateThresholds();
+                });
+
             function updateThresholds() {
-                const value = isActive() ? [lower.value, upper.value, ...colours.map(colour => colour.value)].join("/") : "";
-                b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, value);
-                if (!isActive() || validUpper()) clearFieldError(upper);
+                b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, simpleActive() ? simpleValue() : "");
+                b.options = setConfigOptionValue(b.options, SENSOR_COLOR_RULES_OPTION,
+                    rulesActive() ? encodeSensorColorRules(advanced) : "");
+                if (!simpleActive() || validUpper()) clearFieldError(upper);
+                if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);
             }
 
             syncThresholdVisibility = () => {
                 const applies = supported();
-                if (!applies) enabled.input.checked = false;
+                if (!applies || (!simpleSupported() && mode === "thresholds")) enabled.input.checked = false;
                 thresholdPanel.panel.hidden = !applies;
-                settings.style.display = isActive() ? "" : "none";
+                modeField.select.value = mode;
+                modeField.field.hidden = !isActive() || !simpleSupported() || (!canUseRules && !savedRules);
+                settings.style.display = simpleActive() ? "" : "none";
+                rulesEditor.element.style.display = rulesActive() ? "" : "none";
                 syncThresholdActiveColour?.(isActive());
             };
             enabled.input.addEventListener("change", () => {
+                if (!simpleSupported()) mode = "rules";
                 syncThresholdVisibility?.();
                 updateThresholds();
             });
-            thresholdPanel.section.append(enabled.row, settings);
+            thresholdPanel.section.append(enabled.row, modeField.field, settings, rulesEditor.element);
             panel.appendChild(thresholdPanel.panel);
             syncThresholdVisibility();
         }

@@ -578,6 +578,13 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-threshold-settings{display:flex;flex-wrap:wrap;gap:24px 16px}" +
         ".sp-threshold-inputs{flex:1 1 108px;min-width:0}" +
         ".sp-threshold-pickers{flex:2 1 182px;min-width:0}" +
+        ".sp-color-rule{border:1px solid var(--border);border-radius:8px;padding:12px;gap:12px}" +
+        ".sp-color-rule-header,.sp-color-rule-actions{display:flex;align-items:center;gap:6px}" +
+        ".sp-color-rule-header{justify-content:space-between}" +
+        ".sp-color-rule-actions button:disabled{opacity:.4;cursor:default}" +
+        ".sp-color-rule-picker>button{cursor:pointer;margin:0 0 8px;padding:0;border:0;background:none;color:var(--text2);font:inherit;font-size:var(--text-sm)}" +
+        ".sp-color-rule-swatch{display:inline-block;width:14px;height:14px;border:1px solid var(--border);border-radius:50%;margin-inline-start:8px;vertical-align:middle}" +
+        ".sp-color-rule-result{display:block;margin-top:8px;padding-inline-start:8px;border-inline-start:4px solid var(--border);font-size:var(--text-sm)}" +
         ".sp-card-color-header{position:relative}" +
         ".sp-disclosure.sp-open .sp-card-color-header .sp-disclosure-button{gap:56px}" +
         ".sp-disclosure:not(.sp-open) .sp-card-color-header .sp-card-header-action{display:none}" +

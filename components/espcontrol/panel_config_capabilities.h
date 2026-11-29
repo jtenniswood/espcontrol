@@ -14,7 +14,7 @@ constexpr uint16_t PANEL_CONFIG_API_VERSION = 1;
 constexpr uint16_t PANEL_CONFIG_WEB_ASSET_VERSION = 2;
 // Size of the response without custom icons; each custom icon adds at most
 // PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON ("10FFFD" in quotes, comma).
-constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 384;
+constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 416;
 constexpr size_t PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON = 9;
 constexpr const char *PANEL_CONFIG_WEB_ASSET_DELIVERY = "manifest";
 
@@ -55,7 +55,8 @@ inline bool write_panel_config_capabilities_json(char *output,
       output, output_capacity,
       "{\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%u],"
       "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u},\"web_assets\":{\"versions\":[%u],"
-      "\"delivery\":\"%s\"},\"reset\":{\"modes\":[\"customization\",\"factory\"],\"status\":\"/api/v1/reset\"},"
+      "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1},"
+      "\"reset\":{\"modes\":[\"customization\",\"factory\"],\"status\":\"/api/v1/reset\"},"
       "\"icons\":{\"custom\":[",
       static_cast<unsigned>(PANEL_CONFIG_API_VERSION),
       static_cast<unsigned>(PANEL_CONFIG_DOCUMENT_VERSION),

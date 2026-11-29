@@ -63,6 +63,10 @@ export class NativePanelConfigController {
     return this.client_?.customIcons() ?? [];
   }
 
+  supportsSensorColorRules(): boolean {
+    return this.client_?.supportsSensorColorRules() ?? false;
+  }
+
   supported(): boolean {
     return this.client_?.supported() ?? false;
   }

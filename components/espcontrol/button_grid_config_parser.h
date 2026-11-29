@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -44,6 +45,7 @@ constexpr const char *SENSOR_STATE_LOW_LABEL_OPTION = card_runtime_option_name_s
 constexpr const char *SENSOR_STATE_HIGH_LABEL_OPTION = card_runtime_option_name_state_high_label();
 constexpr const char *SENSOR_TIME_UNIT_OPTION = card_runtime_option_name_time_unit();
 constexpr const char *SENSOR_THRESHOLD_COLORS_OPTION = card_runtime_option_name_threshold_colors();
+constexpr const char *SENSOR_COLOR_RULES_OPTION = card_runtime_option_name_color_rules();
 constexpr const char *IMAGE_LABEL_OPTION = card_runtime_option_name_image_label();
 constexpr const char *IMAGE_ICON_OPTION = card_runtime_option_name_image_icon();
 constexpr const char *IMAGE_MODAL_MODE_OPTION = card_runtime_option_name_image_modal_mode();
@@ -708,11 +710,6 @@ struct SensorThresholdColors {
   uint32_t above = 0;
   bool enabled = false;
 
-  uint32_t color_for(float reading) const {
-    if (reading < lower) return below;
-    if (reading > upper) return above;
-    return within;
-  }
 };
 
 // The input is followed by either a field separator or a null terminator.
@@ -762,6 +759,141 @@ inline std::string normalized_sensor_threshold_colors(const std::string &options
   return parse_sensor_threshold_colors(value).enabled ? value : "";
 }
 
+enum class SensorColorCondition { LT, LE, IN, GE, GT, EQ, NA, RGB };
+
+struct SensorColorRule {
+  SensorColorCondition condition;
+  uint32_t color = 0;
+  float value = 0.0f;
+  float upper = 0.0f;
+  std::string state;
+};
+
+struct SensorColorRules {
+  std::string entity;
+  std::vector<SensorColorRule> rules;
+};
+
+inline bool valid_sensor_color_entity(std::string_view entity) {
+  if (entity.empty()) return true;
+  const size_t dot = entity.find('.');
+  if (dot == std::string_view::npos || dot == 0 || dot + 1 == entity.size()) return false;
+  constexpr std::string_view characters = "abcdefghijklmnopqrstuvwxyz0123456789_";
+  return entity.substr(0, dot).find_first_not_of(characters) == std::string_view::npos &&
+         entity.substr(dot + 1).find_first_not_of(characters) == std::string_view::npos;
+}
+
+inline SensorColorRules parse_sensor_color_rules(const std::string &payload) {
+  if (payload.empty()) return {};
+  const auto fields = split_config_fields(payload, '/');
+  if (fields.size() < 3 || fields[0] != "1") return {};
+  SensorColorRules result;
+  result.entity = decode_compact_field(fields[1]);
+  if (!valid_sensor_color_entity(result.entity)) return {};
+  constexpr std::string_view conditions[] = {"lt", "le", "in", "ge", "gt", "eq", "na", "rgb"};
+  constexpr size_t condition_count = sizeof(conditions) / sizeof(conditions[0]);
+  for (size_t index = 2; index < fields.size();) {
+    const auto *condition = std::find(conditions, conditions + condition_count, fields[index++]);
+    if (condition == conditions + condition_count || result.rules.size() >= 8) return {};
+    SensorColorRule rule{};
+    rule.condition = static_cast<SensorColorCondition>(condition - conditions);
+    if (rule.condition == SensorColorCondition::RGB) {
+      result.rules.push_back(std::move(rule));
+      continue;
+    }
+    if (rule.condition != SensorColorCondition::NA) {
+      if (index >= fields.size()) return {};
+      const auto operand = decode_compact_field(fields[index++]);
+      if (rule.condition == SensorColorCondition::EQ) {
+        if (operand.empty() || std::any_of(operand.begin(), operand.end(),
+              [](unsigned char c) { return c < 32 || c == 127; })) return {};
+        rule.state = operand;
+      } else if (!parse_sensor_threshold_number(operand, rule.value)) {
+        return {};
+      }
+    }
+    if (rule.condition == SensorColorCondition::IN) {
+      if (index >= fields.size()) return {};
+      if (!parse_sensor_threshold_number(decode_compact_field(fields[index++]), rule.upper) ||
+          rule.value > rule.upper) return {};
+    }
+    if (index >= fields.size()) return {};
+    const auto &hex = fields[index++];
+    if (hex.size() != 6 || hex.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos)
+      return {};
+    rule.color = std::strtoul(hex.c_str(), nullptr, 16);
+    result.rules.push_back(std::move(rule));
+  }
+  return result;
+}
+
+inline SensorColorRules sensor_color_rules(const std::string &options) {
+  auto rules = parse_sensor_color_rules(cfg_option_value(options, SENSOR_COLOR_RULES_OPTION));
+  if (!rules.rules.empty()) return rules;
+  const auto thresholds = parse_sensor_threshold_colors(cfg_option_value(options, SENSOR_THRESHOLD_COLORS_OPTION));
+  if (thresholds.enabled) {
+    rules.rules = {
+      {SensorColorCondition::LT, thresholds.below, thresholds.lower, 0.0f, {}},
+      {SensorColorCondition::IN, thresholds.within, thresholds.lower, thresholds.upper, {}},
+      {SensorColorCondition::GT, thresholds.above, thresholds.upper, 0.0f, {}},
+    };
+  }
+  return rules;
+}
+
+inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorColorRule> &rules,
+                                                      std::string_view state, bool unavailable) {
+  float number = 0.0f;
+  const bool numeric = !unavailable && parse_sensor_threshold_number(state, number);
+  for (const auto &rule : rules) {
+    if (rule.condition == SensorColorCondition::NA && unavailable) return rule.color;
+    if (unavailable) continue;
+    if (rule.condition == SensorColorCondition::RGB) {
+      auto hex = state;
+      const auto start = hex.find_first_not_of(" \t\r\n\f\v");
+      if (start == std::string_view::npos) continue;
+      hex = hex.substr(start, hex.find_last_not_of(" \t\r\n\f\v") - start + 1);
+      if (hex.front() == '#') hex.remove_prefix(1);
+      else if (hex.substr(0, 2) == "0x" || hex.substr(0, 2) == "0X") hex.remove_prefix(2);
+      if (hex.size() == 6 && hex.find_first_not_of("0123456789ABCDEFabcdef") == std::string_view::npos) {
+        uint32_t color = 0;
+        for (char digit : hex) color = (color << 4) | static_cast<uint32_t>(hex_digit(digit));
+        return color;
+      }
+      continue;
+    }
+    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
+    if (!numeric) continue;
+    switch (rule.condition) {
+      case SensorColorCondition::LT: if (number < rule.value) return rule.color; break;
+      case SensorColorCondition::LE: if (number <= rule.value) return rule.color; break;
+      case SensorColorCondition::IN: if (rule.value <= number && number <= rule.upper) return rule.color; break;
+      case SensorColorCondition::GE: if (number >= rule.value) return rule.color; break;
+      case SensorColorCondition::GT: if (number > rule.value) return rule.color; break;
+      case SensorColorCondition::EQ:
+      case SensorColorCondition::RGB:
+      case SensorColorCondition::NA: break;
+    }
+  }
+  return std::nullopt;
+}
+
+inline void append_sensor_color_options(std::string &out, const std::string &options,
+                                         const std::string &precision) {
+  if (precision == "icon" || precision == "time") return;
+  const auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  if (!parse_sensor_color_rules(advanced).rules.empty()) {
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
+    return;
+  }
+  const auto thresholds = normalized_sensor_threshold_colors(options, precision);
+  if (!thresholds.empty()) {
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_THRESHOLD_COLORS_OPTION) + "=" + thresholds;
+  }
+}
+
 inline std::string sensor_card_options_normalized(const std::string &options,
                                                   const std::string &precision) {
   std::string out;
@@ -774,11 +906,7 @@ inline std::string sensor_card_options_normalized(const std::string &options,
     if (!out.empty()) out += ",";
     out += "active_color";
   }
-  const auto threshold_colors = normalized_sensor_threshold_colors(options, precision);
-  if (!threshold_colors.empty()) {
-    if (!out.empty()) out += ",";
-    out += std::string(SENSOR_THRESHOLD_COLORS_OPTION) + "=" + threshold_colors;
-  }
+  append_sensor_color_options(out, options, precision);
   if (precision == "text" && cfg_option_token_present(options, SENSOR_STATE_LABELS_OPTION)) {
     if (!out.empty()) out += ",";
     out += SENSOR_STATE_LABELS_OPTION;

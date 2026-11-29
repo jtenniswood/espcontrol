@@ -15,6 +15,7 @@ export interface ConfigPersistenceFeature {
     connectRequestApi(requestApi: ApplicationApiFeature): void;
     subpageEntityKeys(): string[];
     buttonConfigByteLimit(): number;
+    supportsSensorColorRules(): boolean;
     subpageConfigFits(value: string): boolean;
     saveButtonConfig(slot: number): Promise<any>;
     saveButtonConfigAndOrder(slot: number, order: string): Promise<any>;
@@ -203,6 +204,7 @@ export function createConfigPersistenceFeature(
         connectRequestApi,
         subpageEntityKeys,
         buttonConfigByteLimit,
+        supportsSensorColorRules: () => nativePanelConfig?.supportsSensorColorRules() ?? false,
         subpageConfigFits,
         saveButtonConfig: (slot) => saveButtonConfig(slot),
         saveButtonConfigAndOrder: (slot, order) => saveButtonConfigAndOrder(slot, order),
