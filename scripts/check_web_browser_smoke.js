@@ -2495,10 +2495,11 @@ async function assertEmptyCellSettings(page, posts, label) {
   );
   const addPill = emptyCell.locator(".sp-add-pill");
   await page.mouse.move(0, 0);
-  assert.strictEqual(
-    await addPill.evaluate((el) => getComputedStyle(el).opacity),
-    "0",
-    `${label}: empty-slot add control is hidden until hover`,
+  // The add control fades out after the pointer leaves the empty slot.
+  await page.waitForFunction(
+    (el) => getComputedStyle(el).opacity === "0",
+    await addPill.elementHandle(),
+    { timeout: 2000 },
   );
   await emptyCell.hover();
   await page.waitForFunction(
