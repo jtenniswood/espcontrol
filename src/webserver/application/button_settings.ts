@@ -878,6 +878,8 @@ export function createButtonSettingsFeature(
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
         if (b.type !== "image" && b.type !== "wifi_qr_card") {
             let refreshActiveColourControls: (() => void) | undefined;
+            // Keep the draft choice while Matching or Global is selected.
+            let customActiveColor = configOptionValue(b.options, "card_on_color");
             colourControls = renderColourSettings(panel, idPrefix, () =>
                 configOptionValue(b.options, "card_off_color") || defaultCardBackgroundColor(b.type || "", state),
                 (hex: string) => {
@@ -887,6 +889,7 @@ export function createButtonSettingsFeature(
                     renderPreview();
                 }, () => {
                     b.options = withoutCardColorOptions(b.options);
+                    customActiveColor = "";
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
                     renderPreview();
@@ -895,7 +898,6 @@ export function createButtonSettingsFeature(
                 var activeColorField = document.createElement("div");
                 activeColorField.className = "sp-field";
                 activeColorField.appendChild(fieldLabel("Active state colour", idPrefix + "active-colour"));
-                var customActiveColor = configOptionValue(b.options, "card_on_color");
                 var activeColorTabs = segmentControl([
                     ["matching", "Matching"], ["theme", "Global"], ["custom", "Custom"],
                 ], cardActiveColorMode(b.options), function (mode: "matching" | "theme" | "custom") {
@@ -916,7 +918,6 @@ export function createButtonSettingsFeature(
                 }, "Active state colour presets", "active");
                 activeColorField.appendChild(activeColorPicker);
                 function syncActiveColorControls() {
-                    customActiveColor = configOptionValue(b.options, "card_on_color");
                     var mode = cardActiveColorMode(b.options);
                     for (var key in activeColorTabs.buttons) {
                         activeColorTabs.buttons[key].classList.toggle("active", key === mode);

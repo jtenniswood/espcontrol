@@ -2495,10 +2495,11 @@ async function assertEmptyCellSettings(page, posts, label) {
   );
   const addPill = emptyCell.locator(".sp-add-pill");
   await page.mouse.move(0, 0);
-  assert.strictEqual(
-    await addPill.evaluate((el) => getComputedStyle(el).opacity),
-    "0",
-    `${label}: empty-slot add control is hidden until hover`,
+  // The add control fades out after the pointer leaves the empty slot.
+  await page.waitForFunction(
+    (el) => getComputedStyle(el).opacity === "0",
+    await addPill.elementHandle(),
+    { timeout: 2000 },
   );
   await emptyCell.hover();
   await page.waitForFunction(
@@ -3276,9 +3277,13 @@ async function assertCardActiveColourControls(page, posts, label) {
   await background.locator('[data-color="212121"]').click();
   assert.strictEqual(await card.evaluate(el => el.style.getPropertyValue("--card-active-color")), "#FFFFFF",
     `${label}: changing the background retains a separate active colour`);
-  await tabs.getByRole("button", { name: "Matching", exact: true }).click();
-  await tabs.getByRole("button", { name: "Custom", exact: true }).click();
-  assert.strictEqual(await active.locator('input[type="color"]').inputValue(), "#ffffff");
+  for (const mode of ["Matching", "Global"]) {
+    await tabs.getByRole("button", { name: mode, exact: true }).click();
+    await tabs.getByRole("button", { name: "Custom", exact: true }).click();
+    assert.strictEqual(await card.evaluate(el => el.style.getPropertyValue("--card-active-color")), "#FFFFFF",
+      `${label}: returning from ${mode} restores the draft custom colour in the preview`);
+    assert.strictEqual(await active.locator('input[type="color"]').inputValue(), "#ffffff");
+  }
   assert(posts.length > before, `${label}: saving the matching default persists the draft`);
   assert.strictEqual(posts.length, afterDefaultSave, `${label}: colour edits stay in the draft until Save`);
   await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -3294,6 +3299,11 @@ async function assertCardActiveColourControls(page, posts, label) {
   await page.getByRole("button", { name: "Reset colours to defaults", exact: true }).click();
   assert.strictEqual(await active.isVisible(), false);
   assert.strictEqual(await tabs.getByRole("button", { name: "Matching", exact: true }).getAttribute("aria-pressed"), "true");
+  await background.locator('[data-color="6036B2"]').click();
+  await tabs.getByRole("button", { name: "Custom", exact: true }).click();
+  assert.strictEqual(await card.evaluate(el => el.style.getPropertyValue("--card-active-color")), "#A086D1",
+    `${label}: reset discards the draft custom colour`);
+  await page.getByRole("button", { name: "Reset colours to defaults", exact: true }).click();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
 }
