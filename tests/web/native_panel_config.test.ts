@@ -84,6 +84,13 @@ export async function runNativePanelConfigTests(migrationFixture?: MigrationFixt
     return response(200, document, "\"7\"");
   });
   equal(await client.discover(), true, "native capabilities are detected");
+  equal(client.supportsSensorColorRules(), false, "older panels do not offer advanced colour rules");
+  const rulesClient = createNativePanelConfigClient(async () => ({
+    ...response(200),
+    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] }, card_colors: { rules_version: 1 } }),
+  }));
+  equal(await rulesClient.discover(), true, "panel capabilities with colour rules are detected");
+  equal(rulesClient.supportsSensorColorRules(), true, "version 1 enables advanced colour rules");
   deepEqual(client.customIcons(), [],
     "firmware that does not list custom icons keeps them hidden in the icon picker");
 

@@ -25,6 +25,21 @@ A Sensor card is read-only. It displays a Home Assistant `sensor`, `binary_senso
 
 Choose **Lit When Active** when an active status should use the on colour. It is not available for Time cards. Numeric cards treat values above zero as active; Text and Icon cards follow recognised Home Assistant active states.
 
+## Conditional Colours
+
+Open **Colours** on a **Numeric** or **Text** Home Assistant Sensor card and select **Conditional**. In **Thresholds** mode, enter a lower and upper threshold in the sensor's reported units and pick a colour for each range. Both boundaries belong to the middle range. For example, set 35 and 65 on a humidity sensor, with red outside that range and green within it. Select **Static** and save to use the card’s regular colours.
+
+Choose **Advanced rules** to build your own conditions. Leave **Colour entity** empty to use the displayed sensor, or choose a different Home Assistant entity to control the colour. The first matching rule sets the background. When no rule matches, the card uses its normal background. The preview shows which rule matches a sample value or state.
+
+| Example | Rules |
+|---|---|
+| Signed power | Below 0 → green. Above 0 → red. Zero uses the normal colour. |
+| Battery charge and discharge | Show the battery percentage and choose the power-flow sensor as the **Colour entity**. Set below `-1000` to red, `-1000` through `-1` to yellow, and above 0 to green. With separate charge and discharge sensors, use a Home Assistant template sensor that reports positive flow when charging, negative flow when discharging, and zero when idle. |
+| Dryer status | Set **State equals** to `running` and choose a highlight colour. Add a rule for each other state that counts as running. The rule reads the Home Assistant state even when the card displays a translated label. |
+| Colour from Home Assistant | Choose a **Colour entity** and add **Use reported colour**. A template sensor can return a six-digit RGB colour such as `#FF0000`. |
+
+Numeric rules use the live reading before display rounding. Conditional colours take precedence over **Lit When Active**. Add an **Unavailable** rule if missing data needs its own colour.
+
 ## Useful Details
 
 - A Time card needs a value in days, hours, minutes, seconds, milliseconds, or microseconds. You can select the unit manually when Auto cannot identify it.

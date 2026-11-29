@@ -55,6 +55,7 @@ uint32_t lv_color_hex(uint32_t rgb) { return rgb; }
 void theme_set_content_background(lv_obj_t *, bool) {}
 uint32_t current_grid_sensor_surface_color() { return current_theme().surface_sensor; }
 uint32_t current_grid_sensor_color() { return current_theme().surface_secondary; }
+uint32_t current_grid_correct_color(uint32_t rgb) { return rgb; }
 void lv_obj_set_style_bg_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->background[selector] = rgb; }
 void lv_obj_set_style_text_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->text[selector] = rgb; }
 constexpr int LV_GRAD_DIR_HOR = 1;
@@ -182,7 +183,8 @@ groups = (
     ("button_grid_grid.h", "", ("apply_subpage_back_colors",)),
     ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_apply_background",)),
     ("button_grid_weather_driver.h", "espcontrol::cards", ("weather_driver_apply_background",)),
-    ("button_grid_subscriptions.h", "", ("apply_sensor_active_color", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
+    ("clock_bar.h", "", ("format_fixed_decimal",)),
+    ("button_grid_subscriptions.h", "", ("apply_sensor_background", "apply_sensor_active_color", "apply_sensor_color_rules", "subscribe_sensor_color_rules", "subscribe_sensor_value", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
     ("button_grid_status_entity_driver.h", "espcontrol::cards", ("status_entity_driver_matches", "status_entity_driver_state_active", "status_entity_driver_active_color_enabled", "status_entity_driver_bind_data")),
     ("button_grid_alarm.h", "", ("alarm_theme_off_color", "alarm_set_card_state_colors")),
     ("button_grid_media.h", "", ("media_cover_art_apply_theme", "media_control_refresh_speaker_row")),
@@ -525,6 +527,82 @@ int main() {
         }
       }
     }
+  }
+  // Colour the unrounded reading, while keeping the value, unit and foreground in sync.
+  const auto threshold_config = parse_cfg(
+    "sensor.room;Room;Auto;Auto;sensor.room;%;sensor;;"
+    "active_color,threshold_colors=35/65/000000/FFFFFF/EA3323");
+  const auto thresholds = sensor_color_rules(threshold_config.options);
+  assert(thresholds.rules.size() == 3);
+  for (uint32_t custom : {UINT32_MAX, uint32_t{0x6633B9}}) {
+    lv_obj_t button, label, value, unit;
+    button.children = {&label, &value, &unit};
+    subscribe_sensor_value(&value, threshold_config.sensor, 0, &unit, "%",
+                           &button, true, 0xFFAA00, true, custom, thresholds.rules);
+    const auto &update = subscriptions.at(threshold_config.sensor);
+    struct Reading { const char *state; const char *display; uint32_t background; };
+    const Reading readings[] = {
+      {"34.9", "35", 0x000000}, {"35", "35", 0xFFFFFF}, {"48", "48", 0xFFFFFF},
+      {"65", "65", 0xFFFFFF}, {"65.1", "65", 0xEA3323}, {"unavailable", "", 0},
+      {"48garbage", "", 0}, {"nan", "", 0}, {"48", "48", 0xFFFFFF},
+    };
+    for (const auto &reading : readings) {
+      update(esphome::StringRef(reading.state));
+      const bool valid = reading.display[0] != '\0';
+      const uint32_t bg = valid ? reading.background :
+        (custom == UINT32_MAX ? current_grid_sensor_surface_color() : custom);
+      const uint32_t fg = valid || custom != UINT32_MAX
+        ? display_text_color_for_bg(bg) : current_theme().text_primary;
+      assert(button.background[0] == bg);
+      assert(value.content == reading.display && unit.content == (valid ? "%" : ""));
+      assert(label.text[0] == fg && value.text[0] == fg && unit.text[0] == fg);
+    }
+    subscriptions.erase(threshold_config.sensor);
+  }
+  {
+    lv_obj_t tile, reading, unit;
+    auto rules = sensor_color_rules("color_rules=1/sensor.battery_flow/lt/-1000/EA3323/in/-1000/-1/EED146/gt/0/64AD54");
+    subscribe_sensor_value(&reading, "sensor.battery_charge", 0, &unit, "%", &tile);
+    subscribe_sensor_color_rules(&tile, std::move(rules), 0x123456);
+    subscriptions.at("sensor.battery_charge")(esphome::StringRef("73"));
+    const auto &change = subscriptions.at("sensor.battery_flow");
+    for (const auto &[state, color] : std::vector<std::pair<const char *, uint32_t>>{
+      {"0", 0x123456}, {"-1001", 0xEA3323}, {"-1000", 0xEED146}, {"-1", 0xEED146},
+      {"-0.5", 0x123456}, {"1", 0x64AD54}, {"unavailable", 0x123456},
+    }) {
+      change(esphome::StringRef(state));
+      assert(tile.background[0] == color);
+      assert(reading.content == "73" && unit.content == "%");
+    }
+    change(esphome::StringRef("5"));
+    subscriptions.at("sensor.battery_charge")(esphome::StringRef("74"));
+    assert(tile.background[0] == 0x64AD54 && reading.content == "74");
+    subscriptions.erase("sensor.battery_charge");
+    subscriptions.erase("sensor.battery_flow");
+  }
+  {
+    lv_obj_t tile, label;
+    const auto dryer = parse_cfg(
+      ";Dryer;Auto;Auto;sensor.dryer;;sensor;text;color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323,"
+      "state_labels,state_input=running/warm,state_output=Drying");
+    auto rules = sensor_color_rules(dryer.options);
+    subscribe_sensor_text_card_value(&label, dryer, &tile, false, 0, true, 0x123456, rules.rules);
+    subscriptions.at("sensor.dryer")(esphome::StringRef("running/warm"));
+    assert(tile.background[0] == 0x64AD54 && label.content == "Drying");
+    subscriptions.at("sensor.dryer")(esphome::StringRef("stopped"));
+    assert(tile.background[0] == 0x123456 && label.content == "Stopped");
+    subscriptions.at("sensor.dryer")(esphome::StringRef("unavailable"));
+    assert(tile.background[0] == 0xEA3323);
+    auto reported = sensor_color_rules("color_rules=1/sensor.tile_colour/rgb");
+    subscribe_sensor_color_rules(&tile, std::move(reported), 0x123456);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("#0012ab"));
+    assert(tile.background[0] == 0x0012AB);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("0x000000"));
+    assert(tile.background[0] == 0);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("invalid"));
+    assert(tile.background[0] == 0x123456);
+    subscriptions.erase("sensor.dryer");
+    subscriptions.erase("sensor.tile_colour");
   }
   // Icon Sensors use the same unknown treatment while preserving configured icons.
   for (bool active_colour : {false, true}) {

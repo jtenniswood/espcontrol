@@ -32,6 +32,7 @@ export type NativePanelConfigCollection = "buttons" | "subpages" | "settings";
 
 interface Capabilities {
   icons?: { custom?: unknown };
+  card_colors?: { rules_version?: unknown };
   configuration?: {
     read?: unknown;
     write?: unknown;
@@ -80,6 +81,7 @@ export class NativePanelConfigClient {
   private discovery_: Promise<boolean> | null = null;
   private maxRecordBodyBytes_: number | null = null;
   private customIcons_: readonly string[] = [];
+  private sensorColorRules_ = false;
 
   constructor(private readonly fetch_: NativePanelConfigFetch) {}
 
@@ -87,6 +89,7 @@ export class NativePanelConfigClient {
   // Codepoints (hex, e.g. "F0EFA") the firmware was compiled with beyond the
   // built-in icons. Empty on official prebuilt and older firmware.
   customIcons(): readonly string[] { return this.customIcons_; }
+  supportsSensorColorRules(): boolean { return this.sensorColorRules_; }
   maxConfigValueBytes(): number | null {
     return this.supported_ && this.maxRecordBodyBytes_ !== null
       ? this.maxRecordBodyBytes_ - 1 : null;
@@ -112,6 +115,7 @@ export class NativePanelConfigClient {
         this.confirmedUnsupported_ = false;
         if (!response.ok) return false;
         const capabilities = await response.json();
+        this.sensorColorRules_ = (capabilities as Capabilities | null)?.card_colors?.rules_version === 1;
         const custom = (capabilities as Capabilities | null)?.icons?.custom;
         this.customIcons_ = Array.isArray(custom)
           ? custom.filter((value): value is string => typeof value === "string") : [];

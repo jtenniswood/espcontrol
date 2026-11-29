@@ -2568,6 +2568,7 @@ def gen_saved_config_shadow_ts(data):
         "// =============================================================================\n"
         "import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from \"../contracts/types\";\n"
         "import { normalizeMediaControlTabs } from \"../model/media_control_tabs\";\n"
+        "import { normalizeSensorColorOptions } from \"../model/sensor_threshold_colors\";\n"
         "\n"
         f"export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNormalizationSpec>> = {json.dumps(policies, indent=2)};\n"
         f"const VACUUM_MIGRATIONS: Readonly<Record<string, MigrationActionSpec>> = {json.dumps(migrations, indent=2)};\n"
@@ -2653,6 +2654,8 @@ def gen_saved_config_shadow_ts(data):
         "    else if (optionPresent(source, \"large_numbers\")) out.push(\"large_numbers\");\n"
         "  }\n"
         "  if (config.precision !== \"time\" && optionPresent(source, \"active_color\")) out.push(\"active_color\");\n"
+        "  const colorOptions = normalizeSensorColorOptions(source, config.precision, \"\");\n"
+        "  if (colorOptions) out.push(colorOptions);\n"
         "  if (config.precision === \"text\" && optionPresent(source, \"state_labels\")) {\n"
         "    out.push(\"state_labels\");\n"
         "    let stateInput = optionValue(source, \"state_input\"); let stateOutput = optionValue(source, \"state_output\");\n"
@@ -2828,6 +2831,7 @@ def gen_saved_config_shadow_h(data):
         "  const std::string source = config.options; std::string out;\n",
         "  if (config.precision != \"icon\" && config.precision != \"text\" && config.precision != \"time\") append_large_numbers_option(out, source);\n",
         "  if (config.precision != \"time\" && cfg_option_token_present(source, \"active_color\")) saved_config_shadow_append_option(out, \"active_color\");\n",
+        "  append_sensor_color_options(out, source, config.precision);\n",
         "  if (config.precision == \"text\" && cfg_option_token_present(source, \"state_labels\")) {\n",
         "    saved_config_shadow_append_option(out, \"state_labels\"); std::string input = cfg_option_value(source, \"state_input\"); std::string output = cfg_option_value(source, \"state_output\");\n",
         "    if (input.empty() && !cfg_option_value(source, \"state_high_label\").empty()) { input = \"high\"; if (output.empty()) output = cfg_option_value(source, \"state_high_label\"); }\n",

@@ -28,6 +28,7 @@ int main() {
                       std::strstr(capabilities.data(), "\"read\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"write\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"web_assets\"") != nullptr &&
+                      std::strstr(capabilities.data(), "\"card_colors\":{\"rules_version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"delivery\":\"manifest\"") !=
                           nullptr &&
                       std::strstr(capabilities.data(), "\"icons\":{\"custom\":[]}") !=

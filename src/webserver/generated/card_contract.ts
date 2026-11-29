@@ -3334,6 +3334,70 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       {
+        "name": "threshold_colors",
+        "label": "Threshold colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
+      },
+      {
+        "name": "color_rules",
+        "label": "Conditional colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "time"
+          ]
+        }
+      },
+      {
         "name": "state_labels",
         "label": "Status Translation",
         "kind": "flag",
@@ -3470,6 +3534,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "large_numbers",
         "time_unit",
         "active_color",
+        "threshold_colors",
+        "color_rules",
         "state_labels",
         "state_input",
         "state_output",
@@ -5108,6 +5174,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "area": "area",
   "center_clock": "center_clock",
   "climate_tabs": "climate_tabs",
+  "color_rules": "color_rules",
   "confirm_message": "confirm_message",
   "confirm_no": "confirm_no",
   "confirm_off": "confirm_off",
@@ -5176,6 +5243,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "subpage_kind": "subpage_kind",
   "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
+  "threshold_colors": "threshold_colors",
   "time_unit": "time_unit",
   "title_source": "title_source",
   "vacuum_mode": "vacuum_mode",
