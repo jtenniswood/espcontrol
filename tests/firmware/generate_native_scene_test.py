@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Run the complete production scene with real state/LVGL and doubled modal UI."""
 import argparse
+import json
 import re
 from pathlib import Path
 
@@ -41,6 +42,7 @@ environments += '}\n'
 
 display = (headers / 'button_grid_display.h').read_text()
 helpers = display[display.index('struct DisplayFontRoles'):display.index('inline int display_width_percent')]
+helpers = helpers.replace('constexpr lv_coord_t DISPLAY_MODAL_', '[[maybe_unused]] constexpr lv_coord_t DISPLAY_MODAL_')
 for filename, names in (
         ('button_grid_layout.h', ('parse_hex_color', 'normalize_width_compensation_percent')),
         ('button_grid_display.h', ('display_width_percent', 'display_main_width_percent',
@@ -62,5 +64,17 @@ template = template.replace('// @production-style-helpers', helpers)
 template = template.replace('// @production-style-types', environments)
 template = template.replace('// @production-device-styles', styles[styles.index('namespace espcontrol::pages {'):])
 template = template.replace('// @production-widget-bank', bank + '\n}\n')
+fixtures = json.loads((root / 'common/config/card_runtime_baseline_card_normalization_fixtures.json').read_text())
+inventory = json.loads((root / 'common/config/card_runtime_inventory.json').read_text())
+fields = ('entity', 'label', 'icon', 'icon_on', 'sensor', 'unit', 'type', 'precision', 'options')
+modes_by_name = {case['name']: case for case in fixtures}
+modes = []
+for card_type, spec in inventory['types'].items():
+    for mode in spec['modes']:
+        name = f'{card_type or "switch"}: {mode["name"]}'
+        expected = modes_by_name[name]['expected']
+        values = ', '.join(json.dumps(expected[field], ensure_ascii=False) for field in fields)
+        modes.append(f'  {{{json.dumps(name)}, {{{values}}}}},')
+template = template.replace('// @card-mode-fixtures', '\n'.join(modes))
 args.output.write_text('// Generated from the complete production native scene.\n' +
                        template.replace('// @production-scene', source[source.index('namespace espcontrol::pages {'):]))

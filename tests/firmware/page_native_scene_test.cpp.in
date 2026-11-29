@@ -130,6 +130,12 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
+      if (basic_card_is_forecast(store, card.index)) {
+        PageForecastSnapshot snapshot;
+        if (owner.resources_forecasts.snapshot(card, store.field(*row, CardField::ENTITY), snapshot) &&
+            snapshot.forecast.count)
+          return ControlModalKind::WEATHER_FORECAST;
+      }
       if (page_confirmation_policy(store,card).enabled()) return ControlModalKind::SWITCH_CONFIRMATION;
       return ControlModalKind::NONE;
     }
@@ -158,6 +164,7 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
+      if (t.kind==ControlModalKind::WEATHER_FORECAST) { PageWeatherModalStyle e; return s.weather.resolve(s.weather.owner,t,c,e); }
       if (t.kind==ControlModalKind::SWITCH_CONFIRMATION) { PageConfirmationModalEnvironment e; return s.confirmation.resolve(s.confirmation.owner,t,c,e) && owner.confirm.bind(t,c); }
       if (t.kind==ControlModalKind::NETWORK_STATUS) { PageNetworkStatusEnvironment e; s.network.settings(s.network.owner,true); return s.network.resolve(s.network.owner,local,t,e); }
       return false;
@@ -194,6 +201,7 @@ class PageNativeModalBank : public PageRuntimeResources {
   } alarm_port;
   PageConfirmationRuntime confirm;
   PageAlarmCommands alarm;
+  PageForecastRuntime& resources_forecasts;
   PageNativeModalOrigins origins;
   PageNativeModalStyles styles;
   PageModalRuntime runtime_;
@@ -201,7 +209,8 @@ class PageNativeModalBank : public PageRuntimeResources {
   bool initialized=false;
   PageNativeModalBank(PageNativeModalSources source,PageNativeModalStyles style,PageNativeModalOrigins origin)
       :port(*this),confirm_port(*this),confirm(source.graph,confirm_port),
-       alarm(source.graph,source.alarms,source.acknowledgements,alarm_port),origins(origin),styles(style),
+       alarm(source.graph,source.alarms,source.acknowledgements,alarm_port),resources_forecasts(source.forecasts),
+       origins(origin),styles(style),
        runtime_(port,1,origin.owner,origin.interactive),resources({{&runtime_,&confirm,&alarm}}) { instance=this; }
   ~PageNativeModalBank() override { instance=nullptr; }
   bool initialize(bool retired) { initialized=retired; return initialized; }
@@ -1017,6 +1026,203 @@ void initial_appearance() {
   h.platform.shown=true;h.scene->loop();
   for(size_t i=0;i<9;++i) assert(h.scene->valid(h.scene->binding(i))==(i<6));
 }
+struct CardModeFixture {
+  const char *name;
+  std::array<std::string_view, 9> fields;
+};
+constexpr CardModeFixture card_modes[] = {
+// @card-mode-fixtures
+};
+
+std::vector<test::Row> card_mode_graph(const DeviceUiLimits &limits, const CardModeFixture &mode) {
+  auto rows = test::authored_nested(limits);
+  for (auto &row : rows) {
+    if (row.kind == test::K::STRING && row.id == 72) row.text = "B,1,2";
+    if (row.kind == test::K::STRING && row.id == 78) row.text = "B,1";
+  }
+  // Put the same card next to the first-level folder and on its child page.
+  auto nested = std::find_if(rows.begin(), rows.end(), [](const test::Row &row) {
+    return row.kind == test::K::CARD && row.id == 60010;
+  });
+  test::Row card = *nested;
+  card.field_mask = 0;
+  card.fields = {};
+  for (size_t field = 0; field < mode.fields.size(); ++field) {
+    if (mode.fields[field].empty()) continue;
+    card.field_mask |= 1 << field;
+    card.fields[field] = static_cast<uint16_t>(100 + field);
+  }
+  *nested = card;
+  card.id = 60011;
+  card.first = 63000;
+  card.second = 2;
+  rows.push_back(card);
+  for (size_t field = 0; field < mode.fields.size(); ++field) {
+    if (mode.fields[field].empty()) continue;
+    test::Row row;
+    row.kind = test::K::STRING;
+    row.id = static_cast<uint16_t>(100 + field);
+    row.text = mode.fields[field];
+    rows.push_back(row);
+    if (field == 0 || field == 4) {
+      row.kind = test::K::ENTITY;
+      row.first = row.id;
+      row.text = {};
+      rows.push_back(row);
+    }
+  }
+  return rows;
+}
+
+struct SubpageWeatherReading {
+  std::string_view mode;
+  const char *label, *value, *unit;
+};
+constexpr SubpageWeatherReading subpage_weather_readings[] = {
+    {"weather: current", "Sunny", "", ""},
+    {"weather: wind", "East", "15.2", "km/h"},
+    {"weather: wind_sensors", "East", "12.3", "km/h"},
+    {"weather: rainfall_sensor", "Rainfall", "4.25", "mm"},
+    {"weather: pressure_sensor", "Air Pressure", "1015.2", "hPa"},
+    {"weather: pressure_forecast", "Air Pressure", "1016.2", "hPa"},
+    {"weather: humidity_sensor", "Humidity", "66", "%"},
+    {"weather: humidity_forecast", "Humidity", "67", "%"},
+    {"weather: temperature_sensor", "Currently", "-3.5", "°C"},
+    {"weather: temperature_forecast", "Currently", "-2.5", "°C"},
+    {"weather: visibility_forecast", "Visibility", "9", "km"},
+};
+constexpr auto forecast_payload =
+    "WF1|2026-10-17|2026-10-18|°C|mm|km/h\n"
+    "2026-10-17|sunny|20|10|0|4.25|1|50\n2026-10-18|rainy|18|9|20|1|2|75\n";
+
+void rainfall_forecast_reading() {
+  PageForecastSnapshot snapshot;
+  assert(weather::parse(forecast_payload, snapshot.forecast));
+  std::array<const char*, weather::CONDITION_COUNT> glyphs;
+  glyphs.fill("X");
+  PageForecastFrame frame;
+  frame.build(snapshot, weather::View::RAINFALL, 200, 140, {}, glyphs.data(), "X");
+  assert(frame.count == 3 && std::string_view(frame.texts[1].text) == "Rainfall" &&
+         std::string_view(frame.texts[2].text) == "4.25 mm");
+}
+
+void report_subpage_weather() {
+  for (const auto& report : std::array<std::array<const char*, 3>, 21>{{
+      {"weather.example", "", "sunny"}, {"weather.example", "wind_bearing", "90"},
+      {"weather.example", "wind_speed", "15.2"}, {"weather.example", "wind_speed_unit", "km/h"},
+      {"weather.example", "pressure", "1016.2"}, {"weather.example", "pressure_unit", "hPa"},
+      {"weather.example", "humidity", "67"}, {"weather.example", "temperature", "-2.5"},
+      {"weather.example", "temperature_unit", "°C"}, {"weather.example", "visibility", "9"},
+      {"weather.example", "visibility_unit", "km"}, {"sensor.wind_direction", "", "E"},
+      {"sensor.wind_speed", "", "12.3"}, {"sensor.wind_speed", "unit_of_measurement", "km/h"},
+      {"sensor.rainfall_today", "", "4.25"}, {"sensor.rainfall_today", "unit_of_measurement", "mm"},
+      {"sensor.pressure", "", "1015.2"}, {"sensor.pressure", "unit_of_measurement", "hPa"},
+      {"sensor.humidity", "", "66"}, {"sensor.temperature", "", "-3.5"},
+      {"sensor.temperature", "unit_of_measurement", "°C"},
+  }}) coordinator.report(report[0], report[1], report[2]);
+}
+
+template <size_t ProfileIndex> void subpage_card_modes() {
+  ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  unsigned count = 0;
+  uint32_t generation = 20;
+  for (const auto &mode : card_modes) {
+    const auto type = mode.fields[6];
+    if (type == "subpage" || !h.scene_limits.supports_card_type(type.data(), true)) continue;
+    const auto bytes = test::wire(card_mode_graph(h.scene_limits, mode));
+    if (!h.scene->prepare(2, bytes.data(), bytes.size())) {
+      std::fprintf(stderr, "%s: card mode %s could not be prepared for subpages\n",
+                   h.scene_limits.device_profile, mode.name);
+      std::abort();
+    }
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    const std::string_view mode_name = mode.name;
+    const auto weather = std::find_if(std::begin(subpage_weather_readings), std::end(subpage_weather_readings),
+        [&](const auto& reading) { return mode_name == reading.mode; });
+    if (weather != std::end(subpage_weather_readings)) report_subpage_weather();
+    const bool toggle = mode_name == "switch: toggle";
+    if (toggle) coordinator.report("switch.example", "", "on");
+    const bool forecast = card_runtime_weather_forecast_supported() && type == "weather" &&
+        (mode_name == "weather: rainfall_forecast" || mode.fields[7] == "today" ||
+         mode.fields[7] == "tomorrow" || mode.fields[7] == "daily");
+    if (forecast) {
+      native_forecast_payload = forecast_payload;
+      const auto starts = native_forecast_start_calls;
+      tick += PageForecastRuntime::READY_DELAY_MS;
+      h.scene->loop();
+      native_forecast_payload = {};
+      assert(native_forecast_start_calls == starts + 1);
+    }
+    const auto check_card = [&](size_t slot, PageId page) {
+      const auto& widget = h.widgets[slot];
+      if (weather != std::end(subpage_weather_readings)) {
+        if (std::strcmp(lv_label_get_text(widget.label), weather->label) ||
+            std::strcmp(lv_label_get_text(widget.value), weather->value) ||
+            std::strcmp(lv_label_get_text(widget.unit), weather->unit)) {
+          std::fprintf(stderr, "Page %u, %s: got %s / %s / %s\n", page, mode.name,
+                       lv_label_get_text(widget.label), lv_label_get_text(widget.value), lv_label_get_text(widget.unit));
+          std::abort();
+        }
+        if (*weather->value) assert(!lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+      }
+      if (toggle) {
+        assert(lv_obj_has_state(widget.button, LV_STATE_CHECKED));
+        const auto before = sends;
+        click(widget.button);
+        h.scene->loop();
+        assert(sends == before + 1 && sent_entity == "switch.example");
+      }
+      if (forecast) {
+        assert(lv_obj_has_flag(widget.button, LV_OBJ_FLAG_CLICKABLE));
+        assert(std::string_view(lv_label_get_text(widget.label)).empty());
+        auto& navigation = static_cast<ApplicationSceneNavigation&>(*h.scene);
+        auto& modal = PageNativeModalBank::instance->runtime();
+        click(widget.button);
+        h.scene->loop();
+        assert(h.styles.page == page && modal.token().kind == ControlModalKind::WEATHER_FORECAST);
+        navigation.close_modal();
+        h.scene->loop();
+      }
+    };
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    const auto first = h.scene->binding(2);
+    assert(h.scene->visible(first) && first.page == 1);
+    check_card(2, 1);
+    const auto &first_widget = h.widgets[2];
+    const std::array<std::string, 3> text = {
+        lv_label_get_text(first_widget.label), lv_label_get_text(first_widget.value),
+        lv_label_get_text(first_widget.unit)};
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2 && !h.scene->valid(first));
+    const auto second = h.scene->binding(1);
+    assert(h.scene->visible(second) && second.page == 2);
+    check_card(1, 2);
+    const auto &second_widget = h.widgets[1];
+    if (text[0] != lv_label_get_text(second_widget.label) ||
+        text[1] != lv_label_get_text(second_widget.value) ||
+        text[2] != lv_label_get_text(second_widget.unit)) {
+      std::fprintf(stderr, "%s: card mode %s renders differently by depth\n",
+                   h.scene_limits.device_profile, mode.name);
+      std::abort();
+    }
+    assert(lv_obj_has_flag(first_widget.button, LV_OBJ_FLAG_HIDDEN));
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1 && !h.scene->valid(second));
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 0);
+    ++count;
+  }
+  assert(count > 0);
+  std::printf("%s: %u card modes rendered at both subpage levels\n",
+              h.scene_limits.device_profile, count);
+}
+
 void nested_remote_navigation() {
   for(unsigned scenario=0;scenario<3;++scenario) {
     Harness h(false,false,nullptr,true);
@@ -1298,18 +1504,25 @@ void maximum_climate_cache_replacements() {
 }
 
 int main(int argc,char** argv) {
+  const bool subpage_modes=argc==2&&std::string_view(argv[1])=="--subpage-card-modes";
   const bool nested=argc==2&&std::string_view(argv[1])=="--nested";
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested);
+  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(nested) {
+  if(subpage_modes) {
+    rainfall_forecast_reading();
+    subpage_card_modes<0>();
+    subpage_card_modes<2>();
+    subpage_card_modes<6>();
+    subpage_card_modes<8>();
+  } else if(nested) {
     nested_remote_navigation();
   } else if(six) {
     hidden_state_does_not_redraw_home<2>();

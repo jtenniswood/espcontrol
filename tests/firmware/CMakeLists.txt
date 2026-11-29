@@ -1823,6 +1823,8 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_native_scene_test.py
       --output ${NATIVE_SCENE_SOURCE}
     DEPENDS generate_native_scene_test.py page_native_scene_test.cpp.in
+      ../../common/config/card_runtime_baseline_card_normalization_fixtures.json
+      ../../common/config/card_runtime_inventory.json
       ../../components/espcontrol/page_native_scene.h
       ../../components/espcontrol/page_native_device_styles.h
       ../../components/espcontrol/page_native_device.h
@@ -1860,6 +1862,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   target_link_libraries(page_native_scene_test PRIVATE lvgl::lvgl)
   add_test(NAME page_native_scene_test COMMAND page_native_scene_test)
   add_test(NAME page_native_nested_navigation_test COMMAND page_native_scene_test --nested)
+  add_test(NAME page_native_subpage_card_modes_test COMMAND page_native_scene_test --subpage-card-modes)
   add_test(NAME page_native_scene_p4_capacity_test COMMAND page_native_scene_test --maximum-p4)
   set_tests_properties(page_native_scene_test page_native_scene_p4_capacity_test PROPERTIES TIMEOUT 180)
 
@@ -2176,6 +2179,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_page_weather_modal_test.py --output ${PAGE_WEATHER_MODAL_SOURCE}
     DEPENDS generate_page_weather_modal_test.py generate_climate_update_test.py page_weather_modal_test.cpp.in ../../components/espcontrol/temperature_unit.h
       ../../components/espcontrol/button_grid_weather_daily_ui.h ../../components/espcontrol/button_grid_weather_modal.h
+      ../../components/espcontrol/page_weather_modal.h
     VERBATIM)
   add_executable(page_weather_modal_test ${PAGE_WEATHER_MODAL_SOURCE}
     ../../components/espcontrol/page_modal_runtime.cpp ../../components/espcontrol/page_forecast_runtime.cpp ../../components/espcontrol/page_store.cpp)

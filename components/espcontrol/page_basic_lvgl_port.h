@@ -29,6 +29,7 @@
 #include "page_media_label.h"
 #include "page_qr_tile_view.h"
 #include "weather_condition_maps_generated.h"
+#include "wind_direction.h"
 
 namespace espcontrol::pages {
 // The selected firmware supplies exactly one existing bank of grid widgets.
@@ -469,7 +470,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!initialized_ || count != Slots) return false;
     TextCounter strings;
     size_t summary_count = 0;
-    bool has_weather = false, has_forecast = false, has_cleaning = false, has_alarm = false;
+    bool has_weather = false, has_forecast = false, has_wind = false, has_cleaning = false, has_alarm = false;
     size_t forecast_frames = 0;
     size_t number_capacity=48,label_capacity=std::max<size_t>(65,std::max({theme_.back_label.size(),theme_.empty_label.size(),theme_.folder_label.size()})+1),unit_capacity=1;
     // Back labels are decoded by the layout compiler; their source order size
@@ -587,9 +588,14 @@ class PageBasicLvglPort final:public PageRendererPort {
             label_capacity = std::max(label_capacity, local_->text_capacity() + 1);
           }
         }
-        if(view.kind==BasicCardKind::WEATHER||view.kind==BasicCardKind::FORECAST)has_weather=true;
+        if (view.kind == BasicCardKind::WEATHER) {
+          has_weather = true;
+          if (view.weather.mode != BasicWeatherMode::CURRENT)
+            unit_capacity = std::max<size_t>(unit_capacity, HA_SHORT_STATE_MAX_LEN + 1);
+          if (view.weather.mode == BasicWeatherMode::WIND) has_wind = true;
+        }
         if(view.kind==BasicCardKind::FORECAST) {
-          has_forecast=true;if(!forecasts_||!actions_.forecast)return false;
+          has_weather=true;has_forecast=true;if(!forecasts_||!actions_.forecast)return false;
           for(const auto &w:widgets_)if(!w.forecast)return false;
         }
         if(view.kind==BasicCardKind::CLIMATE&&actions_.climate==nullptr)return false;
@@ -679,6 +685,17 @@ class PageBasicLvglPort final:public PageRendererPort {
         const auto *translated=theme_.translate?theme_.translate(key):nullptr;
         label_capacity=std::max(label_capacity,std::strlen(translated?translated:key)+1);
       }
+      for (const auto* key : {"Rainfall", "Air Pressure", "Humidity", "Visibility", "Currently"}) {
+        const auto* translated = theme_.translate ? theme_.translate(key) : nullptr;
+        label_capacity = std::max(label_capacity, std::strlen(translated ? translated : key) + 1);
+      }
+      if (has_wind) {
+        for (int direction = 0; direction < 8; ++direction) {
+          const auto* key = wind::label(direction);
+          const auto* translated = theme_.translate ? theme_.translate(key) : nullptr;
+          label_capacity = std::max(label_capacity, std::strlen(translated ? translated : key) + 1);
+        }
+      }
     }
     label_capacity=std::max(label_capacity,strings.largest+1);
     unit_capacity=std::max(unit_capacity,strings.unit_largest+1);
@@ -759,7 +776,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         if(!glyph){discard_prepared();return false;}staged_.weather->glyphs[index]=glyph;
       }
       if(has_forecast){staged_.weather->loading=actions_.icon(actions_.owner,"Weather Cloudy Clock",{});if(!staged_.weather->loading){discard_prepared();return false;}}
-
+      if (has_wind) {
+        for (size_t direction = 0; direction < staged_.weather->wind.size(); ++direction) {
+          const auto* glyph = actions_.icon(actions_.owner, wind::icon(direction), {});
+          if (!glyph) { discard_prepared(); return false; }
+          staged_.weather->wind[direction] = glyph;
+        }
+      }
     }
     std::memset(static_cast<char *>(memory)+records,0,Slots*stride);
     memory_.peak_bytes=std::max(memory_.peak_bytes,active_.bytes+bytes);
@@ -1109,8 +1132,11 @@ class PageBasicLvglPort final:public PageRendererPort {
       else if (definition.kind == BasicCardKind::CLEANING && definition.cleaning.automatic_icon &&
                value.cleaning.state_seen && cleaning::needs_state(definition.cleaning))
         glyph = active_.cleaning->glyphs[static_cast<size_t>(value.cleaning.glyph)];
-      else if (definition.kind == BasicCardKind::WEATHER)
+      else if (definition.kind == BasicCardKind::WEATHER && definition.weather.mode == BasicWeatherMode::CURRENT)
         glyph = active_.weather->glyphs[value.weather_condition];
+      else if (definition.kind == BasicCardKind::WEATHER && definition.weather.mode == BasicWeatherMode::WIND &&
+               value.wind_direction >= 0)
+        glyph = active_.weather->wind[value.wind_direction];
       else
         glyph = definition.kind == BasicCardKind::ACCESS && definition.access.command &&
                         definition.access.status && !value.access.history.reported
@@ -1180,7 +1206,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
     }
-    if (definition.kind == BasicCardKind::FLIGHTS || slider_value) {
+    const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
+    if (definition.kind == BasicCardKind::FLIGHTS || slider_value || weather_reading) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
@@ -1530,7 +1557,11 @@ class PageBasicLvglPort final:public PageRendererPort {
   struct AlarmGlyphs {
     std::array<const char*, static_cast<size_t>(AlarmCardGlyph::COUNT)> glyphs{};
   };
-  struct WeatherGlyphs {std::array<const char *,espcontrol::weather::CONDITION_COUNT>glyphs{};const char *loading{nullptr};};
+  struct WeatherGlyphs {
+    std::array<const char*, espcontrol::weather::CONDITION_COUNT> glyphs{};
+    std::array<const char*, 8> wind{};
+    const char* loading{nullptr};
+  };
   struct Arena {
     void* arena{nullptr};
     size_t bytes{0}, label_capacity{0}, unit_capacity{0}, stride{0}, cards{0};

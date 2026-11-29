@@ -10,6 +10,7 @@
 #include "weather_card_layout.h"
 #include "weather_card_view.h"
 #include "weather_condition.h"
+#include "rainfall_display.h"
 namespace espcontrol::pages {
 using PageForecastView = weather::View;
 struct PageForecastTextStyle {
@@ -98,6 +99,13 @@ struct PageForecastFrame {
       return;
     }
     if (width <= 0 || height <= 0) return;
+    const bool rainfall_view = view == PageForecastView::RAINFALL;
+    const auto reading = [&](char* text, size_t capacity, const weather::Day& day) {
+      if (rainfall_view)
+        copy_display_text(text, capacity, rainfall::amount(day.precipitation, forecast.precipitation_unit));
+      else
+        range(text, capacity, day, forecast.temperature_unit, style);
+    };
     const auto font_height = lv_font_get_line_height(style.font),
                temperature_height = lv_font_get_line_height(style.temperature_font),
                icon_height = lv_font_get_line_height(style.icon_font);
@@ -105,10 +113,11 @@ struct PageForecastFrame {
     int minimum_width = std::max<int>(icon_height, measured("-188°", style.font)), list_width = 0;
     for (const auto* key : {"Today", "Sun", "Mon", "Tues", "Weds", "Thurs", "Fri", "Sat"})
       minimum_width = std::max(minimum_width, measured(translated(style, key), style.font));
+    if (rainfall_view) minimum_width = std::max(minimum_width, measured(translated(style, "Rainfall"), style.font));
     minimum_width += 24;
     for (size_t i = first; i < first + available; ++i) {
       char text[40];
-      range(text, sizeof(text), forecast.days[i], forecast.temperature_unit, style);
+      reading(text, sizeof(text), forecast.days[i]);
       const auto size = measured(text, style.temperature_font);
       minimum_width = std::max(minimum_width, size + 24);
       list_width = std::max(list_width, size);
@@ -120,13 +129,14 @@ struct PageForecastFrame {
     for (size_t i = 0; i < arrangement.layout.count; ++i) {
       const auto& day = forecast.days[first + i];
       const auto& boxes = arrangement.days[i];
-      const char* date = view == PageForecastView::TOMORROW           ? translated(style, "Tomorrow")
+      const char* date = rainfall_view                               ? translated(style, "Rainfall")
+                         : view == PageForecastView::TOMORROW        ? translated(style, "Tomorrow")
                          : std::strcmp(day.date, forecast.today) == 0 ? translated(style, "Today")
                                                                       : weekday(day, style);
-      add(boxes.icon, style.icon_font, glyphs[weather::condition_index(day.condition)], true);
+      add(boxes.icon, style.icon_font, glyphs[weather::condition_index(rainfall_view ? "rainy" : day.condition)], true);
       add(boxes.day, style.font, date);
       char text[40];
-      range(text, sizeof(text), day, forecast.temperature_unit, style);
+      reading(text, sizeof(text), day);
       add(boxes.temperature, style.temperature_font, text, false, LV_OPA_70);
     }
   }

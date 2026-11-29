@@ -35,6 +35,10 @@ def generate(root: Path) -> str:
             r'^// @production-function ' + re.escape(name) + r'$',
             lambda _: extracted, text, flags=re.M,
         )
+    port = (root / 'components/espcontrol/page_weather_modal.h').read_text()
+    # The test supplies the extracted weather UI with its own LVGL lifecycle hooks.
+    port = port.replace('#pragma once\n', '').replace('#include "button_grid_weather_daily_ui.h"\n', '')
+    text = text.replace('// @production-weather-port', port)
     return '// Generated from production weather modal helpers.\n' + text
 
 

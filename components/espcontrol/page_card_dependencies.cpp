@@ -6,6 +6,7 @@
 #include "button_grid_subpage_parser.h"
 #include "guest_wifi_state.h"
 #include "media_group_discovery.h"
+#include "page_modal_admission.h"
 #include "wifi_qr_codec.h"
 
 namespace espcontrol::pages {
@@ -172,7 +173,23 @@ class CardEmitter {
       case Driver::LAWN_MOWER:
         return (!card_runtime_lawn_mower_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
       case Driver::WEATHER:
-        return card_runtime_weather_forecast_precision(config.precision) || pair(config.entity);
+        if (card_runtime_weather_forecast_supported() &&
+            admission::daily_forecast(config.type, config.precision, config.options)) return true;
+        if (!pair(config.entity)) return false;
+        if (config.precision == "wind") {
+          if (weather_wind_uses_sensors(config))
+            return pair(config.sensor) && pair(config.sensor, "unit_of_measurement");
+          return attributes(config.entity, {"wind_bearing", "wind_speed", "wind_speed_unit"});
+        }
+        if (weather_metric_uses_forecast(config)) {
+          const auto unit = config.precision + "_unit";
+          return pair(config.entity, config.precision.c_str()) &&
+                 (config.precision == "humidity" || pair(config.entity, unit.c_str()));
+        }
+        if (weather_metric_mode(config.precision) || config.precision == "rainfall")
+          return (config.precision == "rainfall" && !config.unit.empty()) ||
+                 pair(config.entity, "unit_of_measurement");
+        return true;
       case Driver::IMAGE: {
         if (!starts(config.entity,"camera.") && !starts(config.entity,"image.")) return true;
         if (!pair(config.entity) || !attributes(config.entity,{"entity_picture","access_token"}) ||

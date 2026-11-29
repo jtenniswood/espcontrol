@@ -6,6 +6,10 @@ const load = (name) => loadTypeScriptModule(path.join(__dirname, "../src/webserv
 const v1 = load("panel_config.ts"), v2 = load("panel_config_v2.ts");
 const graph = load("panel_config_conversion.ts"), keys = load("page_keys.ts");
 const tree = load("page_subtree.ts");
+const subpage = load("subpage.ts");
+const { encodeConfigField } = load("config_primitives.ts");
+const { CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE } = load("../generated/card_contract.ts");
+const cardModes = require("../common/config/card_runtime_baseline_card_normalization_fixtures.json");
 const K = v2.NativeV2Kind;
 const document = () => ({ deviceProfile: "panel-a", buttons: {}, subpages: {}, settings: {} });
 let cases = 0;
@@ -57,6 +61,26 @@ const owner = rows.find((r) => r.kind === K.Card && r.id === pages[2].second);
 assert.equal(owner.first, pages[1].id);
 assert.equal(rows.find((r) => r.kind === K.Navigation && r.id === owner.id).first, pages[2].id);
 ++cases;
+
+for (const { name, expected } of cardModes) {
+  if (expected.type === "subpage") continue;
+  const fields = ["type", "entity", "label", "icon", "icon_on", "sensor", "unit", "precision", "options"];
+  const card = fields.map((field) => encodeConfigField(expected[field]));
+  const source = { ...nested, subpages: {
+    2: subpage.serializeCompactSubpageConfig(["B", "1", "2"], [["subpage", "", "Child"], card]),
+    [child]: subpage.serializeCompactSubpageConfig(["B", "1"], [card]),
+  }};
+  const saved = graph.encodePanelPageDocument(source);
+  const restored = graph.decodePanelPageDocument(saved);
+  const decodeType = (code) => CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE[code] ?? code;
+  for (const [page, slot] of [[2, 1], [child, 0]]) {
+    assert.equal(restored.subpages[page], source.subpages[page], name);
+    const button = subpage.parseRawSubpageConfig(restored.subpages[page], decodeType).buttons[slot];
+    assert.deepEqual(button, { ...expected, icon: expected.icon || "Auto", icon_on: expected.icon_on || "Auto" }, name);
+  }
+  assert.deepEqual(graph.encodePanelPageDocument(restored), saved, name);
+  ++cases;
+}
 
 // Missing saved page data still creates an explicit, empty folder target.
 const empty = { ...nested, subpages: { 2: nested.subpages[2] } };

@@ -72,12 +72,18 @@ namespace espcontrol::pages {
 inline bool (*native_dispatch_safe)() = nullptr;
 inline bool page_native_command_ready() { return !busy && (!native_dispatch_safe || native_dispatch_safe()); }
 inline size_t native_forecast_start_calls = 0;
+inline std::string_view native_forecast_payload;
 class PageHaForecastRequests : public PageForecastRequests {
  public:
   bool connected() const override { return online; }
   uint32_t connection_generation() const override { return connection; }
   uint32_t now_ms() const override { return tick; }
-  bool start(void*, PageForecastToken, std::string_view, Receive) override { ++native_forecast_start_calls; return false; }
+  bool start(void* owner, PageForecastToken token, std::string_view, Receive receive) override {
+    ++native_forecast_start_calls;
+    if (native_forecast_payload.empty()) return false;
+    receive(owner, token, native_forecast_payload, true);
+    return true;
+  }
   void cancel(void*, PageForecastToken) override {}
 };
 constexpr size_t LOCAL_NUMERIC_PRODUCERS = 1, LOCAL_TEXT_PRODUCERS = 0;

@@ -15,10 +15,13 @@
 #include "media_playlist_match.h"
 #include "page_fan_mode.h"
 #include "page_media_group.h"
+#include "page_modal_admission.h"
 #include "page_toggle_state.h"
 #include "timer_state_policy.h"
 #include "weather_condition.h"
+#include "weather_reading_display.h"
 #include "wifi_qr_codec.h"
+#include "wind_direction.h"
 
 namespace espcontrol::pages {
 namespace {
@@ -58,10 +61,10 @@ PageEntityValue find(PageEntityStateRuntime &state,ConfigurationHandle handle,
 }
 }
 bool basic_card_is_forecast(const PageStore &store,CardId id) {
-  const auto *card=store.card(id);if(!card)return false;
-  const auto type=store.field(*card,CardField::TYPE);
-  return card_runtime_weather_forecast_supported()&&(type=="weather_forecast"||
-    (type=="weather"&&card_runtime_weather_forecast_precision(std::string(store.field(*card,CardField::PRECISION)))));
+  const auto* card = store.card(id);
+  if (!card) return false;
+  return card_runtime_weather_forecast_supported() && admission::daily_forecast(store.field(*card, CardField::TYPE),
+      store.field(*card, CardField::PRECISION), store.field(*card, CardField::OPTIONS));
 }
 bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& out,
                         BasicCardTextSink* strings, PageLocalRelayRuntime* relay) {
@@ -342,9 +345,37 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
                  : area == "exited" ? "Airplane Mode Inactive" : "Travel";
     out.icon_on = out.icon;
   } else if (type == "weather" || type == "weather_forecast") {
-    out.kind=basic_card_is_forecast(store,id)?BasicCardKind::FORECAST:BasicCardKind::WEATHER;
-    out.forecast_view=precision=="today"?weather::View::TODAY:precision=="tomorrow"||type=="weather_forecast"?weather::View::TOMORROW:weather::View::DAILY;out.label={};out.sensor={};out.unit={};
-    out.icon=out.icon_on="Weather Cloudy";
+    out.label = {};
+    out.icon = out.icon_on = "Weather Cloudy";
+    if (card_runtime_weather_forecast_supported() && admission::daily_forecast(type, precision, options)) {
+      out.kind = BasicCardKind::FORECAST;
+      out.forecast_view = precision == "rainfall" ? weather::View::RAINFALL
+                         : precision == "today" ? weather::View::TODAY
+                         : precision == "tomorrow" || type == "weather_forecast" ? weather::View::TOMORROW
+                         : weather::View::DAILY;
+    } else {
+      out.kind = BasicCardKind::WEATHER;
+      out.weather = {BasicWeatherMode::CURRENT, false};
+      if (precision == "wind") {
+        out.weather = {BasicWeatherMode::WIND, cfg_option_value(options, "wind_source") != "sensors"};
+        out.icon = out.icon_on = "Weather Windy";
+      } else if (precision == "rainfall") {
+        out.weather.mode = BasicWeatherMode::RAINFALL;
+        out.icon = out.icon_on = "Weather Rainy";
+      } else if (precision == "pressure") {
+        out.weather = {BasicWeatherMode::PRESSURE, cfg_option_value(options, "pressure_source") == "forecast"};
+        out.icon = out.icon_on = "Gauge";
+      } else if (precision == "humidity") {
+        out.weather = {BasicWeatherMode::HUMIDITY, cfg_option_value(options, "humidity_source") == "forecast"};
+        out.icon = out.icon_on = "Water Percent";
+      } else if (precision == "visibility") {
+        out.weather = {BasicWeatherMode::VISIBILITY, true};
+        out.icon = out.icon_on = "Weather Hazy";
+      } else if (precision == "temperature") {
+        out.weather = {BasicWeatherMode::TEMPERATURE, cfg_option_value(options, "temperature_source") == "forecast"};
+        out.icon = out.icon_on = "Thermometer";
+      }
+    }
   } else if (type == "alarm" || type == "alarm_action") {
     out.kind = BasicCardKind::ALARM;
     const bool panel = type == "alarm";
@@ -1238,12 +1269,65 @@ BasicCardState read_basic_card(
     if (result.label.empty()) result.label = basic_card_default_label(card, translate);
     return result;
   }
-  if(card.kind==BasicCardKind::WEATHER) {
-    const auto value=find(state,handle,card.entity);
-    const auto text=card.entity.empty()?std::string_view("cloudy"):value.status==PageEntityStatus::AVAILABLE?value.value:std::string_view("unavailable");
-    const auto condition=espcontrol::weather::condition_text(text,result.text,sizeof(result.text));
-    result.weather_condition=condition.index;result.formatted_label=condition.label==nullptr;
-    if(condition.label){const auto *translated=translate?translate(condition.label):nullptr;result.label=translated?translated:condition.label;}
+  if (card.kind == BasicCardKind::WEATHER) {
+    const auto primary = find(state, handle, card.entity);
+    const auto report = [&](std::string_view entity, std::string_view attribute = {}) {
+      const auto reading = find(state, handle, entity, attribute);
+      return available(reading) ? reading.value : std::string_view{};
+    };
+    const auto label = [&](const char* key) {
+      const auto* translated = translate ? translate(key) : nullptr;
+      result.label = translated ? translated : key;
+    };
+    const auto mode = card.weather.mode;
+    if (mode == BasicWeatherMode::CURRENT) {
+      const auto text = card.entity.empty() ? std::string_view("cloudy")
+                        : primary.status == PageEntityStatus::AVAILABLE ? primary.value
+                        : std::string_view("unavailable");
+      const auto condition = weather::condition_text(text, result.text, sizeof(result.text));
+      result.weather_condition = condition.index;
+      result.formatted_label = condition.label == nullptr;
+      if (condition.label) label(condition.label);
+      return result;
+    }
+    result.numeric = true;
+    std::string reading = "--";
+    if (mode == BasicWeatherMode::WIND) {
+      const auto speed_entity = card.weather.provider ? card.entity : card.sensor;
+      if (!card.weather.provider || available(primary)) {
+        result.wind_direction = wind::direction(std::string(report(card.entity, card.weather.provider ? "wind_bearing" : "")));
+        reading = wind::speed(std::string(report(speed_entity, card.weather.provider ? "wind_speed" : "")));
+        result.unit = report(speed_entity, card.weather.provider ? "wind_speed_unit" : "unit_of_measurement");
+      }
+      label(wind::label(result.wind_direction));
+    } else {
+      const char* value_key = "", *unit_key = "", *label_key = "";
+      switch (mode) {
+        case BasicWeatherMode::RAINFALL: label_key = "Rainfall"; break;
+        case BasicWeatherMode::PRESSURE: value_key = "pressure"; unit_key = "pressure_unit"; label_key = "Air Pressure"; break;
+        case BasicWeatherMode::HUMIDITY: value_key = "humidity"; label_key = "Humidity"; break;
+        case BasicWeatherMode::VISIBILITY: value_key = "visibility"; unit_key = "visibility_unit"; label_key = "Visibility"; break;
+        case BasicWeatherMode::TEMPERATURE: value_key = "temperature"; unit_key = "temperature_unit"; label_key = "Currently"; break;
+        default: break;
+      }
+      label(label_key);
+      if (!card.weather.provider || available(primary)) {
+        const auto text = report(card.entity, card.weather.provider ? value_key : "");
+        double amount = weather_reading::value(std::string(text));
+        if (mode == BasicWeatherMode::HUMIDITY && amount > 100) amount = NAN;
+        reading = weather_reading::amount(amount, "", mode == BasicWeatherMode::TEMPERATURE);
+        if (mode == BasicWeatherMode::HUMIDITY) {
+          result.unit = card.weather.provider ? std::string_view("%") : report(card.entity, "unit_of_measurement");
+          if (result.unit.empty()) result.unit = "%";
+        } else if (mode == BasicWeatherMode::RAINFALL && !card.unit.empty()) {
+          result.unit = card.unit;
+        } else {
+          result.unit = report(card.entity, card.weather.provider ? unit_key : "unit_of_measurement");
+        }
+      }
+    }
+    if (reading == "--") result.unit = {};
+    std::snprintf(result.number, sizeof(result.number), "%s", reading.c_str());
     return result;
   }
   if(card.kind==BasicCardKind::CLIMATE) {

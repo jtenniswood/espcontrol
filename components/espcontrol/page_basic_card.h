@@ -73,6 +73,11 @@ enum class BasicCardKind : uint8_t {
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
 enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
+enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMIDITY, VISIBILITY, TEMPERATURE };
+struct BasicWeatherOptions {
+  BasicWeatherMode mode;
+  bool provider;
+};
 struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
@@ -84,6 +89,7 @@ struct BasicCardDefinition {
   MediaActionOptions media;
   union {
     weather::View forecast_view{weather::View::DAILY};
+    BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;
@@ -170,6 +176,7 @@ struct BasicCardState {
   std::optional<uint32_t> sensor_color;
   bool clock_city_label{false};
   uint8_t fill_percent{0},weather_condition{0};
+  int8_t wind_direction{-1};
   char number[48]{},text[257]{};
 };
 // Pull only from the configuration-owned cache. It neither registers a callback
