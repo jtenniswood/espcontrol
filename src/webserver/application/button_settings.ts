@@ -939,12 +939,7 @@ export function createButtonSettingsFeature(
             const thresholdPanel = disclosureSection("Conditional colours", idPrefix + "threshold-colours-panel", false);
             const enabled = toggleRow("Enable conditional colours", idPrefix + "threshold-colours", !!saved || !!savedRules);
             const settings = document.createElement("div");
-            settings.className = "sp-threshold-settings";
-            const inputs = document.createElement("div");
-            inputs.className = "sp-card-color-editor sp-threshold-inputs";
-            const pickers = document.createElement("div");
-            pickers.className = "sp-card-color-editor sp-threshold-pickers";
-            settings.append(inputs, pickers);
+            settings.className = "sp-card-color-editor";
             const simpleSupported = () => sensorThresholdColorsSupported(b.precision);
             const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision));
             let mode = savedRules || !simpleSupported() ? "rules" : "thresholds";
@@ -957,7 +952,7 @@ export function createButtonSettingsFeature(
                 const input = textInput(idPrefix + suffix, value);
                 input.type = "number";
                 input.step = "any";
-                inputs.appendChild(fieldWithControl(label, input.id, input));
+                settings.appendChild(fieldWithControl(label, input.id, input));
                 input.addEventListener("input", updateThresholds);
                 return input;
             }
@@ -979,7 +974,7 @@ export function createButtonSettingsFeature(
                 }, label);
                 picker.id = idPrefix + "threshold-colour-" + index;
                 picker.tabIndex = -1;
-                pickers.appendChild(fieldWithControl(label, undefined, picker));
+                settings.appendChild(fieldWithControl(label, undefined, picker));
                 requireField(picker, "Choose a colour for this range.", simpleActive, () => Boolean(colour.value));
                 return colour;
             });

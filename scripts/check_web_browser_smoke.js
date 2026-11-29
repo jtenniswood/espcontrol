@@ -8345,13 +8345,20 @@ async function assertSensorThresholdColours(browser) {
     const above = page.getByRole("group", { name: "Above upper threshold", exact: true });
     const toggle = page.getByText("Enable conditional colours", { exact: true });
     const save = page.getByRole("button", { name: "Save", exact: true });
+    const assertStackedLayout = async () => {
+      let previous = await lower.boundingBox();
+      for (const control of [upper, below, within, above]) {
+        const bounds = await control.boundingBox();
+        assert(previous && bounds && Math.abs(previous.x - bounds.x) < 1 &&
+          bounds.y >= previous.y + previous.height,
+          "Both threshold inputs appear above the three colour pickers");
+        previous = bounds;
+      }
+    };
     await openColours();
     assert(!(await lower.isVisible()), "Thresholds are opt-in");
     await toggle.click();
-    const inputBounds = await lower.boundingBox();
-    const pickerBounds = await below.boundingBox();
-    assert(inputBounds && pickerBounds && pickerBounds.x >= inputBounds.x + inputBounds.width,
-      "Threshold inputs and swatches sit side by side in the desktop editor");
+    await assertStackedLayout();
     await lower.fill("70");
     await upper.fill("65.5");
     await save.click();
@@ -8385,11 +8392,7 @@ async function assertSensorThresholdColours(browser) {
     assert.strictEqual(await within.locator(".sp-card-color-custom").getAttribute("data-selected"), "true");
     assert(await above.getByRole("button", { name: "Set colour to blue", pressed: true }).isVisible());
     await page.setViewportSize({ width: 320, height: 700 });
-    const narrowInput = await upper.boundingBox();
-    const narrowPicker = await below.boundingBox();
-    assert(narrowInput && narrowPicker && Math.abs(narrowInput.x - narrowPicker.x) < 1 &&
-      narrowPicker.y >= narrowInput.y + narrowInput.height,
-      "The swatches stack below the inputs on narrow screens");
+    await assertStackedLayout();
     await page.setViewportSize({ width: 1000, height: 900 });
     const mode = page.getByLabel("Colour mode");
     await mode.selectOption("rules");

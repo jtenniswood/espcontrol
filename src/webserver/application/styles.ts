@@ -575,9 +575,6 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-card-color-editor{display:flex;flex-direction:column;gap:24px}" +
         ".sp-card-color-editor .sp-field{margin-bottom:0}" +
         ".sp-card-color-editor .sp-segment{margin-bottom:16px}" +
-        ".sp-threshold-settings{display:flex;flex-wrap:wrap;gap:24px 16px}" +
-        ".sp-threshold-inputs{flex:1 1 108px;min-width:0}" +
-        ".sp-threshold-pickers{flex:2 1 182px;min-width:0}" +
         ".sp-color-rule{border:1px solid var(--border);border-radius:8px;padding:12px;gap:12px}" +
         ".sp-color-rule-header,.sp-color-rule-actions{display:flex;align-items:center;gap:6px}" +
         ".sp-color-rule-header{justify-content:space-between}" +
