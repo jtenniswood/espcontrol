@@ -8333,17 +8333,17 @@ async function assertSensorThresholdColours(browser) {
       await seedNativeDocument(page, nativeState);
       await page.locator('.sp-main [data-slot="1"]').click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await thresholdPanel.click();
-      assert.strictEqual(await customColours.getAttribute("aria-expanded"), "false");
+      await coloursPanel.click();
     };
-    const thresholdPanel = page.getByRole("button", { name: "Conditional colours", exact: true });
-    const customColours = page.getByRole("button", { name: "Custom Colours", exact: true });
+    const coloursPanel = page.getByRole("button", { name: "Colours", exact: true });
+    const staticTab = page.getByRole("tab", { name: "Static", exact: true });
+    const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
+    const staticPicker = page.getByRole("group", { name: "Card colour presets", exact: true });
     const lower = page.getByLabel("Lower threshold", { exact: true });
     const upper = page.getByLabel("Upper threshold", { exact: true });
     const below = page.getByRole("group", { name: "Below lower threshold", exact: true });
     const within = page.getByRole("group", { name: "Within range (inclusive)", exact: true });
     const above = page.getByRole("group", { name: "Above upper threshold", exact: true });
-    const toggle = page.getByText("Enable conditional colours", { exact: true });
     const save = page.getByRole("button", { name: "Save", exact: true });
     const assertStackedLayout = async () => {
       let previous = await lower.boundingBox();
@@ -8356,8 +8356,13 @@ async function assertSensorThresholdColours(browser) {
       }
     };
     await openColours();
-    assert(!(await lower.isVisible()), "Thresholds are opt-in");
-    await toggle.click();
+    assert.strictEqual(await staticTab.getAttribute("aria-selected"), "true");
+    assert(await staticPicker.isVisible() && !(await lower.isVisible()), "Static shows only the card colours");
+    await staticPicker.getByRole("button", { name: "Set colour to purple", exact: true }).click();
+    await staticTab.press("ArrowRight");
+    assert.strictEqual(await conditional.getAttribute("aria-selected"), "true");
+    assert(await conditional.evaluate(tab => tab === document.activeElement));
+    assert(!(await staticPicker.isVisible()), "Conditional hides the static picker");
     await assertStackedLayout();
     await lower.fill("70");
     await upper.fill("65.5");
@@ -8370,9 +8375,9 @@ async function assertSensorThresholdColours(browser) {
       assert.strictEqual(await picker.getByRole("button", { pressed: true }).count(), 0);
       assert.strictEqual(await picker.locator(".sp-card-color-custom").getAttribute("data-selected"), "false");
     }
-    await thresholdPanel.click();
+    await coloursPanel.click();
     await save.click();
-    assert.strictEqual(await thresholdPanel.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(await coloursPanel.getAttribute("aria-expanded"), "true");
     assert.strictEqual(await below.getAttribute("aria-invalid"), "true");
     assert(await below.evaluate(group => group === document.activeElement));
     assert(!nativeState.document.buttons[1].includes("threshold_colors"));
@@ -8385,6 +8390,7 @@ async function assertSensorThresholdColours(browser) {
       "threshold_colors=35/65.5/EA3323/123ABC/3C64DE"), "Numeric Sensor thresholds saved");
     await page.reload();
     await openColours();
+    assert.strictEqual(await conditional.getAttribute("aria-selected"), "true");
     assert.strictEqual(await lower.inputValue(), "35");
     assert.strictEqual(await upper.inputValue(), "65.5");
     assert(await below.getByRole("button", { name: "Set colour to red", pressed: true }).isVisible());
@@ -8399,15 +8405,21 @@ async function assertSensorThresholdColours(browser) {
     await page.getByLabel("Preview a value or state").fill("35");
     assert.strictEqual(await page.locator(".sp-color-rule-result").textContent(), "Rule 2 · #123ABC");
     await mode.selectOption("thresholds");
-    await toggle.click();
+    await staticTab.click();
+    assert(await staticPicker.getByRole("button", { name: "Set colour to purple", pressed: true }).isVisible());
+    assert(!(await lower.isVisible()), "Static hides the threshold inputs");
+    await conditional.click();
+    assert.strictEqual(await lower.inputValue(), "35", "Changing tabs keeps the in-progress thresholds");
+    await staticTab.click();
     await save.click();
     await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("threshold_colors"),
       "Numeric Sensor thresholds cleared");
     assert(nativeState.document.buttons[1].includes("active_color"));
+    assert(nativeState.document.buttons[1].includes("card_off_color=8F28AB"));
     await openColours();
     await page.getByRole("button", { name: "Card Settings", exact: true }).click();
     await page.locator("#sp-inp-sensor-type").selectOption("time");
-    assert(!(await thresholdPanel.isVisible()), "Time Sensors hide threshold colours");
+    assert(!(await conditional.isVisible()) && await staticPicker.isVisible(), "Time Sensors expose static colours only");
     console.log("Numeric Sensor threshold validation, save, reload, and clearing passed on the 4-inch P4 profile.");
   } finally {
     await context.close();
@@ -8430,13 +8442,13 @@ async function assertAdvancedSensorColours(browser) {
     const open = async slot => {
       await page.locator(`.sp-main [data-slot="${slot}"]`).click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Conditional colours", exact: true }).click();
+      await page.getByRole("button", { name: "Colours", exact: true }).click();
     };
     const conditionRow = i => page.getByRole("group", { name: "Rule " + i, exact: true });
     const sample = page.getByLabel("Preview a value or state");
     const result = page.locator(".sp-color-rule-result");
     const save = page.getByRole("button", { name: "Save", exact: true });
-    const enable = page.getByText("Enable conditional colours", { exact: true });
+    const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     async function addRule(index, condition, value, color) {
       await page.getByRole("button", { name: "Add rule", exact: true }).click();
       const rule = conditionRow(index);
@@ -8448,7 +8460,7 @@ async function assertAdvancedSensorColours(browser) {
       }
     }
     await open(1);
-    await enable.click();
+    await conditional.click();
     await page.getByLabel("Colour mode").selectOption("rules");
     await save.click();
     assert(!(nativeState.document.buttons[1].includes("color_rules")));
@@ -8476,7 +8488,7 @@ async function assertAdvancedSensorColours(browser) {
     await page.locator(".sp-settings-close").click();
 
     await open(2);
-    await enable.click();
+    await conditional.click();
     await addRule(1, "eq", "running/warm", "green");
     await addRule(2, "na", "", "red");
     await addRule(3, "rgb", "", "");

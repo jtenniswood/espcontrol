@@ -27,7 +27,7 @@ Choose **Lit When Active** when an active status should use the on colour. It is
 
 ## Conditional Colours
 
-Open **Conditional colours** on a **Numeric** or **Text** Home Assistant Sensor card. In **Thresholds** mode, enter a lower and upper threshold in the sensor's reported units and pick a colour for each range. Both boundaries belong to the middle range. For example, set 35 and 65 on a humidity sensor, with red outside that range and green within it.
+Open **Colours** on a **Numeric** or **Text** Home Assistant Sensor card and select **Conditional**. In **Thresholds** mode, enter a lower and upper threshold in the sensor's reported units and pick a colour for each range. Both boundaries belong to the middle range. For example, set 35 and 65 on a humidity sensor, with red outside that range and green within it. Select **Static** and save to use the card’s regular colours.
 
 Choose **Advanced rules** to build your own conditions. Leave **Colour entity** empty to use the displayed sensor, or choose a different Home Assistant entity to control the colour. The first matching rule sets the background. When no rule matches, the card uses its normal background. The preview shows which rule matches a sample value or state.
 
