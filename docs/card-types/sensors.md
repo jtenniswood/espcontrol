@@ -27,7 +27,7 @@ Choose **Lit When Active** when an active status should use the on colour. It is
 
 ## Colour a Numeric Reading by Range
 
-For a **Numeric** card with a Home Assistant sensor, open **Custom Colours** and enable **Threshold colours**. Enter a lower and upper threshold in the sensor's reported units and choose a colour for each range. Both thresholds belong to the middle range. For example, use 35 and 65 for a humidity sensor that reports a percentage, with red below 35%, green from 35% to 65%, and red above 65%.
+For a **Numeric** card with a Home Assistant sensor, open the **Threshold colours** panel and enable the setting. Enter a lower and upper threshold in the sensor's reported units. Use the colour picker to choose a colour for each range. Both thresholds belong to the middle range. For example, use 35 and 65 for a humidity sensor that reports a percentage, with red below 35%, green from 35% to 65%, and red above 65%.
 
 The panel uses the live reading before display rounding and gives threshold colours precedence over **Lit When Active**. An unavailable or invalid reading uses the card's normal background.
 

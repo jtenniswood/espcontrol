@@ -8332,12 +8332,17 @@ async function assertSensorThresholdColours(browser) {
       await seedNativeDocument(page, nativeState);
       await page.locator('.sp-main [data-slot="1"]').click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Custom Colours", exact: true }).click();
+      await thresholdPanel.click();
+      assert.strictEqual(await customColours.getAttribute("aria-expanded"), "false");
     };
+    const thresholdPanel = page.getByRole("button", { name: "Threshold colours", exact: true });
+    const customColours = page.getByRole("button", { name: "Custom Colours", exact: true });
     const lower = page.getByLabel("Lower threshold", { exact: true });
     const upper = page.getByLabel("Upper threshold", { exact: true });
-    const within = page.getByLabel("Within range (inclusive)", { exact: true });
-    const toggle = page.getByText("Threshold colours", { exact: true });
+    const below = page.getByRole("group", { name: "Below lower threshold", exact: true });
+    const within = page.getByRole("group", { name: "Within range (inclusive)", exact: true });
+    const above = page.getByRole("group", { name: "Above upper threshold", exact: true });
+    const toggle = page.getByText("Enable threshold colours", { exact: true });
     const save = page.getByRole("button", { name: "Save", exact: true });
     await openColours();
     assert(!(await lower.isVisible()), "Thresholds are opt-in");
@@ -8349,15 +8354,31 @@ async function assertSensorThresholdColours(browser) {
     assert(!nativeState.document.buttons[1].includes("threshold_colors"));
     await lower.fill("35");
     assert.strictEqual(await upper.getAttribute("aria-invalid"), null);
-    await within.fill("#123ABC");
+    for (const picker of [below, within, above]) {
+      assert.strictEqual(await picker.getByRole("button", { pressed: true }).count(), 0);
+      assert.strictEqual(await picker.locator(".sp-card-color-custom").getAttribute("data-selected"), "false");
+    }
+    await thresholdPanel.click();
+    await save.click();
+    assert.strictEqual(await thresholdPanel.getAttribute("aria-expanded"), "true");
+    assert.strictEqual(await below.getAttribute("aria-invalid"), "true");
+    assert(await below.evaluate(group => group === document.activeElement));
+    assert(!nativeState.document.buttons[1].includes("threshold_colors"));
+    await below.getByRole("button", { name: "Set colour to red", exact: true }).click();
+    await within.getByLabel("Choose custom colour").fill("#123abc");
+    await above.getByRole("button", { name: "Set colour to blue", exact: true }).click();
+    assert.strictEqual(await below.getAttribute("aria-invalid"), null);
     await save.click();
     await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes(
-      "threshold_colors=35/65.5/EA3323/123ABC/EA3323"), "Numeric Sensor thresholds saved");
+      "threshold_colors=35/65.5/EA3323/123ABC/3C64DE"), "Numeric Sensor thresholds saved");
     await page.reload();
     await openColours();
     assert.strictEqual(await lower.inputValue(), "35");
     assert.strictEqual(await upper.inputValue(), "65.5");
-    assert.strictEqual(await within.inputValue(), "123ABC");
+    assert(await below.getByRole("button", { name: "Set colour to red", pressed: true }).isVisible());
+    assert.strictEqual(await within.getByLabel("Choose custom colour").inputValue(), "#123abc");
+    assert.strictEqual(await within.locator(".sp-card-color-custom").getAttribute("data-selected"), "true");
+    assert(await above.getByRole("button", { name: "Set colour to blue", pressed: true }).isVisible());
     await toggle.click();
     await save.click();
     await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("threshold_colors"),
@@ -8366,7 +8387,7 @@ async function assertSensorThresholdColours(browser) {
     await openColours();
     await page.getByRole("button", { name: "Card Settings", exact: true }).click();
     await page.locator("#sp-inp-sensor-type").selectOption("time");
-    assert(!(await toggle.isVisible()), "Time Sensors hide threshold colours");
+    assert(!(await thresholdPanel.isVisible()), "Time Sensors hide threshold colours");
     console.log("Numeric Sensor threshold validation, save, reload, and clearing passed on the 4-inch P4 profile.");
   } finally {
     await context.close();

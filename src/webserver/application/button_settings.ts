@@ -68,7 +68,7 @@ export function createButtonSettingsFeature(
     const { defaultTypeForPicker: defaultButtonTypeForPicker, pickerOptions: buttonTypePickerOptionList, registryValue: buttonTypeRegistryValue, render: renderPreview } = preview;
     const { deleteSlot, emptyButtonConfig } = interactions;
     const {
-        applyCardMetadataFields, colorField, condField, disclosureSection, fieldLabel, fieldWithControl,
+        applyCardMetadataFields, condField, disclosureSection, fieldLabel, fieldWithControl,
         groupCardSettingsFields, markCardPrimaryField, renderBasicCardFields,
         renderCardActiveColorToggle, renderCardEntityField, renderCardIconPair,
         renderCardIconPicker, renderCardLargeNumbersToggle, renderCardModeSelector,
@@ -869,6 +869,7 @@ export function createButtonSettingsFeature(
             });
             panel.appendChild(patternField.field);
         }
+        let syncThresholdActiveColour: ((enabled: boolean) => void) | undefined;
         if (b.type !== "image" && b.type !== "wifi_qr_card") {
             let refreshActiveColourControls: (() => void) | undefined;
             var colourControls = renderColourSettings(panel, idPrefix, () =>
@@ -884,7 +885,6 @@ export function createButtonSettingsFeature(
                     saveField("options", b.options);
                     renderPreview();
                 });
-            let syncThresholdActiveColour: ((enabled: boolean) => void) | undefined;
             if (b.type !== "flights") {
                 var activeColorField = document.createElement("div");
                 activeColorField.className = "sp-field";
@@ -924,70 +924,69 @@ export function createButtonSettingsFeature(
                 colourControls.editor.appendChild(activeColorField);
                 syncThresholdActiveColour = enabled => { activeColorField.style.display = enabled ? "none" : ""; };
             }
-            if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
-                const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
-                const [lowerValue = "", upperValue = "", below = "EA3323", within = "64AD54", above = "EA3323"] = saved.split("/");
-                const enabled = toggleRow("Threshold colours", idPrefix + "threshold-colours", !!saved);
-                const settings = document.createElement("div");
-                settings.className = "sp-card-color-editor";
-                const supported = () => sensorThresholdColorsSupported(b.precision);
-                const isActive = () => supported() && enabled.input.checked;
+        }
+        if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
+            const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
+            const [lowerValue = "", upperValue = "", ...savedColours] = saved.split("/");
+            const thresholdPanel = disclosureSection("Threshold colours", idPrefix + "threshold-colours-panel", false);
+            const enabled = toggleRow("Enable threshold colours", idPrefix + "threshold-colours", !!saved);
+            const settings = document.createElement("div");
+            settings.className = "sp-card-color-editor";
+            const supported = () => sensorThresholdColorsSupported(b.precision);
+            const isActive = () => supported() && enabled.input.checked;
 
-                function thresholdField(label: string, suffix: string, value: string): HTMLInputElement {
-                    const input = textInput(idPrefix + suffix, value);
-                    input.type = "number";
-                    input.step = "any";
-                    settings.appendChild(fieldWithControl(label, input.id, input));
-                    input.addEventListener("input", updateThresholds);
-                    return input;
-                }
-
-                const lower = thresholdField("Lower threshold", "threshold-lower", lowerValue);
-                const upper = thresholdField("Upper threshold", "threshold-upper", upperValue);
-                const validLower = () => Number.isFinite(sensorThresholdNumber(lower.value));
-                const validUpper = () => Number.isFinite(sensorThresholdNumber(upper.value)) &&
-                    (!validLower() || sensorThresholdNumber(lower.value) < sensorThresholdNumber(upper.value));
-                requireField(lower, "Enter a valid lower threshold.", isActive, validLower);
-                requireField(upper, "Enter an upper threshold greater than the lower threshold.", isActive, validUpper);
-
-                const colours = [
-                    ["Below lower threshold", "threshold-below", below],
-                    ["Within range (inclusive)", "threshold-within", within],
-                    ["Above upper threshold", "threshold-above", above],
-                ].map(([label, suffix, value]) => {
-                    const id = idPrefix + suffix;
-                    const row = colorField(id, value, updateThresholds);
-                    const input = row.querySelector("input[type=text]") as HTMLInputElement;
-                    row.querySelector("input[type=color]").setAttribute("aria-label", label + " colour");
-                    settings.appendChild(fieldWithControl(label, id, row));
-                    input.addEventListener("input", updateThresholds);
-                    requireField(input, "Enter a six-digit hex colour.", isActive,
-                        (hex: string) => /^#?[0-9a-f]{6}$/i.test(hex.trim()));
-                    return input;
-                });
-
-                function updateThresholds() {
-                    const hexValues = colours.map(input => input.value.trim().replace(/^#/, "").toUpperCase().replace(/\//g, ""));
-                    const value = isActive() ? [lower.value, upper.value, ...hexValues].join("/") : "";
-                    b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, value);
-                    if (!isActive() || validUpper()) clearFieldError(upper);
-                    saveField("options", b.options);
-                }
-
-                syncThresholdVisibility = () => {
-                    const applies = supported();
-                    if (!applies) enabled.input.checked = false;
-                    enabled.row.style.display = applies ? "" : "none";
-                    settings.style.display = isActive() ? "" : "none";
-                    syncThresholdActiveColour?.(isActive());
-                };
-                enabled.input.addEventListener("change", () => {
-                    syncThresholdVisibility?.();
-                    updateThresholds();
-                });
-                colourControls.editor.append(enabled.row, settings);
-                syncThresholdVisibility();
+            function thresholdField(label: string, suffix: string, value: string): HTMLInputElement {
+                const input = textInput(idPrefix + suffix, value);
+                input.type = "number";
+                input.step = "any";
+                settings.appendChild(fieldWithControl(label, input.id, input));
+                input.addEventListener("input", updateThresholds);
+                return input;
             }
+
+            const lower = thresholdField("Lower threshold", "threshold-lower", lowerValue);
+            const upper = thresholdField("Upper threshold", "threshold-upper", upperValue);
+            const validLower = () => Number.isFinite(sensorThresholdNumber(lower.value));
+            const validUpper = () => Number.isFinite(sensorThresholdNumber(upper.value)) &&
+                (!validLower() || sensorThresholdNumber(lower.value) < sensorThresholdNumber(upper.value));
+            requireField(lower, "Enter a valid lower threshold.", isActive, validLower);
+            requireField(upper, "Enter an upper threshold greater than the lower threshold.", isActive, validUpper);
+
+            const colours = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"].map((label, index) => {
+                const colour = { value: savedColours[index] || "" };
+                const picker = createColorSwatches(colour.value, hex => {
+                    colour.value = hex;
+                    clearFieldError(picker);
+                    updateThresholds();
+                }, label);
+                picker.id = idPrefix + "threshold-colour-" + index;
+                picker.tabIndex = -1;
+                settings.appendChild(fieldWithControl(label, undefined, picker));
+                requireField(picker, "Choose a colour for this range.", isActive, () => Boolean(colour.value));
+                return colour;
+            });
+
+            function updateThresholds() {
+                const value = isActive() ? [lower.value, upper.value, ...colours.map(colour => colour.value)].join("/") : "";
+                b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, value);
+                if (!isActive() || validUpper()) clearFieldError(upper);
+                saveField("options", b.options);
+            }
+
+            syncThresholdVisibility = () => {
+                const applies = supported();
+                if (!applies) enabled.input.checked = false;
+                thresholdPanel.panel.hidden = !applies;
+                settings.style.display = isActive() ? "" : "none";
+                syncThresholdActiveColour?.(isActive());
+            };
+            enabled.input.addEventListener("change", () => {
+                syncThresholdVisibility?.();
+                updateThresholds();
+            });
+            thresholdPanel.section.append(enabled.row, settings);
+            panel.appendChild(thresholdPanel.panel);
+            syncThresholdVisibility();
         }
         groupCardSettingsFields(panel, idPrefix);
         var saveRow: any = document.createElement("div");
