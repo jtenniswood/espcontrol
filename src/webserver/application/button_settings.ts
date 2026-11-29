@@ -931,7 +931,12 @@ export function createButtonSettingsFeature(
             const thresholdPanel = disclosureSection("Threshold colours", idPrefix + "threshold-colours-panel", false);
             const enabled = toggleRow("Enable threshold colours", idPrefix + "threshold-colours", !!saved);
             const settings = document.createElement("div");
-            settings.className = "sp-card-color-editor";
+            settings.className = "sp-threshold-settings";
+            const inputs = document.createElement("div");
+            inputs.className = "sp-card-color-editor sp-threshold-inputs";
+            const pickers = document.createElement("div");
+            pickers.className = "sp-card-color-editor sp-threshold-pickers";
+            settings.append(inputs, pickers);
             const supported = () => sensorThresholdColorsSupported(b.precision);
             const isActive = () => supported() && enabled.input.checked;
 
@@ -939,7 +944,7 @@ export function createButtonSettingsFeature(
                 const input = textInput(idPrefix + suffix, value);
                 input.type = "number";
                 input.step = "any";
-                settings.appendChild(fieldWithControl(label, input.id, input));
+                inputs.appendChild(fieldWithControl(label, input.id, input));
                 input.addEventListener("input", updateThresholds);
                 return input;
             }
@@ -961,7 +966,7 @@ export function createButtonSettingsFeature(
                 }, label);
                 picker.id = idPrefix + "threshold-colour-" + index;
                 picker.tabIndex = -1;
-                settings.appendChild(fieldWithControl(label, undefined, picker));
+                pickers.appendChild(fieldWithControl(label, undefined, picker));
                 requireField(picker, "Choose a colour for this range.", isActive, () => Boolean(colour.value));
                 return colour;
             });
