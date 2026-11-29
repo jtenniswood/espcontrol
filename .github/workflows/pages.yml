@@ -405,9 +405,38 @@ jobs:
           path: dist/firmware
 
       - name: Upload pages artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+      - name: Wait for Pages artifact to appear
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        shell: bash
+        run: |
+          if [[ -z "$PAGES_ARTIFACT_ID" ]]; then
+            echo '::error::The Pages upload did not return an artifact ID.'
+            exit 1
+          fi
+
+          # The upload can finish before GitHub lists the artifact for this run.
+          for attempt in {1..12}; do
+            if artifact_ids=$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              -f name=github-pages --jq '.artifacts[] | select(.expired == false) | .id') \
+              && [[ "$artifact_ids" == "$PAGES_ARTIFACT_ID" ]]; then
+              echo "Pages artifact $PAGES_ARTIFACT_ID is available."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 12 ]]; then
+              sleep 5
+            fi
+          done
+          echo "::error::Could not confirm Pages artifact $PAGES_ARTIFACT_ID as the only active github-pages artifact for run $GITHUB_RUN_ID."
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
