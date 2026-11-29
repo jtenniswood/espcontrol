@@ -24,8 +24,10 @@ source = r'''
 #include <string>
 #include <unordered_map>
 #include <vector>
-#define ESP_LOGI(...) do {} while(false)
-#define ESP_LOGW(...) do {} while(false)
+constexpr const char *TAG = "artwork";
+template <typename... Args> void ignore_log(Args &&...) {}
+#define ESP_LOGI(...) ignore_log(__VA_ARGS__)
+#define ESP_LOGW(...) ignore_log(__VA_ARGS__)
 constexpr uint32_t RETIRED_BUFFER_GRACE_MS = 300;
 constexpr size_t MAX_RETIRED_IMAGE_BUFFERS = 1;
 uint32_t millis() { return 0; }

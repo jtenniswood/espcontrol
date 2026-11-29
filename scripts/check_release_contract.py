@@ -74,11 +74,31 @@ def validate_release_history(contract: dict, releases: list[dict]) -> None:
     phase = policy["phase"]
     if phase == "dual-write":
         return
+
+    compatibility_version = contract["panelConfigDocumentVersion"]
+    if phase == "native-only":
+        gateway = next(
+            (release for release in releases if release.get("tagName") == policy["legacyGatewayRelease"]),
+            None,
+        )
+        gateway_contract = gateway["manifest"].get("releaseContract", {}) if gateway else {}
+        gateway_version = gateway_contract.get("panelConfigDocumentVersion")
+        assert (type(gateway_version) is int and 1 <= gateway_version <= compatibility_version and
+                gateway_contract.get("panelConfigCompatibility", {}).get("phase") == "read-import-only"), (
+            "legacy gateway must be a published read/import-only release"
+        )
+        compatibility_version = gateway_version
+
     def published_phase(release: dict) -> str | None:
         declared = release["manifest"].get("releaseContract", {})
-        if declared.get("panelConfigDocumentVersion") != contract["panelConfigDocumentVersion"]:
-            return None
-        return declared.get("panelConfigCompatibility", {}).get("phase")
+        declared_phase = declared.get("panelConfigCompatibility", {}).get("phase")
+        declared_version = declared.get("panelConfigDocumentVersion")
+        if declared_version == compatibility_version:
+            return declared_phase
+        if (phase == declared_phase == "native-only" and type(declared_version) is int and
+                compatibility_version < declared_version <= contract["panelConfigDocumentVersion"]):
+            return declared_phase
+        return None
 
     assert any(published_phase(release) is not None for release in releases), (
         "no published release manifests match this PanelConfig document version"
@@ -99,14 +119,8 @@ def validate_release_history(contract: dict, releases: list[dict]) -> None:
         required = policy["dualWriteStableReleases"]
     assert preceding[:required] == [previous_phase] * required, (
         f"{phase} requires {required} consecutive published {previous_phase} releases "
-        "with the current PanelConfig document version"
+        "with the required PanelConfig document version"
     )
-    if phase == "native-only":
-        gateway = next(
-            (release for release in releases if release.get("tagName") == policy["legacyGatewayRelease"]),
-            None,
-        )
-        assert gateway is not None and published_phase(gateway) == "read-import-only", "legacy gateway must be a published read/import-only release"
 
 
 def github_release_history(repository: str) -> list[dict]:
@@ -310,7 +324,9 @@ def self_test() -> None:
         [published_v1("native-only", "v2.17.0"), published_v1("native-only", "v2.16.0"), gateway],
     )
     try:
-        validate_release_history(native_only_contract, [published_v1("native-only", "v2.16.0"), published_v1("dual-write", "v2.14.0")])
+        validate_release_history(native_only_contract, [
+            published_v1("native-only", "v2.17.0"), published_v1("dual-write", "v2.16.0"), gateway,
+        ])
     except AssertionError as error:
         assert "1 consecutive published read-import-only" in str(error)
     else:
@@ -321,6 +337,16 @@ def self_test() -> None:
         assert "legacy gateway must be a published" in str(error)
     else:
         raise AssertionError("native-only accepted an unpublished gateway release")
+    native_v2_contract = json.loads(json.dumps(native_only_contract))
+    native_v2_contract.update(
+        panelConfigDocumentVersion=2, panelConfigWriteVersion=2, panelConfigWriteNavigationDepth=2,
+        panelConfigMinimumReaderRelease="v2.16.0",
+    )
+    validate_release_history(native_v2_contract, [
+        published("native-only", "v2.17.0"),
+        published_v1("native-only", "v2.16.0"),
+        gateway,
+    ])
     original = PRODUCT_MODEL.read_text(encoding="utf-8")
     original_policy = COMPATIBILITY_POLICY.read_text(encoding="utf-8")
     current_phase = contract["panelConfigCompatibility"]["phase"]

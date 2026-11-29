@@ -10,9 +10,13 @@
 #include "lvgl.h"
 #include "page_qr_matrix.h"
 #include "src/core/lv_global.h"
+#if LVGL_VERSION_MINOR == 6
+#include "src/image/lv_image_decoder_private.h"
+#else
 #include "src/draw/lv_image_decoder_private.h"
+#endif
 
-#if LVGL_VERSION_MAJOR != 9 || LVGL_VERSION_MINOR != 5 || LVGL_VERSION_PATCH != 0
+#if LVGL_VERSION_MAJOR != 9 || (LVGL_VERSION_MINOR != 5 && LVGL_VERSION_MINOR != 6) || LVGL_VERSION_PATCH != 0
 #error "Audit QR row decoder ownership for the selected LVGL version"
 #endif
 
@@ -44,7 +48,7 @@ class PageQrDecoder {
   bool initialize() {
     if (decoder_) return true;
     if (!lv_is_initialized()) return false;
-    // The public 9.5.0 constructor asserts on allocation failure. Scene
+    // The public constructor asserts on allocation failure. Scene
     // preflight must fail normally; use its checked list insertion instead.
     // Keep this paired with the pinned-version guard and public delete helper.
     decoder_ = static_cast<lv_image_decoder_t*>(lv_ll_ins_head(&LV_GLOBAL_DEFAULT()->img_decoder_ll));

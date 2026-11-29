@@ -83,6 +83,8 @@ export function runNativeEditorStateTests(): void {
   check(shell.isConfigLocked() && apply.disabled, "read-only graphs still forbid configuration writes");
   check(!classes["sp-config-locked"] && attributes["aria-disabled"] === "false", "read-only preview remains reachable");
   const listeners: Record<string, (event: any) => void> = {};
+  runtime.els.previewWrap = { addEventListener() {} };
+  runtime.els.previewMain.ownerDocument = { createElement: () => ({ setAttribute() {} }) };
   runtime.els.previewMain.addEventListener = (name: string, callback: (event: any) => void) => { listeners[name] = callback; };
   let entered = 0, exited = 0;
   createPreviewInteractionsFeature({ runtime, shell, window: {}, cardEditorDraft: {}, configPersistence: {}, layout, imageOptions: {},

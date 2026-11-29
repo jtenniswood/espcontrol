@@ -25,7 +25,8 @@ class PageLabelRefresh {
 
   // Linker-interposition boundary. Unrecognized callbacks/objects/displays
   // always use LVGL's original implementation.
-  bool retain_add(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *);
+  bool retain_add(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *,
+                  lv_event_dsc_t **descriptor = nullptr);
   bool retain_remove(lv_display_t *, lv_event_cb_t, void *);
 
  private:
@@ -33,7 +34,7 @@ class PageLabelRefresh {
   Entry *find(void *) const;
   static void object_deleted(lv_event_t *);
   static void display_deleted(lv_event_t *);
-  bool registered(lv_obj_t *) const;
+  lv_event_dsc_t *registered_descriptor(lv_obj_t *) const;
   PageArenaAllocator &allocator_;
   Entry *entries_{nullptr};
   size_t count_{0}, attached_{0};

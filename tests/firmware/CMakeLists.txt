@@ -1772,9 +1772,15 @@ add_test(NAME media_playlist_match_test COMMAND
 
 # Optional real-LVGL integration, using the exact library from an ESPHome build.
 # No network/download or machine-specific path is required by the normal suite.
-set(ESPCONTROL_LVGL_SOURCE_DIR "" CACHE PATH "LVGL 9.5 source from pinned firmware build")
+set(ESPCONTROL_LVGL_SOURCE_DIR "" CACHE PATH "LVGL source from the pinned firmware build")
 if(ESPCONTROL_LVGL_SOURCE_DIR)
+  set(ESPCONTROL_LVGL_QRCODE_WIDGET "${ESPCONTROL_LVGL_SOURCE_DIR}/src/widgets/qrcode/lv_qrcode.c")
+  if(NOT EXISTS "${ESPCONTROL_LVGL_QRCODE_WIDGET}")
+    set(ESPCONTROL_LVGL_QRCODE_WIDGET "${ESPCONTROL_LVGL_SOURCE_DIR}/src/libs/qrcode/lv_qrcode.c")
+  endif()
   enable_language(C)
+  # The firmware also uses LVGL's backwards-compatible widget APIs.
+  add_compile_options(-Wno-deprecated-declarations)
   set(LV_BUILD_CONF_PATH "${CMAKE_CURRENT_SOURCE_DIR}/lvgl_native/lv_conf.h" CACHE PATH "" FORCE)
   set(CONFIG_LV_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
   set(CONFIG_LV_BUILD_DEMOS OFF CACHE BOOL "" FORCE)
@@ -1948,7 +1954,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     VERBATIM)
   add_executable(page_qr_matrix_native_test ${PAGE_QR_MATRIX_NATIVE_SOURCE}
     ${ESPCONTROL_LVGL_SOURCE_DIR}/src/libs/qrcode/qrcodegen.c
-    ${ESPCONTROL_LVGL_SOURCE_DIR}/src/libs/qrcode/lv_qrcode.c)
+    ${ESPCONTROL_LVGL_QRCODE_WIDGET})
   target_compile_features(page_qr_matrix_native_test PRIVATE cxx_std_17)
   target_compile_options(page_qr_matrix_native_test PRIVATE -Wall -Wextra -Werror -UNDEBUG
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
@@ -1969,7 +1975,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     ../../components/espcontrol/page_modal_runtime.cpp ../../components/espcontrol/page_card_dependencies.cpp
     ../../components/espcontrol/page_entity_state_runtime.cpp ../../components/espcontrol/page_store.cpp
     ${ESPCONTROL_LVGL_SOURCE_DIR}/src/libs/qrcode/qrcodegen.c
-    ${ESPCONTROL_LVGL_SOURCE_DIR}/src/libs/qrcode/lv_qrcode.c)
+    ${ESPCONTROL_LVGL_QRCODE_WIDGET})
   target_compile_features(page_wifi_qr_modal_test PRIVATE cxx_std_17)
   target_compile_options(page_wifi_qr_modal_test PRIVATE -Wall -Wextra -Werror -UNDEBUG
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)

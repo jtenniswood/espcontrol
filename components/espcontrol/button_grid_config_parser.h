@@ -715,13 +715,16 @@ struct SensorThresholdColors {
 
 };
 
-// The input is followed by either a field separator or a null terminator.
+// Pooled state channels contain packed byte spans without a terminator.
 inline bool parse_sensor_threshold_number(std::string_view value, float &number) {
-  if (value.empty() || value.find_first_not_of("0123456789.+-eE") != std::string_view::npos)
+  if (value.empty() || value.size() > HA_TEXT_SENSOR_STATE_MAX_LEN ||
+      value.find_first_not_of("0123456789.+-eE") != std::string_view::npos)
     return false;
+  char buffer[HA_TEXT_SENSOR_STATE_MAX_LEN + 1]{};
+  std::copy(value.begin(), value.end(), buffer);
   char *end = nullptr;
-  number = std::strtof(value.data(), &end);
-  return end == value.data() + value.size() && std::isfinite(number);
+  number = std::strtof(buffer, &end);
+  return end == buffer + value.size() && std::isfinite(number);
 }
 
 inline bool sensor_threshold_colors_supported(const std::string &precision) {
@@ -862,46 +865,63 @@ inline SensorColorRules sensor_color_rules(const std::string &options) {
   return rules;
 }
 
-inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorColorRule> &rules,
-                                                      std::string_view state, bool unavailable) {
-  float number = 0.0f;
-  const bool numeric = !unavailable && parse_sensor_threshold_number(state, number);
-  std::optional<std::string> folded;
-  for (const auto &rule : rules) {
-    if (rule.condition == SensorColorCondition::NA && unavailable) return rule.color;
-    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
-    if (rule.condition == SensorColorCondition::CI) {
-      if (!folded) folded = sensor_colour_casefold(sensor_colour_trim(std::string(state)));
-      if (*folded == rule.state) return rule.color;
+class SensorColorState {
+ public:
+  SensorColorState(std::string_view state, bool unavailable)
+      : state_(state), unavailable_(unavailable),
+        numeric_(!unavailable && parse_sensor_threshold_number(state, number_)) {}
+
+  std::optional<uint32_t> match(SensorColorCondition condition, uint32_t color,
+                                float value, float upper, std::string_view operand) const {
+    if (condition == SensorColorCondition::NA && unavailable_) return color;
+    if (condition == SensorColorCondition::EQ && state_ == operand) return color;
+    if (condition == SensorColorCondition::CI) {
+      if (!folded_) folded_ = sensor_colour_casefold(sensor_colour_trim(std::string(state_)));
+      if (*folded_ == operand) return color;
     }
-    if (unavailable) continue;
-    if (rule.condition == SensorColorCondition::RGB) {
-      auto hex = state;
+    if (unavailable_) return std::nullopt;
+    if (condition == SensorColorCondition::RGB) {
+      auto hex = state_;
       const auto start = hex.find_first_not_of(" \t\r\n\f\v");
-      if (start == std::string_view::npos) continue;
+      if (start == std::string_view::npos) return std::nullopt;
       hex = hex.substr(start, hex.find_last_not_of(" \t\r\n\f\v") - start + 1);
       if (hex.front() == '#') hex.remove_prefix(1);
       else if (hex.substr(0, 2) == "0x" || hex.substr(0, 2) == "0X") hex.remove_prefix(2);
-      if (hex.size() == 6 && hex.find_first_not_of("0123456789ABCDEFabcdef") == std::string_view::npos) {
-        uint32_t color = 0;
-        for (char digit : hex) color = (color << 4) | static_cast<uint32_t>(hex_digit(digit));
-        return color;
-      }
-      continue;
+      if (hex.size() != 6 || hex.find_first_not_of("0123456789ABCDEFabcdef") != std::string_view::npos)
+        return std::nullopt;
+      uint32_t rgb = 0;
+      for (char digit : hex) rgb = (rgb << 4) | static_cast<uint32_t>(hex_digit(digit));
+      return rgb;
     }
-    if (!numeric) continue;
-    switch (rule.condition) {
-      case SensorColorCondition::LT: if (number < rule.value) return rule.color; break;
-      case SensorColorCondition::LE: if (number <= rule.value) return rule.color; break;
-      case SensorColorCondition::IN: if (rule.value <= number && number <= rule.upper) return rule.color; break;
-      case SensorColorCondition::GE: if (number >= rule.value) return rule.color; break;
-      case SensorColorCondition::GT: if (number > rule.value) return rule.color; break;
-      case SensorColorCondition::NUM: if (number == rule.value) return rule.color; break;
+    if (!numeric_) return std::nullopt;
+    switch (condition) {
+      case SensorColorCondition::LT: if (number_ < value) return color; break;
+      case SensorColorCondition::LE: if (number_ <= value) return color; break;
+      case SensorColorCondition::IN: if (value <= number_ && number_ <= upper) return color; break;
+      case SensorColorCondition::GE: if (number_ >= value) return color; break;
+      case SensorColorCondition::GT: if (number_ > value) return color; break;
+      case SensorColorCondition::NUM: if (number_ == value) return color; break;
       case SensorColorCondition::EQ:
       case SensorColorCondition::CI:
       case SensorColorCondition::RGB:
       case SensorColorCondition::NA: break;
     }
+    return std::nullopt;
+  }
+
+ private:
+  std::string_view state_;
+  mutable std::optional<std::string> folded_;
+  float number_{0};
+  bool unavailable_, numeric_;
+};
+
+inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorColorRule> &rules,
+                                                     std::string_view state, bool unavailable) {
+  const SensorColorState color_state(state, unavailable);
+  for (const auto &rule : rules) {
+    if (const auto match = color_state.match(rule.condition, rule.color, rule.value, rule.upper, rule.state))
+      return match;
   }
   return std::nullopt;
 }

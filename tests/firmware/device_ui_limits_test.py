@@ -17,6 +17,7 @@ from device_ui_limits import profile_flag, render_header
 EXPECTED = {
     "guition-esp32-p4-jc1060p470": (15, 6, 8),
     "guition-esp32-p4-jc1060p470-v2": (15, 6, 8),
+    "guition-esp32-p4-jc1060p470-v3": (15, 6, 8),
     "guition-esp32-p4-jc4880p443": (6, 6, 8),
     "guition-esp32-p4-jc4880p443-v3": (6, 6, 8),
     "guition-esp32-p4-jc8012p4a1": (20, 6, 8),
@@ -120,7 +121,7 @@ def main():
                                     input='#include "button_grid_limits.h"\n', text=True,
                                     capture_output=True)
             assert result.returncode != 0, "conflicting profile must fail"
-    print("Device UI limits and grid foundations passed for all nine profiles.")
+    print("Device UI limits and grid foundations passed for all profiles.")
 
 
 if __name__ == "__main__":

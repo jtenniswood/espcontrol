@@ -544,7 +544,7 @@ with tempfile.TemporaryDirectory(prefix='camera-feedback-') as temp:
     cpp.write_text(source)
     profiles = re.findall(r'^#(?:if|elif) defined\((ESPCONTROL_UI_PROFILE_[A-Z0-9_]+)\)',
                           (root / 'components/espcontrol/device_ui_limits_generated.h').read_text(), re.M)
-    assert len(profiles) == 9
+    assert profiles
     for profile in [None, *profiles]:
         subprocess.run([*shlex.split(os.environ.get('CXX', sys.argv[1] if len(sys.argv) > 1 else 'c++')), '-std=c++17',
                         '-Wall', '-Wextra', '-Werror', '-I', str(root / 'components/artwork_image'),

@@ -40,6 +40,7 @@ enum class BasicCardKind : uint8_t {
   COVER,
   WEATHER,
   FORECAST,
+  FLIGHTS,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,
@@ -97,8 +98,10 @@ struct BasicCardDefinition {
   std::string_view entity,sensor,label,unit,icon,icon_on;
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
-  // Only one applies: duration unit, image activity entity or prepared QR payload.
+  std::string_view color_rules;
+  // Only one applies: duration unit, image activity, QR payload or colour rule source.
   std::string_view time_unit;
+  std::string_view color_source() const { return time_unit; }
   std::string_view image_trigger() const {
     return time_unit;
   }
@@ -120,6 +123,7 @@ class BasicCardTextSink {
  public:
   virtual ~BasicCardTextSink()=default;
   virtual bool copy(std::string_view value,std::string_view &stored)=0;
+  virtual bool copy_metadata(std::string_view value,std::string_view &stored){return copy(value,stored);}
   virtual bool copy_unit(std::string_view value,std::string_view &stored){return copy(value,stored);}
 };
 // Preparation only: reject not-yet-ported variants instead of showing a partial
@@ -163,6 +167,7 @@ struct BasicCardState {
   PageAccessCardSnapshot access;
   PageCleaningSnapshot cleaning;
   PageAlarmCardSnapshot alarm;
+  std::optional<uint32_t> sensor_color;
   bool clock_city_label{false};
   uint8_t fill_percent{0},weather_condition{0};
   char number[48]{},text[257]{};

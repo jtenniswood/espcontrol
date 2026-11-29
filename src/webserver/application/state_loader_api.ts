@@ -118,9 +118,12 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
         });
     }
     function loadInitialState(handleState: (event: unknown) => void, onLoaded?: () => void): Promise<void> {
+        runtime.nativeLayoutActive = true;
         const pending = Promise.resolve().then(async () => {
             const nativeLayout = await dependencies.readNativeLayout();
+            if (initialRead !== pending) return;
             const legacy = nativeLayout === "legacy";
+            runtime.nativeLayoutActive = !legacy;
             const available = legacy
                 ? (await loadStateItems(cardStateEntities(), handleState, 4, true)) > 0
                 : nativeLayout !== "unavailable" && nativeLayout.deviceProfile === layout.deviceId;

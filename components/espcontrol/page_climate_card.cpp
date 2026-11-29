@@ -119,7 +119,9 @@ ClimateCardPresentation read_climate_card(std::string_view entity,std::string_vi
   out.active=climate::active(available,hvac_mode,hvac_action);out.icon_on=climate::icon_enabled(available,hvac_mode);
   char target_text[48]="--",actual_text[24]="--";
   const auto kind=climate::target_kind(known,supported,has_target,has_low,has_high);
-  const uint8_t target_precision=options.half_step&&options.precision==0?1:options.precision;
+  const uint8_t target_precision =
+      options.step_tenths == 1 || (options.step_tenths == 5 && options.precision == 0)
+          ? 1 : options.precision;
   if(available&&kind==climate::TargetKind::SINGLE&&has_target)temperature(target_text,sizeof(target_text),target,target_precision);
   else if(available&&kind==climate::TargetKind::RANGE&&has_low&&has_high) {
     char first[24],second[24];temperature(first,sizeof(first),low,target_precision);temperature(second,sizeof(second),high,target_precision);

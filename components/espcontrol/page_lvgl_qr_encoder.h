@@ -5,7 +5,7 @@
 #include "page_qr_matrix.h"
 #include "src/libs/qrcode/qrcodegen.h"
 
-#if LVGL_VERSION_MAJOR != 9 || LVGL_VERSION_MINOR != 5 || LVGL_VERSION_PATCH != 0
+#if LVGL_VERSION_MAJOR != 9 || (LVGL_VERSION_MINOR != 5 && LVGL_VERSION_MINOR != 6) || LVGL_VERSION_PATCH != 0
 #error "Audit QR version/quiet-zone parity for the selected LVGL version"
 #endif
 

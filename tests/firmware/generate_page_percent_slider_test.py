@@ -19,11 +19,16 @@ struct SliderCtx {
  std::string entity_id;
  lv_obj_t* fill=nullptr;
  bool horizontal=false,inverted=false,logged_level=false,logged_state=false,numeric=false;
- bool available=true,numeric_state_known=false,numeric_dragging=false;
+ lv_obj_t* value_sublabel=nullptr;
+ int reported_percent=-1;
+ bool percent_state_known=false,percent_slider_on=false;
+ std::string numeric_state_text;
+ bool available=true,numeric_state_known=false,dragging=false;
  double numeric_state=0;
  std::string numeric_unit;
  lv_coord_t radius=0;
 };
+void slider_refresh_value_sublabel(SliderCtx*){}
 struct LegacyBinding{std::string attribute;std::function<void(esphome::StringRef)> callback;};
 std::vector<LegacyBinding> legacy_bindings;
 void ha_subscribe_attribute(const std::string&,const std::string& attr,std::function<void(esphome::StringRef)> callback){legacy_bindings.push_back({attr,std::move(callback)});}
@@ -32,8 +37,7 @@ bool is_cover_entity(const std::string& entity){return entity.rfind("cover.",0)=
 bool is_fan_entity(const std::string& entity){return entity.rfind("fan.",0)==0;}
 void slider_update_fill(lv_obj_t* fill,lv_obj_t*,int value,bool,bool,lv_coord_t){if(fill)fill->value=value;}
 void slider_numeric_apply_metadata_value(lv_obj_t*,SliderCtx*,int,esphome::StringRef){}
-void slider_numeric_show_value(lv_obj_t*,SliderCtx*){}
-void slider_numeric_cancel_drag(lv_obj_t*,SliderCtx*){}
+void slider_cancel_drag(lv_obj_t*,SliderCtx*){}
 void slider_numeric_update_interaction(lv_obj_t*,SliderCtx*){}
 void slider_numeric_apply_state(lv_obj_t*,SliderCtx*){}
 '''

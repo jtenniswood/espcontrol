@@ -9,7 +9,7 @@ struct ClimateCardOptions {
   ClimateCardLabel label{ClimateCardLabel::LABEL};
   ClimateCardNumber number{ClimateCardNumber::TARGET};
   uint8_t precision{0};
-  bool half_step{false};
+  uint8_t step_tenths{10};
 };
 using PageCardTranslate = const char *(*)(const char *);
 struct ClimateCardPresentation {

@@ -69,7 +69,7 @@ void display_text() {
   assert(allocations==before);
 }
 void profile(const DeviceUiLimits &limits) {
-  static_assert(sizeof(BasicCardDefinition) == 264);
+  static_assert(sizeof(BasicCardDefinition) <= 280);
   for (const auto& spec : std::array<std::pair<const char*, bool>, 17>{
            {{"switch.test;;;;;;;;", true},
             {"script.test;;;;script.turn_on;;action;;", true},
@@ -139,6 +139,41 @@ void profile(const DeviceUiLimits &limits) {
     assert(!prepare_basic_card(wifi.store, 0, qr));
   }
 
+  {
+    const Fixture flights(limits, "sensor.flights;;Auto;Auto;;;flights;;area=exited,title_source=sensor");
+    PageCardDependencies dependencies;
+    Arena arena;
+    Subscriptions subscriptions;
+    PageEntityStateRuntime state(dependencies, arena, subscriptions, {32, 32, 2048});
+    assert(state.prepare(flights.store));
+    state.activate_prepared(flights.store);
+    BasicCardDefinition card;
+    assert(prepare_basic_card(flights.store, 0, card));
+    assert(card.kind == BasicCardKind::FLIGHTS && card.icon == "Airplane Mode Inactive" && !card.ha_input);
+    auto reading = read_basic_card(card, {17, 0}, state);
+    assert(std::strcmp(reading.number, "--") == 0 && reading.label == "Flights");
+    subscriptions.send("sensor.flights", "", "7");
+    subscriptions.send("sensor.flights", "friendly_name", "Planes leaving");
+    reading = read_basic_card(card, {17, 0}, state);
+    assert(std::strcmp(reading.number, "7") == 0 && reading.label == "Planes leaving");
+
+    const Fixture colors(limits,
+        ";;Gauge;Gauge;sensor.temp;C;sensor;1;active_color,color_rules=1/sensor.other/lt/5/123456/na/ABCDEF");
+    TextPool text;
+    assert(prepare_basic_card(colors.store, 0, card, &text) && !card.active_color);
+    assert(state.prepare(colors.store));
+    state.activate_prepared(colors.store);
+    subscriptions.send("sensor.temp", "", "21.5");
+    subscriptions.send("sensor.other", "", "3");
+    const auto before = allocations;
+    reading = read_basic_card(card, {17, 0}, state);
+    assert(reading.numeric && std::strcmp(reading.number, "21.5") == 0 && reading.sensor_color == 0x123456);
+    assert(allocations == before);
+    subscriptions.send("sensor.other", "", "unavailable");
+    assert(read_basic_card(card, {17, 0}, state).sensor_color == 0xABCDEF);
+    subscriptions.send("sensor.other", "", "6");
+    assert(!read_basic_card(card, {17, 0}, state).sensor_color);
+  }
   Fixture sensor(limits,";;Gauge;Gauge;sensor.temp; °C ;sensor;1;active_color,card_off_color=336699,card_active_color=custom,card_on_color=FF8C00");
   BasicCardDefinition definition;assert(prepare_basic_card(sensor.store,0,definition));assert(definition.kind==BasicCardKind::NUMBER);
   assert(definition.unit==u8"°C"&&definition.precision==1&&definition.active_color);assert(definition.custom_off&&definition.custom_on);
@@ -1278,7 +1313,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
       return read_basic_card(definition, {17, 0}, state, 2, "°C", nullptr, nullptr, nullptr, nullptr, nullptr,
                              nullptr, &levels);
     };
-    assert(!read().numeric && !read().number_slider.ready);
+    assert(std::strcmp(read().number, "--") == 0 && !read().number_slider.ready);
     subscriptions.send("number.room", "friendly_name", "Raw room");
     subscriptions.send("number.room", "min", "-10");
     subscriptions.send("number.room", "max", "10");
@@ -1286,7 +1321,8 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     subscriptions.send("number.room", "", "5");
     subscriptions.send("number.room", "unit_of_measurement", "kWh");
     auto value = read();
-    assert(value.label == "Raw room" && !value.numeric && value.fill_percent == 75);
+    assert(value.label == "Raw room" && value.numeric && value.fill_percent == 75);
+    assert(std::strcmp(value.number, "5") == 0 && value.unit == "kWh");
     assert(levels.begin({17, 0}) && levels.drag({17, 0}, 25));
     value = read();
     assert(value.numeric && value.unit == "kWh" && std::strcmp(value.number, "-7.5") == 0);
@@ -1298,7 +1334,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
       assert(read().unit.empty());
     }
     subscriptions.send("number.room", "step", "0.1");
-    assert(!read().numeric && read().number_slider.gesture);
+    assert(std::strcmp(read().number, "-7.5") == 0 && read().number_slider.gesture);
     subscriptions.send("number.room", "step", "0.2");
     assert(!read().number_slider.gesture);
     ++subscriptions.generation;

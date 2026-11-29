@@ -49,6 +49,7 @@ inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
     {"wifi_qr", true},
     {"wifi_qr_card", true},
     {"weather_forecast", true},
+    {"flights", true},
 };
 
 inline constexpr DeviceUiLimits DEVICE_UI_PROFILES[] = {

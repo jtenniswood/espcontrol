@@ -10,6 +10,7 @@ export interface UiRuntimeState {
     dragSrcEl: any;
     dragEnterCount: any;
     orderReceived: boolean;
+    nativeLayoutActive: boolean;
     migrationTimer: number | null;
     sliderMigrationTimer: number | null;
     pendingSliderSubpageMigrations: Record<string, true>;
@@ -32,6 +33,7 @@ export function createUiRuntimeState(
         dragSrcEl: null,
         dragEnterCount: 0,
         orderReceived: false,
+        nativeLayoutActive: false,
         migrationTimer: null,
         sliderMigrationTimer: null,
         pendingSliderSubpageMigrations: {},

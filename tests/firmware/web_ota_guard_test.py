@@ -23,7 +23,7 @@ harness = r'''
 #include <string_view>
 using StringRef = std::string_view;
 struct httpd_req_t { const char *uri; int status = 0; const char *body = nullptr; };
-constexpr int ESP_OK = 0, HTTPD_RESP_USE_STRLEN = -1;
+[[maybe_unused]] constexpr int ESP_OK = 0, HTTPD_RESP_USE_STRLEN = -1;
 int httpd_resp_set_status(httpd_req_t *r, const char *status) {
   r->status = std::strcmp(status, "403 Forbidden") == 0 ? 403 : 500;
   return 0;

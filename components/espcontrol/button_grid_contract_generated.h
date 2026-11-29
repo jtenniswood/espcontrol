@@ -946,6 +946,7 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "webhook") return "WH";
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
+  if (type == "flights") return "FL";
   return type;
 }
 
@@ -990,5 +991,6 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "WH") return "webhook";
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
+  if (code == "FL") return "flights";
   return code;
 }

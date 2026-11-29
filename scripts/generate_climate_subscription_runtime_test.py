@@ -32,6 +32,8 @@ def generate() -> str:
                           r"\([^;{]*\)\s*\{.*?^\}")
 
     context = definition(r"^constexpr int CLIMATE_DEFAULT_TARGET_TENTHS.*?(?=^constexpr uint32_t CLIMATE_TEMP_DEBOUNCE_MS)")
+    context = re.sub(r"^constexpr int (CLIMATE_(?:TENTH|HALF)_DEGREE_STEP_TENTHS\s*=)",
+                     r"[[maybe_unused]] constexpr int \1", context, flags=re.M)
     context += definition(r"^struct ClimateControlCtx \{.*?^\};")
     for name in (
         "climate_control_ref_capacity", "climate_control_refs",

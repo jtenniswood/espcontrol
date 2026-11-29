@@ -53,29 +53,20 @@ cover this distinction and reject writes before runtime or storage changes.
 
 ### Production release sequence
 
-The latest published `v2.13.0` contract does not declare a v2 or depth-two reader.
-The tested branch therefore needs the following stable-release sequence before
-ordinary builds can create a subpage inside an existing subpage. Release names
-are assigned when publishing; test fixtures and private images cannot satisfy
-the published-history gate.
+Production remains native-only with a v1 durable writer. Firmware reads v1
+and v2, and the web editor can read depth-two documents. Normal editing
+continues to use a single subpage level.
 
-| Stage | Durable default / writable depth | Legacy mode | Required published evidence |
-| --- | --- | --- | --- |
-| Reader bridge | v1 / one | Dual-write | Publish this branch's v1/v2, depth-two readers with its runtime dependencies |
-| First flat-v2 release | v2, with lossless v1 capacity fallback / one | Dual-write | Set the bridge as the minimum reader; verify every supported downgrade through that floor |
-| Second flat-v2 release | Same / one | Dual-write | Retain the first flat-v2 release in the consecutive stable history |
-| Nested-page release | v2, with lossless flat-v1 capacity fallback / two | Read/import-only | Verify both consecutive flat-v2 dual-write releases and depth-two readers throughout the supported downgrade range |
+A future durable-v2 release needs a published minimum reader release and
+compatible readers throughout the supported downgrade range. A release that
+enables nested placement also needs proof that every release in that range can
+read depth-two documents. The legacy migration gateway stays separate from the
+native reader floor.
 
-Keep the import adapter for at least the declared stable import-only window;
-enabling nesting does not remove legacy import. Later import-only patches must
-retain proof of the original dual-write window. An intervening release using
-an older durable format or missing its manifest breaks that window rather than
-being filtered out. Do not advance production policy using hypothetical tags
-or edit historical release manifests to supply missing reader proof.
-
-Legacy first-boot import and flat compatibility edits now request the selected
-durable format from the adapter. Test-only v2-writer coverage exercises the real
-service, text bindings and validator without enabling the production writer.
+The legacy adapter still supports migration scenarios in the host tests. On
+production firmware, a new panel seeds its native document with the configured
+defaults. Test-only v2-writer coverage exercises the service, text bindings and
+validator without enabling the production writer.
 Conversion failures leave storage unchanged; unchanged native documents keep
 their original bytes and generation. Flat edits retain inactive records and
 unknown settings, and still carry v1 source provenance so they cannot replace

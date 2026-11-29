@@ -19,6 +19,7 @@
 #include "configuration_release_policy.h"
 #include "panel_config_storage_selection.h"
 #include "panel_config_endpoint_policy.h"
+#include "panel_config_document.h"
 using namespace espcontrol::configuration;
 static std::string trace;
 static uint32_t fake_time_ms = 0;
@@ -146,7 +147,7 @@ struct NativeRuntime {
   struct Backend {
     size_t starts{0}; bool begin(size_t) { ++starts; return true; }
   } backend;
-  int store{0}, validator{0};
+  int store{0}, validator{0}, legacy_config{0};
   size_t slot_capacity{1024};
   bool service_configured{false}, storage_ready{false}, document_available{false};
   bool boot_configuration_pending{true}, boot_configuration_due{false};

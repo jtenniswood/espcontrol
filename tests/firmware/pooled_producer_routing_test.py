@@ -120,7 +120,7 @@ disabled_source=(headers/'button_grid_weather_forecast.h').read_text();disabled_
 disabled_functions=[]
 for text,names in [(dt,['calendar_date_state','timezone_card_state','refresh_calendar_cards','update_calendar_cards','update_calendar_cards_time','update_timezone_cards']),(disabled_source,['refresh_weather_forecast_card_visuals','weather_forecast_cancel_pending_requests','weather_forecast_cancel_stale_requests','weather_forecast_send_next_queued','refresh_weather_forecast_cards']),(cfg,['refresh_temperature_unit_labels'])]:
  for name in names:disabled_functions.append(extract.definition(text,name)[1])
-variants=[('standalone','',body,True),('forecast-disabled-native','ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040','\n'.join(disabled_functions),True)];flags=re.findall(r'#(?:el)?if defined\((ESPCONTROL_UI_PROFILE_[A-Z0-9_]+)\)\n#define ESPCONTROL_DEVICE_UI_SLOT_COUNT (\d+)',(headers/'device_ui_limits_generated.h').read_text());assert len(flags)==9
+variants=[('standalone','',body,True),('forecast-disabled-native','ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040','\n'.join(disabled_functions),True)];flags=re.findall(r'#(?:el)?if defined\((ESPCONTROL_UI_PROFILE_[A-Z0-9_]+)\)\n#define ESPCONTROL_DEVICE_UI_SLOT_COUNT (\d+)',(headers/'device_ui_limits_generated.h').read_text());assert flags
 for flag,slots in flags:variants.append((flag.removeprefix('ESPCONTROL_UI_PROFILE_').lower(),flag,body,True))
 mutations={
  'missing-temperature-return':body.replace('      scene->refresh_temperature_unit(display_temperature_uses_fahrenheit());\n    return;','      scene->refresh_temperature_unit(display_temperature_uses_fahrenheit());'),

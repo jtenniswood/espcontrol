@@ -650,6 +650,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.text_overlay || view.folder_mode == BasicFolderMode::TEXT ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
+        if (view.kind == BasicCardKind::FLIGHTS)
+          label_capacity = std::max<size_t>(label_capacity, HA_FRIENDLY_NAME_MAX_LEN + 1);
         if(view.default_label) {
           label_capacity=std::max(label_capacity,std::strlen(basic_card_default_label(view,theme_.translate))+1);
         }
@@ -1081,7 +1083,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       checked=value.on&&(definition.kind==BasicCardKind::TOGGLE||definition.active_color);
       number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
                definition.kind == BasicCardKind::TIMER ||
-               (definition.kind == BasicCardKind::NUMBER_SLIDER && value.numeric) ||
                (definition.kind == BasicCardKind::CLIMATE &&
                 definition.climate.number != ClimateCardNumber::ICON) ||
                definition.kind == BasicCardKind::LOCAL_NUMBER ||
@@ -1147,6 +1148,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       volume_feedback(s, value);
       lv_obj_align(w.sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
     }
+    const bool percent_value = definition.kind == BasicCardKind::PERCENT_SLIDER &&
+        (definition.percent_slider == PagePercentSliderKind::LIGHT ||
+         definition.percent_slider == PagePercentSliderKind::FAN);
+    const bool slider_value = percent_value || definition.kind == BasicCardKind::NUMBER_SLIDER;
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
@@ -1162,7 +1167,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     write(w.unit,s.unit,active_.unit_capacity,value.unit);
     if(now_playing){const char* empty="";if(lv_label_get_text(w.value)!=empty)lv_label_set_text_static(w.value,empty);}
     else {
-      write(w.value, s.number, active_.number_capacity,
+      if (percent_value) write_percent_sublabel(s, value.percent_slider);
+      else write(w.value, s.number, active_.number_capacity,
             value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
                                                                                              : value.number)
                           : std::string_view{});
@@ -1174,7 +1180,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
     }
-    if(number){lv_obj_add_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_clear_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
+    if (definition.kind == BasicCardKind::FLIGHTS || slider_value) {
+      lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
+      lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+      lv_obj_set_width(w.label, lv_pct(100));
+      lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
+      lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, -lv_obj_get_height(w.label) - 2);
+      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_clear_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    } else if(number){lv_obj_add_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_clear_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
     else {lv_obj_clear_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_add_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
     const bool option = definition.kind == BasicCardKind::OPTION_SELECT;
     if (option) {
@@ -1206,7 +1220,8 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       }
     }
-    const auto font = option ? (theme_.option_select_font ? theme_.option_select_font
+    const auto font = slider_value && s.unit_font ? s.unit_font
+                      : option ? (theme_.option_select_font ? theme_.option_select_font
                                 : theme_.media_title_font ? theme_.media_title_font
                                                           : s.label_layout.font)
                       : large && theme_.large_sensor_font ? theme_.large_sensor_font
@@ -1224,10 +1239,12 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::TEXT || definition.kind == BasicCardKind::DURATION ||
            definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
            definition.kind == BasicCardKind::STATUS || definition.kind == BasicCardKind::WEATHER ||
-           definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::IMAGE)
+           definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::FLIGHTS ||
+           definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
     if(checked)background=definition.custom_on?correct(definition.on_color):definition.custom_off&&!definition.theme_active?correct(active_card_color(definition.off_color)):theme_.active;
+    if (value.sensor_color) background = correct(*value.sensor_color);
     const bool inline_qr = definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile;
     if (inline_qr) background = 0xFFFFFF;
     const bool alarm_card = definition.kind == BasicCardKind::ALARM;
@@ -1246,7 +1263,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     } else
       pressed_background = background;
     const auto foreground =
-        alarm_card || checked || definition.custom_off ? display_text_color_for_bg(background) : theme_.text;
+        alarm_card || checked || definition.custom_off || value.sensor_color ? display_text_color_for_bg(background) : theme_.text;
     const auto pressed_foreground = alarm_card ? display_text_color_for_bg(pressed_background) : foreground;
     const auto paint_foreground =
         alarm_card && lv_obj_has_state(w.button, LV_STATE_PRESSED) ? pressed_foreground : foreground;
@@ -1483,6 +1500,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool copy(std::string_view value,std::string_view &out)override {
       largest=std::max(largest,value.size());return count(value,out);
     }
+    bool copy_metadata(std::string_view value,std::string_view &out)override{return count(value,out);}
     bool copy_unit(std::string_view value,std::string_view &out)override{unit_largest=std::max(unit_largest,value.size());return count(value,out);}
     bool count(std::string_view value,std::string_view &out){if(value.size()>SIZE_MAX-bytes)return false;bytes+=value.size();out={};return true;}
     size_t bytes{0},largest{0},unit_largest{0};
@@ -1930,6 +1948,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       value.fill_percent = static_cast<uint8_t>(inverted ? 100 - percent : percent);
     }
   }
+  void write_percent_sublabel(Shell& shell, const PagePercentSliderSnapshot& snapshot) {
+    const auto& widget = widgets_[shell.index];
+    char value[8] = "--";
+    if (shell.dragging || snapshot.fill_known)
+      std::snprintf(value, sizeof(value), "%u%%",
+                    static_cast<unsigned>(shell.dragging ? lv_slider_get_value(widget.slider)
+                                                         : snapshot.percent));
+    write(widget.value, shell.number, active_.number_capacity, value);
+  }
   void paint_percent_feedback(Shell& shell) {
     if (!percent_card(shell)) return;
     BasicCardState value;
@@ -1941,6 +1968,8 @@ class PageBasicLvglPort final:public PageRendererPort {
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
     percent_feedback(shell, value);
+    if (kind == PagePercentSliderKind::LIGHT || kind == PagePercentSliderKind::FAN)
+      write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
     update_fill_geometry(shell);
   }

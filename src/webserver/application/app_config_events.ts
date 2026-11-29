@@ -24,7 +24,7 @@ export function createAppConfigEventsFeature(
     layout: ApplicationLayoutState,
     renderQueue: ButtonSettingsRenderQueueFeature,
 ): AppConfigEventsFeature {
-    const { parseButtonConfig, buttonConfigNeedsMigration, applySubpageRaw } = codec;
+    const { parseButtonConfig, buttonConfigNeedsMigration, applySubpageRaw, parseSubpageConfig, buildSubpageGrid } = codec;
     // ── Config Event Handlers ─────────────────────────────────────────────
     function ensureSubpageRaw(this: any, slot?: any) {
         if (!state.subpageRaw[slot]) {
@@ -59,13 +59,19 @@ export function createAppConfigEventsFeature(
         applySubpageRaw(slot);
     }
     function applyNativeLayout(document: PanelConfigDocument): void {
+        // The graph loader owns refreshes after its first complete snapshot.
+        if (state.nativePageSnapshotLoaded) return;
         state.subpages = {};
         state.subpageRaw = {};
         state.subpageSavePending = {};
         for (let slot = 1; slot <= layout.totalSlots; slot++) {
             state.buttons[slot - 1] = parseButtonConfig(document.buttons[slot] || "");
             const subpage = document.subpages[slot];
-            if (subpage) applySubpageConfigStateEvent(slot, "main", subpage);
+            if (subpage) {
+                const parsed = parseSubpageConfig(subpage);
+                buildSubpageGrid(parsed);
+                state.subpages[slot] = parsed;
+            }
         }
         renderQueue.schedule();
     }

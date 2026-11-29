@@ -19,7 +19,8 @@ void lv_free_core(void *ptr) {if(ptr){auto *p=static_cast<Allocation *>(ptr)-1;l
 void *lv_realloc_core(void *ptr,size_t size) {if(!ptr)return lv_malloc_core(size);if(!size){lv_free_core(ptr);return nullptr;}auto *p=static_cast<Allocation *>(ptr)-1;const auto old=p->bytes;auto *next=lv_malloc_core(size);std::memcpy(next,ptr,std::min(size,old));lv_free_core(ptr);return next;}
 void lv_mem_monitor_core(lv_mem_monitor_t *m) {std::memset(m,0,sizeof(*m));}
 lv_result_t lv_mem_test_core() {return LV_RESULT_OK;}
-void __wrap_lv_display_add_event_cb(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *);
+auto __wrap_lv_display_add_event_cb(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *)
+    -> decltype(lv_display_add_event_cb(nullptr, nullptr, LV_EVENT_ALL, nullptr));
 uint32_t __wrap_lv_display_remove_event_cb_with_user_data(lv_display_t *, lv_event_cb_t, void *);
 }
 struct Arena:PageArenaAllocator {

@@ -262,7 +262,7 @@ esphome::i2c::ErrorCode GSL3680::read_ram() {
 
 void GSL3680::update_touches() {
     uint8_t touch_data[24];
-    struct gsl_touch_info cinfo = {0};
+    struct gsl_touch_info cinfo{};
 
     auto err = this->read_register(0x80, (uint8_t *)&touch_data, 24);
     if (err != esphome::i2c::ERROR_OK) {

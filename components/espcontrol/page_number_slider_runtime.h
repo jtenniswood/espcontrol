@@ -8,7 +8,7 @@ struct PageNumberSliderSnapshot {
   number_slider::Metadata metadata;
   uint16_t position{0}, positions{100};
   uint8_t fill_percent{0};
-  bool available{false}, ready{false}, dragging{false}, gesture{false};
+  bool available{false}, ready{false}, dragging{false}, gesture{false}, preview{false};
 };
 struct PageNumberSliderMemory {
   size_t fixed_bytes{0}, active_bytes{0}, staged_bytes{0}, peak_bytes{0};

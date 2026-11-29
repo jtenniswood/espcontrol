@@ -150,7 +150,15 @@ class CardEmitter {
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
-      case Driver::SENSOR:
+      case Driver::FLIGHTS:
+        return !starts(config.entity, "sensor.") ||
+               (pair(config.entity) && pair(config.entity, "friendly_name"));
+      case Driver::SENSOR: {
+        if (config.precision != "icon" && config.precision != "time") {
+          const auto colors = sensor_color_rules(config.options);
+          if (!colors.rules.empty() && !colors.entity.empty() && !pair(colors.entity))
+            return false;
+        }
         if (sensor_card_local_sensor(config) || context.runtime.type == Type::LOCAL_SENSOR) return true;
         if (config.sensor.empty()) return true;
         if (!pair(config.sensor)) return false;
@@ -158,6 +166,7 @@ class CardEmitter {
         if (config.precision == "time" && cfg_option_value(config.options,SENSOR_TIME_UNIT_OPTION).empty() &&
             !pair(config.sensor,"unit_of_measurement")) return false;
         return friendly(config,config.sensor);
+      }
       case Driver::VACUUM:
         return (!card_runtime_vacuum_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
       case Driver::LAWN_MOWER:

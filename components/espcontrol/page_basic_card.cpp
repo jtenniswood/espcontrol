@@ -22,6 +22,14 @@
 
 namespace espcontrol::pages {
 namespace {
+// Records are copied into the prepared card arena and read without allocations.
+// Rule operands follow the header. Read via memcpy because the arena packs text.
+struct PreparedSensorColorRule {
+  uint32_t color;
+  float value, upper;
+  uint16_t state_size;
+  SensorColorCondition condition;
+};
 std::string_view trim(std::string_view text) {
   while(!text.empty()&&std::isspace(static_cast<unsigned char>(text.front())))text.remove_prefix(1);
   while(!text.empty()&&std::isspace(static_cast<unsigned char>(text.back())))text.remove_suffix(1);
@@ -184,6 +192,25 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
                  : precision == "time" ? BasicCardKind::DURATION
                                        : BasicCardKind::NUMBER;
       out.active_color = out.kind != BasicCardKind::DURATION && cfg_option_enabled(options, "active_color");
+      if (out.kind == BasicCardKind::NUMBER || out.kind == BasicCardKind::TEXT) {
+        const auto rules = sensor_color_rules(options);
+        if (!rules.rules.empty()) {
+          out.active_color = false;
+          if (!strings || !strings->copy_metadata(rules.entity, out.time_unit)) return false;
+          std::string packed;
+          for (const auto &rule : rules.rules) {
+            PreparedSensorColorRule record{};
+            record.color = rule.color;
+            record.value = rule.value;
+            record.upper = rule.upper;
+            record.state_size = static_cast<uint16_t>(rule.state.size());
+            record.condition = rule.condition;
+            packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
+            packed.append(rule.state);
+          }
+          if (!strings->copy_metadata(packed, out.color_rules)) return false;
+        }
+      }
     }
   } else if (type == "door_window" || type == "presence") {
     out.kind=out.sensor.empty()?BasicCardKind::EMPTY:BasicCardKind::STATUS;
@@ -295,6 +322,25 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if(content_type.empty())out.media.playlist_type="playlist";
       else if(!copy(content_type,out.media.playlist_type))return false;
     }
+  } else if (type == "flights") {
+    out.kind = BasicCardKind::FLIGHTS;
+    out.unit = {};
+    out.sensor = {};
+    const auto area = cfg_option_value(options, "area");
+    const char *title_key = area == "entered" ? "flights_entered_area"
+                            : area == "exited" ? "flights_exited_area" : "flights_current_in_area";
+    const bool sensor_title = out.label.empty() && cfg_option_value(options, "title_source") == "sensor";
+    if (sensor_title) {
+      out.default_label = "Flights";
+    } else if (out.label.empty() || out.label == espcontrol_i18n_key_en(title_key)) {
+      out.label = {};
+      out.default_label = title_key;
+      out.default_label_is_key = true;
+    }
+    if (out.icon.empty() || out.icon == "Auto" || cfg_option_value(options, "icon_source") != "custom")
+      out.icon = area == "entered" ? "Connecting Airports"
+                 : area == "exited" ? "Airplane Mode Inactive" : "Travel";
+    out.icon_on = out.icon;
   } else if (type == "weather" || type == "weather_forecast") {
     out.kind=basic_card_is_forecast(store,id)?BasicCardKind::FORECAST:BasicCardKind::WEATHER;
     out.forecast_view=precision=="today"?weather::View::TODAY:precision=="tomorrow"||type=="weather_forecast"?weather::View::TOMORROW:weather::View::DAILY;out.label={};out.sensor={};out.unit={};
@@ -452,7 +498,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.climate.label=label=="status"?ClimateCardLabel::STATUS:label=="actual"?ClimateCardLabel::ACTUAL:label=="target"?ClimateCardLabel::TARGET:ClimateCardLabel::LABEL;
     const auto number=normalize_climate_number_display(cfg_option_value(options,"number_display"));
     out.climate.number=number=="actual"?ClimateCardNumber::ACTUAL:number=="icon"?ClimateCardNumber::ICON:ClimateCardNumber::TARGET;
-    out.climate.half_step=normalize_climate_temperature_step(cfg_option_value(options,"temperature_step"))=="0.5";
+    const auto step = normalize_climate_temperature_step(cfg_option_value(options, TEMPERATURE_STEP_OPTION));
+    out.climate.step_tenths = step == "0.1" ? 1 : step == "0.5" ? 5 : 10;
   } else if (type == "subpage") {
     out.kind=BasicCardKind::FOLDER;
     if(out.sensor=="indicator") {
@@ -918,12 +965,19 @@ BasicCardState read_basic_card(
       if (name.status == PageEntityStatus::AVAILABLE)
         result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
     }
-    if (result.number_slider.dragging && result.number_slider.available && result.number_slider.ready) {
-      result.numeric = true;
-      number_slider::format_value_into(
-          result.number,
-          number_slider::value_for_position(result.number_slider.metadata, result.number_slider.position),
-          result.number_slider.metadata);
+    result.numeric = true;
+    std::strcpy(result.number, "--");
+    if (result.number_slider.available) {
+      const auto reading = find(state, handle, card.entity);
+      const auto &slider = result.number_slider;
+      if (slider.preview) {
+        number_slider::format_value_into(result.number,
+            number_slider::value_for_position(slider.metadata, slider.position), slider.metadata);
+      } else if (available(reading)) {
+        const auto text = reading.value.substr(0, sizeof(result.number) - 1);
+        std::memcpy(result.number, text.data(), text.size());
+        result.number[text.size()] = '\0';
+      }
       const auto unit = find(state, handle, card.entity, "unit_of_measurement");
       if (unit.status == PageEntityStatus::AVAILABLE && !equal_state(unit.value, "none") &&
           !equal_state(unit.value, "null") && !equal_state(unit.value, "unknown") &&
@@ -1170,6 +1224,20 @@ BasicCardState read_basic_card(
     }
     return result;
   }
+  if (card.kind == BasicCardKind::FLIGHTS) {
+    const auto count = find(state, handle, card.entity);
+    const auto text = available(count) && !count.value.empty()
+        ? count.value.substr(0, 8) : std::string_view("--");
+    std::memcpy(result.number, text.data(), text.size());
+    result.numeric = true;
+    result.label = card.label;
+    if (result.label.empty() && !card.default_label_is_key) {
+      const auto name = find(state, handle, card.entity, "friendly_name");
+      if (available(name)) result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+    }
+    if (result.label.empty()) result.label = basic_card_default_label(card, translate);
+    return result;
+  }
   if(card.kind==BasicCardKind::WEATHER) {
     const auto value=find(state,handle,card.entity);
     const auto text=card.entity.empty()?std::string_view("cloudy"):value.status==PageEntityStatus::AVAILABLE?value.value:std::string_view("unavailable");
@@ -1192,6 +1260,21 @@ BasicCardState read_basic_card(
   const auto source=sensor?card.sensor:card.kind==BasicCardKind::FOLDER&&card.folder_mode==BasicFolderMode::NONE?std::string_view{}:card.entity;
   const auto primary=action?(card.active_color?state.dependency(handle,0):PageEntityValue{}):find(state,handle,source);
   result.on=available(primary)&&on(primary.value);
+  if (!card.color_rules.empty()) {
+    const auto source_state = card.color_source().empty() ? primary : find(state, handle, card.color_source());
+    const SensorColorState color_state(source_state.value, !available(source_state));
+    auto rules = card.color_rules;
+    while (rules.size() >= sizeof(PreparedSensorColorRule)) {
+      PreparedSensorColorRule record{};
+      std::memcpy(&record, rules.data(), sizeof(record));
+      rules.remove_prefix(sizeof(record));
+      if (record.state_size > rules.size()) break;
+      result.sensor_color = color_state.match(record.condition, record.color, record.value,
+                                              record.upper, rules.substr(0, record.state_size));
+      if (result.sensor_color) break;
+      rules.remove_prefix(record.state_size);
+    }
+  }
   if(card.kind==BasicCardKind::COVER) {
     std::optional<uint8_t> percent;
     for(size_t ordinal=0;ordinal<state.dependency_count(handle);++ordinal) {

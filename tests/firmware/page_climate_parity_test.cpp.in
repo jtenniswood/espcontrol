@@ -17,7 +17,8 @@
 
 using namespace espcontrol;using namespace espcontrol::pages;using namespace espcontrol::configuration;
 using ClimateTargetKind=espcontrol::climate::TargetKind;
-constexpr int CLIMATE_DEFAULT_STEP_TENTHS=5;
+constexpr int CLIMATE_TENTH_DEGREE_STEP_TENTHS = 1;
+constexpr int CLIMATE_HALF_DEGREE_STEP_TENTHS = 5;
 struct ClimateControlCtx {
   bool available{false},supported_features_known{false},has_target{false},has_low{false},has_high{false},has_current{false};
   int supported_features{0},precision{0},configured_step_tenths{10};
@@ -75,7 +76,7 @@ int main() {
   for(size_t iteration=0;iteration<10000;++iteration) {
     ClimateControlCtx old;ClimateCardOptions options;
     set_espcontrol_language(languages[choose(4)]);active_unit=choose(2)?u8"°C":u8"°F";
-    old.configured_label=choose(2)?"Den":"";old.precision=options.precision=choose(4);old.configured_step_tenths=(options.half_step=choose(2))?5:10;
+    old.configured_label=choose(2)?"Den":"";old.precision=options.precision=choose(4);old.configured_step_tenths = options.step_tenths = std::array<uint8_t, 3>{1, 5, 10}[choose(3)];
     options.label=static_cast<ClimateCardLabel>(choose(4));options.number=static_cast<ClimateCardNumber>(choose(3));
     old.label_display=labels[static_cast<unsigned>(options.label)];old.number_display=numbers[static_cast<unsigned>(options.number)];
     const std::string raw=modes[choose(sizeof(modes)/sizeof(*modes))],action=actions[choose(sizeof(actions)/sizeof(*actions))];

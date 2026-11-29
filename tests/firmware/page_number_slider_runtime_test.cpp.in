@@ -18,7 +18,7 @@ struct lv_obj_t {
 };
 using lv_coord_t = int;
 constexpr int LV_ANIM_OFF = 0;
-constexpr unsigned LV_OBJ_FLAG_HIDDEN = 1, LV_OBJ_FLAG_CLICKABLE = 2;
+constexpr unsigned LV_OBJ_FLAG_CLICKABLE = 2;
 void lv_label_set_text(lv_obj_t*, const char*) {}
 void* lv_obj_get_user_data(lv_obj_t* object) {
   return object->data;
@@ -133,14 +133,10 @@ void parity() {
     PageNumberSliderRuntime runtime(arena, subscriptions);
     assert(runtime.prepare(fixture.store));
     runtime.activate_prepared(fixture.store);
-    lv_obj_t button, slider, fill, icon, container, value_label, unit_label;
+    lv_obj_t button, slider, fill, icon;
     SliderCtx context;
     context.entity_id = entity;
     context.fill = &fill;
-    context.icon_lbl = &icon;
-    context.sensor_container = &container;
-    context.sensor_lbl = &value_label;
-    context.unit_lbl = &unit_label;
     slider.data = &context;
     slider.parent = &button;
     legacy_bindings.clear();
@@ -151,12 +147,15 @@ void parity() {
         if (binding.attribute == attr) binding.callback(esphome::StringRef(text));
       runtime.observed(17, entity, attr, text, false);
     };
+    const char *last_attribute = "", *last_value = "";
     auto compare = [&]() {
       const auto view = runtime.read({17, 0});
-      assert(view.position == slider.value && view.positions == slider.maximum &&
-             view.fill_percent == fill.value);
+      if (view.position != slider.value || view.positions != slider.maximum || view.fill_percent != fill.value)
+        std::fprintf(stderr, "%s=%s native %u/%u fill %u legacy %d/%d fill %d\n",
+            last_attribute, last_value, view.position, view.positions, view.fill_percent, slider.value, slider.maximum, fill.value);
+      assert(view.position == slider.value && view.positions == slider.maximum && view.fill_percent == fill.value);
       assert(view.available == context.available && view.ready == context.numeric_metadata_ready &&
-             view.dragging == context.numeric_dragging);
+             view.dragging == context.dragging);
     };
     report("min", "-10");
     report("max", "10");
@@ -180,15 +179,17 @@ void parity() {
                            : event == 1 ? minima[index % 6]
                            : event == 2 ? maxima[index % 6]
                                         : steps[index % 8];
+        last_attribute = attribute;
+        last_value = text;
         report(attribute, text);
         if (held && !runtime.read({17, 0}).gesture) {
           held = false;
-          slider_numeric_cancel_drag(&slider, &context);
+          slider_cancel_drag(&slider, &context);
         }
       } else if (event == 4 && !held) {
         const bool expected = context.available && context.numeric_metadata_ready;
         assert(runtime.begin({17, 0}) == expected);
-        if (expected) context.numeric_dragging = held = true;
+        if (expected) context.dragging = held = true;
       } else if (event == 5 && held) {
         const int position = static_cast<int>((random >> 8) % (slider.maximum + 1));
         lv_slider_set_value(&slider, position, LV_ANIM_OFF);
@@ -199,12 +200,11 @@ void parity() {
             number_slider::value_for_position(slider_numeric_metadata(&context), slider.value);
         double target = 0;
         assert(runtime.finish({17, 0}, slider.value, target) && target == expected);
-        context.numeric_dragging = held = false;
-        slider_numeric_restore_visual(&context);
+        context.dragging = held = false;
       } else if (event == 7 && held) {
         runtime.cancel({17, 0});
         held = false;
-        slider_numeric_cancel_drag(&slider, &context);
+        slider_cancel_drag(&slider, &context);
       }
       compare();
     }
@@ -317,8 +317,8 @@ void lifecycle() {
     report("", "5");
     assert(runtime.read({17, 0}).position == 0 && runtime.read({17, 1}).position == 150);
     report("step", "0.1");
-    assert(!runtime.read({17, 0}).dragging && runtime.read({17, 0}).gesture &&
-           runtime.read({17, 0}).position == 150);
+    assert(runtime.read({17, 0}).dragging && runtime.read({17, 0}).gesture &&
+           runtime.read({17, 0}).position == 0);
     double target = 0;
     assert(runtime.finish({17, 0}, 100, target) &&
            std::fabs(target) < 1e-12);  // Repeated metadata keeps release valid.

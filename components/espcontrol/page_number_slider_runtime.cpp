@@ -187,6 +187,7 @@ void PageNumberSliderRuntime::observed(uint32_t generation, std::string_view ent
                                  source.metadata.minimum != previous_metadata.minimum ||
                                  source.metadata.maximum != previous_metadata.maximum ||
                                  source.metadata.step != previous_metadata.step;
+      if (metadata && !changed_range) continue;
       const bool usable = ready(source);
       const auto positions = usable ? number_slider::slider_position_count(source.metadata) : 0;
       for (size_t id = 0; id < slot->cards; ++id) {
@@ -198,14 +199,13 @@ void PageNumberSliderRuntime::observed(uint32_t generation, std::string_view ent
             card.position = std::min(card.position, card.positions);
           }
           card.dragging = false;
-          if (changed_range || !usable) card.gesture = false;
+          card.gesture = false;
         } else if (!valid)
           card.dragging = card.gesture = false;
         apply_state(card, source);
       }
-      // Metadata always resets the numeric overlay. Equivalent metadata keeps
-      // the held gesture valid; a changed range cancels its eventual command.
-      // Identical state still confirms a released thumb.
+      // Range changes cancel a held gesture. An identical state update still
+      // confirms a released thumb.
       ++revision_;
     }
   }
@@ -243,8 +243,12 @@ PageNumberSliderSnapshot PageNumberSliderRuntime::read(ConfigurationHandle handl
     const auto& card = active_.card[i];
     if (card.card != handle.index) continue;
     const auto& source = active_.source[card.source];
-    return {source.metadata, card.position, card.positions, card.fill, (source.known & STATE) != 0,
-            ready(source),   card.dragging, card.gesture};
+    const bool available = (source.known & STATE) != 0;
+    const bool has_range = ready(source);
+    const bool preview = has_range && available &&
+        (card.dragging || card.position != number_slider::position_for_value(source.metadata, source.state));
+    return {source.metadata, card.position, card.positions, card.fill, available,
+            has_range, card.dragging, card.gesture, preview};
   }
   return {};
 }

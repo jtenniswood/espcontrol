@@ -9,18 +9,19 @@
 #include <limits>
 #include <new>
 
-#if LVGL_VERSION_MAJOR != 9 || LVGL_VERSION_MINOR != 5 || LVGL_VERSION_PATCH != 0
+#if LVGL_VERSION_MAJOR != 9 || (LVGL_VERSION_MINOR != 5 && LVGL_VERSION_MINOR != 6) || LVGL_VERSION_PATCH != 0
 #error "Audit the pooled label refresh callback contract for this LVGL version"
 #endif
 
 extern "C" {
-void __real_lv_display_add_event_cb(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *);
+using DisplayAddResult = decltype(lv_display_add_event_cb(nullptr, nullptr, LV_EVENT_ALL, nullptr));
+DisplayAddResult __real_lv_display_add_event_cb(lv_display_t *, lv_event_cb_t, lv_event_code_t, void *);
 uint32_t __real_lv_display_remove_event_cb_with_user_data(lv_display_t *, lv_event_cb_t, void *);
 #ifdef ESPCONTROL_NATIVE_LABEL_REFRESH
 // Native Darwin tests route the pinned lv_label.c calls to the wrappers at
 // compile time. Firmware uses GNU ld --wrap and these names resolve to LVGL.
-void __real_lv_display_add_event_cb(lv_display_t *d, lv_event_cb_t cb, lv_event_code_t filter, void *user) {
-  lv_display_add_event_cb(d, cb, filter, user);
+DisplayAddResult __real_lv_display_add_event_cb(lv_display_t *d, lv_event_cb_t cb, lv_event_code_t filter, void *user) {
+  return lv_display_add_event_cb(d, cb, filter, user);
 }
 uint32_t __real_lv_display_remove_event_cb_with_user_data(lv_display_t *d, lv_event_cb_t cb, void *user) {
   return lv_display_remove_event_cb_with_user_data(d, cb, user);
@@ -44,13 +45,14 @@ PageLabelRefresh::Entry *PageLabelRefresh::find(void *object) const {
   return low < count_ && entries_[low].label == object && entries_[low].live ? entries_ + low : nullptr;
 }
 
-bool PageLabelRefresh::registered(lv_obj_t *label) const {
-  if (!display_) return false;
+lv_event_dsc_t *PageLabelRefresh::registered_descriptor(lv_obj_t *label) const {
+  if (!display_) return nullptr;
   for (uint32_t i = 0; i < lv_display_get_event_count(display_); ++i) {
     auto *event = lv_display_get_event_dsc(display_, i);
-    if (event && lv_event_dsc_get_cb(event) == callback_ && lv_event_dsc_get_user_data(event) == label) return true;
+    if (event && lv_event_dsc_get_cb(event) == callback_ && lv_event_dsc_get_user_data(event) == label)
+      return event;
   }
-  return false;
+  return nullptr;
 }
 
 bool PageLabelRefresh::initialize(lv_obj_t *const *labels, size_t count) {
@@ -104,12 +106,19 @@ bool PageLabelRefresh::initialize(lv_obj_t *const *labels, size_t count) {
   return true;
 }
 
-bool PageLabelRefresh::retain_add(lv_display_t *display, lv_event_cb_t callback, lv_event_code_t filter, void *user) {
+bool PageLabelRefresh::retain_add(lv_display_t *display, lv_event_cb_t callback, lv_event_code_t filter,
+                                  void *user, lv_event_dsc_t **descriptor) {
   if (display != display_ || callback != callback_ || filter != LV_EVENT_UPDATE_LAYOUT_COMPLETED) return false;
   auto *entry = find(user); if (!entry) return false;
-  if (entry->registered) { ++memory_.reused_adds; return true; }
+  if (entry->registered) {
+    ++memory_.reused_adds;
+    if (descriptor) *descriptor = registered_descriptor(entry->label);
+    return true;
+  }
   __real_lv_display_add_event_cb(display, callback, filter, user);
-  entry->registered = registered(entry->label);
+  auto *registered = registered_descriptor(entry->label);
+  entry->registered = registered != nullptr;
+  if (descriptor) *descriptor = registered;
   if (entry->registered) ++memory_.descriptor_adds;
   return true;
 }
@@ -166,9 +175,16 @@ PageLabelRefreshMemory PageLabelRefresh::memory() const {
 }
 }  // namespace espcontrol::pages
 
-extern "C" void __wrap_lv_display_add_event_cb(lv_display_t *d, lv_event_cb_t cb, lv_event_code_t filter, void *user) {
+extern "C" DisplayAddResult __wrap_lv_display_add_event_cb(lv_display_t *d, lv_event_cb_t cb,
+                                                            lv_event_code_t filter, void *user) {
   auto *cache = espcontrol::pages::selected;
-  if (!cache || !cache->retain_add(d, cb, filter, user)) __real_lv_display_add_event_cb(d, cb, filter, user);
+#if LVGL_VERSION_MINOR == 6
+  lv_event_dsc_t *descriptor = nullptr;
+  if (cache && cache->retain_add(d, cb, filter, user, &descriptor)) return descriptor;
+#else
+  if (cache && cache->retain_add(d, cb, filter, user)) return;
+#endif
+  return __real_lv_display_add_event_cb(d, cb, filter, user);
 }
 extern "C" uint32_t __wrap_lv_display_remove_event_cb_with_user_data(lv_display_t *d, lv_event_cb_t cb, void *user) {
   auto *cache = espcontrol::pages::selected;

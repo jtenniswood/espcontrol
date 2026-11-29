@@ -30,7 +30,7 @@ def navigation_depths(contract: Mapping[str, Any]) -> tuple[int, int]:
             "nested page writes require durable document version two"
         )
         compatibility = contract.get("panelConfigCompatibility")
-        assert isinstance(compatibility, Mapping) and compatibility.get("phase") == "read-import-only", (
+        assert isinstance(compatibility, Mapping) and compatibility.get("phase") in ("read-import-only", "native-only"), (
             "nested page writes require retirement of the legacy write mirror"
         )
     return read_depth, write_depth

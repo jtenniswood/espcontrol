@@ -37,9 +37,11 @@ inline size_t encode_utf8_codepoint(uint32_t codepoint, char *out) {
   return 4;
 }
 
-inline void append_utf8_codepoint(std::string &out, uint32_t codepoint) {
+template <typename Output>
+inline void append_utf8_codepoint(Output &out, uint32_t codepoint) {
   char bytes[4];
-  out.append(bytes, encode_utf8_codepoint(codepoint, bytes));
+  const size_t count = encode_utf8_codepoint(codepoint, bytes);
+  for (size_t i = 0; i < count; ++i) out.push_back(bytes[i]);
 }
 
 inline bool valid_utf8_bytes(const std::string &value) {

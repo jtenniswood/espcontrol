@@ -13,8 +13,10 @@
 namespace espcontrol {
 using namespace home_assistant_endpoint;
 static const char *const TAG = "ha_endpoint";
+#if defined(USE_ESP32) && defined(USE_MDNS)
 constexpr uint32_t QUERY_TIMEOUT_MS = 2000;
 constexpr size_t QUERY_MAX_RESULTS = 8;
+#endif
 constexpr uint32_t RETRY_DELAYS_MS[] = {5000, 30000, 300000};
 
 std::string HomeAssistantEndpointResolver::fallback() const {
