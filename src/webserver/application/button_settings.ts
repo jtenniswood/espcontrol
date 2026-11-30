@@ -2,13 +2,13 @@ import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
 import {
-    decodeSensorColorRules, encodeSensorColorRules, extendedSensorColorCondition, SENSOR_COLOR_RULES_OPTION,
+    decodeSensorColorRules, encodeSensorColorRules, extendedSensorColorCondition, firstSensorColorRule, SENSOR_COLOR_RULES_OPTION,
     SENSOR_THRESHOLD_COLORS_OPTION, sensorColorRulesSupported, sensorThresholdColorsSupported,
     sensorThresholdNumber, sensorThresholdRules, validSensorColorEntity, validSensorColorRule,
 } from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
-import { createSensorColorRulesEditor } from "../components/sensor_color_rules_editor";
+import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
 import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
@@ -972,7 +972,8 @@ export function createButtonSettingsFeature(
             requireField(lower, "Enter a valid lower threshold.", simpleActive, validLower);
             requireField(upper, "Enter an upper threshold greater than the lower threshold.", simpleActive, validUpper);
 
-            const colours = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"].map((label, index) => {
+            const rangeLabels = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"];
+            const colours = rangeLabels.map((label, index) => {
                 const colour = { value: savedColours[index] || "" };
                 const picker = createColorSwatches(colour.value, hex => {
                     colour.value = hex;
@@ -987,16 +988,29 @@ export function createButtonSettingsFeature(
             });
 
             const simpleValue = () => [lower.value, upper.value, ...colours.map(({ colour }) => colour.value)].join("/");
-            const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds,
-                extended, sample => {
-                    const preview: any = cardRegistry.definitions.sensor?.renderPreview?.(b, {
-                        escHtml, cardSize: CARD_SIZE_SINGLE, sensorSampleValue: sample,
-                    });
-                    return (preview?.iconHtml || "") + (preview?.labelHtml || "");
-                }, fallback => {
-                    const theme = defaultCardBackgroundColor("sensor", state);
-                    return fallback === "theme" ? theme : fallback || configOptionValue(b.options, "card_off_color") || theme;
+            const thresholdsReady = () => validLower() && validUpper() && colours.every(({ colour }) => colour.value);
+            const renderTestCard = (sample: string | null) => {
+                const preview: any = cardRegistry.definitions.sensor?.renderPreview?.(b, {
+                    escHtml, cardSize: CARD_SIZE_SINGLE, sensorSampleValue: sample,
                 });
+                return (preview?.iconHtml || "") + (preview?.labelHtml || "");
+            };
+            const normalColour = (fallback: string) => {
+                const theme = defaultCardBackgroundColor("sensor", state);
+                return fallback === "theme" ? theme : fallback || configOptionValue(b.options, "card_off_color") || theme;
+            };
+            const thresholdTest = createSensorColorTest(idPrefix + "threshold-colour", fields, true, renderTestCard);
+            settings.appendChild(thresholdTest.element);
+            thresholdTest.sample.addEventListener("input", refreshThresholdTest);
+            function refreshThresholdTest() {
+                const ready = thresholdsReady();
+                const match = ready ? firstSensorColorRule(sensorThresholdRules(simpleValue()), thresholdTest.sample.value) : null;
+                const message = match ? rangeLabels[match.index] + " · #" + match.color :
+                    ready ? "Normal card colour" : "Set both thresholds and choose all three colours to preview.";
+                thresholdTest.show(message, match?.color, match?.color || normalColour(""));
+            }
+            const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds,
+                extended, renderTestCard, normalColour);
             const validRules = () => canUseRules && advanced.rules.length > 0 &&
                 advanced.rules.every(rule => validSensorColorRule(rule) &&
                     (extended || !extendedSensorColorCondition(rule.condition))) && (extended || !advanced.fallback);
@@ -1008,8 +1022,7 @@ export function createButtonSettingsFeature(
             const modeField = selectField("Colour mode", idPrefix + "threshold-colour-mode",
                 [["thresholds", "Thresholds"], ["rules", "Advanced rules"]], mode, () => {
                     mode = modeField.select.value;
-                    if (useRules() && !advanced.rules.length && validLower() && validUpper() &&
-                        colours.every(({ colour }) => colour.value)) {
+                    if (useRules() && !advanced.rules.length && thresholdsReady()) {
                         advanced.rules = sensorThresholdRules(simpleValue());
                         rulesEditor.refresh();
                     }
@@ -1054,6 +1067,7 @@ export function createButtonSettingsFeature(
                 if (!simpleActive() || validUpper()) clearFieldError(upper);
                 if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);
+                refreshThresholdTest();
                 renderPreview();
             }
 
@@ -1082,6 +1096,7 @@ export function createButtonSettingsFeature(
                 modeField.field.hidden = !isActive() || !simpleSupported() || (!canUseRules && !savedRules);
                 settings.style.display = simpleActive() ? "" : "none";
                 rulesEditor.element.style.display = rulesActive() ? "" : "none";
+                refreshThresholdTest();
                 rulesEditor.refreshPreview();
             };
             if (extended) {

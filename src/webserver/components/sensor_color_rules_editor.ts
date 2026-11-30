@@ -6,6 +6,50 @@ import {
     type SensorColorCondition, type SensorColorRules,
 } from "../model/sensor_threshold_colors";
 
+export function createSensorColorTest(
+    id: string,
+    fields: Pick<ControlsFieldsFeature, "disclosureSection" | "fieldWithControl" | "textInput">,
+    numeric: boolean,
+    renderCard?: (sample: string | null) => string,
+) {
+    const sample = fields.textInput(id + "-sample", "", numeric ? "e.g. 42" : "e.g. -20 or running") as HTMLInputElement;
+    if (numeric) {
+        sample.type = "number";
+        sample.step = "any";
+    }
+    const result = document.createElement("output");
+    result.className = "sp-color-rule-result";
+    result.htmlFor.add(sample.id);
+    const sampleField = fields.fieldWithControl(numeric ? "Preview a value" : "Preview a value or state", sample.id, sample);
+    sampleField.appendChild(result);
+
+    let element = sampleField;
+    let sampleCard: HTMLDivElement | undefined;
+    if (renderCard) {
+        sampleCard = document.createElement("div");
+        sampleCard.className = "sp-btn sp-color-rule-preview";
+        sampleCard.setAttribute("aria-hidden", "true");
+        const disclosure = fields.disclosureSection("Test your conditions", id + "-test", false);
+        disclosure.panel.classList.add("sp-color-rule-test");
+        disclosure.section.append(sampleField, sampleCard);
+        element = disclosure.panel;
+    }
+
+    return {
+        element,
+        sample,
+        show(message: string, matchColour: string | undefined, background: string, displayedSample = sample.value || null) {
+            result.textContent = message;
+            result.style.borderInlineStartColor = matchColour ? "#" + matchColour : "";
+            if (sampleCard && renderCard) {
+                sampleCard.innerHTML = renderCard(displayedSample);
+                sampleCard.style.backgroundColor = "#" + background;
+                sampleCard.style.setProperty("--card-text-color", cardPreviewTextColor(background));
+            }
+        },
+    };
+}
+
 export function createSensorColorRulesEditor(
     idPrefix: string,
     data: SensorColorRules,
@@ -50,21 +94,8 @@ export function createSensorColorRulesEditor(
         update();
     });
 
-    const sample = fields.textInput(idPrefix + "color-sample", "", "e.g. -20 or running") as HTMLInputElement;
-    const preview = document.createElement("output");
-    preview.className = "sp-color-rule-result";
-    preview.htmlFor.add(sample.id);
-    const sampleField = fields.fieldWithControl("Preview a value or state", sample.id, sample);
-    sampleField.appendChild(preview);
-    const sampleCard = document.createElement("div");
-    sampleCard.className = "sp-btn sp-color-rule-preview";
-    sampleCard.setAttribute("aria-hidden", "true");
-    if (extended) {
-        const test = fields.disclosureSection("Test your conditions", idPrefix + "color-rule-test", false);
-        test.panel.classList.add("sp-color-rule-test");
-        test.section.append(sampleField, sampleCard);
-        element.appendChild(test.panel);
-    } else element.appendChild(sampleField);
+    const test = createSensorColorTest(idPrefix + "color-rule", fields, false, extended ? renderCard : undefined);
+    element.appendChild(test.element);
 
     function syncFallback() {
         fallback.select.value = (data.fallback && data.fallback !== "theme") ? "custom" : data.fallback || "";
@@ -73,17 +104,12 @@ export function createSensorColorRulesEditor(
     }
 
     function refreshPreview() {
-        const match = firstSensorColorRule(data.rules, sample.value);
+        const match = firstSensorColorRule(data.rules, test.sample.value);
         const fallback = data.fallback || "";
-        const color = match?.color || normalColour(fallback);
-        preview.textContent = match ? "Rule " + (match.index + 1) + " · #" + match.color :
+        const message = match ? "Rule " + (match.index + 1) + " · #" + match.color :
             fallback === "theme" ? "Theme default" : fallback ? "Default colour · #" + fallback : "Normal card colour";
-        preview.style.borderInlineStartColor = match ? "#" + match.color : "";
-        if (extended) {
-            sampleCard.innerHTML = renderCard(data.entity ? null : sample.value || null);
-            sampleCard.style.backgroundColor = "#" + color;
-            sampleCard.style.setProperty("--card-text-color", cardPreviewTextColor(color));
-        }
+        test.show(message, match?.color, match?.color || normalColour(fallback),
+            data.entity ? null : test.sample.value || null);
     }
 
     function update() {
@@ -187,7 +213,7 @@ export function createSensorColorRulesEditor(
     }
 
     entity.addEventListener("input", () => { data.entity = entity.value.trim(); update(); });
-    sample.addEventListener("input", refreshPreview);
+    test.sample.addEventListener("input", refreshPreview);
     add.addEventListener("click", () => {
         if (data.rules.length >= SENSOR_COLOR_RULE_LIMIT) return;
         data.rules.push({ condition: "lt", value: "", upper: "", color: "" });

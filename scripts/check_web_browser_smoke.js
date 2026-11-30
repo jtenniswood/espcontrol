@@ -8354,6 +8354,9 @@ async function assertSensorThresholdColours(browser) {
     const below = page.getByRole("group", { name: "Below lower threshold", exact: true });
     const within = page.getByRole("group", { name: "Within range (inclusive)", exact: true });
     const above = page.getByRole("group", { name: "Above upper threshold", exact: true });
+    const thresholdTest = page.getByRole("button", { name: "Test your conditions", exact: true });
+    const thresholdSample = page.getByLabel("Preview a value", { exact: true });
+    const result = page.locator(".sp-color-rule-result:visible");
     const save = page.getByRole("button", { name: "Save", exact: true });
     const assertStackedLayout = async () => {
       let previous = await lower.boundingBox();
@@ -8409,11 +8412,28 @@ async function assertSensorThresholdColours(browser) {
     assert(await above.getByRole("button", { name: "Set colour to blue", pressed: true }).isVisible());
     await page.setViewportSize({ width: 320, height: 700 });
     await assertStackedLayout();
+    assert.strictEqual(await thresholdTest.getAttribute("aria-expanded"), "false");
+    assert(!(await thresholdSample.isVisible()), "Threshold test starts collapsed");
+    await thresholdTest.click();
+    for (const [sample, label, hex, rgb] of [
+      ["34.9", "Below lower threshold", "EA3323", "rgb(234, 51, 35)"],
+      ["35", "Within range (inclusive)", "123ABC", "rgb(18, 58, 188)"],
+      ["65.5", "Within range (inclusive)", "123ABC", "rgb(18, 58, 188)"],
+      ["65.6", "Above upper threshold", "3C64DE", "rgb(60, 100, 222)"],
+    ]) {
+      await thresholdSample.fill(sample);
+      assert.strictEqual(await result.textContent(), label + " · #" + hex);
+      assert.strictEqual(await page.locator(".sp-color-rule-preview:visible").evaluate(card => card.style.backgroundColor), rgb);
+    }
+    await upper.fill("70");
+    assert.strictEqual(await result.textContent(), "Within range (inclusive) · #123ABC", "Preview uses unsaved threshold changes");
+    await upper.fill("65.5");
+    assert(nativeState.document.buttons[1].includes("threshold_colors=35/65.5/EA3323/123ABC/3C64DE"));
     await page.setViewportSize({ width: 1000, height: 900 });
     const mode = page.getByLabel("Colour mode");
     await mode.selectOption("rules");
     await page.getByLabel("Preview a value or state").fill("35");
-    assert.strictEqual(await page.locator(".sp-color-rule-result").textContent(), "Rule 2 · #123ABC");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #123ABC");
     await mode.selectOption("thresholds");
     await staticTab.click();
     assert(await staticPicker.getByRole("button", { name: "Set colour to purple", pressed: true }).isVisible());
@@ -8456,7 +8476,7 @@ async function assertAdvancedSensorColours(browser) {
     };
     const conditionRow = i => page.getByRole("group", { name: "Rule " + i, exact: true });
     const sample = page.getByLabel("Preview a value or state");
-    const result = page.locator(".sp-color-rule-result");
+    const result = page.locator(".sp-color-rule-result:visible");
     const save = page.getByRole("button", { name: "Save", exact: true });
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     async function addRule(index, condition, value, color) {
@@ -8537,11 +8557,11 @@ async function assertExtendedSensorColours(browser) {
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     const fallback = page.getByLabel("Default colour", { exact: true });
     const sample = page.getByLabel("Preview a value or state");
-    const result = page.locator(".sp-color-rule-result");
+    const result = page.locator(".sp-color-rule-result:visible");
     assert.strictEqual(await conditional.getAttribute("aria-selected"), "true");
     assert.strictEqual(await fallback.inputValue(), "theme");
     assert(!(await sample.isVisible()), "test panel starts closed");
-    await page.getByText("Test your conditions", { exact: true }).click();
+    await page.getByRole("button", { name: "Test your conditions", exact: true }).click();
     await sample.fill("6e1");
     assert.strictEqual(await result.textContent(), "Rule 1 · #EA3323");
     await sample.fill("\u00a0STRASSE\u00a0");
@@ -8550,7 +8570,7 @@ async function assertExtendedSensorColours(browser) {
     assert.strictEqual(await result.textContent(), "Theme default");
     await fallback.selectOption("custom");
     assert.strictEqual(await result.textContent(), "Default colour · #FFFFFF");
-    assert.strictEqual(await page.locator(".sp-color-rule-preview").evaluate(card => card.style.backgroundColor),
+    assert.strictEqual(await page.locator(".sp-color-rule-preview:visible").evaluate(card => card.style.backgroundColor),
       "rgb(255, 255, 255)");
     await page.locator("#sp-inp-sensor-type").selectOption("icon");
     assert.strictEqual(await fallback.inputValue(), "custom");

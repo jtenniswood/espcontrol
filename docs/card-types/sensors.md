@@ -29,7 +29,9 @@ Choose **Lit When Active** when an active status should use the on colour. It is
 
 Open **Colours** on a Home Assistant Sensor card and select **Conditional**. Numeric cards offer a **Thresholds** mode. Enter a lower and upper threshold in the sensor's reported units and pick a colour for each range. Both boundaries belong to the middle range. For example, set 35 and 65 on a humidity sensor, with red outside that range and green within it. Select **Static** and save to use the card’s regular colours.
 
-Choose **Advanced rules** to build up to eight ordered conditions on Numeric, Text, Time, or Icon cards. Leave **Colour entity** empty to use the displayed sensor, or choose a different Home Assistant entity to control the colour. The first matching rule sets the background. **Default colour** lets you use the card’s regular background, the current theme’s sensor background, or a separate custom colour when no rule matches. Open **Test your conditions** to see which rule matches a sample value or state and preview the card. The sample stays in the editor and leaves saved settings and Home Assistant states untouched.
+Choose **Advanced rules** to build up to eight ordered conditions on Numeric, Text, Time, or Icon cards. Leave **Colour entity** empty to use the displayed sensor, or choose a different Home Assistant entity to control the colour. The first matching rule sets the background. **Default colour** lets you use the card’s regular background, the current theme’s sensor background, or a separate custom colour when no rule matches.
+
+Open **Test your conditions** in either mode to preview the card and see which range or rule matches your sample. The sample stays in the editor and leaves saved settings and Home Assistant states untouched.
 
 | Example | Rules |
 |---|---|
