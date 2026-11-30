@@ -173,6 +173,29 @@ void profile(const DeviceUiLimits &limits) {
     assert(read_basic_card(card, {17, 0}, state).sensor_color == 0xABCDEF);
     subscriptions.send("sensor.other", "", "6");
     assert(!read_basic_card(card, {17, 0}, state).sensor_color);
+
+    const Fixture icon_colors(limits,
+        ";;Gauge;Gauge;sensor.temp;;sensor;icon;card_off_color=334455,color_rules=2/sensor.other/theme/ci/Stra%C3%9Fe/123456/num/2/ABCDEF");
+    assert(prepare_basic_card(icon_colors.store, 0, card, &text));
+    assert(card.kind == BasicCardKind::ICON && !card.custom_off);
+    assert(state.prepare(icon_colors.store));
+    state.activate_prepared(icon_colors.store);
+    subscriptions.send("sensor.other", "", " STRASSE ");
+    assert(read_basic_card(card, {17, 0}, state).sensor_color == 0x123456);
+    subscriptions.send("sensor.other", "", "2.0");
+    assert(read_basic_card(card, {17, 0}, state).sensor_color == 0xABCDEF);
+
+    const Fixture time_colors(limits,
+        ";;Gauge;Gauge;sensor.temp;;sensor;time;time_unit=seconds,color_rules=2/sensor.other/334455/gt/0/789ABC");
+    assert(prepare_basic_card(time_colors.store, 0, card, &text));
+    assert(card.kind == BasicCardKind::DURATION && card.time_unit == "seconds" &&
+           card.custom_off && card.off_color == 0x334455);
+    assert(state.prepare(time_colors.store));
+    state.activate_prepared(time_colors.store);
+    subscriptions.send("sensor.temp", "", "90");
+    subscriptions.send("sensor.other", "", "1");
+    reading = read_basic_card(card, {17, 0}, state);
+    assert(reading.numeric && reading.sensor_color == 0x789ABC);
   }
   Fixture sensor(limits,";;Gauge;Gauge;sensor.temp; °C ;sensor;1;active_color,card_off_color=336699,card_active_color=custom,card_on_color=FF8C00");
   BasicCardDefinition definition;assert(prepare_basic_card(sensor.store,0,definition));assert(definition.kind==BasicCardKind::NUMBER);

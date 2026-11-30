@@ -155,13 +155,10 @@ class CardEmitter {
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));
       case Driver::SENSOR: {
-        if (config.precision != "icon" && config.precision != "time") {
-          const auto colors = sensor_color_rules(config.options);
-          if (!colors.rules.empty() && !colors.entity.empty() && !pair(colors.entity))
-            return false;
-        }
         if (sensor_card_local_sensor(config) || context.runtime.type == Type::LOCAL_SENSOR) return true;
         if (config.sensor.empty()) return true;
+        const auto colors = sensor_color_rules(config.options);
+        if (!colors.rules.empty() && !pair(colors.entity)) return false;
         if (!pair(config.sensor)) return false;
         if (config.precision == "text") return true;
         if (config.precision == "time" && cfg_option_value(config.options,SENSOR_TIME_UNIT_OPTION).empty() &&

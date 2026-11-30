@@ -107,7 +107,8 @@ struct BasicCardDefinition {
   std::string_view color_rules;
   // Only one applies: duration unit, image activity, QR payload or colour rule source.
   std::string_view time_unit;
-  std::string_view color_source() const { return time_unit; }
+  // Duration cards use time_unit for the displayed value and have no text mapping.
+  std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
   std::string_view image_trigger() const {
     return time_unit;
   }

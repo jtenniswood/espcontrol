@@ -74,6 +74,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   out.icon=store.field(*card,CardField::ICON);out.icon_on=store.field(*card,CardField::ICON_ON);
   const auto type=store.field(*card,CardField::TYPE),precision=store.field(*card,CardField::PRECISION);
   const std::string options(store.field(*card,CardField::OPTIONS));
+  std::optional<uint32_t> sensor_color_fallback;
   const auto copy=[strings](const std::string &value,std::string_view &stored) {
     if(value.empty()){stored={};return true;}
     return strings&&strings->copy(value,stored);
@@ -195,11 +196,13 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
                  : precision == "time" ? BasicCardKind::DURATION
                                        : BasicCardKind::NUMBER;
       out.active_color = out.kind != BasicCardKind::DURATION && cfg_option_enabled(options, "active_color");
-      if (out.kind == BasicCardKind::NUMBER || out.kind == BasicCardKind::TEXT) {
+      if (out.kind != BasicCardKind::EMPTY) {
         const auto rules = sensor_color_rules(options);
         if (!rules.rules.empty()) {
           out.active_color = false;
-          if (!strings || !strings->copy_metadata(rules.entity, out.time_unit)) return false;
+          sensor_color_fallback = rules.fallback;
+          auto& source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
+          if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
           std::string packed;
           for (const auto &rule : rules.rules) {
             PreparedSensorColorRule record{};
@@ -598,6 +601,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   out.on_pattern = normalize_card_on_pattern(cfg_option_value(options, "on_pattern")) == "stripes";
   auto color=cfg_option_value(options,"card_off_color");
   if(!color.empty()){color=normalize_card_color_value(color);if(color.empty())return false;out.off_color=static_cast<uint32_t>(std::strtoul(color.c_str(),nullptr,16));out.custom_off=true;}
+  if (sensor_color_fallback) {
+    out.custom_off = *sensor_color_fallback != UINT32_MAX;
+    if (out.custom_off) out.off_color = *sensor_color_fallback;
+  }
   color=cfg_option_value(options,"card_on_color");
   if(mode=="custom"&&!color.empty()){color=normalize_card_color_value(color);if(color.empty())return false;out.on_color=static_cast<uint32_t>(std::strtoul(color.c_str(),nullptr,16));out.custom_on=true;}
   return true;
