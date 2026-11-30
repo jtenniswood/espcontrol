@@ -23,7 +23,7 @@ export interface PreviewInteractionsDependencies {
     readonly codec: ConfigCodecFeature;
     readonly runtime: UiRuntimeState;
     readonly entityState: Pick<EntityStateFeature, "entityName">;
-    readonly shell: Pick<ControlsShellFeature, "isConfigLocked">;
+    readonly shell: Pick<ControlsShellFeature, "isConfigLocked" | "showBanner">;
     readonly requestApi: Pick<ApplicationApiFeature, "postText">;
     readonly grid: Pick<GridFeature, "ctx" | "serializeGrid">;
     readonly selection: Pick<ButtonSettingsSelectionFeature, "clearCardSelection" | "hideSettingsOverlay" | "selectClockBarItem">;
@@ -37,8 +37,7 @@ export interface PreviewInteractionsFeature {
     setup(): void;
     addSlot(position?: any): void;
     addSubpageSlot(position?: any): void;
-    duplicateButton(slot?: any): void;
-    duplicateSubpageButton(slot?: any): void;
+    duplicateCards(slots: readonly number[]): void;
     deleteSlot(slot?: any): void;
     deleteButtons(slots?: any): void;
     emptyButtonConfig(): any;
@@ -52,7 +51,7 @@ export function createPreviewInteractionsFeature(
     const window = dependencies.window;
     const runtime = dependencies.runtime;
     const { entityName } = dependencies.entityState;
-    const { isConfigLocked } = dependencies.shell;
+    const { isConfigLocked, showBanner } = dependencies.shell;
     const { ctx, serializeGrid } = dependencies.grid;
     const { clearCardSelection, hideSettingsOverlay, selectClockBarItem } = dependencies.selection;
     const { findDuplicatePlacement, getCellFromEvent, moveSelectedToCell, moveToCell, placeSlotAt } = dependencies.placement;
@@ -604,9 +603,9 @@ export function createPreviewInteractionsFeature(
         renderButtonSettings();
     }
     // ── Button management (unified) ────────────────────────────────────────
-    function firstFreeSlot(this: any) {
+    function firstFreeSlot(this: any, grid = state.grid) {
         var used: any = {};
-        state.grid.forEach(function (this: any, s?: any) {
+        grid.forEach(function (this: any, s?: any) {
             if (s > 0)
                 used[s] = true;
         });
@@ -682,84 +681,74 @@ export function createPreviewInteractionsFeature(
         configPersistence.saveSubpageEntity(slot);
         selectButton(slot);
     }
-    function duplicateButton(this: any, srcSlot?: any) {
-        if (isConfigLocked())
-            return;
-        var newSlot: any = firstFreeSlot();
-        if (newSlot < 0)
-            return;
-        var srcSz: any = state.sizes[srcSlot] || 1;
-        var srcPos: any = state.grid.indexOf(srcSlot);
-        var placement: any = findDuplicatePlacement(state.grid, srcPos + 1, srcSz, dependencies.layout.previewSlots);
-        if (placement.pos < 0)
-            return;
-        var src: any = state.buttons[srcSlot - 1];
-        var extraImageCards: any = isImageCard(src) ? 1 : 0;
-        if (state.subpages[srcSlot])
-            extraImageCards += imageCardCountInSubpage(state.subpages[srcSlot]);
+    function duplicateCards(slots: readonly number[]) {
+        if (isConfigLocked()) return;
+        const c = ctx();
+        const sourceSlots = slots.filter(slot => slot > 0 && c.grid.includes(slot) && c.buttons[slot - 1]);
+        if (!sourceSlots.length) return;
+
+        const grid: number[] = c.grid.slice();
+        const sizes = { ...c.sizes };
+        const buttons = c.buttons.slice();
+        const newSlots: number[] = [];
+        let extraImageCards = 0;
+
+        for (const sourceSlot of sourceSlots) {
+            const newSlot = c.isSub
+                ? subpageFirstFreeSlot({ grid, buttons })
+                : firstFreeSlot(grid);
+            const size = c.sizes[sourceSlot] || 1;
+            const placement = findDuplicatePlacement(grid, c.grid.indexOf(sourceSlot) + 1, size, c.maxSlots);
+            if (newSlot < 0 || placement.pos < 0) {
+                if (sourceSlots.length > 1) showBanner("There is not enough room to duplicate every card.", "error");
+                return;
+            }
+
+            const source = c.buttons[sourceSlot - 1];
+            const sourceSubpage = c.isSub ? null : state.subpages[sourceSlot];
+            if (isImageCard(source)) extraImageCards++;
+            if (sourceSubpage) extraImageCards += imageCardCountInSubpage(sourceSubpage);
+
+            buttons[newSlot - 1] = { ...source };
+            if (placement.size === 1) delete sizes[newSlot];
+            else sizes[newSlot] = placement.size;
+            placeSlotAt(grid, newSlot, placement.pos, placement.size);
+            newSlots.push(newSlot);
+        }
+
         if (!canAddImageCards(extraImageCards)) {
             showImageCardLimitBanner();
             return;
         }
-        state.buttons[newSlot - 1] = {
-            entity: src.entity, label: src.label, icon: src.icon,
-            icon_on: src.icon_on, sensor: src.sensor, unit: src.unit,
-            type: src.type || "", precision: src.precision || "",
-            options: src.options || "",
-        };
-        if (placement.size === 1)
-            delete state.sizes[newSlot];
-        else
-            state.sizes[newSlot] = placement.size;
-        placeSlotAt(state.grid, newSlot, placement.pos, placement.size);
-        if (state.subpages[srcSlot]) {
-            var spJson: any = serializeSubpageConfig(state.subpages[srcSlot]);
-            var spCopy: any = parseSubpageConfig(spJson);
-            spCopy.sizes = {};
-            buildSubpageGrid(spCopy);
-            state.subpages[newSlot] = spCopy;
+        if (c.isSub) {
+            const subpage = getSubpage(state.editingSubpage);
+            const candidate = { ...subpage, grid, sizes, buttons };
+            candidate.order = serializeSubpageGrid(candidate);
+            if (!configPersistence.subpageConfigFits(serializeSubpageConfig(candidate))) {
+                showBanner("The updated subpage is too large to save on this controller.", "error");
+                return;
+            }
+            Object.assign(subpage, candidate);
+            saveSubpageConfig(state.editingSubpage);
+        } else {
+            state.grid = grid;
+            state.sizes = sizes;
+            state.buttons = buttons;
+            dependencies.requestApi.postText(entityName("button_order"), serializeGrid(grid));
+            newSlots.forEach((newSlot, index) => {
+                const sourceSubpage = state.subpages[sourceSlots[index]!];
+                if (sourceSubpage) {
+                    const copy = parseSubpageConfig(serializeSubpageConfig(sourceSubpage));
+                    copy.sizes = {};
+                    buildSubpageGrid(copy);
+                    state.subpages[newSlot] = copy;
+                }
+                configPersistence.saveButtonConfig(newSlot);
+                configPersistence.saveSubpageEntity(newSlot);
+            });
         }
-        dependencies.requestApi.postText(entityName("button_order"), serializeGrid(state.grid));
-        configPersistence.saveButtonConfig(newSlot);
-        configPersistence.saveSubpageEntity(newSlot);
-        state.selectedSlots = [newSlot];
-        state.lastClickedSlot = newSlot;
-        renderPreview();
-    }
-    function duplicateSubpageButton(this: any, srcSlot?: any) {
-        if (isConfigLocked())
-            return;
-        var homeSlot: any = state.editingSubpage;
-        var sp: any = getSubpage(homeSlot);
-        var newSlot: any = subpageFirstFreeSlot(sp);
-        while (sp.buttons.length < newSlot) {
-            sp.buttons.push(emptyButtonConfig());
-        }
-        var srcSz: any = sp.sizes[srcSlot] || 1;
-        var srcPos: any = sp.grid.indexOf(srcSlot);
-        var placement: any = findDuplicatePlacement(sp.grid, srcPos + 1, srcSz, dependencies.layout.previewSlots);
-        if (placement.pos < 0)
-            return;
-        var src: any = sp.buttons[srcSlot - 1];
-        if (!canAddImageCards(isImageCard(src) ? 1 : 0)) {
-            showImageCardLimitBanner();
-            return;
-        }
-        sp.buttons[newSlot - 1] = {
-            entity: src.entity, label: src.label, icon: src.icon,
-            icon_on: src.icon_on, sensor: src.sensor, unit: src.unit,
-            type: src.type || "", precision: src.precision || "",
-            options: src.options || "",
-        };
-        if (placement.size === 1)
-            delete sp.sizes[newSlot];
-        else
-            sp.sizes[newSlot] = placement.size;
-        placeSlotAt(sp.grid, newSlot, placement.pos, placement.size);
-        sp.order = serializeSubpageGrid(sp);
-        saveSubpageConfig(homeSlot);
-        state.subpageSelectedSlots = [newSlot];
-        state.subpageLastClicked = newSlot;
+        c.setSelected(newSlots);
+        c.setLastClicked(newSlots[newSlots.length - 1]);
         renderPreview();
     }
     function deleteSlot(this: any, slot?: any) {
@@ -844,8 +833,7 @@ export function createPreviewInteractionsFeature(
         setup: setupPreviewEvents,
         addSlot,
         addSubpageSlot,
-        duplicateButton,
-        duplicateSubpageButton,
+        duplicateCards,
         deleteSlot,
         deleteButtons,
         emptyButtonConfig,

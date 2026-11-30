@@ -53,8 +53,7 @@ export interface PreviewContextMenuDependencies {
     readonly openVoiceServicesSettings: () => void;
     readonly addSlot: (position: number) => void;
     readonly addSubpageSlot: (position: number) => void;
-    readonly duplicateButton: (slot: number) => void;
-    readonly duplicateSubpageButton: (slot: number) => void;
+    readonly duplicateCards: (slots: readonly number[]) => void;
     readonly deleteSlot: (slot: number) => void;
     readonly deleteButtons: (slots: number[]) => void;
 }
@@ -79,7 +78,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
     const { hideSettingsOverlay, openClockBarTemperatureSettings } = dependencies.selection;
     const { registryValue: buttonTypeRegistryValue } = dependencies.preview;
     const { copyButtons, copySlot, cutButtons, cutSlot, pasteButton, pasteSubpageButton, showCopyCode: showCopyCardCode, showPasteCode: showPasteCardCode } = dependencies.clipboard;
-    const { renderPreview, renderButtonSettings, openCardSettings, openVoiceServicesSettings, addSlot, addSubpageSlot, duplicateButton, duplicateSubpageButton, deleteSlot, deleteButtons } = dependencies;
+    const { renderPreview, renderButtonSettings, openCardSettings, openVoiceServicesSettings, addSlot, addSubpageSlot, duplicateCards, deleteSlot, deleteButtons } = dependencies;
     const {
         cardIsWifiSharing,
         cardSupportsWifiPortraitSizes,
@@ -275,6 +274,10 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
     }
     function addBulkCardMenuItems(this: any, slots?: any) {
         addColourMenuItem(slots);
+        const cardSlots = slots.filter((slot: number) => slot > 0);
+        if (cardSlots.length > 1) {
+            addCtxItem("content-copy", "Duplicate " + cardSlots.length + " Cards", () => duplicateCards(cardSlots));
+        }
         addCtxItem("clipboard-outline", "Copy " + slots.length + " Cards", function (this: any) { copyButtons(slots); });
         addCtxItem("code-json", "Copy " + slots.length + " Cards as Code", function (this: any) { showCopyCardCode(slots); });
         addCtxItem("content-cut", "Cut " + slots.length + " Cards", function (this: any) { cutButtons(slots); });
@@ -328,14 +331,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             ctxTypeDef.contextMenuItems(slot, b, { addCtxItem: addCtxItem });
         }
         addCtxDivider();
-        addCtxItem("content-copy", "Duplicate", function (this: any) {
-            if (c.isSub) {
-                duplicateSubpageButton(slot);
-            }
-            else {
-                duplicateButton(slot);
-            }
-        });
+        addCtxItem("content-copy", "Duplicate", () => duplicateCards([slot]));
         addCtxItem("clipboard-outline", "Copy", function (this: any) { copySlot(slot); });
         addCtxItem("code-json", "Copy Code", function (this: any) { showCopyCardCode([slot]); });
         addCtxItem("content-cut", "Cut", function (this: any) { cutSlot(slot); });
