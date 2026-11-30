@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "productModelVersion": 2,
-  "panelConfigDocumentVersion": 1,
+  "panelConfigDocumentVersion": 2,
   "panelConfigReadVersions": [1, 2],
-  "panelConfigWriteVersion": 1,
+  "panelConfigWriteVersion": 2,
   "panelConfigReadNavigationDepth": 2,
-  "panelConfigWriteNavigationDepth": 1,
-  "panelConfigMinimumReaderRelease": null,
+  "panelConfigWriteNavigationDepth": 2,
+  "panelConfigMinimumReaderRelease": "v2.17.0",
   "webAssetVersion": 2,
   "panelConfigCompatibility": {
     "phase": "native-only",
