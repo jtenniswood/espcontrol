@@ -8,6 +8,7 @@ import re
 import sys
 from pathlib import Path
 
+from device_profiles import image_card_package_name
 from product_schema import slot_devices
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -110,6 +111,7 @@ def include_line(key: str, include: str) -> str:
 
 def package_file_text(device: dict) -> str:
     package = package_data(device)
+    image_card_package = image_card_package_name(int(device["image_slot_capacity"]))
     network_suffix = "${network_package_suffix}" if package.get("ethernetSelectable") else ""
     network_screen_key = "screen_network" if package.get("ethernetSelectable") else "screen_wifi"
     network_screen_path = (
@@ -246,12 +248,10 @@ def package_file_text(device: dict) -> str:
                 [
                     include_line(
                         "image_cards",
-                        "!include ../../common/device/image_cards.yaml"
-                        if int(device["image_slot_capacity"]) == 4
-                        else f"!include ../../common/device/image_cards_{int(device['image_slot_capacity'])}.yaml",
+                        f"!include ../../common/device/{image_card_package}",
                     )
                 ]
-                if int(device["image_slot_capacity"]) > 0
+                if image_card_package is not None
                 else []
             ),
             "  # ---------------------------------------------------------------------------",
@@ -262,7 +262,7 @@ def package_file_text(device: dict) -> str:
             "",
         ]
     )
-    if device["slug"] == "guition-esp32-p4-jc8012p4a1-v3":
+    if device["slug"] in {"guition-esp32-p4-jc8012p4a1-v3", "guition-esp32-p4-jc1060p470-v3"}:
         lines.extend(
             [
                 "# V3 production-silicon settings. Keep these outside the generated",
@@ -360,6 +360,16 @@ def cfg_lines(device: dict) -> list[str]:
     else:
         lines.append(f"            cfg.cols = {device['cols']};")
     lines.append("            cfg.subpage_chevrons_enabled = id(subpage_chevrons_enabled).state;")
+    base_radius = int(device["package"]["substitutions"]["radius"].removesuffix("px"))
+    substitutions = device["package"]["substitutions"]
+    radius_overrides = ""
+    if "card_curve_small_radius" in substitutions or "card_curve_medium_radius" in substitutions:
+        small_radius = int(substitutions.get("card_curve_small_radius", "-1px").removesuffix("px"))
+        medium_radius = int(substitutions.get("card_curve_medium_radius", "-1px").removesuffix("px"))
+        radius_overrides = f", {small_radius}, {medium_radius}"
+    lines.append(f"            cfg.card_corner_radius = card_curve_radius({base_radius}, id(card_curve_select).current_option(){radius_overrides});")
+    if device.get("continuous_card_corners"):
+        lines.append("            cfg.continuous_card_corners = true;")
     if device.get("info_only"):
         lines.append("            cfg.info_only = true;")
     if device.get("subpage_chevron_x", 0) != 0:
@@ -442,7 +452,13 @@ def cfg_lines(device: dict) -> list[str]:
             f"            cfg.media_cover_art_artist_font = id({device['media_cover_art_artist_font']})->get_lv_font();"
         )
     lines.append(f"            cfg.volume_number_font = id({device['volume_number_font']})->get_lv_font();")
+    if device.get("volume_number_compact_font"):
+        lines.append(
+            f"            cfg.volume_number_compact_font = id({device['volume_number_compact_font']})->get_lv_font();"
+        )
     lines.append(f"            cfg.volume_label_font = id({device['volume_label_font']})->get_lv_font();")
+    if device.get("small_text_font"):
+        lines.append(f"            cfg.small_text_font = id({device['small_text_font']})->get_lv_font();")
     if device.get("climate_card_icon_font"):
         lines.append(
             f"            cfg.climate_card_icon_font = id({device['climate_card_icon_font']})->get_lv_font();"
@@ -485,16 +501,16 @@ def cfg_lines(device: dict) -> list[str]:
     lines.append("            register_webhook_sender([](const std::string &url, const std::string &method, const std::string &body, const std::vector<esphome::http_request::Header> &headers) {")
     lines.append("              auto response = id(http_req).start(url, method, body, headers);")
     lines.append("              if (response == nullptr) {")
-    lines.append("                ESP_LOGW(\"webhook\", \"Webhook request failed to start: %s\", url.c_str());")
+    lines.append("                ESP_LOGW(\"webhook\", \"Webhook %s request failed to start\", method.c_str());")
     lines.append("                return false;")
     lines.append("              }")
     lines.append("              int status = response->status_code;")
     lines.append("              response->end();")
     lines.append("              if (!esphome::http_request::is_success(status)) {")
-    lines.append("                ESP_LOGW(\"webhook\", \"Webhook %s returned HTTP %d\", url.c_str(), status);")
+    lines.append("                ESP_LOGW(\"webhook\", \"Webhook %s returned HTTP %d\", method.c_str(), status);")
     lines.append("                return false;")
     lines.append("              }")
-    lines.append("              ESP_LOGI(\"webhook\", \"Webhook %s returned HTTP %d\", url.c_str(), status);")
+    lines.append("              ESP_LOGI(\"webhook\", \"Webhook %s returned HTTP %d\", method.c_str(), status);")
     lines.append("              return true;")
     lines.append("            });")
     lines.append("            set_width_compensation_vertical_axis(cfg.width_compensation_vertical);")

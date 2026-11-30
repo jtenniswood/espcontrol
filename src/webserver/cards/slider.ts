@@ -9,7 +9,6 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import { iconSlug } from "../application/ui_primitives";
-import { normalizedCardColorOptions } from "../model/config_primitives";
 import type { CardRegistry } from "../application/card_registry";
 import {
     coverCommandMode,
@@ -148,7 +147,7 @@ export function registerSliderCardTypes(
                     if (modalSettingsDisclosure)
                         modalSettingsDisclosure.style.display = "none";
                     var previousOptions: any = b.options || "";
-                    b.options = normalizedCardColorOptions(b.options);
+                    b.options = preserveCardColorOptions(b.options, "");
                     if (b.options !== previousOptions)
                         helpers.saveField("options", b.options);
                 }
@@ -376,12 +375,17 @@ export function registerSliderCardTypes(
                         labelHtml: cardBadgeLabelHtml(helpers, label, metadata.preview.badge),
                     };
                 }
+                const domain = (b.entity || "").split(".")[0];
+                const sublabel = opts.type === "slider"
+                    ? (domain === "number" || domain === "input_number" ? "21.5" : "80%")
+                    : undefined;
                 return {
+                    buttonClass: opts.type === "cover" ? "sp-cover-preview" : "",
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>' +
                         '<span class="sp-slider-preview"><span class="sp-slider-track">' +
                         '<span class="sp-slider-fill"></span>' +
                         '</span></span>',
-                    labelHtml: cardBadgeLabelHtml(helpers, label, metadata.preview.badge),
+                    labelHtml: cardBadgeLabelHtml(helpers, label, metadata.preview.badge, sublabel),
                 };
             },
         };

@@ -1,0 +1,72 @@
+#include "weather_reading_test_support.h"
+#include "button_grid_weather_wind.h"
+
+int main() {
+  using espcontrol::wind::direction;
+  assert(direction("0")==0 && direction("360")==0 && direction("359")==0);
+  assert(direction("22.49")==0 && direction("22.5")==1);
+  for (int i=0;i<8;++i) assert(direction(std::to_string(i*45))==i);
+  assert(direction("North West")==7 && direction("south-east")==3);
+  assert(direction(" ne ")==1 && direction("SSW")==5 && direction("NNW")==0);
+  for (auto text : {"", "unknown", "unavailable", "nan", "inf", "12x", "-1", "361"}) assert(direction(text)==-1);
+  assert(espcontrol::wind::speed("0")=="0");
+  assert(espcontrol::wind::speed("12.56")=="12.6");
+  for (auto text : {"", "unknown", "nan", "inf", "-2", "20mph"}) assert(espcontrol::wind::speed(text)=="--");
+  lv_obj_t button,icon,label,container,speed,unit;
+  button.padding=0; button.text_color=0xFFFFFF;
+  BtnSlot slot{&button,&icon,&label,&container,&speed,&unit};
+  weather_wind_layout(slot, {});
+  assert(!(container.flags & LV_OBJ_FLAG_HIDDEN) && label.y < container.y);
+  assert(unit.flags & LV_OBJ_FLAG_HIDDEN);
+  assert(speed.font==&font && speed.text_opa==LV_OPA_70 && speed.text_color==button.text_color);
+  assert(label.y==-(font.line_height+2));
+  assert(padding_captures==1 && button.padding==16);
+  button.padding=24; weather_wind_layout(slot, {});
+  assert(button.padding==24);
+  button.text_color=0x212121; weather_wind_layout(slot, {});
+  assert(speed.text_color==button.text_color && speed.text_opa==LV_OPA_70); // Preserve a subpage's explicit inset.
+  subscribe_weather_wind(slot,"weather.home");
+  assert(label.text=="--" && speed.text=="--");
+  subscriptions["wind_bearing"]("225");
+  assert(label.text=="South West" && icon.text=="Wind arrow-bottom-left");
+  subscriptions["wind_speed"]("12.5");
+  subscriptions["wind_speed_unit"]("km/h");
+  assert(speed.text=="12.5 km/h");
+  subscriptions["wind_speed_unit"]("mph");
+  assert(speed.text=="12.5 mph");
+  subscriptions["state"]("unavailable");
+  assert(speed.text=="--" && label.text=="--" && icon.text=="Weather Windy");
+  subscriptions["state"]("sunny");
+  subscriptions["wind_speed"]("0");
+  assert(speed.text=="0 mph");
+  subscriptions["wind_bearing"]("unknown");
+  assert(label.text=="--" && speed.text=="0 mph");
+  ++generation;
+  subscriptions["wind_bearing"]("N");
+  assert(label.text=="--");
+  --generation;
+  label.valid=false;
+  subscriptions["wind_bearing"]("E");
+  assert(label.text=="--");
+  label.valid=true;
+  channels.clear();
+  subscribe_weather_wind(slot, "sensor.direction", "sensor.speed", true);
+  assert(channels.size()==3 && !channels.count("sensor.direction:wind_bearing"));
+  emit("sensor.direction", "SE");
+  emit("sensor.speed", "8.2");
+  emit("sensor.speed:unit_of_measurement", "m/s");
+  assert(label.text=="South East" && speed.text=="8.2 m/s");
+  emit("sensor.direction", "unavailable");
+  assert(label.text=="--" && speed.text=="8.2 m/s");
+  emit("sensor.direction", "270");
+  emit("sensor.speed", "unknown");
+  assert(label.text=="West" && speed.text=="--");
+  emit("sensor.speed", "0");
+  assert(label.text=="West" && speed.text=="0 m/s");
+  emit("sensor.speed:unit_of_measurement", "mph");
+  assert(speed.text=="0 mph");
+  ++generation;
+  emit("sensor.direction", "NE");
+  emit("sensor.speed", "15");
+  assert(label.text=="West" && speed.text=="0 mph");
+}

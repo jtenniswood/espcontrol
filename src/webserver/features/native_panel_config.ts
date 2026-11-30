@@ -1,5 +1,6 @@
 import {
   PANEL_CONFIG_DOCUMENT_VERSION,
+  PANEL_CONFIG_MAX_RECORD_BODY_BYTES,
   decodePanelConfig,
   encodePanelConfig,
   type PanelConfigDocument,
@@ -26,15 +27,17 @@ export type NativePanelConfigFetch = (
   request?: NativePanelConfigRequest,
 ) => Promise<NativePanelConfigResponse>;
 
-export type NativePanelConfigSaveResult = "saved" | "unsupported" | "conflict" | "mirror-failed" | "authentication-required" | "failed";
+export type NativePanelConfigSaveResult = "saved" | "unsupported" | "conflict" | "mirror-failed" | "authentication-required" | "too-large" | "failed";
 export type NativePanelConfigCollection = "buttons" | "subpages" | "settings";
 
 interface Capabilities {
-  sensor_colour_rules?: unknown;
+  icons?: { custom?: unknown };
+  card_colors?: { rules_version?: unknown; extended_rules?: unknown };
   configuration?: {
     read?: unknown;
     write?: unknown;
     document_versions?: unknown;
+    max_record_body_bytes?: unknown;
   };
 }
 
@@ -76,12 +79,23 @@ export class NativePanelConfigClient {
   private retryable_ = false;
   private confirmedUnsupported_ = false;
   private discovery_: Promise<boolean> | null = null;
-  private sensorColourRulesVersion_ = 0;
+  private maxRecordBodyBytes_: number | null = null;
+  private customIcons_: readonly string[] = [];
+  private sensorColorRules_ = false;
+  private extendedSensorColorRules_ = false;
 
   constructor(private readonly fetch_: NativePanelConfigFetch) {}
 
   supported(): boolean { return this.supported_; }
-  sensorColourRulesSupported(): boolean { return this.supported_ && this.sensorColourRulesVersion_ >= 2; }
+  // Codepoints (hex, e.g. "F0EFA") the firmware was compiled with beyond the
+  // built-in icons. Empty on official prebuilt and older firmware.
+  customIcons(): readonly string[] { return this.customIcons_; }
+  supportsSensorColorRules(): boolean { return this.sensorColorRules_; }
+  supportsExtendedSensorColorRules(): boolean { return this.extendedSensorColorRules_; }
+  maxConfigValueBytes(): number | null {
+    return this.supported_ && this.maxRecordBodyBytes_ !== null
+      ? this.maxRecordBodyBytes_ - 1 : null;
+  }
   retryable(): boolean { return this.retryable_; }
   confirmedUnsupported(): boolean { return this.confirmedUnsupported_; }
 
@@ -102,10 +116,17 @@ export class NativePanelConfigClient {
         this.retryable_ = response.status === 404 || response.status === 503;
         this.confirmedUnsupported_ = false;
         if (!response.ok) return false;
-        const capabilities = await response.json() as Capabilities & { sensor_colour_rules?: unknown };
-        this.sensorColourRulesVersion_ = capabilities && Number.isInteger(capabilities.sensor_colour_rules)
-          ? Number(capabilities.sensor_colour_rules) : 0;
+        const capabilities = await response.json();
+        const colors = (capabilities as Capabilities | null)?.card_colors;
+        this.sensorColorRules_ = colors?.rules_version === 1;
+        this.extendedSensorColorRules_ = this.sensorColorRules_ && colors?.extended_rules === true;
+        const custom = (capabilities as Capabilities | null)?.icons?.custom;
+        this.customIcons_ = Array.isArray(custom)
+          ? custom.filter((value): value is string => typeof value === "string") : [];
         const supported = supportedCapabilities(capabilities);
+        const limit = (capabilities as Capabilities | null)?.configuration?.max_record_body_bytes;
+        this.maxRecordBodyBytes_ = supported && Number.isInteger(limit) && Number(limit) > 1
+          ? Math.min(Number(limit), PANEL_CONFIG_MAX_RECORD_BODY_BYTES) : null;
         this.confirmedUnsupported_ = supported === false;
         return supported === true;
       })
@@ -125,6 +146,19 @@ export class NativePanelConfigClient {
     return this.discovery_;
   }
 
+  async readDocument(): Promise<PanelConfigDocument | "unavailable" | "legacy"> {
+    if (!await this.discover()) return "legacy";
+    try {
+      const response = await this.fetch_("/api/v1/config", { cache: "no-store" });
+      // Earlier firmware can have a native endpoint and an empty native store.
+      if (response.status === 404) return "legacy";
+      if (response.ok) return decodePanelConfig(new Uint8Array(await response.arrayBuffer()));
+    } catch {
+      return "unavailable";
+    }
+    return "unavailable";
+  }
+
   async save(update: (document: PanelConfigDocument) => PanelConfigDocument): Promise<NativePanelConfigSaveResult> {
     if (!await this.discover()) return "unsupported";
     for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -141,6 +175,14 @@ export class NativePanelConfigClient {
         const generation = current.headers.get("ETag");
         if (!generation) return "failed";
         const currentDocument = decodePanelConfig(new Uint8Array(await current.arrayBuffer()));
+        const updated = update(currentDocument);
+        const limit = this.maxRecordBodyBytes_ ?? 2048;
+        const byteLength = (value: string) => new TextEncoder().encode(value).length;
+        if (Object.values(updated.buttons).some((value) => byteLength(value) + 1 > limit) ||
+            Object.values(updated.subpages).some((value) => byteLength(value) + 1 > limit) ||
+            Object.entries(updated.settings).some(([key, value]) => byteLength(key) + byteLength(value) + 1 > limit)) {
+          return "too-large";
+        }
         const next = await this.fetch_("/api/v1/config", {
           method: "PUT",
           cache: "no-store",
@@ -148,11 +190,12 @@ export class NativePanelConfigClient {
             "Content-Type": "application/vnd.espcontrol.panel-config",
             "If-Match": generation,
           },
-          body: encodePanelConfig(update(currentDocument)),
+          body: encodePanelConfig(updated),
         });
         // A 202 means the document itself is safe, but firmware could not
         // update its legacy entity mirror. Treat it as a failed compatibility
         // save so callers do not claim that an older firmware can restore it.
+        if (next.status === 413) return "too-large";
         if (next.status === 202) return "mirror-failed";
         if (next.ok) return "saved";
         if (next.status === 401 || next.status === 403) return "authentication-required";

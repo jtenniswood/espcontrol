@@ -6,6 +6,10 @@
 # =============================================================================
 
 globals:
+  - id: card_curve_medium_default_migrated
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
   - id: metadata_overlay_toggle_migrated
     type: bool
     restore_value: yes
@@ -28,6 +32,19 @@ globals:
 
 esphome:
   on_boot:
+    # Apply the new default before the grid's -100 boot phase uses the radius.
+    - priority: -90
+      then:
+        - lambda: |-
+            if (!id(card_curve_medium_default_migrated)) {
+              auto call = id(card_curve_select).make_call();
+              call.set_option("Medium");
+              call.perform();
+              id(card_curve_medium_default_migrated) = true;
+              // Store the marker now, rather than waiting for the global's poll.
+              card_curve_medium_default_migrated->update();
+              global_preferences->sync();
+            }
     - priority: -100
       then:
         - lambda: |-
@@ -89,6 +106,8 @@ esphome:
             set_display_temperature_unit(id(temperature_unit_select).current_option(),
                                          id(timezone_select).current_option());
             set_display_temperature_degree_symbol(id(temperature_degree_symbol_enabled).state);
+            set_clock_bar_temperature_precision(
+                static_cast<int>(id(clock_bar_temperature_precision_setting).state));
         - script.execute: clock_bar_hide
         - script.execute: clock_bar_apply
 
@@ -496,6 +515,21 @@ switch:
       - script.execute: cover_art_refresh_playback_setting
 
   - platform: template
+    name: "${entity_screen_saver_cover_art_track_controls}"
+    internal: true
+    id: cover_art_track_controls_enabled
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    icon: "mdi:skip-next"
+    entity_category: config
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_turn_on:
+      - script.execute: cover_art_refresh_playback_setting
+    on_turn_off:
+      - script.execute: cover_art_refresh_playback_setting
+
+  - platform: template
     name: "${entity_screen_saver_cover_art}"
     internal: true
     id: cover_art_screensaver_enabled
@@ -577,6 +611,28 @@ switch:
 
 select:
   - platform: template
+    name: "${entity_screen_card_curve}"
+    id: card_curve_select
+    entity_category: config
+    icon: "mdi:rounded-corner"
+    optimistic: true
+    restore_value: true
+    initial_option: "Medium"
+    options:
+      - "Small"
+      - "Medium"
+      - "Large"
+    web_server:
+      sorting_group_id: sg_display
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: 'return grid_phase2_complete();'
+            then:
+              - script.execute: refresh_subpage_grid
+
+  - platform: template
     name: "${entity_screen_saver_action}"
     internal: true
     id: screensaver_action
@@ -590,6 +646,7 @@ select:
       - "Screen Dimmed"
       - "Clock"
       - "Camera"
+      - "Sensor Value"
     web_server:
       sorting_group_id: sg_screensaver
     on_value:
@@ -597,9 +654,11 @@ select:
         - lambda: |-
             std::string action = id(screensaver_action).current_option();
             id(screensaver_action_clock) = screensaver_action_clock_mode(action);
+            id(screensaver_action_sensor_value) = screensaver_action_sensor_value_mode(action);
             id(screensaver_action_dimmed) = screensaver_action_dimmed_mode(action);
             id(screensaver_action_camera) =
                 ${screensaver_camera_supported} && screensaver_action_camera_mode(action);
+        - script.execute: screensaver_sensor_refresh_subscription
         - if:
             condition:
               lambda: |-
@@ -828,6 +887,63 @@ text:
         - script.execute: camera_screensaver_config_changed
 
   - platform: template
+    name: "${entity_screen_saver_sensor_entity}"
+    internal: true
+    id: screensaver_sensor_entity
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    min_length: 0
+    max_length: 100
+    mode: text
+    entity_category: config
+    icon: "mdi:gauge"
+    update_interval: never
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_value:
+      then:
+        - script.execute: screensaver_sensor_refresh_subscription
+
+  - platform: template
+    name: "${entity_screen_saver_sensor_label}"
+    internal: true
+    id: screensaver_sensor_label
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    min_length: 0
+    max_length: 64
+    mode: text
+    entity_category: config
+    icon: "mdi:label-outline"
+    update_interval: never
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_value:
+      then:
+        - script.execute: screensaver_sensor_render
+
+  - platform: template
+    name: "${entity_screen_saver_sensor_unit}"
+    internal: true
+    id: screensaver_sensor_unit
+    optimistic: true
+    restore_value: true
+    initial_value: ""
+    min_length: 0
+    max_length: 16
+    mode: text
+    entity_category: config
+    icon: "mdi:percent-outline"
+    update_interval: never
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_value:
+      then:
+        - script.execute: screensaver_sensor_render
+
+  - platform: template
     name: "${entity_screen_saver_metadata_entity}"
     internal: true
     id: screensaver_metadata_entity
@@ -941,6 +1057,55 @@ text:
         - script.execute: cover_art_resubscribe
 
 number:
+  - platform: template
+    name: "${entity_clock_bar_temperature_precision}"
+    internal: true
+    id: clock_bar_temperature_precision_setting
+    min_value: 0
+    max_value: 2
+    step: 1
+    initial_value: 0
+    restore_value: true
+    optimistic: true
+    entity_category: config
+    icon: "mdi:decimal"
+    web_server:
+      sorting_group_id: sg_display
+    on_value:
+      then:
+        - lambda: |-
+            set_clock_bar_temperature_precision(static_cast<int>(x));
+            refresh_clock_bar_temperature_label_values(
+              id(main_page)->obj,
+              clock_bar_should_show(
+                id(clock_bar_enabled).state,
+                id(main_page)->obj,
+                id(espcontrol_app).display().current_mode(),
+                id(espcontrol_app).display().target_schedule_inactive()),
+              id(indoor_temp_enable).state,
+              id(outdoor_temp_enable).state,
+              id(indoor_temp), id(outdoor_temp));
+
+  - platform: template
+    name: "${entity_screen_saver_camera_dimming}"
+    internal: true
+    id: screensaver_camera_dimming
+    min_value: 0
+    max_value: 100
+    step: 1
+    initial_value: 0
+    restore_value: true
+    optimistic: true
+    unit_of_measurement: "%"
+    entity_category: config
+    icon: "mdi:brightness-6"
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_value:
+      then:
+        - script.execute: camera_screensaver_apply_dimming
+        - lambda: 'global_preferences->sync();'
+
   - platform: template
     name: "${entity_screen_saver_daytime_dimmed_brightness}"
     internal: true

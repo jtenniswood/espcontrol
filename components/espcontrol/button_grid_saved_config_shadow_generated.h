@@ -121,6 +121,7 @@ inline bool normalize_saved_config_sensor_shadow(Config &config) {
   const std::string source = config.options; std::string out;
   if (config.precision != "icon" && config.precision != "text" && config.precision != "time") append_large_numbers_option(out, source);
   if (config.precision != "time" && cfg_option_token_present(source, "active_color")) saved_config_shadow_append_option(out, "active_color");
+  append_sensor_color_options(out, source, config.precision);
   if (config.precision == "text" && cfg_option_token_present(source, "state_labels")) {
     saved_config_shadow_append_option(out, "state_labels"); std::string input = cfg_option_value(source, "state_input"); std::string output = cfg_option_value(source, "state_output");
     if (input.empty() && !cfg_option_value(source, "state_high_label").empty()) { input = "high"; if (output.empty()) output = cfg_option_value(source, "state_high_label"); }

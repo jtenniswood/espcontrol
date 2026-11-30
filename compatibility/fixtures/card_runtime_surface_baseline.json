@@ -2,6 +2,134 @@
   "baselineVersion": 1,
   "cases": [
     {
+      "name": "flights: current in area",
+      "sourceKind": "contract",
+      "sourceType": "flights",
+      "mode": "current in area",
+      "canonicalType": "flights",
+      "web": {
+        "registration": "flights",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "953be8cb6acf64d9"
+        }
+      },
+      "firmware": {
+        "family": "FLIGHTS"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "flights: legacy units",
+      "sourceKind": "contract",
+      "sourceType": "flights",
+      "mode": "legacy units",
+      "canonicalType": "flights",
+      "web": {
+        "registration": "flights",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "953be8cb6acf64d9"
+        }
+      },
+      "firmware": {
+        "family": "FLIGHTS"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "flights: entered area",
+      "sourceKind": "contract",
+      "sourceType": "flights",
+      "mode": "entered area",
+      "canonicalType": "flights",
+      "web": {
+        "registration": "flights",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "d8788b71bd01718e"
+        }
+      },
+      "firmware": {
+        "family": "FLIGHTS"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "flights: exited area with sensor title and custom icon",
+      "sourceKind": "contract",
+      "sourceType": "flights",
+      "mode": "exited area with sensor title and custom icon",
+      "canonicalType": "flights",
+      "web": {
+        "registration": "flights",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "cc4072d3d335ef23"
+        }
+      },
+      "firmware": {
+        "family": "FLIGHTS"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
       "name": "timer: countdown",
       "sourceKind": "contract",
       "sourceType": "timer",
@@ -516,7 +644,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "ca846ff6a7ac4382"
+          "fingerprint": "ae20e61536524a5d"
         }
       },
       "firmware": {
@@ -766,7 +894,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "4e8123d11add7b6d"
+          "fingerprint": "6585dea1f19b18d6"
         }
       },
       "firmware": {
@@ -798,7 +926,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "4e8123d11add7b6d"
+          "fingerprint": "6585dea1f19b18d6"
         }
       },
       "firmware": {
@@ -831,7 +959,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a0f83658963e6e3d"
+          "fingerprint": "ef36e214eb35707d"
         }
       },
       "firmware": {
@@ -864,7 +992,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a0f83658963e6e3d"
+          "fingerprint": "ef36e214eb35707d"
         }
       },
       "firmware": {
@@ -896,7 +1024,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a0f83658963e6e3d"
+          "fingerprint": "ef36e214eb35707d"
         }
       },
       "firmware": {
@@ -1088,7 +1216,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "9bff29ed5a42f957"
+          "fingerprint": "4c9cc34806474840"
         }
       },
       "firmware": {
@@ -1119,7 +1247,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "9bff29ed5a42f957"
+          "fingerprint": "4c9cc34806474840"
         }
       },
       "firmware": {
@@ -1150,7 +1278,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "f7e81c1f543c50e2"
+          "fingerprint": "e08c7bab15a3d79a"
         }
       },
       "firmware": {
@@ -1372,7 +1500,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "ec95cde438f62d7d"
+          "fingerprint": "d58460e9b5500d3e"
         }
       },
       "firmware": {
@@ -1403,7 +1531,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "30c4fdbf4ed7e609"
+          "fingerprint": "13bd39ddcf1dda6f"
         }
       },
       "firmware": {
@@ -1434,7 +1562,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "c0b4e221e5d1d957"
+          "fingerprint": "9d72f9b4e905b79d"
         }
       },
       "firmware": {
@@ -1465,7 +1593,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "ed3d47306fa9f069"
+          "fingerprint": "126bef5bd144961d"
         }
       },
       "firmware": {
@@ -1496,7 +1624,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "b08031ca39ece8a5"
+          "fingerprint": "bf963fea496f2651"
         }
       },
       "firmware": {
@@ -1527,7 +1655,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "e98ce045da428991"
+          "fingerprint": "d9756177d4300da8"
         }
       },
       "firmware": {
@@ -1558,7 +1686,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "ee511447e498c94a"
+          "fingerprint": "3434de9b2c0af63e"
         }
       },
       "firmware": {
@@ -1651,7 +1779,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "e3d8afb67003a94a"
+          "fingerprint": "78e6c54897a2d851"
         }
       },
       "firmware": {
@@ -1714,7 +1842,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a3a032fabe4d05d0"
+          "fingerprint": "86894bc3d0c8e77a"
         }
       },
       "firmware": {
@@ -1746,7 +1874,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "9464f5efa8cb3dbf"
+          "fingerprint": "300dd2bd47568a9c"
         }
       },
       "firmware": {
@@ -1778,7 +1906,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "326d7172132843c6"
+          "fingerprint": "6cea1a6ae71dc062"
         }
       },
       "firmware": {
@@ -1809,7 +1937,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "0dcb48c3c75a0827"
+          "fingerprint": "211784f31d30b3ed"
         }
       },
       "firmware": {
@@ -1840,7 +1968,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "c2e068cb8520c648"
+          "fingerprint": "e462b60419432d77"
         }
       },
       "firmware": {
@@ -1871,7 +1999,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "f581d9052dcd5fb5"
+          "fingerprint": "4b211307fd598ed4"
         }
       },
       "firmware": {
@@ -1904,7 +2032,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "9f3c7129ffc1b7ca"
+          "fingerprint": "41802e6a8ae9897e"
         }
       },
       "firmware": {
@@ -1936,7 +2064,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "24fd6844e4b7e66f"
+          "fingerprint": "131aa70b131a9c26"
         }
       },
       "firmware": {
@@ -1968,7 +2096,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "4805b64ace371d7d"
+          "fingerprint": "d2fde2d74fb169fc"
         }
       },
       "firmware": {
@@ -2032,7 +2160,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a470bedcdcd16a1b"
+          "fingerprint": "6f41c11321c87114"
         }
       },
       "firmware": {
@@ -2128,7 +2256,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "9e6ff76b33d75d3d"
+          "fingerprint": "16b1ab75c9c2fb3e"
         }
       },
       "firmware": {
@@ -2192,11 +2320,42 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "b753e39250229878"
+          "fingerprint": "d396cc5283ff7c65"
         }
       },
       "firmware": {
         "family": "PUSH"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "none"
+        ],
+        "actions": [
+          "local"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "screensaver: force",
+      "sourceKind": "contract",
+      "sourceType": "screensaver",
+      "mode": "force",
+      "canonicalType": "screensaver",
+      "web": {
+        "registration": "screensaver",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "5ceeb7950e2d1334"
+        }
+      },
+      "firmware": {
+        "family": "SCREENSAVER"
       },
       "lifecycle": {
         "subscriptions": [
@@ -2223,7 +2382,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "a4da18c06a4da330"
+          "fingerprint": "9158d30006fd780a"
         }
       },
       "firmware": {
@@ -2254,7 +2413,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "3b5e81ade2b597ca"
+          "fingerprint": "cf8dc0f94ab055bc"
         }
       },
       "firmware": {
@@ -2285,7 +2444,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "3b5e81ade2b597ca"
+          "fingerprint": "cf8dc0f94ab055bc"
         }
       },
       "firmware": {
@@ -2379,7 +2538,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "52c97cd288c88fc3"
+          "fingerprint": "4bbb5fb5a37c6e49"
         }
       },
       "firmware": {
@@ -2503,7 +2662,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "33ac1c3a830d8bd1"
+          "fingerprint": "82ea6c499477a3a0"
         }
       },
       "firmware": {
@@ -2596,7 +2755,358 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "2791aa035b876002"
+          "fingerprint": "75c99119acbda4d5"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: wind",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "wind",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "901d7af13a566dd3"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: wind_sensors",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "wind_sensors",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "901d7af13a566dd3"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: rainfall_sensor",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "rainfall_sensor",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "65a5597eaf780239"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: rainfall_forecast",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "rainfall_forecast",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "65a5597eaf780239"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "weather"
+      }
+    },
+    {
+      "name": "weather: pressure_sensor",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "pressure_sensor",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "a682f3ca1cafb665"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: pressure_forecast",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "pressure_forecast",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "a682f3ca1cafb665"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: humidity_sensor",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "humidity_sensor",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "63ddcd9014ac7218"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: temperature_sensor",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "temperature_sensor",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "fef40197b4fbca31"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: humidity_forecast",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "humidity_forecast",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "63ddcd9014ac7218"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: temperature_forecast",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "temperature_forecast",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "fef40197b4fbca31"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "weather: visibility_forecast",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "visibility_forecast",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "4f724a5dfaa79bf5"
         }
       },
       "firmware": {
@@ -2628,7 +3138,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "2fd6d3bf08d3c1d8"
+          "fingerprint": "4a155303d988575e"
         }
       },
       "firmware": {
@@ -2636,14 +3146,12 @@
       },
       "lifecycle": {
         "subscriptions": [
-          "state",
-          "attributes",
           "action_response"
         ],
         "actions": [
-          "none"
+          "modal"
         ],
-        "modalOwner": "none"
+        "modalOwner": "weather"
       }
     },
     {
@@ -2661,7 +3169,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "39e3dc19b6902dae"
+          "fingerprint": "5b8714a5d06827af"
         }
       },
       "firmware": {
@@ -2669,14 +3177,43 @@
       },
       "lifecycle": {
         "subscriptions": [
-          "state",
-          "attributes",
           "action_response"
         ],
         "actions": [
-          "none"
+          "modal"
         ],
-        "modalOwner": "none"
+        "modalOwner": "weather"
+      }
+    },
+    {
+      "name": "weather: daily",
+      "sourceKind": "contract",
+      "sourceType": "weather",
+      "mode": "daily",
+      "canonicalType": "weather",
+      "web": {
+        "registration": "weather",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "a426553a825cfdb5"
+        }
+      },
+      "firmware": {
+        "family": "WEATHER"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "weather"
       }
     },
     {
@@ -2726,7 +3263,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "550375456a8a890e"
+          "fingerprint": "7621e93b0db65113"
         }
       },
       "firmware": {
@@ -2758,7 +3295,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "550375456a8a890e"
+          "fingerprint": "7621e93b0db65113"
         }
       },
       "firmware": {
@@ -2854,7 +3391,7 @@
         },
         "preview": {
           "available": true,
-          "fingerprint": "6e4ee22ad2555524"
+          "fingerprint": "1695514079c4466b"
         }
       },
       "firmware": {
@@ -2862,14 +3399,12 @@
       },
       "lifecycle": {
         "subscriptions": [
-          "state",
-          "attributes",
           "action_response"
         ],
         "actions": [
-          "none"
+          "modal"
         ],
-        "modalOwner": "none"
+        "modalOwner": "weather"
       }
     },
     {

@@ -7,12 +7,15 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "button_grid_card_runtime.h"
 #include "media_control_tabs.h"
 #include "button_grid_string.h"
+#include "config_field_decode.h"
 #include "sensor_colour_casefold_generated.h"
 #include "camera_refresh_policy.h"
 #include "button_grid_saved_config_action_generated.h"
@@ -42,6 +45,8 @@ constexpr const char *SENSOR_STATE_OUTPUT_2_OPTION = card_runtime_option_name_st
 constexpr const char *SENSOR_STATE_LOW_LABEL_OPTION = card_runtime_option_name_state_low_label();
 constexpr const char *SENSOR_STATE_HIGH_LABEL_OPTION = card_runtime_option_name_state_high_label();
 constexpr const char *SENSOR_TIME_UNIT_OPTION = card_runtime_option_name_time_unit();
+constexpr const char *SENSOR_THRESHOLD_COLORS_OPTION = card_runtime_option_name_threshold_colors();
+constexpr const char *SENSOR_COLOR_RULES_OPTION = card_runtime_option_name_color_rules();
 constexpr const char *IMAGE_LABEL_OPTION = card_runtime_option_name_image_label();
 constexpr const char *IMAGE_ICON_OPTION = card_runtime_option_name_image_icon();
 constexpr const char *IMAGE_MODAL_MODE_OPTION = card_runtime_option_name_image_modal_mode();
@@ -89,72 +94,6 @@ inline std::vector<std::string> split_config_fields(const std::string &value, ch
     start = end + 1;
   }
   return out;
-}
-
-inline int hex_digit(char c) {
-  if (c >= '0' && c <= '9') return c - '0';
-  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-  return -1;
-}
-
-inline bool valid_utf8_bytes(const std::string &value) {
-  size_t index = 0;
-  while (index < value.size()) {
-    const unsigned char first = static_cast<unsigned char>(value[index]);
-    if (first <= 0x7F) { ++index; continue; }
-    size_t count = 0;
-    if (first >= 0xC2 && first <= 0xDF) count = 1;
-    else if (first >= 0xE0 && first <= 0xEF) count = 2;
-    else if (first >= 0xF0 && first <= 0xF4) count = 3;
-    else return false;
-    if (index + count >= value.size()) return false;
-    const unsigned char second = static_cast<unsigned char>(value[index + 1]);
-    if ((second & 0xC0) != 0x80) return false;
-    if (first == 0xE0 && second < 0xA0) return false;
-    if (first == 0xED && second > 0x9F) return false;
-    if (first == 0xF0 && second < 0x90) return false;
-    if (first == 0xF4 && second > 0x8F) return false;
-    for (size_t offset = 2; offset <= count; ++offset) {
-      if ((static_cast<unsigned char>(value[index + offset]) & 0xC0) != 0x80) return false;
-    }
-    index += count + 1;
-  }
-  return true;
-}
-
-inline std::string decode_compact_field(const std::string &value, size_t start, size_t len) {
-  if (start > value.size()) return "";
-  size_t end = start + len;
-  if (end < start || end > value.size()) end = value.size();
-  std::string out;
-  out.reserve(end - start);
-  for (size_t i = start; i < end;) {
-    if (value[i] == '%' && i + 2 < end) {
-      size_t run_end = i;
-      std::string decoded;
-      while (run_end + 2 < end && value[run_end] == '%') {
-        int hi = hex_digit(value[run_end + 1]);
-        int lo = hex_digit(value[run_end + 2]);
-        if (hi < 0 || lo < 0) break;
-        decoded.push_back(static_cast<char>((hi << 4) | lo));
-        run_end += 3;
-      }
-      if (run_end > i) {
-        if (valid_utf8_bytes(decoded)) out += decoded;
-        else out.append(value, i, run_end - i);
-        i = run_end;
-        continue;
-      }
-    }
-    out.push_back(value[i]);
-    ++i;
-  }
-  return out;
-}
-
-inline std::string decode_compact_field(const std::string &value) {
-  return decode_compact_field(value, 0, value.size());
 }
 
 inline char compact_hex_char(uint8_t value) {
@@ -256,14 +195,18 @@ inline std::string normalize_card_color_value(std::string value) {
 }
 
 inline std::string card_color_options_normalized(const std::string &options) {
-  const char *names[] = {"card_off_color", "card_on_color"};
-  for (const char *name : names) {
-    const std::string value = normalize_card_color_value(cfg_option_value(options, name));
-    if (!value.empty()) {
-      return "card_off_color=" + value;
-    }
+  const std::string mode = cfg_option_value(options, "card_active_color");
+  const bool explicit_mode = mode == "theme" || mode == "custom";
+  const std::string on = normalize_card_color_value(cfg_option_value(options, "card_on_color"));
+  std::string off = normalize_card_color_value(cfg_option_value(options, "card_off_color"));
+  if (off.empty() && !explicit_mode) off = on;
+  std::string out = off.empty() ? "" : "card_off_color=" + off;
+  if (explicit_mode) {
+    if (!out.empty()) out += ",";
+    out += "card_active_color=" + mode;
   }
-  return "";
+  if (mode == "custom" && !on.empty()) out += ",card_on_color=" + on;
+  return out;
 }
 
 inline std::string options_without_card_colors(const std::string &options) {
@@ -274,7 +217,8 @@ inline std::string options_without_card_colors(const std::string &options) {
     if (end == std::string::npos) end = options.size();
     const std::string token = options.substr(start, end - start);
     if (token.compare(0, 14, "card_on_color=") != 0 &&
-        token.compare(0, 15, "card_off_color=") != 0) {
+        token.compare(0, 15, "card_off_color=") != 0 &&
+        token.compare(0, 18, "card_active_color=") != 0) {
       if (!token.empty()) {
         if (!out.empty()) out += ",";
         out += token;
@@ -502,17 +446,17 @@ inline void normalize_saved_config_media_fields(ParsedCfg &p) {
   if (p.sensor == "now_playing" && cfg_option_token_present(p.options, MEDIA_COVER_ART_OPTION)) {
     p.sensor = "cover_art";
   }
-  if (p.sensor == "previous" && p.label == "Skip Previous") p.label = "Previous";
-  if (p.sensor == "next" && p.label == "Skip Next") p.label = "Next";
+  if (p.sensor == "previous" && p.label == "Skip Previous") p.label = espcontrol_i18n("Previous");
+  if (p.sensor == "next" && p.label == "Skip Next") p.label = espcontrol_i18n("Next");
   if (p.sensor == "volume") {
-    if (p.label.empty() || p.label == "Media") p.label = "Volume";
+    if (p.label.empty() || p.label == "Media") p.label = espcontrol_i18n("Volume");
     p.icon = "Auto";
   }
   if (p.sensor == "playlist") {
-    if (p.label.empty() || p.label == "Media") p.label = "Playlist";
+    if (p.label.empty() || p.label == "Media") p.label = espcontrol_i18n("Playlist");
     if (p.icon.empty() || p.icon == "Auto") p.icon = "Music";
   }
-  if (p.sensor == "position" && (p.label.empty() || p.label == "Track")) p.label = "Position";
+  if (p.sensor == "position" && (p.label.empty() || p.label == "Track")) p.label = espcontrol_i18n("Position");
   if (p.sensor == "now_playing") {
     p.precision = card_runtime_media_now_playing_control(p.precision) ? p.precision : "";
   } else if (p.sensor == "cover_art") {
@@ -524,12 +468,27 @@ inline void normalize_saved_config_media_fields(ParsedCfg &p) {
   }
 }
 
-inline std::string weather_card_options_normalized(const std::string &options,
-                                                   const ParsedCfg &p) {
-  if (!card_runtime_weather_forecast_precision(p.precision)) return "";
-  std::string out;
-  append_large_numbers_option(out, options);
-  return out;
+inline bool weather_wind_uses_sensors(const ParsedCfg &config) {
+  return config.precision == "wind" && cfg_option_value(config.options, "wind_source") == "sensors";
+}
+inline bool weather_metric_mode(const std::string &mode) {
+  return mode == "pressure" || mode == "humidity" || mode == "visibility" || mode == "temperature";
+}
+inline bool weather_metric_uses_forecast(const ParsedCfg &config) {
+  return weather_metric_mode(config.precision) && (config.precision == "visibility" ||
+    cfg_option_value(config.options, (config.precision + "_source").c_str()) == "forecast");
+}
+inline bool rainfall_uses_forecast(const ParsedCfg &config) {
+  return config.precision == "rainfall" && card_runtime_weather_forecast_supported() &&
+    cfg_option_value(config.options, "rainfall_source") == "forecast";
+}
+inline std::string weather_card_options_normalized(const std::string &options, const ParsedCfg &config) {
+  if (weather_metric_mode(config.precision) && config.precision != "visibility" &&
+      cfg_option_value(options, (config.precision + "_source").c_str()) == "forecast")
+    return config.precision + "_source=forecast";
+  if (config.precision == "wind" && cfg_option_value(options, "wind_source") == "sensors") return "wind_source=sensors";
+  return config.precision == "rainfall" && card_runtime_weather_forecast_supported() &&
+    cfg_option_value(options, "rainfall_source") == "forecast" ? "rainfall_source=forecast" : "";
 }
 
 inline std::string normalize_image_modal_mode(const std::string &value) {
@@ -744,23 +703,239 @@ inline std::string media_cover_art_secondary_entity(const ParsedCfg &p) {
   return espcontrol::media::decode_config_v1(p).secondary_entity;
 }
 
+struct SensorThresholdColors {
+  float lower = 0.0f;
+  float upper = 0.0f;
+  uint32_t below = 0;
+  uint32_t within = 0;
+  uint32_t above = 0;
+  bool enabled = false;
+
+};
+
+// The input is followed by either a field separator or a null terminator.
+inline bool parse_sensor_threshold_number(std::string_view value, float &number) {
+  if (value.empty() || value.find_first_not_of("0123456789.+-eE") != std::string_view::npos)
+    return false;
+  char *end = nullptr;
+  number = std::strtof(value.data(), &end);
+  return end == value.data() + value.size() && std::isfinite(number);
+}
+
+inline bool sensor_threshold_colors_supported(const std::string &precision) {
+  return precision != "icon" && precision != "text" && precision != "time";
+}
+
+inline SensorThresholdColors parse_sensor_threshold_colors(const std::string &value) {
+  std::string_view fields[5];
+  std::string_view remaining(value);
+  for (size_t i = 0; i < 4; ++i) {
+    const size_t separator = remaining.find('/');
+    if (separator == std::string_view::npos) return {};
+    fields[i] = remaining.substr(0, separator);
+    remaining.remove_prefix(separator + 1);
+  }
+  fields[4] = remaining;
+
+  SensorThresholdColors result;
+  if (!parse_sensor_threshold_number(fields[0], result.lower) ||
+      !parse_sensor_threshold_number(fields[1], result.upper) ||
+      result.lower >= result.upper) return {};
+
+  uint32_t *const colors[] = {&result.below, &result.within, &result.above};
+  for (size_t i = 0; i < 3; ++i) {
+    const auto hex = fields[i + 2];
+    if (hex.size() != 6 || hex.find_first_not_of("0123456789ABCDEFabcdef") != std::string_view::npos)
+      return {};
+    *colors[i] = std::strtoul(hex.data(), nullptr, 16);
+  }
+  result.enabled = true;
+  return result;
+}
+
+inline std::string normalized_sensor_threshold_colors(const std::string &options,
+                                                       const std::string &precision) {
+  if (!sensor_threshold_colors_supported(precision)) return "";
+  const auto value = cfg_option_value(options, SENSOR_THRESHOLD_COLORS_OPTION);
+  return parse_sensor_threshold_colors(value).enabled ? value : "";
+}
+
+enum class SensorColorCondition { LT, LE, IN, GE, GT, EQ, NA, RGB, NUM, CI };
+
+struct SensorColorRule {
+  SensorColorCondition condition;
+  uint32_t color = 0;
+  float value = 0.0f;
+  float upper = 0.0f;
+  std::string state;
+};
+
+struct SensorColorRules {
+  std::string entity;
+  std::vector<SensorColorRule> rules;
+  // No value inherits the regular card colour. UINT32_MAX selects the theme.
+  std::optional<uint32_t> fallback;
+};
+
+inline std::string sensor_colour_trim(const std::string &text);
+inline std::string sensor_colour_casefold(const std::string &text);
+
+inline bool valid_sensor_color_entity(std::string_view entity) {
+  if (entity.empty()) return true;
+  const size_t dot = entity.find('.');
+  if (dot == std::string_view::npos || dot == 0 || dot + 1 == entity.size()) return false;
+  constexpr std::string_view characters = "abcdefghijklmnopqrstuvwxyz0123456789_";
+  return entity.substr(0, dot).find_first_not_of(characters) == std::string_view::npos &&
+         entity.substr(dot + 1).find_first_not_of(characters) == std::string_view::npos;
+}
+
+inline SensorColorRules parse_sensor_color_rules(const std::string &payload) {
+  if (payload.empty()) return {};
+  const auto fields = split_config_fields(payload, '/');
+  if (fields.size() < 3) return {};
+  const bool current = fields[0] == "2";
+  if (!current && fields[0] != "1") return {};
+  SensorColorRules result;
+  result.entity = decode_compact_field(fields[1]);
+  if (!valid_sensor_color_entity(result.entity)) return {};
+  if (current) {
+    const auto &fallback = fields[2];
+    if (fallback == "theme") result.fallback = UINT32_MAX;
+    else if (!fallback.empty()) {
+      if (fallback.size() != 6 || fallback.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos)
+        return {};
+      result.fallback = std::strtoul(fallback.c_str(), nullptr, 16);
+    }
+  }
+  constexpr std::string_view conditions[] = {"lt", "le", "in", "ge", "gt", "eq", "na", "rgb", "num", "ci"};
+  const auto *end = current ? std::end(conditions) : conditions + 8;
+  for (size_t index = current ? 3 : 2; index < fields.size();) {
+    const auto *condition = std::find(conditions, end, fields[index++]);
+    if (condition == end || result.rules.size() >= 8) return {};
+    SensorColorRule rule{};
+    rule.condition = static_cast<SensorColorCondition>(condition - conditions);
+    if (rule.condition == SensorColorCondition::RGB) {
+      result.rules.push_back(std::move(rule));
+      continue;
+    }
+    if (rule.condition != SensorColorCondition::NA) {
+      if (index >= fields.size()) return {};
+      auto operand = decode_compact_field(fields[index++]);
+      const bool ignore_case = rule.condition == SensorColorCondition::CI;
+      if (ignore_case) operand = sensor_colour_trim(operand);
+      if (rule.condition == SensorColorCondition::EQ || ignore_case) {
+        if (operand.empty() || std::any_of(operand.begin(), operand.end(),
+              [](unsigned char c) { return c < 32 || c == 127; })) return {};
+        rule.state = ignore_case ? sensor_colour_casefold(operand) : std::move(operand);
+      } else if (!parse_sensor_threshold_number(operand, rule.value)) {
+        return {};
+      }
+    }
+    if (rule.condition == SensorColorCondition::IN) {
+      if (index >= fields.size()) return {};
+      if (!parse_sensor_threshold_number(decode_compact_field(fields[index++]), rule.upper) ||
+          rule.value > rule.upper) return {};
+    }
+    if (index >= fields.size()) return {};
+    const auto &hex = fields[index++];
+    if (hex.size() != 6 || hex.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos)
+      return {};
+    rule.color = std::strtoul(hex.c_str(), nullptr, 16);
+    result.rules.push_back(std::move(rule));
+  }
+  return result;
+}
+
+inline SensorColorRules sensor_color_rules(const std::string &options) {
+  auto rules = parse_sensor_color_rules(cfg_option_value(options, SENSOR_COLOR_RULES_OPTION));
+  if (!rules.rules.empty()) return rules;
+  const auto thresholds = parse_sensor_threshold_colors(cfg_option_value(options, SENSOR_THRESHOLD_COLORS_OPTION));
+  if (thresholds.enabled) {
+    rules.rules = {
+      {SensorColorCondition::LT, thresholds.below, thresholds.lower, 0.0f, {}},
+      {SensorColorCondition::IN, thresholds.within, thresholds.lower, thresholds.upper, {}},
+      {SensorColorCondition::GT, thresholds.above, thresholds.upper, 0.0f, {}},
+    };
+  }
+  return rules;
+}
+
+inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorColorRule> &rules,
+                                                      std::string_view state, bool unavailable) {
+  float number = 0.0f;
+  const bool numeric = !unavailable && parse_sensor_threshold_number(state, number);
+  std::optional<std::string> folded;
+  for (const auto &rule : rules) {
+    if (rule.condition == SensorColorCondition::NA && unavailable) return rule.color;
+    if (unavailable) continue;
+    if (rule.condition == SensorColorCondition::RGB) {
+      auto hex = state;
+      const auto start = hex.find_first_not_of(" \t\r\n\f\v");
+      if (start == std::string_view::npos) continue;
+      hex = hex.substr(start, hex.find_last_not_of(" \t\r\n\f\v") - start + 1);
+      if (hex.front() == '#') hex.remove_prefix(1);
+      else if (hex.substr(0, 2) == "0x" || hex.substr(0, 2) == "0X") hex.remove_prefix(2);
+      if (hex.size() == 6 && hex.find_first_not_of("0123456789ABCDEFabcdef") == std::string_view::npos) {
+        uint32_t color = 0;
+        for (char digit : hex) color = (color << 4) | static_cast<uint32_t>(hex_digit(digit));
+        return color;
+      }
+      continue;
+    }
+    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
+    if (rule.condition == SensorColorCondition::CI) {
+      if (!folded) folded = sensor_colour_casefold(sensor_colour_trim(std::string(state)));
+      if (*folded == rule.state) return rule.color;
+    }
+    if (!numeric) continue;
+    switch (rule.condition) {
+      case SensorColorCondition::LT: if (number < rule.value) return rule.color; break;
+      case SensorColorCondition::LE: if (number <= rule.value) return rule.color; break;
+      case SensorColorCondition::IN: if (rule.value <= number && number <= rule.upper) return rule.color; break;
+      case SensorColorCondition::GE: if (number >= rule.value) return rule.color; break;
+      case SensorColorCondition::GT: if (number > rule.value) return rule.color; break;
+      case SensorColorCondition::NUM: if (number == rule.value) return rule.color; break;
+      case SensorColorCondition::EQ:
+      case SensorColorCondition::CI:
+      case SensorColorCondition::RGB:
+      case SensorColorCondition::NA: break;
+    }
+  }
+  return std::nullopt;
+}
+
+inline void append_sensor_color_options(std::string &out, const std::string &options,
+                                         const std::string &precision) {
+  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  if (!parse_sensor_color_rules(advanced).rules.empty()) {
+    if ((precision == "icon" || precision == "time") && advanced[0] == '1') {
+      advanced[0] = '2';
+      advanced.insert(advanced.find('/', 2) + 1, "/");
+    }
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
+    return;
+  }
+  const auto thresholds = normalized_sensor_threshold_colors(options, precision);
+  if (!thresholds.empty()) {
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_THRESHOLD_COLORS_OPTION) + "=" + thresholds;
+  }
+}
+
 inline std::string sensor_card_options_normalized(const std::string &options,
                                                   const std::string &precision) {
   std::string out;
-  const std::string sensor_colours = cfg_option_value(options, "sensor_colours");
   if (precision != "icon" && precision != "text" && precision != "time" &&
       (cfg_option_token_present(options, "large_numbers") ||
        large_numbers_explicitly_disabled(options))) {
     append_large_numbers_option(out, options);
   }
-  if (sensor_colours.empty() && precision != "time" && cfg_option_token_present(options, "active_color")) {
+  if (precision != "time" && cfg_option_token_present(options, "active_color")) {
     if (!out.empty()) out += ",";
     out += "active_color";
   }
-  if (!sensor_colours.empty()) {
-    if (!out.empty()) out += ",";
-    out += std::string("sensor_colours=") + encode_compact_field(sensor_colours);
-  }
+  append_sensor_color_options(out, options, precision);
   if (precision == "text" && cfg_option_token_present(options, SENSOR_STATE_LABELS_OPTION)) {
     if (!out.empty()) out += ",";
     out += SENSOR_STATE_LABELS_OPTION;
@@ -1038,6 +1213,10 @@ inline std::string alarm_card_options_normalized(const std::string &options) {
     if (!out.empty()) out += ",";
     out += "pin_disarm=0";
   }
+  if (cfg_option_value(options, "pin_scramble") == "1") {
+    if (!out.empty()) out += ",";
+    out += "pin_scramble=1";
+  }
   std::string actions = cfg_option_value(options, "actions");
   if (!actions.empty()) {
     std::vector<std::string> filtered;
@@ -1274,7 +1453,8 @@ inline std::string normalize_saved_config_security_options(
 
 inline void normalize_saved_config_weather_fields(ParsedCfg &p, bool was_legacy_forecast) {
   if (was_legacy_forecast && p.label == "Weather") p.label.clear();
-  if (!card_runtime_weather_forecast_precision(p.precision)) p.precision.clear();
+  if (p.precision != "wind" && p.precision != "rainfall" && !weather_metric_mode(p.precision) && !card_runtime_weather_forecast_precision(p.precision)) p.precision.clear();
+  if (!weather_wind_uses_sensors(p)) p.sensor.clear();
 }
 
 inline std::string normalize_saved_config_weather_options(
@@ -1318,22 +1498,22 @@ inline std::string normalize_saved_config_webhook_options(
   return webhook_card_options_normalized(options);
 }
 
-inline const char *saved_config_subpage_default_label(const std::string &kind) {
-  if (kind == "switch") return "Switch";
-  if (kind == "lights") return "Lighting";
-  if (kind == "climate") return "Climate";
-  if (kind == "presence") return "Presence";
-  if (kind == "media") return "Media";
-  if (kind == "alarm") return "Alarm";
-  if (kind == "cover") return "Cover";
-  if (kind == "garage") return "Garage";
-  if (kind == "gate") return "Gate";
-  if (kind == "lock") return "Lock";
-  if (kind == "vacuum") return "Vacuum";
-  if (kind == "lawn_mower") return "Lawn Mower";
-  if (kind == "weather") return "Weather";
-  if (kind == "sensor") return "Sensor";
-  if (kind == "image") return "Camera";
+inline const char *saved_config_subpage_default_label_key(const std::string &kind) {
+  if (kind == "switch") return "label_switch";
+  if (kind == "lights") return "label_lighting";
+  if (kind == "climate") return "climate";
+  if (kind == "presence") return "presence";
+  if (kind == "media") return "media";
+  if (kind == "alarm") return "alarm";
+  if (kind == "cover") return "cover";
+  if (kind == "garage") return "label_garage";
+  if (kind == "gate") return "gate";
+  if (kind == "lock") return "lock";
+  if (kind == "vacuum") return "vacuum";
+  if (kind == "lawn_mower") return "lawn_mower";
+  if (kind == "weather") return "weather";
+  if (kind == "sensor") return "label_sensor";
+  if (kind == "image") return "label_camera";
   return "";
 }
 
@@ -1359,7 +1539,11 @@ inline const char *saved_config_subpage_default_icon(const std::string &kind) {
 inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
   const std::string kind = normalize_subpage_kind(cfg_option_value(p.options, "subpage_kind"));
   if (kind.empty()) return;
-  if (p.label.empty()) p.label = saved_config_subpage_default_label(kind);
+  const char *label_key = saved_config_subpage_default_label_key(kind);
+  // The editor serializes preset defaults as English labels.
+  if (p.label.empty() || p.label == espcontrol_i18n_key_en(label_key)) {
+    p.label = espcontrol_i18n_key(label_key);
+  }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
   p.icon_on = "Auto";
   p.sensor = "indicator";
@@ -1421,11 +1605,25 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const bool normalized_saved_occupancy = normalize_saved_config_occupancy(
       p, normalize_saved_config_occupancy_fields,
       normalize_saved_config_occupancy_options);
-  if (!normalized_saved_static && !normalized_saved_fan && !normalized_saved_mower && !normalized_saved_occupancy && !normalized_saved_access && !p.type.empty() && p.type != "action" && p.type != "alarm" && p.type != "alarm_action" && !climate_card_type(p.type) && p.type != "webhook" && p.type != "sensor" && p.type != "media" && p.type != "subpage" && p.type != "image" && p.type != "wifi_qr" && p.type != "wifi_qr_card" && p.type != "light_control" && p.type != "vacuum" && !card_large_numbers_supported(p)) {
+  if (p.type == "flights") {
+    const auto area = cfg_option_value(p.options, "area");
+    const bool sensor_title = cfg_option_value(p.options, "title_source") == "sensor";
+    const bool custom_icon = cfg_option_value(p.options, "icon_source") == "custom";
+    p.options = area == "entered" || area == "exited" ? "area=" + area : "";
+    if (sensor_title) {
+      if (!p.options.empty()) p.options += ",";
+      p.options += "title_source=sensor";
+    }
+    if (custom_icon) {
+      if (!p.options.empty()) p.options += ",";
+      p.options += "icon_source=custom";
+    }
+  } else if (!normalized_saved_static && !normalized_saved_fan && !normalized_saved_mower && !normalized_saved_occupancy && !normalized_saved_access && !p.type.empty() && p.type != "action" && p.type != "alarm" && p.type != "alarm_action" && !climate_card_type(p.type) && p.type != "webhook" && p.type != "sensor" && p.type != "media" && p.type != "subpage" && p.type != "image" && p.type != "wifi_qr" && p.type != "wifi_qr_card" && p.type != "light_control" && p.type != "vacuum" && p.type != "weather" && !card_large_numbers_supported(p)) {
     p.options.clear();
   }
-  if ((p.type == "wifi_qr" || p.type == "wifi_qr_card") && p.label.empty()) {
-    p.label = "Connect";
+  if ((p.type == "wifi_qr" || p.type == "wifi_qr_card") &&
+      (p.label.empty() || p.label == "Connect")) {
+    p.label = espcontrol_i18n_key("label_connect");
   }
   normalize_saved_config_sensor(p, was_legacy_text_sensor,
                                 normalize_saved_config_sensor_fields,
@@ -1550,126 +1748,7 @@ inline bool sensor_large_numbers_enabled(const ParsedCfg &p) {
 }
 
 inline bool sensor_active_color_enabled(const ParsedCfg &p) {
-  return p.type == "sensor" && cfg_option_enabled(p.options, "active_color") &&
-         cfg_option_value(p.options, "sensor_colours").empty();
-}
-
-struct SensorColourCondition {
-  bool text = false;
-  bool has_lower = false;
-  bool lower_inclusive = true;
-  bool has_upper = false;
-  bool upper_inclusive = true;
-  double lower = 0;
-  double upper = 0;
-  std::string state;
-  uint32_t colour = 0;
-};
-
-struct SensorColourRules {
-  bool valid = false;
-  bool has_default_colour = false;
-  uint32_t default_colour = 0;
-  std::string source;
-  std::vector<SensorColourCondition> conditions;
-};
-
-inline std::vector<std::string> sensor_colour_split(const std::string &value, char delimiter) {
-  std::vector<std::string> out;
-  size_t start = 0;
-  while (start <= value.size()) {
-    size_t end = value.find(delimiter, start);
-    if (end == std::string::npos) end = value.size();
-    out.push_back(value.substr(start, end - start));
-    if (end == value.size()) break;
-    start = end + 1;
-  }
-  return out;
-}
-
-inline bool sensor_colour_parse_number(const std::string &text, double &value) {
-  if (text.empty()) return false;
-  size_t i = 0;
-  if (text[i] == '+' || text[i] == '-') i++;
-  size_t digits = 0;
-  while (i < text.size() && std::isdigit(static_cast<unsigned char>(text[i]))) { i++; digits++; }
-  if (i < text.size() && text[i] == '.') {
-    i++;
-    while (i < text.size() && std::isdigit(static_cast<unsigned char>(text[i]))) { i++; digits++; }
-  }
-  if (digits == 0) return false;
-  if (i < text.size() && (text[i] == 'e' || text[i] == 'E')) {
-    i++;
-    if (i < text.size() && (text[i] == '+' || text[i] == '-')) i++;
-    size_t exponent_digits = 0;
-    while (i < text.size() && std::isdigit(static_cast<unsigned char>(text[i]))) { i++; exponent_digits++; }
-    if (exponent_digits == 0) return false;
-  }
-  if (i != text.size()) return false;
-  char *end = nullptr;
-  value = std::strtod(text.c_str(), &end);
-  return end != text.c_str() && *end == '\0' && std::isfinite(value);
-}
-
-inline bool sensor_colour_parse_hex(const std::string &text, uint32_t &value) {
-  if (text.size() != 6) return false;
-  for (unsigned char ch : text) if (!std::isxdigit(ch)) return false;
-  char *end = nullptr;
-  value = static_cast<uint32_t>(std::strtoul(text.c_str(), &end, 16));
-  return end == text.c_str() + text.size();
-}
-
-inline SensorColourRules parse_sensor_colour_rules(const ParsedCfg &config) {
-  SensorColourRules result;
-  if (config.type != "sensor") return result;
-  const std::string payload = cfg_option_value(config.options, "sensor_colours");
-  if (payload.empty()) return result;
-  const auto parts = sensor_colour_split(payload, '|');
-  const std::string version = decode_compact_field(parts[0]);
-  if (!((version == "v1" && parts.size() == 3) || (version == "v2" && parts.size() == 4))) return result;
-  if (version == "v2" && !parts[3].empty()) {
-    if (!sensor_colour_parse_hex(decode_compact_field(parts[3]), result.default_colour)) return result;
-    result.has_default_colour = true;
-  }
-  result.source = decode_compact_field(parts[1]);
-  if (result.source == "local") return result;
-  if (!result.source.empty()) {
-    const size_t dot = result.source.find('.');
-    const std::string domain = result.source.substr(0, dot);
-    if (dot == std::string::npos || dot + 1 == result.source.size() ||
-        (domain != "sensor" && domain != "binary_sensor" && domain != "text_sensor")) return result;
-    for (size_t i = dot + 1; i < result.source.size(); i++) {
-      const char ch = result.source[i];
-      if (!((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) return result;
-    }
-  }
-  const auto raw_conditions = sensor_colour_split(parts[2], ';');
-  if (raw_conditions.empty() || raw_conditions.size() > 6) return result;
-  for (const auto &raw : raw_conditions) {
-    const auto fields = sensor_colour_split(raw, ',');
-    SensorColourCondition condition;
-    if (!fields.empty() && decode_compact_field(fields[0]) == "t" && fields.size() == 3) {
-      condition.text = true;
-      condition.state = decode_compact_field(fields[1]);
-      if (condition.state.empty() || !sensor_colour_parse_hex(decode_compact_field(fields[2]), condition.colour)) return SensorColourRules{};
-    } else if (!fields.empty() && decode_compact_field(fields[0]) == "n" && fields.size() == 6) {
-      const std::string lower = decode_compact_field(fields[1]);
-      const std::string upper = decode_compact_field(fields[3]);
-      condition.has_lower = !lower.empty();
-      condition.has_upper = !upper.empty();
-      condition.lower_inclusive = decode_compact_field(fields[2]) == "1";
-      condition.upper_inclusive = decode_compact_field(fields[4]) == "1";
-      if ((!condition.has_lower && !condition.has_upper) ||
-          (condition.has_lower && !sensor_colour_parse_number(lower, condition.lower)) ||
-          (condition.has_upper && !sensor_colour_parse_number(upper, condition.upper)) ||
-          (condition.has_lower && condition.has_upper &&
-           (condition.lower > condition.upper || (condition.lower == condition.upper && (!condition.lower_inclusive || !condition.upper_inclusive)))) ||
-          !sensor_colour_parse_hex(decode_compact_field(fields[5]), condition.colour)) return SensorColourRules{};
-    } else return SensorColourRules{};
-    result.conditions.push_back(condition);
-  }
-  result.valid = !result.conditions.empty();
-  return result;
+  return p.type == "sensor" && cfg_option_enabled(p.options, "active_color");
 }
 
 inline bool sensor_state_labels_enabled(const ParsedCfg &p) {
@@ -1953,24 +2032,6 @@ inline Utf8DecodeStatus decode_utf8_codepoint(const std::string &text, size_t of
   return Utf8DecodeStatus::VALID;
 }
 
-inline void append_utf8_codepoint(std::string &out, uint32_t codepoint) {
-  if (codepoint <= 0x7F) {
-    out.push_back(static_cast<char>(codepoint));
-  } else if (codepoint <= 0x7FF) {
-    out.push_back(static_cast<char>(0xC0 | (codepoint >> 6)));
-    out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
-  } else if (codepoint <= 0xFFFF) {
-    out.push_back(static_cast<char>(0xE0 | (codepoint >> 12)));
-    out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
-    out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
-  } else {
-    out.push_back(static_cast<char>(0xF0 | (codepoint >> 18)));
-    out.push_back(static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F)));
-    out.push_back(static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F)));
-    out.push_back(static_cast<char>(0x80 | (codepoint & 0x3F)));
-  }
-}
-
 inline const Utf8CasePair *utf8_latin_case_pairs(size_t &count) {
   // Locale-dependent Turkish dotted/dotless I are deliberately left unchanged.
   static const Utf8CasePair pairs[] = {
@@ -2239,32 +2300,6 @@ inline bool presence_detected_ref(esphome::StringRef state) {
 inline bool ha_state_unavailable_ref(esphome::StringRef state) {
   std::string value = normalized_state_text(state);
   return value.empty() || value == "unavailable" || value == "unknown";
-}
-
-inline bool sensor_colour_matches(const SensorColourRules &rules,
-                                  esphome::StringRef raw_state,
-                                  uint32_t &colour) {
-  if (!rules.valid) return false;
-  const std::string value(raw_state.c_str(), raw_state.size());
-  const std::string trimmed = sensor_colour_trim(value);
-  if (ha_state_unavailable_ref(esphome::StringRef(trimmed.c_str(), trimmed.size()))) return false;
-  for (const auto &condition : rules.conditions) {
-    if (condition.text) {
-      std::string lhs = sensor_colour_casefold(trimmed);
-      std::string rhs = sensor_colour_casefold(sensor_colour_trim(condition.state));
-      if (lhs == rhs) { colour = condition.colour; return true; }
-      continue;
-    }
-    double numeric = 0;
-    if (!sensor_colour_parse_number(trimmed, numeric)) continue;
-    if (condition.has_lower &&
-        (condition.lower_inclusive ? numeric < condition.lower : numeric <= condition.lower)) continue;
-    if (condition.has_upper &&
-        (condition.upper_inclusive ? numeric > condition.upper : numeric >= condition.upper)) continue;
-    colour = condition.colour;
-    return true;
-  }
-  return false;
 }
 
 inline bool ha_entity_accepts_unknown_state(const std::string &entity_id) {

@@ -9,7 +9,6 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import { iconSlug } from "../application/ui_primitives";
-import { normalizedCardColorOptions } from "../model/config_primitives";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import {
     applyEntityModeCardModeChange,
@@ -83,7 +82,7 @@ export function registerVacuumCardTypes(
                 helpers.saveField("sensor", mode);
             }
             b.precision = "";
-            b.options = normalizedCardColorOptions(b.options);
+            b.options = preserveCardColorOptions(b.options, "");
             b.icon_on = "Auto";
             if (!vacuumModeNeedsArea(mode) && b.unit) {
                 b.unit = "";

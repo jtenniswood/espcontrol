@@ -23,18 +23,29 @@ A Sensor card is read-only. It displays a Home Assistant `sensor`, `binary_senso
 | **Text** | The live state beside a chosen icon. Advanced settings can replace up to two raw states with friendlier text. |
 | **Icon** | A normal and optional active icon for a status-style sensor. |
 
-Open **Custom Colours** and choose a **Colour mode**. **Single colour** uses the same swatch picker as other cards. **Lit When Active** uses that colour with a lighter active shade; numeric values above zero count as active, while Text and Icon cards follow recognised Home Assistant active states.
+Choose **Lit When Active** when an active status should use the on colour. It is not available for Time cards. Numeric cards treat values above zero as active; Text and Icon cards follow recognised Home Assistant active states.
 
-Choose **Custom conditions**, then select a comparison, enter a value, and pick a colour from the round swatches. A checkmark identifies the selected colour. Previously saved colours outside the standard palette remain available as an extra swatch. For example, choose **Below**, enter `8`, and choose red to colour the card whenever the sensor drops below 8. **Above**, **Exactly**, **Between**, and **Text is** cover other values and states. Between includes both the **From** and **To** values. Add up to six conditions. They are checked in order, and the first match wins; use the arrow buttons to change priority.
+## Conditional Colours
 
-The always-visible **Use value from** selector defaults to **Main Entity**, the sensor displayed on the card. Choose **Another sensor** to colour a card from a second Home Assistant sensor, such as showing a battery percentage while charge or discharge power selects the colour. Entity IDs must be lowercase, as they are in Home Assistant. Text states match without regard to case, including Unicode text, consistently in the preview and on the panel. If no rule matches, or the colour source is unknown or unavailable, the card returns to the theme default. The **Default colour** row always stays below the conditions: choose **Custom colour** there to use a fallback swatch instead. This fallback is separate from the single card colour and does not count towards the six-condition limit. A value is compared before display rounding, so a reading such as `-0.04` still matches a range below zero even if the card displays `0`.
+Open **Colours** on a Home Assistant Sensor card and select **Conditional**. Numeric cards offer a **Thresholds** mode. Enter a lower and upper threshold in the sensor's reported units and pick a colour for each range. Both boundaries belong to the middle range. For example, set 35 and 65 on a humidity sensor, with red outside that range and green within it. Select **Static** and save to use the card’s regular colours.
 
-Open the **Test your conditions** panel to enter a sample value or text state. It starts closed. The card preview shows the resulting background, updating as you edit. The test state does not change Home Assistant and is not saved. The reset icon in the **Custom Colours** header clears the single colour, conditions and fallback colour without closing the section. **Save** commits the change; **Cancel** keeps the saved configuration. Custom conditions require panel firmware that advertises support; update older firmware before using them. The six-rule limit applies to each card. Existing configuration-size limits still apply, and the editor rejects an oversized save rather than dropping rules.
+Choose **Advanced rules** to build up to eight ordered conditions on Numeric, Text, Time, or Icon cards. Leave **Colour entity** empty to use the displayed sensor, or choose a different Home Assistant entity to control the colour. The first matching rule sets the background. **Default colour** lets you use the card’s regular background, the current theme’s sensor background, or a separate custom colour when no rule matches. Open **Test your conditions** to see which rule matches a sample value or state and preview the card. The sample stays in the editor and leaves saved settings and Home Assistant states untouched.
+
+| Example | Rules |
+|---|---|
+| Signed power | Below 0 → green. Above 0 → red. Zero uses the normal colour. |
+| Battery charge and discharge | Show the battery percentage and choose the power-flow sensor as the **Colour entity**. Set below `-1000` to red, `-1000` through `-1` to yellow, and above 0 to green. With separate charge and discharge sensors, use a Home Assistant template sensor that reports positive flow when charging, negative flow when discharging, and zero when idle. |
+| Dryer status | Set **State equals** to `running` and choose a highlight colour. Add a rule for each other state that counts as running. The rule reads the Home Assistant state even when the card displays a translated label. |
+| Colour from Home Assistant | Choose a **Colour entity** and add **Use reported colour**. A template sensor can return a six-digit RGB colour such as `#FF0000`. |
+
+Numeric rules use the live reading before display rounding or duration formatting. Use **Exactly** for a numerical match, **State equals** for an exact raw state, or **State equals (ignore case)** to ignore differences in capitalization and surrounding whitespace. Conditional colours take precedence over **Lit When Active**. Add an **Unavailable** rule if missing data needs its own colour. The new display modes, default colours, and matching options require updated panel firmware.
 
 ## Useful Details
 
 - A Time card needs a value in days, hours, minutes, seconds, milliseconds, or microseconds. You can select the unit manually when Auto cannot identify it.
-- Unknown, unavailable, or invalid values are left blank rather than guessed.
+- Icon cards show a dimmed dash while waiting for a reading or when the entity is unknown or unavailable. Their chosen icons return when valid data arrives. Door/Window and Presence cards use the same treatment, so missing data never looks like a confirmed closed or clear state.
+- Numeric and Time cards show a placeholder for unknown, unavailable, or invalid values.
+- Text values wrap on the panel. Make the card taller to show more lines.
 - Changes made in Home Assistant update the panel automatically.
 - To show a device-local sensor, change **Source** to **Local Sensor** and follow the [Local Sensor](/card-types/local-sensors) setup.
 

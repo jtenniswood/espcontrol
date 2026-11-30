@@ -86,6 +86,15 @@ export const ENTITY_CATALOG = {
         "clock_bar_time_enabled"
       ]
     },
+    "clock_bar_temperature_precision": {
+      "domain": "number",
+      "name": "Clock Bar: Temperature Precision",
+      "objectIds": [
+        "clock_bar__temperature_precision",
+        "clock_bar_temperature_precision",
+        "clock_bar_temperature_precision_setting"
+      ]
+    },
     "clock_bar_temperature_entities": {
       "domain": "text",
       "name": "Clock Bar: Temperature Entities",
@@ -170,6 +179,33 @@ export const ENTITY_CATALOG = {
         "screensaver_action"
       ]
     },
+    "screen_saver_sensor_entity": {
+      "domain": "text",
+      "name": "Screen Saver: Sensor Entity",
+      "objectIds": [
+        "screen_saver__sensor_entity",
+        "screen_saver_sensor_entity",
+        "screensaver_sensor_entity"
+      ]
+    },
+    "screen_saver_sensor_label": {
+      "domain": "text",
+      "name": "Screen Saver: Sensor Label",
+      "objectIds": [
+        "screen_saver__sensor_label",
+        "screen_saver_sensor_label",
+        "screensaver_sensor_label"
+      ]
+    },
+    "screen_saver_sensor_unit": {
+      "domain": "text",
+      "name": "Screen Saver: Sensor Unit",
+      "objectIds": [
+        "screen_saver__sensor_unit",
+        "screen_saver_sensor_unit",
+        "screensaver_sensor_unit"
+      ]
+    },
     "screen_saver_camera_entity": {
       "domain": "text",
       "name": "Screen Saver: Camera Entity",
@@ -206,6 +242,15 @@ export const ENTITY_CATALOG = {
         "screensaver_camera_image_mode"
       ]
     },
+    "screen_saver_camera_dimming": {
+      "domain": "number",
+      "name": "Screen Saver: Camera Dimming",
+      "objectIds": [
+        "screen_saver__camera_dimming",
+        "screen_saver_camera_dimming",
+        "screensaver_camera_dimming"
+      ]
+    },
     "presence_sensor_entity": {
       "domain": "text",
       "name": "Presence Sensor Entity",
@@ -227,6 +272,15 @@ export const ENTITY_CATALOG = {
         "screen_saver__cover_art_playback_control",
         "screen_saver_cover_art_playback_control",
         "cover_art_playback_control_enabled"
+      ]
+    },
+    "screen_saver_cover_art_track_controls": {
+      "domain": "switch",
+      "name": "Screen Saver: Cover Art Track Controls",
+      "objectIds": [
+        "screen_saver__cover_art_track_controls",
+        "screen_saver_cover_art_track_controls",
+        "cover_art_track_controls_enabled"
       ]
     },
     "screen_saver_media_player_sleep_prevention": {
@@ -506,6 +560,15 @@ export const ENTITY_CATALOG = {
       "domain": "select",
       "name": "Screen: Theme Mode"
     },
+    "screen_card_curve": {
+      "domain": "select",
+      "name": "Screen: Card Curve",
+      "objectIds": [
+        "screen__card_curve",
+        "screen_card_curve",
+        "card_curve_select"
+      ]
+    },
     "screen_theme_auto_method": {
       "domain": "select",
       "name": "Screen: Theme Auto Method"
@@ -778,6 +841,7 @@ export const ENTITY_CATALOG = {
       "outdoor_temp_enable",
       "screen_clock_bar",
       "screen_clock_bar_time",
+      "clock_bar_temperature_precision",
       "clock_bar_temperature_entities",
       "screen_network_status_icon",
       "screen_clock_bar_night_mode",
@@ -788,13 +852,18 @@ export const ENTITY_CATALOG = {
       "outdoor_temp_entity",
       "screensaver_mode",
       "screen_saver_action",
+      "screen_saver_sensor_entity",
+      "screen_saver_sensor_label",
+      "screen_saver_sensor_unit",
       "screen_saver_camera_entity",
       "screen_saver_metadata_entity",
       "screen_saver_metadata_overlay",
       "screen_saver_camera_image_mode",
+      "screen_saver_camera_dimming",
       "presence_sensor_entity",
       "screen_schedule_sensor_entity",
       "screen_saver_cover_art_playback_control",
+      "screen_saver_cover_art_track_controls",
       "screen_saver_media_player_sleep_prevention",
       "media_player_sleep_prevention_entity",
       "screen_saver_cover_art",
@@ -835,6 +904,7 @@ export const ENTITY_CATALOG = {
       "display_backlight",
       "screen_brightness_mode",
       "screen_theme_mode",
+      "screen_card_curve",
       "screen_theme_auto_method",
       "screen_theme_light_start",
       "screen_theme_dark_start",

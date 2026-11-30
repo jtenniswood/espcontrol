@@ -1,7 +1,6 @@
 #pragma once
 
 #include "card_availability.h"
-#include <optional>
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -11,6 +10,7 @@
 // instead of retaining the palette that was active when they subscribed.
 inline uint32_t current_grid_sensor_color();
 inline uint32_t current_grid_sensor_surface_color();
+inline uint32_t current_grid_correct_color(uint32_t raw_rgb);
 
 struct ToggleTextSensorCtx {
   lv_obj_t *text_lbl = nullptr;
@@ -44,21 +44,44 @@ inline void apply_toggle_text_sensor_label(ToggleTextSensorCtx *ctx) {
   set_wrapped_button_label_text(ctx->text_lbl, ctx->on ? ctx->sensor_text : ctx->steady_text);
 }
 
+inline void apply_sensor_background(lv_obj_t *btn, uint32_t color, bool owns_background) {
+  if (!btn) return;
+  const auto selector = static_cast<lv_style_selector_t>(LV_PART_MAIN) |
+                        static_cast<lv_style_selector_t>(LV_STATE_DEFAULT);
+  theme_set_content_background(btn, owns_background);
+  lv_obj_set_style_bg_color(btn, lv_color_hex(color), selector);
+  lv_obj_set_style_text_color(btn, lv_color_hex(owns_background
+    ? display_text_color_for_bg(color) : current_theme().text_primary), selector);
+  sync_card_checked_text_color(btn);
+}
+
 inline void apply_sensor_active_color(lv_obj_t *btn, bool active_color,
                                       esphome::StringRef state,
                                       uint32_t on_color, uint32_t sensor_color,
                                       bool unavailable,
                                       bool numeric_mode = false,
-                                      bool custom_colour = false) {
+                                      bool custom_background = false) {
   if (!btn || !active_color) return;
   const bool active = !unavailable && sensor_active_color_state_ref(state, numeric_mode);
-  theme_set_content_background(btn, active || custom_colour);
-  uint32_t next_color = active ? on_color : sensor_color;
-  lv_obj_set_style_bg_color(btn, lv_color_hex(next_color),
-    static_cast<lv_style_selector_t>(LV_PART_MAIN) | static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
-  lv_obj_set_style_text_color(btn,
-      lv_color_hex(active || custom_colour ? display_text_color_for_bg(next_color) : current_theme().text_primary), LV_PART_MAIN);
-  sync_card_checked_text_color(btn);
+  apply_sensor_background(btn, active ? on_color : sensor_color, active || custom_background);
+}
+
+inline void apply_sensor_color_rules(lv_obj_t *btn, const std::vector<SensorColorRule> &rules,
+                                      esphome::StringRef state, uint32_t custom_sensor_color) {
+  const auto match = sensor_color_for_state(rules, {state.c_str(), state.size()},
+                                            ha_state_unavailable_ref(state));
+  const bool custom_background = custom_sensor_color != UINT32_MAX;
+  const uint32_t color = match ? current_grid_correct_color(*match) :
+    (custom_background ? custom_sensor_color : current_grid_sensor_surface_color());
+  apply_sensor_background(btn, color, match.has_value() || custom_background);
+}
+
+inline void subscribe_sensor_color_rules(lv_obj_t *btn, SensorColorRules rules,
+                                          uint32_t custom_sensor_color) {
+  ha_subscribe_state(rules.entity, std::function<void(esphome::StringRef)>(
+    [btn, rules = std::move(rules.rules), custom_sensor_color](esphome::StringRef state) {
+      apply_sensor_color_rules(btn, rules, state, custom_sensor_color);
+    }));
 }
 
 inline void apply_control_availability(lv_obj_t *visual_obj, lv_obj_t *input_obj,
@@ -101,22 +124,30 @@ inline void subscribe_sensor_value(lv_obj_t *sensor_lbl, const std::string &sens
                                    bool active_color = false,
                                    uint32_t on_color = DEFAULT_ACCENT_COLOR,
                                    bool sensor_surface = false,
-                                   std::optional<uint32_t> sensor_colour_override = std::nullopt,
-                                   std::function<void(esphome::StringRef)> state_observer = {}) {
+                                   uint32_t custom_sensor_color = UINT32_MAX,
+                                   std::vector<SensorColorRule> color_rules = std::vector<SensorColorRule>()) {
   std::string display_unit = trim_display_unit(unit);
   ha_subscribe_state(
     sensor_id,
     std::function<void(esphome::StringRef)>(
       [sensor_lbl, precision, unit_lbl, display_unit, availability_obj,
-       active_color, on_color, sensor_surface, sensor_colour_override, state_observer](esphome::StringRef state) {
-      bool unavailable = ha_state_unavailable_ref(state);
-      if (state_observer) state_observer(state);
-      apply_sensor_active_color(availability_obj, active_color, state,
-        on_color, sensor_colour_override.value_or(sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color()),
-        unavailable, true, sensor_colour_override.has_value());
-
+       active_color, on_color, sensor_surface, custom_sensor_color,
+       color_rules = std::move(color_rules)](esphome::StringRef state) {
+      const bool unavailable = ha_state_unavailable_ref(state);
       float val = 0.0f;
-      if (!unavailable && parse_float_ref(state, val) && std::isfinite(val)) {
+      const bool valid = !unavailable && (!color_rules.empty()
+        ? parse_sensor_threshold_number({state.c_str(), state.size()}, val)
+        : parse_float_ref(state, val) && std::isfinite(val));
+      if (!color_rules.empty()) {
+        apply_sensor_color_rules(availability_obj, color_rules, state, custom_sensor_color);
+      } else if (active_color) {
+        const bool custom_background = custom_sensor_color != UINT32_MAX;
+        const uint32_t normal_color = custom_background ? custom_sensor_color
+          : (sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color());
+        apply_sensor_active_color(availability_obj, active_color, state, on_color, normal_color,
+                                  unavailable, true, custom_background);
+      }
+      if (valid) {
         char buf[16];
         format_fixed_decimal(buf, sizeof(buf), val, precision);
         lv_label_set_display_text(sensor_lbl, buf);
@@ -166,8 +197,7 @@ inline void apply_time_sensor_value(TimeSensorCtx *ctx) {
 
 inline void subscribe_time_sensor_value(TimeSensorCtx *ctx, const std::string &sensor_id,
                                         const std::string &manual_unit,
-                                        int max_components = 2,
-                                        std::function<void(esphome::StringRef)> state_observer = {}) {
+                                        int max_components = 2) {
   if (!ctx) return;
   ctx->entity_id = sensor_id;
   ctx->manual_unit = manual_unit;
@@ -175,9 +205,8 @@ inline void subscribe_time_sensor_value(TimeSensorCtx *ctx, const std::string &s
   if (ctx->unit_lbl) lv_label_set_display_text(ctx->unit_lbl, "");
   ha_subscribe_state(
     sensor_id,
-    std::function<void(esphome::StringRef)>([ctx, state_observer](esphome::StringRef state) {
+    std::function<void(esphome::StringRef)>([ctx](esphome::StringRef state) {
       if (!ctx) return;
-      if (state_observer) state_observer(state);
       ctx->state.assign(state.c_str(), state.size());
       ctx->has_state = true;
       apply_time_sensor_value(ctx);
@@ -211,16 +240,16 @@ inline void subscribe_text_sensor_value(lv_obj_t *text_lbl, const std::string &s
                                         bool active_color = false,
                                         uint32_t on_color = DEFAULT_ACCENT_COLOR,
                                         bool sensor_surface = false,
-                                        std::optional<uint32_t> sensor_colour_override = std::nullopt,
-                                        std::function<void(esphome::StringRef)> state_observer = {}) {
+                                        uint32_t custom_sensor_color = UINT32_MAX) {
   ha_subscribe_state(
     sensor_id,
     std::function<void(esphome::StringRef)>(
-      [text_lbl, availability_obj, active_color, on_color, sensor_surface, sensor_colour_override, state_observer](esphome::StringRef state) {
+      [text_lbl, availability_obj, active_color, on_color, sensor_surface, custom_sensor_color](esphome::StringRef state) {
       bool unavailable = ha_state_unavailable_ref(state);
-      if (state_observer) state_observer(state);
       apply_sensor_active_color(availability_obj, active_color, state,
-        on_color, sensor_colour_override.value_or(sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color()), unavailable, false, sensor_colour_override.has_value());
+        on_color, custom_sensor_color != UINT32_MAX ? custom_sensor_color
+          : (sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color()),
+        unavailable, false, custom_sensor_color != UINT32_MAX);
       set_wrapped_button_label_text(text_lbl, text_sensor_display_text(state));
     })
   );
@@ -228,26 +257,26 @@ inline void subscribe_text_sensor_value(lv_obj_t *text_lbl, const std::string &s
 
 inline void subscribe_sensor_icon_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
                                         const ParsedCfg &p,
-                                        bool active_color = false,
-                                        std::function<void(esphome::StringRef)> state_observer = {},
-                                        bool custom_colour = false) {
+                                        bool active_color = false) {
   if (p.sensor.empty()) return;
   const char *icon_off = (p.icon.empty() || p.icon == "Auto")
     ? find_icon("Auto") : find_icon(p.icon.c_str());
   bool has_icon_on = !p.icon_on.empty() && p.icon_on != "Auto";
   const char *icon_on = has_icon_on ? find_icon(p.icon_on.c_str()) : icon_off;
+  lv_label_set_display_text(icon_lbl, find_icon("Minus"));
+  set_card_disabled_state(btn_ptr, true);
   ha_subscribe_state(
     p.sensor,
     std::function<void(esphome::StringRef)>(
-      [btn_ptr, icon_lbl, icon_off, icon_on, active_color, state_observer, custom_colour](esphome::StringRef state) {
+      [btn_ptr, icon_lbl, icon_off, icon_on, active_color](esphome::StringRef state) {
       bool unavailable = ha_state_unavailable_ref(state);
+      set_card_disabled_state(btn_ptr, unavailable);
       if (btn_ptr) {
-        if (custom_colour) lv_obj_clear_state(btn_ptr, LV_STATE_CHECKED);
-        else set_card_checked_state(
+        set_card_checked_state(
           btn_ptr, active_color && !unavailable && is_entity_on_ref(state));
       }
-      lv_label_set_display_text(icon_lbl, (!unavailable && is_entity_on_ref(state)) ? icon_on : icon_off);
-      if (state_observer) state_observer(state);
+      lv_label_set_display_text(icon_lbl, unavailable
+        ? find_icon("Minus") : (is_entity_on_ref(state) ? icon_on : icon_off));
     })
   );
 }
@@ -257,17 +286,22 @@ inline void subscribe_sensor_text_card_value(lv_obj_t *text_lbl, const ParsedCfg
                                              bool active_color = false,
                                              uint32_t on_color = DEFAULT_ACCENT_COLOR,
                                              bool sensor_surface = true,
-                                             std::optional<uint32_t> sensor_colour_override = std::nullopt,
-                                             std::function<void(esphome::StringRef)> state_observer = {}) {
+                                             uint32_t custom_sensor_color = UINT32_MAX,
+                                             std::vector<SensorColorRule> color_rules = std::vector<SensorColorRule>()) {
   if (p.sensor.empty()) return;
   ha_subscribe_state(
     p.sensor,
     std::function<void(esphome::StringRef)>(
-      [text_lbl, p, availability_obj, active_color, on_color, sensor_surface, sensor_colour_override, state_observer](esphome::StringRef state) {
-      bool unavailable = ha_state_unavailable_ref(state);
-      if (state_observer) state_observer(state);
-      apply_sensor_active_color(availability_obj, active_color, state,
-        on_color, sensor_colour_override.value_or(sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color()), unavailable, false, sensor_colour_override.has_value());
+      [text_lbl, p, availability_obj, active_color, on_color, sensor_surface, custom_sensor_color,
+       color_rules = std::move(color_rules)](esphome::StringRef state) {
+      if (!color_rules.empty()) {
+        apply_sensor_color_rules(availability_obj, color_rules, state, custom_sensor_color);
+      } else {
+        apply_sensor_active_color(availability_obj, active_color, state,
+          on_color, custom_sensor_color != UINT32_MAX ? custom_sensor_color
+            : (sensor_surface ? current_grid_sensor_surface_color() : current_grid_sensor_color()),
+          ha_state_unavailable_ref(state), false, custom_sensor_color != UINT32_MAX);
+      }
       set_wrapped_button_label_text(text_lbl, sensor_state_display_text(p, state));
     })
   );

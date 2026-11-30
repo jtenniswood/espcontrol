@@ -33,6 +33,7 @@ inline Family family_for_runtime_type(espcontrol::card_runtime::CardTypeId type)
     case Type::ALARM: return Family::ALARM;
     case Type::ALARM_ACTION: return Family::ALARM_ACTION;
     case Type::TIMER: return Family::TIMER;
+    case Type::FLIGHTS: return Family::FLIGHTS;
     case Type::CALENDAR:
     case Type::CLOCK:
     case Type::TIMEZONE: return Family::DATE_TIME;
@@ -61,6 +62,7 @@ inline Family family_for_runtime_type(espcontrol::card_runtime::CardTypeId type)
     case Type::OPTION_SELECT: return Family::OPTION_SELECT;
     case Type::PUSH: return Family::PUSH;
     case Type::SCREEN_LOCK: return Family::SCREEN_LOCK;
+    case Type::SCREENSAVER: return Family::SCREENSAVER;
     case Type::SENSOR: return Family::SENSOR;
     case Type::SLIDER:
     case Type::LIGHT_BRIGHTNESS: return Family::SLIDER;
@@ -260,6 +262,14 @@ constexpr const char *card_runtime_option_name_state_output_2() {
 
 constexpr const char *card_runtime_option_name_time_unit() {
   return CARD_CONTRACT_OPTION_NAME_TIME_UNIT;
+}
+
+constexpr const char *card_runtime_option_name_threshold_colors() {
+  return CARD_CONTRACT_OPTION_NAME_THRESHOLD_COLORS;
+}
+
+constexpr const char *card_runtime_option_name_color_rules() {
+  return CARD_CONTRACT_OPTION_NAME_COLOR_RULES;
 }
 
 constexpr const char *card_runtime_option_name_state_low_label() {

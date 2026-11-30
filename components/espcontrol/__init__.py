@@ -6,11 +6,11 @@ EspControlApp owns long-lived firmware services while YAML continues to supply
 device-specific wiring.
 """
 import esphome.codegen as cg
-from esphome.components.esp32 import VARIANT_ESP32S3, get_esp32_variant
 from esphome.components import text
+from esphome.components.esp32 import VARIANT_ESP32P4, VARIANT_ESP32S3, get_esp32_variant
 import esphome.config_validation as cv
-from esphome.const import CONF_ID
-from esphome.core import CORE, CoroPriority, coroutine_with_priority
+from esphome.const import CONF_ID, __version__
+from esphome.core import CORE, CoroPriority, Version, coroutine_with_priority
 import os
 
 CODEOWNERS = ["@jtenniswood"]
@@ -31,13 +31,14 @@ CONF_WEB_AUTH_PASSWORD = "web_auth_password"
 espcontrol_ns = cg.global_ns.namespace("espcontrol")
 EspControlApp = espcontrol_ns.class_("EspControlApp", cg.Component)
 PanelIdentity = espcontrol_ns.class_("PanelIdentity", cg.Component)
+PanelConfigField = espcontrol_ns.namespace("configuration").class_("PanelConfigField", text.Text, cg.Component)
 ResetBoot = espcontrol_ns.namespace("reset").class_("ResetBoot", cg.Component)
 
 PANEL_CONFIG_BUTTON_SCHEMA = cv.Schema(
     {
-        cv.Required(CONF_CONFIG): cv.use_id(text.Text),
+        cv.Required(CONF_CONFIG): cv.use_id(PanelConfigField),
         cv.Required(CONF_SUBPAGE_CHUNKS): cv.All(
-            cv.ensure_list(cv.use_id(text.Text)), cv.Length(min=4, max=8)
+            cv.ensure_list(cv.use_id(PanelConfigField)), cv.Length(min=4, max=8)
         ),
     }
 )
@@ -45,8 +46,8 @@ PANEL_CONFIG_BUTTON_SCHEMA = cv.Schema(
 PANEL_CONFIG_SCHEMA = cv.Schema(
     {
         cv.Required(CONF_DEVICE_PROFILE): cv.string_strict,
-        cv.Required(CONF_BUTTON_ORDER): cv.use_id(text.Text),
-        cv.Optional(CONF_BUTTON_ON_COLOR): cv.use_id(text.Text),
+        cv.Required(CONF_BUTTON_ORDER): cv.use_id(PanelConfigField),
+        cv.Optional(CONF_BUTTON_ON_COLOR): cv.use_id(PanelConfigField),
         cv.Required(CONF_BUTTONS): cv.All(
             cv.ensure_list(PANEL_CONFIG_BUTTON_SCHEMA), cv.Length(min=1, max=32)
         ),
@@ -87,10 +88,20 @@ async def to_code(config):
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")
     cg.add_define("USE_OTA_STATE_LISTENER")
+    if (get_esp32_variant() == VARIANT_ESP32P4 and
+            config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) == "esp32-p4-86"):
+        cg.add_define("ESPCONTROL_RESTART_ON_PRIMARY_CORE")
+        cg.add_build_flag("-Wl,--wrap=esp_restart")
     for operation in ("begin", "end", "abort"):
         cg.add_build_flag(f"-Wl,--wrap=esp_ota_{operation}")
     if "esp32_hosted" in CORE.config:
-        cg.add_build_flag("-Wl,--wrap=esp_hosted_slave_ota_begin")
+        version = Version.parse(__version__)
+        # ESP-Hosted 3.x redirects the legacy API to the new linker symbol.
+        if (version.major, version.minor) >= (2026, 11):
+            cg.add_define("ESPCONTROL_HOSTED_OTA_V3")
+            cg.add_build_flag("-Wl,--wrap=eh_host_cp_ota_begin")
+        else:
+            cg.add_build_flag("-Wl,--wrap=esp_hosted_slave_ota_begin")
     cg.add_global(cg.RawStatement('#include "esphome/components/espcontrol/device_reset.h"'), prepend=True)
     compiled_networks = bool(CORE.config.get("wifi", {}).get("networks", []))
     # Directly configured ESPHome web authentication must protect our native
@@ -108,6 +119,10 @@ async def to_code(config):
     var = cg.new_Pvariable(config[CONF_ID])
     await cg.register_component(var, config)
     cg.add(var.set_web_auth_credentials(username, password))
+    from .custom_icons import custom_icon_codepoints
+    custom_icons = custom_icon_codepoints(CORE.config.get("font", []))
+    if custom_icons:
+        cg.add(var.set_custom_icons(custom_icons))
 
     panel_config = config.get(CONF_PANEL_CONFIG)
     if panel_config is not None:
@@ -126,6 +141,10 @@ async def to_code(config):
                 for source in button_sources[CONF_SUBPAGE_CHUNKS]
             ]
             cg.add(var.set_panel_config_button(slot, button, *subpages))
+
+    if panel_config is not None and "web_server" in CORE.config:
+        from .backup import register_backup
+        await register_backup(panel_config, cg, CORE.config)
 
     for update_config in CORE.config.get("update", []):
         update_entity = await cg.get_variable(update_config[CONF_ID])

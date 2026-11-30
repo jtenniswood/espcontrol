@@ -1,5 +1,95 @@
 [
   {
+    "name": "time sensor upgrades an existing rule when switching display modes",
+    "input": ";Runtime;Auto;Auto;sensor.runtime;;sensor;time;color_rules=1//lt/0/EA3323",
+    "expected": {
+      "entity": "",
+      "label": "Runtime",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.runtime",
+      "unit": "",
+      "type": "sensor",
+      "precision": "time",
+      "options": "color_rules=2///lt/0/EA3323"
+    }
+  },
+  {
+    "name": "icon sensor preserves extended rules with a separate black fallback",
+    "input": ";Status;Auto;Auto;sensor.status;;sensor;icon;color_rules=2//000000/ci/Straße/64AD54",
+    "expected": {
+      "entity": "",
+      "label": "Status",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.status",
+      "unit": "",
+      "type": "sensor",
+      "precision": "icon",
+      "options": "color_rules=2//000000/ci/Straße/64AD54"
+    }
+  },
+  {
+    "name": "text sensor preserves exact-state rules and their escaped operands",
+    "input": ";Dryer;Auto;Auto;sensor.dryer;;sensor;text;color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323",
+    "expected": {
+      "entity": "",
+      "label": "Dryer",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.dryer",
+      "unit": "",
+      "type": "sensor",
+      "precision": "text",
+      "options": "color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323"
+    }
+  },
+  {
+    "name": "numeric sensor preserves versioned ordered rules and a separate source",
+    "input": "sensor.charge;Battery;Auto;Auto;sensor.charge;%;sensor;;color_rules=1/sensor.flow/lt/-1000/EA3323/in/-1000/-1/EED146/gt/0/64AD54,threshold_colors=0/1/EA3323/64AD54/EA3323",
+    "expected": {
+      "entity": "sensor.charge",
+      "label": "Battery",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.charge",
+      "unit": "%",
+      "type": "sensor",
+      "precision": "",
+      "options": "color_rules=1/sensor.flow/lt/-1000/EA3323/in/-1000/-1/EED146/gt/0/64AD54"
+    }
+  },
+  {
+    "name": "numeric sensor preserves complete threshold colours alongside legacy active colour",
+    "input": "sensor.room_temp;Room Temp;Auto;Auto;sensor.room_temp;°C;sensor;1;threshold_colors=-2.5/20.5/000000/64AD54/EA3323,active_color,ignored=1",
+    "expected": {
+      "entity": "sensor.room_temp",
+      "label": "Room Temp",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.room_temp",
+      "unit": "°C",
+      "type": "sensor",
+      "precision": "1",
+      "options": "active_color,threshold_colors=-2.5/20.5/000000/64AD54/EA3323"
+    }
+  },
+  {
+    "name": "numeric sensor drops inverted threshold colours as a group",
+    "input": "sensor.humidity;Humidity;Auto;Auto;sensor.humidity;%;sensor;;threshold_colors=65/35/EA3323/64AD54/EA3323,color_rules=1//in/65/35/64AD54,active_color",
+    "expected": {
+      "entity": "sensor.humidity",
+      "label": "Humidity",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.humidity",
+      "unit": "%",
+      "type": "sensor",
+      "precision": "",
+      "options": "active_color"
+    }
+  },
+  {
     "name": "numeric sensor preserves large numbers",
     "input": "sensor.room_temp;Room Temp;Auto;Auto;sensor.room_temp;deg C;sensor;1;large_numbers,ignored=1",
     "expected": {
@@ -31,7 +121,7 @@
   },
   {
     "name": "icon sensor drops unsupported large numbers",
-    "input": "binary_sensor.patio;Patio;Door Closed;Door Open;binary_sensor.patio;;sensor;icon;large_numbers,active_color",
+    "input": "binary_sensor.patio;Patio;Door Closed;Door Open;binary_sensor.patio;;sensor;icon;large_numbers,active_color,threshold_colors=0/1/EA3323/64AD54/EA3323",
     "expected": {
       "entity": "binary_sensor.patio",
       "label": "Patio",

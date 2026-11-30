@@ -52,7 +52,7 @@ function response(
     ok: status >= 200 && status < 300,
     status,
     headers: { get: (name: string) => name === "ETag" ? etag : null },
-    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] }, sensor_colour_rules: 2 }),
+    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] } }),
     arrayBuffer: async () => new Uint8Array(body).buffer as ArrayBuffer,
   };
 }
@@ -84,13 +84,48 @@ export async function runNativePanelConfigTests(migrationFixture?: MigrationFixt
     return response(200, document, "\"7\"");
   });
   equal(await client.discover(), true, "native capabilities are detected");
-  equal(client.sensorColourRulesSupported(), true, "sensor colour rules capability is detected");
-  const oldColourClient = createNativePanelConfigClient(async () => ({
+  equal(client.supportsSensorColorRules(), false, "older panels do not offer advanced colour rules");
+  const rulesClient = createNativePanelConfigClient(async () => ({
     ...response(200),
-    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] }, sensor_colour_rules: 1 }),
+    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] }, card_colors: { rules_version: 1 } }),
   }));
-  equal(await oldColourClient.discover(), true, "older condition firmware still supports native configuration");
-  equal(oldColourClient.sensorColourRulesSupported(), false, "saving fallback colours requires version two support");
+  equal(await rulesClient.discover(), true, "panel capabilities with colour rules are detected");
+  equal(rulesClient.supportsSensorColorRules(), true, "version 1 enables advanced colour rules");
+  deepEqual(client.customIcons(), [],
+    "firmware that does not list custom icons keeps them hidden in the icon picker");
+
+  // Firmware compiled with extra icons lists them in the same capabilities
+  // response, so the editor makes no extra startup request.
+  const capabilityBody = (icons: unknown) => async (_path: string) => ({
+    ...response(200),
+    json: async () => ({ configuration: { read: true, write: true, document_versions: [1] }, icons }),
+  });
+  const customIconClient = createNativePanelConfigClient(capabilityBody({ custom: ["F00E6", "F194B"] }));
+  deepEqual(customIconClient.customIcons(), [], "custom icons stay hidden until the firmware answers");
+  await customIconClient.discover();
+  deepEqual(customIconClient.customIcons(), ["F00E6", "F194B"], "the firmware's extra icons reach the editor");
+  const officialClient = createNativePanelConfigClient(capabilityBody({ custom: [] }));
+  await officialClient.discover();
+  deepEqual(officialClient.customIcons(), [], "official prebuilt firmware lists no custom icons");
+  const looseClient = createNativePanelConfigClient(capabilityBody({ custom: true }));
+  await looseClient.discover();
+  deepEqual(looseClient.customIcons(), [], "a value that is not a list enables no custom icons");
+  const mixedClient = createNativePanelConfigClient(capabilityBody({ custom: ["F00E6", 7, null] }));
+  await mixedClient.discover();
+  deepEqual(mixedClient.customIcons(), ["F00E6"], "only text entries are kept from the list");
+  const customController = new NativePanelConfigController({
+    fetch: capabilityBody({ custom: ["F00E6"] }),
+    deviceProfile: () => "panel-a",
+    slotCount: () => 2,
+    entityName: (name: string) => name,
+    entityNameForSlot: (name: string) => name,
+    normalizeHexColor: (value: string) => value,
+    showBanner: () => {},
+    delay: () => {},
+  } as any);
+  deepEqual(customController.customIcons(), [], "the controller reports no custom icons before discovery");
+  await customController.begin();
+  deepEqual(customController.customIcons(), ["F00E6"], "the controller passes the custom icon list to the icon picker");
   equal(await client.save((current) => ({ ...current, settings: { ...current.settings, button_order: "1d" } })), "saved", "guarded native save succeeds");
   const put = requests.find((entry) => entry.request?.method === "PUT");
   equal(put?.request?.headers?.["If-Match"], "\"7\"", "native save uses the document generation");
@@ -153,7 +188,6 @@ export async function runNativePanelConfigTests(migrationFixture?: MigrationFixt
     json: async () => ({ configuration: { read: false, write: false, document_versions: [] } }),
   }));
   equal(await legacyClient.save((current) => current), "unsupported", "legacy firmware stays on the entity path");
-  equal(legacyClient.sensorColourRulesSupported(), false, "legacy firmware cannot create sensor colour rules");
   equal(legacyClient.confirmedUnsupported(), true,
     "a valid capabilities response can confirm that native configuration is unsupported");
 

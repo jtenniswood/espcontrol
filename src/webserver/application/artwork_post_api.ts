@@ -1,13 +1,15 @@
-import { normalizeCoverArtDelay, normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkProtocol, normalizeScreensaverCameraImageMode } from "../model/settings";
+import { normalizeCoverArtDelay, normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkProtocol, normalizeScreensaverCameraImageMode, normalizeScreensaverCameraDimming } from "../model/settings";
 import type { EntityStateFeature } from "./entity_state";
 import type { ApplicationApiFeature } from "./api";
 export interface ArtworkPostApiFeature {
     postPresenceSensorEntity(value?: any): any;
     postScreensaverCameraEntity(value?: any): any;
     postScreensaverCameraImageMode(value?: any): any;
+    postScreensaverCameraDimming(value?: any): any;
     postMediaPlayerSleepPrevention(on?: any): any;
     postMediaPlayerSleepPreventionEntity(value?: any): any;
     postCoverArtPlaybackControl(on?: any): any;
+    postCoverArtTrackControls(on: boolean): any;
     postCoverArtScreensaver(on?: any): any;
     postClockOverlay(on?: any): any;
     postMetadataOverlay(on?: any): any;
@@ -40,6 +42,9 @@ export function createArtworkPostApiFeature(
     function postScreensaverCameraEntity(this: any, value?: any) {
         return postTextWithObjectIds(entityName("screen_saver_camera_entity"), entityObjectIds("screen_saver_camera_entity"), value);
     }
+    function postScreensaverCameraDimming(this: any, value?: any) {
+        return post(entityPostUrls("number", entityName("screen_saver_camera_dimming"), entityObjectIds("screen_saver_camera_dimming"), "set?value=" + encodeURIComponent(normalizeScreensaverCameraDimming(value))));
+    }
     function postScreensaverCameraImageMode(this: any, value?: any) {
         return postSelectWithObjectIds(entityName("screen_saver_camera_image_mode"), entityObjectIds("screen_saver_camera_image_mode"), normalizeScreensaverCameraImageMode(value));
     }
@@ -51,6 +56,10 @@ export function createArtworkPostApiFeature(
     }
     function postCoverArtPlaybackControl(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_cover_art_playback_control"), entityObjectIds("screen_saver_cover_art_playback_control"), on);
+    }
+    function postCoverArtTrackControls(on: boolean) {
+        const key = "screen_saver_cover_art_track_controls";
+        return postSwitchWithObjectIds(entityName(key), entityObjectIds(key), on);
     }
     function postCoverArtScreensaver(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_cover_art"), entityObjectIds("screen_saver_cover_art"), on);
@@ -107,9 +116,11 @@ export function createArtworkPostApiFeature(
         postPresenceSensorEntity,
         postScreensaverCameraEntity,
         postScreensaverCameraImageMode,
+        postScreensaverCameraDimming,
         postMediaPlayerSleepPrevention,
         postMediaPlayerSleepPreventionEntity,
         postCoverArtPlaybackControl,
+        postCoverArtTrackControls,
         postCoverArtScreensaver,
         postClockOverlay,
         postMetadataOverlay,

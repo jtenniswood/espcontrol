@@ -772,6 +772,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "omitDefault": true
       },
       {
+        "name": "pin_scramble",
+        "label": "Scramble PIN keypad",
+        "kind": "flag",
+        "defaultValue": "0",
+        "omitDefault": true
+      },
+      {
         "name": "actions",
         "label": "Visible Actions",
         "kind": "choice",
@@ -846,6 +853,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "pin_arm",
         "pin_disarm",
+        "pin_scramble",
         "actions",
         "icon_display",
         "label_display"
@@ -1181,7 +1189,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "1",
-          "0.5"
+          "0.5",
+          "0.1"
         ],
         "defaultValue": "1",
         "omitDefault": true
@@ -1304,7 +1313,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "1",
-          "0.5"
+          "0.5",
+          "0.1"
         ],
         "defaultValue": "1",
         "omitDefault": true
@@ -3058,10 +3068,70 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "options": ""
     }
   },
+  "screensaver": {
+    "label": "Screensaver",
+    "allowInSubpage": true,
+    "domains": [],
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "clear"
+        },
+        "label": {
+          "policy": "clear"
+        },
+        "icon": {
+          "policy": "default",
+          "value": "Monitor"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "type": {
+          "policy": "default",
+          "value": "screensaver"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "clear"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": []
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Monitor",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "screensaver",
+      "precision": "",
+      "options": ""
+    }
+  },
   "screen_lock": {
     "label": "Screen Lock",
     "allowInSubpage": true,
     "domains": [],
+    "options": [
+      {
+        "name": "screensaver_on_lock",
+        "label": "Screensaver on lock",
+        "kind": "flag",
+        "omitDefault": true
+      }
+    ],
     "normalization": {
       "fields": {
         "entity": {
@@ -3092,11 +3162,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "clear"
         },
         "options": {
-          "policy": "clear"
+          "policy": "keep"
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "screensaver_on_lock"
+      ]
     },
     "default": {
       "entity": "",
@@ -3262,10 +3334,52 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       {
-        "name": "sensor_colours",
-        "label": "Sensor Colour Conditions",
+        "name": "threshold_colors",
+        "label": "Threshold colours",
         "kind": "text",
-        "omitDefault": true
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
+      },
+      {
+        "name": "color_rules",
+        "label": "Conditional colours",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ]
       },
       {
         "name": "state_labels",
@@ -3404,7 +3518,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "large_numbers",
         "time_unit",
         "active_color",
-        "sensor_colours",
+        "threshold_colors",
+        "color_rules",
         "state_labels",
         "state_input",
         "state_output",
@@ -3685,7 +3800,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "label": "Weather",
     "allowInSubpage": true,
     "domains": [
-      "weather"
+      "weather",
+      "sensor",
+      "input_number"
     ],
     "options": [
       {
@@ -3695,21 +3812,136 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "",
           "today",
-          "tomorrow"
+          "tomorrow",
+          "daily",
+          "wind",
+          "rainfall",
+          "pressure",
+          "humidity",
+          "visibility",
+          "temperature"
         ],
         "defaultValue": "",
         "storageField": "precision",
         "omitDefault": true
       },
       {
-        "name": "large_numbers",
-        "label": "Large Temperature Numbers",
-        "kind": "flag",
+        "name": "wind_source",
+        "label": "Wind Source",
+        "kind": "choice",
+        "values": [
+          "weather",
+          "sensors"
+        ],
+        "defaultValue": "weather",
         "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "wind"
+          }
+        ],
         "supportedWhen": {
           "precision": [
-            "today",
-            "tomorrow"
+            "wind"
+          ]
+        }
+      },
+      {
+        "name": "rainfall_source",
+        "label": "Rainfall Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "rainfall"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "rainfall"
+          ]
+        }
+      },
+      {
+        "name": "pressure_source",
+        "label": "Air Pressure Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "pressure"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "pressure"
+          ]
+        }
+      },
+      {
+        "name": "humidity_source",
+        "label": "Humidity Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "humidity"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "humidity"
+          ]
+        }
+      },
+      {
+        "name": "temperature_source",
+        "label": "Temperature Source",
+        "kind": "choice",
+        "values": [
+          "sensor",
+          "forecast"
+        ],
+        "defaultValue": "sensor",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "temperature"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "temperature"
           ]
         }
       }
@@ -3730,7 +3962,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "keep"
         },
         "sensor": {
-          "policy": "clear"
+          "policy": "hook",
+          "hook": "normalize_weather_fields"
         },
         "unit": {
           "policy": "keep"
@@ -3750,7 +3983,11 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "large_numbers"
+        "wind_source",
+        "rainfall_source",
+        "pressure_source",
+        "humidity_source",
+        "temperature_source"
       ],
       "migrationActions": [
         "legacy_weather_forecast"
@@ -4113,6 +4350,100 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "unit": "",
       "type": "weather",
       "precision": "tomorrow",
+      "options": ""
+    }
+  },
+  "flights": {
+    "label": "Flights",
+    "allowInSubpage": true,
+    "domains": [
+      "sensor"
+    ],
+    "options": [
+      {
+        "name": "area",
+        "label": "Area view",
+        "kind": "choice",
+        "values": [
+          "current",
+          "entered",
+          "exited"
+        ],
+        "defaultValue": "current",
+        "omitDefault": true
+      },
+      {
+        "name": "title_source",
+        "label": "Title source",
+        "kind": "choice",
+        "values": [
+          "view",
+          "sensor"
+        ],
+        "defaultValue": "view",
+        "omitDefault": true
+      },
+      {
+        "name": "icon_source",
+        "label": "Icon source",
+        "kind": "choice",
+        "values": [
+          "auto",
+          "custom"
+        ],
+        "defaultValue": "auto",
+        "omitDefault": true
+      }
+    ],
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "keep"
+        },
+        "label": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "default_if_empty",
+          "value": "Travel"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "type": {
+          "policy": "default",
+          "value": "flights"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "keep"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": [
+        "area",
+        "title_source",
+        "icon_source"
+      ]
+    },
+    "default": {
+      "entity": "",
+      "label": "Current in area",
+      "icon": "Travel",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "flights",
+      "precision": "",
       "options": ""
     }
   }
@@ -4528,6 +4859,18 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
       "subpage": true
     }
   },
+  "screensaver": {
+    "driver": "screensaver",
+    "capabilities": {
+      "informationOnly": false,
+      "subscriptions": false,
+      "actions": true,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": false,
+      "subpage": true
+    }
+  },
   "webhook": {
     "driver": "webhook",
     "capabilities": {
@@ -4605,10 +4948,10 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
     "capabilities": {
       "informationOnly": true,
       "subscriptions": true,
-      "actions": false,
+      "actions": true,
       "numericControl": false,
-      "modal": false,
-      "runtimeAllocation": false,
+      "modal": true,
+      "runtimeAllocation": true,
       "subpage": true
     }
   },
@@ -4653,10 +4996,22 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
     "capabilities": {
       "informationOnly": true,
       "subscriptions": true,
+      "actions": true,
+      "numericControl": false,
+      "modal": true,
+      "runtimeAllocation": true,
+      "subpage": true
+    }
+  },
+  "flights": {
+    "driver": "flights",
+    "capabilities": {
+      "informationOnly": true,
+      "subscriptions": true,
       "actions": false,
       "numericControl": false,
       "modal": false,
-      "runtimeAllocation": false,
+      "runtimeAllocation": true,
       "subpage": true
     }
   }
@@ -4730,9 +5085,11 @@ export const CARD_CONTRACT_SUBPAGE_TYPE_CODES: Readonly<Record<string, string>> 
   "climate_control": "HC",
   "push": "P",
   "screen_lock": "SL",
+  "screensaver": "SS",
   "webhook": "WH",
   "internal": "I",
-  "subpage": "G"
+  "subpage": "G",
+  "flights": "FL"
 };
 export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string>> = {
   "TM": "timer",
@@ -4771,9 +5128,11 @@ export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string
   "HC": "climate_control",
   "P": "push",
   "SL": "screen_lock",
+  "SS": "screensaver",
   "WH": "webhook",
   "I": "internal",
-  "G": "subpage"
+  "G": "subpage",
+  "FL": "flights"
 };
 export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRule>> = {
   "": true,
@@ -4782,12 +5141,6 @@ export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRu
     "excludedPrecisions": [
       "icon",
       "text"
-    ]
-  },
-  "weather": {
-    "precisions": [
-      "today",
-      "tomorrow"
     ]
   },
   "calendar": true,
@@ -4802,8 +5155,10 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "actions": "actions",
   "active_color": "active_color",
   "alarm_card_type": "alarm_card_type",
+  "area": "area",
   "center_clock": "center_clock",
   "climate_tabs": "climate_tabs",
+  "color_rules": "color_rules",
   "confirm_message": "confirm_message",
   "confirm_no": "confirm_no",
   "confirm_off": "confirm_off",
@@ -4822,7 +5177,9 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "garage_mode": "garage_mode",
   "gate_mode": "gate_mode",
   "hidden": "hidden",
+  "humidity_source": "humidity_source",
   "icon_display": "icon_display",
+  "icon_source": "icon_source",
   "image_icon": "image_icon",
   "image_label": "image_label",
   "image_modal_mode": "image_modal_mode",
@@ -4845,13 +5202,16 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "pass64": "pass64",
   "pin_arm": "pin_arm",
   "pin_disarm": "pin_disarm",
+  "pin_scramble": "pin_scramble",
   "playlist_content_id": "playlist_content_id",
   "playlist_content_type": "playlist_content_type",
   "playlist_player_source": "playlist_player_source",
   "power_entity": "power_entity",
+  "pressure_source": "pressure_source",
+  "rainfall_source": "rainfall_source",
+  "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",
-  "sensor_colours": "sensor_colours",
   "speaker_group_entity": "speaker_group_entity",
   "ssid64": "ssid64",
   "state_entity": "state_entity",
@@ -4865,13 +5225,17 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
+  "threshold_colors": "threshold_colors",
   "time_unit": "time_unit",
+  "title_source": "title_source",
   "vacuum_mode": "vacuum_mode",
   "volume_max": "volume_max",
   "weather_mode": "weather_mode",
   "webhook_headers": "webhook_headers",
-  "wifi_tabs": "wifi_tabs"
+  "wifi_tabs": "wifi_tabs",
+  "wind_source": "wind_source"
 };
 
 function cardContractListContains(list: readonly string[] | undefined, value: string): boolean {

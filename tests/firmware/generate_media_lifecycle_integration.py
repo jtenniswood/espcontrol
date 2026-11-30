@@ -13,7 +13,7 @@ import re
 GROUPS = (
     ("button_grid_sliders.h", "", (
         "slider_deferred_geometry_refresh_cb", "slider_geometry_refresh_event_cb",
-        "slider_detach_runtime", "slider_geometry_delete_event_cb",
+        "slider_clear_value_hold", "slider_detach_runtime", "slider_geometry_delete_event_cb",
         "slider_bind_geometry_refresh",
     )),
     ("button_grid_media.h", "", (
@@ -37,7 +37,7 @@ GROUPS = (
 
 
 def definition(text: str, name: str) -> tuple[int, str]:
-    match = re.search(rf"^inline\s+[^;{{}}]*\b{re.escape(name)}\s*\([^;{{}}]*(?:\{{\}}[^;{{}}]*)*\)\s*\{{", text, re.M)
+    match = re.search(rf"^inline\s+[^;{{}}]*\b{re.escape(name)}\s*\([^;{{}}]*\)\s*\{{", text, re.M)
     if not match:
         raise ValueError(f"Missing production definition: {name}")
     # Ignore comments and literals while finding the matching closing brace.

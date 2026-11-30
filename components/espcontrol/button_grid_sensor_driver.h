@@ -32,45 +32,6 @@ inline void sensor_driver_apply_background(
       static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
 }
 
-inline void sensor_driver_apply_content_colour(lv_obj_t *obj, uint32_t colour) {
-  if (!obj) return;
-  if (lv_obj_check_type(obj, &lv_label_class)) {
-    lv_obj_set_style_text_color(obj, lv_color_hex(colour),
-      static_cast<lv_style_selector_t>(LV_PART_MAIN) |
-        static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
-  }
-  for (uint32_t i = 0; i < lv_obj_get_child_cnt(obj); i++) {
-    sensor_driver_apply_content_colour(lv_obj_get_child(obj, i), colour);
-  }
-}
-
-inline void sensor_driver_apply_colour(lv_obj_t *btn, uint32_t colour, bool custom_colour = true) {
-  if (!btn) return;
-  theme_set_content_background(btn, custom_colour);
-  lv_obj_set_style_bg_color(btn, lv_color_hex(colour),
-    static_cast<lv_style_selector_t>(LV_PART_MAIN) |
-      static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
-  const uint32_t text_colour = custom_colour ? readable_text_color_for_bg(colour) : current_theme().text_primary;
-  lv_obj_set_style_text_color(btn, lv_color_hex(text_colour),
-    static_cast<lv_style_selector_t>(LV_PART_MAIN) |
-      static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
-  sensor_driver_apply_content_colour(btn, text_colour);
-}
-
-inline uint32_t sensor_driver_default_colour(const SensorColourRules &rules) {
-  return rules.has_default_colour ? correct_display_color(rules.default_colour) : current_grid_sensor_surface_color();
-}
-
-inline std::function<void(esphome::StringRef)> sensor_driver_colour_observer(
-    lv_obj_t *btn, const SensorColourRules &rules) {
-  return [btn, rules](esphome::StringRef state) {
-    uint32_t colour = sensor_driver_default_colour(rules);
-    const bool matched = sensor_colour_matches(rules, state, colour);
-    if (matched) colour = correct_display_color(colour);
-    sensor_driver_apply_colour(btn, colour, matched || rules.has_default_colour);
-  };
-}
-
 inline bool sensor_driver_setup_visual(
     BtnSlot &slot, const ParsedCfg &config, const Context &context,
     const CardPalette &palette) {
@@ -95,10 +56,8 @@ inline bool sensor_driver_setup_visual(
   if (!local && config.precision == "icon") {
     lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
-    const char *icon = (config.icon.empty() || config.icon == "Auto")
-      ? find_icon("Auto")
-      : find_icon(config.icon.c_str());
-    lv_label_set_display_text(slot.icon_lbl, icon);
+    lv_label_set_display_text(slot.icon_lbl, find_icon("Minus"));
+    set_card_disabled_state(slot.btn, true);
     if (!config.label.empty()) lv_label_set_display_text(slot.text_lbl, config.label.c_str());
     return true;
   }
@@ -150,10 +109,11 @@ inline bool sensor_driver_refresh_layout(
 }
 
 inline bool sensor_driver_cleanup(
-    BtnSlot &, const ParsedCfg &, const Context &context) {
-  // Duration-card allocations are owned by the existing grid allocation
-  // tracker. Local sensor callbacks and controls retain their established
-  // registry lifetime across dashboard rebuilds.
+    BtnSlot &slot, const ParsedCfg &, const Context &context) {
+  // This is called before every visual rebind, including a change to a
+  // different card family. Stop old local values reaching reused labels.
+  local_sensor_unregister_owner(slot.btn);
+  lv_obj_remove_event_cb(slot.btn, local_sensor_owner_deleted);
   return sensor_driver_matches(context);
 }
 
@@ -171,15 +131,10 @@ inline void sensor_driver_register_local_value(
     control.precision = atoi(config.precision.c_str());
   }
 
-  auto &registry = local_sensor_registry();
-  size_t write_index = 0;
-  for (size_t read_index = 0; read_index < registry.size(); read_index++) {
-    if (registry[read_index].owner == control.owner) continue;
-    if (write_index != read_index) registry[write_index] = registry[read_index];
-    write_index++;
-  }
-  registry.resize(write_index);
-  registry.push_back(control);
+  local_sensor_unregister_owner(control.owner);
+  local_sensor_registry().push_back(control);
+  lv_obj_remove_event_cb(control.owner, local_sensor_owner_deleted);
+  lv_obj_add_event_cb(control.owner, local_sensor_owner_deleted, LV_EVENT_DELETE, nullptr);
 
 #ifdef USE_SENSOR
   if (!is_text) {
@@ -192,13 +147,7 @@ inline void sensor_driver_register_local_value(
           local_sensor_apply_value(key, value);
         });
       }
-      if (!std::isnan(esp_sensor->state) && control.sensor_lbl) {
-        char buffer[32];
-        if (control.precision == 1) snprintf(buffer, sizeof(buffer), "%.1f", esp_sensor->state);
-        else if (control.precision == 2) snprintf(buffer, sizeof(buffer), "%.2f", esp_sensor->state);
-        else snprintf(buffer, sizeof(buffer), "%.0f", esp_sensor->state);
-        lv_label_set_display_text(control.sensor_lbl, buffer);
-      }
+      local_sensor_render_numeric(control.sensor_lbl, control.precision, esp_sensor->state);
       break;
     }
   }
@@ -232,36 +181,23 @@ inline bool sensor_driver_bind_data(
     if (!config.entity.empty()) sensor_driver_register_local_value(slot, config);
     return true;
   }
-  const SensorColourRules colour_rules = parse_sensor_colour_rules(config);
-  const bool custom_colour = colour_rules.valid;
-  const uint32_t fallback_colour = custom_colour
-    ? sensor_driver_default_colour(colour_rules)
-    : palette.surface_sensor_val;
-  if (custom_colour) sensor_driver_apply_colour(slot.btn, fallback_colour, colour_rules.has_default_colour);
-  const std::optional<uint32_t> sensor_colour_override = palette.custom_background
-    ? std::optional<uint32_t>{palette.surface_sensor_val} : std::nullopt;
-  const std::string colour_entity = colour_rules.source.empty() ? config.sensor : colour_rules.source;
-  const bool colour_uses_displayed_sensor = custom_colour && colour_entity == config.sensor;
-  const auto colour_observer = custom_colour
-    ? sensor_driver_colour_observer(slot.btn, colour_rules)
-    : std::function<void(esphome::StringRef)>{};
-  if (custom_colour && !colour_uses_displayed_sensor && !colour_entity.empty()) {
-    ha_subscribe_state(colour_entity, colour_observer);
-  }
-  if (is_text_sensor_card(config)) {
-    if (!config.sensor.empty()) {
-      subscribe_sensor_text_card_value(
-        slot.text_lbl, config, slot.btn, sensor_active_color_enabled(config),
-        palette.on_val, true, sensor_colour_override,
-        colour_uses_displayed_sensor ? colour_observer : std::function<void(esphome::StringRef)>{});
-    }
-    return true;
-  }
+  const bool text = is_text_sensor_card(config);
   if (!config.sensor.empty()) {
+    auto colors = sensor_color_rules(config.options);
+    const bool conditional = !colors.rules.empty();
+    const bool active = !conditional && sensor_active_color_enabled(config);
+    const bool independent = config.precision == "icon" || config.precision == "time" ||
+      (!colors.entity.empty() && colors.entity != config.sensor);
+    uint32_t background = palette.custom_background ? palette.surface_sensor_val : UINT32_MAX;
+    if (conditional && colors.fallback) {
+      const bool theme = *colors.fallback == UINT32_MAX;
+      background = theme ? UINT32_MAX : current_grid_correct_color(*colors.fallback);
+      apply_sensor_background(slot.btn,
+        theme ? current_grid_sensor_surface_color() : background, !theme);
+    }
+
     if (config.precision == "icon") {
-      subscribe_sensor_icon_state(
-        slot.btn, slot.icon_lbl, config, sensor_active_color_enabled(config),
-        colour_uses_displayed_sensor ? colour_observer : std::function<void(esphome::StringRef)>{}, custom_colour);
+      subscribe_sensor_icon_state(slot.btn, slot.icon_lbl, config, active);
     } else if (config.precision == "time") {
       TimeSensorCtx *time = slot.config == nullptr
         ? grid_delete_with_owner(slot.btn, new TimeSensorCtx())
@@ -271,17 +207,23 @@ inline bool sensor_driver_bind_data(
       subscribe_time_sensor_value(
         time, config.sensor,
         cfg_option_value(config.options, SENSOR_TIME_UNIT_OPTION),
-        col_span > 1 ? 2 : 1,
-        colour_uses_displayed_sensor ? colour_observer : std::function<void(esphome::StringRef)>{});
+        col_span > 1 ? 2 : 1);
     } else {
-      subscribe_sensor_value(
-        slot.sensor_lbl, config.sensor, parse_precision(config.precision),
-        slot.unit_lbl, config.unit, slot.btn,
-        sensor_active_color_enabled(config), palette.on_val,
-        true, sensor_colour_override,
-        colour_uses_displayed_sensor ? colour_observer : std::function<void(esphome::StringRef)>{});
+      auto displayed_rules = independent ? std::vector<SensorColorRule>() : std::move(colors.rules);
+      if (text) {
+        subscribe_sensor_text_card_value(slot.text_lbl, config, slot.btn, active,
+          palette.on_val, true, background, std::move(displayed_rules));
+      } else {
+        subscribe_sensor_value(slot.sensor_lbl, config.sensor, parse_precision(config.precision),
+          slot.unit_lbl, config.unit, slot.btn, active, palette.on_val, true, background,
+          std::move(displayed_rules));
+      }
     }
-    if (config.label.empty()) subscribe_friendly_name(slot.text_lbl, config.sensor);
+    if (independent && conditional) {
+      if (colors.entity.empty()) colors.entity = config.sensor;
+      subscribe_sensor_color_rules(slot.btn, std::move(colors), background);
+    }
+    if (!text && config.label.empty()) subscribe_friendly_name(slot.text_lbl, config.sensor);
   }
   return true;
 }

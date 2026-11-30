@@ -46,6 +46,17 @@ export function normalizeThemeMode(value: unknown): string {
   return "Dark";
 }
 
+export function normalizeCardCurve(value: unknown): string {
+  const preset = String(value || "").trim().toLowerCase();
+  return preset === "small" ? "Small" : preset === "large" ? "Large" : "Medium";
+}
+
+export function cardCurveRadius(baseRadius: number, preset: unknown, radii?: Readonly<Record<string, number>>): number {
+  const curve = normalizeCardCurve(preset);
+  if (radii?.[curve] !== undefined) return radii[curve];
+  return Math.round(baseRadius * (curve === "Small" ? .6 : curve === "Medium" ? .8 : 1));
+}
+
 export function normalizeThemeAutoMethod(value: unknown): string {
   const method = String(value || "").trim().toLowerCase();
   return method === "sun" || method === "sunrise / sunset" || method === "sunrise_sunset"
@@ -95,6 +106,11 @@ export const DEFAULT_ALARM_DELAY_EXIT_ANNOUNCEMENT = "Alarm arming, please leave
 export function normalizeAlarmDelayAnnouncement(value: unknown, fallback: string): string {
   const text = String(value == null ? "" : value).trim();
   return (text || fallback).slice(0, 120);
+}
+
+export function normalizeClockBarTemperaturePrecision(value: unknown): number {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 && n <= 2 ? n : 0;
 }
 
 export function normalizeAlarmDelayBeepVolume(value: unknown): number {
@@ -172,6 +188,7 @@ export function normalizeScreensaverAction(value: unknown): string {
   const action = String(value || "").toLowerCase().replace(/[\s-]+/g, "_");
   if (action === "screen_dimmed" || action === "dimmed" || action === "dim") return "dim";
   if (action === "clock") return "clock";
+  if (action === "sensor_value") return "sensor_value";
   if (action === "camera") return "camera";
   return "off";
 }
@@ -180,8 +197,14 @@ export function screensaverActionOption(value: unknown): string {
   const action = normalizeScreensaverAction(value);
   if (action === "dim") return "Screen Dimmed";
   if (action === "clock") return "Clock";
+  if (action === "sensor_value") return "Sensor Value";
   if (action === "camera") return "Camera";
   return "Display Off";
+}
+
+export function normalizeScreensaverCameraDimming(value: unknown): number {
+  const n = parseFloat(String(value));
+  return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
 }
 
 export function normalizeScreensaverCameraImageMode(value: unknown): string {
@@ -372,6 +395,7 @@ export interface BackupPanelSettingsState {
   alarmDelayExitAnnouncement: string;
   alarmDelayBeepVolume: number;
   alarmDelayFinalCountdown: number;
+  clockBarTemperaturePrecision: number;
   temperatureDegreeSymbol: boolean;
   subpageChevron: boolean;
   timezone: string;
@@ -386,10 +410,14 @@ export interface BackupPanelSettingsState {
   ntpServer3: string;
   screensaverMode: string;
   presenceSensorEntity: string;
+  screensaverSensorEntity: string | undefined;
+  screensaverSensorLabel: string | undefined;
+  screensaverSensorUnit: string | undefined;
   screensaverCameraEntity: string;
   screensaverMetadataEntity: string;
   metadataOverlay: boolean;
   screensaverCameraImageMode: string;
+  screensaverCameraDimming: number;
   mediaPlayerSleepPrevention: boolean;
   mediaPlayerSleepPreventionEntity: string;
   coverArtScreensaver: boolean;
@@ -400,6 +428,7 @@ export interface BackupPanelSettingsState {
   coverArtAttributeConditions: string;
   coverArtDelay: unknown;
   coverArtPlaybackControl: boolean;
+  coverArtTrackControls: boolean;
   coverArtTrackOverlayDuration: unknown;
   coverArtHideExternalInput: boolean;
   coverArtHomeAssistantHost: string;
@@ -516,6 +545,7 @@ export function normalizeBackupPanelSettings(
     ),
     alarmDelayBeepVolume: normalizeAlarmDelayBeepVolume(settings.alarm_delay_beep_volume),
     alarmDelayFinalCountdown: normalizeAlarmDelayFinalCountdown(settings.alarm_delay_final_countdown),
+    clockBarTemperaturePrecision: normalizeClockBarTemperaturePrecision(settings.clock_bar_temperature_precision),
     temperatureDegreeSymbol: objectValue(settings, "temperature_degree_symbol") != null
       ? !!settings.temperature_degree_symbol
       : true,
@@ -540,7 +570,11 @@ export function normalizeBackupPanelSettings(
       : current.ntpServer3,
     screensaverMode: normalizeScreensaverMode(settings.screensaver_mode),
     presenceSensorEntity: String(settings.presence_sensor_entity || ""),
+    screensaverSensorEntity: typeof settings.screensaver_sensor_entity === "string" ? settings.screensaver_sensor_entity : undefined,
+    screensaverSensorLabel: typeof settings.screensaver_sensor_label === "string" ? settings.screensaver_sensor_label : undefined,
+    screensaverSensorUnit: typeof settings.screensaver_sensor_unit === "string" ? settings.screensaver_sensor_unit : undefined,
     screensaverCameraEntity: String(settings.screensaver_camera_entity || ""),
+    screensaverCameraDimming: normalizeScreensaverCameraDimming(settings.screensaver_camera_dimming),
     screensaverMetadataEntity: String(settings.screensaver_metadata_entity || ""),
     metadataOverlay: objectValue(settings, "metadata_overlay") != null
       ? !!settings.metadata_overlay
@@ -564,6 +598,7 @@ export function normalizeBackupPanelSettings(
       objectValue(settings, "cover_art_delay") != null ? settings.cover_art_delay : 10,
     ),
     coverArtPlaybackControl: objectValue(settings, "cover_art_playback_control") != null ? !!settings.cover_art_playback_control : true,
+    coverArtTrackControls: settings.cover_art_track_controls === true,
     coverArtTrackOverlayDuration: objectValue(settings, "cover_art_track_overlay_duration") != null ? settings.cover_art_track_overlay_duration : 5,
     coverArtHideExternalInput: objectValue(settings, "cover_art_hide_external_input") != null
       ? !!settings.cover_art_hide_external_input

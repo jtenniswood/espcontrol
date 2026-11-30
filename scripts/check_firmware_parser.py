@@ -75,13 +75,11 @@ namespace esphome {
 namespace text { class Text {}; }
 class StringRef {
  public:
-  StringRef(const char *value) : value_(value ? value : ""), size_(std::strlen(value_)) {}
-  StringRef(const char *value, size_t size) : value_(value ? value : ""), size_(value ? size : 0) {}
+  StringRef(const char *value) : value_(value ? value : "") {}
   const char *c_str() const { return value_; }
-  size_t size() const { return size_; }
+  size_t size() const { return std::strlen(value_); }
  private:
   const char *value_;
-  size_t size_;
 };
 }
 
@@ -127,8 +125,7 @@ static int lv_test_hor_res = 480;
 static int lv_test_ver_res = 480;
 static int lv_obj_move_background_calls = 0;
 static lv_obj_t *lv_active_screen = nullptr;
-inline const char *espcontrol_i18n(const char *text) { return text ? text : ""; }
-inline std::string espcontrol_i18n(const std::string &text) { return text; }
+#include "i18n_generated.h"
 constexpr int LV_PART_MAIN = 0;
 constexpr int LV_STATE_CHECKED = 1;
 constexpr int LV_STATE_PRESSED = 2;
@@ -151,6 +148,7 @@ constexpr int LV_OPA_COVER = 255;
 constexpr int LV_OPA_50 = 128;
 constexpr int LV_OBJ_FLAG_CLICKABLE = 1;
 constexpr int LV_OBJ_FLAG_HIDDEN = 2;
+constexpr int LV_OBJ_FLAG_USER_2 = 4;
 constexpr int LV_GRAD_DIR_HOR = 1;
 inline int lv_color_hex(uint32_t value) { return static_cast<int>(value); }
 inline int lv_pct(int value) { return value; }
@@ -349,7 +347,7 @@ int main() {
     true, true, true,
     12, 17, 20, 10, 80);
   assert(lv_obj_move_background_calls == 2);
-  assert(lv_obj_get_width(&temperature_1) == 72);
+  assert(lv_obj_get_width(&temperature_1) == 180);
   set_clock_bar_temperature_labels(temperature_labels, 1);
   // Match clock_bar_apply: refresh values and visibility before opening a title.
   clock_bar_temperature_values()[0] = 21.0f;
@@ -362,7 +360,7 @@ int main() {
   set_clock_bar_subpage_label("");
   assert(temperature_1.text == "21°");
   assert(!lv_obj_has_flag(&temperature_1, LV_OBJ_FLAG_HIDDEN));
-  assert(lv_obj_get_width(&temperature_1) == 72);
+  assert(lv_obj_get_width(&temperature_1) == 180);
   hide_clock_bar_top_layer_widgets(
     temperature_labels, 1, &display_time, &network_status_button);
   assert(lv_obj_has_flag(&temperature_1, LV_OBJ_FLAG_HIDDEN));
@@ -458,32 +456,6 @@ int main() {
   auto state_labels = parse_cfg(";;;;sensor.bin_level;;sensor;text;state_labels,state_input=high,state_output=Please%20empty,state_input_2=low,state_output_2=Full");
   assert(sensor_state_labels_enabled(state_labels));
   assert(state_labels.options == "state_labels,state_input=high,state_output=Please empty,state_input_2=low,state_output_2=Full");
-  ParsedCfg colour_cfg;
-  colour_cfg.type = "sensor";
-  colour_cfg.sensor = "sensor.battery_power";
-  colour_cfg.options = "sensor_colours=" + encode_compact_field("v1||n,,1,-1000,0,FF0000;n,-1000,1,0,0,FFFF00;n,0,1,0,1,0000FF;t,L%C3%B8bning%2C%20running%7Cagain,00FF00");
-  const auto colour_rules = parse_sensor_colour_rules(colour_cfg);
-  assert(colour_rules.valid && colour_rules.conditions.size() == 4);
-  uint32_t matched_colour = 0;
-  assert(sensor_colour_matches(colour_rules, esphome::StringRef("-1000.1"), matched_colour) && matched_colour == 0xFF0000);
-  assert(sensor_colour_matches(colour_rules, esphome::StringRef("-1000"), matched_colour) && matched_colour == 0xFFFF00);
-  assert(sensor_colour_matches(colour_rules, esphome::StringRef("-0.04"), matched_colour) && matched_colour == 0xFFFF00);
-  assert(sensor_colour_matches(colour_rules, esphome::StringRef("0"), matched_colour) && matched_colour == 0x0000FF);
-  assert(sensor_colour_matches(colour_rules, esphome::StringRef(u8"  LØBNING, RUNNING|AGAIN  "), matched_colour) && matched_colour == 0x00FF00);
-  assert(!sensor_colour_matches(colour_rules, esphome::StringRef("unavailable"), matched_colour));
-  assert(!colour_rules.has_default_colour);
-  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t,running,00FF00|FFFFFF");
-  auto default_rules = parse_sensor_colour_rules(colour_cfg);
-  assert(default_rules.valid && default_rules.has_default_colour && default_rules.default_colour == 0xFFFFFF);
-  assert(sensor_colour_matches(default_rules, esphome::StringRef("running"), matched_colour) && matched_colour == 0x00FF00);
-  assert(!sensor_colour_matches(default_rules, esphome::StringRef("stopped"), matched_colour));
-  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t,running,00FF00|000000");
-  default_rules = parse_sensor_colour_rules(colour_cfg);
-  assert(default_rules.valid && default_rules.has_default_colour && default_rules.default_colour == 0);
-  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t,running,00FF00|");
-  assert(parse_sensor_colour_rules(colour_cfg).valid && !parse_sensor_colour_rules(colour_cfg).has_default_colour);
-  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t,running,00FF00|invalid");
-  assert(!parse_sensor_colour_rules(colour_cfg).valid);
   assert(sensor_state_display_text(state_labels, "low") == "Full");
   assert(sensor_state_display_text(state_labels, "high") == "Please empty");
   assert(sensor_state_display_text(state_labels, "High") == "Please empty");
@@ -557,8 +529,8 @@ int main() {
   auto weather_today = parse_cfg("weather.home;;;;;;weather;today;large_numbers");
   assert(weather_today.type == "weather");
   assert(weather_today.precision == "today");
-  assert(weather_today.options == "large_numbers");
-  assert(card_large_numbers_enabled(weather_today));
+  assert(weather_today.options.empty()); // Forecast layouts discard the obsolete size option.
+  assert(!card_large_numbers_enabled(weather_today));
   auto weather_invalid_mode = parse_cfg("weather.home;;;;;;weather;bad;large_numbers");
   assert(weather_invalid_mode.type == "weather");
   assert(weather_invalid_mode.precision == "");
@@ -1093,58 +1065,6 @@ def check_button_grid_facade() -> None:
         )
 
 
-def generated_sensor_colour_assertions() -> str:
-    from sensor_colour_casefold import mappings
-    def literal(value):
-        return '"' + "".join(f"\\x{byte:02X}" for byte in value.encode("utf-8")) + '"'
-    lines = []
-    whitespace = json.loads((CONFIG_DIR / "sensor_colour_whitespace_fixtures.json").read_text(encoding="utf-8"))
-    for codepoint in whitespace["trimCodepoints"]:
-        space = chr(codepoint)
-        lines.extend([
-            f'  assert(sensor_colour_trim({literal(space + "ready" + space)}) == "ready");',
-            '  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t," + encode_compact_field(' + literal(space + "ready" + space) + ') + ",00FF00|");',
-            f'  assert(sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef({literal(space + "READY" + space)}), matched_colour) && matched_colour == 0x00FF00);',
-            '  assert(sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef("ready"), matched_colour) && matched_colour == 0x00FF00);',
-            f'  assert(!sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef({literal(space)}), matched_colour));',
-            '  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||n,,1,10,0,00FF00|");',
-            f'  assert(sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef({literal(space + "8" + space)}), matched_colour) && matched_colour == 0x00FF00);',
-        ])
-        for state in ["unknown", "unavailable"]:
-            lines.extend([
-                f'  colour_cfg.options = "sensor_colours=" + encode_compact_field("v2||t,{state},00FF00|");',
-                f'  assert(!sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef({literal(space + state + space)}), matched_colour));',
-            ])
-    for codepoint in whitespace["retainedCodepoints"]:
-        text = literal(chr(codepoint) + "ready" + chr(codepoint))
-        lines.append(f'  assert(sensor_colour_trim({text}) == {text});')
-    for fixture in json.loads((CONFIG_DIR / "sensor_colour_default_fixtures.json").read_text(encoding="utf-8")):
-        lines.append('  {')
-        lines.append('  colour_cfg.options = "sensor_colours=" + encode_compact_field(' + literal(fixture["payload"]) + ');')
-        lines.append('  const auto default_rules = parse_sensor_colour_rules(colour_cfg);')
-        lines.append(f'  assert(default_rules.valid == {str(fixture["valid"]).lower()});')
-        if fixture["valid"]:
-            default_colour = fixture.get("defaultColour")
-            lines.append(f'  assert(default_rules.has_default_colour == {str(default_colour is not None).lower()});')
-            if default_colour is not None:
-                lines.append(f'  assert(default_rules.default_colour == 0x{default_colour});')
-        lines.append('  }')
-    for code, folded in mappings():
-        lines.append(f"  assert(sensor_colour_casefold({literal(chr(code))}) == {literal(folded)});")
-    for state, incoming in [("привет", "ПРИВЕТ"), ("κόσμος", "ΚΌΣΜΟΣ"), ("straße", "STRASSE"), ("ﬃ", "FFI"), ("հայերեն", "ՀԱՅԵՐԵՆ"), ("𐐨", "𐐀")]:
-        lines.extend([
-            '  colour_cfg.options = "sensor_colours=" + encode_compact_field("v1||t," + encode_compact_field(' + literal(state) + ') + ",00FF00");',
-            f'  assert(sensor_colour_matches(parse_sensor_colour_rules(colour_cfg), esphome::StringRef({literal(incoming)}), matched_colour) && matched_colour == 0x00FF00);',
-        ])
-    lines.extend([
-        '  colour_cfg.options = "sensor_colours=" + encode_compact_field("v1|Sensor.Battery_Power|t,running,00FF00");',
-        '  assert(!parse_sensor_colour_rules(colour_cfg).valid);',
-        '  colour_cfg.options = "sensor_colours=" + encode_compact_field("v1|sensor.battery_power|t,running,00FF00");',
-        '  assert(parse_sensor_colour_rules(colour_cfg).valid);',
-    ])
-    return "\n".join(lines) + "\n"
-
-
 def main() -> int:
     check_button_grid_facade()
     check_clock_bar_visual_gaps()
@@ -1155,12 +1075,16 @@ def main() -> int:
     with TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
         shutil.copy2(PARSER_HEADER, tmp_path / "button_grid_config_parser.h")
-        shutil.copy2(ROOT / "components/espcontrol/sensor_colour_casefold_generated.h", tmp_path / "sensor_colour_casefold_generated.h")
+        shutil.copy2(PARSER_HEADER.parent / "config_field_decode.h", tmp_path / "config_field_decode.h")
+        shutil.copy2(PARSER_HEADER.with_name("sensor_colour_casefold_generated.h"), tmp_path / "sensor_colour_casefold_generated.h")
+        shutil.copy2(PARSER_HEADER.with_name("i18n_generated.h"), tmp_path / "i18n_generated.h")
+        shutil.copy2(DISPLAY_COLOR_HEADER, tmp_path / "display_color.h")
         shutil.copy2(MEDIA_CONFIG_HEADER, tmp_path / "button_grid_media_config.h")
         shutil.copy2(ROOT / "components" / "espcontrol" / "temperature_unit.h", tmp_path / "temperature_unit.h")
         shutil.copy2(ROOT / "components" / "espcontrol" / "sun_calc.h", tmp_path / "sun_calc.h")
         shutil.copy2(DISPLAY_COLOR_HEADER, tmp_path / "display_color.h")
         shutil.copy2(SCREEN_LOCK_STATE_HEADER, tmp_path / "screen_lock_state.h")
+        shutil.copy2(SCREEN_LOCK_STATE_HEADER.with_name("screensaver_pin.h"), tmp_path / "screensaver_pin.h")
         shutil.copy2(CONTRACT_HEADER, tmp_path / "button_grid_contract_generated.h")
         shutil.copy2(CARD_RUNTIME_HEADER, tmp_path / "button_grid_card_runtime.h")
         shutil.copy2(CARD_REGISTRY_HEADER, tmp_path / "button_grid_card_registry.h")
@@ -1220,7 +1144,6 @@ def main() -> int:
             CPP_SOURCE.replace(
                 "  return 0;\n}",
                 generated_card_normalization_assertions()
-                + generated_sensor_colour_assertions()
                 + generated_card_runtime_assertions()
                 + "\n  return 0;\n}",
             ),

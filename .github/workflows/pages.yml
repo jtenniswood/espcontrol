@@ -50,7 +50,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26
 
       - name: Install dependencies
         run: |
@@ -84,27 +84,11 @@ jobs:
             echo "No published release exists yet; keeping the checked-in web asset compatibility list."
             exit 0
           fi
-          python3 scripts/prepare_release_web_assets.py --legacy-only "${RELEASE_TAG}"
-
-          LEGACY_WEB_DIR="${RUNNER_TEMP}/espcontrol-published-web"
-          LEGACY_WEB_MANIFEST="${LEGACY_WEB_DIR}/web-assets.json"
-          LEGACY_WEB_ARGS=()
-          mkdir -p "${LEGACY_WEB_DIR}"
-          if curl -fsSL "https://jtenniswood.github.io/espcontrol/webserver/web-assets.json" \
-            -o "${LEGACY_WEB_MANIFEST}"; then
-            BUNDLE_PATH=$(jq -er '[.bundles[] | select(any(.firmwareVersions[]?; . != "dev"))][0].path' \
-              "${LEGACY_WEB_MANIFEST}")
-            if [[ ! "${BUNDLE_PATH}" =~ ^bundles/[0-9a-f]{64}/www\.js$ ]]; then
-              echo "::error::Published web asset manifest has an invalid bundle path"
-              exit 1
-            fi
-            mkdir -p "docs/public/webserver/$(dirname "${BUNDLE_PATH}")"
-            curl -fsSL "https://jtenniswood.github.io/espcontrol/webserver/${BUNDLE_PATH}" \
-              -o "docs/public/webserver/${BUNDLE_PATH}"
-            LEGACY_WEB_ARGS=(--legacy-web-manifest "${LEGACY_WEB_MANIFEST}")
-          else
-            echo "::warning::Could not download the published web asset manifest; using the checked-in fallback bundle."
-          fi
+          LEGACY_WEB_DIR=$(mktemp -d)
+          trap 'rm -rf "${LEGACY_WEB_DIR}"' EXIT
+          python3 scripts/prepare_release_web_assets.py --legacy-only "${RELEASE_TAG}" \
+            --published-web-assets "${LEGACY_WEB_DIR}"
+          LEGACY_WEB_ARGS=(--legacy-web-manifest "${LEGACY_WEB_DIR}/web-assets.json")
           python3 scripts/build.py www --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
           python3 scripts/build.py www --check --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
 
@@ -131,7 +115,9 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: devices/manifest.json
+          sparse-checkout: |
+            devices/manifest.json
+            product/release_contract.json
           sparse-checkout-cone-mode: false
 
       - name: Set device slugs
@@ -148,7 +134,25 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=30")
           STABLE_RELEASES_JSON=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and (.prerelease | not))][0:5]')
-          RELEASE_COUNT=$(printf '%s' "${STABLE_RELEASES_JSON}" | jq 'length')
+          # Older firmware and its immutable editor need the read/import-only
+          # release even after it rolls out of the normal version history.
+          GATEWAY_TAG=$(jq -er '.panelConfigCompatibility.legacyGatewayRelease' product/release_contract.json)
+          GATEWAY_RELEASE=$(jq -c --arg tag "${GATEWAY_TAG}" \
+            'first(.[] | select(.tag_name == $tag and (.draft | not) and (.prerelease | not))) // empty' \
+            <<< "${RELEASES_JSON}")
+          if [ -z "${GATEWAY_RELEASE}" ]; then
+            GATEWAY_RELEASE=$(curl -fsSL \
+              -H "Authorization: Bearer ${GH_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/tags/${GATEWAY_TAG}")
+          fi
+          jq -e --arg tag "${GATEWAY_TAG}" \
+            '.tag_name == $tag and (.draft | not) and (.prerelease | not)' \
+            <<< "${GATEWAY_RELEASE}" >/dev/null
+          STABLE_RELEASES_JSON=$(jq -c --argjson gateway "${GATEWAY_RELEASE}" \
+            'if any(.[]; .tag_name == $gateway.tag_name) then . else . + [$gateway] end' \
+            <<< "${STABLE_RELEASES_JSON}")
+          RELEASE_COUNT=$(jq 'length' <<< "${STABLE_RELEASES_JSON}")
 
           if [ "${RELEASE_COUNT}" -eq 0 ]; then
             echo "::warning::No stable firmware releases found"
@@ -186,11 +190,43 @@ jobs:
               "${MANIFEST_PATH}"
           }
 
+          NATIVE_RELEASES=()
+          NATIVE_ONLY_RELEASES=()
+          GATEWAY_PHASE=
+          for IDX in $(seq 0 $((RELEASE_COUNT - 1))); do
+            RELEASE_JSON=$(printf '%s' "${STABLE_RELEASES_JSON}" | jq -c ".[$IDX]")
+            if ! jq -e 'any(.assets[]; .name == "release-manifest.json")' <<< "${RELEASE_JSON}" >/dev/null; then
+              continue
+            fi
+            RELEASE_TAG=$(jq -r '.tag_name' <<< "${RELEASE_JSON}")
+            CONTRACT_TMP=$(mktemp)
+            download_asset "${RELEASE_JSON}" release-manifest.json "${CONTRACT_TMP}"
+            PHASE=$(jq -er --arg tag "${RELEASE_TAG}" \
+              'select(.releaseVersion == $tag) | .releaseContract.panelConfigCompatibility.phase // "legacy"' \
+              "${CONTRACT_TMP}")
+            rm -f "${CONTRACT_TMP}"
+            if [ "${RELEASE_TAG}" = "${GATEWAY_TAG}" ]; then
+              GATEWAY_PHASE="${PHASE}"
+            fi
+            case "${PHASE}" in
+              read-import-only) NATIVE_RELEASES+=("${RELEASE_TAG}") ;;
+              native-only)
+                NATIVE_RELEASES+=("${RELEASE_TAG}")
+                NATIVE_ONLY_RELEASES+=("${RELEASE_TAG}")
+                ;;
+            esac
+          done
+
+          if [ "${GATEWAY_PHASE}" != read-import-only ]; then
+            echo "::error::The compatibility gateway is missing its read/import-only release contract"
+            exit 1
+          fi
+
           for SLUG in $DEVICE_SLUGS; do
             mkdir -p "firmware/${SLUG}"
             INDEX_ENTRIES=$(mktemp)
+            NATIVE_INDEX_ENTRIES=$(mktemp)
             HAVE_CURRENT=false
-            : > "${INDEX_ENTRIES}"
 
             for IDX in $(seq 0 $((RELEASE_COUNT - 1))); do
               RELEASE_JSON=$(printf '%s' "${STABLE_RELEASES_JSON}" | jq -c ".[$IDX]")
@@ -208,7 +244,12 @@ jobs:
               fi
               VERSION_PATH=$(printf '%s' "${VERSION}" | sed 's/[^A-Za-z0-9._-]/_/g')
 
-              if [ "${HAVE_CURRENT}" = false ]; then
+              IS_GATEWAY=false
+              if [ "${HAVE_CURRENT}" = false ] && \
+                 { [ "${#NATIVE_ONLY_RELEASES[@]}" -eq 0 ] || [ "${RELEASE_TAG}" = "${GATEWAY_TAG}" ]; }; then
+                IS_GATEWAY=true
+              fi
+              if [ "${IS_GATEWAY}" = true ]; then
                 OTA_OUTPUT="firmware/${SLUG}/${SLUG}.ota.bin"
                 OTA_INDEX_PATH="${SLUG}.ota.bin"
               else
@@ -220,7 +261,7 @@ jobs:
                 continue
               fi
 
-              if [ "${HAVE_CURRENT}" = false ]; then
+              if [ "${IS_GATEWAY}" = true ]; then
                 cp "${MANIFEST_TMP}" "firmware/${SLUG}/manifest.json"
                 download_asset "${RELEASE_JSON}" "${SLUG}.factory.bin" "firmware/${SLUG}/${SLUG}.factory.bin" || true
                 RECOVERY_MANIFEST="firmware/${SLUG}/recovery/manifest.json"
@@ -239,24 +280,42 @@ jobs:
                 echo "::warning::${SLUG} ${VERSION} manifest does not include an OTA md5"
                 continue
               fi
+              NATIVE_MANIFEST="firmware/${SLUG}/native.json"
+              if [ ! -f "${NATIVE_MANIFEST}" ] && [[ " ${NATIVE_RELEASES[*]} " == *" ${RELEASE_TAG} "* ]]; then
+                jq --arg path "${OTA_INDEX_PATH}" \
+                  '.builds |= map(del(.parts) | .ota.path = $path)' \
+                  "${MANIFEST_TMP}" > "${NATIVE_MANIFEST}"
+              fi
               ENTRY_RELEASE_URL=$(ota_release_url "${MANIFEST_TMP}" "${SLUG}.ota.bin")
               if [ -z "${ENTRY_RELEASE_URL}" ]; then
                 ENTRY_RELEASE_URL="${RELEASE_HTML_URL}"
               fi
 
-              jq -n \
+              ENTRY=$(jq -cn \
                 --arg version "${VERSION}" \
                 --arg release_url "${ENTRY_RELEASE_URL}" \
                 --arg ota_path "${OTA_INDEX_PATH}" \
                 --arg ota_md5 "${OTA_MD5}" \
-                '{version:$version, release_url:$release_url, ota:{path:$ota_path, md5:$ota_md5}}' \
-                >> "${INDEX_ENTRIES}"
+                '{version:$version, release_url:$release_url, ota:{path:$ota_path, md5:$ota_md5}}')
+              printf '%s\n' "${ENTRY}" >> "${NATIVE_INDEX_ENTRIES}"
+              if [[ " ${NATIVE_ONLY_RELEASES[*]} " != *" ${RELEASE_TAG} "* ]]; then
+                printf '%s\n' "${ENTRY}" >> "${INDEX_ENTRIES}"
+              fi
             done
 
             if [ -s "${INDEX_ENTRIES}" ]; then
               jq -s --arg device "${SLUG}" '{device:$device, versions:.}' \
                 "${INDEX_ENTRIES}" > "firmware/${SLUG}/versions.json"
             fi
+            if [ -s "${NATIVE_INDEX_ENTRIES}" ]; then
+              jq -s --arg device "${SLUG}" '{device:$device, versions:.}' \
+                "${NATIVE_INDEX_ENTRIES}" > "firmware/${SLUG}/native-versions.json"
+            fi
+            if [ "${#NATIVE_ONLY_RELEASES[@]}" -gt 0 ] && [ "${HAVE_CURRENT}" = false ]; then
+              echo "::error::${SLUG} is missing the compatibility gateway firmware"
+              exit 1
+            fi
+            rm -f "${INDEX_ENTRIES}" "${NATIVE_INDEX_ENTRIES}"
           done
 
       - name: Download firmware from latest pre-release
@@ -298,7 +357,7 @@ jobs:
       - name: Verify firmware assets
         run: |
           MISSING=false
-          OPTIONAL_FIRMWARE_SLUGS="guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 esp32-p4-86"
+          OPTIONAL_FIRMWARE_SLUGS="guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86"
           for SLUG in $DEVICE_SLUGS; do
             MANIFEST="firmware/${SLUG}/manifest.json"
             if [ ! -f "$MANIFEST" ]; then
@@ -346,9 +405,38 @@ jobs:
           path: dist/firmware
 
       - name: Upload pages artifact
+        id: pages-artifact
         uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+      - name: Wait for Pages artifact to appear
+        timeout-minutes: 2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        shell: bash
+        run: |
+          if [[ -z "$PAGES_ARTIFACT_ID" ]]; then
+            echo '::error::The Pages upload did not return an artifact ID.'
+            exit 1
+          fi
+
+          # The upload can finish before GitHub lists the artifact for this run.
+          for attempt in {1..12}; do
+            if artifact_ids=$(gh api --method GET \
+              "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+              -f name=github-pages --jq '.artifacts[] | select(.expired == false) | .id') \
+              && [[ "$artifact_ids" == "$PAGES_ARTIFACT_ID" ]]; then
+              echo "Pages artifact $PAGES_ARTIFACT_ID is available."
+              exit 0
+            fi
+            if [[ "$attempt" -lt 12 ]]; then
+              sleep 5
+            fi
+          done
+          echo "::error::Could not confirm Pages artifact $PAGES_ARTIFACT_ID as the only active github-pages artifact for run $GITHUB_RUN_ID."
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
@@ -359,6 +447,6 @@ jobs:
           python3 scripts/check_public_firmware.py
           --base-url "${{ steps.deployment.outputs.page_url }}"
           --manifest devices/manifest.json
-          --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 esp32-p4-86
+          --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86
           --retries 5
           --delay 20

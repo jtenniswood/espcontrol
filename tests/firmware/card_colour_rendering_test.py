@@ -1,5 +1,6 @@
 """Exercise production colour palettes, sensor backgrounds and state updates."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -15,13 +16,12 @@ source = r'''
 #include <cstdio>
 #include <cstring>
 #include <functional>
-#include <optional>
 #include <map>
 #include <string>
 #include <vector>
 struct lv_obj_t;
 void lv_label_set_text(lv_obj_t *, const char *) {}
-std::string espcontrol_i18n(const std::string &text) { return text; }
+#include "i18n_generated.h"
 #include "button_grid_config_parser.h"
 #define ESPCONTROL_SUBPAGE_PARSER_ONLY
 #include "button_grid_subpages.h"
@@ -32,15 +32,19 @@ using lv_style_selector_t = int;
 constexpr int LV_PART_MAIN = 0, LV_STATE_DEFAULT = 0, LV_STATE_CHECKED = 1, LV_STATE_PRESSED = 2;
 constexpr int LV_EVENT_ALL = 0, LV_EVENT_PRESSED = 3, LV_EVENT_RELEASED = 4, LV_EVENT_PRESS_LOST = 5;
 constexpr int LV_OPA_COVER = 255, LV_OPA_TRANSP = 0;
-struct lv_event_t { lv_obj_t *target; int code; };
+struct lv_event_t { lv_obj_t *target; int code; void *user_data = nullptr; void *param = nullptr; };
+struct lv_area_t { int x1 = 0, y1 = 0, x2 = 39, y2 = 39; };
 using lv_event_cb_t = void (*)(lv_event_t *);
 struct lv_obj_t {
-  uint32_t background[3] = {}, text[3] = {};
+  uint32_t background[3] = {}, text[3] = {}, gradient[3] = {};
+  int gradient_direction[3] = {};
   int state = 0;
   int flags = 0;
   std::vector<lv_event_cb_t> events;
   std::vector<lv_obj_t *> children;
   std::string content;
+  lv_area_t area;
+  lv_obj_t *parent = nullptr;
 };
 struct BtnSlot { lv_obj_t *btn, *icon_lbl = nullptr, *text_lbl = nullptr; };
 struct AlarmCardCtx { lv_obj_t *btn; uint32_t off_color; bool off_theme_owned = false; int theme_red_percent = 100, theme_green_percent = 100, theme_blue_percent = 100; };
@@ -49,10 +53,14 @@ struct DisplayProfile {
 };
 uint32_t lv_color_hex(uint32_t rgb) { return rgb; }
 void theme_set_content_background(lv_obj_t *, bool) {}
-uint32_t current_grid_sensor_surface_color() { return theme_display_color(current_theme().surface_sensor); }
+uint32_t current_grid_sensor_surface_color() { return current_theme().surface_sensor; }
 uint32_t current_grid_sensor_color() { return current_theme().surface_secondary; }
+uint32_t current_grid_correct_color(uint32_t rgb) { return rgb; }
 void lv_obj_set_style_bg_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->background[selector] = rgb; }
 void lv_obj_set_style_text_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->text[selector] = rgb; }
+constexpr int LV_GRAD_DIR_HOR = 1;
+void lv_obj_set_style_bg_grad_color(lv_obj_t *obj, uint32_t rgb, int selector) { obj->gradient[selector] = rgb; }
+void lv_obj_set_style_bg_grad_dir(lv_obj_t *obj, int direction, int selector) { obj->gradient_direction[selector] = direction; }
 void lv_obj_set_style_bg_opa(lv_obj_t *, int, int) {}
 void lv_obj_set_style_border_color(lv_obj_t *, uint32_t, int) {}
 void lv_obj_set_style_border_width(lv_obj_t *, int, int) {}
@@ -96,14 +104,20 @@ struct MediaNowPlayingCtx {
 };
 bool image_card_media_artwork_visible(const ImageCardCtx *ctx) { return ctx && ctx->artwork_visible; }
 void set_card_content_disabled(lv_obj_t *, bool) {}
-constexpr int LV_STATE_DISABLED = 4, LV_OBJ_FLAG_HIDDEN = 1, LV_OBJ_FLAG_CLICKABLE = 2;
+constexpr int LV_STATE_DISABLED = 4, LV_OBJ_FLAG_HIDDEN = 1, LV_OBJ_FLAG_CLICKABLE = 2, LV_OBJ_FLAG_USER_2 = 1<<28;
+void set_card_disabled_state(lv_obj_t *obj, bool disabled) {
+  if (!obj) return;
+  if (disabled) lv_obj_add_state(obj, LV_STATE_DISABLED);
+  else lv_obj_clear_state(obj, LV_STATE_DISABLED);
+}
+bool lv_obj_has_flag(lv_obj_t *obj,int flag){return (obj->flags & flag)!=0;}
 constexpr int LV_OPA_50 = 128, MEDIA_CONTROL_SPEAKER_VOLUME_TEXT_OPA = 204;
 using lv_coord_t = int;
 void lv_obj_add_flag(lv_obj_t *obj, int flag) { obj->flags |= flag; }
 void lv_obj_clear_flag(lv_obj_t *obj, int flag) { obj->flags &= ~flag; }
 void lv_obj_set_style_opa(lv_obj_t *, int, int) {}
 void lv_obj_set_style_text_opa(lv_obj_t *, int, int) {}
-int lv_obj_get_height(lv_obj_t *) { return 40; }
+int lv_obj_get_height(lv_obj_t *obj) { return obj->area.y2 - obj->area.y1 + 1; }
 void lv_obj_set_height(lv_obj_t *, int) {}
 struct MediaControlCtx {
   uint32_t accent_color;
@@ -131,16 +145,46 @@ void media_volume_set_button_enabled(lv_obj_t *, bool) {}
 int media_control_volume_max_pct(MediaControlCtx *) { return 100; }
 size_t lv_obj_get_child_cnt(lv_obj_t *obj) { return obj->children.size(); }
 lv_obj_t *lv_obj_get_child(lv_obj_t *obj, size_t index) { return obj->children[index]; }
+int lv_obj_get_width(lv_obj_t *obj) { return obj->area.x2 - obj->area.x1 + 1; }
+lv_obj_t *lv_obj_get_parent(lv_obj_t *obj) { return obj->parent; }
+void lv_obj_get_coords(lv_obj_t *obj, lv_area_t *area) { *area = obj->area; }
+uint32_t lv_obj_get_style_bg_color(lv_obj_t *obj, int) { return obj->background[0]; }
+uint32_t lv_color_to_int(uint32_t color) { return color; }
+bool lv_color_eq(uint32_t a, uint32_t b) { return a == b; }
+void *lv_event_get_user_data(lv_event_t *event) { return event->user_data; }
+void *lv_event_get_param(lv_event_t *event) { return event->param; }
+bool lv_area_intersect(lv_area_t *result, const lv_area_t *a, const lv_area_t *b) {
+  *result = {std::max(a->x1, b->x1), std::max(a->y1, b->y1), std::min(a->x2, b->x2), std::min(a->y2, b->y2)};
+  return result->x1 <= result->x2 && result->y1 <= result->y2;
+}
+constexpr int LV_DRAW_TASK_TYPE_LABEL = 1;
+struct lv_layer_t { lv_area_t _clip_area; };
+struct lv_draw_label_dsc_t { struct { lv_layer_t *layer; } base; uint32_t color; int text_local = 0; };
+struct lv_draw_task_t { int type; lv_area_t area, clip_area; lv_draw_label_dsc_t *descriptor; };
+struct DrawnLabel { lv_area_t area, clip; uint32_t color; };
+std::vector<DrawnLabel> drawn_labels;
+int lv_draw_task_get_type(lv_draw_task_t *task) { return task->type; }
+void *lv_draw_task_get_draw_dsc(lv_draw_task_t *task) { return task->descriptor; }
+void lv_draw_label(lv_layer_t *layer, lv_draw_label_dsc_t *descriptor, lv_area_t *area) {
+  assert(descriptor->text_local == 1);
+  drawn_labels.push_back({*area, layer->_clip_area, descriptor->color});
+}
 '''
 grid = (headers / "button_grid_grid.h").read_text()
+layout = (headers / "button_grid_layout.h").read_text()
+source += "\n" + "\n".join(re.findall(r"^constexpr char CARD_SIZE_.*?;$", layout, re.MULTILINE))
 
 groups = (
+    ("button_grid_slider_contrast.h", "", ("slider_text_contrast_event_cb",)),
     ("button_grid_display.h", "", ("display_correct_color",)),
-    ("button_grid_layout.h", "", ("parse_hex_color", "apply_button_colors", "apply_card_descendant_text_color", "sync_card_checked_text_color", "card_text_contrast_event_cb", "bind_card_text_contrast_events", "set_card_checked_state")),
-    ("button_grid_grid.h", "", ("grid_sensor_surface_is_theme_owned", "card_palette_for_config")),
+    ("button_grid_layout.h", "", ("grid_token_has_span_suffix", "parse_hex_color", "apply_button_colors", "apply_button_on_pattern", "apply_card_descendant_text_color", "sync_card_checked_text_color", "card_text_contrast_event_cb", "bind_card_text_contrast_events", "set_card_checked_state")),
+    ("button_grid_grid.h", "", ("card_palette_for_config",)),
+    ("button_grid_subpages.h", "", ("get_subpage_order", "subpage_back_token_span", "get_subpage_back_label", "get_subpage_back_color")),
+    ("button_grid_grid.h", "", ("apply_subpage_back_colors",)),
     ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_apply_background",)),
     ("button_grid_weather_driver.h", "espcontrol::cards", ("weather_driver_apply_background",)),
-    ("button_grid_subscriptions.h", "", ("apply_sensor_active_color", "subscribe_sensor_text_card_value")),
+    ("clock_bar.h", "", ("format_fixed_decimal",)),
+    ("button_grid_subscriptions.h", "", ("apply_sensor_background", "apply_sensor_active_color", "apply_sensor_color_rules", "subscribe_sensor_color_rules", "subscribe_sensor_value", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
     ("button_grid_status_entity_driver.h", "espcontrol::cards", ("status_entity_driver_matches", "status_entity_driver_state_active", "status_entity_driver_active_color_enabled", "status_entity_driver_bind_data")),
     ("button_grid_alarm.h", "", ("alarm_theme_off_color", "alarm_set_card_state_colors")),
     ("button_grid_media.h", "", ("media_cover_art_apply_theme", "media_control_refresh_speaker_row")),
@@ -159,8 +203,85 @@ for filename, namespace, names in groups:
 source += r'''
 #line 1 "card_colour_rendering_cases"
 int main() {
+  // Exercise a glyph crossing each fill edge, including reversed cover fills.
+  // Every visible pixel must use the foreground of the surface beneath it.
+  for (bool pale_base : {false, true}) for (bool horizontal : {false, true})
+    for (bool inverted : {false, true}) for (int percent : {0, 1, 10, 50, 90, 99, 100}) {
+      lv_obj_t button, fill;
+      button.area = {0, 0, 99, 99};
+      button.background[0] = pale_base ? 0xFFFFFF : 0x313131;
+      button.text[0] = display_text_color_for_bg(button.background[0]);
+      fill.parent = &button;
+      fill.background[0] = pale_base ? 0x000000 : 0xFFFFFF;
+      fill.area = horizontal
+        ? (inverted ? lv_area_t{100-percent, 0, 99, 99} : lv_area_t{0, 0, percent-1, 99})
+        : (inverted ? lv_area_t{0, 0, 99, percent-1} : lv_area_t{0, 100-percent, 99, 99});
+      lv_layer_t layer{{0, 0, 99, 99}};
+      lv_draw_label_dsc_t descriptor{{&layer}, button.text[0]};
+      lv_draw_task_t task{LV_DRAW_TASK_TYPE_LABEL, {0, 0, 99, 99}, layer._clip_area, &descriptor};
+      lv_event_t event{nullptr, 0, &fill, &task};
+      drawn_labels.clear();
+      slider_text_contrast_event_cb(&event);
+      drawn_labels.push_back({task.area, task.clip_area, descriptor.color});
+      assert(layer._clip_area.x1 == 0 && layer._clip_area.y1 == 0 && layer._clip_area.x2 == 99 && layer._clip_area.y2 == 99);
+      for (int y = 0; y < 100; ++y) for (int x = 0; x < 100; ++x) {
+        int matches = 0;
+        const bool filled = x >= fill.area.x1 && x <= fill.area.x2 && y >= fill.area.y1 && y <= fill.area.y2;
+        const uint32_t expected = display_text_color_for_bg(filled ? fill.background[0] : button.background[0]);
+        for (const auto &draw : drawn_labels) {
+          if (x >= draw.clip.x1 && x <= draw.clip.x2 && y >= draw.clip.y1 && y <= draw.clip.y2) {
+            ++matches;
+            assert(draw.color == expected);
+          }
+        }
+        assert(matches == 1);
+      }
+    }
+  for (const std::string token : {"B", "Bd", "Bw", "Bb", "Bt", "Bx"}) {
+    for (const std::string prefix : {"", "~"}) {
+      const auto order = get_subpage_order(prefix + "1," + token + "=Return%3AHome%2C50%25:#ffec16,2|ignored");
+      assert(get_subpage_back_label(order) == "Return:Home,50%");
+      assert(get_subpage_back_color(order) == "FFEC16");
+      lv_obj_t back, icon, label;
+      back.children = {&icon, &label};
+      assert(!apply_subpage_back_colors(&back, order, DisplayProfile{}));
+      assert(back.background[0] == 0xFFEC16);
+      assert(icon.text[0] == 0x212121 && label.text[0] == 0x212121);
+      back.state = LV_STATE_PRESSED;
+      send_event(&back, LV_EVENT_PRESSED);
+      assert(back.background[LV_STATE_PRESSED] == active_card_color(0xFFEC16));
+      assert(label.text[0] == display_text_color_for_bg(active_card_color(0xFFEC16)));
+      back.state = 0;
+      assert(apply_subpage_back_colors(&back, "B", DisplayProfile{}));
+      assert(back.background[0] == current_theme().surface_card);
+      assert(back.background[LV_STATE_PRESSED] == current_theme().surface_card);
+      assert(label.text[0] == display_text_color_for_bg(current_theme().surface_card));
+    }
+  }
+  for (const std::string order : {"", "B", "B=Return%3AHome", "B=Back:invalid", "B=Back:12345", "1=Back:FFEC16"})
+    assert(get_subpage_back_color(order).empty());
+  assert(get_subpage_back_label("B=Back:invalid") == "Back");
+  set_espcontrol_language("de");
+  assert(get_subpage_back_label("B=:FFEC16") == "Zurück");
+  assert(get_subpage_back_label("B") == "Zurück");
+  assert(get_subpage_back_label("B=Return:FFEC16") == "Return");
+  set_espcontrol_language("en");
   for (const ThemePalette *theme : {&DARK_THEME, &LIGHT_THEME}) {
     set_active_theme_palette(*theme);
+    // Forecast temperatures retain muted grey through card contrast updates.
+    lv_obj_t forecast_card, forecast_day, forecast_icon, forecast_temperature;
+    forecast_card.children={&forecast_day,&forecast_icon,&forecast_temperature};
+    forecast_temperature.flags=LV_OBJ_FLAG_USER_2;
+    forecast_temperature.text[0]=theme->text_muted;
+    apply_button_colors(&forecast_card,true,0xFFEC16,true,0x212121);
+    sync_card_checked_text_color(&forecast_card);
+    for(int event:{LV_EVENT_PRESSED,LV_EVENT_RELEASED,LV_EVENT_PRESS_LOST}){
+      forecast_card.state=event==LV_EVENT_PRESSED?LV_STATE_PRESSED:0;
+      send_event(&forecast_card,event);
+      assert(forecast_temperature.text[0]==theme->text_muted);
+      assert(forecast_day.text[0]==lv_obj_get_style_text_color(&forecast_card,LV_PART_MAIN));
+      assert(forecast_icon.text[0]==forecast_day.text[0]);
+    }
     for (uint32_t background : {0xFFEC16u, 0x88C440u, 0xFFFFFFu, 0x00BCD4u}) {
       // A selected media speaker row must use contrast on its actual fill.
       lv_obj_t row_button, name, icon, volume;
@@ -196,35 +317,113 @@ int main() {
       assert(idle.text[0] == theme->text_primary);
     }
   }
+  assert(card_slider_fill_color(0x6633B9) == 0x826AAA);
+  assert(active_card_color(0x6633B9) == 0xA385D5);
+  assert(card_slider_fill_color(0xFFFFFF) == 0xBFBFBF);
+  const auto contrast = [](uint32_t text, uint32_t background) {
+    const double a = display_relative_luminance(text) + 50000;
+    const double b = display_relative_luminance(background) + 50000;
+    return a > b ? a / b : b / a;
+  };
+  assert(card_pattern_highlight_color(active_card_color(0xA0A0A0)) == 0x4E4E4E);
+  assert(card_pattern_highlight_color(0xBFBFBF) == 0xD5D5D5);
+  lv_obj_t striped, striped_label;
+  striped.children = {&striped_label};
+  const auto stripe_base = active_card_color(0xA0A0A0);
+  apply_button_colors(&striped, true, stripe_base, true, 0xA0A0A0);
+  apply_button_on_pattern(&striped, "on_pattern=stripes", true, stripe_base);
+  set_card_checked_state(&striped, true);
+  assert(striped.gradient[LV_STATE_CHECKED] == 0x4E4E4E);
+  assert(striped.gradient[LV_STATE_PRESSED] == 0x4E4E4E);
+  assert(striped.gradient_direction[LV_STATE_CHECKED] == LV_GRAD_DIR_HOR);
+  assert(striped_label.text[0] == display_text_color_for_bg(stripe_base));
+  for (uint32_t value = 0; value <= 255; ++value) {
+    const uint32_t background = value * 0x010101;
+    assert(card_slider_fill_color(background) != background);
+    const auto active = active_card_color(background);
+    const auto foreground = display_text_color_for_bg(active);
+    assert(contrast(foreground, card_pattern_highlight_color(active)) >= contrast(foreground, active));
+  }
+  for (uint32_t background : {0x6D6D6Du, 0x6D6D6Eu, 0x6D6E6Du, 0x6E6D6Du, 0x6E6E6Du, 0x6D6E6Eu, 0x6E6D6Eu, 0x6E6E6Eu}) {
+    assert(card_slider_fill_color(background) != background);
+    assert(contrast(display_text_color_for_bg(background), card_slider_fill_color(background)) >= 4.5);
+  }
+  for (uint32_t base : {0xAAC93Fu, 0xEED146u, 0xEA3323u, 0x8F28ABu, 0xA0A0A0u}) {
+    const auto active = active_card_color(base);
+    const auto foreground = display_text_color_for_bg(active);
+    assert(contrast(foreground, active) >= 2.1);
+    assert(contrast(foreground, card_pattern_highlight_color(active)) >= 4.5);
+  }
+  assert(active_card_color(0xAAC93F) == 0x80972F);
+  assert(active_card_color(0xEED146) == 0xB39D35);
+  assert(display_text_color_for_bg(0x80972F) == 0xFFFFFF);
+  assert(display_text_color_for_bg(0xB39D35) == 0xFFFFFF);
   CardPalette defaults;
   defaults.has_on = defaults.has_off = defaults.has_sensor_color = true;
   defaults.on_val = 0xFF8C00;
   defaults.off_val = 0x313131;
   defaults.sensor_val = 0x212121;
+  assert(card_slider_fill_color(defaults) == defaults.on_val);
   DisplayProfile display;
+  for (const std::string type : {"", "sensor", "presence", "door_window", "light_control", "fan_control", "media", "cover"}) {
+    for (const std::string mode : {"matching", "theme", "custom"}) {
+      const std::string options = "card_off_color=6633B9,card_active_color=" + mode + ",card_on_color=FFFFFF";
+      const ParsedCfg configs[] = {
+        parse_cfg("light.test;Test;Auto;Auto;sensor.test;;" + type + ";;" + options),
+        parsed_cfg_from_subpage_btn(parse_subpage_config("B,1|light.test:Test:Auto:Auto:sensor.test::" + type + "::" + options).at(0)),
+        parsed_cfg_from_subpage_btn(parse_subpage_config("~B,1|" + type + ",light.test,Test,,,sensor.test,,," + encode_compact_field(options)).at(0)),
+      };
+      for (const auto &config : configs) {
+        for (uint32_t accent : {0xFF8C00u, 0x00BCD4u}) {
+          defaults.on_val = accent;
+          for (int calibration : {100, 50}) {
+            display.color.red_percent = calibration;
+            const auto palette = card_palette_for_config(defaults, config, display);
+            const uint32_t expected = mode == "theme" ? accent : display_correct_color(mode == "custom" ? 0xFFFFFF : 0xA385D5, display);
+            assert(palette.on_val == expected);
+            assert(card_slider_fill_color(palette) == (mode == "matching"
+              ? card_slider_fill_color(palette.off_val) : expected));
+            assert(palette.off_val == display_correct_color(0x6633B9, display));
+            lv_obj_t button, label;
+            button.children = {&label};
+            apply_button_colors(&button, palette.has_on, palette.on_val, palette.has_off, palette.off_val);
+            set_card_checked_state(&button, true);
+            assert(button.background[LV_STATE_CHECKED] == expected);
+            assert(label.text[0] == display_text_color_for_bg(expected));
+            set_card_checked_state(&button, false);
+            assert(label.text[0] == display_text_color_for_bg(palette.off_val));
+          }
+        }
+      }
+    }
+  }
+  display.color.red_percent = 100;
+  defaults.on_val = 0xFF8C00;
   assert(card_progress_color(0xFF8C00) == 0xFFAF4D);
   assert(card_progress_color(0x9D9D9D) == 0xBABABA);
   assert(display_text_color_for_bg(0x00BCD4) == 0xFFFFFF);
-  assert(display_text_color_for_bg(lighter_card_color(0x00BCD4)) == 0xFFFFFF);
+  assert(display_text_color_for_bg(lighter_card_color(0x00BCD4)) == 0x212121);
   assert(display_text_color_for_bg(0xBFEAFF) == 0x212121);
   struct Colour { const char *hex; uint32_t base, active, text; };
   const Colour colours[] = {
-    {"6633B9", 0x6633B9, 0x9470CE, 0xFFFFFF},
-    {"FF0000", 0xFF0000, 0xFF4D4D, 0xFFFFFF},
-    {"F6402C", 0xF6402C, 0xF9796B, 0xFFFFFF},
-    {"FF8C00", 0xFF8C00, 0xFFAF4D, 0xFFFFFF},
-    {"1093F5", 0x1093F5, 0x58B3F8, 0xFFFFFF},
-    {"46AF4A", 0x46AF4A, 0x7EC780, 0xFFFFFF},
-    {"009687", 0x009687, 0x4DB6AB, 0xFFFFFF},
-    {"00BBD5", 0x00BBD5, 0x4DCFE2, 0xFFFFFF},
-    {"00BCD4", 0x00BCD4, 0x4DD0E1, 0xFFFFFF},
-    {"B2B2B2", 0xB2B2B2, 0xC9C9C9, 0xFFFFFF},
-    {"B3B3B3", 0xB3B3B3, 0xCACACA, 0x212121},
-    {"88C440", 0x88C440, 0xACD679, 0x212121},
-    {"CCDD1E", 0xCCDD1E, 0xDBE762, 0x212121},
-    {"FFFFFF", 0xFFFFFF, 0xFFFFFF, 0x212121},
-    {"FFEC16", 0xFFEC16, 0xFFF25C, 0x212121},
-    {"000000", 0x000000, 0x4D4D4D, 0xFFFFFF},
+    {"AAC93F", 0xAAC93F, 0x80972F, 0x212121},
+    {"EED146", 0xEED146, 0xB39D35, 0x212121},
+    {"6633B9", 0x6633B9, 0xA385D5, 0xFFFFFF},
+    {"FF0000", 0xFF0000, 0xFF6666, 0xFFFFFF},
+    {"F6402C", 0xF6402C, 0xFA8C80, 0xFFFFFF},
+    {"FF8C00", 0xFF8C00, 0xFFBA66, 0xFFFFFF},
+    {"1093F5", 0x1093F5, 0x70BEF9, 0xFFFFFF},
+    {"46AF4A", 0x46AF4A, 0x90CF92, 0xFFFFFF},
+    {"009687", 0x009687, 0x66C0B7, 0xFFFFFF},
+    {"00BBD5", 0x00BBD5, 0x66D6E6, 0xFFFFFF},
+    {"00BCD4", 0x00BCD4, 0x66D7E5, 0xFFFFFF},
+    {"B2B2B2", 0xB2B2B2, 0x868686, 0xFFFFFF},
+    {"B3B3B3", 0xB3B3B3, 0x868686, 0x212121},
+    {"88C440", 0x88C440, 0x669330, 0x212121},
+    {"CCDD1E", 0xCCDD1E, 0x99A617, 0x212121},
+    {"FFFFFF", 0xFFFFFF, 0xBFBFBF, 0x212121},
+    {"FFEC16", 0xFFEC16, 0xBFB111, 0x212121},
+    {"000000", 0x000000, 0x666666, 0xFFFFFF},
   };
   for (const auto &colour : colours) {
     lv_obj_t modal_button, modal_label;
@@ -253,6 +452,11 @@ int main() {
           sync_card_checked_text_color(&button);
           espcontrol::cards::sensor_driver_apply_background(slot, palette);
           assert(palette.custom_background);
+          const auto fill = card_slider_fill_color(palette);
+          const auto foreground = readable_text_color_for_bg(palette.off_val);
+          assert(contrast(foreground, fill) >= std::min(4.5, contrast(foreground, palette.off_val)));
+          assert(fill != palette.off_val);
+          assert(palette.on_val != palette.off_val);
           assert(palette.progress_val == card_progress_color(colour.base));
           assert(palette.progress_val != colour.base);
           assert(palette.surface_sensor_val == colour.base);
@@ -310,9 +514,13 @@ int main() {
         subscriptions.clear();
         assert(espcontrol::cards::status_entity_driver_bind_data(slot, config, context, palette));
         assert(subscriptions.count(config.sensor) == 1);
-        for (const char *state : {"on", "off", "unavailable", "on"}) {
+        assert(icon.content == "Minus" && (button.state & LV_STATE_DISABLED));
+        for (const char *state : {"on", "off", "unknown", "unavailable", "", "on"}) {
           subscriptions.at(config.sensor)(esphome::StringRef(state));
           const auto expected = std::string(state) == "on" ? colour.active : colour.base;
+          const bool unavailable = ha_state_unavailable_ref(esphome::StringRef(state));
+          assert(bool(button.state & LV_STATE_DISABLED) == unavailable);
+          assert(icon.content == (unavailable ? "Minus" : (std::string(state) == "on" ? "on" : "off")));
           assert(button.background[0] == expected);
           assert(label.text[0] == display_text_color_for_bg(expected));
           assert(icon.text[0] == label.text[0]);
@@ -320,24 +528,133 @@ int main() {
       }
     }
   }
+  // Colour the unrounded reading, while keeping the value, unit and foreground in sync.
+  const auto threshold_config = parse_cfg(
+    "sensor.room;Room;Auto;Auto;sensor.room;%;sensor;;"
+    "active_color,threshold_colors=35/65/000000/FFFFFF/EA3323");
+  const auto thresholds = sensor_color_rules(threshold_config.options);
+  assert(thresholds.rules.size() == 3);
+  for (uint32_t custom : {UINT32_MAX, uint32_t{0x6633B9}}) {
+    lv_obj_t button, label, value, unit;
+    button.children = {&label, &value, &unit};
+    subscribe_sensor_value(&value, threshold_config.sensor, 0, &unit, "%",
+                           &button, true, 0xFFAA00, true, custom, thresholds.rules);
+    const auto &update = subscriptions.at(threshold_config.sensor);
+    struct Reading { const char *state; const char *display; uint32_t background; };
+    const Reading readings[] = {
+      {"34.9", "35", 0x000000}, {"35", "35", 0xFFFFFF}, {"48", "48", 0xFFFFFF},
+      {"65", "65", 0xFFFFFF}, {"65.1", "65", 0xEA3323}, {"unavailable", "", 0},
+      {"48garbage", "", 0}, {"nan", "", 0}, {"48", "48", 0xFFFFFF},
+    };
+    for (const auto &reading : readings) {
+      update(esphome::StringRef(reading.state));
+      const bool valid = reading.display[0] != '\0';
+      const uint32_t bg = valid ? reading.background :
+        (custom == UINT32_MAX ? current_grid_sensor_surface_color() : custom);
+      const uint32_t fg = valid || custom != UINT32_MAX
+        ? display_text_color_for_bg(bg) : current_theme().text_primary;
+      assert(button.background[0] == bg);
+      assert(value.content == reading.display && unit.content == (valid ? "%" : ""));
+      assert(label.text[0] == fg && value.text[0] == fg && unit.text[0] == fg);
+    }
+    subscriptions.erase(threshold_config.sensor);
+  }
+  {
+    lv_obj_t tile, reading, unit;
+    auto rules = sensor_color_rules("color_rules=1/sensor.battery_flow/lt/-1000/EA3323/in/-1000/-1/EED146/gt/0/64AD54");
+    subscribe_sensor_value(&reading, "sensor.battery_charge", 0, &unit, "%", &tile);
+    subscribe_sensor_color_rules(&tile, std::move(rules), 0x123456);
+    subscriptions.at("sensor.battery_charge")(esphome::StringRef("73"));
+    const auto &change = subscriptions.at("sensor.battery_flow");
+    for (const auto &[state, color] : std::vector<std::pair<const char *, uint32_t>>{
+      {"0", 0x123456}, {"-1001", 0xEA3323}, {"-1000", 0xEED146}, {"-1", 0xEED146},
+      {"-0.5", 0x123456}, {"1", 0x64AD54}, {"unavailable", 0x123456},
+    }) {
+      change(esphome::StringRef(state));
+      assert(tile.background[0] == color);
+      assert(reading.content == "73" && unit.content == "%");
+    }
+    change(esphome::StringRef("5"));
+    subscriptions.at("sensor.battery_charge")(esphome::StringRef("74"));
+    assert(tile.background[0] == 0x64AD54 && reading.content == "74");
+    subscriptions.erase("sensor.battery_charge");
+    subscriptions.erase("sensor.battery_flow");
+  }
+  {
+    lv_obj_t tile, label;
+    const auto dryer = parse_cfg(
+      ";Dryer;Auto;Auto;sensor.dryer;;sensor;text;color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323,"
+      "state_labels,state_input=running/warm,state_output=Drying");
+    auto rules = sensor_color_rules(dryer.options);
+    subscribe_sensor_text_card_value(&label, dryer, &tile, false, 0, true, 0x123456, rules.rules);
+    subscriptions.at("sensor.dryer")(esphome::StringRef("running/warm"));
+    assert(tile.background[0] == 0x64AD54 && label.content == "Drying");
+    subscriptions.at("sensor.dryer")(esphome::StringRef("stopped"));
+    assert(tile.background[0] == 0x123456 && label.content == "Stopped");
+    subscriptions.at("sensor.dryer")(esphome::StringRef("unavailable"));
+    assert(tile.background[0] == 0xEA3323);
+    auto reported = sensor_color_rules("color_rules=1/sensor.tile_colour/rgb");
+    subscribe_sensor_color_rules(&tile, std::move(reported), 0x123456);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("#0012ab"));
+    assert(tile.background[0] == 0x0012AB);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("0x000000"));
+    assert(tile.background[0] == 0);
+    subscriptions.at("sensor.tile_colour")(esphome::StringRef("invalid"));
+    assert(tile.background[0] == 0x123456);
+    subscriptions.erase("sensor.dryer");
+    subscriptions.erase("sensor.tile_colour");
+  }
+  {
+    const auto config = parse_cfg(
+      ";Sensor;Auto;Auto;sensor.sample;;sensor;icon;"
+      "color_rules=2//000000/num/60/EA3323/ci/Straße/64AD54/eq/READY/FFFFFF");
+    const auto rules = sensor_color_rules(config.options);
+    assert(rules.fallback == 0 && rules.rules.size() == 3);
+    assert(parse_sensor_color_rules("2//theme/lt/0/EA3323").fallback == UINT32_MAX);
+    assert(parse_sensor_color_rules("2//invalid/lt/0/EA3323").rules.empty());
+    assert(parse_sensor_color_rules("1//num/60/EA3323").rules.empty());
+    lv_obj_t tile, label;
+    tile.children = {&label};
+    for (const auto &[state, color] : std::vector<std::pair<const char *, uint32_t>>{
+      {"6e1", 0xEA3323}, {"60.1", 0x000000}, {" STRASSE ", 0x64AD54},
+      {"READY", 0xFFFFFF}, {"ready", 0x000000}, {"unavailable", 0x000000},
+    }) {
+      apply_sensor_color_rules(&tile, rules.rules, esphome::StringRef(state), *rules.fallback);
+      assert(tile.background[0] == color);
+      assert(label.text[0] == display_text_color_for_bg(color));
+    }
+    for (const ThemePalette *theme : {&LIGHT_THEME, &DARK_THEME}) {
+      set_active_theme_palette(*theme);
+      apply_sensor_color_rules(&tile, rules.rules, esphome::StringRef("unavailable"), UINT32_MAX);
+      assert(tile.background[0] == current_grid_sensor_surface_color());
+      assert(label.text[0] == current_theme().text_primary);
+    }
+  }
+  // Icon Sensors use the same unknown treatment while preserving configured icons.
+  for (bool active_colour : {false, true}) {
+    ParsedCfg config;
+    config.sensor = "binary_sensor.icon"; config.icon = "My Off"; config.icon_on = "My On";
+    lv_obj_t button, icon;
+    subscribe_sensor_icon_state(&button, &icon, config, active_colour);
+    assert(icon.content == "Minus" && (button.state & LV_STATE_DISABLED));
+    for (const char *state : {"on", "unavailable", "off", "unknown", "", "on"}) {
+      subscriptions.at(config.sensor)(esphome::StringRef(state));
+      const bool unavailable = ha_state_unavailable_ref(esphome::StringRef(state));
+      assert(bool(button.state & LV_STATE_DISABLED) == unavailable);
+      assert(icon.content == (unavailable ? "Minus" : (std::string(state) == "on" ? "My On" : "My Off")));
+      assert(bool(button.state & LV_STATE_CHECKED) == (active_colour && std::string(state) == "on"));
+      assert(!(button.flags & LV_OBJ_FLAG_CLICKABLE));
+    }
+  }
   for (const char *options : {"", "card_off_color=invalid"}) {
     ParsedCfg config;
     config.options = options;
     const auto palette = card_palette_for_config(defaults, config, display);
-    assert(grid_sensor_surface_is_theme_owned(palette, config));
     assert(palette.on_val == defaults.on_val && palette.off_val == defaults.off_val);
     assert(palette.sensor_val == defaults.sensor_val);
   }
   ParsedCfg config;
   config.options = "card_off_color=FF8C00";
-  assert(!grid_sensor_surface_is_theme_owned(card_palette_for_config(defaults, config, display), config));
-  ParsedCfg conditional = config;
-  conditional.type = "sensor";
-  conditional.options += ",sensor_colours=v2%7C%7Ct%2Con%2CFFFFFF%7C";
-  assert(parse_sensor_colour_rules(conditional).valid);
-  assert(grid_sensor_surface_is_theme_owned(card_palette_for_config(defaults, conditional, display), conditional));
-  conditional.options = config.options + ",sensor_colours=invalid";
-  assert(!grid_sensor_surface_is_theme_owned(card_palette_for_config(defaults, conditional, display), conditional));
   display.color.red_percent = 50;
   display.color.green_percent = 75;
   const auto corrected_progress = card_palette_for_config(defaults, config, display);
@@ -364,7 +681,8 @@ int main() {
   const auto corrected = card_palette_for_config(defaults, config, display);
   assert(corrected.sensor_val == 0x7F6900);
   assert(corrected.off_val == corrected.sensor_val);
-  assert(corrected.on_val == 0x7F834D);
+  assert(corrected.on_val == 0x7F8B66);
+  assert(card_slider_fill_color(corrected) == card_slider_fill_color(corrected.off_val));
   assert(defaults.sensor_val == 0x212121);
   const auto explicit_colour = card_palette_for_config(CardPalette{}, config, DisplayProfile{});
   assert(explicit_colour.has_on && explicit_colour.has_off && explicit_colour.has_sensor_color);

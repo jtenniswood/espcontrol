@@ -7,8 +7,13 @@
 // =============================================================================
 #pragma once
 
+#include <cstdint>
 #include <cstring>
 #include <cstddef>
+#include <string>
+
+#include "config_field_decode.h"
+#include "custom_icon_glyphs.h"
 
 struct IconEntry {
   const char* name;   // display name used in web UI icon picker
@@ -39,6 +44,12 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Repeat Once",                        "\U000F0458"},
     {"Image Card Unavailable",             "\U000F02ED"},
     {"Memory",                             "\U000F035B"},
+    {"Wind arrow-top-right",               "\U000F005C"},
+    {"Wind arrow-right",                   "\U000F0054"},
+    {"Wind arrow-bottom-right",            "\U000F0043"},
+    {"Wind arrow-bottom-left",             "\U000F0042"},
+    {"Wind arrow-left",                    "\U000F004D"},
+    {"Wind arrow-top-left",                "\U000F005B"},
     {"Chevron Left",                       "\U000F0141"},
     {"Chevron Right",                      "\U000F0142"},
     {"Account",                            "\U000F0004"},
@@ -90,6 +101,8 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Blinds Open",                        "\U000F1011"},
     {"Bluetooth",                          "\U000F00AF"},
     {"Broom",                              "\U000F00E2"},
+    {"Bunk Bed",                           "\U000F1302"},
+    {"Bus",                                "\U000F00E7"},
     {"Camera",                             "\U000F0100"},
     {"Car Electric",                       "\U000F0B6C"},
     {"Cast",                               "\U000F0118"},
@@ -167,6 +180,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Gauge Empty",                        "\U000F0873"},
     {"Gauge Full",                         "\U000F0874"},
     {"Gauge Low",                          "\U000F0875"},
+    {"Gift",                               "\U000F0E44"},
     {"Grid Export",                        "\U000F192C"},
     {"Grid Import",                        "\U000F192D"},
     {"Grid Off",                           "\U000F19DD"},
@@ -223,6 +237,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Lock Open Variant",                  "\U000F0FC6"},
     {"Lock Outline",                       "\U000F0341"},
     {"Mailbox",                            "\U000F06EE"},
+    {"Menu",                               "\U000F035C"},
     {"Message Video",                      "\U000F036B"},
     {"Medication",                         "\U000F1B14"},
     {"Medication Outline",                 "\U000F1B15"},
@@ -242,6 +257,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Music Note",                         "\U000F0387"},
     {"Music Note Quarter",                 "\U000F038B"},
     {"Nintendo Switch",                    "\U000F07E1"},
+    {"Ornament",                           "\U000F03CF"},
     {"Outdoor Lamp",                       "\U000F1054"},
     {"Oven",                               "\U000F04DE"},
     {"Palette",                            "\U000F03D8"},
@@ -249,6 +265,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Package Closed",                     "\U000F03D7"},
     {"Pill",                               "\U000F0402"},
     {"Pill Multiple",                      "\U000F1B4C"},
+    {"Pine Tree",                          "\U000F0405"},
     {"Plus",                               "\U000F0415"},
     {"Pause",                              "\U000F03E4"},
     {"Play",                               "\U000F040A"},
@@ -313,6 +330,8 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Spotlight Beam",                     "\U000F04C9"},
     {"Sprinkler",                          "\U000F105F"},
     {"Sprinkler Variant",                  "\U000F1060"},
+    {"Stairs",                             "\U000F04CD"},
+    {"Stocking",                           "\U000F04DA"},
     {"Stop",                               "\U000F04DB"},
     {"String Lights",                      "\U000F12BA"},
     {"String Lights Off",                  "\U000F12BB"},
@@ -342,6 +361,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Toy Brick",                          "\U000F1288"},
     {"Track Light",                        "\U000F0914"},
     {"Track Light Off",                    "\U000F1B01"},
+    {"Train",                              "\U000F052C"},
     {"Transmission Tower",                 "\U000F0D3E"},
     {"Trash Can",                          "\U000F0A79"},
     {"Trash Can Outline",                  "\U000F0A7A"},
@@ -366,6 +386,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Water Alert",                        "\U000F1502"},
     {"Weather Cloudy",                     "\U000F0590"},
     {"Weather Cloudy Alert",               "\U000F0F2F"},
+    {"Weather Cloudy Clock",               "\U000F18F6"},
     {"Weather Dust",                       "\U000F1B5A"},
     {"Weather Fog",                        "\U000F0591"},
     {"Weather Hail",                       "\U000F0592"},
@@ -403,13 +424,174 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Window Open",                        "\U000F05B1"},
     {"Window Shutter",                     "\U000F111C"},
     {"Window Shutter Open",                "\U000F111E"},
+    {"Activity Zone",                      "\U000F4000"},
+    {"Air Circulation",                    "\U000F4001"},
+    {"Air Freshener",                      "\U000F4002"},
+    {"Arming Countdown",                   "\U000F4003"},
+    {"Automatic Daylight",                 "\U000F4004"},
+    {"Automatic Heating and Cooling",      "\U000F4005"},
+    {"Automation",                         "\U000F4006"},
+    {"Battery Charging Indicator",         "\U000F4007"},
+    {"Battery Fault",                      "\U000F4008"},
+    {"Battery Full Indicator",             "\U000F4009"},
+    {"Battery Healthy",                    "\U000F400A"},
+    {"Battery Replacement",                "\U000F400B"},
+    {"Boiler Controller",                  "\U000F400C"},
+    {"Built-in Dishwasher",                "\U000F400D"},
+    {"Built-in Microwave",                 "\U000F400E"},
+    {"Built-in Oven",                      "\U000F400F"},
+    {"Carbon Dioxide Sensor",              "\U000F4010"},
+    {"Carbon Monoxide Alarm",              "\U000F4011"},
+    {"Charger",                            "\U000F4012"},
+    {"Closed Blinds",                      "\U000F4013"},
+    {"Compact Smart Speaker",              "\U000F4014"},
+    {"Connected Air Purifier",             "\U000F4015"},
+    {"Connected Smoke Detector",           "\U000F4016"},
+    {"Cooker Hood",                        "\U000F4017"},
+    {"Cooking",                            "\U000F4018"},
+    {"Cooling Mode",                       "\U000F4019"},
+    {"Cooling Off",                        "\U000F401A"},
+    {"Defrost Mode",                       "\U000F401B"},
+    {"Detector Alarm",                     "\U000F401C"},
+    {"Detector Low Battery",               "\U000F401D"},
+    {"Detector Offline",                   "\U000F401E"},
+    {"Detector Status",                    "\U000F401F"},
+    {"Device Controller",                  "\U000F4020"},
+    {"Discover Wi-Fi",                     "\U000F4021"},
+    {"Door Contact Sensor",                "\U000F4022"},
+    {"Door Sensor",                        "\U000F4023"},
+    {"Doorbell Chime",                     "\U000F4024"},
+    {"Doorbell Visitor",                   "\U000F4025"},
+    {"Eco Thermostat Mode",                "\U000F4026"},
+    {"Electrical Energy",                  "\U000F4027"},
+    {"Emergency Heat",                     "\U000F4028"},
+    {"Energy Monitor",                     "\U000F4029"},
+    {"Energy Saving",                      "\U000F402A"},
+    {"Energy Savings Programme",           "\U000F402B"},
+    {"Floodlight Camera",                  "\U000F402C"},
+    {"Focused Airflow",                    "\U000F402D"},
+    {"Garage Ready",                       "\U000F402E"},
+    {"Heat Pump Balance",                  "\U000F402F"},
+    {"Heating Mode",                       "\U000F4030"},
+    {"Heating Off",                        "\U000F4031"},
+    {"High Humidity",                      "\U000F4032"},
+    {"Home Garage",                        "\U000F4033"},
+    {"Home Wi-Fi",                         "\U000F4034"},
+    {"Hotspot Off",                        "\U000F4035"},
+    {"Indirect Airflow",                   "\U000F4036"},
+    {"Indoor Air Quality",                 "\U000F4037"},
+    {"Indoor Camera",                      "\U000F4038"},
+    {"Indoor Humidity",                    "\U000F4039"},
+    {"Laundry Machine",                    "\U000F403A"},
+    {"Light Rain",                         "\U000F403B"},
+    {"Locator Tag",                        "\U000F403C"},
+    {"Low Humidity",                       "\U000F403D"},
+    {"Lower Setpoint",                     "\U000F403E"},
+    {"Medium Humidity",                    "\U000F403F"},
+    {"Mesh Wi-Fi Point",                   "\U000F4040"},
+    {"Mesh Wi-Fi Router",                  "\U000F4041"},
+    {"Motion Alert",                       "\U000F4042"},
+    {"Multi-room Audio",                   "\U000F4043"},
+    {"Multicooker",                        "\U000F4044"},
+    {"Multiple Water Drops",               "\U000F4045"},
+    {"Network Ping",                       "\U000F4046"},
+    {"Occupancy Sensor",                   "\U000F4047"},
+    {"Open Garage Door",                   "\U000F4048"},
+    {"Outdoor Air Quality",                "\U000F4049"},
+    {"Outdoor Camera",                     "\U000F404A"},
+    {"Personal Lock",                      "\U000F404B"},
+    {"Power Input",                        "\U000F404C"},
+    {"Power Off",                          "\U000F404D"},
+    {"Raise Setpoint",                     "\U000F404E"},
+    {"Relative Humidity",                  "\U000F404F"},
+    {"Remote Settings",                    "\U000F4050"},
+    {"Remote Temperature Sensor",          "\U000F4051"},
+    {"Room Settings",                      "\U000F4052"},
+    {"Round Thermostat",                   "\U000F4053"},
+    {"Router Offline",                     "\U000F4054"},
+    {"Scene Control",                      "\U000F4055"},
+    {"Security Contact Sensor",            "\U000F4056"},
+    {"Security Hub",                       "\U000F4057"},
+    {"Sensors Offline",                    "\U000F4058"},
+    {"Siren",                              "\U000F4059"},
+    {"Siren Armed",                        "\U000F405A"},
+    {"Siren Open",                         "\U000F405B"},
+    {"Siren Unknown",                      "\U000F405C"},
+    {"Sliding Door",                       "\U000F405D"},
+    {"Smart Button",                       "\U000F405E"},
+    {"Smart Display",                      "\U000F405F"},
+    {"Smart Outlet",                       "\U000F4060"},
+    {"Smart Screen",                       "\U000F4061"},
+    {"Smart Speaker",                      "\U000F4062"},
+    {"Smart Video Doorbell",               "\U000F4063"},
+    {"Smoke Alarm",                        "\U000F4064"},
+    {"Standby Mode",                       "\U000F4065"},
+    {"Switch Panel",                       "\U000F4066"},
+    {"Timed Energy Programme",             "\U000F4067"},
+    {"Timed Lock",                         "\U000F4068"},
+    {"Timer Off",                          "\U000F4069"},
+    {"Timer Paused",                       "\U000F406A"},
+    {"Timer Running",                      "\U000F406B"},
+    {"Urgent Motion Alert",                "\U000F406C"},
+    {"Ventilation Mode",                   "\U000F406D"},
+    {"VOC Monitor",                        "\U000F406E"},
+    {"Voice Shortcut",                     "\U000F406F"},
+    {"Wall Switch Off",                    "\U000F4070"},
+    {"Wall-mounted Camera",                "\U000F4071"},
+    {"Water Conductivity",                 "\U000F4072"},
+    {"Water Heater",                       "\U000F4073"},
+    {"Water Leak",                         "\U000F4074"},
+    {"Water Loss",                         "\U000F4075"},
+    {"Water pH",                           "\U000F4076"},
+    {"Water Tap",                          "\U000F4077"},
+    {"Water Valve",                        "\U000F4078"},
+    {"Wi-Fi Device",                       "\U000F4079"},
+    {"Wi-Fi Setup Mode",                   "\U000F407A"},
+    {"Window Contact Sensor",              "\U000F407B"},
+    {"Window Sensor",                      "\U000F407C"},
+    {"Wired Camera",                       "\U000F407D"},
+    {"Travel",                             "\U000F407E"},
+    {"Connecting Airports",                "\U000F407F"},
+    {"Airplane Mode Inactive",             "\U000F4080"},
     // --- GENERATED:ICONS END ---
 };
 
 static constexpr size_t NUM_ICONS = sizeof(ICON_ENTRIES) / sizeof(ICON_ENTRIES[0]);
 
+// Custom icons are saved as "mdi:<hex codepoint>" (e.g. "mdi:F0F92") so any
+// Material Design Icon can be used without a built-in table entry. The glyph
+// must also be added to the font_icon_main glyph list in the device YAML.
+// Returns nullptr for malformed values (shown as the cog). A well-formed
+// codepoint that the icon font does not contain returns "", so the card shows
+// no icon, as LVGL would for any missing glyph.
+inline const char* custom_mdi_icon_glyph(const char* name) {
+  if (name == nullptr || std::strncmp(name, "mdi:", 4) != 0) return nullptr;
+  const char* hex = name + 4;
+  size_t len = std::strlen(hex);
+  if (len < 5 || len > 6) return nullptr;
+  uint32_t cp = 0;
+  for (size_t i = 0; i < len; i++) {
+    int v = hex_digit(hex[i]);
+    if (v < 0) return nullptr;
+    cp = (cp << 4) | static_cast<uint32_t>(v);
+  }
+  // Rejecting other ranges keeps text characters out.
+  if (cp < CUSTOM_ICON_MIN_CODEPOINT || cp > CUSTOM_ICON_MAX_CODEPOINT) return nullptr;
+  if (const char* custom = find_custom_icon_glyph(cp)) return custom;
+  // Built-in icons can also be referenced by codepoint.
+  char utf8[5] = {};
+  encode_utf8_codepoint(cp, utf8);
+  if (std::strcmp(utf8, "\U000F0493") == 0) return "\U000F0493";
+  for (size_t i = 0; i < NUM_ICONS; i++) {
+    if (std::strcmp(ICON_ENTRIES[i].glyph, utf8) == 0) return ICON_ENTRIES[i].glyph;
+  }
+  return "";
+}
+
 // Linear search for an icon name; returns fallback (cog) if not found
 inline const char* find_icon(const char* name) {
+  if (name == nullptr) return "\U000F0493";
+  if (const char* custom = custom_mdi_icon_glyph(name)) return custom;
   // Keep serialized icon names from releases that used the typographic
   // "Wi-Fi" spelling working after the visible labels moved to "Wifi".
   static const IconEntry legacy_icon_aliases[] = {
