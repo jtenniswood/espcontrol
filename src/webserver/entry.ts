@@ -665,8 +665,7 @@ function composeApplicationContext(): ApplicationContext {
     openVoiceServicesSettings: () => settingsHelpers.openVoiceServicesSettings(),
     addSlot: (position) => interactions.addSlot(position),
     addSubpageSlot: (position) => interactions.addSubpageSlot(position),
-    duplicateButton: (slot) => interactions.duplicateButton(slot),
-    duplicateSubpageButton: (slot) => interactions.duplicateSubpageButton(slot),
+    duplicateCards: (slots) => interactions.duplicateCards(slots),
     deleteSlot: (slot) => interactions.deleteSlot(slot),
     deleteButtons: (slots) => interactions.deleteButtons(slots),
   });

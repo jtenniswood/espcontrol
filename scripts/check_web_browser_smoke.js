@@ -3037,6 +3037,17 @@ async function assertContextColourPicker(browser, testCase) {
       await menu.locator('[data-color="64AD54"]').click();
       await waitForSaved(() => [1, 2].every(slot => storedButton(slot)?.includes("card_off_color=64AD54")));
       assert(storedButton(2).includes("sensor.energy"), `${label}: bulk recolour keeps card configuration`);
+      if (testCase.slots >= 10) {
+        await card(1).click({ button: "right" });
+        await menu.getByText("Duplicate 2 Cards", { exact: true }).click();
+        const copies = await boxSelectedSlots(page);
+        assert.strictEqual(copies.length, 2, `${label}: duplicate selects both copies`);
+        assert(copies.every(slot => slot > 6), `${label}: duplicates receive unused slots`);
+        await waitForSaved(() => copies.every(slot => storedButton(slot)?.includes("card_off_color=64AD54")));
+        assert(copies.some(slot => storedButton(slot).includes("light.kitchen")));
+        assert(copies.some(slot => storedButton(slot).includes("sensor.energy")));
+        assert(await card(1).isVisible() && await card(2).isVisible(), `${label}: both originals remain visible`);
+      }
       await page.locator(".sp-brand").click();
       await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
       await page.locator(".sp-back-btn").waitFor();
@@ -3047,6 +3058,16 @@ async function assertContextColourPicker(browser, testCase) {
       await openPicker(card(1));
       await menu.locator('[data-color="DA5125"]').click();
       await waitForSaved(() => storedSubpage()?.includes("card_off_color=DA5125"));
+      if (testCase.slots >= 10) {
+        await card(1).click({ button: "right" });
+        await menu.getByText("Duplicate", { exact: true }).click();
+        await waitForSaved(() => storedSubpage()?.match(/light\.kitchen/g)?.length === 2);
+        await card(1).click({ modifiers: ["ControlOrMeta"] });
+        await card(1).click({ button: "right" });
+        await menu.getByText("Duplicate 2 Cards", { exact: true }).click();
+        assert.deepStrictEqual((await boxSelectedSlots(page)).sort(), [3, 4], `${label}: both subpage copies are selected`);
+        await waitForSaved(() => storedSubpage()?.match(/card_off_color=DA5125/g)?.length === 4);
+      }
       await page.locator(".sp-brand").click();
       await openPicker(page.locator(".sp-back-btn"));
       await menu.locator('[data-color="3C64DE"]').click();
