@@ -8415,6 +8415,29 @@ async function assertSensorThresholdColours(browser) {
     assert.strictEqual(await thresholdTest.getAttribute("aria-expanded"), "false");
     assert(!(await thresholdSample.isVisible()), "Threshold test starts collapsed");
     await thresholdTest.click();
+    const testCard = page.locator(".sp-color-rule-preview:visible");
+    const gridCard = page.locator('.sp-main [data-slot="1"]');
+    const proportions = card => card.evaluate(tile => {
+      const width = tile.getBoundingClientRect().width;
+      const style = getComputedStyle(tile);
+      return {
+        radius: parseFloat(style.borderTopLeftRadius) / width,
+        padding: parseFloat(style.paddingLeft) / width,
+        value: parseFloat(getComputedStyle(tile.querySelector(".sp-sensor-value")).fontSize) / width,
+        label: parseFloat(getComputedStyle(tile.querySelector(".sp-btn-label")).fontSize) / width,
+      };
+    });
+    const assertCardScale = async () => {
+      const preview = await proportions(testCard);
+      const grid = await proportions(gridCard);
+      for (const key of ["radius", "padding", "value", "label"]) {
+        assert(Math.abs(preview[key] - grid[key]) < 0.01,
+          "Test card " + key + " matches the grid card proportion");
+      }
+      const bounds = await testCard.boundingBox();
+      assert(Math.abs(bounds.width - bounds.height) < 1, "Test card is square");
+    };
+    await assertCardScale();
     for (const [sample, label, hex, rgb] of [
       ["34.9", "Below lower threshold", "EA3323", "rgb(234, 51, 35)"],
       ["35", "Within range (inclusive)", "123ABC", "rgb(18, 58, 188)"],
@@ -8423,13 +8446,14 @@ async function assertSensorThresholdColours(browser) {
     ]) {
       await thresholdSample.fill(sample);
       assert.strictEqual(await result.textContent(), label + " · #" + hex);
-      assert.strictEqual(await page.locator(".sp-color-rule-preview:visible").evaluate(card => card.style.backgroundColor), rgb);
+      assert.strictEqual(await testCard.evaluate(card => card.style.backgroundColor), rgb);
     }
     await upper.fill("70");
     assert.strictEqual(await result.textContent(), "Within range (inclusive) · #123ABC", "Preview uses unsaved threshold changes");
     await upper.fill("65.5");
     assert(nativeState.document.buttons[1].includes("threshold_colors=35/65.5/EA3323/123ABC/3C64DE"));
     await page.setViewportSize({ width: 1000, height: 900 });
+    await assertCardScale();
     const mode = page.getByLabel("Colour mode");
     await mode.selectOption("rules");
     await page.getByLabel("Preview a value or state").fill("35");

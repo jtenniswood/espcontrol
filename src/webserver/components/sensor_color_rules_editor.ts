@@ -26,12 +26,19 @@ export function createSensorColorTest(
     let element = sampleField;
     let sampleCard: HTMLDivElement | undefined;
     if (renderCard) {
+        const frame = document.createElement("div");
+        frame.className = "sp-color-rule-preview-frame";
+        frame.setAttribute("aria-hidden", "true");
+        // Grid card styling measures container units against a full screen.
+        const screen = document.createElement("div");
+        screen.className = "sp-color-rule-preview-screen";
         sampleCard = document.createElement("div");
         sampleCard.className = "sp-btn sp-color-rule-preview";
-        sampleCard.setAttribute("aria-hidden", "true");
+        screen.appendChild(sampleCard);
+        frame.appendChild(screen);
         const disclosure = fields.disclosureSection("Test your conditions", id + "-test", false);
         disclosure.panel.classList.add("sp-color-rule-test");
-        disclosure.section.append(sampleField, sampleCard);
+        disclosure.section.append(sampleField, frame);
         element = disclosure.panel;
     }
 

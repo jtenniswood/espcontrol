@@ -110,6 +110,9 @@ export function createCoreFeature(
         r.setProperty("--grid-right", scaledCqw(grid.right, scale));
         r.setProperty("--grid-bottom", scaledCqw(grid.bottom, scale));
         r.setProperty("--grid-gap", scaledCqw(grid.gap, scale));
+        const columns = applicationLayout.gridCols;
+        const horizontalSpacing = Number(grid.left) + Number(grid.right) + (columns - 1) * Number(grid.gap);
+        r.setProperty("--grid-column-fraction", String((1 - horizontalSpacing * scale / 100) / columns));
         r.setProperty("--btn-r", scaledCqw(btn.radius * curveScale, scale));
         var previewScreen = document.querySelector(".sp-screen");
         if (previewScreen) {
