@@ -11,11 +11,12 @@
 #include "page_store_runtime.h"
 #include "panel_config_legacy_adapter.h"
 #include "panel_config_runtime_adapter.h"
-#include "panel_config_service_validator.h"
+#include "panel_config_test_policies.h"
 
 using namespace espcontrol;
 using namespace espcontrol::configuration;
 using namespace espcontrol::pages;
+using espcontrol::configuration::test::DepthOnePanelConfigPolicy;
 using Bytes=std::vector<uint8_t>;
 using Row=PanelConfigV2Record;
 using Kind=PanelConfigV2Kind;
@@ -93,7 +94,7 @@ struct Fixture {
   Backend backend;ConfigurationStore store{backend};Text order,color;
   std::array<Text,32> buttons;std::array<std::array<Text,8>,32> chunks;
   PanelConfigTextBindings bindings;PanelConfigLegacyAdapter legacy{bindings,allocate,release};
-  PanelConfigDocumentValidator validator{allocate,release};ConfigurationService service{store,legacy,&validator};
+  DepthOnePanelConfigPolicy<1> validator{allocate,release};ConfigurationService service{store,legacy,&validator};
   Arena arena;PageStoreRuntime runtime;
   explicit Fixture(const DeviceUiLimits &limits):runtime(limits,arena,128*1024) {
     bindings.set_device_profile(limits.device_profile);bindings.set_button_order(&order);bindings.set_button_on_color(&color);
@@ -303,7 +304,7 @@ void imports_cannot_enable_v2_writes() {
     bool mirror(uint16_t,const uint8_t *,size_t)override {assert(false);return false;}
   } legacy;
   legacy.document=native(DEVICE_UI_PROFILES[8],false);
-  Backend backend;ConfigurationStore store(backend);PanelConfigDocumentValidator validator(allocate,release);
+  Backend backend;ConfigurationStore store(backend);DepthOnePanelConfigPolicy<1> validator(allocate,release);
   ConfigurationService service(store,legacy,&validator);Bytes output(32768);
   assert(validator.supports_version(2)&&!validator.supports_write_version(2));
   assert(service.load(output.data(),output.size()).status==ServiceStatus::UNSUPPORTED_VERSION);
@@ -317,5 +318,5 @@ int main() {
   publication_repair_and_transient_buffers();
   permanent_legacy_limit_does_not_retry_writes();
   profiles();unavailable_and_publication();imports_cannot_enable_v2_writes();assert(allocations.empty());
-  std::cout<<"PASS actual ECDO v2 boot, v1 write policy, all nine ordinary/maximum profiles, inactive/empty preservation, compatibility fencing and allocation failures; transient service/compatibility peak="<<peak<<" bytes (host, excludes runtime arenas)\n";
+  std::cout<<"PASS actual ECDO v2 boot, previous v1 write policy, all nine ordinary/maximum profiles, inactive/empty preservation, compatibility fencing and allocation failures; transient service/compatibility peak="<<peak<<" bytes (host, excludes runtime arenas)\n";
 }

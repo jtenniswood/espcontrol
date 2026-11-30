@@ -15,7 +15,7 @@
 #include "panel_config_read_endpoint.h"
 #include "panel_config_write_endpoint.h"
 #include "panel_config_capabilities_endpoint.h"
-#include "panel_config_service_validator.h"
+#include "panel_config_test_policies.h"
 #include "panel_config_legacy_adapter.h"
 #include "durable_format_fixture.h"
 
@@ -179,33 +179,15 @@ std::unique_ptr<PageRuntimeResources> renderer(const DeviceUiLimits& limits,Aren
     default:assert(false);return {};
   }
 }
-// Test-only future policy. Stable product policy remains the declared v1 writer.
-struct FutureGraphWriter:ConfigurationDocumentValidator {
-  PanelConfigDocumentValidator content{allocate,release};
-  bool supports_version(uint16_t version)const override{return content.supports_version(version);}
-  uint16_t write_version()const override{return 2;}
-  bool supports_write_version(uint16_t version)const override{return version==1||version==2;}
-  bool checks_replacements(uint16_t version)const override{return content.checks_replacements(version);}
-  bool replacement_needs_document(uint16_t current,uint16_t incoming)const override{return content.replacement_needs_document(current,incoming);}
-  ServiceStatus replacement_status(uint16_t current,const uint8_t*bytes,size_t size,uint16_t incoming)const override {
-    return content.replacement_status(current,bytes,size,incoming);
-  }
-  bool validate(uint16_t version,const uint8_t*bytes,size_t size)const override{return content.validate(version,bytes,size);}
-  ServiceStatus validation_status(uint16_t version,const uint8_t*bytes,size_t size)const override{return content.validation_status(version,bytes,size);}
-};
-struct FutureFlatWriter:FutureGraphWriter {
-  ServiceStatus write_validation_status(uint16_t version,const uint8_t*bytes,size_t size)const override {
-    return content.write_validation_status(version,bytes,size);
-  }
-};
+using espcontrol::configuration::test::DepthOnePanelConfigPolicy;
 struct Fixture {
-  Backend backend;ConfigurationStore store{backend};Legacy legacy;PanelConfigDocumentValidator validator{allocate,release};
+  Backend backend;ConfigurationStore store{backend};Legacy legacy;DepthOnePanelConfigPolicy<1> validator{allocate,release};
   ConfigurationService service;ConfigurationMainLoop queue;Arena arena;
   RendererPort port;std::unique_ptr<PageRuntimeResources> render_resources;PageRuntimeResourcesGroup<1> resources;
   PageStoreRuntime runtime;PanelConfigReadHandler reader;PanelConfigWriteHandler writer;
   explicit Fixture(const DeviceUiLimits &limits,const ConfigurationDocumentValidator*policy=nullptr,
       LegacyConfigurationMode mode=LegacyConfigurationMode::DUAL_WRITE):legacy(limits),
-      service(store,legacy,policy?policy:&validator,nullptr,0,mode),port(limits),render_resources(renderer(limits,arena,port)),
+      service(store,legacy,policy ? policy : &validator,nullptr,0,mode),port(limits),render_resources(renderer(limits,arena,port)),
       resources({{render_resources.get()}}),runtime(limits,arena,128*1024,&resources) {
     service.set_runtime_adapter(&runtime);
     bind_panel_config_http_context(service,queue,40*1024,allocate,release,"user","password");
@@ -603,7 +585,7 @@ void oversized_flat_v2_uses_lossless_durable_v1() {
   }();
   assert(source.size() < 40932 && v2.size() > 40932);
   for (const char *format : {"1", "2"}) {
-    FutureGraphWriter policy;
+    PanelConfigDocumentValidator policy{allocate,release};
     Fixture f(DEVICE_UI_PROFILES[4], &policy, LegacyConfigurationMode::READ_IMPORT_ONLY);
     const auto &input = *format == '1' ? source : v2;
     const auto saved = f.put(input, format, *format == '1' ? "\"1\"" : "\"v2-1\"");
@@ -638,14 +620,14 @@ void oversized_flat_v2_uses_lossless_durable_v1() {
 }
 void original_format_survives_a_future_writer_conversion() {
   {
-    FutureGraphWriter policy;Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
+    PanelConfigDocumentValidator policy{allocate,release};Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
     const auto old=fixture.get("1").response;
     const auto saved=fixture.put(old,nullptr,"\"1\"");
     assert(status(saved)==204&&saved.sent_headers.at("X-Panel-Config-Durable-Version")=="2");
     assert(records(fixture.get("1").response)==records(old));
   }
   for(bool restored:{false,true}) {
-    FutureGraphWriter policy;Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
+    PanelConfigDocumentValidator policy{allocate,release};Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
     const auto old=fixture.get("1").response,old_v2=fixture.get("2").response;
     const auto nested=nested_document();fixture.seed_v2(nested);
     if(restored) {
@@ -670,7 +652,7 @@ void original_format_survives_a_future_writer_conversion() {
     assert(fixture.get("2").response==old_v2&&fixture.runtime.active().generation()==3);
   }
   for(bool http:{false,true}) {
-    FutureGraphWriter policy;Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
+    PanelConfigDocumentValidator policy{allocate,release};Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
     const auto old=fixture.get("1").response,old_v2=fixture.get("2").response;
     const auto nested=nested_document();bool replaced=false;
     const auto preferences=fixture.legacy.preference_writes();
@@ -682,7 +664,7 @@ void original_format_survives_a_future_writer_conversion() {
   }
 }
 void native_graph_publication_returns_success() {
-  FutureGraphWriter policy;
+  PanelConfigDocumentValidator policy{allocate,release};
   Fixture fixture(DEVICE_UI_PROFILES[8],&policy,LegacyConfigurationMode::READ_IMPORT_ONLY);
   const auto old=fixture.get("1").response;
   const auto source=nested_document();
@@ -715,7 +697,7 @@ void native_graph_publication_returns_success() {
   assert(!fixture.service.compatibility_state().retry_pending());
 }
 void flat_v2_writer_rejects_nested_http_publication() {
-  FutureFlatWriter policy;
+  DepthOnePanelConfigPolicy<2> policy{allocate,release};
   Fixture fixture(DEVICE_UI_PROFILES[8],&policy,LegacyConfigurationMode::READ_IMPORT_ONLY);
   const auto original=fixture.get("2").response;
   const auto nested=nested_document();
