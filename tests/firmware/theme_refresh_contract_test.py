@@ -52,8 +52,8 @@ assert "media_driver_theme_owned_surface(context, sb_cfg)" in grid
 assert "theme_set_content_background(s.btn, palette.custom_background)" in grid
 assert "neutral_buttons[idx - 1] = context.family" in grid
 assert "!card_palette.custom_background && context.family" not in grid
-assert "grid_card_uses_sensor_surface(context, p)" in grid
-assert "grid_card_uses_sensor_surface(context, sb_cfg)" in grid
+assert "grid_card_uses_sensor_surface(context, p, custom_background)" in grid
+assert "grid_card_uses_sensor_surface(context, sb_cfg, card_palette.custom_background)" in grid
 sensor_surface = grid[grid.index("inline bool grid_card_uses_sensor_surface("):grid.index("inline void grid_phase1(")]
 assert "case Driver::IMAGE:" in sensor_surface
 assert "return image_card_modal_fit_enabled(config);" in sensor_surface
