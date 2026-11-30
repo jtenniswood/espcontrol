@@ -867,6 +867,11 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
   std::optional<std::string> folded;
   for (const auto &rule : rules) {
     if (rule.condition == SensorColorCondition::NA && unavailable) return rule.color;
+    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
+    if (rule.condition == SensorColorCondition::CI) {
+      if (!folded) folded = sensor_colour_casefold(sensor_colour_trim(std::string(state)));
+      if (*folded == rule.state) return rule.color;
+    }
     if (unavailable) continue;
     if (rule.condition == SensorColorCondition::RGB) {
       auto hex = state;
@@ -881,11 +886,6 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
         return color;
       }
       continue;
-    }
-    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
-    if (rule.condition == SensorColorCondition::CI) {
-      if (!folded) folded = sensor_colour_casefold(sensor_colour_trim(std::string(state)));
-      if (*folded == rule.state) return rule.color;
     }
     if (!numeric) continue;
     switch (rule.condition) {

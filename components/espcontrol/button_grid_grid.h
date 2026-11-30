@@ -1151,8 +1151,14 @@ inline bool grid_card_uses_secondary_surface(
 }
 
 inline bool grid_card_uses_sensor_surface(
-    const espcontrol::cards::Context &context, const ParsedCfg &config) {
+    const espcontrol::cards::Context &context, const ParsedCfg &config, bool custom_background) {
   using Driver = espcontrol::card_runtime::CardDriverId;
+  if (custom_background) {
+    if (context.runtime.driver != Driver::SENSOR || config.sensor.empty() ||
+        espcontrol::cards::sensor_driver_is_local(config, context)) return false;
+    const auto colors = parse_sensor_color_rules(cfg_option_value(config.options, SENSOR_COLOR_RULES_OPTION));
+    return !colors.rules.empty() && colors.fallback == UINT32_MAX;
+  }
   switch (context.runtime.driver) {
     case Driver::SENSOR:
     case Driver::STATUS_ENTITY:
@@ -1261,7 +1267,7 @@ inline void grid_phase1(
     const bool custom_background = card_palette_for_config(palette, p, display).custom_background;
     neutral_buttons[idx - 1] = context.family != espcontrol::cards::Family::IMAGE &&
         espcontrol::cards::media_driver_theme_owned_surface(context, p);
-    sensor_surfaces[idx - 1] = !custom_background && grid_card_uses_sensor_surface(context, p);
+    sensor_surfaces[idx - 1] = grid_card_uses_sensor_surface(context, p, custom_background);
     secondary_surfaces[idx - 1] = grid_card_uses_secondary_surface(context, p);
     display_apply_main_width(s.icon_lbl, display);
     display_apply_slot_text_width(s, display);
@@ -2315,7 +2321,7 @@ inline void grid_phase2(
           si + 1, bn, sub_slot, sb,
           context.family != espcontrol::cards::Family::IMAGE &&
               espcontrol::cards::media_driver_theme_owned_surface(context, sb_cfg),
-          !card_palette.custom_background && grid_card_uses_sensor_surface(context, sb_cfg),
+          grid_card_uses_sensor_surface(context, sb_cfg, card_palette.custom_background),
           grid_card_uses_secondary_surface(context, sb_cfg));
       display_apply_main_width(sub_slot.icon_lbl, display);
       display_apply_slot_text_width(sub_slot, display);

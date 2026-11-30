@@ -152,10 +152,10 @@ export function firstSensorColorRule(rules: readonly SensorColorRule[], state: s
     const index = rules.findIndex(rule => {
         if (!validSensorColorRule(rule)) return false;
         if (rule.condition === "na") return unavailable;
-        if (unavailable) return false;
-        if (rule.condition === "rgb") return /^[0-9A-F]{6}$/.test(reported);
         if (rule.condition === "eq") return state === rule.value;
         if (rule.condition === "ci") return sensorColourCasefold(state.trim()) === sensorColourCasefold(rule.value.trim());
+        if (unavailable) return false;
+        if (rule.condition === "rgb") return /^[0-9A-F]{6}$/.test(reported);
         const value = sensorThresholdNumber(rule.value);
         switch (rule.condition) {
             case "lt": return reading < value;

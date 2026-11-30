@@ -8544,17 +8544,20 @@ async function assertAdvancedSensorColours(browser) {
     await open(2);
     await conditional.click();
     await addRule(1, "eq", "running/warm", "green");
-    await addRule(2, "na", "", "red");
-    await addRule(3, "rgb", "", "");
+    await addRule(2, "eq", "unknown", "yellow");
+    await addRule(3, "na", "", "red");
+    await addRule(4, "rgb", "", "");
     await sample.fill("running/warm");
     assert.strictEqual(await result.textContent(), "Rule 1 · #64AD54");
+    await sample.fill("unknown");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #EED146");
     await sample.fill("unavailable");
-    assert.strictEqual(await result.textContent(), "Rule 2 · #EA3323");
+    assert.strictEqual(await result.textContent(), "Rule 3 · #EA3323");
     await sample.fill("#0012AB");
-    assert.strictEqual(await result.textContent(), "Rule 3 · #0012AB");
+    assert.strictEqual(await result.textContent(), "Rule 4 · #0012AB");
     await save.click();
     await waitForNativeState(nativeState, () => nativeState.document.buttons[2].includes(
-      "color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323/rgb"), "Dryer status and reported colour rules saved");
+      "color_rules=1//eq/running%252Fwarm/64AD54/eq/unknown/EED146/na/EA3323/rgb"), "Dryer status and reported colour rules saved");
     console.log("Advanced sensor colours passed for separate numeric, text, unavailable and reported colour states.");
   } finally {
     await context.close();

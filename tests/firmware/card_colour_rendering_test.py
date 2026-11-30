@@ -181,7 +181,8 @@ groups = (
     ("button_grid_grid.h", "", ("card_palette_for_config",)),
     ("button_grid_subpages.h", "", ("get_subpage_order", "subpage_back_token_span", "get_subpage_back_label", "get_subpage_back_color")),
     ("button_grid_grid.h", "", ("apply_subpage_back_colors",)),
-    ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_apply_background",)),
+    ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_is_local", "sensor_driver_apply_background")),
+    ("button_grid_grid.h", "", ("grid_card_uses_sensor_surface",)),
     ("button_grid_weather_driver.h", "espcontrol::cards", ("weather_driver_apply_background",)),
     ("clock_bar.h", "", ("format_fixed_decimal",)),
     ("button_grid_subscriptions.h", "", ("apply_sensor_background", "apply_sensor_active_color", "apply_sensor_color_rules", "subscribe_sensor_color_rules", "subscribe_sensor_value", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
@@ -603,6 +604,26 @@ int main() {
     assert(tile.background[0] == 0x123456);
     subscriptions.erase("sensor.dryer");
     subscriptions.erase("sensor.tile_colour");
+  }
+  {
+    const auto saved = parse_cfg(
+      ";Sensor;Auto;Auto;sensor.sample;;sensor;time;"
+      "color_rules=2//theme/gt/30/EA3323,card_off_color=8F28AB");
+    assert(card_palette_for_config(CardPalette{}, saved, DisplayProfile{}).custom_background);
+    for (const auto surface : {espcontrol::cards::Surface::MAIN_GRID, espcontrol::cards::Surface::SUBPAGE}) {
+      const auto context = card_runtime_context(saved, surface);
+      assert(grid_card_uses_sensor_surface(context, saved, true));
+      auto custom = saved;
+      custom.options = "color_rules=2//000000/gt/30/EA3323,card_off_color=8F28AB";
+      assert(!grid_card_uses_sensor_surface(context, custom, true));
+      custom.options = "card_off_color=8F28AB";
+      assert(!grid_card_uses_sensor_surface(context, custom, true));
+      assert(grid_card_uses_sensor_surface(context, custom, false));
+    }
+    const auto missing = parse_sensor_color_rules("2///eq/unknown/EED146/ci/UNAVAILABLE/FFFFFF/na/EA3323");
+    assert(sensor_color_for_state(missing.rules, "unknown", true) == 0xEED146);
+    assert(sensor_color_for_state(missing.rules, "Unavailable", true) == 0xFFFFFF);
+    assert(sensor_color_for_state(missing.rules, "", true) == 0xEA3323);
   }
   {
     const auto config = parse_cfg(
