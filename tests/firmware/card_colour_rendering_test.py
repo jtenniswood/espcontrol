@@ -181,7 +181,8 @@ groups = (
     ("button_grid_grid.h", "", ("card_palette_for_config",)),
     ("button_grid_subpages.h", "", ("get_subpage_order", "subpage_back_token_span", "get_subpage_back_label", "get_subpage_back_color")),
     ("button_grid_grid.h", "", ("apply_subpage_back_colors",)),
-    ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_apply_background",)),
+    ("button_grid_sensor_driver.h", "espcontrol::cards", ("sensor_driver_is_local", "sensor_driver_apply_background")),
+    ("button_grid_grid.h", "", ("grid_card_uses_sensor_surface",)),
     ("button_grid_weather_driver.h", "espcontrol::cards", ("weather_driver_apply_background",)),
     ("clock_bar.h", "", ("format_fixed_decimal",)),
     ("button_grid_subscriptions.h", "", ("apply_sensor_background", "apply_sensor_active_color", "apply_sensor_color_rules", "subscribe_sensor_color_rules", "subscribe_sensor_value", "subscribe_sensor_text_card_value", "subscribe_sensor_icon_state")),
@@ -603,6 +604,52 @@ int main() {
     assert(tile.background[0] == 0x123456);
     subscriptions.erase("sensor.dryer");
     subscriptions.erase("sensor.tile_colour");
+  }
+  {
+    const auto saved = parse_cfg(
+      ";Sensor;Auto;Auto;sensor.sample;;sensor;time;"
+      "color_rules=2//theme/gt/30/EA3323,card_off_color=8F28AB");
+    assert(card_palette_for_config(CardPalette{}, saved, DisplayProfile{}).custom_background);
+    for (const auto surface : {espcontrol::cards::Surface::MAIN_GRID, espcontrol::cards::Surface::SUBPAGE}) {
+      const auto context = card_runtime_context(saved, surface);
+      assert(grid_card_uses_sensor_surface(context, saved, true));
+      auto custom = saved;
+      custom.options = "color_rules=2//000000/gt/30/EA3323,card_off_color=8F28AB";
+      assert(!grid_card_uses_sensor_surface(context, custom, true));
+      custom.options = "card_off_color=8F28AB";
+      assert(!grid_card_uses_sensor_surface(context, custom, true));
+      assert(grid_card_uses_sensor_surface(context, custom, false));
+    }
+    const auto missing = parse_sensor_color_rules("2///eq/unknown/EED146/ci/UNAVAILABLE/FFFFFF/na/EA3323");
+    assert(sensor_color_for_state(missing.rules, "unknown", true) == 0xEED146);
+    assert(sensor_color_for_state(missing.rules, "Unavailable", true) == 0xFFFFFF);
+    assert(sensor_color_for_state(missing.rules, "", true) == 0xEA3323);
+  }
+  {
+    const auto config = parse_cfg(
+      ";Sensor;Auto;Auto;sensor.sample;;sensor;icon;"
+      "color_rules=2//000000/num/60/EA3323/ci/Straße/64AD54/eq/READY/FFFFFF");
+    const auto rules = sensor_color_rules(config.options);
+    assert(rules.fallback == 0 && rules.rules.size() == 3);
+    assert(parse_sensor_color_rules("2//theme/lt/0/EA3323").fallback == UINT32_MAX);
+    assert(parse_sensor_color_rules("2//invalid/lt/0/EA3323").rules.empty());
+    assert(parse_sensor_color_rules("1//num/60/EA3323").rules.empty());
+    lv_obj_t tile, label;
+    tile.children = {&label};
+    for (const auto &[state, color] : std::vector<std::pair<const char *, uint32_t>>{
+      {"6e1", 0xEA3323}, {"60.1", 0x000000}, {" STRASSE ", 0x64AD54},
+      {"READY", 0xFFFFFF}, {"ready", 0x000000}, {"unavailable", 0x000000},
+    }) {
+      apply_sensor_color_rules(&tile, rules.rules, esphome::StringRef(state), *rules.fallback);
+      assert(tile.background[0] == color);
+      assert(label.text[0] == display_text_color_for_bg(color));
+    }
+    for (const ThemePalette *theme : {&LIGHT_THEME, &DARK_THEME}) {
+      set_active_theme_palette(*theme);
+      apply_sensor_color_rules(&tile, rules.rules, esphome::StringRef("unavailable"), UINT32_MAX);
+      assert(tile.background[0] == current_grid_sensor_surface_color());
+      assert(label.text[0] == current_theme().text_primary);
+    }
   }
   // Icon Sensors use the same unknown treatment while preserving configured icons.
   for (bool active_colour : {false, true}) {

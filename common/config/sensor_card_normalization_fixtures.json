@@ -1,5 +1,35 @@
 [
   {
+    "name": "time sensor upgrades an existing rule when switching display modes",
+    "input": ";Runtime;Auto;Auto;sensor.runtime;;sensor;time;color_rules=1//lt/0/EA3323",
+    "expected": {
+      "entity": "",
+      "label": "Runtime",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.runtime",
+      "unit": "",
+      "type": "sensor",
+      "precision": "time",
+      "options": "color_rules=2///lt/0/EA3323"
+    }
+  },
+  {
+    "name": "icon sensor preserves extended rules with a separate black fallback",
+    "input": ";Status;Auto;Auto;sensor.status;;sensor;icon;color_rules=2//000000/ci/Straße/64AD54",
+    "expected": {
+      "entity": "",
+      "label": "Status",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.status",
+      "unit": "",
+      "type": "sensor",
+      "precision": "icon",
+      "options": "color_rules=2//000000/ci/Straße/64AD54"
+    }
+  },
+  {
     "name": "text sensor preserves exact-state rules and their escaped operands",
     "input": ";Dryer;Auto;Auto;sensor.dryer;;sensor;text;color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323",
     "expected": {

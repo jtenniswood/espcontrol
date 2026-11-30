@@ -55,7 +55,7 @@ inline bool write_panel_config_capabilities_json(char *output,
       output, output_capacity,
       "{\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%u],"
       "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u},\"web_assets\":{\"versions\":[%u],"
-      "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1},"
+      "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1,\"extended_rules\":true},"
       "\"reset\":{\"modes\":[\"customization\",\"factory\"],\"status\":\"/api/v1/reset\"},"
       "\"icons\":{\"custom\":[",
       static_cast<unsigned>(PANEL_CONFIG_API_VERSION),

@@ -36,6 +36,7 @@ from product_schema import (
     assert_entity_names_valid as assert_product_entity_names_valid,
 )
 from product_model_v2 import load_product_model_v2, source_directory, source_path
+from sensor_colour_casefold import outputs as sensor_colour_casefold_outputs
 
 ROOT = Path(__file__).resolve().parent.parent
 MDI_VERSION = "7.4.47"
@@ -4309,6 +4310,19 @@ def sync_captive_portal(check_only=False):
     return dirty
 
 
+def sync_sensor_colour_casefold(check_only=False):
+    dirty = []
+    for path, content in sensor_colour_casefold_outputs().items():
+        if path.exists() and path.read_text() == content:
+            continue
+        dirty.append(path)
+        if check_only:
+            print(f"Stale sensor colour case folding: {path.relative_to(ROOT)}")
+        else:
+            write_generated_text(path, content)
+    return dirty
+
+
 def main():
     global GENERATED_TRANSACTION
     args = sys.argv[1:]
@@ -4351,6 +4365,10 @@ def main():
 
     try:
         for cmd in commands:
+            if cmd in ("all", "www"):
+                casefold_dirty = sync_sensor_colour_casefold(check_only=check_only or temporary_output is not None)
+                if casefold_dirty and (check_only or temporary_output is not None):
+                    exit_code = 1
             if cmd == "all":
                 portal_dirty = sync_captive_portal(check_only=check_only)
                 entity_dirty = sync_entity_names(check_only=check_only)

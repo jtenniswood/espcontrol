@@ -32,7 +32,7 @@ export type NativePanelConfigCollection = "buttons" | "subpages" | "settings";
 
 interface Capabilities {
   icons?: { custom?: unknown };
-  card_colors?: { rules_version?: unknown };
+  card_colors?: { rules_version?: unknown; extended_rules?: unknown };
   configuration?: {
     read?: unknown;
     write?: unknown;
@@ -82,6 +82,7 @@ export class NativePanelConfigClient {
   private maxRecordBodyBytes_: number | null = null;
   private customIcons_: readonly string[] = [];
   private sensorColorRules_ = false;
+  private extendedSensorColorRules_ = false;
 
   constructor(private readonly fetch_: NativePanelConfigFetch) {}
 
@@ -90,6 +91,7 @@ export class NativePanelConfigClient {
   // built-in icons. Empty on official prebuilt and older firmware.
   customIcons(): readonly string[] { return this.customIcons_; }
   supportsSensorColorRules(): boolean { return this.sensorColorRules_; }
+  supportsExtendedSensorColorRules(): boolean { return this.extendedSensorColorRules_; }
   maxConfigValueBytes(): number | null {
     return this.supported_ && this.maxRecordBodyBytes_ !== null
       ? this.maxRecordBodyBytes_ - 1 : null;
@@ -115,7 +117,9 @@ export class NativePanelConfigClient {
         this.confirmedUnsupported_ = false;
         if (!response.ok) return false;
         const capabilities = await response.json();
-        this.sensorColorRules_ = (capabilities as Capabilities | null)?.card_colors?.rules_version === 1;
+        const colors = (capabilities as Capabilities | null)?.card_colors;
+        this.sensorColorRules_ = colors?.rules_version === 1;
+        this.extendedSensorColorRules_ = this.sensorColorRules_ && colors?.extended_rules === true;
         const custom = (capabilities as Capabilities | null)?.icons?.custom;
         this.customIcons_ = Array.isArray(custom)
           ? custom.filter((value): value is string => typeof value === "string") : [];

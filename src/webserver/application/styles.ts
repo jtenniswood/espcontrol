@@ -582,6 +582,11 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-color-rule-picker>button{cursor:pointer;margin:0 0 8px;padding:0;border:0;background:none;color:var(--text2);font:inherit;font-size:var(--text-sm)}" +
         ".sp-color-rule-swatch{display:inline-block;width:14px;height:14px;border:1px solid var(--border);border-radius:50%;margin-inline-start:8px;vertical-align:middle}" +
         ".sp-color-rule-result{display:block;margin-top:8px;padding-inline-start:8px;border-inline-start:4px solid var(--border);font-size:var(--text-sm)}" +
+        ".sp-color-rule-test:not(.sp-open)>.sp-disclosure-body{display:none}" +
+        ".sp-color-rule-preview-frame{width:min(128px,100%);margin-top:12px;overflow:hidden;font-family:Roboto,sans-serif}" +
+        ".sp-color-rule-preview-screen{width:calc(100% / var(--grid-column-fraction, .333333));container-type:inline-size}" +
+        ".sp-color-rule-preview.sp-btn{width:calc(100% * var(--grid-column-fraction, .333333));aspect-ratio:1;cursor:default}" +
+        ".sp-color-rule-preview.sp-btn:hover{filter:none}" +
         ".sp-card-color-header{position:relative}" +
         ".sp-disclosure.sp-open .sp-card-color-header .sp-disclosure-button{gap:56px}" +
         ".sp-disclosure:not(.sp-open) .sp-card-color-header .sp-card-header-action{display:none}" +

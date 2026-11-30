@@ -20,6 +20,11 @@ export function runSensorCardModeControllerTests(): void {
   equal(local.sensor, "local", "local source uses the stable local marker");
   equal(local.entity, "", "source changes clear the previous entity");
   equal(controller.isLocal(local), true, "local source is detected after transition");
+  const coloured = card({ options: "color_rules=1//gt/0/FFFFFF,card_off_color=000000" });
+  controller.selectSource(coloured, "local");
+  equal(coloured.options, "card_off_color=000000", "switching to Local preserves the regular colour");
+  controller.selectSource(coloured, "ha");
+  equal(coloured.options, "card_off_color=000000", "switching back to Home Assistant preserves the regular colour");
 
   const text = card();
   const textTransition = controller.selectDisplayMode(text, "text");

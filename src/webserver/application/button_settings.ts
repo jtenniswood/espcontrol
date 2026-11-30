@@ -2,16 +2,16 @@ import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
 import {
-    decodeSensorColorRules, encodeSensorColorRules, SENSOR_COLOR_RULES_OPTION,
+    decodeSensorColorRules, encodeSensorColorRules, extendedSensorColorCondition, firstSensorColorRule, SENSOR_COLOR_RULES_OPTION,
     SENSOR_THRESHOLD_COLORS_OPTION, sensorColorRulesSupported, sensorThresholdColorsSupported,
     sensorThresholdNumber, sensorThresholdRules, validSensorColorEntity, validSensorColorRule,
 } from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
-import { createSensorColorRulesEditor } from "../components/sensor_color_rules_editor";
+import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
-import { iconSlug, mdiIcon, textSpan } from "./ui_primitives";
+import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
 import type { CardEditorValidationController } from "../features/card_editor_validation_controller";
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
@@ -238,12 +238,13 @@ export function createButtonSettingsFeature(
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
         let syncThresholdVisibility: (() => void) | undefined;
+        let syncConditionalPrecision: (() => void) | undefined;
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
         }
         function saveField(this: any, field?: any, val?: any) {
             markDraftDirty();
-            if (field === "precision") syncThresholdVisibility?.();
+            if (field === "precision") syncConditionalPrecision?.();
         }
         function fieldContainer(this: any, input?: any) {
             return input && input.closest ? input.closest(".sp-field") : null;
@@ -876,6 +877,7 @@ export function createButtonSettingsFeature(
         }
         const hasConditionalColourSettings = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
+        let resetConditionalColours: (() => void) | undefined;
         if (b.type !== "image" && b.type !== "wifi_qr_card") {
             let refreshActiveColourControls: (() => void) | undefined;
             // Keep the draft choice while Matching or Global is selected.
@@ -889,6 +891,7 @@ export function createButtonSettingsFeature(
                     renderPreview();
                 }, () => {
                     b.options = withoutCardColorOptions(b.options);
+                    resetConditionalColours?.();
                     customActiveColor = "";
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
@@ -938,12 +941,13 @@ export function createButtonSettingsFeature(
             const savedRules = decodeSensorColorRules(configOptionValue(b.options, SENSOR_COLOR_RULES_OPTION));
             const advanced = savedRules ?? { entity: "", rules: [] };
             const canUseRules = configPersistence.supportsSensorColorRules();
+            const extended = configPersistence.supportsExtendedSensorColorRules();
             const conditionalEditor = document.createElement("div");
             conditionalEditor.className = "sp-card-color-editor";
             const settings = document.createElement("div");
             settings.className = "sp-card-color-editor";
             const simpleSupported = () => sensorThresholdColorsSupported(b.precision);
-            const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision));
+            const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision, extended));
             let mode = savedRules || !simpleSupported() ? "rules" : "thresholds";
             let colourTab: "static" | "conditional" = saved || savedRules ? "conditional" : "static";
             const useRules = () => mode === "rules" || !simpleSupported();
@@ -968,7 +972,8 @@ export function createButtonSettingsFeature(
             requireField(lower, "Enter a valid lower threshold.", simpleActive, validLower);
             requireField(upper, "Enter an upper threshold greater than the lower threshold.", simpleActive, validUpper);
 
-            const colours = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"].map((label, index) => {
+            const rangeLabels = ["Below lower threshold", "Within range (inclusive)", "Above upper threshold"];
+            const colours = rangeLabels.map((label, index) => {
                 const colour = { value: savedColours[index] || "" };
                 const picker = createColorSwatches(colour.value, hex => {
                     colour.value = hex;
@@ -979,12 +984,36 @@ export function createButtonSettingsFeature(
                 picker.tabIndex = -1;
                 settings.appendChild(fieldWithControl(label, undefined, picker));
                 requireField(picker, "Choose a colour for this range.", simpleActive, () => Boolean(colour.value));
-                return colour;
+                return { colour, picker };
             });
 
-            const simpleValue = () => [lower.value, upper.value, ...colours.map(colour => colour.value)].join("/");
-            const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds);
-            const validRules = () => canUseRules && advanced.rules.length > 0 && advanced.rules.every(validSensorColorRule);
+            const simpleValue = () => [lower.value, upper.value, ...colours.map(({ colour }) => colour.value)].join("/");
+            const thresholdsReady = () => validLower() && validUpper() && colours.every(({ colour }) => colour.value);
+            const renderTestCard = (sample: string | null) => {
+                const preview: any = cardRegistry.definitions.sensor?.renderPreview?.(b, {
+                    escHtml, cardSize: CARD_SIZE_SINGLE, sensorSampleValue: sample,
+                });
+                return (preview?.iconHtml || "") + (preview?.labelHtml || "");
+            };
+            const normalColour = (fallback: string) => {
+                const theme = defaultCardBackgroundColor("sensor", state);
+                return fallback === "theme" ? theme : fallback || configOptionValue(b.options, "card_off_color") || theme;
+            };
+            const thresholdTest = createSensorColorTest(idPrefix + "threshold-colour", fields, true, renderTestCard);
+            settings.appendChild(thresholdTest.element);
+            thresholdTest.sample.addEventListener("input", refreshThresholdTest);
+            function refreshThresholdTest() {
+                const ready = thresholdsReady();
+                const match = ready ? firstSensorColorRule(sensorThresholdRules(simpleValue()), thresholdTest.sample.value) : null;
+                const message = match ? rangeLabels[match.index] + " · #" + match.color :
+                    ready ? "Normal card colour" : "Set both thresholds and choose all three colours to preview.";
+                thresholdTest.show(message, match?.color, match?.color || normalColour(""));
+            }
+            const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds,
+                extended, renderTestCard, normalColour);
+            const validRules = () => canUseRules && advanced.rules.length > 0 &&
+                advanced.rules.every(rule => validSensorColorRule(rule) &&
+                    (extended || !extendedSensorColorCondition(rule.condition))) && (extended || !advanced.fallback);
             requireField(rulesEditor.entity, "Enter a Home Assistant entity ID.", rulesActive,
                 () => validSensorColorEntity(advanced.entity));
             requireField(rulesEditor.rules, canUseRules
@@ -993,8 +1022,7 @@ export function createButtonSettingsFeature(
             const modeField = selectField("Colour mode", idPrefix + "threshold-colour-mode",
                 [["thresholds", "Thresholds"], ["rules", "Advanced rules"]], mode, () => {
                     mode = modeField.select.value;
-                    if (useRules() && !advanced.rules.length && validLower() && validUpper() &&
-                        colours.every(colour => colour.value)) {
+                    if (useRules() && !advanced.rules.length && thresholdsReady()) {
                         advanced.rules = sensorThresholdRules(simpleValue());
                         rulesEditor.refresh();
                     }
@@ -1035,10 +1063,12 @@ export function createButtonSettingsFeature(
             function updateThresholds() {
                 b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, simpleActive() ? simpleValue() : "");
                 b.options = setConfigOptionValue(b.options, SENSOR_COLOR_RULES_OPTION,
-                    rulesActive() ? encodeSensorColorRules(advanced) : "");
+                    rulesActive() ? encodeSensorColorRules(advanced, !sensorColorRulesSupported(b.precision)) : "");
                 if (!simpleActive() || validUpper()) clearFieldError(upper);
                 if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);
+                refreshThresholdTest();
+                renderPreview();
             }
 
             syncThresholdVisibility = () => {
@@ -1061,16 +1091,45 @@ export function createButtonSettingsFeature(
                         editor.removeAttribute("aria-labelledby");
                     }
                 }
-                reset.style.display = colourTab === "static" ? "" : "none";
+                reset.style.display = extended || colourTab === "static" ? "" : "none";
                 modeField.select.value = mode;
                 modeField.field.hidden = !isActive() || !simpleSupported() || (!canUseRules && !savedRules);
                 settings.style.display = simpleActive() ? "" : "none";
                 rulesEditor.element.style.display = rulesActive() ? "" : "none";
+                refreshThresholdTest();
+                rulesEditor.refreshPreview();
             };
+            if (extended) {
+                resetConditionalColours = () => {
+                    advanced.rules = [];
+                    advanced.entity = "";
+                    advanced.fallback = "";
+                    lower.value = "";
+                    upper.value = "";
+                    clearFieldError(lower);
+                    clearFieldError(upper);
+                    clearFieldError(rulesEditor.entity);
+                    clearFieldError(rulesEditor.rules);
+                    for (const { colour, picker } of colours) {
+                        colour.value = "";
+                        picker._syncColor("");
+                        clearFieldError(picker);
+                    }
+                    mode = simpleSupported() ? "thresholds" : "rules";
+                    colourTab = "static";
+                    rulesEditor.refresh();
+                    syncThresholdVisibility?.();
+                    updateThresholds();
+                };
+            }
             conditionalEditor.append(modeField.field, settings, rulesEditor.element);
             section.prepend(tabs.segment);
             section.appendChild(conditionalEditor);
             syncThresholdVisibility();
+            syncConditionalPrecision = () => {
+                syncThresholdVisibility?.();
+                updateThresholds();
+            };
         }
         groupCardSettingsFields(panel, idPrefix);
         var saveRow: any = document.createElement("div");

@@ -1,4 +1,5 @@
 import { configOptionValue, decodeConfigField, setConfigOptionValue } from "./config_primitives";
+import { sensorColourCasefold } from "../generated/sensor_colour_casefold";
 
 // One option keeps the thresholds and their three colours together in saved cards.
 export const SENSOR_THRESHOLD_COLORS_OPTION = "threshold_colors";
@@ -9,6 +10,7 @@ export const sensorColorConditions = [
     ["lt", "Below"], ["le", "At or below"], ["in", "Between (inclusive)"],
     ["ge", "At or above"], ["gt", "Above"], ["eq", "State equals"],
     ["na", "Unavailable"], ["rgb", "Use reported colour"],
+    ["num", "Exactly"], ["ci", "State equals (ignore case)"],
 ] as const;
 export type SensorColorCondition = typeof sensorColorConditions[number][0];
 
@@ -22,14 +24,23 @@ export interface SensorColorRule {
 export interface SensorColorRules {
     entity: string;
     rules: SensorColorRule[];
+    fallback?: string;
 }
 
 export function sensorThresholdColorsSupported(precision: string): boolean {
     return precision !== "icon" && precision !== "text" && precision !== "time";
 }
 
-export function sensorColorRulesSupported(precision: string): boolean {
-    return precision !== "icon" && precision !== "time";
+export function sensorColorRulesSupported(precision: string, extended = false): boolean {
+    return extended || (precision !== "icon" && precision !== "time");
+}
+
+export function extendedSensorColorCondition(condition: SensorColorCondition): boolean {
+    return condition === "num" || condition === "ci";
+}
+
+export function validSensorColorFallback(fallback: string): boolean {
+    return fallback === "" || fallback === "theme" || /^[0-9a-f]{6}$/i.test(fallback);
 }
 
 export function sensorColorConditionHasValue(condition: SensorColorCondition): boolean {
@@ -67,8 +78,9 @@ export function validSensorColorRule(rule: SensorColorRule): boolean {
     if (rule.condition === "rgb") return true;
     if (!/^[0-9A-Fa-f]{6}$/.test(rule.color)) return false;
     if (rule.condition === "na") return true;
-    if (rule.condition === "eq") {
-        return rule.value.length > 0 && Array.from(rule.value).every(character => {
+    if (rule.condition === "eq" || rule.condition === "ci") {
+        const value = rule.condition === "ci" ? rule.value.trim() : rule.value;
+        return value.length > 0 && Array.from(value).every(character => {
             const code = character.charCodeAt(0);
             return code >= 32 && code !== 127;
         });
@@ -81,9 +93,10 @@ export function validSensorColorRule(rule: SensorColorRule): boolean {
 
 // The option codec escapes the full payload. Escape slashes and percent signs
 // separately inside operands so literal Home Assistant states can round-trip.
-export function encodeSensorColorRules({ entity, rules }: SensorColorRules): string {
+export function encodeSensorColorRules({ entity, rules, fallback = "" }: SensorColorRules, extended = false): string {
     const operand = (value: string) => value.replace(/%/g, "%25").replace(/\//g, "%2F");
-    const fields = ["1", operand(entity)];
+    const versionTwo = extended || fallback !== "" || rules.some(rule => extendedSensorColorCondition(rule.condition));
+    const fields = versionTwo ? ["2", operand(entity), fallback] : ["1", operand(entity)];
     for (const rule of rules) {
         fields.push(rule.condition);
         if (sensorColorConditionHasValue(rule.condition)) fields.push(operand(rule.value));
@@ -96,28 +109,38 @@ export function encodeSensorColorRules({ entity, rules }: SensorColorRules): str
 // Drafts can contain incomplete predicates until the card is saved.
 export function decodeSensorColorRules(payload: string): SensorColorRules | null {
     const [version, entity = "", ...fields] = payload.split("/");
-    if (version !== "1") return null;
+    if (version !== "1" && version !== "2") return null;
+    const fallback = version === "2" ? fields.shift() : "";
+    if (fallback === undefined || !validSensorColorFallback(fallback)) return null;
     const rules: SensorColorRule[] = [];
     let index = 0;
     while (index < fields.length) {
         const operator = fields[index++];
         const condition = sensorColorConditions.find(([key]) => key === operator)?.[0];
-        if (!condition || rules.length >= SENSOR_COLOR_RULE_LIMIT) return null;
+        if (!condition || (version === "1" && extendedSensorColorCondition(condition)) ||
+            rules.length >= SENSOR_COLOR_RULE_LIMIT) return null;
         const value = sensorColorConditionHasValue(condition) ? fields[index++] : "";
         const upper = condition === "in" ? fields[index++] : "";
         const color = condition === "rgb" ? "" : fields[index++];
         if (value === undefined || upper === undefined || color === undefined) return null;
         rules.push({ condition, value: decodeConfigField(value), upper: decodeConfigField(upper), color });
     }
-    return { entity: decodeConfigField(entity), rules };
+    return { entity: decodeConfigField(entity), rules, fallback };
+}
+
+export function sensorColorFallback(options: unknown): string {
+    const rules = decodeSensorColorRules(configOptionValue(options, SENSOR_COLOR_RULES_OPTION));
+    return rules?.rules.length && rules.rules.every(validSensorColorRule) && validSensorColorEntity(rules.entity)
+        ? rules.fallback || "" : "";
 }
 
 export function normalizeSensorColorOptions(options: unknown, precision: string, output: string): string {
-    if (!sensorColorRulesSupported(precision)) return output;
     const payload = configOptionValue(options, SENSOR_COLOR_RULES_OPTION);
     const advanced = decodeSensorColorRules(payload);
     if (advanced?.rules.length && validSensorColorEntity(advanced.entity) && advanced.rules.every(validSensorColorRule)) {
-        return setConfigOptionValue(output, SENSOR_COLOR_RULES_OPTION, payload);
+        const needsExtendedMode = !sensorColorRulesSupported(precision);
+        return setConfigOptionValue(output, SENSOR_COLOR_RULES_OPTION,
+            needsExtendedMode && payload.startsWith("1/") ? encodeSensorColorRules(advanced, true) : payload);
     }
     return setConfigOptionValue(output, SENSOR_THRESHOLD_COLORS_OPTION, normalizedSensorThresholdColors(options, precision));
 }
@@ -129,9 +152,10 @@ export function firstSensorColorRule(rules: readonly SensorColorRule[], state: s
     const index = rules.findIndex(rule => {
         if (!validSensorColorRule(rule)) return false;
         if (rule.condition === "na") return unavailable;
+        if (rule.condition === "eq") return state === rule.value;
+        if (rule.condition === "ci") return sensorColourCasefold(state.trim()) === sensorColourCasefold(rule.value.trim());
         if (unavailable) return false;
         if (rule.condition === "rgb") return /^[0-9A-F]{6}$/.test(reported);
-        if (rule.condition === "eq") return state === rule.value;
         const value = sensorThresholdNumber(rule.value);
         switch (rule.condition) {
             case "lt": return reading < value;
@@ -139,6 +163,7 @@ export function firstSensorColorRule(rules: readonly SensorColorRule[], state: s
             case "in": return value <= reading && reading <= sensorThresholdNumber(rule.upper);
             case "ge": return reading >= value;
             case "gt": return reading > value;
+            case "num": return reading === value;
         }
     });
     const rule = rules[index];

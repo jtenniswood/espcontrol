@@ -3,6 +3,8 @@ import { cardContractCard } from "../generated/card_contract";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { PREVIEW_THEME_COLORS, defaultCardBackgroundColor, previewEffectiveTheme } from "../state/preview_theme";
 import { configOptionValue, cardActiveColor } from "../model/config_primitives";
+import { sensorColorFallback } from "../model/sensor_threshold_colors";
+import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { escHtml } from "./ui_primitives";
 import { createWeatherDailyPreviewLayout } from "./weather_daily_preview";
 import {
@@ -203,6 +205,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 var slotSz: any = c.sizes[slot];
                 var cardOffColor: any = configOptionValue(b.options, "card_off_color").replace(/^#/, "").toUpperCase();
                 if (!/^[0-9A-F]{6}$/.test(cardOffColor)) cardOffColor = "";
+                if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
+                    const fallback = sensorColorFallback(b.options);
+                    if (fallback) cardOffColor = fallback === "theme" ? "" : fallback;
+                }
                 var cardOnColor: any = cardActiveColor(b.options, state.onColor || WEB_UI_COLORS.primary);
                 var typePreview: any = previewTypeDef && previewTypeDef.renderPreview
                     ? previewTypeDef.renderPreview(b, {

@@ -369,7 +369,7 @@ async function installRoutes(context, slug, options = {}) {
         contentType: "application/json",
         body: JSON.stringify({
           api: { version: 1 },
-          card_colors: { rules_version: 1 },
+          card_colors: { rules_version: 1, extended_rules: options.extendedSensorColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
@@ -8354,6 +8354,9 @@ async function assertSensorThresholdColours(browser) {
     const below = page.getByRole("group", { name: "Below lower threshold", exact: true });
     const within = page.getByRole("group", { name: "Within range (inclusive)", exact: true });
     const above = page.getByRole("group", { name: "Above upper threshold", exact: true });
+    const thresholdTest = page.getByRole("button", { name: "Test your conditions", exact: true });
+    const thresholdSample = page.getByLabel("Preview a value", { exact: true });
+    const result = page.locator(".sp-color-rule-result:visible");
     const save = page.getByRole("button", { name: "Save", exact: true });
     const assertStackedLayout = async () => {
       let previous = await lower.boundingBox();
@@ -8409,11 +8412,52 @@ async function assertSensorThresholdColours(browser) {
     assert(await above.getByRole("button", { name: "Set colour to blue", pressed: true }).isVisible());
     await page.setViewportSize({ width: 320, height: 700 });
     await assertStackedLayout();
+    assert.strictEqual(await thresholdTest.getAttribute("aria-expanded"), "false");
+    assert(!(await thresholdSample.isVisible()), "Threshold test starts collapsed");
+    await thresholdTest.click();
+    const testCard = page.locator(".sp-color-rule-preview:visible");
+    const gridCard = page.locator('.sp-main [data-slot="1"]');
+    const proportions = card => card.evaluate(tile => {
+      const width = tile.getBoundingClientRect().width;
+      const style = getComputedStyle(tile);
+      return {
+        radius: parseFloat(style.borderTopLeftRadius) / width,
+        padding: parseFloat(style.paddingLeft) / width,
+        value: parseFloat(getComputedStyle(tile.querySelector(".sp-sensor-value")).fontSize) / width,
+        label: parseFloat(getComputedStyle(tile.querySelector(".sp-btn-label")).fontSize) / width,
+      };
+    });
+    const assertCardScale = async () => {
+      const preview = await proportions(testCard);
+      const grid = await proportions(gridCard);
+      for (const key of ["radius", "padding", "value", "label"]) {
+        assert(Math.abs(preview[key] - grid[key]) < 0.01,
+          "Test card " + key + " matches the grid card proportion");
+      }
+      const bounds = await testCard.boundingBox();
+      assert(Math.abs(bounds.width - bounds.height) < 1, "Test card is square");
+    };
+    await assertCardScale();
+    for (const [sample, label, hex, rgb] of [
+      ["34.9", "Below lower threshold", "EA3323", "rgb(234, 51, 35)"],
+      ["35", "Within range (inclusive)", "123ABC", "rgb(18, 58, 188)"],
+      ["65.5", "Within range (inclusive)", "123ABC", "rgb(18, 58, 188)"],
+      ["65.6", "Above upper threshold", "3C64DE", "rgb(60, 100, 222)"],
+    ]) {
+      await thresholdSample.fill(sample);
+      assert.strictEqual(await result.textContent(), label + " · #" + hex);
+      assert.strictEqual(await testCard.evaluate(card => card.style.backgroundColor), rgb);
+    }
+    await upper.fill("70");
+    assert.strictEqual(await result.textContent(), "Within range (inclusive) · #123ABC", "Preview uses unsaved threshold changes");
+    await upper.fill("65.5");
+    assert(nativeState.document.buttons[1].includes("threshold_colors=35/65.5/EA3323/123ABC/3C64DE"));
     await page.setViewportSize({ width: 1000, height: 900 });
+    await assertCardScale();
     const mode = page.getByLabel("Colour mode");
     await mode.selectOption("rules");
     await page.getByLabel("Preview a value or state").fill("35");
-    assert.strictEqual(await page.locator(".sp-color-rule-result").textContent(), "Rule 2 · #123ABC");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #123ABC");
     await mode.selectOption("thresholds");
     await staticTab.click();
     assert(await staticPicker.getByRole("button", { name: "Set colour to purple", pressed: true }).isVisible());
@@ -8456,7 +8500,7 @@ async function assertAdvancedSensorColours(browser) {
     };
     const conditionRow = i => page.getByRole("group", { name: "Rule " + i, exact: true });
     const sample = page.getByLabel("Preview a value or state");
-    const result = page.locator(".sp-color-rule-result");
+    const result = page.locator(".sp-color-rule-result:visible");
     const save = page.getByRole("button", { name: "Save", exact: true });
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     async function addRule(index, condition, value, color) {
@@ -8500,18 +8544,76 @@ async function assertAdvancedSensorColours(browser) {
     await open(2);
     await conditional.click();
     await addRule(1, "eq", "running/warm", "green");
-    await addRule(2, "na", "", "red");
-    await addRule(3, "rgb", "", "");
+    await addRule(2, "eq", "unknown", "yellow");
+    await addRule(3, "na", "", "red");
+    await addRule(4, "rgb", "", "");
     await sample.fill("running/warm");
     assert.strictEqual(await result.textContent(), "Rule 1 · #64AD54");
+    await sample.fill("unknown");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #EED146");
     await sample.fill("unavailable");
-    assert.strictEqual(await result.textContent(), "Rule 2 · #EA3323");
+    assert.strictEqual(await result.textContent(), "Rule 3 · #EA3323");
     await sample.fill("#0012AB");
-    assert.strictEqual(await result.textContent(), "Rule 3 · #0012AB");
+    assert.strictEqual(await result.textContent(), "Rule 4 · #0012AB");
     await save.click();
     await waitForNativeState(nativeState, () => nativeState.document.buttons[2].includes(
-      "color_rules=1//eq/running%252Fwarm/64AD54/na/EA3323/rgb"), "Dryer status and reported colour rules saved");
+      "color_rules=1//eq/running%252Fwarm/64AD54/eq/unknown/EED146/na/EA3323/rgb"), "Dryer status and reported colour rules saved");
     console.log("Advanced sensor colours passed for separate numeric, text, unavailable and reported colour states.");
+  } finally {
+    await context.close();
+  }
+}
+
+async function assertExtendedSensorColours(browser) {
+  const slug = "esp32-p4-86";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] =
+    ";Sensor;Auto;Auto;sensor.sample;;sensor;time;color_rules=2//theme/num/60/EA3323/ci/Straße/64AD54,card_off_color=8F28AB";
+  const context = await browser.newContext({ viewport: { width: 390, height: 860 } });
+  try {
+    await installRoutes(context, slug, { nativeState, extendedSensorColours: true });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto("http://espcontrol.test/" + slug + "?events=1");
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    const tile = page.locator('.sp-main [data-slot="1"]');
+    await tile.click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
+    const fallback = page.getByLabel("Default colour", { exact: true });
+    const sample = page.getByLabel("Preview a value or state");
+    const result = page.locator(".sp-color-rule-result:visible");
+    assert.strictEqual(await conditional.getAttribute("aria-selected"), "true");
+    assert.strictEqual(await fallback.inputValue(), "theme");
+    assert(!(await sample.isVisible()), "test panel starts closed");
+    await page.getByRole("button", { name: "Test your conditions", exact: true }).click();
+    await sample.fill("6e1");
+    assert.strictEqual(await result.textContent(), "Rule 1 · #EA3323");
+    await sample.fill("\u00a0STRASSE\u00a0");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #64AD54");
+    await sample.fill("unknown");
+    assert.strictEqual(await result.textContent(), "Theme default");
+    await fallback.selectOption("custom");
+    assert.strictEqual(await result.textContent(), "Default colour · #FFFFFF");
+    assert.strictEqual(await page.locator(".sp-color-rule-preview:visible").evaluate(card => card.style.backgroundColor),
+      "rgb(255, 255, 255)");
+    await page.locator("#sp-inp-sensor-type").selectOption("icon");
+    assert.strictEqual(await fallback.inputValue(), "custom");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await save.click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes(
+      "sensor;icon;color_rules=2//FFFFFF/num/60/EA3323/ci/Straße/64AD54"), "Icon saves the Time card's original rules");
+    assert.strictEqual(await tile.evaluate(card => card.style.backgroundColor), "rgb(255, 255, 255)");
+    await tile.click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    await page.getByRole("button", { name: "Reset colours to defaults", exact: true }).click();
+    await save.click();
+    await waitForNativeState(nativeState, () => !/color_rules|card_off_color/.test(nativeState.document.buttons[1]),
+      "Reset clears rules, fallback and static colour");
+    console.log("Extended sensor colours passed for Time and Icon, exact and Unicode states, fallbacks and reset.");
   } finally {
     await context.close();
   }
@@ -8697,6 +8799,7 @@ async function assertFlightsPreviewLayout(browser) {
     if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
       await assertSensorThresholdColours(browser);
       await assertAdvancedSensorColours(browser);
+      await assertExtendedSensorColours(browser);
       return;
     }
     if (process.env.ESPCONTROL_FLIGHTS_PREVIEW_ONLY === "1") {
@@ -8825,6 +8928,7 @@ async function assertFlightsPreviewLayout(browser) {
     await assertWeatherReadingEditors(browser);
     await assertSensorThresholdColours(browser);
     await assertAdvancedSensorColours(browser);
+    await assertExtendedSensorColours(browser);
     await assertFlightsPreviewLayout(browser);
     await assertWeatherWidthScaling(browser);
     await assertS3ForecastEditorLayout(browser);

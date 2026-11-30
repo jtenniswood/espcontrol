@@ -16,6 +16,7 @@
 #include "media_control_tabs.h"
 #include "button_grid_string.h"
 #include "config_field_decode.h"
+#include "sensor_colour_casefold_generated.h"
 #include "camera_refresh_policy.h"
 #include "button_grid_saved_config_action_generated.h"
 #include "button_grid_saved_config_access_generated.h"
@@ -759,7 +760,7 @@ inline std::string normalized_sensor_threshold_colors(const std::string &options
   return parse_sensor_threshold_colors(value).enabled ? value : "";
 }
 
-enum class SensorColorCondition { LT, LE, IN, GE, GT, EQ, NA, RGB };
+enum class SensorColorCondition { LT, LE, IN, GE, GT, EQ, NA, RGB, NUM, CI };
 
 struct SensorColorRule {
   SensorColorCondition condition;
@@ -772,7 +773,12 @@ struct SensorColorRule {
 struct SensorColorRules {
   std::string entity;
   std::vector<SensorColorRule> rules;
+  // No value inherits the regular card colour. UINT32_MAX selects the theme.
+  std::optional<uint32_t> fallback;
 };
+
+inline std::string sensor_colour_trim(const std::string &text);
+inline std::string sensor_colour_casefold(const std::string &text);
 
 inline bool valid_sensor_color_entity(std::string_view entity) {
   if (entity.empty()) return true;
@@ -786,15 +792,26 @@ inline bool valid_sensor_color_entity(std::string_view entity) {
 inline SensorColorRules parse_sensor_color_rules(const std::string &payload) {
   if (payload.empty()) return {};
   const auto fields = split_config_fields(payload, '/');
-  if (fields.size() < 3 || fields[0] != "1") return {};
+  if (fields.size() < 3) return {};
+  const bool current = fields[0] == "2";
+  if (!current && fields[0] != "1") return {};
   SensorColorRules result;
   result.entity = decode_compact_field(fields[1]);
   if (!valid_sensor_color_entity(result.entity)) return {};
-  constexpr std::string_view conditions[] = {"lt", "le", "in", "ge", "gt", "eq", "na", "rgb"};
-  constexpr size_t condition_count = sizeof(conditions) / sizeof(conditions[0]);
-  for (size_t index = 2; index < fields.size();) {
-    const auto *condition = std::find(conditions, conditions + condition_count, fields[index++]);
-    if (condition == conditions + condition_count || result.rules.size() >= 8) return {};
+  if (current) {
+    const auto &fallback = fields[2];
+    if (fallback == "theme") result.fallback = UINT32_MAX;
+    else if (!fallback.empty()) {
+      if (fallback.size() != 6 || fallback.find_first_not_of("0123456789ABCDEFabcdef") != std::string::npos)
+        return {};
+      result.fallback = std::strtoul(fallback.c_str(), nullptr, 16);
+    }
+  }
+  constexpr std::string_view conditions[] = {"lt", "le", "in", "ge", "gt", "eq", "na", "rgb", "num", "ci"};
+  const auto *end = current ? std::end(conditions) : conditions + 8;
+  for (size_t index = current ? 3 : 2; index < fields.size();) {
+    const auto *condition = std::find(conditions, end, fields[index++]);
+    if (condition == end || result.rules.size() >= 8) return {};
     SensorColorRule rule{};
     rule.condition = static_cast<SensorColorCondition>(condition - conditions);
     if (rule.condition == SensorColorCondition::RGB) {
@@ -803,11 +820,13 @@ inline SensorColorRules parse_sensor_color_rules(const std::string &payload) {
     }
     if (rule.condition != SensorColorCondition::NA) {
       if (index >= fields.size()) return {};
-      const auto operand = decode_compact_field(fields[index++]);
-      if (rule.condition == SensorColorCondition::EQ) {
+      auto operand = decode_compact_field(fields[index++]);
+      const bool ignore_case = rule.condition == SensorColorCondition::CI;
+      if (ignore_case) operand = sensor_colour_trim(operand);
+      if (rule.condition == SensorColorCondition::EQ || ignore_case) {
         if (operand.empty() || std::any_of(operand.begin(), operand.end(),
               [](unsigned char c) { return c < 32 || c == 127; })) return {};
-        rule.state = operand;
+        rule.state = ignore_case ? sensor_colour_casefold(operand) : std::move(operand);
       } else if (!parse_sensor_threshold_number(operand, rule.value)) {
         return {};
       }
@@ -845,8 +864,14 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
                                                       std::string_view state, bool unavailable) {
   float number = 0.0f;
   const bool numeric = !unavailable && parse_sensor_threshold_number(state, number);
+  std::optional<std::string> folded;
   for (const auto &rule : rules) {
     if (rule.condition == SensorColorCondition::NA && unavailable) return rule.color;
+    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
+    if (rule.condition == SensorColorCondition::CI) {
+      if (!folded) folded = sensor_colour_casefold(sensor_colour_trim(std::string(state)));
+      if (*folded == rule.state) return rule.color;
+    }
     if (unavailable) continue;
     if (rule.condition == SensorColorCondition::RGB) {
       auto hex = state;
@@ -862,7 +887,6 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
       }
       continue;
     }
-    if (rule.condition == SensorColorCondition::EQ && state == rule.state) return rule.color;
     if (!numeric) continue;
     switch (rule.condition) {
       case SensorColorCondition::LT: if (number < rule.value) return rule.color; break;
@@ -870,7 +894,9 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
       case SensorColorCondition::IN: if (rule.value <= number && number <= rule.upper) return rule.color; break;
       case SensorColorCondition::GE: if (number >= rule.value) return rule.color; break;
       case SensorColorCondition::GT: if (number > rule.value) return rule.color; break;
+      case SensorColorCondition::NUM: if (number == rule.value) return rule.color; break;
       case SensorColorCondition::EQ:
+      case SensorColorCondition::CI:
       case SensorColorCondition::RGB:
       case SensorColorCondition::NA: break;
     }
@@ -880,9 +906,12 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
 
 inline void append_sensor_color_options(std::string &out, const std::string &options,
                                          const std::string &precision) {
-  if (precision == "icon" || precision == "time") return;
-  const auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
   if (!parse_sensor_color_rules(advanced).rules.empty()) {
+    if ((precision == "icon" || precision == "time") && advanced[0] == '1') {
+      advanced[0] = '2';
+      advanced.insert(advanced.find('/', 2) + 1, "/");
+    }
     if (!out.empty()) out += ",";
     out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
     return;
@@ -2099,6 +2128,52 @@ inline std::string normalized_state_text(esphome::StringRef value,
     ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
   }
   return text;
+}
+
+// Match ECMAScript String.trim(), including its Unicode WhiteSpace/LineTerminator set.
+inline bool sensor_colour_whitespace(uint32_t codepoint) {
+  return (codepoint >= 0x09 && codepoint <= 0x0D) || codepoint == 0x20 ||
+    codepoint == 0xA0 || codepoint == 0x1680 ||
+    (codepoint >= 0x2000 && codepoint <= 0x200A) ||
+    codepoint == 0x2028 || codepoint == 0x2029 || codepoint == 0x202F ||
+    codepoint == 0x205F || codepoint == 0x3000 || codepoint == 0xFEFF;
+}
+
+inline std::string sensor_colour_trim(const std::string &text) {
+  size_t begin = 0, end = 0;
+  bool has_content = false;
+  for (size_t offset = 0; offset < text.size();) {
+    uint32_t codepoint = 0;
+    size_t length = 0;
+    const auto status = decode_utf8_codepoint(text, offset, codepoint, length);
+    const bool whitespace = status == Utf8DecodeStatus::VALID && sensor_colour_whitespace(codepoint);
+    if (status != Utf8DecodeStatus::VALID) length = 1;
+    if (!whitespace) {
+      if (!has_content) begin = offset;
+      has_content = true;
+      end = offset + length;
+    }
+    offset += length;
+  }
+  return text.substr(begin, end - begin);
+}
+
+inline std::string sensor_colour_casefold(const std::string &text) {
+  std::string out;
+  for (size_t offset = 0; offset < text.size();) {
+    uint32_t codepoint = 0;
+    size_t length = 0;
+    const auto status = decode_utf8_codepoint(text, offset, codepoint, length);
+    if (status == Utf8DecodeStatus::INVALID || status == Utf8DecodeStatus::INCOMPLETE) {
+      out.push_back(text[offset++]);
+      continue;
+    }
+    const char *folded = espcontrol::sensor_colour::casefold(codepoint);
+    if (folded) out += folded;
+    else append_utf8_codepoint(out, codepoint);
+    offset += length;
+  }
+  return out;
 }
 
 inline std::string text_sensor_display_text(esphome::StringRef value,
