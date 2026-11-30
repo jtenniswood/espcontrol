@@ -24,7 +24,7 @@ export function createAppConfigEventsFeature(
     layout: ApplicationLayoutState,
     renderQueue: ButtonSettingsRenderQueueFeature,
 ): AppConfigEventsFeature {
-    const { parseButtonConfig, buttonConfigNeedsMigration, applySubpageRaw } = codec;
+    const { parseButtonConfig, buttonConfigNeedsMigration, applySubpageRaw, parseSubpageConfig, buildSubpageGrid } = codec;
     // ── Config Event Handlers ─────────────────────────────────────────────
     function ensureSubpageRaw(this: any, slot?: any) {
         if (!state.subpageRaw[slot]) {
@@ -33,6 +33,7 @@ export function createAppConfigEventsFeature(
         return state.subpageRaw[slot];
     }
     function applyButtonConfigStateEvent(this: any, slot?: any, val?: any) {
+        if (state.nativePageSnapshotLoaded || state.nativeHasNestedPages) return;
         var b: any = state.buttons[slot - 1];
         var migrateConfig: any = buttonConfigNeedsMigration(val || "");
         var parsed: any = parseButtonConfig(val || "");
@@ -45,22 +46,32 @@ export function createAppConfigEventsFeature(
         b.type = parsed.type;
         b.precision = parsed.precision;
         b.options = parsed.options;
-        if (migrateConfig)
+        if (migrateConfig && !state.nativeConfigLoading && !state.nativeTransferActive)
             configPersistence.saveButtonConfig(slot);
         renderQueue.schedule();
     }
     function applySubpageConfigStateEvent(this: any, slot?: any, key?: any, val?: any) {
+        // Native snapshots are complete transactions. Late legacy chunks can
+        // belong to the initial read or an older generation and must not be
+        // combined with a newly accepted snapshot.
+        if (state.nativePageSnapshotLoaded || state.nativeHasNestedPages) return;
         ensureSubpageRaw(slot)[key] = val || "";
         applySubpageRaw(slot);
     }
     function applyNativeLayout(document: PanelConfigDocument): void {
+        // The graph loader owns refreshes after its first complete snapshot.
+        if (state.nativePageSnapshotLoaded) return;
         state.subpages = {};
         state.subpageRaw = {};
         state.subpageSavePending = {};
         for (let slot = 1; slot <= layout.totalSlots; slot++) {
             state.buttons[slot - 1] = parseButtonConfig(document.buttons[slot] || "");
             const subpage = document.subpages[slot];
-            if (subpage) applySubpageConfigStateEvent(slot, "main", subpage);
+            if (subpage) {
+                const parsed = parseSubpageConfig(subpage);
+                buildSubpageGrid(parsed);
+                state.subpages[slot] = parsed;
+            }
         }
         renderQueue.schedule();
     }

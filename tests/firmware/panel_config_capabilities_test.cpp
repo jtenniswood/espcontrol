@@ -20,6 +20,7 @@ int main() {
                           &capabilities_size) &&
                       capabilities_size > 0 &&
                       std::strstr(capabilities.data(), "\"max_record_body_bytes\":4096") != nullptr &&
+                      std::strstr(capabilities.data(), "\"max_durable_document_bytes\":0") != nullptr &&
                       std::strstr(capabilities.data(), "\"screensaver_pin\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"identity\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"reset\":{\"modes\":[\"customization\",\"factory\"]") != nullptr &&
@@ -27,6 +28,7 @@ int main() {
                           nullptr &&
                       std::strstr(capabilities.data(), "\"read\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"write\":false") != nullptr &&
+                      std::strstr(capabilities.data(), "\"preserves_inactive_records\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"web_assets\"") != nullptr &&
                       std::strstr(capabilities.data(), "\"card_colors\":{\"rules_version\":1,\"extended_rules\":true}") != nullptr &&
                       std::strstr(capabilities.data(), "\"delivery\":\"manifest\"") !=
@@ -42,6 +44,13 @@ int main() {
       write_panel_config_capabilities_json(capabilities.data(),
                                            capabilities.size(),
                                            &capabilities_size) &&
+      std::strstr(capabilities.data(), "\"document_versions\":[1,2]") != nullptr &&
+      std::strstr(capabilities.data(), "\"default_document_version\":1") != nullptr &&
+      std::strstr(capabilities.data(), "\"durable_document_version\":1") != nullptr &&
+      std::strstr(capabilities.data(), "\"max_navigation_depth\":2") != nullptr &&
+      std::strstr(capabilities.data(), "\"writable_navigation_depth\":1") != nullptr &&
+      std::strstr(capabilities.data(), "\"max_v2_document_bytes\":524288") != nullptr &&
+      std::strstr(capabilities.data(), "\"preserves_inactive_records\":true") != nullptr &&
       std::strstr(capabilities.data(), "\"read\":true") != nullptr &&
       std::strstr(capabilities.data(), "\"write\":true") != nullptr;
   // Firmware compiled with extra icons lists each one for the web picker,

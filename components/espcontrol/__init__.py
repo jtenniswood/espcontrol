@@ -92,6 +92,13 @@ async def to_code(config):
             config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) == "esp32-p4-86"):
         cg.add_define("ESPCONTROL_RESTART_ON_PRIMARY_CORE")
         cg.add_build_flag("-Wl,--wrap=esp_restart")
+    if get_esp32_variant() == VARIANT_ESP32P4:
+        cg.add_define("ESPCONTROL_P4_RESTART_WORKAROUND")
+        cg.add_build_flag("-Wl,--wrap=esp_restart_noos")
+    # Pooled labels can retain the pinned LVGL refresh descriptors. With no
+    # selected bank these wrappers forward every call unchanged.
+    for operation in ("lv_display_add_event_cb", "lv_display_remove_event_cb_with_user_data"):
+        cg.add_build_flag(f"-Wl,--wrap={operation}")
     for operation in ("begin", "end", "abort"):
         cg.add_build_flag(f"-Wl,--wrap=esp_ota_{operation}")
     if "esp32_hosted" in CORE.config:
@@ -126,6 +133,18 @@ async def to_code(config):
 
     panel_config = config.get(CONF_PANEL_CONFIG)
     if panel_config is not None:
+        # Every translation unit includes these generated defines through the
+        # component header, so the application's field layout stays consistent.
+        cg.add_define(
+            "ESPCONTROL_PANEL_CONFIG_TEXT_SLOT_COUNT", len(panel_config[CONF_BUTTONS])
+        )
+        cg.add_define(
+            "ESPCONTROL_PANEL_CONFIG_TEXT_CHUNK_COUNT",
+            max(
+                len(button[CONF_SUBPAGE_CHUNKS])
+                for button in panel_config[CONF_BUTTONS]
+            ),
+        )
         if panel_config[CONF_STORAGE] == "card_images":
             cg.add(var.set_panel_config_card_images_storage(True))
         cg.add(var.set_panel_config_device_profile(panel_config[CONF_DEVICE_PROFILE]))
@@ -163,6 +182,12 @@ async def to_code(config):
         prepend=True,
     )
     cg.add_build_flag(f"-I{comp_dir}")
+    # The audited nonvirtual state handler is called across SDK object files.
+    # Preserve its decoder/authentication gate; the version-pinned wrapper uses
+    # the original handler whenever a prepared native lookup is unavailable.
+    cg.add_build_flag(
+        "-Wl,--wrap=_ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE"
+    )
     cg.add_global(cg.RawStatement(f'#include "{comp_include_dir}/clock_bar.h"'), prepend=True)
     cg.add_global(cg.RawStatement(f'#include "{comp_include_dir}/backlight.h"'), prepend=True)
     cg.add_global(

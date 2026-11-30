@@ -125,7 +125,7 @@ export function createScreenRotationFeature(
             }
             else {
                 applyDeferredButtonOrder(state.pendingButtonOrderRaw, function (this: any, normalizedOrder?: any) {
-                    if (runtime.orderReceived)
+                    if (runtime.orderReceived && !runtime.nativeLayoutActive)
                         dependencies.postNormalizedOrder(normalizedOrder);
                 });
                 state.pendingButtonOrderRaw = null;

@@ -5,6 +5,7 @@ import { PREVIEW_THEME_COLORS, defaultCardBackgroundColor, previewEffectiveTheme
 import { configOptionValue, cardActiveColor } from "../model/config_primitives";
 import { sensorColorFallback } from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
+import { PANEL_CONFIG_MAX_SLOT_COUNT } from "../model/panel_config";
 import { escHtml } from "./ui_primitives";
 import { createWeatherDailyPreviewLayout } from "./weather_daily_preview";
 import {
@@ -171,7 +172,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 main.appendChild(backBtn);
             }
             else if (slot > 0) {
-                if (slot > c.maxSlots) {
+                if (slot > PANEL_CONFIG_MAX_SLOT_COUNT || slot > c.buttons.length ||
+                    (!c.isSub && slot > dependencies.layout.numSlots)) {
                     var unavailable: any = document.createElement("div");
                     unavailable.className = "sp-empty-cell";
                     unavailable.setAttribute("data-pos", pos);

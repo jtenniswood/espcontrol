@@ -9,7 +9,9 @@ import os
 import re
 from urllib.request import Request, urlopen
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from firmware_release import current_web_bundle
+from panel_config_navigation_policy import navigation_depths, reader_floor_releases, validate_navigation_reader_floor
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +20,7 @@ PRODUCT_MODEL = ROOT / "product" / "model_v2.json"
 DEVICE_MANIFEST = ROOT / "devices" / "manifest.json"
 WEB_MANIFEST = ROOT / "docs" / "public" / "webserver" / "web-assets.json"
 DOCUMENT_HEADER = ROOT / "components" / "espcontrol" / "panel_config_document.h"
+SERVICE_HEADER = ROOT / "components" / "espcontrol" / "configuration_service.h"
 CAPABILITIES_HEADER = ROOT / "components" / "espcontrol" / "panel_config_capabilities.h"
 COMPATIBILITY_POLICY = ROOT / "components" / "espcontrol" / "configuration_release_policy.h"
 FIRMWARE_MODES = {
@@ -61,21 +64,52 @@ def compatibility_policy(contract: dict) -> dict:
 def validate_release_history(contract: dict, releases: list[dict]) -> None:
     """Require published manifests for the preceding compatibility phase."""
     policy = compatibility_policy(contract)
+    validate_navigation_reader_floor(contract, releases)
+    if contract["panelConfigDocumentVersion"] > 1:
+        for release in reader_floor_releases(contract, releases):
+            versions = release["manifest"].get("releaseContract", {}).get("panelConfigReadVersions", [])
+            assert contract["panelConfigDocumentVersion"] in versions, (
+                "supported downgrade floor includes a release without the required document reader"
+            )
     phase = policy["phase"]
     if phase == "dual-write":
         return
 
-    matching = [
-        release
-        for release in releases
-        if release["manifest"].get("releaseContract", {}).get("panelConfigDocumentVersion")
-        == contract["panelConfigDocumentVersion"]
-    ]
-    assert matching, "no published release manifests match this PanelConfig document version"
-    phases = [
-        release["manifest"]["releaseContract"].get("panelConfigCompatibility", {}).get("phase")
-        for release in matching
-    ]
+    compatibility_version = contract["panelConfigDocumentVersion"]
+    if phase == "native-only":
+        gateway = next(
+            (release for release in releases if release.get("tagName") == policy["legacyGatewayRelease"]),
+            None,
+        )
+        gateway_contract = gateway["manifest"].get("releaseContract", {}) if gateway else {}
+        gateway_version = gateway_contract.get("panelConfigDocumentVersion")
+        assert (type(gateway_version) is int and 1 <= gateway_version <= compatibility_version and
+                gateway_contract.get("panelConfigCompatibility", {}).get("phase") == "read-import-only"), (
+            "legacy gateway must be a published read/import-only release"
+        )
+        compatibility_version = gateway_version
+
+    def published_phase(release: dict) -> str | None:
+        declared = release["manifest"].get("releaseContract", {})
+        declared_phase = declared.get("panelConfigCompatibility", {}).get("phase")
+        declared_version = declared.get("panelConfigDocumentVersion")
+        if declared_version == compatibility_version:
+            return declared_phase
+        if (phase == declared_phase == "native-only" and type(declared_version) is int and
+                compatibility_version < declared_version <= contract["panelConfigDocumentVersion"]):
+            return declared_phase
+        return None
+
+    assert any(published_phase(release) is not None for release in releases), (
+        "no published release manifests match this PanelConfig document version"
+    )
+    tags = [release.get("tagName") for release in releases]
+    assert all(tags) and len(set(tags)) == len(tags), (
+        "compatibility windows require distinct published stable releases"
+    )
+    # Retain every stable release in order: filtering by document version can
+    # turn two releases separated by a v1 rollback into a consecutive window.
+    phases = [published_phase(release) for release in releases]
     preceding = list(dropwhile(lambda published_phase: published_phase == phase, phases))
     if phase == "native-only":
         previous_phase = "read-import-only"
@@ -85,17 +119,8 @@ def validate_release_history(contract: dict, releases: list[dict]) -> None:
         required = policy["dualWriteStableReleases"]
     assert preceding[:required] == [previous_phase] * required, (
         f"{phase} requires {required} consecutive published {previous_phase} releases "
-        "with the current PanelConfig document version"
+        "with the required PanelConfig document version"
     )
-    if phase == "native-only":
-        gateway = next(
-            (release for release in matching if release.get("tagName") == policy["legacyGatewayRelease"]),
-            None,
-        )
-        assert gateway is not None and (
-            gateway["manifest"]["releaseContract"].get("panelConfigCompatibility", {}).get("phase")
-            == "read-import-only"
-        ), "legacy gateway must be a published read/import-only release"
 
 
 def github_release_history(repository: str) -> list[dict]:
@@ -121,6 +146,8 @@ def github_release_history(repository: str) -> list[dict]:
             continue
         asset = next((item for item in release.get("assets", []) if item.get("name") == "release-manifest.json"), None)
         if asset is None:
+            # Missing proof cannot disappear from a supported downgrade range.
+            history.append({"tagName": release.get("tag_name"), "manifest": {}})
             continue
         url = asset.get("browser_download_url")
         assert isinstance(url, str) and url.startswith("https://"), "release manifest asset URL is invalid"
@@ -136,21 +163,53 @@ def github_release_history(repository: str) -> list[dict]:
     return history
 
 
-def verify() -> dict:
+def verify(*, product_model_path: Path = PRODUCT_MODEL,
+           compatibility_policy_path: Path = COMPATIBILITY_POLICY) -> dict:
     contract = read_json(CONTRACT)
+    read_depth, write_depth = navigation_depths(contract)
     assert contract["schemaVersion"] == 1, "release contract schema version must be 1"
-    product_model = read_json(PRODUCT_MODEL)
+    product_model = read_json(product_model_path)
     assert product_model["modelVersion"] == contract["productModelVersion"], (
         "Product Model version disagrees with release contract"
     )
-    document_version = constant(DOCUMENT_HEADER, "PANEL_CONFIG_DOCUMENT_VERSION")
+    document_version = constant(SERVICE_HEADER, "CURRENT_CONFIGURATION_DOCUMENT_VERSION")
     capabilities = CAPABILITIES_HEADER.read_text(encoding="utf-8")
-    assert "PANEL_CONFIG_DOCUMENT_VERSION" in capabilities, (
+    assert "PANEL_CONFIG_DURABLE_WRITE_VERSION" in capabilities, (
         "firmware capabilities do not advertise the PanelConfig document version"
+    )
+    assert constant(DOCUMENT_HEADER, "PANEL_CONFIG_DOCUMENT_VERSION") == 1, (
+        "native-v1 codec identity must remain available independently of the durable default"
     )
     assert document_version == contract["panelConfigDocumentVersion"], (
         "PanelConfig document version disagrees with release contract"
     )
+    assert constant(compatibility_policy_path, "PANEL_CONFIG_DURABLE_WRITE_VERSION") == document_version == contract.get("panelConfigWriteVersion"), (
+        "durable write policy disagrees with release contract"
+    )
+    assert constant(compatibility_policy_path, "PANEL_CONFIG_STORAGE_READ_NAVIGATION_DEPTH") == read_depth and \
+        constant(compatibility_policy_path, "PANEL_CONFIG_STORAGE_WRITE_NAVIGATION_DEPTH") == write_depth, (
+        "firmware navigation depths disagree with release contract"
+    )
+    assert re.search(r"PANEL_CONFIG_WRITE_NAVIGATION_DEPTH\s*=\s*PANEL_CONFIG_STORAGE_WRITE_NAVIGATION_DEPTH;", capabilities), (
+        "firmware writable navigation depth must follow its explicit release policy"
+    )
+    reads = contract.get("panelConfigReadVersions")
+    match = re.search(r"PANEL_CONFIG_STORAGE_READ_VERSIONS\s*=\s*\{([\d,\s]+)\}", compatibility_policy_path.read_text(encoding="utf-8"))
+    assert match and reads == [int(n) for n in match.group(1).split(",")], (
+        "stored document readers disagree with release contract"
+    )
+    assert isinstance(reads, list) and reads == sorted(set(reads)) and 1 in reads and document_version in reads, (
+        "stored document reader policy is invalid"
+    )
+    assert type(contract["panelConfigDocumentVersion"]) is int and type(contract["panelConfigWriteVersion"]) is int and all(
+        type(version) is int and 1 <= version <= 65534 for version in reads), (
+        "stored document versions must be integer identities"
+    )
+    if document_version > 1:
+        assert isinstance(contract.get("panelConfigMinimumReaderRelease"), str) and re.fullmatch(
+            r"v\d+\.\d+\.\d+", contract["panelConfigMinimumReaderRelease"]), (
+            "durable v2 requires an explicit stable minimum reader release"
+        )
     capability_web_version = constant(CAPABILITIES_HEADER, "PANEL_CONFIG_WEB_ASSET_VERSION")
     assert capability_web_version == contract["webAssetVersion"], (
         "firmware web-asset version disagrees with release contract"
@@ -165,7 +224,7 @@ def verify() -> dict:
     )
     compatibility = compatibility_policy(contract)
     expected_mode = "LegacyConfigurationMode::" + FIRMWARE_MODES[compatibility["phase"]]
-    assert expected_mode in COMPATIBILITY_POLICY.read_text(encoding="utf-8"), (
+    assert expected_mode in compatibility_policy_path.read_text(encoding="utf-8"), (
         "firmware PanelConfig compatibility policy disagrees with release contract"
     )
     return contract
@@ -174,17 +233,65 @@ def verify() -> dict:
 def self_test() -> None:
     verify()
     contract = read_json(CONTRACT)
+    future = json.loads(json.dumps(contract))
+    future["panelConfigCompatibility"]["phase"] = "dual-write"
+    future["panelConfigDocumentVersion"] = future["panelConfigWriteVersion"] = 2
+    for floor, history, expected in [
+        (None, [], False),
+        ("v2.10.0", [], False),
+        ("v2.10.0", [{"tagName": "v2.10.0", "manifest": {"releaseContract": {"panelConfigReadVersions": [1]}}}], False),
+        ("v2.10.0", [{"tagName": "v2.11.0", "manifest": {}}, {"tagName": "v2.10.0", "manifest": {"releaseContract": {"panelConfigReadVersions": [1, 2]}}}], False),
+        ("v2.10.0", [{"tagName": "v2.10.0", "manifest": {"releaseContract": {"panelConfigReadVersions": [1, 2]}}}], True),
+    ]:
+        future["panelConfigMinimumReaderRelease"] = floor
+        try:
+            validate_release_history(future, history)
+        except AssertionError:
+            assert not expected, "qualified dual-reader floor was rejected"
+        else:
+            assert expected, "durable v2 accepted a missing or unreadable downgrade floor"
     read_import_contract = json.loads(json.dumps(contract))
     read_import_contract["panelConfigCompatibility"]["phase"] = "read-import-only"
+    read_import_contract.update(panelConfigDocumentVersion=2, panelConfigWriteVersion=2,
+                                panelConfigMinimumReaderRelease="v2.10.0")
 
-    def published(phase: str) -> dict:
-        manifest_contract = json.loads(json.dumps(contract))
+    def published(phase: str, tag: str) -> dict:
+        manifest_contract = json.loads(json.dumps(read_import_contract))
         manifest_contract["panelConfigCompatibility"]["phase"] = phase
-        return {"manifest": {"releaseContract": manifest_contract}}
+        return {"tagName": tag, "manifest": {"releaseContract": manifest_contract}}
 
-    validate_release_history(read_import_contract, [published("dual-write"), published("dual-write")])
+    validate_release_history(read_import_contract, [published("dual-write", "v2.11.0"), published("dual-write", "v2.10.0")])
+    # Consecutive means consecutive in the complete stable-release history,
+    # including releases using an older document version or missing a manifest.
+    older_document = published("dual-write", "v2.11.0")
+    older_document["manifest"]["releaseContract"].update(
+        panelConfigDocumentVersion=1, panelConfigWriteVersion=1,
+    )
+    for history in [
+        [published("dual-write", "v2.12.0"), older_document, published("dual-write", "v2.10.0")],
+        [older_document, published("dual-write", "v2.10.1"), published("dual-write", "v2.10.0")],
+        [published("dual-write", "v2.12.0"), {"tagName": "v2.11.0", "manifest": {}},
+         published("dual-write", "v2.10.0")],
+        [published("read-import-only", "v2.13.0"), published("dual-write", "v2.12.0"),
+         older_document, published("dual-write", "v2.10.0")],
+    ]:
+        try:
+            validate_release_history(read_import_contract, history)
+        except AssertionError as error:
+            assert any(message in str(error) for message in (
+                "2 consecutive published dual-write", "without the required document reader",
+            ))
+        else:
+            raise AssertionError("compatibility window skipped an intervening stable release")
+
+    for retained_releases in (1, 2, 3):
+        history = [published("read-import-only", f"v2.{12 + i}.0")
+                   for i in reversed(range(retained_releases))]
+        validate_release_history(read_import_contract, history + [
+            published("dual-write", "v2.11.0"), published("dual-write", "v2.10.0"),
+        ])
     try:
-        validate_release_history(read_import_contract, [published("dual-write")])
+        validate_release_history(read_import_contract, [published("dual-write", "v2.10.0")])
     except AssertionError as error:
         assert "2 consecutive published dual-write" in str(error)
     else:
@@ -192,7 +299,7 @@ def self_test() -> None:
     try:
         validate_release_history(
             read_import_contract,
-            [published("dual-write"), published("read-import-only"), published("dual-write")],
+            [published("dual-write", "v2.12.0"), published("read-import-only", "v2.11.0"), published("dual-write", "v2.10.0")],
         )
     except AssertionError as error:
         assert "2 consecutive published dual-write" in str(error)
@@ -202,43 +309,75 @@ def self_test() -> None:
     native_only_policy = native_only_contract["panelConfigCompatibility"]
     native_only_policy["phase"] = "native-only"
     native_only_policy["legacyGatewayRelease"] = "v2.15.0"
-    gateway = {**published("read-import-only"), "tagName": "v2.15.0"}
+    def published_v1(phase: str, tag: str) -> dict:
+        release = published(phase, tag)
+        release["manifest"]["releaseContract"].update(
+            panelConfigDocumentVersion=1, panelConfigWriteVersion=1,
+            panelConfigMinimumReaderRelease=None,
+        )
+        return release
+
+    gateway = published_v1("read-import-only", "v2.15.0")
     validate_release_history(native_only_contract, [gateway])
     validate_release_history(
         native_only_contract,
-        [published("native-only"), published("native-only"), gateway],
+        [published_v1("native-only", "v2.17.0"), published_v1("native-only", "v2.16.0"), gateway],
     )
     try:
-        validate_release_history(native_only_contract, [published("native-only"), published("dual-write")])
+        validate_release_history(native_only_contract, [
+            published_v1("native-only", "v2.17.0"), published_v1("dual-write", "v2.16.0"), gateway,
+        ])
     except AssertionError as error:
         assert "1 consecutive published read-import-only" in str(error)
     else:
         raise AssertionError("native-only accepted release history without a read/import-only release")
     try:
-        validate_release_history(native_only_contract, [published("read-import-only")])
+        validate_release_history(native_only_contract, [published_v1("read-import-only", "v2.14.0")])
     except AssertionError as error:
         assert "legacy gateway must be a published" in str(error)
     else:
         raise AssertionError("native-only accepted an unpublished gateway release")
+    native_v2_contract = json.loads(json.dumps(native_only_contract))
+    native_v2_contract.update(
+        panelConfigDocumentVersion=2, panelConfigWriteVersion=2, panelConfigWriteNavigationDepth=2,
+        panelConfigMinimumReaderRelease="v2.16.0",
+    )
+    validate_release_history(native_v2_contract, [
+        published("native-only", "v2.17.0"),
+        published_v1("native-only", "v2.16.0"),
+        gateway,
+    ])
     original = PRODUCT_MODEL.read_text(encoding="utf-8")
     original_policy = COMPATIBILITY_POLICY.read_text(encoding="utf-8")
     current_phase = contract["panelConfigCompatibility"]["phase"]
     current_mode = FIRMWARE_MODES[current_phase]
     other_mode = next(mode for phase, mode in FIRMWARE_MODES.items() if phase != current_phase)
     try:
+        validate_release_history(read_import_contract, [published("dual-write", "v2.10.0"), published("dual-write", "v2.10.0")])
+    except AssertionError as error:
+        assert "distinct published" in str(error)
+    else:
+        raise AssertionError("compatibility window counted one stable release twice")
+    # These negative controls may run alongside firmware compilation. Never
+    # mutate the actual model or C++ policy header, even briefly.
+    with TemporaryDirectory() as temporary:
+        model_path = Path(temporary) / "model.json"
+        policy_path = Path(temporary) / "policy.h"
+        original = PRODUCT_MODEL.read_text(encoding="utf-8")
+        original_policy = COMPATIBILITY_POLICY.read_text(encoding="utf-8")
+        model_path.write_text(original, encoding="utf-8")
+        policy_path.write_text(original_policy, encoding="utf-8")
         product_model = json.loads(original)
         product_model["modelVersion"] = int(product_model["modelVersion"]) + 1
-        PRODUCT_MODEL.write_text(json.dumps(product_model, indent=2) + "\n", encoding="utf-8")
+        model_path.write_text(json.dumps(product_model, indent=2) + "\n", encoding="utf-8")
         try:
-            verify()
+            verify(product_model_path=model_path, compatibility_policy_path=policy_path)
         except AssertionError as error:
             assert "Product Model version" in str(error)
         else:
             raise AssertionError("mismatched Product Model version was accepted")
-    finally:
-        PRODUCT_MODEL.write_text(original, encoding="utf-8")
-    try:
-        COMPATIBILITY_POLICY.write_text(
+        model_path.write_text(original, encoding="utf-8")
+        policy_path.write_text(
             original_policy.replace(
                 f"LegacyConfigurationMode::{current_mode}",
                 f"LegacyConfigurationMode::{other_mode}",
@@ -246,13 +385,11 @@ def self_test() -> None:
             encoding="utf-8",
         )
         try:
-            verify()
+            verify(product_model_path=model_path, compatibility_policy_path=policy_path)
         except AssertionError as error:
             assert "firmware PanelConfig compatibility policy" in str(error)
         else:
             raise AssertionError("mismatched PanelConfig compatibility policy was accepted")
-    finally:
-        COMPATIBILITY_POLICY.write_text(original_policy, encoding="utf-8")
 
 
 if __name__ == "__main__":
