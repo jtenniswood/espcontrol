@@ -13,7 +13,7 @@ import type { CardRegistry } from "../application/card_registry";
 import {
     coverCommandMode,
     coverSupportingInformation,
-    isCoverSlider,
+    coverSupportsSupportingInformation,
     coverModeOptionsForSettings,
     normalizeCoverMode,
     normalizeCoverPosition,
@@ -323,7 +323,7 @@ export function registerSliderCardTypes(
                         offIconSection.style.display = singleIcon ? "none" : "";
                         onIconSection.style.display = singleIcon ? "none" : "";
                         if (supportingInformation) {
-                            supportingInformation.segment.parentElement.style.display = isCoverSlider(coverMode) ? "" : "none";
+                            supportingInformation.segment.parentElement.style.display = coverSupportsSupportingInformation(coverMode) ? "" : "none";
                             const mode = coverSupportingInformation(b.options);
                             supportingInformation.buttons.position.classList.toggle("active", mode === "position");
                             supportingInformation.buttons.off.classList.toggle("active", mode === "off");
@@ -397,7 +397,7 @@ export function registerSliderCardTypes(
                 const domain = (b.entity || "").split(".")[0];
                 const sublabel = coverMode === null
                     ? (domain === "number" || domain === "input_number" ? "21.5" : "80%")
-                    : isCoverSlider(coverMode) && coverSupportingInformation(b.options) !== "off"
+                    : coverSupportsSupportingInformation(coverMode) && coverSupportingInformation(b.options) !== "off"
                         ? (coverMode === "tilt" ? "25% tilt" : "40% open")
                         : "";
                 return {

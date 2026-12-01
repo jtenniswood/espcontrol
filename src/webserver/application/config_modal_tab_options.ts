@@ -10,7 +10,7 @@ import {
     cardContractOptionDefaultValue,
     cardContractOptionSpec,
 } from "./config_option_core";
-import { coverSupportingInformation, isCoverSlider, normalizeCoverMode } from "./config_cover_contract";
+import { coverSupportingInformation, coverSupportsSupportingInformation, normalizeCoverMode } from "./config_cover_contract";
 export interface ConfigModalTabOptionsDependencies {
     readonly document: Document;
     readonly renderButtonSettings: () => void;
@@ -136,15 +136,16 @@ export function createConfigModalTabOptionsFeature(
         return tabListIsDefault(normalizeCoverControlTabs((tabs || []).join("|")), coverControlDefaultTabs());
     }
     function normalizeCoverOptions(this: any, options?: any) {
-        var tabs: any = normalizeCoverControlTabs(configOptionValue(options, COVER_CONTROL_TABS_OPTION));
-        return preserveCardColorOptions(options, coverControlTabsAreDefault(tabs)
-            ? ""
-            : setConfigOptionValue("", COVER_CONTROL_TABS_OPTION, tabs.join("|")));
+        const tabs = normalizeCoverControlTabs(configOptionValue(options, COVER_CONTROL_TABS_OPTION));
+        let out = coverSupportingInformation(options) === "off" ? "label_display=off" : "";
+        if (!coverControlTabsAreDefault(tabs))
+            out = setConfigOptionValue(out, COVER_CONTROL_TABS_OPTION, tabs.join("|"));
+        return preserveCardColorOptions(options, out);
     }
     function normalizeCoverOptionsForMode(this: any, options?: any, mode?: any) {
         const coverMode = normalizeCoverMode(mode, true);
         if (coverMode === "modal") return normalizeCoverOptions(options);
-        return preserveCardColorOptions(options, isCoverSlider(coverMode) && coverSupportingInformation(options) === "off"
+        return preserveCardColorOptions(options, coverSupportsSupportingInformation(coverMode) && coverSupportingInformation(options) === "off"
             ? setConfigOptionValue("", "label_display", "off") : "");
     }
     function setCoverControlTabs(this: any, b?: any, tabs?: any) {

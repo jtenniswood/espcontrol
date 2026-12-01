@@ -1671,7 +1671,7 @@ assertButtonRoundTrip(hooks, "cover tilt button", {
   precision: "",
 }, false);
 
-assertButtonRoundTrip(hooks, "cover modal custom tabs", {
+assertButtonRoundTrip(hooks, "cover modal custom tabs with supporting information off", {
   entity: "cover.office_blind",
   label: "Office Blind",
   icon: "Blinds",
@@ -1680,7 +1680,7 @@ assertButtonRoundTrip(hooks, "cover modal custom tabs", {
   unit: "",
   type: "cover",
   precision: "",
-  options: "cover_tabs=controls%7Cposition",
+  options: "label_display=off,cover_tabs=controls%7Cposition",
 }, false);
 
 assertButtonMigration(hooks, "cover non-modal clears modal tabs", "cover.office_blind;Office Blind;Blinds;Blinds Open;toggle;;cover;;cover_tabs=controls%7Cposition", {

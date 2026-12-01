@@ -127,6 +127,8 @@ class PageNativeModalBank : public PageRuntimeResources {
       const auto* row=store.card(card); if (!row) return ControlModalKind::NONE;
       const auto type=store.field(*row,CardField::TYPE);
       if (type=="climate" || type=="climate_control") return ControlModalKind::CLIMATE;
+      if (type == "cover" && store.field(*row, CardField::SENSOR) == "modal")
+        return ControlModalKind::COVER_CONTROL;
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
@@ -161,6 +163,10 @@ class PageNativeModalBank : public PageRuntimeResources {
     bool initialize(void*,PageModalToken t) override {
       const auto& c=context->config; const auto& s=owner.styles;
       if (t.kind==ControlModalKind::CLIMATE) { espcontrol::cards::ClimateControlDriverEnvironment e; return s.climate.resolve(s.climate.owner,t,c,e); }
+      if (t.kind == ControlModalKind::COVER_CONTROL) {
+        PageControlModalEnvironment e;
+        return s.cover.resolve(s.cover.owner, t, c, e);
+      }
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
@@ -1491,6 +1497,10 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
     {{"Blinds Position", {"cover.example", "Blinds Position", "Auto", "Auto", "", "", "cover", "", ""}}, "cover.example",
      {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind", {"cover.example", "Blind", "Auto", "Auto", "modal", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind without supporting text", {"cover.example", "Blind", "Auto", "Auto", "modal", "", "cover", "", "label_display=off,cover_tabs=controls"}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "", "", ""},
     {{"Blinds Tilt", {"cover.example", "Blinds Tilt", "Auto", "Auto", "tilt", "", "cover", "", ""}}, "cover.example",
      {{"", "open"}, {"current_tilt_position", "25"}}, "current_tilt_position", "75", "25% tilt", "75% tilt", ""},
     {{"Light Colour Temperature", {"light.example", "Light Colour Temperature", "Auto", "Auto", "", "", "light_temperature", "", ""}}, "light.example",
@@ -1574,11 +1584,14 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
     h.scene->loop();
     assert(h.scene->active_page() == 2);
     check(1, fixture.before);
-    if (fixture.card.fields[6] == "climate") {
+    const bool climate = fixture.card.fields[6] == "climate";
+    const bool cover_modal = fixture.card.fields[6] == "cover" && fixture.card.fields[4] == "modal";
+    if (climate || cover_modal) {
       auto& modal = PageNativeModalBank::instance->runtime();
       click(h.widgets[1].button);
       h.scene->loop();
-      assert(modal.token().kind == ControlModalKind::CLIMATE && h.styles.page == 2);
+      const auto kind = climate ? ControlModalKind::CLIMATE : ControlModalKind::COVER_CONTROL;
+      assert(modal.token().kind == kind && h.styles.page == 2);
       h.scene->close_modal();
       h.scene->loop();
     }
@@ -2062,6 +2075,7 @@ int main(int argc,char** argv) {
     subpage_sublabel_updates<0>();
     subpage_sublabel_updates<2>();
     subpage_sublabel_updates<6>();
+    subpage_sublabel_updates<7>();
     subpage_sublabel_updates<8>();
     compact_sublabel_layout();
   } else if(nested) {

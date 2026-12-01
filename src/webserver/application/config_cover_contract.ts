@@ -44,8 +44,8 @@ export function normalizeCoverPosition(value?: unknown): string {
     return String(parsed);
 }
 
-export function isCoverSlider(mode?: unknown): boolean {
-    return mode === "" || mode === "tilt";
+export function coverSupportsSupportingInformation(mode?: unknown): boolean {
+    return mode === "modal" || mode === "" || mode === "tilt";
 }
 
 export function coverSupportingInformation(options?: string): "position" | "off" {
