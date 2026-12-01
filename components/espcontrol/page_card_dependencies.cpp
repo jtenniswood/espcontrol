@@ -93,6 +93,7 @@ class CardEmitter {
     if (!context.known) return true;
     if (in_subpage && !context.allow_in_subpage) return false;
     if (context.family == cards::Family::MEDIA && config.entity.empty()) return true;
+    const auto detail = additional_card_supporting_information(config.type, config.sensor, config.precision, config.options);
     if (action_card_option_select(config) || context.runtime.driver == Driver::OPTION_SELECT)
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
     switch (context.runtime.driver) {
@@ -125,9 +126,12 @@ class CardEmitter {
       case Driver::COVER:
         return slider(config,context.runtime.driver == Driver::COVER_TILT);
       case Driver::COVER_TOGGLE:
-        return pair(config.entity) && friendly(config,config.entity);
+        return pair(config.entity) && friendly(config,config.entity) &&
+               (detail != "position" || pair(config.entity, "current_position"));
       case Driver::COVER_COMMAND:
-        return pair(config.entity,"supported_features") && friendly(config,config.entity);
+        return pair(config.entity,"supported_features") && friendly(config,config.entity) &&
+               (detail.empty() || pair(config.entity)) &&
+               (detail != "position" || pair(config.entity, "current_position"));
       case Driver::STATUS_ENTITY:
         return pair(config.sensor) && friendly(config,config.sensor);
       case Driver::FAN:
@@ -144,7 +148,8 @@ class CardEmitter {
           const bool command = card_runtime_gate_command_mode(config.sensor);
           return pair(config.entity) && (command || friendly(config,config.entity));
         }
-        return card_runtime_lock_command_mode(config.sensor) || (pair(config.entity) && friendly(config,config.entity));
+        if (card_runtime_lock_command_mode(config.sensor)) return detail.empty() || pair(config.entity);
+        return pair(config.entity) && friendly(config,config.entity);
       }
       case Driver::NUMERIC:
         return slider(config,false);
@@ -172,8 +177,9 @@ class CardEmitter {
         const bool needs_state = context.runtime.driver == Driver::VACUUM
                                      ? card_runtime_vacuum_state_mode(config.sensor)
                                      : card_runtime_lawn_mower_state_mode(config.sensor);
-        if ((needs_state || (in_subpage && aggregate_parent)) && !pair(config.entity)) return false;
-        return config.sensor != "status" || friendly(config, config.entity);
+        if ((needs_state || !detail.empty() || (in_subpage && aggregate_parent)) && !pair(config.entity)) return false;
+        return (config.sensor != "status" || friendly(config, config.entity)) &&
+               (detail != "battery" || pair(config.entity, "battery_level"));
       }
       case Driver::WEATHER:
         if (card_runtime_weather_forecast_supported() &&
@@ -192,7 +198,7 @@ class CardEmitter {
         if (weather_metric_mode(config.precision) || config.precision == "rainfall")
           return (config.precision == "rainfall" && !config.unit.empty()) ||
                  pair(config.entity, "unit_of_measurement");
-        return true;
+        return detail != "temperature" || attributes(config.entity, {"temperature", "temperature_unit"});
       case Driver::IMAGE: {
         if (!starts(config.entity,"camera.") && !starts(config.entity,"image.")) return true;
         if (!pair(config.entity) || !attributes(config.entity,{"entity_picture","access_token"}) ||

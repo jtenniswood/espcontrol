@@ -183,7 +183,7 @@ struct Port final : PageRendererPort {
   std::array<PageBindingToken, Shells> tokens{};
   std::array<size_t, Shells> slots{};
   camera::RefreshMode mode{camera::RefreshMode::OFF};
-  bool fit{false};
+  bool fit{false}, show_age{false};
   std::function<void(PageBindingToken)> on_bind;
   Port(const DeviceUiLimits& l, PageImageRuntime<Images>& i, PageImageTileRuntime<Images>& t)
       : limits(l), images(i), tiles(t) {
@@ -216,7 +216,7 @@ struct Port final : PageRendererPort {
     if (entity == "media_player.primary")
       slots[shell] = images.acquire(token);
     else if (page_image_entity_kind(entity) != PageImageEntityKind::UNSUPPORTED) {
-      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit});
+      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit, show_age});
       tiles.size(token, 800, 200, 0x123456);
     }
     if (on_bind) on_bind(token);
@@ -256,7 +256,7 @@ struct Fixture {
   PageStore store;
   Fixture(const DeviceUiLimits& limits, bool peer = false,
           camera::RefreshMode mode = camera::RefreshMode::OFF, uint64_t nonce = 1,
-          uint64_t first_transfer = 1, bool home_images = true)
+          uint64_t first_transfer = 1, bool home_images = true, bool show_age = false)
       : images(requests, origin, nonce),
         tiles(state, images, environment, clock_now, first_transfer),
         port(limits, images, tiles),
@@ -298,6 +298,7 @@ struct Fixture {
     assert(renderer.prepare(store));
     origin.bound = [&](PageBindingToken t) { return renderer.bound(t); };
     port.mode = mode;
+    port.show_age = show_age;
     port.on_bind = [&](PageBindingToken t) { assert(renderer.bound(t) && !renderer.valid(t)); };
     renderer.activate_prepared(store);
     state.activate_prepared(store);
@@ -2206,8 +2207,29 @@ void expanded_resource_failure_preserves_tile() {
   }
 }
 
+void snapshot_age_tracks_the_loaded_image() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::OFF, 1, 1, true, true);
+  f.preload();
+  f.tick();
+  assert(f.tiles.snapshot(f.token()).age_seconds == UINT32_MAX);
+  f.ready();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 0);
+  f.tick(1000);
+  assert(f.tiles.snapshot(f.token()).age_seconds == 1);
+  f.tick(60500);
+  const auto revision = f.tiles.revision();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 60);
+  f.tick(1000);
+  assert(f.tiles.revision() == revision);
+  f.tiles.refresh();
+  f.tick();
+  f.ready();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 0);
+}
+
 int main() {
   camera_preview_yields_to_visible_tiles();
+  snapshot_age_tracks_the_loaded_image();
   expanded_resource_failure_preserves_tile();
   explicit_tile_refresh();
   expanded_source_lifecycle();

@@ -139,7 +139,8 @@ export function createConfigModalTabOptionsFeature(
     }
     function normalizeCoverOptions(this: any, options?: any) {
         const tabs = normalizeCoverControlTabs(configOptionValue(options, COVER_CONTROL_TABS_OPTION));
-        let out = coverSupportingInformation(options) === "off" ? "label_display=off" : "";
+        const detail = coverSupportingInformation(options, "modal");
+        let out = detail === "position" ? "" : setConfigOptionValue("", "label_display", detail);
         if (!coverControlTabsAreDefault(tabs))
             out = setConfigOptionValue(out, COVER_CONTROL_TABS_OPTION, tabs.join("|"));
         return preserveCardColorOptions(options, out);

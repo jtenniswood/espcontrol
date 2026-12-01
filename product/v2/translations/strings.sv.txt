@@ -321,3 +321,6 @@ ha_disconnected_title=Home Assistant frånkopplad
 ha_disconnected_instructions=Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning
 ha_disconnected_path=Inställningar > Enheter och tjänster\n> ESPHome
 temperature=Just nu
+lock_locked=Låst
+lock_unlocked=Olåst
+speakers_ungrouped=Ogrupperad

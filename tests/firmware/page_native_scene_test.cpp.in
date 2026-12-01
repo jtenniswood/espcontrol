@@ -1216,6 +1216,17 @@ std::vector<test::Row> card_mode_graph(const DeviceUiLimits &limits, const CardM
       rows.push_back(row);
     }
   }
+  if (mode.fields[8].find("state_entity=sensor.example") != std::string_view::npos) {
+    test::Row source;
+    source.kind = test::K::STRING;
+    source.id = 120;
+    source.text = "sensor.example";
+    rows.push_back(source);
+    source.kind = test::K::ENTITY;
+    source.first = source.id;
+    source.text = {};
+    rows.push_back(source);
+  }
   return rows;
 }
 
@@ -1531,8 +1542,40 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
     {{"Speaker", {"media_player.example", "Speaker", "Auto", "Auto", "control_modal", "", "media", "", "number_display=volume"}}, "media_player.example",
      {{"", "playing"}, {"volume_level", "0.42"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Heater", {"switch.example", "Heater", "Power Plug", "Auto", "sensor.example", "W", "", "0", "supporting_information=reading"}}, "sensor.example",
+     {{"", "220"}}, "", "300", "220 W", "300 W", ""},
+    {{"Movie Mode", {"scene.example", "Movie Mode", "Auto", "Auto", "scene.turn_on", "", "action", "", "state_entity=sensor.example,state_precision=text,supporting_information=reading"}}, "sensor.example",
+     {{"", "active"}}, "", "idle", "Active", "Idle", ""},
+    {{"Dryer", {"", "Dryer", "Auto", "Auto", "sensor.example", "", "sensor", "text", "supporting_information=reading"}}, "sensor.example",
+     {{"", "running"}}, "", "idle", "Running", "Idle", ""},
+    {{"Blind Toggle", {"cover.example", "Blind Toggle", "Auto", "Auto", "toggle", "", "cover", "", "supporting_information=status"}}, "cover.example",
+     {{"", "closing"}}, "", "closed", "Closing", "Closed", ""},
+    {{"Close Blind", {"cover.example", "Close Blind", "Auto", "Auto", "close", "", "cover", "", "supporting_information=position"}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind Tilt", {"cover.example", "Blind Tilt", "Auto", "Auto", "modal", "", "cover", "", "label_display=tilt"}}, "cover.example",
+     {{"", "open"}, {"current_tilt_position", "20"}}, "current_tilt_position", "60", "20% tilt", "60% tilt", ""},
+    {{"Direction", {"fan.example", "Direction", "Auto", "Auto", "", "", "fan_direction", "", "supporting_information=status"}}, "fan.example",
+     {{"", "on"}, {"direction", "forward"}}, "direction", "reverse", "Forward", "Reverse", ""},
+    {{"Oscillation", {"fan.example", "Oscillation", "Auto", "Auto", "", "", "fan_oscillate", "", "supporting_information=status"}}, "fan.example",
+     {{"", "on"}, {"oscillating", "true"}}, "oscillating", "false", "Oscillating", "Still", ""},
+    {{"Speaker Group", {"media_player.example", "Speaker Group", "Auto", "Auto", "speaker_group", "", "media", "", "supporting_information=group"}}, "media_player.example",
+     {{"", "playing"}, {"group_members", "['media_player.example', 'media_player.other', 'media_player.other']"}}, "group_members", "['media_player.example']", "2 Speakers", "Ungrouped", ""},
+    {{"Play/Pause", {"media_player.example", "Play/Pause", "Auto", "Auto", "play_pause", "", "media", "", "supporting_information=state"}}, "media_player.example",
+     {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Light Switch", {"light.example", "Light Switch", "Auto", "Auto", "", "", "light_switch", "", "supporting_information=status"}}, "light.example",
+     {{"", "on"}}, "", "off", "On", "Off", ""},
+    {{"Lock Door", {"lock.example", "Lock Door", "Auto", "Auto", "lock", "", "lock", "", "supporting_information=status"}}, "lock.example",
+     {{"", "unlocked"}}, "", "locked", "Unlocked", "Locked", ""},
+    {{"Robot Battery", {"vacuum.example", "Robot Battery", "Auto", "Auto", "dock", "", "vacuum", "", "supporting_information=battery"}}, "vacuum.example",
+     {{"", "docked"}, {"battery_level", "60"}}, "battery_level", "85", "60%", "85%", ""},
+    {{"Cloudy", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=temperature"}}, "weather.example",
+     {{"", "cloudy"}, {"temperature", "17"}, {"temperature_unit", "°C"}}, "temperature", "20", "17 °C", "20 °C", ""},
+    {{"Dimming", {"light.example", "Dimming", "Auto", "Auto", "", "", "light_brightness", "", "supporting_information=off"}}, "light.example",
+     {{"", "on"}, {"brightness", "102"}}, "brightness", "153", "", "", ""},
     {{"Room Climate", {"climate.example", "Room Climate", "Auto", "Auto", "", "", "climate", "", "label_display=status"}}, "climate.example",
      {{"", "heat"}, {"temperature", "21"}, {"hvac_action", "heating"}}, "hvac_action", "idle", "Heating", "Idle", "°C"},
+    {{"Climate Fan", {"climate.example", "Climate Fan", "Auto", "Auto", "", "", "climate", "", "label_display=fan_mode"}}, "climate.example",
+     {{"", "heat"}, {"temperature", "21"}, {"fan_mode", "low"}}, "fan_mode", "high", "Low", "High", "°C"},
     {{"Robot Vacuum", {"vacuum.example", "Robot Vacuum", "Auto", "Auto", "status", "", "vacuum", "", ""}}, "vacuum.example",
      {{"", "docked"}}, "", "cleaning", "Docked", "Cleaning", ""},
     {{"Robot Mower", {"lawn_mower.example", "Robot Mower", "Auto", "Auto", "status", "", "lawn_mower", "", ""}}, "lawn_mower.example",
@@ -1563,6 +1606,7 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
     for (const auto& report : fixture.initial) {
       if (report.attribute) coordinator.report(fixture.entity, report.attribute, report.value);
     }
+    if (std::string_view(fixture.card.name) == "Heater") coordinator.report("switch.example", "", "on");
     const auto check = [&](size_t slot, const char* expected) {
       const auto& widget = h.widgets[slot];
       const auto type = fixture.card.fields[6];

@@ -47,6 +47,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "state_entity",
       "state_unit",
       "state_precision",
@@ -104,6 +105,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "large_numbers",
       "time_unit",
       "active_color",
@@ -227,7 +229,9 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": [],
+    "canonicalOptionOrder": [
+      "supporting_information"
+    ],
     "migrationActions": [
       "legacy_vacuum_start",
       "legacy_vacuum_dock"

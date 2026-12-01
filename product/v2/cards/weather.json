@@ -7,6 +7,7 @@
     "input_number"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "temperature"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "weather_mode",
       "label": "Type",
@@ -185,6 +186,7 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "wind_source",
       "rainfall_source",
       "pressure_source",

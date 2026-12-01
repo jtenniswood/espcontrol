@@ -6,6 +6,7 @@
     "image"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "age"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "image_label",
       "label": "Show Label",
@@ -97,6 +98,7 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "image_label",
       "image_icon",
       "image_modal_mode",

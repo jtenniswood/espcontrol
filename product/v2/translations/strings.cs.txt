@@ -321,3 +321,6 @@ ha_disconnected_title=Home Assistant odpojen
 ha_disconnected_instructions=Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení
 ha_disconnected_path=Nastavení > Zařízení a služby\n> ESPHome
 temperature=Aktuálně
+lock_locked=Zamčeno
+lock_unlocked=Odemčeno
+speakers_ungrouped=Neseskupeno

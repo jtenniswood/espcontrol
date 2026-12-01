@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": ["lawn_mower"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "battery"], "defaultValue": "off", "omitDefault": true},
     { "name": "lawn_mower_mode", "label": "Type", "kind": "choice", "values": ["status", "start_mowing", "dock", "pause_resume"], "defaultValue": "start_mowing", "storageField": "sensor", "omitDefault": false }
   ],
   "normalization": {
@@ -14,7 +15,7 @@
       "unit": { "policy": "clear" }, "type": { "policy": "default", "value": "lawn_mower" },
       "precision": { "policy": "clear" }, "options": { "policy": "clear" }
     },
-    "unknownOptions": "drop", "canonicalOptionOrder": []
+    "unknownOptions": "drop", "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Robot Mower", "icon_on": "Auto",

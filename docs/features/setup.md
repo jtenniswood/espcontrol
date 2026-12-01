@@ -51,6 +51,23 @@ Some cards show a live value or status below the card name. This works on both t
 - [Doors & Windows](/card-types/doors-windows) and [Presence](/card-types/presence) have a **Show Status** toggle. One-tap [Garage Door](/card-types/garage-doors) and [Gate](/card-types/gates) cards offer **Supporting Information → Status**.
 - [Sliders](/card-types/sliders), [Option Select](/card-types/option-select), and [Fan Preset](/card-types/fans#how-it-works-on-the-panel) show the current value or selection below the name.
 
+### More Supporting Information options
+
+| Card or mode | Optional reading |
+|---|---|
+| **Switch**, **Action**, **Subpage**, **Sensor**, and **Local Sensor** | **Live Reading** keeps the card name and icon while showing the configured value below. Switch uses its **Active Display** sensor while active. Action uses its **Show State** entity. Subpage uses its configured sensor. |
+| **Cover** | **All Controls** offers **Position**, **Tilt**, and **Status**. **Toggle** and one-tap commands can show the cover's reported status or position. |
+| **Climate** | **Fan Mode** and **Preset** show the mode reported by the climate entity. |
+| **Fan Switch**, **Direction**, **Oscillation**, **Light Switch**, and **Internal Relay Switch** | **Status** shows the current state below the name. |
+| **Lock** and **Alarm** one-tap commands | **Status** shows the state reported by Home Assistant. |
+| **Vacuum** and **Lawn Mower** | Command cards can show **Status**. **Battery** shows the percentage when the same entity reports `battery_level`. |
+| **Media** | **Speaker Group** can show the number of speakers. **Play/Pause** and **Track Position** can show **Playback State** under the name. |
+| **Weather → Current Conditions** | **Temperature** shows the reading reported by the weather entity. |
+| **Camera / Image** | **Snapshot Age** shows the time since the panel loaded the displayed image. |
+| **Screen Lock** | **Show Status** adds the local lock state below the name. |
+
+Brightness and colour temperature sliders, fan speed and preset cards, generic sliders, and Option Select can hide their existing supporting line with **Off**.
+
 On a **1×1** card with supporting information visible, the panel uses one line for the name and one for the supporting information. Long text is shortened to fit below the icon or main reading. Hiding the supporting line gives the name room to wrap. Larger cards can show more title lines where space allows.
 
 <span id="moving-cards"></span>

@@ -1,4 +1,4 @@
-import { normalizeSupportingInformation } from "./card_supporting_information";
+import { normalizeSupportingInformation, preserveAdditionalSupportingInformation } from "./card_supporting_information";
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
@@ -466,6 +466,7 @@ export function createConfigCodecFeature(
             configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : ""].filter(Boolean).join(",");
     }
     function normalizeButtonConfig(this: any, b?: any) {
+        const originalOptions = b?.options;
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
         if (b)
             b.options = withoutCardColorOptions(b.options || "");
@@ -516,6 +517,7 @@ export function createConfigCodecFeature(
         else if (b && !normalizedSavedSensor && !normalizedSavedSwitch && !normalizedSavedAccess && !normalizedSavedOccupancy && !normalizedSavedStatic && !normalizedSavedFan && !normalizedSavedMower && b.type !== "action" && b.type !== "alarm" && b.type !== "alarm_action" && !isClimateCardType(b.type) && b.type !== "webhook" && b.type !== "media" && b.type !== "subpage" && b.type !== "image" && b.type !== "wifi_qr" && b.type !== "wifi_qr_card" && b.type !== "light_control" && b.type !== "vacuum" && b.type !== "weather" && !cardLargeNumbersSupported(b)) {
             b.options = "";
         }
+        if (b) b.options = preserveAdditionalSupportingInformation(b, originalOptions);
         if (b && cardColorOptions) b.options = [b.options || "", cardColorOptions].filter(Boolean).join(",");
         return b;
     }
@@ -644,7 +646,8 @@ export function createConfigCodecFeature(
         }
         if (type === "door_window")
             precision = normalizeDoorWindowSubtype(precision);
-        var options: any = b && b.options || "";
+        const originalOptions = b?.options;
+        var options: any = originalOptions || "";
         var cardColorOptions: any = normalizedCardColorOptions(options);
         options = withoutCardColorOptions(options);
         if (type === "") {
@@ -785,6 +788,7 @@ export function createConfigCodecFeature(
             unit = "";
             precision = "";
         }
+        options = preserveAdditionalSupportingInformation({ type, sensor, precision, options }, originalOptions);
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
         return trimConfigFields([
             (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : savedSubpageEntity(b),

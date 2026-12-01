@@ -53,7 +53,7 @@ function editor() {
     renderCardModeSelector(_panel, _button, _helpers, metadata) { modes.push(metadata.mode); return field(); },
     renderCardSegmentControl(_panel, _button, _helpers, metadata) {
       segments.push(metadata);
-      return { segment: { parentElement: element() }, buttons: { position: element(), off: element() } };
+      return { segment: { parentElement: element() }, buttons: { position: element(), tilt: element(), status: element(), off: element() } };
     },
     renderCardEntityField: () => field(), renderCardTextField: () => field(),
     renderCardNumberField: () => field("50"), renderCardIconPicker: () => element(),

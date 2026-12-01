@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": ["lock"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "lock_mode",
       "label": "Type",
@@ -26,7 +27,7 @@
       "options": { "policy": "clear" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": []
+    "canonicalOptionOrder": ["supporting_information"]
   },
   "behavior": {
     "lock": {

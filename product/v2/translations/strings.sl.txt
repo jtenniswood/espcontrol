@@ -321,3 +321,6 @@ ha_disconnected_title=Home Assistant ni povezan
 ha_disconnected_instructions=Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi
 ha_disconnected_path=Nastavitve > Naprave in storitve\n> ESPHome
 temperature=Trenutno
+lock_locked=Zaklenjeno
+lock_unlocked=Odklenjeno
+speakers_ungrouped=Brez skupine

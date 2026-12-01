@@ -285,10 +285,10 @@ export function registerSliderCardTypes(
                     labelField();
                 const supportingInformation = opts.interactionMode ? helpers.renderCardSegmentControl(panel, b, helpers, {
                     label: "Supporting Information",
-                    options: [["position", "On"], ["off", "Off"]],
-                    value: () => coverSupportingInformation(b.options),
+                    options: [["position", "Position"], ["tilt", "Tilt"], ["status", "Status"], ["off", "Off"]],
+                    value: () => coverSupportingInformation(b.options, coverMode),
                     onSelect: (_button: any, _helpers: any, mode: string) => {
-                        b.options = setConfigOptionValue(b.options, "label_display", mode === "off" ? "off" : "");
+                        b.options = setConfigOptionValue(b.options, "label_display", mode === "position" ? "" : mode);
                         helpers.saveField("options", b.options);
                     },
                 }) : null;
@@ -324,9 +324,13 @@ export function registerSliderCardTypes(
                         onIconSection.style.display = singleIcon ? "none" : "";
                         if (supportingInformation) {
                             supportingInformation.segment.parentElement.style.display = coverSupportsSupportingInformation(coverMode) ? "" : "none";
-                            const mode = coverSupportingInformation(b.options);
-                            supportingInformation.buttons.position.classList.toggle("active", mode === "position");
-                            supportingInformation.buttons.off.classList.toggle("active", mode === "off");
+                            const mode = coverSupportingInformation(b.options, coverMode);
+                            supportingInformation.buttons.position.textContent = coverMode === "modal" ? "Position" : "On";
+                            for (const choice of ["position", "tilt", "status", "off"]) {
+                                const button = supportingInformation.buttons[choice];
+                                button.style.display = coverMode === "modal" || choice === "position" || choice === "off" ? "" : "none";
+                                button.classList.toggle("active", mode === choice);
+                            }
                         }
                         if (coverPositionField) {
                             coverPositionField.style.display = coverMode === "set_position" ? "" : "none";
@@ -395,10 +399,11 @@ export function registerSliderCardTypes(
                     };
                 }
                 const domain = (b.entity || "").split(".")[0];
+                const detail = coverSupportingInformation(b.options, coverMode ?? undefined);
                 const sublabel = coverMode === null
                     ? (domain === "number" || domain === "input_number" ? "21.5" : "80%")
-                    : coverSupportsSupportingInformation(coverMode) && coverSupportingInformation(b.options) !== "off"
-                        ? (coverMode === "tilt" ? "25% tilt" : "40% open")
+                    : coverSupportsSupportingInformation(coverMode) && detail !== "off"
+                        ? (detail === "status" ? "Open" : coverMode === "tilt" || detail === "tilt" ? "25% tilt" : "40% open")
                         : "";
                 return {
                     buttonClass: opts.type === "cover" ? "sp-cover-preview" : "",
