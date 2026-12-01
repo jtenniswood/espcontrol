@@ -23,7 +23,8 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 3. Your Home Assistant cover entity needs to support tilt for **Slider: Tilt** mode to work.
 4. Enter an **Entity** — the Home Assistant cover entity you want to control (for example, `cover.office_blind`).
 5. Set a **Label** (optional) — shown at the bottom of the card. If left blank, the entity's friendly name from Home Assistant is used.
-6. Choose icons:
+6. For position and tilt sliders, set **Supporting Information** to **Off** to hide the percentage and give a long card name more room.
+7. Choose icons:
    - Slider and Toggle modes use **Closed Icon** and **Open Icon**.
    - Open, Close, Stop, and Set Position use one **Icon**.
 
@@ -41,7 +42,7 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 
 ### Slider Interaction
 
-- The exact open or tilt percentage appears below the card name and follows your finger while dragging.
+- With **Supporting Information** on, the open or tilt percentage follows your finger below the card name while dragging.
 - **Drag** the slider to set the selected cover value from 0 to 100.
 - In **Position** mode, releasing the slider sends the new position to Home Assistant via `cover.set_cover_position`.
 - In **Tilt** mode, releasing the slider sends the new tilt value to Home Assistant via `cover.set_cover_tilt_position`.

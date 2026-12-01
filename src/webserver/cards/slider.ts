@@ -1,4 +1,4 @@
-import { preserveCardColorOptions, setConfigOptionValue } from "../model/config_primitives";
+import { setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -36,6 +36,7 @@ export function registerSliderCardTypes(
         coverControlTabDefinitions,
         coverControlTabs,
         normalizeCoverOptions,
+        normalizeCoverOptionsForMode,
         setCoverControlTabs,
         renderModalTabSettings,
     } = modalTabs;
@@ -149,7 +150,7 @@ export function registerSliderCardTypes(
                     if (modalSettingsDisclosure)
                         modalSettingsDisclosure.style.display = "none";
                     var previousOptions: any = b.options || "";
-                    b.options = preserveCardColorOptions(b.options, "");
+                    b.options = normalizeCoverOptionsForMode(b.options, coverMode);
                     if (b.options !== previousOptions)
                         helpers.saveField("options", b.options);
                 }
@@ -290,7 +291,7 @@ export function registerSliderCardTypes(
                         b.options = setConfigOptionValue(b.options, "label_display", mode === "off" ? "off" : "");
                         helpers.saveField("options", b.options);
                     },
-                }).segment.parentElement : null;
+                }) : null;
                 if (opts.coverControlTabs) {
                     coverTabsSection = document.createElement("div");
                     modalSettingsPanel.appendChild(coverTabsSection);
@@ -321,8 +322,12 @@ export function registerSliderCardTypes(
                         singleIconSection.style.display = singleIcon ? "" : "none";
                         offIconSection.style.display = singleIcon ? "none" : "";
                         onIconSection.style.display = singleIcon ? "none" : "";
-                        if (supportingInformation)
-                            supportingInformation.style.display = isCoverSlider(coverMode) ? "" : "none";
+                        if (supportingInformation) {
+                            supportingInformation.segment.parentElement.style.display = isCoverSlider(coverMode) ? "" : "none";
+                            const mode = coverSupportingInformation(b.options);
+                            supportingInformation.buttons.position.classList.toggle("active", mode === "position");
+                            supportingInformation.buttons.off.classList.toggle("active", mode === "off");
+                        }
                         if (coverPositionField) {
                             coverPositionField.style.display = coverMode === "set_position" ? "" : "none";
                         }

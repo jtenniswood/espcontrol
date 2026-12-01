@@ -7,7 +7,7 @@ const { loadTypescriptTest } = require("./helpers/load_typescript_test");
 function element(value = "") {
   return {
     value, checked: false, style: {}, children: [], listeners: {},
-    classList: { add() {}, remove() {} },
+    classList: { add() {}, remove() {}, toggle() {} },
     appendChild(child) { this.children.push(child); },
     querySelector() { return null; },
     addEventListener(name, callback) { this.listeners[name] = callback; },
@@ -45,12 +45,16 @@ function editor() {
   const webhook = loadTypescriptTest("src/webserver/application/config_webhook_options.ts")
     .createConfigWebhookOptionsFeature();
   loadTypescriptTest("src/webserver/cards/webhook.ts").registerWebhookCardTypes(registry, webhook, fields, ui);
-  const saved = {}, inputs = {}, modes = [];
+  const saved = {}, inputs = {}, modes = [], segments = [];
   function field(value = "") { return { field: element(), input: element(value), select: element(value) }; }
   const helpers = {
     idPrefix: "test-",
     saveField(name, value) { saved[name] = value; },
     renderCardModeSelector(_panel, _button, _helpers, metadata) { modes.push(metadata.mode); return field(); },
+    renderCardSegmentControl(_panel, _button, _helpers, metadata) {
+      segments.push(metadata);
+      return { segment: { parentElement: element() }, buttons: { position: element(), off: element() } };
+    },
     renderCardEntityField: () => field(), renderCardTextField: () => field(),
     renderCardNumberField: () => field("50"), renderCardIconPicker: () => element(),
     renderBasicCardFields() {}, requireField() {}, requireEntityDomain() {},
@@ -59,7 +63,7 @@ function editor() {
     selectField(_label, id, _options, value) { const result = field(value); inputs[id] = result.select; return result; },
     toggleRow(_label, id, checked) { const result = { row: element(), input: element() }; result.input.checked = checked; inputs[id] = result.input; return result; },
   };
-  return { registry, document, helpers, saved, inputs, modes, lightCards, webhook };
+  return { registry, document, helpers, saved, inputs, modes, segments, lightCards, webhook };
 }
 
 test("reopening robot, fan and cover editors keeps the chosen colour", () => {
@@ -78,6 +82,25 @@ test("reopening robot, fan and cover editors keeps the chosen colour", () => {
         assert.equal(button.options, "card_off_color=00BCD4", `${type}/${sensor}`);
       }
     }
+  } finally { global.document = previousDocument; }
+});
+
+test("cover slider supporting information can be turned off and saved with the card colour", () => {
+  const e = editor();
+  const previousDocument = global.document;
+  global.document = e.document;
+  try {
+    const button = { type: "cover", sensor: "tilt", entity: "cover.blinds", icon: "Auto", icon_on: "Auto",
+      options: "card_off_color=00BCD4" };
+    const definition = e.registry.definitions.cover;
+    definition.renderSettings(element(), button, 1, e.helpers);
+    const control = e.segments.find(segment => segment.label === "Supporting Information");
+    assert.equal(control.value(), "position");
+    control.onSelect(button, e.helpers, "off");
+    assert.equal(e.saved.options, "card_off_color=00BCD4,label_display=off");
+    definition.renderSettings(element(), button, 1, e.helpers);
+    assert.equal(e.segments.at(-1).value(), "off");
+    assert(button.options.includes("card_off_color=00BCD4"));
   } finally { global.document = previousDocument; }
 });
 
