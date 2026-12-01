@@ -16,8 +16,6 @@ export interface CoreFeatureDependencies {
 export interface CoreFeature {
     isPortraitRotation(value?: any): boolean;
     activeLayout(): any;
-    screenWidthPercent(screen?: any): number | null;
-    previewLayoutScale(layout?: any): number;
     layoutSection(layout?: any, key?: any): any;
     scaledCqw(value?: any, scale?: any): string;
     scaledCqwText(value?: any, scale?: any): string;
@@ -50,22 +48,11 @@ export function createCoreFeature(
             return applicationLayout.config.portrait;
         return applicationLayout.config;
     }
-    function screenWidthPercent(this: any, screen?: any) {
-        var width: any = screen && screen.width;
-        if (typeof width !== "string")
-            return null;
-        var match: any = width.trim().match(/^([0-9]+(?:\.[0-9]+)?)%$/);
-        if (!match)
-            return null;
-        var pct: any = parseFloat(match[1]);
-        return isFinite(pct) && pct > 0 ? pct : null;
-    }
-    function previewLayoutScale(this: any, layout?: any) {
-        var baseWidth: any = screenWidthPercent(applicationLayout.config.screen);
-        var activeWidth: any = screenWidthPercent((layout && layout.screen) || applicationLayout.config.screen);
-        if (!baseWidth || !activeWidth)
-            return 1;
-        return baseWidth / activeWidth;
+    function previewLayoutScale(): number {
+        const { displayWidth, displayHeight, portrait } = applicationLayout.config;
+        return portrait && isPortraitRotation(state.screenRotation) && displayWidth && displayHeight
+            ? displayWidth / displayHeight
+            : 1;
     }
     function layoutSection(this: any, layout?: any, key?: any) {
         return (layout && layout[key]) || (applicationLayout.config as any)[key] || {};
@@ -83,7 +70,7 @@ export function createCoreFeature(
     }
     function syncPreviewGridTop(this: any, layout?: any, scale?: any) {
         var grid: any = layoutSection(layout || activeLayout(), "grid");
-        scale = scale || previewLayoutScale(layout || activeLayout());
+        scale = scale || previewLayoutScale();
         var compactTop: any = grid.compactTop != null ? grid.compactTop : grid.bottom;
         var gridTop: any = clockBarVisibleInPreview() ? grid.top : compactTop;
         document.documentElement.style.setProperty("--grid-top", scaledCqw(gridTop, scale));
@@ -101,10 +88,7 @@ export function createCoreFeature(
         r.setProperty("--topbar-h", scaledCqw(topbar.height, scale));
         r.setProperty("--topbar-pad", scaledCqwText(topbar.padding, scale));
         r.setProperty("--topbar-fs", scaledCqw(topbar.fontSize, scale));
-        if (topbar.clockFontSize)
-            r.setProperty("--clock-fs", scaledCqw(topbar.clockFontSize, scale));
-        else
-            r.removeProperty("--clock-fs");
+        r.setProperty("--topbar-icon", scaledCqw(topbar.iconSize, scale));
         syncPreviewGridTop(layout, scale);
         r.setProperty("--grid-left", scaledCqw(grid.left, scale));
         r.setProperty("--grid-right", scaledCqw(grid.right, scale));
@@ -120,16 +104,15 @@ export function createCoreFeature(
             syncPreviewCorners(previewScreen as HTMLElement, btn.radius * curveScale * scale, emptyCell.radius * curveScale * scale, !!applicationLayout.config.continuousCorners);
         }
         r.setProperty("--btn-pad", scaledCqw(btn.padding, scale));
-        if (btn.borderWidth != null)
-            r.setProperty("--btn-border", scaledCqw(btn.borderWidth, scale));
-        else
-            r.removeProperty("--btn-border");
         r.setProperty("--btn-icon", scaledCqw(btn.iconSize, scale));
+        r.setProperty("--sensor-value", scaledCqw(btn.sensorSize, scale));
+        r.setProperty("--sensor-value-large", scaledCqw(btn.largeSensorSize, scale));
         r.setProperty("--btn-label", scaledCqw(btn.labelSize, scale));
-        r.setProperty("--btn-small-text", scaledCqw(btn.smallTextSize || btn.labelSize, scale));
-        r.setProperty("--media-title", scaledCqw(btn.mediaTitleSize || btn.labelSize * 1.75, scale));
+        r.setProperty("--btn-small-text", scaledCqw(btn.smallTextSize, scale));
+        r.setProperty("--media-title", scaledCqw(btn.mediaTitleSize, scale));
         r.setProperty("--media-cover-title", scaledCqw(btn.coverArtTitleSize, scale));
         r.setProperty("--media-cover-artist", scaledCqw(btn.coverArtArtistSize, scale));
+        r.setProperty("--media-control-title", scaledCqw(btn.mediaControlTitleSize, scale));
         r.setProperty("--btn-label-weight", String(btn.labelWeight || 400));
         var labelLines: any = btn.labelLines || 1;
         var labelLinesDouble: any = btn.labelLinesDouble || labelLines;
@@ -141,8 +124,6 @@ export function createCoreFeature(
         r.setProperty("--sensor-right", scaledCqw(sensorBadge.right, scale));
         r.setProperty("--sensor-fs", scaledCqw(sensorBadge.fontSize, scale));
         r.setProperty("--empty-r", scaledCqw(emptyCell.radius * curveScale, scale));
-        r.setProperty("--subpage-bottom", scaledCqw(subpageBadge.bottom, scale));
-        r.setProperty("--subpage-right", scaledCqw(subpageBadge.right, scale));
         r.setProperty("--subpage-fs", scaledCqw(subpageBadge.fontSize, scale));
     }
     function normalizeGridSpansForLayout(this: any, grid?: any, sizes?: any, maxSlots?: any, gridCols?: any, onChanged?: any, maxCardId: number = maxSlots) {
@@ -157,7 +138,7 @@ export function createCoreFeature(
     function syncPreviewOrientation(this: any, preservePendingGrid?: any) {
         var layout: any = activeLayout();
         var screen: any = layout.screen || applicationLayout.config.screen;
-        var scale: any = previewLayoutScale(layout);
+        var scale: any = previewLayoutScale();
         applicationLayout.previewSlots = layout.slots || applicationLayout.totalSlots;
         applicationLayout.gridCols = layout.cols || applicationLayout.config.cols;
         applicationLayout.gridRows = layout.rows || Math.ceil(applicationLayout.previewSlots / applicationLayout.gridCols);
@@ -169,7 +150,7 @@ export function createCoreFeature(
         syncPreviewStyleVars(layout, scale);
         var largeSensorUnitOffsetPercent: any = typeof applicationLayout.config.largeSensorUnitOffsetPercent === "number"
             ? applicationLayout.config.largeSensorUnitOffsetPercent : -10;
-        r.setProperty("--large-sensor-unit-offset-y", "calc(var(--btn-icon) * 2.5 * " + (largeSensorUnitOffsetPercent / 100) + ")");
+        r.setProperty("--large-sensor-unit-offset-y", "calc(var(--sensor-value-large) * " + (largeSensorUnitOffsetPercent / 100) + ")");
         if (!preservePendingGrid && state.grid && state.grid.length) {
             normalizeGridSpansForLayout(state.grid, state.sizes, applicationLayout.previewSlots, applicationLayout.gridCols, function (this: any, normalizedOrder?: any) {
                 if (runtime.orderReceived && !runtime.nativeLayoutActive)
@@ -219,8 +200,6 @@ export function createCoreFeature(
     return {
         isPortraitRotation,
         activeLayout,
-        screenWidthPercent,
-        previewLayoutScale,
         layoutSection,
         scaledCqw,
         scaledCqwText,

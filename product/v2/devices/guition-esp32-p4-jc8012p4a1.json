@@ -23,10 +23,7 @@
       }
     },
     "web": {
-      "continuousCorners": true,
-      "btn": {
-        "smallTextSize": 1.5625
-      }
+      "continuousCorners": true
     }
   },
   "overrides": {
@@ -35,11 +32,6 @@
         "substitutions": {
           "clock_font_size": "\"160\""
         }
-      }
-    },
-    "web": {
-      "grid": {
-        "gap": 0.78125
       }
     }
   }

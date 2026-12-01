@@ -743,10 +743,11 @@ def test_web_card_geometry_matches_firmware() -> None:
         width = float(substitutions["screen_width"].strip('"'))
         gap = float(substitutions["main_page_card_gap"].strip('"'))
         radius = float(substitutions["radius"].removesuffix("px"))
+        preview = web_config(profile)
         for field, web_value, expected in (
-            ("grid.gap", profile["web"]["grid"]["gap"], gap),
-            ("btn.radius", profile["web"]["btn"]["radius"], radius),
-            ("emptyCell.radius", profile["web"]["emptyCell"]["radius"], radius),
+            ("grid.gap", preview["grid"]["gap"], gap),
+            ("btn.radius", preview["btn"]["radius"], radius),
+            ("emptyCell.radius", preview["emptyCell"]["radius"], radius),
         ):
             preview_pixels = float(web_value) * width / 100.0
             assert abs(preview_pixels - expected) <= 0.0001, (

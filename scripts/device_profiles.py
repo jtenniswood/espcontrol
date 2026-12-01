@@ -789,41 +789,21 @@ def validate_web(slug: str, device: dict[str, Any], errors: list[str]) -> None:
 
     topbar = require_object(slug, errors, web.get("topbar"), "web.topbar")
     if topbar is not None:
-        for key in ("height", "fontSize"):
-            if not is_number(topbar.get(key)):
-                errors.append(device_error(slug, f"web.topbar.{key} must be a number"))
         if not isinstance(topbar.get("padding"), str) or not topbar.get("padding"):
             errors.append(device_error(slug, "web.topbar.padding must be a non-empty string"))
 
     grid = require_object(slug, errors, web.get("grid"), "web.grid")
     if grid is not None:
-        for key in ("top", "compactTop", "left", "right", "bottom", "gap"):
-            if not is_number(grid.get(key)):
-                errors.append(device_error(slug, f"web.grid.{key} must be a number"))
         if not isinstance(grid.get("fr"), str) or not grid.get("fr"):
             errors.append(device_error(slug, "web.grid.fr must be a non-empty string"))
 
     btn = require_object(slug, errors, web.get("btn"), "web.btn")
     if btn is not None:
-        for key in (
-            "radius", "padding", "iconSize", "labelSize",
-            "coverArtTitleSize", "coverArtArtistSize",
-        ):
-            if not is_number(btn.get(key)):
-                errors.append(device_error(slug, f"web.btn.{key} must be a number"))
-        if "borderWidth" in btn and not is_number(btn.get("borderWidth")):
-            errors.append(device_error(slug, "web.btn.borderWidth must be a number when set"))
-        if "labelWeight" in btn and not is_positive_int(btn.get("labelWeight")):
-            errors.append(device_error(slug, "web.btn.labelWeight must be a positive integer when set"))
-        if "mediaTitleSize" in btn and not is_number(btn.get("mediaTitleSize")):
-            errors.append(device_error(slug, "web.btn.mediaTitleSize must be a number when set"))
         for key in ("labelLines", "labelLinesDouble"):
             if not is_positive_int(btn.get(key)):
                 errors.append(device_error(slug, f"web.btn.{key} must be a positive integer"))
 
-    validate_numeric_fields(slug, errors, web.get("emptyCell"), "web.emptyCell", ("radius",))
     validate_numeric_fields(slug, errors, web.get("sensorBadge"), "web.sensorBadge", ("top", "right", "fontSize"))
-    validate_numeric_fields(slug, errors, web.get("subpageBadge"), "web.subpageBadge", ("bottom", "right", "fontSize"))
 
 
 def validate_manifest_data(data: Any, shared_font_ids: set[str] | None = None) -> list[str]:
@@ -915,6 +895,77 @@ def web_features(profile: dict[str, Any]) -> dict[str, Any]:
     return features
 
 
+def add_firmware_preview_metrics(cfg: dict[str, Any], profile: dict[str, Any]) -> None:
+    """Project native dashboard pixels into units relative to the unrotated display width."""
+    firmware = profile["firmware"]
+    substitutions = firmware["package"]["substitutions"]
+    device_dir = DEVICES_DIR / profile["slug"] / "device"
+    font_file = device_dir / "fonts.yaml"
+    layout_file = device_dir / "lvgl.yaml"
+    font_sizes = dict(re.findall(
+        r"^ +id: (\w+)\n +size: (\d+)$", font_file.read_text(encoding="utf-8"), re.M,
+    ))
+    layout = layout_file.read_text(encoding="utf-8")
+
+    def preview_units(pixels: int | str) -> float:
+        return int(str(pixels).strip('"').removesuffix("px")) * 100 / cfg["displayWidth"]
+
+    def font_size(font_id: str) -> float:
+        if font_id not in font_sizes:
+            raise DeviceProfileError(f"{rel(font_file)}: missing size for preview font {font_id}")
+        return preview_units(font_sizes[font_id])
+
+    def layout_value(marker: str, key: str, indent: int) -> str:
+        _, _, block = layout.partition(marker)
+        for line in block.splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            if len(line) - len(line.lstrip()) < indent:
+                break
+            value = re.fullmatch(rf" {{{indent}}}{key}: (\w+)", line)
+            if value:
+                return value[1]
+        raise DeviceProfileError(f"{rel(layout_file)}: missing {key} after {marker.strip()}")
+
+    fonts = firmware["fonts"]
+    label = substitutions["label_font"]
+    radius = preview_units(cfg["cardRadiusPixels"])
+    media_title = fonts["mediaTitle"]
+    main_page = "    - id: main_page\n"
+    network_label = "                id: network_status_icon_label\n"
+    clockbar_height = preview_units(substitutions["main_page_pad_top"])
+    cfg["topbar"].update(
+        height=clockbar_height,
+        fontSize=font_size(label),
+        iconSize=font_size(layout_value(network_label, "text_font", 16)),
+    )
+    cfg["grid"].update(
+        top=clockbar_height,
+        compactTop=preview_units(substitutions["main_page_compact_pad_top"]),
+        left=preview_units(layout_value(main_page, "pad_left", 6)),
+        right=preview_units(layout_value(main_page, "pad_right", 6)),
+        bottom=preview_units(layout_value(main_page, "pad_bottom", 6)),
+        gap=preview_units(substitutions["main_page_card_gap"]),
+    )
+    cfg["btn"].update(
+        radius=radius,
+        padding=preview_units(substitutions["padding"]),
+        iconSize=font_size(fonts["icon"]),
+        labelSize=font_size(label),
+        smallTextSize=font_size(fonts.get("smallText", label)),
+        sensorSize=font_size(fonts["sensor"]),
+        largeSensorSize=font_size(fonts["largeSensor"]),
+        mediaTitleSize=font_size(media_title),
+        coverArtTitleSize=font_size(fonts.get("mediaCoverArtTitle", media_title)),
+        coverArtArtistSize=font_size(fonts.get("mediaCoverArtArtist", label)),
+        mediaControlTitleSize=font_size(fonts.get("mediaControlTitle", media_title)),
+    )
+    cfg["emptyCell"] = {"radius": radius}
+    cfg["subpageBadge"] = {
+        "fontSize": font_size(fonts.get("subpageChevron", substitutions["subpage_chevron_font"])),
+    }
+
+
 def web_config(profile: dict[str, Any]) -> dict[str, Any]:
     layout = profile["layout"]
     features = web_features(profile)
@@ -942,6 +993,7 @@ def web_config(profile: dict[str, Any]) -> dict[str, Any]:
         cfg[key] = copy.deepcopy(value)
         if key == "dragAnimation" and features:
             cfg["features"] = copy.deepcopy(features)
+    add_firmware_preview_metrics(cfg, profile)
     if image_slot_capacity == 0:
         disabled = list(cfg.get("disabledCardTypes") or [])
         for card_type in IMAGE_CARD_PICKER_TYPES:

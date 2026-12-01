@@ -64,47 +64,19 @@
           }
         },
         "topbar": {
-          "height": 4.4,
-          "padding": "0.39cqw",
-          "fontSize": 1.95
+          "padding": "0.39cqw"
         },
         "grid": {
-          "top": 4.4,
-          "compactTop": 0.49,
-          "left": 0.49,
-          "right": 0.49,
-          "bottom": 0.49,
-          "gap": 0.976562,
           "fr": "1fr"
         },
-        "cardCurveRadii": {
-          "Small": 8,
-          "Medium": 20,
-          "Large": 24
-        },
         "btn": {
-          "radius": 3.125,
-          "padding": 1.37,
-          "iconSize": 4.69,
-          "labelSize": 1.8,
-          "coverArtTitleSize": 7.421875,
-          "coverArtArtistSize": 3.90625,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.757812
-        },
-        "emptyCell": {
-          "radius": 3.125
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 1,
           "right": 1,
           "fontSize": 1.6
-        },
-        "subpageBadge": {
-          "bottom": 1,
-          "right": 1,
-          "fontSize": 2
         },
         "continuousCorners": true
       },
@@ -276,47 +248,19 @@
           }
         },
         "topbar": {
-          "height": 4.4,
-          "padding": "0.39cqw",
-          "fontSize": 1.95
+          "padding": "0.39cqw"
         },
         "grid": {
-          "top": 4.4,
-          "compactTop": 0.49,
-          "left": 0.49,
-          "right": 0.49,
-          "bottom": 0.49,
-          "gap": 0.976562,
           "fr": "1fr"
         },
-        "cardCurveRadii": {
-          "Small": 8,
-          "Medium": 20,
-          "Large": 24
-        },
         "btn": {
-          "radius": 3.125,
-          "padding": 1.37,
-          "iconSize": 4.69,
-          "labelSize": 1.8,
-          "coverArtTitleSize": 7.421875,
-          "coverArtArtistSize": 3.90625,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.757812
-        },
-        "emptyCell": {
-          "radius": 3.125
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 1,
           "right": 1,
           "fontSize": 1.6
-        },
-        "subpageBadge": {
-          "bottom": 1,
-          "right": 1,
-          "fontSize": 2
         },
         "continuousCorners": true
       },
@@ -487,42 +431,19 @@
           }
         },
         "topbar": {
-          "height": 12,
-          "padding": "2.9cqw 0.59cqw 0.9cqw",
-          "fontSize": 4.5
+          "padding": "2.9cqw 0.59cqw 0.9cqw"
         },
         "grid": {
-          "top": 12.5,
-          "compactTop": 1.5,
-          "left": 1.5,
-          "right": 1.5,
-          "bottom": 1.5,
-          "gap": 2.916667,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 6.666667,
-          "padding": 4.375,
-          "iconSize": 14,
-          "labelSize": 5.5,
-          "coverArtTitleSize": 7.375,
-          "coverArtArtistSize": 5,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 5.208333
-        },
-        "emptyCell": {
-          "radius": 6.666667
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 1.52,
           "right": 1.52,
           "fontSize": 3.22
-        },
-        "subpageBadge": {
-          "bottom": 1.52,
-          "right": 1.52,
-          "fontSize": 4.03
         },
         "continuousCorners": true
       },
@@ -688,42 +609,19 @@
           }
         },
         "topbar": {
-          "height": 12,
-          "padding": "2.9cqw 0.59cqw 0.9cqw",
-          "fontSize": 4.5
+          "padding": "2.9cqw 0.59cqw 0.9cqw"
         },
         "grid": {
-          "top": 12.5,
-          "compactTop": 1.5,
-          "left": 1.5,
-          "right": 1.5,
-          "bottom": 1.5,
-          "gap": 2.916667,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 6.666667,
-          "padding": 4.375,
-          "iconSize": 14,
-          "labelSize": 5.5,
-          "coverArtTitleSize": 7.375,
-          "coverArtArtistSize": 5,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 5.208333
-        },
-        "emptyCell": {
-          "radius": 6.666667
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 1.52,
           "right": 1.52,
           "fontSize": 3.22
-        },
-        "subpageBadge": {
-          "bottom": 1.52,
-          "right": 1.52,
-          "fontSize": 4.03
         },
         "continuousCorners": true
       },
@@ -889,42 +787,19 @@
           }
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.78125,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.71875,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.5625
-        },
-        "emptyCell": {
-          "radius": 1.71875
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
-        },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
         },
         "continuousCorners": true
       },
@@ -1088,42 +963,19 @@
           }
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.78125,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.71875,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.5625
-        },
-        "emptyCell": {
-          "radius": 1.71875
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
-        },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
         },
         "continuousCorners": true
       },
@@ -1286,42 +1138,19 @@
           "slots": 18
         },
         "topbar": {
-          "height": 3.59,
-          "padding": "0.47cqw",
-          "fontSize": 1.72
+          "padding": "0.47cqw"
         },
         "grid": {
-          "top": 4.7,
-          "compactTop": 0.39,
-          "left": 0.39,
-          "right": 0.39,
-          "bottom": 0.39,
-          "gap": 0.78125,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 1.71875,
-          "padding": 1.41,
-          "iconSize": 4.1,
-          "labelSize": 1.88,
-          "coverArtTitleSize": 6.875,
-          "coverArtArtistSize": 3.125,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.5625
-        },
-        "emptyCell": {
-          "radius": 1.71875
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 0.86,
           "right": 0.86,
           "fontSize": 1.41
-        },
-        "subpageBadge": {
-          "bottom": 0.86,
-          "right": 0.86,
-          "fontSize": 1.56
         },
         "continuousCorners": true
       },
@@ -1482,42 +1311,19 @@
           "aspect": "1/1"
         },
         "topbar": {
-          "height": 8.0,
-          "padding": "1.25cqw 0.83cqw 0.83cqw",
-          "fontSize": 3.75
+          "padding": "1.25cqw 0.83cqw 0.83cqw"
         },
         "grid": {
-          "top": 8.33,
-          "compactTop": 0.83,
-          "left": 1.04,
-          "right": 1.04,
-          "bottom": 0.83,
-          "gap": 2.083333,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 4.861111,
-          "padding": 2.92,
-          "iconSize": 9.58,
-          "labelSize": 3.96,
-          "coverArtTitleSize": 14.583333,
-          "coverArtArtistSize": 8.333333,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 3.75
-        },
-        "emptyCell": {
-          "radius": 4.861111
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 2.08,
           "right": 2.08,
           "fontSize": 3.33
-        },
-        "subpageBadge": {
-          "bottom": 2.08,
-          "right": 2.08,
-          "fontSize": 4
         },
         "continuousCorners": true
       },
@@ -1693,43 +1499,19 @@
           "aspect": "1/1"
         },
         "topbar": {
-          "height": 8.0,
-          "padding": "1.25cqw 0.83cqw 0.83cqw",
-          "fontSize": 3.75
+          "padding": "1.25cqw 0.83cqw 0.83cqw"
         },
         "grid": {
-          "top": 8.33,
-          "compactTop": 0.83,
-          "left": 1.04,
-          "right": 1.04,
-          "bottom": 0.83,
-          "gap": 2.083333,
           "fr": "1fr"
         },
         "btn": {
-          "radius": 5.416667,
-          "padding": 2.92,
-          "iconSize": 9.58,
-          "labelSize": 4.583333,
-          "mediaTitleSize": 7.083333,
-          "coverArtTitleSize": 14.583333,
-          "coverArtArtistSize": 8.333333,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 3.75
-        },
-        "emptyCell": {
-          "radius": 5.416667
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 2.08,
           "right": 2.08,
           "fontSize": 3.33
-        },
-        "subpageBadge": {
-          "bottom": 2.08,
-          "right": 2.08,
-          "fontSize": 4
         },
         "continuousCorners": true
       },
@@ -1895,47 +1677,19 @@
           }
         },
         "topbar": {
-          "height": 4.4,
-          "padding": "0.39cqw",
-          "fontSize": 1.95
+          "padding": "0.39cqw"
         },
         "grid": {
-          "top": 4.4,
-          "compactTop": 0.49,
-          "left": 0.49,
-          "right": 0.49,
-          "bottom": 0.49,
-          "gap": 0.976562,
           "fr": "1fr"
         },
-        "cardCurveRadii": {
-          "Small": 8,
-          "Medium": 20,
-          "Large": 24
-        },
         "btn": {
-          "radius": 3.125,
-          "padding": 1.37,
-          "iconSize": 4.69,
-          "labelSize": 1.8,
-          "coverArtTitleSize": 7.421875,
-          "coverArtArtistSize": 3.90625,
           "labelLines": 2,
-          "labelLinesDouble": 3,
-          "smallTextSize": 1.757812
-        },
-        "emptyCell": {
-          "radius": 3.125
+          "labelLinesDouble": 3
         },
         "sensorBadge": {
           "top": 1,
           "right": 1,
           "fontSize": 1.6
-        },
-        "subpageBadge": {
-          "bottom": 1,
-          "right": 1,
-          "fontSize": 2
         },
         "continuousCorners": true
       },
