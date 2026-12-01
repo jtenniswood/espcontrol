@@ -18,9 +18,9 @@ This generated reference lists stable setup facts from the shared card contract.
 | Alarm | alarm_action | alarm_control_panel | Yes | Alarm (alarm) | None | Visible |
 | Date & Time | calendar | sensor | Yes | Own picker item | Type: clock, datetime, default, timezone; Large Clock | Visible |
 | Date & Time | clock | None | Yes | Date & Time (calendar) | Type: clock, datetime, default, timezone; Large Clock; Center Clock | Visible |
-| Climate | climate | climate | Yes | Own picker item | Label Display: label, status, actual, target; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers | Visible |
-| All Controls | climate_control | climate | Yes | Climate (climate) | Label Display: label, status, actual, target; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers; Visible Tabs | Hidden |
-| Cover | cover | cover | Yes | Own picker item | Type: modal, default, tilt, toggle, open, close, stop, set_position; Position: 0-100; Visible Tabs: position, controls, tilt, presets | Visible |
+| Climate | climate | climate | Yes | Own picker item | Label Display: label, status, actual, target, off; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers | Visible |
+| All Controls | climate_control | climate | Yes | Climate (climate) | Label Display: label, status, actual, target, off; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers; Visible Tabs | Hidden |
+| Cover | cover | cover | Yes | Own picker item | Type: modal, default, tilt, toggle, open, close, stop, set_position; Position: 0-100; Supporting Information: position, off; Visible Tabs: position, controls, tilt, presets | Visible |
 | Doors & Windows | door_window | binary_sensor, sensor | Yes | Own picker item | Lit When Open; Show Status | Visible |
 | Presence | presence | binary_sensor, sensor, text_sensor | Yes | Own picker item | Lit When Detected; Show Status | Visible |
 | Fans | fan_direction | fan | Yes | Fans (fan_speed) | None | Visible |

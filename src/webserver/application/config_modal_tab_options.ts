@@ -10,7 +10,7 @@ import {
     cardContractOptionDefaultValue,
     cardContractOptionSpec,
 } from "./config_option_core";
-import { normalizeCoverMode } from "./config_cover_contract";
+import { coverSupportingInformation, isCoverSlider, normalizeCoverMode } from "./config_cover_contract";
 export interface ConfigModalTabOptionsDependencies {
     readonly document: Document;
     readonly renderButtonSettings: () => void;
@@ -142,7 +142,10 @@ export function createConfigModalTabOptionsFeature(
             : setConfigOptionValue("", COVER_CONTROL_TABS_OPTION, tabs.join("|")));
     }
     function normalizeCoverOptionsForMode(this: any, options?: any, mode?: any) {
-        return preserveCardColorOptions(options, normalizeCoverMode(mode, true) === "modal" ? normalizeCoverOptions(options) : "");
+        const coverMode = normalizeCoverMode(mode, true);
+        if (coverMode === "modal") return normalizeCoverOptions(options);
+        return preserveCardColorOptions(options, isCoverSlider(coverMode) && coverSupportingInformation(options) === "off"
+            ? setConfigOptionValue("", "label_display", "off") : "");
     }
     function setCoverControlTabs(this: any, b?: any, tabs?: any) {
         if (!b)

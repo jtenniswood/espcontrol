@@ -6375,6 +6375,8 @@ async function assertInlineCardNames(page, nativeState, label) {
     ["gate status", "cover.gate;Custom name;Gate;Auto;;;gate;;label_display=status"],
     ["climate", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=label"],
     ["climate icon", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=label,number_display=icon"],
+    ["climate off", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=off"],
+    ["cover off", "cover.blind;Custom name;Blinds;Auto;;;cover;;label_display=off"],
     ["sensor", ";Custom name;Cog;Auto;sensor.machine;;sensor;0"],
     ["local sensor", "room_temp;Custom name;Cog;Auto;local;;sensor;0"],
     ["subpage", ";Custom name;Home;Auto;;;subpage"],
@@ -6391,6 +6393,11 @@ async function assertInlineCardNames(page, nativeState, label) {
     if (type.includes("status") || type === "climate actual" || type === "climate target") {
       const detail = page.locator('.sp-main [data-slot="1"] .sp-card-sublabel');
       assert(await detail.isVisible() && await detail.textContent(), `${label}: ${type} retains supporting text`);
+      assert.strictEqual(await title.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
+    }
+    if (type.endsWith(" off")) {
+      assert.strictEqual(await page.locator('.sp-main [data-slot="1"] .sp-card-sublabel').count(), 0);
+      assert.strictEqual(await title.evaluate(el => getComputedStyle(el).whiteSpace), "normal");
     }
     await title.click();
     const renamed = "Renamed " + type;

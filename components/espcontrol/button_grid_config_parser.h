@@ -588,6 +588,10 @@ inline std::string normalize_cover_control_tabs_value(const std::string &value) 
 
 inline std::string cover_card_options_normalized(const std::string &options,
                                                  const std::string &mode) {
+  if (mode.empty() || mode == "tilt") {
+    return cfg_option_value(options, LABEL_DISPLAY_OPTION) == "off"
+               ? std::string(LABEL_DISPLAY_OPTION) + "=off" : "";
+  }
   if (!card_runtime_cover_modal_mode(mode)) return "";
   std::string tabs = normalize_cover_control_tabs_value(
     cfg_option_value(options, COVER_CONTROL_TABS_OPTION));

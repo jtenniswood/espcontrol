@@ -1,4 +1,4 @@
-import { preserveCardColorOptions } from "../model/config_primitives";
+import { preserveCardColorOptions, setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -12,6 +12,8 @@ import { iconSlug } from "../application/ui_primitives";
 import type { CardRegistry } from "../application/card_registry";
 import {
     coverCommandMode,
+    coverSupportingInformation,
+    isCoverSlider,
     coverModeOptionsForSettings,
     normalizeCoverMode,
     normalizeCoverPosition,
@@ -280,6 +282,15 @@ export function registerSliderCardTypes(
                 }
                 if (opts.renderLabelInSettings && (opts.labelAfterEntity || opts.coverControlTabs))
                     labelField();
+                const supportingInformation = opts.interactionMode ? helpers.renderCardSegmentControl(panel, b, helpers, {
+                    label: "Supporting Information",
+                    options: [["position", "On"], ["off", "Off"]],
+                    value: () => coverSupportingInformation(b.options),
+                    onSelect: (_button: any, _helpers: any, mode: string) => {
+                        b.options = setConfigOptionValue(b.options, "label_display", mode === "off" ? "off" : "");
+                        helpers.saveField("options", b.options);
+                    },
+                }).segment.parentElement : null;
                 if (opts.coverControlTabs) {
                     coverTabsSection = document.createElement("div");
                     modalSettingsPanel.appendChild(coverTabsSection);
@@ -310,6 +321,8 @@ export function registerSliderCardTypes(
                         singleIconSection.style.display = singleIcon ? "" : "none";
                         offIconSection.style.display = singleIcon ? "none" : "";
                         onIconSection.style.display = singleIcon ? "none" : "";
+                        if (supportingInformation)
+                            supportingInformation.style.display = isCoverSlider(coverMode) ? "" : "none";
                         if (coverPositionField) {
                             coverPositionField.style.display = coverMode === "set_position" ? "" : "none";
                         }
@@ -377,7 +390,7 @@ export function registerSliderCardTypes(
                 }
                 const domain = (b.entity || "").split(".")[0];
                 const sublabel = opts.type === "cover"
-                    ? (b.sensor === "tilt" ? "25% tilt" : "40% open")
+                    ? coverSupportingInformation(b.options) === "off" ? "" : b.sensor === "tilt" ? "25% tilt" : "40% open"
                     : (domain === "number" || domain === "input_number" ? "21.5" : "80%");
                 return {
                     buttonClass: opts.type === "cover" ? "sp-cover-preview" : "",

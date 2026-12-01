@@ -1675,7 +1675,8 @@
             "label",
             "status",
             "actual",
-            "target"
+            "target",
+            "off"
           ],
           "defaultValue": "label",
           "omitDefault": true
@@ -1799,7 +1800,8 @@
             "label",
             "status",
             "actual",
-            "target"
+            "target",
+            "off"
           ],
           "defaultValue": "label",
           "omitDefault": true
@@ -1951,6 +1953,17 @@
           "step": 1
         },
         {
+          "name": "label_display",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "position",
+            "off"
+          ],
+          "defaultValue": "position",
+          "omitDefault": true
+        },
+        {
           "name": "cover_tabs",
           "label": "Visible Tabs",
           "kind": "text",
@@ -2000,6 +2013,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "label_display",
           "cover_tabs"
         ],
         "optionHook": "normalize_access_options"

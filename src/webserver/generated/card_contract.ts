@@ -1166,7 +1166,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "label",
           "status",
           "actual",
-          "target"
+          "target",
+          "off"
         ],
         "defaultValue": "label",
         "omitDefault": true
@@ -1290,7 +1291,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "label",
           "status",
           "actual",
-          "target"
+          "target",
+          "off"
         ],
         "defaultValue": "label",
         "omitDefault": true
@@ -1442,6 +1444,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "step": 1
       },
       {
+        "name": "label_display",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "position",
+          "off"
+        ],
+        "defaultValue": "position",
+        "omitDefault": true
+      },
+      {
         "name": "cover_tabs",
         "label": "Visible Tabs",
         "kind": "text",
@@ -1491,6 +1504,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "label_display",
         "cover_tabs"
       ],
       "optionHook": "normalize_access_options"

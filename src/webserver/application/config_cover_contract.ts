@@ -1,3 +1,4 @@
+import { configOptionValue } from "../model/config_primitives";
 import { cardContractOptionSpec } from "./config_option_core";
 
 export function coverCommandMode(mode?: unknown): boolean {
@@ -41,4 +42,12 @@ export function normalizeCoverPosition(value?: unknown): string {
     if (parsed < min) parsed = min;
     if (parsed > max) parsed = max;
     return String(parsed);
+}
+
+export function isCoverSlider(mode?: unknown): boolean {
+    return mode === "" || mode === "tilt";
+}
+
+export function coverSupportingInformation(options?: string): "position" | "off" {
+    return configOptionValue(options, "label_display") === "off" ? "off" : "position";
 }
