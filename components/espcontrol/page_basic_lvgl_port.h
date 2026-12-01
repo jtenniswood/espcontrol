@@ -225,6 +225,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       shells_[i].sensor_x = lv_obj_get_style_x(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_y = lv_obj_get_style_y(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_width = lv_obj_get_style_width(w.sensor_container, LV_PART_MAIN);
+      shells_[i].sensor_column_gap = lv_obj_get_style_pad_column(w.sensor_container, LV_PART_MAIN);
+      lv_obj_set_style_pad_column(w.sensor_container, shells_[i].sensor_column_gap, LV_PART_MAIN);
       shells_[i].value_width = lv_obj_get_style_width(w.value, LV_PART_MAIN);
       shells_[i].value_mode = lv_label_get_long_mode(w.value);
       lv_obj_set_style_translate_y(w.unit, 0, LV_PART_MAIN);
@@ -923,6 +925,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     restore_label(w.icon,s.icon_layout);restore_label(w.label,s.label_layout);
     lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(w.sensor_container, s.sensor_column_gap, LV_PART_MAIN);
     for (auto* reading : {w.value, w.unit})
       lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
     if (theme_.device_width_profile) {
@@ -1232,6 +1235,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (weather_reading) {
         lv_obj_set_style_text_font(w.unit, weather_font, LV_PART_MAIN);
         lv_obj_set_style_pad_bottom(w.unit, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_column(w.sensor_container,
+                                    lv_font_get_glyph_width(weather_font, ' ', 0), LV_PART_MAIN);
         for (auto* reading : {w.value, w.unit})
           lv_obj_set_style_text_opa(reading, LV_OPA_70, LV_PART_MAIN);
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -1650,7 +1655,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     LabelLayout icon_layout, label_layout;
     lv_align_t sensor_align{LV_ALIGN_DEFAULT};
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
-    lv_coord_t unit_bottom_padding{0};
+    lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
     bool reading_layout_callback{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
     const lv_font_t *value_font{nullptr}, *unit_font{nullptr};

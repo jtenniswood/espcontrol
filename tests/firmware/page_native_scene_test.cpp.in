@@ -1183,6 +1183,11 @@ template <size_t ProfileIndex> void subpage_card_modes() {
           }
           assert(lv_obj_get_style_text_font(widget.value, LV_PART_MAIN) ==
                  lv_obj_get_style_text_font(widget.unit, LV_PART_MAIN));
+          lv_area_t number{}, unit{};
+          lv_obj_get_coords(widget.value, &number);
+          lv_obj_get_coords(widget.unit, &unit);
+          const auto* font = lv_obj_get_style_text_font(widget.value, LV_PART_MAIN);
+          assert(unit.x1 - number.x2 - 1 == lv_font_get_glyph_width(font, ' ', 0));
           assert(lv_obj_get_style_text_opa(widget.value, LV_PART_MAIN) == LV_OPA_70);
           assert(lv_obj_get_style_text_opa(widget.unit, LV_PART_MAIN) == LV_OPA_70);
         }
