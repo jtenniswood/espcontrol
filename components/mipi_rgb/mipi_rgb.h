@@ -2,6 +2,7 @@
 
 #if defined(USE_ESP32_VARIANT_ESP32S3) || defined(USE_ESP32_VARIANT_ESP32P4)
 #include "esphome/core/gpio.h"
+#include "esphome/core/version.h"
 #include "esphome/components/display/display.h"
 #include "esp_lcd_panel_ops.h"
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
@@ -34,8 +35,10 @@ class MipiRgb : public display::Display {
   void loop() override;
   void update() override;
   void fill(Color color) override;
+#if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)
   void draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
                       display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) override;
+#endif
   void write_to_display_(int x_start, int y_start, int w, int h, const uint8_t *ptr, int x_offset, int y_offset,
                          int x_pad, bool pre_rotated = false);
   bool check_buffer_();
@@ -78,6 +81,10 @@ class MipiRgb : public display::Display {
 
   // this will be horribly slow.
  protected:
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  void draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorBitness bitness,
+                            bool big_endian, int x_offset, int y_offset, int x_pad) override;
+#endif
   void setup_enables_();
   void common_setup_();
   bool apply_panel_rotation_(display::DisplayRotation rotation);
