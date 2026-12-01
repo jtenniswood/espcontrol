@@ -3291,6 +3291,39 @@ async function assertContextColourPicker(browser, testCase) {
           `${label}: ${type} keeps its fixed background`);
         await page.keyboard.press("Escape");
       }
+      await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+      const back = page.locator(".sp-back-btn");
+      const backWidth = (await back.boundingBox()).width;
+      await back.click({ position: { x: backWidth - 12, y: 12 } });
+      assert.deepStrictEqual(await boxSelectedSlots(page), [-2], `${label}: Back is selected`);
+      await page.keyboard.press("Delete");
+      assert(await back.isVisible(), `${label}: Delete preserves the Back card`);
+
+      await card(1).click({ position: { x: 12, y: 12 } });
+      await card(1).locator(".sp-editable-title").click();
+      const name = card(1).getByRole("textbox", { name: "Card name" });
+      await name.fill("Kitchen");
+      await name.evaluate(input => input.setSelectionRange(input.value.length, input.value.length));
+      await page.keyboard.press("Backspace");
+      assert.strictEqual(await name.inputValue(), "Kitche", `${label}: Backspace still edits the card name`);
+      await page.keyboard.press("Escape");
+      assert.deepStrictEqual(await boxSelectedSlots(page), [1], `${label}: the card stays selected after editing`);
+      await page.keyboard.press("Backspace");
+      await card(1).waitFor({ state: "detached" });
+      await waitForSaved(() => !storedSubpage()?.includes("light.kitchen"));
+      await back.locator(".sp-back-hit").click();
+
+      await dragSelectionBox(page, 2, 1);
+      await page.mouse.up();
+      assert.deepStrictEqual(await boxSelectedSlots(page), [1, 2], `${label}: two Home cards are selected`);
+      await page.keyboard.press("Delete");
+      await Promise.all([1, 2].map(slot => card(slot).waitFor({ state: "detached" })));
+      await waitForSaved(() => {
+        const order = native ? fixture.document.settings.button_order : legacyTextState.button_order;
+        const slots = (order || "").split(",").map(value => parseInt(value, 10));
+        return slots.includes(3) && !slots.includes(1) && !slots.includes(2);
+      });
+      assert(await card(3).isVisible(), `${label}: Delete leaves unselected cards in place`);
       assert.deepStrictEqual(errors, [], `${label}: colour menu has no browser errors`);
     } catch (error) {
       console.error(`${label}: browser errors`, errors);

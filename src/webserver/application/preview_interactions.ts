@@ -270,6 +270,24 @@ export function createPreviewInteractionsFeature(
     function setupPreviewEvents(this: any) {
         var container: any = els.previewMain;
         setupBoxSelection(els.previewWrap, container);
+        const document: Document = container.ownerDocument;
+        document.addEventListener("keydown", event => {
+            if ((event.key !== "Delete" && event.key !== "Backspace") ||
+                event.defaultPrevented || event.isComposing || event.repeat ||
+                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                state.activeTab !== "screen" || isConfigLocked() || runtime.dragSrcPos !== -1) return;
+
+            const target = event.target as HTMLElement;
+            if (target.isContentEditable || target.closest("input, textarea, select") ||
+                document.querySelector("dialog[open], .sp-transfer-overlay, .sp-settings-overlay.sp-visible, .sp-selection-box, .sp-resizing")) return;
+
+            const c = ctx();
+            const slots = c.selected.filter((slot: number) => slot > 0 && c.grid.includes(slot));
+            if (!slots.length) return;
+            event.preventDefault();
+            dependencies.contextMenu.hide();
+            deleteButtons(slots);
+        });
         var pendingCellIdx: any = -1;
         state.clockBarDragItem = "";
         if (els.topbar) {
