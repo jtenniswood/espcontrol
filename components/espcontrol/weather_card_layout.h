@@ -14,11 +14,10 @@ struct CardFrameLayout {
 // Shared by the existing widget renderer and the fixed forecast drawing view.
 inline CardFrameLayout card_frame_layout(int width, int height, int font_height, int temperature_height,
                                          int icon_height, int minimum_day_width, int list_text_width,
-                                         size_t available_days, bool stale) {
+                                         size_t available_days) {
   (void)list_text_width;  // Compact horizontal lists were removed from the shared forecast layout.
   CardFrameLayout result;
-  const int caption_height = stale ? font_height + 2 : 0,
-            content_height = std::max(1, height - caption_height);
+  const int content_height = std::max(1, height);
   const int day_gap = std::max(8, font_height), row_gap = std::max(8, font_height / 2);
   const int minimum_height = icon_height + font_height + temperature_height + 4;
   auto& layout = result.layout;

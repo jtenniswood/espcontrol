@@ -124,8 +124,7 @@ struct PageForecastFrame {
     }
     const auto arrangement =
         weather::card_frame_layout(width, height, font_height, temperature_height, icon_height, minimum_width,
-                                   list_width, available, snapshot.stale);
-    if (snapshot.stale) copy_display_text(caption, sizeof(caption), translated(style, "Last forecast"));
+                                   list_width, available);
     for (size_t i = 0; i < arrangement.layout.count; ++i) {
       const auto& day = forecast.days[first + i];
       const auto& boxes = arrangement.days[i];
