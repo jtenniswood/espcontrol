@@ -9504,7 +9504,13 @@ async function assertNestedBackup(browser,testCase) {
       await restrictedPage.waitForFunction(()=>window.__eventSources?.length>0);
       const initialEvents=target==="older-editor"?nativeDocumentEvents(stateForTarget.document).filter(event=>
         !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
-        seededEvents().map(event=>event.id==="text-button_order"?{...event,state:"1"}:event);
+        seededEvents().map(event=>{
+          if (event.id==="text-button_order") return {...event,state:"1"};
+          // Keep startup's legacy climate migration out of the import write log.
+          if (target==="legacy" && event.id==="text-button_3_config")
+            return {...event,state:"climate.hall;Hall;Thermostat;Auto;;;climate_control"};
+          return event;
+        });
       await restrictedPage.evaluate(events=>window.__seedEspState(events),initialEvents);
       if(nested) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
