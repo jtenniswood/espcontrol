@@ -2229,11 +2229,6 @@ async function assertClockBarTypographyAndIconLayout(page, label) {
     `${label}: temperature font weight matches card labels`,
   );
   assert.strictEqual(
-    metrics.iconFontSize,
-    metrics.cardFontSize,
-    `${label}: connectivity icon scales with the device label size`,
-  );
-  assert.strictEqual(
     metrics.glyphFontSize,
     metrics.iconFontSize,
     `${label}: icon-font defaults do not override connectivity sizing`,
@@ -7581,6 +7576,86 @@ async function assertScreensaverPinSettings(browser) {
   } finally { await legacyContext.close(); }
 }
 
+async function assertDevicePreviewScale(browser, testCase) {
+  const profile = readManifest().devices[testCase.slug];
+  const firmware = profile.firmware.package.substitutions;
+  const display = fs.readFileSync(path.join(ROOT, "devices", testCase.slug, "device", "lvgl.yaml"), "utf8");
+  const fonts = fs.readFileSync(path.join(ROOT, "devices", testCase.slug, "device", "fonts.yaml"), "utf8");
+  const fontSize = id => Number(fonts.match(new RegExp("id: " + id + "\n +size: (\\d+)"))[1]);
+  const main = display.split("- id: main_page")[1];
+  const inset = side => Number(main.match(new RegExp("pad_" + side + ": (\\d+)"))[1]);
+  const statusFont = display.split("id: network_status_icon_label")[1].match(/text_font: (\w+)/)[1];
+  const pixels = value => parseInt(value.replaceAll('"', ""), 10);
+  const expected = {
+    gap: pixels(firmware.main_page_card_gap),
+    left: inset("left"),
+    right: inset("right"),
+    bottom: inset("bottom"),
+    padding: pixels(firmware.padding),
+    label: fontSize(firmware.label_font),
+    icon: fontSize(firmware.icon_font),
+    value: fontSize(profile.firmware.fonts.sensor),
+    clock: fontSize(firmware.label_font),
+    status: fontSize(statusFont),
+    barHeight: pixels(firmware.main_page_pad_top),
+  };
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  try {
+    await installRoutes(context, testCase.slug);
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.waitForSelector('.sp-main [data-slot="1"]');
+    const check = async (panelWidth, top) => {
+      const actual = await page.evaluate(nativeWidth => {
+        const screen = document.querySelector(".sp-screen");
+        const frame = getComputedStyle(screen);
+        const screenWidth = screen.getBoundingClientRect().width - parseFloat(frame.borderLeftWidth) - parseFloat(frame.borderRightWidth);
+        const scale = screenWidth / nativeWidth;
+        const card = '.sp-main [data-slot="1"]';
+        const metric = (selector, key) => parseFloat(getComputedStyle(document.querySelector(selector))[key]) / scale;
+        return {
+          top: metric(".sp-main", "top"),
+          gap: metric(".sp-main", "columnGap"),
+          left: metric(".sp-main", "left"),
+          right: metric(".sp-main", "right"),
+          bottom: metric(".sp-main", "bottom"),
+          padding: metric(card, "paddingLeft"),
+          label: metric(card + " .sp-btn-label", "fontSize"),
+          icon: metric(card + " .sp-btn-icon", "fontSize"),
+          value: metric(".sp-main .sp-sensor-value", "fontSize"),
+          clock: metric(".sp-clock", "fontSize"),
+          status: metric(".sp-network-preview", "fontSize"),
+          barHeight: metric(".sp-topbar", "height"),
+        };
+      }, panelWidth);
+      for (const [key, value] of Object.entries({ ...expected, top })) {
+        assert(Math.abs(actual[key] - value) < .1,
+          `${testCase.slug} at ${panelWidth} native pixels: ${key} is ${actual[key]}px, expected ${value}px`);
+      }
+    };
+    for (const rotation of profile.web.portrait ? ["0", "90"] : ["0"]) {
+      const panelWidth = pixels(rotation === "0" ? firmware.screen_width : firmware.screen_height);
+      await page.evaluate(value => window.__seedEspState([
+        { id: "select-screen__rotation", state: value, value, option: ["0", "90", "180", "270"] },
+        { id: "switch-screen__clock_bar", state: "ON", value: true },
+      ]), rotation);
+      await page.setViewportSize(testCase.viewport);
+      await check(panelWidth, expected.barHeight);
+      await page.setViewportSize({ width: 390, height: 850 });
+      await check(panelWidth, expected.barHeight);
+      await page.evaluate(() => window.__seedEspState([
+        { id: "switch-screen__clock_bar", state: "OFF", value: false },
+      ]));
+      await check(panelWidth, pixels(firmware.main_page_compact_pad_top));
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertCardCurveSettings(browser, testCase) {
   const context = await browser.newContext({ viewport: testCase.viewport });
   let savedPreset = "Large";
@@ -7621,7 +7696,7 @@ async function assertCardCurveSettings(browser, testCase) {
     const small = Number((substitutions.card_curve_small_radius || '').replace('px', '')) || Math.round(base * .6);
     const medium = Number((substitutions.card_curve_medium_radius || '').replace('px', '')) || Math.round(base * .8);
     for (const [preset, firmwareRadius] of [["Small", small], ["Medium", medium], ["Large", base]]) {
-      const expected = profile.web.cardCurveRadii?.[preset] ?? firmwareRadius;
+      const expected = firmwareRadius;
       const posted = page.waitForResponse(response => response.url().includes(`/select/screen__card_curve/set?option=${preset}`));
       await page.locator("#sp-set-card-curve").getByRole("button", { name: preset, exact: true }).click();
       await posted;
@@ -7905,13 +7980,15 @@ async function assertWeatherWidthScaling(browser) {
     }
     console.log('Daily forecast browser scaling passed: ' + counts.join(',') + ' complete columns.');
     await page.evaluate(() => window.weatherLayout.disconnect());
-    const profile = readManifest().devices['guition-esp32-s3-4848s040'].web;
+    // The dimensions of the S3 test fixture are in native panel pixels.
+    const grid = { top: 40, left: 5, right: 5, bottom: 4, gap: 10 };
+    const button = { padding: 14, radius: 26, labelSize: 22, iconSize: 44, smallTextSize: 18 };
     const vars = { '--screen-w': '480px', '--screen-aspect': '1/1', '--grid-cols': 'repeat(3,1fr)', '--grid-rows': 'repeat(3,1fr)' };
-    for (const [key, value] of Object.entries(profile.grid)) {
-      if (typeof value === 'number') vars['--grid-' + key] = value + 'cqw';
+    for (const [key, value] of Object.entries(grid)) {
+      vars['--grid-' + key] = value / 4.8 + 'cqw';
     }
     for (const [key, variable] of [['padding', '--btn-pad'], ['radius', '--btn-r'], ['labelSize', '--btn-label'], ['iconSize', '--btn-icon'], ['smallTextSize', '--btn-small-text']]) {
-      vars[variable] = profile.btn[key] + 'cqw';
+      vars[variable] = button[key] / 4.8 + 'cqw';
     }
     const roboto = fs.readFileSync(path.join(ROOT, 'common/assets/fonts/roboto-latin.woff2')).toString('base64');
     await page.setContent('<style>@font-face{font-family:Roboto;src:url(data:font/woff2;base64,' + roboto + ')}' + createWebStyles(false) + '</style>' +
@@ -9415,6 +9492,11 @@ async function assertNestedBackup(browser,testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_PREVIEW_SCALE_ONLY === "1") {
+      for (const testCase of ACTIVE_CASES) await assertDevicePreviewScale(browser, testCase);
+      console.log(`Device preview scales match ${ACTIVE_CASES.length} panel profiles.`);
+      return;
+    }
     if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
       await assertSensorThresholdColours(browser);
       await assertAdvancedSensorColours(browser);
@@ -9593,6 +9675,7 @@ async function assertNestedBackup(browser,testCase) {
     }
     await assertCardCurveSettings(browser, ACTIVE_CASES[0]);
     for (const testCase of ACTIVE_CASES) {
+      await assertDevicePreviewScale(browser, testCase);
       await assertContinuousPreview(browser, testCase);
       await assertPreviewOutlines(browser, testCase);
     }

@@ -30,7 +30,7 @@ font:
   # Main labels and setup body text
   - file: "gfonts://Roboto"
     id: font_text_body
-    size: 22
+    size: 24
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -40,7 +40,7 @@ font:
   # Smaller secondary text
   - file: "gfonts://Roboto"
     id: font_text_small
-    size: 18
+    size: 20
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -50,7 +50,7 @@ font:
   # Headings and media titles
   - file: "gfonts://Roboto@Light"
     id: font_text_title
-    size: 43
+    size: 46
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -60,7 +60,7 @@ font:
   # Media cover-art screensaver title
   - file: "gfonts://Roboto@Light"
     id: font_cover_art_title
-    size: 76
+    size: 80
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -70,7 +70,7 @@ font:
   # Media cover-art screensaver artist
   - file: "gfonts://Roboto@Light"
     id: font_cover_art_artist
-    size: 40
+    size: 42
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -80,14 +80,14 @@ font:
   # Media cover-art screensaver elapsed time
   - file: "gfonts://Roboto"
     id: font_cover_art_time
-    size: 24
+    size: 26
     bpp: 4
     glyphs: " 0123456789:/-"
 
   # Larger modal/supporting labels
   - file: "gfonts://Roboto"
     id: font_text_large
-    size: 28
+    size: 31
     bpp: 4
     glyphs: !include ../../../common/assets/text_glyphs.yaml
     extras:
@@ -97,7 +97,7 @@ font:
   # Normal sensor values
   - file: "gfonts://Roboto@Light"
     id: font_number_value
-    size: 55
+    size: 59
     bpp: 4
     glyphs:
       - "0123456789.-°/%"
@@ -107,7 +107,7 @@ font:
   # Large sensor values
   - file: "gfonts://Roboto@Light"
     id: font_number_value_large
-    size: 138
+    size: 146
     bpp: 2
     glyphs:
       - "0123456789.-°/%"

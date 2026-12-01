@@ -49,42 +49,19 @@
         }
       },
       "topbar": {
-        "height": 12,
-        "padding": "2.9cqw 0.59cqw 0.9cqw",
-        "fontSize": 4.5
+        "padding": "2.9cqw 0.59cqw 0.9cqw"
       },
       "grid": {
-        "top": 12.5,
-        "compactTop": 1.5,
-        "left": 1.5,
-        "right": 1.5,
-        "bottom": 1.5,
-        "gap": 2.916667,
         "fr": "1fr"
       },
       "btn": {
-        "radius": 6.666667,
-        "padding": 4.375,
-        "iconSize": 14,
-        "labelSize": 5.5,
-        "coverArtTitleSize": 7.375,
-        "coverArtArtistSize": 5,
         "labelLines": 2,
-        "labelLinesDouble": 3,
-        "smallTextSize": 5.208333
-      },
-      "emptyCell": {
-        "radius": 6.666667
+        "labelLinesDouble": 3
       },
       "sensorBadge": {
         "top": 1.52,
         "right": 1.52,
         "fontSize": 3.22
-      },
-      "subpageBadge": {
-        "bottom": 1.52,
-        "right": 1.52,
-        "fontSize": 4.03
       },
       "continuousCorners": true
     },
