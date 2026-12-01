@@ -341,7 +341,7 @@ export function registerLightTemperatureCardTypes(
                 label: label,
                 iconFallback: "Lightbulb Outline",
                 badge: LIGHT_FULL_CONTROL_CARD_METADATA.preview.badge,
-                sublabel: mode === "brightness" ? "65%" : mode === "temperature" ? "2700 K" : undefined,
+                sublabel: mode === "brightness" ? "65%" : mode === "temperature" ? "2700 K" : mode === "power" ? "On" : undefined,
             });
         },
     });

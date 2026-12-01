@@ -335,3 +335,5 @@ temperature=Şu anda
 lock_locked=Kilitli
 lock_unlocked=Kilidi açık
 speakers_ungrouped=Gruplanmamış
+presence_detected=Algılandı
+presence_clear=Boş

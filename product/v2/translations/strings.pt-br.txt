@@ -335,3 +335,5 @@ temperature=Agora
 lock_locked=Trancado
 lock_unlocked=Destrancado
 speakers_ungrouped=Sem grupo
+presence_detected=Detectado
+presence_clear=Livre

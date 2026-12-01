@@ -237,7 +237,7 @@ public:
         modal_images_(modal_requests_, modal_origin_),
         cover_(state_.graph, state_.media, images_, tile_environment_),
         tiles_(state_.graph, images_, tile_environment_,
-               PageNativeSceneState::now),
+               PageNativeSceneState::now, 1, PageNativeSceneState::epoch),
         expanded_(state_.graph, tiles_, modal_images_, modal_origin_,
                   expanded_environment_, PageNativeSceneState::now),
         cover_view_(cover_, requests_), tile_view_(tiles_, requests_),

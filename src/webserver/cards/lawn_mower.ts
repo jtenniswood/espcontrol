@@ -1,4 +1,4 @@
-import { preserveCardColorOptions } from "../model/config_primitives";
+import { normalizeRobotSupportingOptions, renderRobotBatterySensor } from "../application/config_robot_card_options";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -83,7 +83,7 @@ export function registerLawnMowerCardTypes(
             }
             b.unit = "";
             b.precision = "";
-            b.options = preserveCardColorOptions(b.options, "");
+            b.options = normalizeRobotSupportingOptions(b);
             b.icon_on = "Auto";
             if (!b.icon || b.icon === "Auto") {
                 b.icon = lawnMowerModeDefaultIcon(mode);
@@ -96,6 +96,7 @@ export function registerLawnMowerCardTypes(
                         var oldMode: any = mode;
                         mode = normalizeLawnMowerMode(this.value);
                         applyEntityModeCardModeChange(b, helpers, oldMode, mode, {
+                            normalizeOptions: normalizeRobotSupportingOptions,
                             defaultIcon: lawnMowerModeDefaultIcon,
                             usesDefaultIcon: lawnMowerUsesDefaultIcon,
                         });
@@ -104,6 +105,7 @@ export function registerLawnMowerCardTypes(
                 }),
             }));
             helpers.renderCardEntityField(panel, b, helpers, LAWN_MOWER_CARD_METADATA);
+            renderRobotBatterySensor(panel, b, helpers);
             helpers.renderCardTextField(panel, b, helpers, LAWN_MOWER_CARD_METADATA.labelField);
             helpers.renderCardIconPicker(panel, b, helpers, {
                 pickerIdSuffix: "lawn-mower-icon-picker",

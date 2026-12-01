@@ -1,4 +1,4 @@
-import { renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
+import { additionalSupportingMode, renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import { iconSlug } from "../application/ui_primitives";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
@@ -244,11 +244,13 @@ export function registerFanCardTypes(
                             '</span></span>';
                 }
                 const mode = type === "fan_control" ? supportingInformation(type, b.options) : "off";
+                const directionTitle = type === "fan_direction" && additionalSupportingMode(b) === "title";
                 return {
                     iconHtml: iconHtml,
-                    labelHtml: cardBadgeLabelHtml(helpers, label, fanControlBadgeIcon(type),
+                    labelEditable: !directionTitle,
+                    labelHtml: cardBadgeLabelHtml(helpers, directionTitle ? "Reverse" : label, fanControlBadgeIcon(type),
                         type === "fan_speed" || mode === "speed" ? "80%"
-                            : type === "fan_preset" || mode === "preset" ? "Sleep" : undefined),
+                            : type === "fan_preset" || mode === "preset" ? "Sleep" : mode === "power" ? "On" : undefined),
                 };
             },
         };

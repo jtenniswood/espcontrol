@@ -28,7 +28,7 @@ The Lights card is a guided card type for Home Assistant `light` entities. It ke
 All Controls gives one card a full-screen popup for the main light controls.
 
 - Tapping the card opens tabs for brightness, colour temperature, and colour presets.
-- Under **Card Settings**, choose **Supporting Information → Brightness** or **Colour Temperature** to show the live value below the name. **Brightness** is the default. Choose **Off** to hide the line.
+- Under **Card Settings**, choose **Supporting Information → Brightness**, **Colour Temperature**, or **Power state** below the name. Colour temperature appears when the light reports a Kelvin reading in that mode. **Brightness** is the default. Choose **Off** to hide the line.
 - The power tab toggles the light when you tap anywhere on its on/off control.
 - The brightness tab lets you drag from 0 to 100 percent.
 - The colour temperature tab lets you move between warm and cool white.

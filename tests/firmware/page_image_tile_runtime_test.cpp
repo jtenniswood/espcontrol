@@ -37,6 +37,9 @@ void operator delete[](void* p, size_t) noexcept {
 }
 namespace {
 uint32_t now = 100;
+int64_t image_epoch_now() {
+  return 1767225900 + now / 1000;
+}
 uint32_t clock_now() {
   return now;
 }
@@ -181,7 +184,7 @@ struct Port final : PageRendererPort {
   std::array<PageBindingToken, Shells> tokens{};
   std::array<size_t, Shells> slots{};
   camera::RefreshMode mode{camera::RefreshMode::OFF};
-  bool fit{false}, show_age{false};
+  bool fit{false}, show_age{false}, show_image_age{false};
   std::function<void(PageBindingToken)> on_bind;
   Port(const DeviceUiLimits& l, PageImageRuntime<Images>& i, PageImageTileRuntime<Images>& t)
       : limits(l), images(i), tiles(t) {
@@ -214,7 +217,7 @@ struct Port final : PageRendererPort {
     if (entity == "media_player.primary")
       slots[shell] = images.acquire(token);
     else if (page_image_entity_kind(entity) != PageImageEntityKind::UNSUPPORTED) {
-      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit, show_age});
+      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit, show_age, show_image_age});
       tiles.size(token, 800, 200, 0x123456);
     }
     if (on_bind) on_bind(token);
@@ -254,9 +257,9 @@ struct Fixture {
   PageStore store;
   Fixture(const DeviceUiLimits& limits, bool peer = false,
           camera::RefreshMode mode = camera::RefreshMode::OFF, uint64_t nonce = 1,
-          uint64_t first_transfer = 1, bool show_age = false)
+          uint64_t first_transfer = 1, bool show_age = false, bool show_image_age = false)
       : images(requests, origin, nonce),
-        tiles(state, images, environment, clock_now, first_transfer),
+        tiles(state, images, environment, clock_now, first_transfer, image_epoch_now),
         port(limits, images, tiles),
         renderer(limits, arena, port) {
     now = 100;
@@ -295,6 +298,7 @@ struct Fixture {
     origin.bound = [&](PageBindingToken t) { return renderer.bound(t); };
     port.mode = mode;
     port.show_age = show_age;
+    port.show_image_age = show_image_age;
     port.on_bind = [&](PageBindingToken t) { assert(renderer.bound(t) && !renderer.valid(t)); };
     renderer.activate_prepared(store);
     state.activate_prepared(store);
@@ -2047,8 +2051,23 @@ void snapshot_age_tracks_the_loaded_image() {
   assert(f.tiles.snapshot(f.token()).age_seconds == 0);
 }
 
+void snapshot_age_tracks_the_provider_image() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::OFF, 1, 1, false, true);
+  f.send("access_token", "secret", "image.still");
+  f.send("", "2026-01-01T00:00:00Z", "image.still");
+  f.tick();
+  f.ready(1);
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 300);
+  f.send("", "2026-01-01T00:03:00Z", "image.still");
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 300);
+  f.tick(2000);
+  f.ready(1);
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 120);
+}
+
 int main() {
   snapshot_age_tracks_the_loaded_image();
+  snapshot_age_tracks_the_provider_image();
   expanded_resource_failure_preserves_tile();
   explicit_tile_refresh();
   expanded_source_lifecycle();

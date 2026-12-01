@@ -98,7 +98,7 @@ export function registerPresenceCardTypes(
             return cardBadgePreview(b, helpers, {
                 label: label,
                 iconFallback: "Motion Sensor Off",
-                sublabel: configOptionEnabled(b.options, "show_status") ? "On" : undefined,
+                sublabel: configOptionEnabled(b.options, "show_status") ? "Detected" : undefined,
                 badge: "motion-sensor",
             });
         },

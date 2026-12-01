@@ -7,7 +7,7 @@
     "light"
   ],
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "brightness", "temperature"], "defaultValue": "brightness", "omitDefault": true},
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "brightness", "temperature", "power"], "defaultValue": "brightness", "omitDefault": true},
     {
       "name": "light_tabs",
       "label": "Visible Tabs",

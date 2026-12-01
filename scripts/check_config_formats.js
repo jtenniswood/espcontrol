@@ -1640,6 +1640,14 @@ assert.strictEqual(
 
 for (const [type, entity, sensor, unit, mode, otherOptions] of [
   ["light_control", "light.office", "", "", "temperature", "light_tabs=power"],
+  ["light_control", "light.office", "", "", "power", ""],
+  ["fan_control", "fan.office", "", "", "power", ""],
+  ["vacuum", "vacuum.office", "status", "", "battery", "battery_entity=sensor.vacuum_battery"],
+  ["lawn_mower", "lawn_mower.yard", "status", "", "off", ""],
+  ["timer", "timer.office", "", "3", "finishes_at", ""],
+  ["weather", "weather.home", "", "", "humidity", ""],
+  ["media", "media_player.office", "position", "", "track_title", ""],
+  ["image", "image.driveway", "", "", "image_age", "image_label"],
   ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
   ["timer", "timer.office", "confirm", "3", "off", ""],
   ["media", "media_player.office", "control_modal", "", "off", "label_display=label,number_display=volume"],

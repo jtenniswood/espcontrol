@@ -20,6 +20,8 @@ Use a Vacuum card when you want to show the vacuum state, start or stop cleaning
 
 For **Clean Area**, also enter the Home Assistant **Area ID**, such as `kitchen`.
 
+To show charge, select **Supporting Information → Battery** and enter the Home Assistant **Battery sensor**. The panel can also use a legacy `battery_level` reading when the robot provides one. Select **Off** to hide the line.
+
 ## Vacuum Types
 
 | Type | What it does |

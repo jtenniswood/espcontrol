@@ -25,11 +25,13 @@ std::string_view configured_entity(const PageStore& store, CardId card) {
 uint8_t requirements(const PageStore& store, CardId card) {
   const auto* definition = store.runtime_card(card);
   const auto mode = card_runtime_media_mode(std::string(store.field(*definition, CardField::SENSOR)));
+  const std::string options(store.field(*definition, CardField::OPTIONS));
   const bool cover = mode == "cover_art" ||
                      (mode == "now_playing" &&
-                      cfg_option_token_present(std::string(store.field(*definition, CardField::OPTIONS)),
-                                               MEDIA_COVER_ART_OPTION));
+                      cfg_option_token_present(options, MEDIA_COVER_ART_OPTION));
   uint8_t result = (mode == "playlist" || mode == "now_playing" || cover) ? REQUIRE_METADATA : 0;
+  if (mode == "position" && cfg_option_value(options, "supporting_information") == "track_title")
+    result |= REQUIRE_METADATA;
   if (cover) result |= REQUIRE_PRIMARY_COVER;
   if (mode == "now_playing" || cover || mode == "control_modal" || mode == "speaker_group")
     result |= REQUIRE_METADATA | REQUIRE_DETAILS;

@@ -5,7 +5,7 @@
     "timer"
   ],
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "status", "omitDefault": true}
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "finishes_at"], "defaultValue": "status", "omitDefault": true}
   ],
   "default": {
     "entity": "",

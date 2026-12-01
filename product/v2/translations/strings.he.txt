@@ -336,3 +336,5 @@ temperature=כעת
 lock_locked=נעול
 lock_unlocked=לא נעול
 speakers_ungrouped=לא מקובץ
+presence_detected=זוהה
+presence_clear=פנוי

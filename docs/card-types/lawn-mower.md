@@ -18,6 +18,8 @@ Use a Lawn Mower card when you want to show the mower state, start mowing, send 
 4. Set a **Label** if you want custom text on the card.
 5. Choose an **Icon**.
 
+To show charge, select **Supporting Information → Battery** and enter the Home Assistant **Battery sensor**. The panel can also use a legacy `battery_level` reading when the robot provides one. Select **Off** to hide the line.
+
 ## Lawn Mower Types
 
 | Type | What it does |

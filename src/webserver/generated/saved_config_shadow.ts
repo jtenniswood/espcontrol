@@ -230,7 +230,8 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
-      "supporting_information"
+      "supporting_information",
+      "battery_entity"
     ],
     "migrationActions": [
       "legacy_vacuum_start",

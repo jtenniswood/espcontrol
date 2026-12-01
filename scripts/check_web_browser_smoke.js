@@ -6420,8 +6420,9 @@ async function assertInlineCardNames(page, nativeState, label) {
     await page.waitForFunction(value => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === value, renamed);
   }
   for (const [config, selected] of [
-    ["climate.hall;Hall Climate;Auto;Auto;;;climate", "Auto"],
-    ["light.hall;Hall Brightness;Auto;Auto;;;light_brightness", "Show"],
+    ["climate.hall;Hall Climate;Auto;Auto;;;climate", "Auto (Status)"],
+    ["climate.hall;Hall Actual;Auto;Auto;;;climate;;number_display=actual", "Auto (Target temperature)"],
+    ["light.hall;Hall Brightness;Auto;Auto;;;light_brightness", "Brightness"],
     ["media_player.office;Office Playlist;Auto;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Source"],
   ]) {
     nativeState.document.buttons[1] = config;
@@ -6431,13 +6432,16 @@ async function assertInlineCardNames(page, nativeState, label) {
     if (!(await card.evaluate(el => el.classList.contains("sp-selected"))))
       await card.click({ position: { x: 12, y: 12 } });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    if (selected === "Auto")
+    if (selected.startsWith("Auto ("))
       await page.locator(".sp-settings-modal").getByRole("button", { name: "Card Settings", exact: true }).click();
     const select = page.locator(".sp-settings-modal").getByLabel("Supporting Information", { exact: true });
     assert.strictEqual(await select.locator("option").first().textContent(), "Off", `${label}: Off is the first dropdown option`);
     assert.strictEqual(await select.locator("option:checked").textContent(), selected,
       `${label}: the selected value is preserved`);
-    if (selected === "Auto") {
+    if (selected === "Auto (Target temperature)") {
+      assert.strictEqual(await select.locator('option[value="actual"]').count(), 0, "A temperature already shown above is excluded");
+    }
+    if (selected === "Auto (Status)") {
       await select.selectOption("off");
       await page.getByRole("button", { name: "Save", exact: true }).click();
       await waitForNativeState(nativeState, () => fields(nativeState.document.buttons[1])[8]?.includes("label_display=off"),

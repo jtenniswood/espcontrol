@@ -688,7 +688,8 @@
           "kind": "choice",
           "values": [
             "off",
-            "status"
+            "status",
+            "finishes_at"
           ],
           "defaultValue": "status",
           "omitDefault": true
@@ -1108,6 +1109,12 @@
       ],
       "options": [
         {
+          "name": "battery_entity",
+          "label": "Battery sensor",
+          "kind": "text",
+          "omitDefault": true
+        },
+        {
           "name": "supporting_information",
           "label": "Supporting Information",
           "kind": "choice",
@@ -1188,7 +1195,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": ["supporting_information"],
+        "canonicalOptionOrder": ["supporting_information", "battery_entity"],
         "migrationActions": [
           "legacy_vacuum_start",
           "legacy_vacuum_dock"
@@ -1227,6 +1234,12 @@
         "lawn_mower"
       ],
       "options": [
+        {
+          "name": "battery_entity",
+          "label": "Battery sensor",
+          "kind": "text",
+          "omitDefault": true
+        },
         {
           "name": "supporting_information",
           "label": "Supporting Information",
@@ -1289,7 +1302,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": ["supporting_information"]
+        "canonicalOptionOrder": ["supporting_information", "battery_entity"]
       },
       "default": {
         "entity": "",
@@ -2290,9 +2303,10 @@
           "kind": "choice",
           "values": [
             "off",
-            "status"
+            "status",
+            "title"
           ],
-          "defaultValue": "off",
+          "defaultValue": "title",
           "omitDefault": true
         }
       ],
@@ -2568,7 +2582,8 @@
           "values": [
             "off",
             "speed",
-            "preset"
+            "preset",
+            "power"
           ],
           "defaultValue": "speed",
           "omitDefault": true
@@ -3243,7 +3258,8 @@
           "values": [
             "off",
             "brightness",
-            "temperature"
+            "temperature",
+            "power"
           ],
           "defaultValue": "brightness",
           "omitDefault": true
@@ -3422,7 +3438,8 @@
             "group",
             "source",
             "player",
-            "media_type"
+            "media_type",
+            "track_title"
           ],
           "defaultValue": "state",
           "omitDefault": true
@@ -4680,7 +4697,9 @@
           "kind": "choice",
           "values": [
             "off",
-            "temperature"
+            "temperature",
+            "apparent_temperature",
+            "humidity"
           ],
           "defaultValue": "off",
           "omitDefault": true
@@ -4901,7 +4920,8 @@
           "kind": "choice",
           "values": [
             "off",
-            "age"
+            "age",
+            "image_age"
           ],
           "defaultValue": "off",
           "omitDefault": true

@@ -335,3 +335,5 @@ temperature=Attualmente
 lock_locked=Bloccato
 lock_unlocked=Sbloccato
 speakers_ungrouped=Non raggruppato
+presence_detected=Rilevato
+presence_clear=Libero

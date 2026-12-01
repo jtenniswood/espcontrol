@@ -335,3 +335,5 @@ temperature=Зараз
 lock_locked=Замкнено
 lock_unlocked=Відімкнено
 speakers_ungrouped=Без групи
+presence_detected=Виявлено
+presence_clear=Вільно

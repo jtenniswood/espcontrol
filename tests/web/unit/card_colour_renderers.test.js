@@ -53,7 +53,7 @@ function editor() {
     saveField(name, value) { saved[name] = value; },
     renderCardModeSelector(_panel, _button, _helpers, metadata) { modes.push(metadata.mode); return field(); },
     renderCardSegmentControl: () => ({ segment: element() }),
-    renderCardEntityField: () => field(), renderCardTextField: () => field(),
+    renderCardEntityField: () => field(), entityField: () => field(), renderCardTextField: () => field(),
     renderCardNumberField: () => field("50"), renderCardIconPicker: () => element(),
     renderBasicCardFields() {}, requireField() {}, requireEntityDomain() {},
     disclosureSection: () => ({ panel: element(), section: element() }),
@@ -99,7 +99,7 @@ test("cover slider supporting information can be turned off and saved with the c
     const definition = e.registry.definitions.cover;
     definition.renderSettings(element(), button, 1, e.helpers);
     const control = e.inputs["test-supporting-information"];
-    assert.deepEqual(control.options, [["off", "Off"], ["position", "On"]]);
+    assert.deepEqual(control.options, [["off", "Off"], ["position", "Tilt"]]);
     assert.equal(control.value, "position");
     control.value = "off";
     control.listeners.change.call(control);

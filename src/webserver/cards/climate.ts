@@ -58,8 +58,8 @@ export function registerClimateCardTypes(
                 ["off", "Off"],
                 ["label", "Auto"],
                 ["status", "Status"],
-                ["actual", "Actual"],
-                ["target", "Target"],
+                ["actual", "Actual temperature"],
+                ["target", "Target temperature"],
                 ["fan_mode", "Fan Mode"],
                 ["preset", "Preset"],
             ] as [string, string][],
@@ -157,6 +157,7 @@ export function registerClimateCardTypes(
                         setClimateNumberDisplayMode(button, value);
                         cardHelpers.saveField("options", button.options);
                         syncIconFields();
+                        syncSupportingInformation();
                         renderQueue.schedule();
                     },
                 }),
@@ -184,12 +185,26 @@ export function registerClimateCardTypes(
             }
             syncIconFields();
             cardSettings.appendChild(iconFields);
-            renderSupportingInformationSelect(cardSettings, helpers, CLIMATE_CARD_METADATA.labelDisplay.options,
-                climateLabelDisplayMode(b), mode => {
-                    setClimateLabelDisplayMode(b, mode);
-                    helpers.saveField("options", b.options);
-                    renderQueue.schedule();
-                });
+            const supportingHost = document.createElement("div");
+            cardSettings.appendChild(supportingHost);
+            function syncSupportingInformation() {
+                const number = climateNumberDisplayMode(b);
+                const saved = climateLabelDisplayMode(b);
+                const automatic = number === "actual" ? "Target temperature" : "Status";
+                const available: [string, string][] = CLIMATE_CARD_METADATA.labelDisplay.options;
+                const options = available
+                    .filter(([mode]) => mode !== number)
+                    .map(([mode, caption]): [string, string] =>
+                        [mode, mode === "label" ? "Auto (" + automatic + ")" : caption]);
+                supportingHost.replaceChildren();
+                renderSupportingInformationSelect(supportingHost, helpers, options,
+                    saved === number ? "status" : saved, mode => {
+                        setClimateLabelDisplayMode(b, mode);
+                        helpers.saveField("options", b.options);
+                        renderQueue.schedule();
+                    });
+            }
+            syncSupportingInformation();
             cardSettings.appendChild(labelField);
             var precisionField: any = helpers.selectField("Temperature Settings", helpers.idPrefix + "climate-precision", [
                 ["", "10"],

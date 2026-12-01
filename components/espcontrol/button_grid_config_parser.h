@@ -192,9 +192,9 @@ inline std::string card_supporting_information(std::string_view type, const std:
   if (!*default_value) return "";
   const auto value = cfg_option_value(options, "supporting_information");
   if (value == "off" ||
-      (type == "light_control" && (value == "brightness" || value == "temperature")) ||
-      (type == "fan_control" && (value == "speed" || value == "preset")) ||
-      (type == "timer" && value == "status") ||
+      (type == "light_control" && (value == "brightness" || value == "temperature" || value == "power")) ||
+      (type == "fan_control" && (value == "speed" || value == "preset" || value == "power")) ||
+      (type == "timer" && (value == "status" || value == "finishes_at")) ||
       (type == "media" && value == "state"))
     return value;
   return default_value;
@@ -203,6 +203,13 @@ inline std::string card_supporting_information(std::string_view type, const std:
 inline std::string card_supporting_information_options(std::string_view type, const std::string &options) {
   const auto mode = card_supporting_information(type, options);
   return mode == card_runtime_supporting_information_default(type) ? "" : "supporting_information=" + mode;
+}
+
+inline std::string robot_battery_entity(const std::string &options) {
+  const auto entity = cfg_option_value(options, "battery_entity");
+  return entity.size() > 7 && entity.compare(0, 7, "sensor.") == 0 &&
+         entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", 7) == std::string::npos
+             ? entity : "";
 }
 
 inline std::string additional_card_supporting_information(
@@ -215,15 +222,18 @@ inline std::string additional_card_supporting_information(
        (type == "subpage" && !sensor.empty() && sensor != "indicator") ||
        type == "sensor" || type == "local_sensor")) return mode;
   if (mode == "off" && (type == "light_brightness" || type == "light_temperature" ||
-      type == "fan_speed" || type == "fan_preset" || type == "slider" || type == "option_select" ||
+      type == "fan_speed" || type == "fan_preset" || type == "fan_direction" || type == "slider" || type == "option_select" ||
+      ((type == "vacuum" || type == "lawn_mower") && sensor == "status") ||
       (type == "action" && (sensor == "select.select_option" || sensor == "input_select.select_option"))))
     return mode;
   if (type == "media" && sensor == "playlist" && (mode == "source" || mode == "player" || mode == "media_type"))
     return mode;
   if ((mode == "state" && type == "media" && (sensor == "play_pause" || sensor == "position")) ||
       (mode == "group" && type == "media" && sensor == "speaker_group") ||
-      (mode == "age" && type == "image") ||
-      (mode == "temperature" && type == "weather" && precision.empty()) ||
+      (mode == "track_title" && type == "media" && sensor == "position") ||
+      ((mode == "age" || mode == "image_age") && type == "image") ||
+      ((mode == "temperature" || mode == "apparent_temperature" || mode == "humidity") &&
+       type == "weather" && precision.empty()) ||
       (mode == "battery" && (type == "vacuum" || type == "lawn_mower"))) return mode;
   const bool cover_button = type == "cover" && (sensor == "toggle" || sensor == "open" ||
       sensor == "close" || sensor == "stop" || sensor == "set_position");
@@ -241,6 +251,10 @@ inline void retain_additional_card_supporting_information(
     std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
     const std::string &original) {
   const auto mode = additional_card_supporting_information(type, sensor, precision, original);
+  if ((type == "vacuum" || type == "lawn_mower") && robot_battery_entity(options).empty()) {
+    const auto battery = robot_battery_entity(original);
+    if (!battery.empty()) options += (options.empty() ? "" : ",") + std::string("battery_entity=") + battery;
+  }
   if (!mode.empty() && cfg_option_value(options, "supporting_information").empty())
     options = "supporting_information=" + mode + (options.empty() ? "" : "," + options);
 }

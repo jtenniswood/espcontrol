@@ -335,3 +335,5 @@ temperature=Jelenleg
 lock_locked=Zárva
 lock_unlocked=Nyitva
 speakers_ungrouped=Nincs csoportban
+presence_detected=Észlelve
+presence_clear=Szabad

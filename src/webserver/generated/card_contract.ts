@@ -193,7 +193,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "off",
-          "status"
+          "status",
+          "finishes_at"
         ],
         "defaultValue": "status",
         "omitDefault": true
@@ -613,6 +614,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "battery_entity",
+        "label": "Battery sensor",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
         "name": "supporting_information",
         "label": "Supporting Information",
         "kind": "choice",
@@ -694,7 +701,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "supporting_information"
+        "supporting_information",
+        "battery_entity"
       ],
       "migrationActions": [
         "legacy_vacuum_start",
@@ -720,6 +728,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "lawn_mower"
     ],
     "options": [
+      {
+        "name": "battery_entity",
+        "label": "Battery sensor",
+        "kind": "text",
+        "omitDefault": true
+      },
       {
         "name": "supporting_information",
         "label": "Supporting Information",
@@ -783,7 +797,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "supporting_information"
+        "supporting_information",
+        "battery_entity"
       ]
     },
     "default": {
@@ -1787,9 +1802,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "off",
-          "status"
+          "status",
+          "title"
         ],
-        "defaultValue": "off",
+        "defaultValue": "title",
         "omitDefault": true
       }
     ],
@@ -2073,7 +2089,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "off",
           "speed",
-          "preset"
+          "preset",
+          "power"
         ],
         "defaultValue": "speed",
         "omitDefault": true
@@ -2758,7 +2775,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "off",
           "brightness",
-          "temperature"
+          "temperature",
+          "power"
         ],
         "defaultValue": "brightness",
         "omitDefault": true
@@ -2939,7 +2957,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "group",
           "source",
           "player",
-          "media_type"
+          "media_type",
+          "track_title"
         ],
         "defaultValue": "state",
         "omitDefault": true
@@ -4199,7 +4218,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "off",
-          "temperature"
+          "temperature",
+          "apparent_temperature",
+          "humidity"
         ],
         "defaultValue": "off",
         "omitDefault": true
@@ -4420,7 +4441,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "kind": "choice",
         "values": [
           "off",
-          "age"
+          "age",
+          "image_age"
         ],
         "defaultValue": "off",
         "omitDefault": true
@@ -5568,6 +5590,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "active_color": "active_color",
   "alarm_card_type": "alarm_card_type",
   "area": "area",
+  "battery_entity": "battery_entity",
   "center_clock": "center_clock",
   "climate_tabs": "climate_tabs",
   "color_rules": "color_rules",

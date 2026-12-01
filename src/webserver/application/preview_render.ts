@@ -266,6 +266,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                         iconHtml = '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>';
                 } else if (supportingMode === "off" && ["light_brightness", "light_temperature", "fan_speed", "fan_preset", "slider"].includes(b.type)) {
                     labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
+                } else if (supportingMode === "off" && (b.type === "vacuum" || b.type === "lawn_mower") && b.sensor === "status") {
+                    labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
                 } else if (supportingMode === "off" && b.type === "action" &&
                            ["select.select_option", "input_select.select_option"].includes(b.sensor)) {
                     labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
