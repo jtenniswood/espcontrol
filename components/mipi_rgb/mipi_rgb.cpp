@@ -380,12 +380,11 @@ void MipiRgb::update() {
 
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
 void MipiRgb::draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorBitness bitness,
-                                  bool big_endian, int x_offset, int y_offset, int x_pad)
+                                  bool big_endian, int x_offset, int y_offset, int x_pad) {
 #else
 void MipiRgb::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
-                             display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad)
+                             display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) {
 #endif
-{
   if (w <= 0 || h <= 0 || this->is_failed())
     return;
   // if color mapping is required, pass the buck.

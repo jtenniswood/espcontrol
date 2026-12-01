@@ -153,7 +153,6 @@ layout_source = r'''
 #include <cassert>
 using lv_coord_t = int;
 struct Widget { int w, h, x = 0, y = 0; Widget *parent = nullptr; };
-void lv_obj_set_hidden(Widget *widget, bool hidden) { widget->hidden = hidden; }
 using lv_obj_t = Widget;
 using lv_disp_t = int;
 constexpr int LV_SIZE_CONTENT = -1;
