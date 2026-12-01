@@ -1,4 +1,5 @@
 #pragma once
+#include "lvgl_flag_compat.h"
 #include "timer_state_policy.h"
 
 // Timer card ported from benJDtom/espcontrol PR #136.
@@ -252,8 +253,8 @@ inline void handle_timer_card_click(TimerCardCtx *ctx) {
 
 inline void setup_timer_card(BtnSlot &s, const ParsedCfg &p,
                              const lv_font_t *value_font) {
-  lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(s.icon_lbl, true);
+  lv_obj_set_hidden(s.sensor_container, false);
   if (value_font) lv_obj_set_style_text_font(s.sensor_lbl, value_font, LV_PART_MAIN);
   lv_label_set_display_text(s.sensor_lbl, "--:--");
   lv_label_set_display_text(s.unit_lbl, "");

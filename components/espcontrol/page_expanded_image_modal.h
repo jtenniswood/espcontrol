@@ -2,6 +2,7 @@
 
 // Include after the common config, HA and control-modal shell helpers. This
 // adapter owns no legacy ImageCardCtx, callbacks, downloader arrays or timers.
+#include "lvgl_flag_compat.h"
 #include <cassert>
 #include <new>
 
@@ -126,8 +127,8 @@ class PageExpandedImageModalPort final : public PageModalPort {
     r.loading = lv_obj_create(r.panel);
     if (!r.surface || !r.loading) return false;
     for (auto* object : {r.surface, r.loading}) {
-      lv_obj_clear_flag(object, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_clear_flag(object, LV_OBJ_FLAG_SCROLLABLE);
+      lv_obj_set_clickable(object, false);
+      lv_obj_set_scrollable(object, false);
       lv_obj_set_style_pad_all(object, 0, LV_PART_MAIN);
       lv_obj_set_style_shadow_width(object, 0, LV_PART_MAIN);
       lv_obj_set_style_clip_corner(object, true, LV_PART_MAIN);
@@ -226,12 +227,12 @@ class PageExpandedImageModalPort final : public PageModalPort {
     lv_obj_align(r.icon, LV_ALIGN_CENTER, 0, -18);
     lv_obj_align_to(r.label, r.icon, LV_ALIGN_OUT_BOTTOM_MID, 0, 8);
     if (has_frame)
-      lv_obj_add_flag(r.loading, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r.loading, true);
     else {
       lv_label_set_display_text(
           r.label,
           espcontrol_i18n(frame.policy.status == PageImageTileStatus::LOADING ? "Loading" : "Unavailable"));
-      lv_obj_clear_flag(r.loading, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r.loading, false);
     }
     lv_obj_move_foreground(r.loading);
     lv_obj_move_foreground(r.back);
@@ -246,7 +247,7 @@ class PageExpandedImageModalPort final : public PageModalPort {
     r.gestures.invalidate();
     // Rendering forbids invalidating LVGL objects. Value/gesture ownership is
     // revoked now; maintenance destroys the overlay after dispatch completes.
-    if (r.overlay && ready()) lv_obj_add_flag(r.overlay, LV_OBJ_FLAG_HIDDEN);
+    if (r.overlay && ready()) lv_obj_set_hidden(r.overlay, true);
     if (control_modal_active().overlay == r.overlay) control_modal_service().reset_active();
     if (r.bound) {
       r.bound = false;

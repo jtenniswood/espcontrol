@@ -4,6 +4,7 @@
 
 // Shared control modal helpers.
 
+#include "lvgl_flag_compat.h"
 #include "control_modal_service.h"
 #include "espcontrol_app_core.h"
 
@@ -389,8 +390,8 @@ inline void control_modal_apply_theme(void *context, const ThemePalette &theme) 
     for (uint8_t i = 0; i < targets.theme_pressed_count; ++i) {
       lv_obj_t *button = targets.theme_pressed[i];
       theme_restyle_pressed_fill(button, theme);
-      if (button && lv_obj_has_flag(button, LV_OBJ_FLAG_USER_1) &&
-          !lv_obj_has_flag(button, LV_OBJ_FLAG_USER_3)) {
+      if (button && lv_obj_get_user_flag(button, 0) &&
+          !lv_obj_get_user_flag(button, 2)) {
         const lv_color32_t button_color = lv_color_to_32(
             lv_obj_get_style_bg_color(button, LV_PART_MAIN), LV_OPA_COVER);
         const uint32_t button_rgb = (static_cast<uint32_t>(button_color.red) << 16) |
@@ -594,13 +595,13 @@ inline void control_modal_apply_tab_row(lv_obj_t *tab_row,
                                         int width_compensation_percent) {
   if (!tab_row) return;
   if (tabs_layout.show_tab_bar) {
-    lv_obj_clear_flag(tab_row, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(tab_row, false);
     lv_obj_set_size(tab_row, tabs_layout.tab_frame_w, tabs_layout.tab_frame_h);
     apply_width_compensation(tab_row, width_compensation_percent);
     lv_obj_set_style_radius(tab_row, tabs_layout.tab_frame_h / 2, LV_PART_MAIN);
     lv_obj_align(tab_row, LV_ALIGN_TOP_LEFT, tabs_layout.row_left, layout.inset + 2);
   } else {
-    lv_obj_add_flag(tab_row, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(tab_row, true);
   }
 }
 
@@ -613,7 +614,7 @@ inline lv_obj_t *control_modal_create_tab_row(lv_obj_t *panel) {
   lv_obj_set_style_border_width(tab_row, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(tab_row, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(tab_row, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(tab_row, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(tab_row, false);
   return tab_row;
 }
 
@@ -728,7 +729,7 @@ inline void control_modal_style_overlay(lv_obj_t *overlay) {
   lv_obj_set_style_bg_opa(overlay, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(overlay, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(overlay, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(overlay, false);
 }
 
 inline void control_modal_style_panel(lv_obj_t *panel, lv_coord_t radius) {
@@ -739,7 +740,7 @@ inline void control_modal_style_panel(lv_obj_t *panel, lv_coord_t radius) {
   lv_obj_set_style_shadow_width(panel, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(panel, radius, LV_PART_MAIN);
   lv_obj_set_style_pad_all(panel, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(panel, false);
 }
 
 inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
@@ -836,10 +837,10 @@ inline void control_modal_setup_binary_toggle(
     ControlModalBinaryToggle *toggle) {
   if (!group || !toggle) return;
   control_modal_apply_pressed_fill(group);
-  lv_obj_add_flag(group, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(group, LV_OBJ_FLAG_SCROLLABLE);
-  if (first_option) lv_obj_clear_flag(first_option, LV_OBJ_FLAG_CLICKABLE);
-  if (second_option) lv_obj_clear_flag(second_option, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(group, true);
+  lv_obj_set_scrollable(group, false);
+  if (first_option) lv_obj_set_clickable(first_option, false);
+  if (second_option) lv_obj_set_clickable(second_option, false);
   lv_obj_add_event_cb(group, [](lv_event_t *e) {
     ControlModalBinaryToggle *toggle = static_cast<ControlModalBinaryToggle *>(
       lv_event_get_user_data(e));
@@ -879,7 +880,7 @@ inline lv_obj_t *control_modal_create_flat_icon_button(
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
 
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
@@ -1046,7 +1047,7 @@ inline void control_modal_style_nested_overlay(lv_obj_t *overlay) {
   lv_obj_set_style_bg_opa(overlay, LV_OPA_50, LV_PART_MAIN);
   lv_obj_set_style_border_width(overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(overlay, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(overlay, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(overlay, false);
 }
 
 inline void control_modal_style_nested_panel(lv_obj_t *panel, lv_coord_t radius) {
@@ -1062,7 +1063,7 @@ inline void control_modal_style_nested_panel(lv_obj_t *panel, lv_coord_t radius)
   lv_obj_set_layout(panel, LV_LAYOUT_FLEX);
   lv_obj_set_style_flex_flow(panel, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN);
   lv_obj_align(panel, LV_ALIGN_CENTER, 0, 0);
-  lv_obj_clear_flag(panel, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(panel, false);
 }
 
 inline ControlModalNestedShell control_modal_open_nested_menu(lv_coord_t width,
@@ -1099,7 +1100,7 @@ inline void control_modal_style_toast_box(lv_obj_t *box, lv_coord_t radius,
   lv_obj_set_style_shadow_width(box, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(box, radius, LV_PART_MAIN);
   lv_obj_set_style_pad_all(box, 12, LV_PART_MAIN);
-  lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(box, false);
 }
 
 inline ControlModalToastShell control_modal_open_toast(lv_coord_t width,
@@ -1164,7 +1165,7 @@ inline lv_obj_t *control_modal_create_list_row(lv_obj_t *parent,
   lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   control_modal_apply_pressed_fill(btn);
 
   lv_obj_t *value = lv_label_create(btn);
@@ -1223,7 +1224,7 @@ inline lv_obj_t *control_modal_create_text_button(
   lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   control_modal_apply_pressed_fill(btn);
 
   lv_obj_t *label = lv_label_create(btn);

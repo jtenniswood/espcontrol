@@ -2,6 +2,7 @@
 
 // Include after the common shell/text-button helpers. No legacy confirmation
 // UI, button pointer, global ParsedCfg or configured-card context is borrowed.
+#include "lvgl_flag_compat.h"
 #include <array>
 #include <cassert>
 #include <new>
@@ -116,7 +117,7 @@ class PageConfirmationModalPort final : public PageModalPort {
     if (!r.overlay || !r.panel || !r.back) return false;
     r.message_label = lv_label_create(r.panel);
     if (!r.message_label) return false;
-    lv_obj_clear_flag(r.message_label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(r.message_label, false);
     lv_label_set_display_text(r.message_label, r.message.c_str());
     lv_label_set_long_mode(r.message_label, LV_LABEL_LONG_WRAP);
     lv_obj_set_style_text_align(r.message_label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -213,7 +214,7 @@ class PageConfirmationModalPort final : public PageModalPort {
     r.retired = true;
     r.gestures.invalidate();
     commands_->cancel(r.token);
-    if (r.overlay && ready()) lv_obj_add_flag(r.overlay, LV_OBJ_FLAG_HIDDEN);
+    if (r.overlay && ready()) lv_obj_set_hidden(r.overlay, true);
     if (r.overlay && control_modal_active().overlay == r.overlay) control_modal_service().reset_active();
   }
   void destroy(void* pointer) override {

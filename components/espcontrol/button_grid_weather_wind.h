@@ -1,13 +1,14 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include <memory>
 #include "button_grid_weather_reading.h"
 #include "wind_direction.h"
 
 inline void weather_wind_layout(BtnSlot &slot, const DisplayProfile &display) {
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(slot.unit_lbl, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(slot.icon_lbl, false);
+  lv_obj_set_hidden(slot.sensor_container, false);
+  lv_obj_set_hidden(slot.unit_lbl, true);
   weather_reading_layout(slot, display);
 }
 

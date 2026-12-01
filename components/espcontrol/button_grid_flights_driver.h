@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include "button_grid_weather_reading.h"
 
 // Shared main-grid/subpage lifecycle. The grid releases tracked allocations
@@ -33,7 +34,7 @@ inline bool flights_driver_setup_visual(
       cfg_option_value(config.options, "icon_source") == "custom") icon = config.icon.c_str();
   lv_label_set_display_text(slot.icon_lbl, find_icon(icon));
   lv_label_set_display_text(slot.text_lbl, "--");
-  lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(slot.sensor_container, true);
 
   // A separate label can ellipsize long sensor names without changing the
   // geometry of the numeric labels reused by other card types.
@@ -44,7 +45,7 @@ inline bool flights_driver_setup_visual(
   lv_label_set_display_text(name, title.empty() ? espcontrol_i18n("Flights") : title.c_str());
   apply_text_width_compensation(name);
   lv_obj_set_user_data(slot.sensor_container, name);
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(slot.btn, false);
   return true;
 }
 

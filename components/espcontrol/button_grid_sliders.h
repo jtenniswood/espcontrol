@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include "button_grid_card_sublabel.h"
 #include "media_playback_clock.h"
 
@@ -572,40 +573,40 @@ inline void light_control_apply_tab_visibility() {
   bool show_temperature = ui.tab == LightControlTab::TEMPERATURE;
   bool show_color = ui.tab == LightControlTab::COLOR;
   if (ui.tab_row) {
-    if (show_tab_bar) lv_obj_clear_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar) lv_obj_set_hidden(ui.tab_row, false);
+    else lv_obj_set_hidden(ui.tab_row, true);
   }
   if (ui.power_tab) {
-    if (show_tab_bar && visible_tabs.contains(LightControlTab::POWER)) lv_obj_clear_flag(ui.power_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.power_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(LightControlTab::POWER)) lv_obj_set_hidden(ui.power_tab, false);
+    else lv_obj_set_hidden(ui.power_tab, true);
   }
   if (ui.brightness_tab) {
-    if (show_tab_bar && visible_tabs.contains(LightControlTab::BRIGHTNESS)) lv_obj_clear_flag(ui.brightness_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.brightness_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(LightControlTab::BRIGHTNESS)) lv_obj_set_hidden(ui.brightness_tab, false);
+    else lv_obj_set_hidden(ui.brightness_tab, true);
   }
   if (ui.temperature_tab) {
-    if (show_tab_bar && visible_tabs.contains(LightControlTab::TEMPERATURE)) lv_obj_clear_flag(ui.temperature_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.temperature_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(LightControlTab::TEMPERATURE)) lv_obj_set_hidden(ui.temperature_tab, false);
+    else lv_obj_set_hidden(ui.temperature_tab, true);
   }
   if (ui.color_tab) {
-    if (show_tab_bar && visible_tabs.contains(LightControlTab::COLOR)) lv_obj_clear_flag(ui.color_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.color_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(LightControlTab::COLOR)) lv_obj_set_hidden(ui.color_tab, false);
+    else lv_obj_set_hidden(ui.color_tab, true);
   }
   if (ui.power_group) {
-    if (show_power) lv_obj_clear_flag(ui.power_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.power_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_power) lv_obj_set_hidden(ui.power_group, false);
+    else lv_obj_set_hidden(ui.power_group, true);
   }
   if (ui.slider) {
-    if (show_brightness) lv_obj_clear_flag(ui.slider, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.slider, LV_OBJ_FLAG_HIDDEN);
+    if (show_brightness) lv_obj_set_hidden(ui.slider, false);
+    else lv_obj_set_hidden(ui.slider, true);
   }
   if (ui.temp_slider) {
-    if (show_temperature) lv_obj_clear_flag(ui.temp_slider, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.temp_slider, LV_OBJ_FLAG_HIDDEN);
+    if (show_temperature) lv_obj_set_hidden(ui.temp_slider, false);
+    else lv_obj_set_hidden(ui.temp_slider, true);
   }
   if (ui.color_grid) {
-    if (show_color) lv_obj_clear_flag(ui.color_grid, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.color_grid, LV_OBJ_FLAG_HIDDEN);
+    if (show_color) lv_obj_set_hidden(ui.color_grid, false);
+    else lv_obj_set_hidden(ui.color_grid, true);
   }
   light_control_style_tab(ui.power_tab, show_power, ctx->accent_color);
   light_control_style_tab(ui.brightness_tab, show_brightness, ctx->accent_color);
@@ -631,7 +632,7 @@ inline lv_obj_t *light_control_create_tab_button(lv_obj_t *parent, const char *i
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -664,8 +665,8 @@ inline lv_obj_t *light_control_create_slider_handle(lv_obj_t *slider) {
   lv_obj_set_style_border_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(handle, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(handle, false);
+  lv_obj_set_scrollable(handle, false);
   return handle;
 }
 
@@ -711,8 +712,8 @@ inline lv_obj_t *light_control_create_slider_fill(lv_obj_t *slider, lv_color_t f
   lv_obj_set_style_shadow_width(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(fill, false);
+  lv_obj_set_scrollable(fill, false);
   return fill;
 }
 
@@ -753,7 +754,7 @@ inline void light_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   lv_obj_set_size(handle, handle_w, handle_h);
   lv_obj_set_style_radius(handle, handle_h / 2, LV_PART_MAIN);
   lv_obj_align(handle, LV_ALIGN_TOP_MID, 0, y);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(handle, false);
   lv_obj_move_foreground(handle);
 }
 
@@ -813,8 +814,8 @@ inline lv_obj_t *light_control_create_power_button(lv_obj_t *parent, const lv_fo
   lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(btn, false);
+  lv_obj_set_scrollable(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, find_icon(turn_on ? "Power" : "Circle Outline"));
@@ -1126,7 +1127,7 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.color_grid, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.color_grid, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.color_grid, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.color_grid, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(ui.color_grid, false);
   light_control_rebuild_color_grid(ctx);
   if (ui.active != ctx || !ui.overlay) return;
 
@@ -1169,7 +1170,7 @@ inline void light_control_rebuild_color_grid(LightControlCtx *ctx) {
     lv_obj_set_style_border_width(swatch, 0, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(swatch, 0, LV_PART_MAIN);
     control_modal_apply_pressed_fill(swatch);
-    lv_obj_clear_flag(swatch, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(swatch, false);
     const LightColorPreset *click = presets + i;
     lv_obj_add_event_cb(swatch, [](lv_event_t *e) {
       const LightColorPreset *click = static_cast<const LightColorPreset *>(lv_event_get_user_data(e));
@@ -1545,7 +1546,7 @@ inline lv_obj_t *setup_slider_widget(lv_obj_t *btn, uint32_t on_color, bool hori
   if (!btn) return nullptr;
   lv_obj_set_style_pad_all(btn, 0,
     static_cast<lv_style_selector_t>(LV_PART_MAIN));
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(btn, false);
 
   lv_obj_t *fill = lv_obj_create(btn);
   if (!fill) return nullptr;
@@ -1555,13 +1556,13 @@ inline lv_obj_t *setup_slider_widget(lv_obj_t *btn, uint32_t on_color, bool hori
   lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(fill, false);
+  lv_obj_set_scrollable(fill, false);
 
   lv_obj_t *slider = lv_slider_create(btn);
   if (!slider) {
     lv_obj_del(fill);
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(btn, true);
     return nullptr;
   }
   lv_slider_set_range(slider, 0, 100);
@@ -1891,52 +1892,52 @@ inline void cover_control_apply_tab_visibility() {
   bool show_tilt = ctx->supports_tilt && ui.tab == CoverControlTab::TILT;
   bool show_presets = cover_control_supports_position(ctx) && ui.tab == CoverControlTab::PRESETS;
   if (ui.tab_row) {
-    if (show_tab_bar) lv_obj_clear_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar) lv_obj_set_hidden(ui.tab_row, false);
+    else lv_obj_set_hidden(ui.tab_row, true);
   }
   if (ui.controls_tab) {
-    if (show_tab_bar && visible_tabs.contains(CoverControlTab::CONTROLS)) lv_obj_clear_flag(ui.controls_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.controls_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(CoverControlTab::CONTROLS)) lv_obj_set_hidden(ui.controls_tab, false);
+    else lv_obj_set_hidden(ui.controls_tab, true);
   }
   if (ui.position_tab) {
-    if (show_tab_bar && visible_tabs.contains(CoverControlTab::POSITION)) lv_obj_clear_flag(ui.position_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.position_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(CoverControlTab::POSITION)) lv_obj_set_hidden(ui.position_tab, false);
+    else lv_obj_set_hidden(ui.position_tab, true);
   }
   if (ui.tilt_tab) {
-    if (show_tab_bar && visible_tabs.contains(CoverControlTab::TILT)) lv_obj_clear_flag(ui.tilt_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tilt_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(CoverControlTab::TILT)) lv_obj_set_hidden(ui.tilt_tab, false);
+    else lv_obj_set_hidden(ui.tilt_tab, true);
   }
   if (ui.presets_tab) {
-    if (show_tab_bar && visible_tabs.contains(CoverControlTab::PRESETS)) lv_obj_clear_flag(ui.presets_tab, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.presets_tab, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(CoverControlTab::PRESETS)) lv_obj_set_hidden(ui.presets_tab, false);
+    else lv_obj_set_hidden(ui.presets_tab, true);
   }
   if (ui.controls_box) {
-    if (show_controls) lv_obj_clear_flag(ui.controls_box, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.controls_box, LV_OBJ_FLAG_HIDDEN);
+    if (show_controls) lv_obj_set_hidden(ui.controls_box, false);
+    else lv_obj_set_hidden(ui.controls_box, true);
   }
   if (ui.up_btn) {
-    if (show_controls && cover_control_command_available(ctx, "open")) lv_obj_clear_flag(ui.up_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.up_btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_controls && cover_control_command_available(ctx, "open")) lv_obj_set_hidden(ui.up_btn, false);
+    else lv_obj_set_hidden(ui.up_btn, true);
   }
   if (ui.stop_btn) {
-    if (show_controls && cover_control_command_available(ctx, "stop")) lv_obj_clear_flag(ui.stop_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.stop_btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_controls && cover_control_command_available(ctx, "stop")) lv_obj_set_hidden(ui.stop_btn, false);
+    else lv_obj_set_hidden(ui.stop_btn, true);
   }
   if (ui.down_btn) {
-    if (show_controls && cover_control_command_available(ctx, "close")) lv_obj_clear_flag(ui.down_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.down_btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_controls && cover_control_command_available(ctx, "close")) lv_obj_set_hidden(ui.down_btn, false);
+    else lv_obj_set_hidden(ui.down_btn, true);
   }
   if (ui.position_slider) {
-    if (show_position) lv_obj_clear_flag(ui.position_slider, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.position_slider, LV_OBJ_FLAG_HIDDEN);
+    if (show_position) lv_obj_set_hidden(ui.position_slider, false);
+    else lv_obj_set_hidden(ui.position_slider, true);
   }
   if (ui.presets_box) {
-    if (show_presets) lv_obj_clear_flag(ui.presets_box, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.presets_box, LV_OBJ_FLAG_HIDDEN);
+    if (show_presets) lv_obj_set_hidden(ui.presets_box, false);
+    else lv_obj_set_hidden(ui.presets_box, true);
   }
   if (ui.tilt_slider) {
-    if (show_tilt) lv_obj_clear_flag(ui.tilt_slider, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tilt_slider, LV_OBJ_FLAG_HIDDEN);
+    if (show_tilt) lv_obj_set_hidden(ui.tilt_slider, false);
+    else lv_obj_set_hidden(ui.tilt_slider, true);
   }
   cover_control_style_tab(ui.controls_tab, show_controls, ctx->accent_color);
   cover_control_style_tab(ui.position_tab, show_position, ctx->accent_color);
@@ -1959,7 +1960,7 @@ inline lv_obj_t *cover_control_create_tab_button(lv_obj_t *parent, const char *i
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -1993,7 +1994,7 @@ inline lv_obj_t *cover_control_create_wide_icon_button(lv_obj_t *parent, const c
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -2028,7 +2029,7 @@ inline lv_obj_t *cover_control_create_preset_button(lv_obj_t *parent, int pct,
   lv_obj_set_style_flex_main_place(btn, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(btn, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(btn, false);
   lv_obj_set_user_data(btn, reinterpret_cast<void *>(static_cast<uintptr_t>(pct)));
 
   lv_obj_t *icon = lv_label_create(btn);
@@ -2038,7 +2039,7 @@ inline lv_obj_t *cover_control_create_preset_button(lv_obj_t *parent, int pct,
     lv_obj_set_style_text_align(icon, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     if (icon_font) lv_obj_set_style_text_font(icon, icon_font, LV_PART_MAIN);
     apply_width_compensation(icon, width_compensation_percent);
-    lv_obj_clear_flag(icon, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(icon, false);
   }
 
   lv_obj_t *label = lv_label_create(btn);
@@ -2051,7 +2052,7 @@ inline lv_obj_t *cover_control_create_preset_button(lv_obj_t *parent, int pct,
     lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
     lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     if (label_font) lv_obj_set_style_text_font(label, label_font, LV_PART_MAIN);
-    lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(label, false);
   }
 
   lv_obj_add_event_cb(btn, [](lv_event_t *e) {
@@ -2142,8 +2143,8 @@ inline lv_obj_t *cover_control_create_slider_handle(lv_obj_t *slider) {
   lv_obj_set_style_border_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(handle, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(handle, false);
+  lv_obj_set_scrollable(handle, false);
   return handle;
 }
 
@@ -2189,7 +2190,7 @@ inline void cover_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handl
   lv_obj_set_size(handle, handle_w, handle_h);
   lv_obj_set_style_radius(handle, handle_h / 2, LV_PART_MAIN);
   lv_obj_align(handle, LV_ALIGN_TOP_MID, 0, y);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(handle, false);
   lv_obj_move_foreground(handle);
 }
 
@@ -2214,7 +2215,7 @@ inline void cover_control_update_position_handle(lv_obj_t *slider, lv_obj_t *han
   lv_obj_set_size(handle, handle_w, handle_h);
   lv_obj_set_style_radius(handle, handle_h / 2, LV_PART_MAIN);
   lv_obj_align(handle, LV_ALIGN_TOP_MID, 0, y);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(handle, false);
   lv_obj_move_foreground(handle);
 }
 
@@ -2358,7 +2359,7 @@ inline void cover_control_layout_modal(CoverControlCtx *ctx) {
     lv_obj_set_style_flex_cross_place(ui.presets_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_scroll_dir(ui.presets_box, LV_DIR_VER);
     lv_obj_set_scrollbar_mode(ui.presets_box, LV_SCROLLBAR_MODE_OFF);
-    lv_obj_add_flag(ui.presets_box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollable(ui.presets_box, true);
     for (int i = 0; i < 5; i++) {
       lv_obj_t *btn = ui.preset_btns[i];
       if (!btn) continue;
@@ -2529,8 +2530,8 @@ inline lv_obj_t *cover_control_create_position_fill(lv_obj_t *slider, uint32_t a
   lv_obj_set_style_shadow_width(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(fill, false);
+  lv_obj_set_scrollable(fill, false);
   return fill;
 }
 
@@ -2570,7 +2571,7 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.controls_box, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.controls_box, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.controls_box, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.controls_box, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(ui.controls_box, false);
   ui.up_btn = cover_control_create_wide_icon_button(
     ui.controls_box, find_icon("Arrow Up"), ctx->icon_font,
     ctx->width_compensation_percent);
@@ -2713,8 +2714,8 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
 inline void setup_cover_modal_card(BtnSlot &s, const ParsedCfg &p) {
   setup_slider_visual(s, p, DEFAULT_ACCENT_COLOR, false);
   lv_obj_t *slider = (lv_obj_t *)lv_obj_get_user_data(s.sensor_container);
-  if (slider) lv_obj_clear_flag(slider, LV_OBJ_FLAG_CLICKABLE);
-  if (s.btn) lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+  if (slider) lv_obj_set_clickable(slider, false);
+  if (s.btn) lv_obj_set_clickable(s.btn, true);
   apply_push_button_transition(s.btn);
 }
 
@@ -2898,9 +2899,9 @@ inline void slider_numeric_apply_state(lv_obj_t *slider, SliderCtx *ctx) {
 inline void slider_numeric_update_interaction(lv_obj_t *slider, SliderCtx *ctx) {
   if (!slider || !ctx || !ctx->numeric) return;
   if (ctx->interactive && ctx->available && ctx->numeric_metadata_ready)
-    lv_obj_add_flag(slider, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(slider, true);
   else
-    lv_obj_clear_flag(slider, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(slider, false);
 }
 
 inline void slider_cancel_drag(lv_obj_t *slider, SliderCtx *ctx) {
@@ -2951,9 +2952,9 @@ inline void setup_slider_visual(BtnSlot &s, const ParsedCfg &p, uint32_t on_colo
     ESP_LOGW("slider", "Slider setup failed for %s; falling back to toggle card",
       p.entity.c_str());
     setup_toggle_visual(s, p);
-    if (s.btn) lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
-    if (s.icon_lbl) lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    if (s.sensor_container) lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    if (s.btn) lv_obj_set_clickable(s.btn, true);
+    if (s.icon_lbl) lv_obj_set_hidden(s.icon_lbl, false);
+    if (s.sensor_container) lv_obj_set_hidden(s.sensor_container, true);
     return;
   }
   ESP_LOGI("slider", "Slider object created for %s", p.entity.c_str());
@@ -2966,9 +2967,9 @@ inline void setup_slider_visual(BtnSlot &s, const ParsedCfg &p, uint32_t on_colo
     ESP_LOGW("slider", "Slider fill missing for %s; falling back to toggle card",
       p.entity.c_str());
     setup_toggle_visual(s, p);
-    if (s.btn) lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
-    if (s.icon_lbl) lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    if (s.sensor_container) lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    if (s.btn) lv_obj_set_clickable(s.btn, true);
+    if (s.icon_lbl) lv_obj_set_hidden(s.icon_lbl, false);
+    if (s.sensor_container) lv_obj_set_hidden(s.sensor_container, true);
     return;
   }
   // Intentionally leaked -- lives for the lifetime of the display
@@ -2999,7 +3000,7 @@ inline void setup_slider_visual(BtnSlot &s, const ParsedCfg &p, uint32_t on_colo
   }
   lv_obj_set_user_data(slider, (void *)ctx);
   slider_bind_geometry_refresh(s.btn, slider);
-  if (!interactive || ctx->numeric) lv_obj_clear_flag(slider, LV_OBJ_FLAG_CLICKABLE);
+  if (!interactive || ctx->numeric) lv_obj_set_clickable(slider, false);
 
   lv_obj_add_event_cb(slider, [](lv_event_t *e) {
     lv_obj_t *sl = static_cast<lv_obj_t *>(lv_event_get_target(e));
@@ -3597,10 +3598,10 @@ inline void media_volume_set_button_enabled(lv_obj_t *btn, bool enabled) {
   if (!btn) return;
   if (enabled) {
     lv_obj_clear_state(btn, LV_STATE_DISABLED);
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(btn, true);
   } else {
     lv_obj_add_state(btn, LV_STATE_DISABLED);
-    lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(btn, false);
   }
 }
 
@@ -3610,8 +3611,8 @@ inline void media_volume_refresh_controls(MediaVolumeCtx *ctx) {
   const auto mode = media_volume_effective_control_mode(ctx);
   const bool arc_interactive = espcontrol::media::volume_arc_interactive(mode);
   if (ui.arc) {
-    if (arc_interactive) lv_obj_add_flag(ui.arc, LV_OBJ_FLAG_CLICKABLE);
-    else lv_obj_clear_flag(ui.arc, LV_OBJ_FLAG_CLICKABLE);
+    if (arc_interactive) lv_obj_set_clickable(ui.arc, true);
+    else lv_obj_set_clickable(ui.arc, false);
     lv_obj_set_style_bg_opa(
       ui.arc, arc_interactive ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_KNOB);
   }
@@ -3810,7 +3811,7 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
   lv_obj_set_style_bg_color(ui.arc, lv_color_hex(current_theme().text_primary), LV_PART_KNOB);
   lv_obj_set_style_border_width(ui.arc, 0, LV_PART_KNOB);
   lv_obj_set_style_shadow_width(ui.arc, 0, LV_PART_KNOB);
-  lv_obj_add_flag(ui.arc, LV_OBJ_FLAG_ADV_HITTEST);
+  lv_obj_set_adv_hittest(ui.arc, true);
   lv_obj_add_event_cb(ui.arc, [](lv_event_t *e) {
     MediaVolumeModalUi &ui = media_volume_modal_ui();
     if (ui.updating_arc || !ui.active) return;
@@ -3833,8 +3834,8 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
 
   ui.pct_row = lv_obj_create(ui.panel);
   lv_obj_set_size(ui.pct_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_clear_flag(ui.pct_row, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.pct_row, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_clickable(ui.pct_row, false);
+  lv_obj_set_scrollable(ui.pct_row, false);
   lv_obj_set_style_bg_opa(ui.pct_row, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.pct_row, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.pct_row, 0, LV_PART_MAIN);

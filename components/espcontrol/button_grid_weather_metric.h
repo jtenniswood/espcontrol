@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include <memory>
 #include "button_grid_weather_reading.h"
 #include "weather_reading_display.h"
@@ -8,9 +9,9 @@ inline void weather_metric_setup(BtnSlot &slot, const std::string &mode,
                                  const DisplayProfile &display) {
   const char *label = mode == "temperature" ? "Currently" : mode == "pressure" ? "Air Pressure" : mode == "humidity" ? "Humidity" : "Visibility";
   const char *icon = mode == "temperature" ? "Thermometer" : mode == "pressure" ? "Gauge" : mode == "humidity" ? "Water Percent" : "Weather Hazy";
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(slot.unit_lbl, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(slot.icon_lbl, false);
+  lv_obj_set_hidden(slot.sensor_container, false);
+  lv_obj_set_hidden(slot.unit_lbl, true);
   lv_label_set_display_text(slot.icon_lbl, find_icon(icon));
   lv_label_set_display_text(slot.text_lbl, espcontrol_i18n(label));
   lv_label_set_display_text(slot.sensor_lbl, "--");

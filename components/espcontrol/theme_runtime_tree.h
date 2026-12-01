@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include "theme_palette.h"
 
 // Restyle only neutral application chrome. This adapter is called by owners
@@ -13,26 +14,29 @@
 // USER_4 protects content pressed fills. No extra per-widget allocation is used.
 inline void theme_set_content_background(lv_obj_t *obj, bool owned = true) {
   if (!obj) return;
-  lv_obj_clear_flag(obj, LV_OBJ_FLAG_USER_3);
-  if (owned) lv_obj_add_flag(obj, LV_OBJ_FLAG_USER_1);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_USER_1);
+  lv_obj_set_user_flag(obj, 2, false);
+  if (owned) lv_obj_set_user_flag(obj, 0, true);
+  else lv_obj_set_user_flag(obj, 0, false);
 }
 inline void theme_set_content_foreground(lv_obj_t *obj) {
-  if (obj) lv_obj_add_flag(obj, LV_OBJ_FLAG_USER_2);
+  if (obj) lv_obj_set_user_flag(obj, 1, true);
 }
 inline void theme_set_primary_foreground_fill(lv_obj_t *obj, bool owned = true) {
   if (!obj) return;
-  lv_obj_clear_flag(obj, LV_OBJ_FLAG_USER_1);
-  if (owned) lv_obj_add_flag(obj, LV_OBJ_FLAG_USER_3);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_USER_3);
+  lv_obj_set_user_flag(obj, 0, false);
+  if (owned) lv_obj_set_user_flag(obj, 2, true);
+  else lv_obj_set_user_flag(obj, 2, false);
 }
 inline void theme_set_control_neutral_fill(lv_obj_t *obj) {
-  if (obj) lv_obj_add_flag(obj, static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_USER_1 | LV_OBJ_FLAG_USER_3));
+  if (obj) {
+    lv_obj_set_user_flag(obj, 0, true);
+    lv_obj_set_user_flag(obj, 2, true);
+  }
 }
 inline void theme_set_content_pressed_fill(lv_obj_t *obj, bool owned = true) {
   if (!obj) return;
-  if (owned) lv_obj_add_flag(obj, LV_OBJ_FLAG_USER_4);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_USER_4);
+  if (owned) lv_obj_set_user_flag(obj, 3, true);
+  else lv_obj_set_user_flag(obj, 3, false);
 }
 
 inline bool theme_color_matches(lv_color_t color, uint32_t rgb) {
@@ -74,14 +78,14 @@ inline void theme_restyle_tree(lv_obj_t *obj, const ThemePalette &previous,
 
   const bool opaque = lv_obj_get_style_bg_opa(obj, LV_PART_MAIN) != LV_OPA_TRANSP;
   const lv_color_t background = lv_obj_get_style_bg_color(obj, LV_PART_MAIN);
-  const bool explicit_theme_fill = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_3);
-  const bool control_neutral_fill = explicit_theme_fill && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1);
+  const bool explicit_theme_fill = lv_obj_get_user_flag(obj, 2);
+  const bool control_neutral_fill = explicit_theme_fill && lv_obj_get_user_flag(obj, 0);
   const bool own_content_background =
-      (lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_1) && !explicit_theme_fill) ||
+      (lv_obj_get_user_flag(obj, 0) && !explicit_theme_fill) ||
       (opaque && !explicit_theme_fill &&
        !theme_neutral_background(background, previous, correction) &&
        !theme_neutral_background(background, theme, correction));
-  const bool own_content_foreground = lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2);
+  const bool own_content_foreground = lv_obj_get_user_flag(obj, 1);
   const bool preserve_foreground = content_contrast || own_content_background;
   const bool slider = lv_obj_check_type(obj, &lv_slider_class);
   const bool arc = lv_obj_check_type(obj, &lv_arc_class);
@@ -119,8 +123,8 @@ inline void theme_restyle_tree(lv_obj_t *obj, const ThemePalette &previous,
     lv_obj_t *parent = lv_obj_get_parent(obj);
     // The light power-off control uses inverted text on a primary-text fill.
     // Match it only within that explicit boundary, never generic black labels.
-    if (parent && lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_3) &&
-        !lv_obj_has_flag(parent, LV_OBJ_FLAG_USER_1) &&
+    if (parent && lv_obj_get_user_flag(parent, 2) &&
+        !lv_obj_get_user_flag(parent, 0) &&
         theme_color_matches(text, previous.text_inverted)) {
       lv_obj_set_style_text_color(obj, lv_color_hex(theme.text_inverted), LV_PART_MAIN);
     } else if (theme_color_matches(text, previous.text_muted)) {
@@ -182,7 +186,7 @@ inline void theme_restyle_tab(lv_obj_t *tab, const ThemePalette &theme) {
 }
 
 inline void theme_restyle_pressed_fill(lv_obj_t *button, const ThemePalette &theme) {
-  if (!button || lv_obj_has_flag(button, LV_OBJ_FLAG_USER_4)) return;
+  if (!button || lv_obj_get_user_flag(button, 3)) return;
   lv_obj_set_style_bg_color(button, lv_color_hex(theme_display_color(theme.surface_primary)),
       static_cast<lv_style_selector_t>(LV_PART_MAIN) |
       static_cast<lv_style_selector_t>(LV_STATE_PRESSED));

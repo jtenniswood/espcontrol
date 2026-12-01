@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl_flag_compat.h"
 // Shared lifecycle driver for the "door_window" and "presence" runtime types.
 // Both cards use the same visual, binding, interaction, layout, and cleanup
 // stages; only their state interpretation, icons, and default label differ.
@@ -76,8 +77,8 @@ inline bool status_entity_driver_setup_visual(
         static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
   }
   if (config.sensor.empty()) return true;
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(slot.icon_lbl, false);
+  lv_obj_set_hidden(slot.sensor_container, true);
   lv_label_set_display_text(slot.icon_lbl, find_icon("Minus"));
   set_card_disabled_state(slot.btn, true);
   const std::string label = config.label.empty()
@@ -91,7 +92,7 @@ inline bool status_entity_driver_attach_interaction(
     BtnSlot &slot, const ParsedCfg &config, const Context &context) {
   if (!status_entity_driver_matches(context)) return false;
   if (config.sensor.empty()) return true;
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(slot.btn, false);
   return true;
 }
 

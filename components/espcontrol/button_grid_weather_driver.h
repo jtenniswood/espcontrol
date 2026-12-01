@@ -3,6 +3,7 @@
 // Shared lifecycle driver for current conditions and all forecast views.
 // Forecast cards share one bounded source per entity and the same widget layout.
 
+#include "lvgl_flag_compat.h"
 #include "button_grid_weather_daily_ui.h"
 #include "card_modal_target.h"
 #include "button_grid_weather_wind.h"
@@ -36,7 +37,7 @@ inline bool weather_driver_setup_visual(
     const CardPalette &palette, const DisplayProfile &display) {
   if (!weather_driver_matches(context)) return false;
   weather_driver_apply_background(slot, palette);
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(slot.btn, false);
 
   if (config.precision == "wind") {
     weather_wind_layout(slot, display);
@@ -56,14 +57,14 @@ inline bool weather_driver_setup_visual(
     return true;
   }
   if (weather_driver_shows_forecast(config)) {
-    lv_obj_add_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(slot.icon_lbl, true);
+    lv_obj_set_hidden(slot.sensor_container, true);
     weather_daily_setup(slot, config, display);
     return true;
   }
 
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(slot.icon_lbl, false);
+  lv_obj_set_hidden(slot.sensor_container, true);
   lv_label_set_display_text(slot.icon_lbl, find_icon("Weather Cloudy"));
   lv_label_set_display_text(slot.sensor_lbl, "");
   lv_label_set_display_text(slot.unit_lbl, "");
@@ -75,11 +76,11 @@ inline bool weather_driver_attach_interaction(
     BtnSlot &slot, const ParsedCfg &config, const Context &context) {
   if (!weather_driver_matches(context)) return false;
   if (weather_driver_shows_forecast(config) && weather_daily_card_for(slot.btn)) {
-    lv_obj_add_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(slot.btn, true);
     if (context.surface == Surface::SUBPAGE)
       bind_navigation_button_action(slot.btn, weather_daily_card_clicked, nullptr);
   }
-  else lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  else lv_obj_set_clickable(slot.btn, false);
   return true;
 }
 

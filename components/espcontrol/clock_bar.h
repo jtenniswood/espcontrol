@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "lvgl_flag_compat.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -386,19 +387,19 @@ inline void clock_bar_apply_left_title(const std::string &previous_title) {
 
   if (previous_title.empty() && !label.empty() && left_label) {
     state.saved_text = lv_label_get_text(left_label);
-    state.saved_hidden = lv_obj_has_flag(left_label, LV_OBJ_FLAG_HIDDEN);
+    state.saved_hidden = lv_obj_is_hidden(left_label);
     state.saved = true;
   }
   if (!left_label) return;
   if (!label.empty()) {
     lv_label_set_display_text(left_label, label.c_str());
-    if (state.bar_visible) lv_obj_clear_flag(left_label, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(left_label, LV_OBJ_FLAG_HIDDEN);
+    if (state.bar_visible) lv_obj_set_hidden(left_label, false);
+    else lv_obj_set_hidden(left_label, true);
   } else if (state.saved) {
     const bool hidden_now = state.saved_hidden || !state.bar_visible;
     lv_label_set_display_text(left_label, state.saved_text.c_str());
-    if (hidden_now) lv_obj_add_flag(left_label, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(left_label, LV_OBJ_FLAG_HIDDEN);
+    if (hidden_now) lv_obj_set_hidden(left_label, true);
+    else lv_obj_set_hidden(left_label, false);
     state.saved_text.clear();
     state.saved = false;
   }
@@ -439,8 +440,8 @@ inline void set_clock_bar_temperature_labels(lv_obj_t **labels, size_t count) {
 
 inline void clock_bar_set_widget_hidden(lv_obj_t *obj, bool hidden) {
   if (!obj) return;
-  if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  if (hidden) lv_obj_set_hidden(obj, true);
+  else lv_obj_set_hidden(obj, false);
 }
 
 inline void hide_clock_bar_top_layer_widgets(lv_obj_t **temperature_labels,
@@ -703,7 +704,7 @@ inline void clock_bar_prepare_text_label(lv_obj_t *obj, int width,
 // Hidden clock-bar controls stay hidden; only the existing button's stacking
 // order changes, so its normal touch handling remains in effect.
 inline void clock_bar_raise_settings_button(lv_obj_t *button) {
-  if (!button || lv_obj_has_flag(button, LV_OBJ_FLAG_HIDDEN)) return;
+  if (!button || lv_obj_is_hidden(button)) return;
   lv_obj_move_foreground(button);
 }
 
