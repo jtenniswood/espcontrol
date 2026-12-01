@@ -1186,16 +1186,23 @@ const lightTemperaturePreview = hooks.buttonTypePreviewFor("light_temperature", 
 assert(lightTemperaturePreview.iconHtml.includes("sp-slider-preview"), "light temperature preview uses the slider track");
 assert(!lightTemperaturePreview.labelHtml.includes("sp-type-badge"), "light temperature preview omits the card-type badge");
 
-const coverSliderPreview = hooks.buttonTypePreviewFor("cover", {
+const coverSliderButton = {
   entity: "cover.office_blind",
   label: "Office Blind",
   icon: "Blinds",
   icon_on: "Blinds Open",
   sensor: "tilt",
   type: "cover",
-});
+};
+const coverSliderPreview = hooks.buttonTypePreviewFor("cover", coverSliderButton);
 assert(coverSliderPreview.iconHtml.includes("sp-slider-preview"), "cover slider preview uses the slider track");
 assert(!coverSliderPreview.labelHtml.includes("sp-type-badge"), "cover slider preview omits the card-type badge");
+assert(coverSliderPreview.labelHtml.includes("25% tilt"), "cover tilt preview shows supporting text");
+const coverPositionButton = { ...coverSliderButton, sensor: "" };
+assert(hooks.buttonTypePreviewFor("cover", coverPositionButton).labelHtml.includes("40% open"),
+  "cover position preview shows supporting text");
+assert(!hooks.buttonTypePreviewFor("cover", { ...coverPositionButton, options: "label_display=off" })
+  .labelHtml.includes("sp-card-sublabel"), "cover position preview respects Supporting Information Off");
 
 const coverModalPreview = hooks.buttonTypePreviewFor("cover", {
   entity: "cover.office_blind",
@@ -1208,6 +1215,7 @@ const coverModalPreview = hooks.buttonTypePreviewFor("cover", {
 assert(coverModalPreview.iconHtml.includes("sp-slider-preview"), "cover modal preview shows read-only position track");
 assert(coverModalPreview.iconHtml.includes("mdi-blinds"), "cover modal preview uses the cover icon");
 assert(!coverModalPreview.labelHtml.includes("sp-type-badge"), "cover modal preview omits the card-type badge");
+assert(!coverModalPreview.labelHtml.includes("sp-card-sublabel"), "cover modal preview matches the panel and shows the card name only");
 
 const coverCommandPreview = hooks.buttonTypePreviewFor("cover", {
   entity: "cover.office_blind",
