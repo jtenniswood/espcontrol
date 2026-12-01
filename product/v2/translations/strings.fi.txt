@@ -136,6 +136,7 @@ partly_snow_and_rain=Paikoin lunta ja sadetta
 partly_snowy=Paikoin lumisadetta
 pause=Tauko
 paused=Keskeytetty
+timer_running=Käynnissä
 pending=Odottaa
 permanenthold=Pysyvä pito
 pin_was_not_accepted=PIN-koodia ei hyväksytty

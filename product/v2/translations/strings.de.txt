@@ -136,6 +136,7 @@ partly_snow_and_rain=Teilweise Schnee und Regen
 partly_snowy=Teilweise Schnee
 pause=Pause
 paused=Pausiert
+timer_running=Läuft
 pending=Ausstehend
 permanenthold=Dauerhaft halten
 pin_was_not_accepted=PIN wurde nicht akzeptiert

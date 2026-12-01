@@ -160,6 +160,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "label_display",
       "number_display",
       "cover_art_details",

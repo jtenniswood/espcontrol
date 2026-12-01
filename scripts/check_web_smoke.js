@@ -1106,6 +1106,22 @@ const fanControlPreview = hooks.buttonTypePreviewFor("fan_control", {
 });
 assert(!fanControlPreview.iconHtml.includes("sp-slider-preview"), "fan control preview is not an inline slider");
 assert(!fanControlPreview.labelHtml.includes("sp-type-badge"), "fan control preview omits the card-type badge");
+for (const [type, sensor, mode, detail] of [
+  ["light_control", "", "brightness", "65%"],
+  ["light_control", "", "temperature", "2700 K"],
+  ["fan_control", "", "speed", "80%"],
+  ["fan_control", "", "preset", "Sleep"],
+  ["timer", "", "status", "Idle"],
+  ["media", "control_modal", "state", "Playing"],
+]) {
+  const card = { type, sensor, label: "Room Name", options: "supporting_information=" + mode };
+  const preview = hooks.buttonTypePreviewFor(type, card);
+  assert(preview.labelHtml.includes("Room Name") && preview.labelHtml.includes(detail),
+    type + "/" + mode + " shows the name and supporting information");
+  const off = hooks.buttonTypePreviewFor(type, { ...card, options: "" });
+  assert(!off.labelHtml.includes("sp-card-sublabel"), type + " defaults supporting information to Off");
+}
+
 
 const fanSwitchPreview = hooks.buttonTypePreviewFor("fan_switch", {
   entity: "fan.bedroom",

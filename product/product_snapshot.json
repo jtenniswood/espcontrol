@@ -2501,7 +2501,19 @@
         "domains": [
           "timer"
         ],
-        "options": [],
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "status"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          }
+        ],
         "default": {
           "entity": "",
           "label": "",
@@ -4238,6 +4250,18 @@
         ],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "speed",
+              "preset"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "fan_light_entity",
             "label": "Light Entity",
             "kind": "text",
@@ -4295,6 +4319,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "fan_light_entity",
             "fan_tabs"
           ],
@@ -4837,6 +4862,18 @@
         ],
         "options": [
           {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "brightness",
+              "temperature"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
+          {
             "name": "light_tabs",
             "label": "Visible Tabs",
             "kind": "text",
@@ -4884,6 +4921,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "light_tabs"
           ],
           "optionHook": "normalize_light_control_options"
@@ -4988,6 +5026,17 @@
           "media_player"
         ],
         "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "state"
+            ],
+            "defaultValue": "off",
+            "omitDefault": true
+          },
           {
             "name": "media_mode",
             "label": "Type",
@@ -5305,6 +5354,7 @@
           },
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
+            "supporting_information",
             "label_display",
             "number_display",
             "cover_art_details",

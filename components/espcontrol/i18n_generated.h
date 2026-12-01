@@ -147,6 +147,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Částečně sněží";
   if (std::strcmp(text, "Pause") == 0) return "Pozastavit";
   if (std::strcmp(text, "Paused") == 0) return "Pozastaveno";
+  if (std::strcmp(text, "Running") == 0) return "Běží";
   if (std::strcmp(text, "Pending") == 0) return "Čeká";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trvalé podržení";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nebyl přijat";
@@ -447,6 +448,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Delvist sne og regn";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvist sne";
   if (std::strcmp(text, "Paused") == 0) return "Sat på pause";
+  if (std::strcmp(text, "Running") == 0) return "Kører";
   if (std::strcmp(text, "Pending") == 0) return "Afventer";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent fastholdelse";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN blev ikke accepteret";
@@ -739,6 +741,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Teilweise Schnee und Regen";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Teilweise Schnee";
   if (std::strcmp(text, "Paused") == 0) return "Pausiert";
+  if (std::strcmp(text, "Running") == 0) return "Läuft";
   if (std::strcmp(text, "Pending") == 0) return "Ausstehend";
   if (std::strcmp(text, "Permanenthold") == 0) return "Dauerhaft halten";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN wurde nicht akzeptiert";
@@ -1033,6 +1036,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "En pausa";
+  if (std::strcmp(text, "Running") == 0) return "En marcha";
   if (std::strcmp(text, "Pending") == 0) return "Pendiente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retención permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN no aceptado";
@@ -1336,6 +1340,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Paikoin lumisadetta";
   if (std::strcmp(text, "Pause") == 0) return "Tauko";
   if (std::strcmp(text, "Paused") == 0) return "Keskeytetty";
+  if (std::strcmp(text, "Running") == 0) return "Käynnissä";
   if (std::strcmp(text, "Pending") == 0) return "Odottaa";
   if (std::strcmp(text, "Permanenthold") == 0) return "Pysyvä pito";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN-koodia ei hyväksytty";
@@ -1630,6 +1635,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Neige et pluie éparses";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Partiellement neigeux";
   if (std::strcmp(text, "Paused") == 0) return "En pause";
+  if (std::strcmp(text, "Running") == 0) return "En cours";
   if (std::strcmp(text, "Pending") == 0) return "En attente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Maintien permanent";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN refusé";
@@ -1933,6 +1939,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "שלג מקומי";
   if (std::strcmp(text, "Pause") == 0) return "השהיה";
   if (std::strcmp(text, "Paused") == 0) return "מושהה";
+  if (std::strcmp(text, "Running") == 0) return "פועל";
   if (std::strcmp(text, "Pending") == 0) return "בהמתנה";
   if (std::strcmp(text, "Permanenthold") == 0) return "קיבוע תמידי";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "הקוד לא התקבל";
@@ -2236,6 +2243,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Helyenként havazás";
   if (std::strcmp(text, "Pause") == 0) return "Szünet";
   if (std::strcmp(text, "Paused") == 0) return "Szüneteltetve";
+  if (std::strcmp(text, "Running") == 0) return "Fut";
   if (std::strcmp(text, "Pending") == 0) return "Függőben";
   if (std::strcmp(text, "Permanenthold") == 0) return "Állandó tartás";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "A PIN nem lett elfogadva";
@@ -2536,6 +2544,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Neve a tratti";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "In pausa";
+  if (std::strcmp(text, "Running") == 0) return "In corso";
   if (std::strcmp(text, "Pending") == 0) return "In attesa";
   if (std::strcmp(text, "Permanenthold") == 0) return "Fisso";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN non accettato";
@@ -2832,6 +2841,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Delvis snø og regn";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvis snø";
   if (std::strcmp(text, "Paused") == 0) return "Pauset";
+  if (std::strcmp(text, "Running") == 0) return "Kjører";
   if (std::strcmp(text, "Pending") == 0) return "Venter";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent holding";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN ble ikke godtatt";
@@ -3133,6 +3143,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Plaatselijk sneeuw";
   if (std::strcmp(text, "Pause") == 0) return "Pauze";
   if (std::strcmp(text, "Paused") == 0) return "Gepauzeerd";
+  if (std::strcmp(text, "Running") == 0) return "Actief";
   if (std::strcmp(text, "Pending") == 0) return "In afwachting";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent vasthouden";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "Pincode is niet geaccepteerd";
@@ -3427,6 +3438,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Częściowo śnieżnie";
   if (std::strcmp(text, "Pause") == 0) return "Pauza";
   if (std::strcmp(text, "Paused") == 0) return "Wstrzymane";
+  if (std::strcmp(text, "Running") == 0) return "W toku";
   if (std::strcmp(text, "Pending") == 0) return "Oczekujące";
   if (std::strcmp(text, "Permanenthold") == 0) return "Stałe podtrzymanie";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nie został zaakceptowany";
@@ -3727,6 +3739,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "Pausado";
+  if (std::strcmp(text, "Running") == 0) return "Em andamento";
   if (std::strcmp(text, "Pending") == 0) return "Pendente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN não aceito";
@@ -4028,6 +4041,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "Em pausa";
+  if (std::strcmp(text, "Running") == 0) return "Em execução";
   if (std::strcmp(text, "Pending") == 0) return "Pendente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN não aceite";
@@ -4329,6 +4343,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parțial ninsoare";
   if (std::strcmp(text, "Pause") == 0) return "Pauză";
   if (std::strcmp(text, "Paused") == 0) return "În pauză";
+  if (std::strcmp(text, "Running") == 0) return "În desfășurare";
   if (std::strcmp(text, "Pending") == 0) return "În așteptare";
   if (std::strcmp(text, "Permanenthold") == 0) return "Menținere permanentă";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN-ul nu a fost acceptat";
@@ -4633,6 +4648,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Местами снег";
   if (std::strcmp(text, "Pause") == 0) return "Пауза";
   if (std::strcmp(text, "Paused") == 0) return "Приостановлено";
+  if (std::strcmp(text, "Running") == 0) return "Идёт";
   if (std::strcmp(text, "Pending") == 0) return "Ожидание";
   if (std::strcmp(text, "Permanenthold") == 0) return "Постоянное удержание";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN не принят";
@@ -4935,6 +4951,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Čiastočne sneží";
   if (std::strcmp(text, "Pause") == 0) return "Pozastaviť";
   if (std::strcmp(text, "Paused") == 0) return "Pozastavené";
+  if (std::strcmp(text, "Running") == 0) return "Beží";
   if (std::strcmp(text, "Pending") == 0) return "Čaká";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trvalé podržanie";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nebol prijatý";
@@ -5235,6 +5252,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delno snežno";
   if (std::strcmp(text, "Pause") == 0) return "Premor";
   if (std::strcmp(text, "Paused") == 0) return "Zaustavljeno";
+  if (std::strcmp(text, "Running") == 0) return "Teče";
   if (std::strcmp(text, "Pending") == 0) return "V teku";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trajno zadržanje";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN ni bil sprejet";
@@ -5535,6 +5553,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvis snöigt";
   if (std::strcmp(text, "Pause") == 0) return "Paus";
   if (std::strcmp(text, "Paused") == 0) return "Pausad";
+  if (std::strcmp(text, "Running") == 0) return "Pågår";
   if (std::strcmp(text, "Pending") == 0) return "Väntar";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent låsning";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN accepterades inte";
@@ -5835,6 +5854,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Yer yer karlı";
   if (std::strcmp(text, "Pause") == 0) return "Duraklat";
   if (std::strcmp(text, "Paused") == 0) return "Duraklatıldı";
+  if (std::strcmp(text, "Running") == 0) return "Çalışıyor";
   if (std::strcmp(text, "Pending") == 0) return "Beklemede";
   if (std::strcmp(text, "Permanenthold") == 0) return "Kalıcı tutma";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN kabul edilmedi";
@@ -6140,6 +6160,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Місцями сніг";
   if (std::strcmp(text, "Pause") == 0) return "Пауза";
   if (std::strcmp(text, "Paused") == 0) return "Призупинено";
+  if (std::strcmp(text, "Running") == 0) return "Триває";
   if (std::strcmp(text, "Pending") == 0) return "Очікується";
   if (std::strcmp(text, "Permanenthold") == 0) return "Постійне утримання";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN не прийнято";
@@ -6446,6 +6467,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Partly Snowy";
   if (std::strcmp(key, "pause") == 0) return "Pause";
   if (std::strcmp(key, "paused") == 0) return "Paused";
+  if (std::strcmp(key, "timer_running") == 0) return "Running";
   if (std::strcmp(key, "pending") == 0) return "Pending";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanenthold";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN was not accepted";
@@ -6756,6 +6778,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Částečně sněží";
   if (std::strcmp(key, "pause") == 0) return "Pozastavit";
   if (std::strcmp(key, "paused") == 0) return "Pozastaveno";
+  if (std::strcmp(key, "timer_running") == 0) return "Běží";
   if (std::strcmp(key, "pending") == 0) return "Čeká";
   if (std::strcmp(key, "permanenthold") == 0) return "Trvalé podržení";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nebyl přijat";
@@ -7064,6 +7087,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Delvist sne og regn";
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvist sne";
   if (std::strcmp(key, "paused") == 0) return "Sat på pause";
+  if (std::strcmp(key, "timer_running") == 0) return "Kører";
   if (std::strcmp(key, "pending") == 0) return "Afventer";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent fastholdelse";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN blev ikke accepteret";
@@ -7362,6 +7386,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Teilweise Schnee und Regen";
   if (std::strcmp(key, "partly_snowy") == 0) return "Teilweise Schnee";
   if (std::strcmp(key, "paused") == 0) return "Pausiert";
+  if (std::strcmp(key, "timer_running") == 0) return "Läuft";
   if (std::strcmp(key, "pending") == 0) return "Ausstehend";
   if (std::strcmp(key, "permanenthold") == 0) return "Dauerhaft halten";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN wurde nicht akzeptiert";
@@ -7662,6 +7687,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "En pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "En marcha";
   if (std::strcmp(key, "pending") == 0) return "Pendiente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retención permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN no aceptado";
@@ -7972,6 +7998,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Paikoin lumisadetta";
   if (std::strcmp(key, "pause") == 0) return "Tauko";
   if (std::strcmp(key, "paused") == 0) return "Keskeytetty";
+  if (std::strcmp(key, "timer_running") == 0) return "Käynnissä";
   if (std::strcmp(key, "pending") == 0) return "Odottaa";
   if (std::strcmp(key, "permanenthold") == 0) return "Pysyvä pito";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN-koodia ei hyväksytty";
@@ -8274,6 +8301,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Neige et pluie éparses";
   if (std::strcmp(key, "partly_snowy") == 0) return "Partiellement neigeux";
   if (std::strcmp(key, "paused") == 0) return "En pause";
+  if (std::strcmp(key, "timer_running") == 0) return "En cours";
   if (std::strcmp(key, "pending") == 0) return "En attente";
   if (std::strcmp(key, "permanenthold") == 0) return "Maintien permanent";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN refusé";
@@ -8584,6 +8612,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "שלג מקומי";
   if (std::strcmp(key, "pause") == 0) return "השהיה";
   if (std::strcmp(key, "paused") == 0) return "מושהה";
+  if (std::strcmp(key, "timer_running") == 0) return "פועל";
   if (std::strcmp(key, "pending") == 0) return "בהמתנה";
   if (std::strcmp(key, "permanenthold") == 0) return "קיבוע תמידי";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "הקוד לא התקבל";
@@ -8895,6 +8924,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Helyenként havazás";
   if (std::strcmp(key, "pause") == 0) return "Szünet";
   if (std::strcmp(key, "paused") == 0) return "Szüneteltetve";
+  if (std::strcmp(key, "timer_running") == 0) return "Fut";
   if (std::strcmp(key, "pending") == 0) return "Függőben";
   if (std::strcmp(key, "permanenthold") == 0) return "Állandó tartás";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "A PIN nem lett elfogadva";
@@ -9203,6 +9233,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Neve a tratti";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "In pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "In corso";
   if (std::strcmp(key, "pending") == 0) return "In attesa";
   if (std::strcmp(key, "permanenthold") == 0) return "Fisso";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN non accettato";
@@ -9506,6 +9537,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Delvis snø og regn";
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvis snø";
   if (std::strcmp(key, "paused") == 0) return "Pauset";
+  if (std::strcmp(key, "timer_running") == 0) return "Kjører";
   if (std::strcmp(key, "pending") == 0) return "Venter";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent holding";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN ble ikke godtatt";
@@ -9813,6 +9845,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Plaatselijk sneeuw";
   if (std::strcmp(key, "pause") == 0) return "Pauze";
   if (std::strcmp(key, "paused") == 0) return "Gepauzeerd";
+  if (std::strcmp(key, "timer_running") == 0) return "Actief";
   if (std::strcmp(key, "pending") == 0) return "In afwachting";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent vasthouden";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "Pincode is niet geaccepteerd";
@@ -10112,6 +10145,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Częściowo śnieżnie";
   if (std::strcmp(key, "pause") == 0) return "Pauza";
   if (std::strcmp(key, "paused") == 0) return "Wstrzymane";
+  if (std::strcmp(key, "timer_running") == 0) return "W toku";
   if (std::strcmp(key, "pending") == 0) return "Oczekujące";
   if (std::strcmp(key, "permanenthold") == 0) return "Stałe podtrzymanie";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nie został zaakceptowany";
@@ -10420,6 +10454,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "Pausado";
+  if (std::strcmp(key, "timer_running") == 0) return "Em andamento";
   if (std::strcmp(key, "pending") == 0) return "Pendente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN não aceito";
@@ -10728,6 +10763,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "Em pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "Em execução";
   if (std::strcmp(key, "pending") == 0) return "Pendente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN não aceite";
@@ -11036,6 +11072,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parțial ninsoare";
   if (std::strcmp(key, "pause") == 0) return "Pauză";
   if (std::strcmp(key, "paused") == 0) return "În pauză";
+  if (std::strcmp(key, "timer_running") == 0) return "În desfășurare";
   if (std::strcmp(key, "pending") == 0) return "În așteptare";
   if (std::strcmp(key, "permanenthold") == 0) return "Menținere permanentă";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN-ul nu a fost acceptat";
@@ -11348,6 +11385,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Местами снег";
   if (std::strcmp(key, "pause") == 0) return "Пауза";
   if (std::strcmp(key, "paused") == 0) return "Приостановлено";
+  if (std::strcmp(key, "timer_running") == 0) return "Идёт";
   if (std::strcmp(key, "pending") == 0) return "Ожидание";
   if (std::strcmp(key, "permanenthold") == 0) return "Постоянное удержание";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN не принят";
@@ -11658,6 +11696,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Čiastočne sneží";
   if (std::strcmp(key, "pause") == 0) return "Pozastaviť";
   if (std::strcmp(key, "paused") == 0) return "Pozastavené";
+  if (std::strcmp(key, "timer_running") == 0) return "Beží";
   if (std::strcmp(key, "pending") == 0) return "Čaká";
   if (std::strcmp(key, "permanenthold") == 0) return "Trvalé podržanie";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nebol prijatý";
@@ -11966,6 +12005,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Delno snežno";
   if (std::strcmp(key, "pause") == 0) return "Premor";
   if (std::strcmp(key, "paused") == 0) return "Zaustavljeno";
+  if (std::strcmp(key, "timer_running") == 0) return "Teče";
   if (std::strcmp(key, "pending") == 0) return "V teku";
   if (std::strcmp(key, "permanenthold") == 0) return "Trajno zadržanje";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN ni bil sprejet";
@@ -12274,6 +12314,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvis snöigt";
   if (std::strcmp(key, "pause") == 0) return "Paus";
   if (std::strcmp(key, "paused") == 0) return "Pausad";
+  if (std::strcmp(key, "timer_running") == 0) return "Pågår";
   if (std::strcmp(key, "pending") == 0) return "Väntar";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent låsning";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN accepterades inte";
@@ -12580,6 +12621,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Yer yer karlı";
   if (std::strcmp(key, "pause") == 0) return "Duraklat";
   if (std::strcmp(key, "paused") == 0) return "Duraklatıldı";
+  if (std::strcmp(key, "timer_running") == 0) return "Çalışıyor";
   if (std::strcmp(key, "pending") == 0) return "Beklemede";
   if (std::strcmp(key, "permanenthold") == 0) return "Kalıcı tutma";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN kabul edilmedi";
@@ -12893,6 +12935,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Місцями сніг";
   if (std::strcmp(key, "pause") == 0) return "Пауза";
   if (std::strcmp(key, "paused") == 0) return "Призупинено";
+  if (std::strcmp(key, "timer_running") == 0) return "Триває";
   if (std::strcmp(key, "pending") == 0) return "Очікується";
   if (std::strcmp(key, "permanenthold") == 0) return "Постійне утримання";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN не прийнято";

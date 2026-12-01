@@ -136,6 +136,7 @@ partly_snow_and_rain=Partly Snow And Rain
 partly_snowy=Partly Snowy
 pause=Pause
 paused=Paused
+timer_running=Running
 pending=Pending
 permanenthold=Permanenthold
 pin_was_not_accepted=PIN was not accepted

@@ -82,6 +82,7 @@ struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
 };
+enum class BasicSupportingInformation : uint8_t { OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE };
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
@@ -117,6 +118,7 @@ struct BasicCardDefinition {
     return time_unit;
   }
   bool text_overlay{false}, hide_sublabel{false};
+  BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};

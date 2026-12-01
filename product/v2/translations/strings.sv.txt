@@ -136,6 +136,7 @@ partly_snow_and_rain=Delvis snö och regn
 partly_snowy=Delvis snöigt
 pause=Paus
 paused=Pausad
+timer_running=Pågår
 pending=Väntar
 permanenthold=Permanent låsning
 pin_was_not_accepted=PIN accepterades inte

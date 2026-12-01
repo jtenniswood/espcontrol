@@ -5,6 +5,7 @@
     "media_player"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "state"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "media_mode",
       "label": "Type",
@@ -322,6 +323,7 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "label_display",
       "number_display",
       "cover_art_details",

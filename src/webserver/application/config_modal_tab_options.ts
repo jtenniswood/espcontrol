@@ -1,3 +1,4 @@
+import { normalizeSupportingInformation } from "./card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
@@ -72,10 +73,11 @@ export function createConfigModalTabOptionsFeature(
         return true;
     }
     function normalizeLightControlOptions(this: any, options?: any) {
-        var tabs: any = normalizeLightControlTabs(configOptionValue(options, LIGHT_CONTROL_TABS_OPTION));
+        const tabs = normalizeLightControlTabs(configOptionValue(options, LIGHT_CONTROL_TABS_OPTION));
+        const out = normalizeSupportingInformation("light_control", options);
         return preserveCardColorOptions(options, lightControlTabsAreDefault(tabs)
-            ? ""
-            : setConfigOptionValue("", LIGHT_CONTROL_TABS_OPTION, tabs.join("|")));
+            ? out
+            : setConfigOptionValue(out, LIGHT_CONTROL_TABS_OPTION, tabs.join("|")));
     }
     function setLightControlTabs(this: any, b?: any, tabs?: any) {
         if (!b)
@@ -230,7 +232,7 @@ export function createConfigModalTabOptionsFeature(
         var defaultTabs: any = fanControlDefaultTabs();
         if (lightEntity)
             defaultTabs = defaultTabs.concat(["light"]);
-        var out: any = "";
+        var out: any = normalizeSupportingInformation("fan_control", options);
         if (lightEntity)
             out = setConfigOptionValue(out, FAN_LIGHT_ENTITY_OPTION, lightEntity);
         var effectiveTabs: any = configuredTabs ? tabs : defaultTabs;

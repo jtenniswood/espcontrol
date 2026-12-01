@@ -136,6 +136,7 @@ partly_snow_and_rain=Delno s snegom in dežjem
 partly_snowy=Delno snežno
 pause=Premor
 paused=Zaustavljeno
+timer_running=Teče
 pending=V teku
 permanenthold=Trajno zadržanje
 pin_was_not_accepted=PIN ni bil sprejet

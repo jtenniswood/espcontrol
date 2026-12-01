@@ -136,6 +136,7 @@ partly_snow_and_rain=Местами снег с дождём
 partly_snowy=Местами снег
 pause=Пауза
 paused=Приостановлено
+timer_running=Идёт
 pending=Ожидание
 permanenthold=Постоянное удержание
 pin_was_not_accepted=PIN не принят

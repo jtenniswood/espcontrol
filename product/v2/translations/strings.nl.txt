@@ -136,6 +136,7 @@ partly_snow_and_rain=Plaatselijk sneeuw en regen
 partly_snowy=Plaatselijk sneeuw
 pause=Pauze
 paused=Gepauzeerd
+timer_running=Actief
 pending=In afwachting
 permanenthold=Permanent vasthouden
 pin_was_not_accepted=Pincode is niet geaccepteerd

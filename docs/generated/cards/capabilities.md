@@ -9,7 +9,7 @@ This generated reference lists stable setup facts from the shared card contract.
 
 | Card | Type | Entity domains | Subpages | Picker grouping | Main modes and options | Status |
 |---|---|---|---|---|---|---|
-| Timer | timer | timer | Yes | Own picker item | None | Visible |
+| Timer | timer | timer | Yes | Own picker item | Supporting Information: off, status | Visible |
 | Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
 | Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button | Visible |
 | Vacuum | vacuum | vacuum | Yes | Own picker item | Type: status, start_stop, start_dock, dock, pause_resume, clean_spot, locate, clean_area | Visible |
@@ -27,7 +27,7 @@ This generated reference lists stable setup facts from the shared card contract.
 | Fans | fan_oscillate | fan | Yes | Fans (fan_speed) | None | Visible |
 | Fans | fan_preset | fan | Yes | Fans (fan_speed) | None | Visible |
 | Fans | fan_speed | fan | Yes | Own picker item | None | Visible |
-| Fans | fan_control | fan | Yes | Fans (fan_speed) | Light Entity; Visible Tabs: power, speed, preset, oscillation, direction, light | Visible |
+| Fans | fan_control | fan | Yes | Fans (fan_speed) | Supporting Information: off, speed, preset; Light Entity; Visible Tabs: power, speed, preset, oscillation, direction, light | Visible |
 | Fans | fan_switch | fan | Yes | Fans (fan_speed) | None | Visible |
 | Garage Door | garage | cover | Yes | Own picker item | Interaction: default, open, close; Display: label, status; Confirmation Required: default, off, on, both; Message; Confirm Button; Cancel Button | Visible |
 | Gate | gate | cover | Yes | Own picker item | Interaction: default, open, close, stop; Display: label, status | Visible |
@@ -35,9 +35,9 @@ This generated reference lists stable setup facts from the shared card contract.
 | Lights | light_brightness | light | Yes | Own picker item | None | Visible |
 | Lights | light_switch | light | Yes | Lights (light_brightness) | None | Visible |
 | Lights | light_temperature | light | Yes | Lights (light_brightness) | None | Visible |
-| Lights | light_control | light | Yes | Lights (light_brightness) | Visible Tabs: power, brightness, temperature, color | Hidden |
+| Lights | light_control | light | Yes | Lights (light_brightness) | Supporting Information: off, brightness, temperature; Visible Tabs: power, brightness, temperature, color | Hidden |
 | Lock | lock | lock | Yes | Own picker item | Type: default, lock, unlock | Visible |
-| Media | media | media_player | Yes | Own picker item | Type: control_modal, speaker_group, play_pause, previous, next, volume, position, now_playing, cover_art, playlist; Type: default, state; Controls: default, progress, play_pause; Show Track Details; External Source Media Entity; Maximum Volume: 1-100; Speaker Discovery Entity; Power Entity; Modal Tabs: controls, progress, volume, speakers, power; Label Display: label, status; Top Left Display: icon, volume; Media Content ID / URI; Player Source / Input; Large Media Numbers | Visible |
+| Media | media | media_player | Yes | Own picker item | Supporting Information: off, state; Type: control_modal, speaker_group, play_pause, previous, next, volume, position, now_playing, cover_art, playlist; Type: default, state; Controls: default, progress, play_pause; Show Track Details; External Source Media Entity; Maximum Volume: 1-100; Speaker Discovery Entity; Power Entity; Modal Tabs: controls, progress, volume, speakers, power; Label Display: label, status; Top Left Display: icon, volume; Media Content ID / URI; Player Source / Input; Large Media Numbers | Visible |
 | Option Select | option_select | select, input_select | Yes | Own picker item | None | Hidden |
 | Trigger | push | None | Yes | Own picker item | None | Visible |
 | Screensaver | screensaver | None | Yes | Own picker item | None | Visible |

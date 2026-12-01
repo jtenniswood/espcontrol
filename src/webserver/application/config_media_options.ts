@@ -1,3 +1,4 @@
+import { normalizeSupportingInformation } from "./card_supporting_information";
 import { normalizeMediaControlTabs } from "../model/media_control_tabs";
 import type { DeviceConfig } from "../state/types";
 import {
@@ -181,7 +182,7 @@ export function createConfigMediaOptionsFeature(
     function normalizeMediaOptions(this: any, options?: any, mode?: any) {
         mode = mediaEditorMode(mode);
         if (mode === "control_modal") {
-            var controlOut: any = normalizeMediaModalOptions("", options);
+            var controlOut: any = normalizeMediaModalOptions(normalizeSupportingInformation("media", options), options);
             var controlGroupEntity: any = normalizeMediaSpeakerGroupEntity(configOptionValue(options, MEDIA_SPEAKER_GROUP_ENTITY_OPTION));
             if (controlGroupEntity) {
                 controlOut = setConfigOptionValue(controlOut, MEDIA_SPEAKER_GROUP_ENTITY_OPTION, controlGroupEntity);

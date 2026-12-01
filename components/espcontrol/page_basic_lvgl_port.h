@@ -1,5 +1,6 @@
 #pragma once
 
+#include "lvgl.h"
 #include "lvgl_object_flags.h"
 
 #include <algorithm>
@@ -486,7 +487,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     TextCounter strings;
     size_t summary_count = 0;
     bool has_weather = false, has_forecast = false, has_wind = false, has_cleaning = false, has_alarm = false;
-    size_t forecast_frames = 0, climate_sublabel_capacity = 0;
+    size_t forecast_frames = 0, numeric_sublabel_capacity = 0;
     size_t number_capacity=48,label_capacity=std::max<size_t>(65,std::max({theme_.back_label.size(),theme_.empty_label.size(),theme_.folder_label.size()})+1),unit_capacity=1;
     // Back labels are decoded by the layout compiler; their source order size
     // is a conservative, profile-bounded upper bound on decoded text bytes.
@@ -615,8 +616,11 @@ class PageBasicLvglPort final:public PageRendererPort {
         }
         if (view.kind == BasicCardKind::CLIMATE) {
           if (!actions_.climate) return false;
-          if (view.climate.number != ClimateCardNumber::ICON) climate_sublabel_capacity = 97;
+          if (view.climate.number != ClimateCardNumber::ICON) numeric_sublabel_capacity = 97;
         }
+        if (view.supporting_information == BasicSupportingInformation::STATUS ||
+            (view.supporting_information == BasicSupportingInformation::STATE && view.media.volume_number))
+          numeric_sublabel_capacity = 97;
         if(view.kind==BasicCardKind::ACTION&&actions_.action==nullptr)return false;
         if ((view.kind == BasicCardKind::FAN_SWITCH || view.kind == BasicCardKind::FAN_OSCILLATE)) {
           if (!fan_status_ || (!actions_.action && !actions_.device)) return false;
@@ -728,8 +732,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     const size_t records=store.card_count()*sizeof(Prepared);
     if(label_capacity>SIZE_MAX-unit_capacity-number_capacity)return false;
     const size_t base_stride = label_capacity + unit_capacity + number_capacity;
-    if (climate_sublabel_capacity > SIZE_MAX - base_stride) return false;
-    const size_t stride = base_stride + climate_sublabel_capacity;
+    if (numeric_sublabel_capacity > SIZE_MAX - base_stride) return false;
+    const size_t stride = base_stride + numeric_sublabel_capacity;
     if(stride>(SIZE_MAX-records)/Slots)return false;
     const size_t text_end=records+Slots*stride;if(strings.bytes>SIZE_MAX-text_end)return false;
     const size_t strings_end=text_end+strings.bytes;
@@ -766,7 +770,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     void *memory=allocator_.allocate(bytes);if(memory==nullptr)return false;
     staged_={memory,bytes,label_capacity,unit_capacity,stride,store.card_count()};staged_.number_capacity=number_capacity;
-    staged_.climate_sublabel_capacity = climate_sublabel_capacity;
+    staged_.numeric_sublabel_capacity = numeric_sublabel_capacity;
     if (has_alarm) {
       staged_.alarm = new (static_cast<char*>(memory) + alarm_offset) AlarmGlyphs{};
       for (size_t index = 0; index < static_cast<size_t>(AlarmCardGlyph::COUNT); ++index) {
@@ -935,7 +939,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto &s=shells_[index];const auto &w=widgets_[index];
     s.stacked_reading = false;
     s.bound_title = false;
-    s.climate_sublabel = false;
+    s.numeric_sublabel = false;
     restore_label(w.icon,s.icon_layout);restore_label(w.label,s.label_layout);
     lv_obj_set_style_text_opa(w.icon, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
@@ -1210,8 +1214,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool slider_value = (percent_value && !definition.hide_sublabel) || definition.kind == BasicCardKind::NUMBER_SLIDER ||
         definition.kind == BasicCardKind::LIGHT_TEMPERATURE;
     const auto supporting_text = value.formatted_sublabel ? std::string_view(value.text) : value.sublabel;
-    const bool climate_number = definition.kind == BasicCardKind::CLIMATE && value.numeric;
-    const bool text_reading = !supporting_text.empty() && !climate_number;
+    const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
+        (definition.kind == BasicCardKind::CLIMATE ||
+         definition.supporting_information == BasicSupportingInformation::STATUS ||
+         definition.supporting_information == BasicSupportingInformation::STATE);
+    const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
@@ -1231,9 +1238,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       else write(w.value, s.number, active_.number_capacity,
                  text_reading ? supporting_text :
                  (value.numeric || slider_value) ? std::string_view(value.number) : std::string_view{});
-      if (!climate_number && std::strcmp(lv_label_get_text(w.icon), glyph) != 0)
+      if (!numeric_sublabel && std::strcmp(lv_label_get_text(w.icon), glyph) != 0)
         lv_label_set_text_static(w.icon, glyph);
-      if (!climate_number && theme_.icon_font)
+      if (!numeric_sublabel && theme_.icon_font)
         lv_obj_set_style_text_font(w.icon, theme_.icon_font, LV_PART_MAIN);
       const auto* label_font = s.token.page != 0 && theme_.child_label_font
                                    ? theme_.child_label_font : theme_.label_font;
@@ -1244,8 +1251,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto* sublabel_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     const bool was_stacked = s.stacked_reading;
     s.stacked_reading = weather_reading || slider_value || text_reading;
-    s.climate_sublabel = climate_number && !supporting_text.empty();
-    s.bound_title = s.stacked_reading || definition.kind == BasicCardKind::CLIMATE ||
+    s.numeric_sublabel = numeric_sublabel;
+    s.bound_title = s.stacked_reading || s.numeric_sublabel || definition.kind == BasicCardKind::CLIMATE ||
+                    definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::FAN_CONTROL ||
+                    definition.kind == BasicCardKind::TIMER ||
+                    (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.kind == MediaActionKind::CONTROL_MODAL) ||
                     definition.hide_sublabel;
     if (was_stacked && !s.stacked_reading) {
       lv_obj_align(w.label, s.label_layout.align, s.label_layout.x, s.label_layout.y);
@@ -1293,15 +1303,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
-    } else if (s.climate_sublabel) {
-      // The numeric climate layout has no icon, so its icon widget can display the supporting line.
+    } else if (s.numeric_sublabel) {
+      // Numeric cards can reuse their hidden icon widget for the supporting line.
       const int height = sublabel_font ? sublabel_font->line_height : 16;
       lv_obj_set_style_text_font(w.icon, sublabel_font, LV_PART_MAIN);
       lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
       lv_obj_set_height(w.icon, height);
       lv_label_set_long_mode(w.icon, LV_LABEL_LONG_DOT);
-      write(w.icon, s.number + active_.number_capacity, active_.climate_sublabel_capacity, supporting_text);
+      write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
       lv_obj_align(w.icon, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
@@ -1661,7 +1671,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     size_t bytes{0}, label_capacity{0}, unit_capacity{0}, stride{0}, cards{0};
     WeatherGlyphs* weather{nullptr};
     PageForecastFrame* frames{nullptr};
-    size_t frame_count{0}, number_capacity{48}, climate_sublabel_capacity{0};
+    size_t frame_count{0}, number_capacity{48}, numeric_sublabel_capacity{0};
     CleaningGlyphs* cleaning{nullptr};
     AlarmGlyphs* alarm{nullptr};
   };
@@ -1717,7 +1727,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
     lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
     lv_coord_t title_max_height{0}, value_max_height{0};
-    bool stacked_reading{false}, bound_title{false}, climate_sublabel{false};
+    bool stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
     const lv_font_t *value_font{nullptr}, *unit_font{nullptr};
     size_t index{0};
@@ -2862,9 +2872,9 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void position_reading_title(const Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const auto* top = lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN) || shell.climate_sublabel
+    const auto* top = lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN) || shell.numeric_sublabel
                           ? w.sensor_container : w.icon;
-    const auto* detail = shell.stacked_reading ? w.sensor_container : shell.climate_sublabel ? w.icon : nullptr;
+    const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
     int offset = detail ? subtitle_height + CARD_SUBLABEL_GAP : 0;
     if (detail) {
