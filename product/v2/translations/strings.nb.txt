@@ -137,6 +137,7 @@ partly_snow_and_rain=Delvis snø og regn
 partly_snowy=Delvis snø
 pause=Pause
 paused=Pauset
+timer_running=Kjører
 pending=Venter
 permanenthold=Permanent holding
 pin_was_not_accepted=PIN ble ikke godtatt

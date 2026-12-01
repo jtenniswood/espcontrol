@@ -84,6 +84,15 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   out.icon=store.field(*card,CardField::ICON);out.icon_on=store.field(*card,CardField::ICON_ON);
   const auto type=store.field(*card,CardField::TYPE),precision=store.field(*card,CardField::PRECISION);
   const std::string options(store.field(*card,CardField::OPTIONS));
+  const auto supporting = card_supporting_information(type, options);
+  out.supporting_information =
+      supporting == "brightness" ? BasicSupportingInformation::BRIGHTNESS
+      : supporting == "temperature" ? BasicSupportingInformation::TEMPERATURE
+      : supporting == "speed" ? BasicSupportingInformation::SPEED
+      : supporting == "preset" ? BasicSupportingInformation::PRESET
+      : supporting == "status" ? BasicSupportingInformation::STATUS
+      : supporting == "state" && out.sensor == "control_modal" ? BasicSupportingInformation::STATE
+      : BasicSupportingInformation::OFF;
   std::optional<uint32_t> sensor_color_fallback;
   const auto copy=[strings](const std::string &value,std::string_view &stored) {
     if(value.empty()){stored={};return true;}
@@ -1040,6 +1049,13 @@ BasicCardState read_basic_card(
         result.label = text ? text : "Timer";
       }
     }
+    if (card.supporting_information == BasicSupportingInformation::STATUS) {
+      const char* key = result.timer.mode == PageTimerMode::ACTIVE ? "Running"
+                      : result.timer.mode == PageTimerMode::PAUSED ? "Paused"
+                      : result.timer.mode == PageTimerMode::IDLE ? "Idle" : "Unavailable";
+      const auto* caption = translate ? translate(key) : nullptr;
+      result.sublabel = caption ? caption : key;
+    }
     if (result.timer.mode == PageTimerMode::UNAVAILABLE)
       std::snprintf(result.number, sizeof(result.number), "--:--");
     else
@@ -1334,7 +1350,8 @@ BasicCardState read_basic_card(
       media::format_playback_time(progress.seconds,result.number,sizeof(result.number));
       result.numeric=true;result.fill_percent=progress.percent;
     }
-    if(card.media.show_state) {
+    const bool playback_sublabel = card.supporting_information == BasicSupportingInformation::STATE;
+    if (card.media.show_state || playback_sublabel) {
       const char *key=nullptr;
       if (playback.status != PageEntityStatus::AVAILABLE || playback.value.empty() ||
           playback.value == "unknown")
@@ -1345,8 +1362,14 @@ BasicCardState read_basic_card(
       else if(playback.value=="paused")key="Paused";
       else if(playback.value=="idle")key="Idle";
       else if(playback.value=="off")key="Off";
-      if(key){const auto *translated=translate?translate(key):nullptr;result.label=translated?translated:key;}
-      else {format_sensor_text(result.text,sizeof(result.text),playback.value,HA_SHORT_STATE_MAX_LEN);result.formatted_label=true;}
+      if (key) {
+        const auto* translated = translate ? translate(key) : nullptr;
+        (playback_sublabel ? result.sublabel : result.label) = translated ? translated : key;
+      } else {
+        format_sensor_text(result.text, sizeof(result.text), playback.value, HA_SHORT_STATE_MAX_LEN);
+        result.formatted_sublabel = playback_sublabel;
+        result.formatted_label = !playback_sublabel;
+      }
     }
     return result;
   }
@@ -1477,6 +1500,41 @@ BasicCardState read_basic_card(
                                               record.upper, rules.substr(0, record.state_size));
       if (result.sensor_color) break;
       rules.remove_prefix(record.state_size);
+    }
+  }
+  if ((card.kind == BasicCardKind::LIGHT || card.kind == BasicCardKind::FAN_CONTROL) &&
+      card.supporting_information != BasicSupportingInformation::OFF) {
+    if (!available(primary) || primary.value.empty() || !result.on) {
+      const char* key = !available(primary) || primary.value.empty() ? "Unavailable" : "Off";
+      const auto* caption = translate ? translate(key) : nullptr;
+      result.sublabel = caption ? caption : key;
+    } else {
+      const auto mode = card.supporting_information;
+      const char* attribute = mode == BasicSupportingInformation::BRIGHTNESS ? "brightness"
+                            : mode == BasicSupportingInformation::TEMPERATURE ? "color_temp_kelvin"
+                            : mode == BasicSupportingInformation::SPEED ? "percentage" : "preset_mode";
+      const auto reading = find(state, handle, card.entity, attribute);
+      result.sublabel = "--";
+      if (available(reading) && !reading.value.empty()) {
+        if (mode == BasicSupportingInformation::PRESET) {
+          format_fan_mode_text(result.text, sizeof(result.text), reading.value);
+          result.formatted_sublabel = true;
+        } else if (mode == BasicSupportingInformation::TEMPERATURE) {
+          int kelvin;
+          if (parse_light_temperature_state(reading.value, kelvin) && kelvin > 0) {
+            std::snprintf(result.text, sizeof(result.text), "%d K", kelvin);
+            result.formatted_sublabel = true;
+          }
+        } else {
+          uint8_t percent;
+          const auto kind = mode == BasicSupportingInformation::BRIGHTNESS ? PagePercentSliderKind::LIGHT
+                                                                            : PagePercentSliderKind::FAN;
+          if (parse_percent_slider_level(kind, reading.value, percent)) {
+            std::snprintf(result.text, sizeof(result.text), "%u%%", static_cast<unsigned>(percent));
+            result.formatted_sublabel = true;
+          }
+        }
+      }
     }
   }
   if(card.kind==BasicCardKind::COVER) {

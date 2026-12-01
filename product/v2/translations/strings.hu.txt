@@ -137,6 +137,7 @@ partly_snow_and_rain=Helyenként hó és eső
 partly_snowy=Helyenként havazás
 pause=Szünet
 paused=Szüneteltetve
+timer_running=Fut
 pending=Függőben
 permanenthold=Állandó tartás
 pin_was_not_accepted=A PIN nem lett elfogadva

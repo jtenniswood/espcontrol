@@ -137,6 +137,7 @@ partly_snow_and_rain=Yer yer kar ve yağmur
 partly_snowy=Yer yer karlı
 pause=Duraklat
 paused=Duraklatıldı
+timer_running=Çalışıyor
 pending=Beklemede
 permanenthold=Kalıcı tutma
 pin_was_not_accepted=PIN kabul edilmedi

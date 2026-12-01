@@ -1,3 +1,5 @@
+import { renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
+import type { ControlsFieldsFeature } from "../application/controls_fields";
 import type { CardRegistry } from "../application/card_registry";
 import { cardContractDefaultConfig, cardContractCardLabel, cardContractAllowInSubpage } from "../generated/card_contract";
 
@@ -13,7 +15,7 @@ function timerParseConfirmTimeout(unit: string) {
   return n;
 }
 
-export function registerTimerCardTypes(registry: CardRegistry): void {
+export function registerTimerCardTypes(registry: CardRegistry, fields: Pick<ControlsFieldsFeature, "cardBadgeLabelHtml">): void {
 registry.register("timer", {
   label: () => cardContractCardLabel("timer"),
   allowInSubpage: () => cardContractAllowInSubpage("timer"),
@@ -49,6 +51,7 @@ registry.register("timer", {
     lf.appendChild(labelInp);
     panel.appendChild(lf);
     helpers.bindField(labelInp, "label", true);
+    renderSupportingInformation(panel, b, helpers);
 
     // Confirm before cancel
     var confirmRow = helpers.toggleRow("Confirm before cancel",
@@ -99,9 +102,10 @@ registry.register("timer", {
         '<span class="sp-sensor-preview">' +
           '<span class="sp-sensor-value">0:00</span>' +
         '</span>',
-      labelHtml:
-        '<span class="sp-btn-label-row"><span class="sp-btn-label">' + helpers.escHtml(label) + '</span>' +
-        '<span class="sp-type-badge mdi mdi-timer-outline"></span></span>',
+      labelHtml: supportingInformation("timer", b.options) === "status"
+        ? fields.cardBadgeLabelHtml(helpers, label, "timer-outline", "Idle")
+        : '<span class="sp-btn-label-row"><span class="sp-btn-label">' + helpers.escHtml(label) + '</span>' +
+          '<span class="sp-type-badge mdi mdi-timer-outline"></span></span>',
     };
   },
 });

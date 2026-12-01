@@ -1649,6 +1649,21 @@ assert.strictEqual(
   true,
   "saved alarm action subtype remains represented in subpages");
 
+for (const [type, entity, sensor, unit, mode, otherOptions] of [
+  ["light_control", "light.office", "", "", "brightness", "light_tabs=power"],
+  ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
+  ["timer", "timer.office", "confirm", "3", "status", ""],
+  ["media", "media_player.office", "control_modal", "", "state", "label_display=label,number_display=volume"],
+]) {
+  const card = {
+    type, entity, sensor, unit, label: "Office", icon: "Fan", icon_on: "Auto", precision: "",
+    options: ["supporting_information=" + mode, otherOptions].filter(Boolean).join(","),
+  };
+  assertButtonRoundTrip(hooks, type + " supporting information", card, false);
+  assertSubpageRoundTrip(hooks, type + " subpage supporting information",
+    { order: ["B", "1"], buttons: [card] }, true);
+}
+
 assertButtonRoundTrip(hooks, "cover toggle button", {
   entity: "cover.office_blind",
   label: "Office Blind",

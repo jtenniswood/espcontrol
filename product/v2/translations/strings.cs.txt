@@ -137,6 +137,7 @@ partly_snow_and_rain=Částečně sníh a déšť
 partly_snowy=Částečně sněží
 pause=Pozastavit
 paused=Pozastaveno
+timer_running=Běží
 pending=Čeká
 permanenthold=Trvalé podržení
 pin_was_not_accepted=PIN nebyl přijat

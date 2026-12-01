@@ -4,6 +4,7 @@
   "pickerKey": "fan_speed",
   "domains": ["fan"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "speed", "preset"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "fan_light_entity",
       "label": "Light Entity",
@@ -32,7 +33,7 @@
       "options": { "policy": "hook", "hook": "normalize_fan_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["fan_light_entity", "fan_tabs"],
+    "canonicalOptionOrder": ["supporting_information", "fan_light_entity", "fan_tabs"],
     "optionHook": "normalize_fan_options"
   },
   "default": {

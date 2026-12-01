@@ -1517,6 +1517,20 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "closed"}}, "", "closing", "Closed", "Closing", ""},
     {{"House Alarm", {"alarm_control_panel.example", "House Alarm", "Auto", "Auto", "", "", "alarm", "", ""}}, "alarm_control_panel.example",
      {{"", "disarmed"}}, "", "armed_away", "Disarmed", "Armed Away", ""},
+    {{"Room Light", {"light.example", "Room Light", "Auto", "Auto", "", "", "light_control", "", "supporting_information=brightness"}}, "light.example",
+     {{"", "on"}, {"brightness", "153"}}, "brightness", "204", "60%", "80%", ""},
+    {{"Lamp", {"light.example", "Lamp", "Auto", "Auto", "", "", "light_control", "", "supporting_information=temperature"}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}}, "color_temp_kelvin", "4300", "2700 K", "4300 K", ""},
+    {{"Room Fan", {"fan.example", "Room Fan", "Auto", "Auto", "", "", "fan_control", "", "supporting_information=speed"}}, "fan.example",
+     {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
+    {{"Bedroom Fan", {"fan.example", "Bedroom Fan", "Auto", "Auto", "", "", "fan_control", "", "supporting_information=preset"}}, "fan.example",
+     {{"", "on"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "Sleep", "Auto", ""},
+    {{"Timer", {"timer.example", "Timer", "Auto", "Auto", "", "", "timer", "", "supporting_information=status"}}, "timer.example",
+     {{"", "paused"}, {"remaining", "0:05:00"}}, "", "idle", "Paused", "Idle", ""},
+    {{"Media", {"media_player.example", "Media", "Auto", "Auto", "control_modal", "", "media", "", "supporting_information=state"}}, "media_player.example",
+     {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Speaker", {"media_player.example", "Speaker", "Auto", "Auto", "control_modal", "", "media", "", "supporting_information=state,number_display=volume"}}, "media_player.example",
+     {{"", "playing"}, {"volume_level", "0.42"}}, "", "paused", "Playing", "Paused", ""},
     {{"Room Climate", {"climate.example", "Room Climate", "Auto", "Auto", "", "", "climate", "", "label_display=status"}}, "climate.example",
      {{"", "heat"}, {"temperature", "21"}, {"hvac_action", "heating"}}, "hvac_action", "idle", "Heating", "Idle", "°C"},
     {{"Robot Vacuum", {"vacuum.example", "Robot Vacuum", "Auto", "Auto", "status", "", "vacuum", "", ""}}, "vacuum.example",
@@ -1551,8 +1565,12 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
     }
     const auto check = [&](size_t slot, const char* expected) {
       const auto& widget = h.widgets[slot];
-      const bool climate = fixture.card.fields[6] == "climate";
-      auto* sublabel = climate ? widget.icon : widget.value;
+      const auto type = fixture.card.fields[6];
+      const auto options = fixture.card.fields[8];
+      const bool climate = type == "climate";
+      const bool numeric = climate || type == "timer" ||
+                           (type == "media" && options.find("number_display=volume") != std::string_view::npos);
+      auto* sublabel = numeric ? widget.icon : widget.value;
       const std::string_view title = lv_label_get_text(widget.label);
       const std::string_view detail = lv_label_get_text(sublabel);
       const std::string_view unit = lv_label_get_text(widget.unit);
@@ -1563,14 +1581,24 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
         std::abort();
       }
       if (*expected) {
-        assert(!lv_obj_has_flag(climate ? sublabel : widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+        assert(!lv_obj_has_flag(numeric ? sublabel : widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
         lv_obj_update_layout(widget.button);
         lv_area_t title_bounds{}, detail_bounds{};
         lv_obj_get_coords(widget.label, &title_bounds);
-        lv_obj_get_coords(climate ? sublabel : widget.sensor_container, &detail_bounds);
+        lv_obj_get_coords(numeric ? sublabel : widget.sensor_container, &detail_bounds);
         assert(title_bounds.y2 < detail_bounds.y1);
         assert(lv_obj_get_style_text_opa(sublabel, LV_PART_MAIN) == LV_OPA_70);
         if (climate) assert(std::string_view(lv_label_get_text(widget.value)) == "21");
+        if (type == "timer") assert(std::string_view(lv_label_get_text(widget.value)).find(':') != std::string_view::npos);
+        if (type == "media" && numeric) assert(std::string_view(lv_label_get_text(widget.value)) == "42");
+        if constexpr (ProfileIndex == 7) {
+          if (options.find("supporting_information=") == 0) {
+            const auto* title_font = lv_obj_get_style_text_font(widget.label, LV_PART_MAIN);
+            const auto* detail_font = lv_obj_get_style_text_font(sublabel, LV_PART_MAIN);
+            assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == title_font->line_height);
+            assert(lv_obj_get_height(sublabel) == detail_font->line_height);
+          }
+        }
       } else {
         assert(lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
       }

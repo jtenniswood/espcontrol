@@ -1,3 +1,4 @@
+import { renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
@@ -328,16 +329,19 @@ export function registerLightTemperatureCardTypes(
             var cardSettingsDisclosure: any = helpers.disclosureSection("Card Settings", helpers.idPrefix + "light-card-settings", false);
             var cardSettings: any = cardSettingsDisclosure.section;
             helpers.renderCardTextField(cardSettings, b, helpers, LIGHT_FULL_CONTROL_CARD_METADATA.labelField);
+            renderSupportingInformation(cardSettings, b, helpers);
             helpers.renderCardIconPair(cardSettings, b, helpers, LIGHT_FULL_CONTROL_CARD_METADATA.iconOff, LIGHT_FULL_CONTROL_CARD_METADATA.iconOn);
             panel.appendChild(cardSettingsDisclosure.panel);
             renderLightControlTabSettings(panel, b, helpers);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = b.label || b.entity || "Light";
+            const mode = supportingInformation("light_control", b.options);
             return cardBadgePreview(b, helpers, {
                 label: label,
                 iconFallback: "Lightbulb Outline",
                 badge: LIGHT_FULL_CONTROL_CARD_METADATA.preview.badge,
+                sublabel: mode === "brightness" ? "65%" : mode === "temperature" ? "2700 K" : undefined,
             });
         },
     });

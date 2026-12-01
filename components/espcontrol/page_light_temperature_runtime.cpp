@@ -10,8 +10,7 @@
 #include "ha_state_limits.h"
 #include "page_fan_mode.h"
 namespace espcontrol::pages {
-namespace {
-bool parse(std::string_view value, int& output) {
+bool parse_light_temperature_state(std::string_view value, int& output) {
   char text[65];
   if (value.empty() || value.size() >= sizeof(text)) return false;
   std::memcpy(text, value.data(), value.size());
@@ -25,6 +24,7 @@ bool parse(std::string_view value, int& output) {
   output = static_cast<int>(rounded);
   return true;
 }
+namespace {
 void range(std::string_view value, int& minimum, int& maximum) {
   minimum = 2000;
   maximum = 6500;
@@ -182,7 +182,7 @@ void PageLightTemperatureRuntime::observed(uint32_t generation, std::string_view
   loop();
   if (!attribute.empty() && attribute != "color_temp_kelvin") return;
   int kelvin = 0;
-  if (!attribute.empty() && !parse(value, kelvin)) return;
+  if (!attribute.empty() && !parse_light_temperature_state(value, kelvin)) return;
   for (auto* slot : {&active_, &staged_}) {
     if (!slot->valid || slot->generation != generation) continue;
     for (size_t source = 0; source < slot->sources; ++source) {
@@ -309,7 +309,7 @@ void PageLightTemperatureRuntime::discard_finished(ConfigurationHandle handle, i
                     !fan_mode_equal(value, "unavailable");
   card->on = card->known && on(value);
   card->last_kelvin = card->minimum;
-  card->has_kelvin = kelvin.status == PageEntityStatus::AVAILABLE && parse(kelvin.value, card->last_kelvin);
+  card->has_kelvin = kelvin.status == PageEntityStatus::AVAILABLE && parse_light_temperature_state(kelvin.value, card->last_kelvin);
   card->percent = 0;
   card->display_kelvin = card->minimum;
   card->fill_kelvin = card->minimum + (card->maximum - card->minimum) / 2;

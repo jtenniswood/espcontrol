@@ -137,6 +137,7 @@ partly_snow_and_rain=Parțial ninsoare și ploaie
 partly_snowy=Parțial ninsoare
 pause=Pauză
 paused=În pauză
+timer_running=În desfășurare
 pending=În așteptare
 permanenthold=Menținere permanentă
 pin_was_not_accepted=PIN-ul nu a fost acceptat

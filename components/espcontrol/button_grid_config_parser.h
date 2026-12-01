@@ -186,6 +186,21 @@ inline std::string cfg_option_value(const std::string &options, const char *name
   return "";
 }
 
+inline std::string card_supporting_information(std::string_view type, const std::string &options) {
+  const auto value = cfg_option_value(options, "supporting_information");
+  if ((type == "light_control" && (value == "brightness" || value == "temperature")) ||
+      (type == "fan_control" && (value == "speed" || value == "preset")) ||
+      (type == "timer" && value == "status") ||
+      (type == "media" && value == "state"))
+    return value;
+  return "";
+}
+
+inline std::string card_supporting_information_options(std::string_view type, const std::string &options) {
+  const auto mode = card_supporting_information(type, options);
+  return mode.empty() ? "" : "supporting_information=" + mode;
+}
+
 inline std::string normalize_card_color_value(std::string value) {
   if (!value.empty() && value[0] == '#') value.erase(0, 1);
   if (value.size() != 6) return "";
@@ -326,11 +341,12 @@ inline void append_media_control_tabs_option(std::string &out, const std::string
 inline std::string media_card_options_normalized(const std::string &options,
                                                  const std::string &mode) {
   if (mode == "control_modal") {
-    std::string out;
+    std::string out = card_supporting_information_options("media", options);
     const std::string power_entity = trim_saved_option_value(
       cfg_option_value(options, MEDIA_POWER_ENTITY_OPTION));
     if (!power_entity.empty()) {
-      out = std::string(MEDIA_POWER_ENTITY_OPTION) + "=" + encode_compact_field(power_entity);
+      if (!out.empty()) out += ',';
+      out += std::string(MEDIA_POWER_ENTITY_OPTION) + "=" + encode_compact_field(power_entity);
     }
     append_media_control_tabs_option(out, options);
     std::string speaker_group_entity = trim_saved_option_value(
@@ -559,8 +575,12 @@ inline std::string normalize_light_control_tabs_value(const std::string &value) 
 inline std::string light_control_card_options_normalized(const std::string &options) {
   std::string tabs = normalize_light_control_tabs_value(
     cfg_option_value(options, LIGHT_CONTROL_TABS_OPTION));
-  if (tabs == card_runtime_light_control_tabs_default()) return "";
-  return std::string(LIGHT_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  std::string out = card_supporting_information_options("light_control", options);
+  if (tabs != card_runtime_light_control_tabs_default()) {
+    if (!out.empty()) out += ',';
+    out += std::string(LIGHT_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  }
+  return out;
 }
 
 inline bool cover_control_tab_token_valid(const std::string &value) {
@@ -670,9 +690,10 @@ inline std::string fan_control_card_options_normalized(const std::string &option
   std::string default_tabs = FAN_CONTROL_DEFAULT_TABS_VALUE;
   if (!light_entity.empty()) default_tabs += "|light";
   if (tabs_value.empty()) tabs = default_tabs;
-  std::string out;
+  std::string out = card_supporting_information_options("fan_control", options);
   if (!light_entity.empty()) {
-    out = std::string(FAN_LIGHT_ENTITY_OPTION) + "=" + encode_compact_field(light_entity);
+    if (!out.empty()) out += ',';
+    out += std::string(FAN_LIGHT_ENTITY_OPTION) + "=" + encode_compact_field(light_entity);
   }
   if (tabs != default_tabs) {
     if (!out.empty()) out += ",";
@@ -1672,6 +1693,8 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
       if (!p.options.empty()) p.options += ",";
       p.options += "icon_source=custom";
     }
+  } else if (p.type == "timer") {
+    p.options = card_supporting_information_options("timer", p.options);
   } else if (!normalized_saved_static && !normalized_saved_fan && !normalized_saved_mower && !normalized_saved_occupancy && !normalized_saved_access && !p.type.empty() && p.type != "action" && p.type != "alarm" && p.type != "alarm_action" && !climate_card_type(p.type) && p.type != "webhook" && p.type != "sensor" && p.type != "media" && p.type != "subpage" && p.type != "image" && p.type != "wifi_qr" && p.type != "wifi_qr_card" && p.type != "light_control" && p.type != "vacuum" && p.type != "weather" && !card_large_numbers_supported(p)) {
     p.options.clear();
   }

@@ -1,6 +1,7 @@
 #pragma once
 #include "page_entity_state_runtime.h"
 namespace espcontrol::pages {
+bool parse_light_temperature_state(std::string_view value, int& output);
 struct PageLightTemperatureSnapshot {
   int minimum{2000}, maximum{6500}, fill_kelvin{4250}, display_kelvin{2000};
   uint8_t percent{0};

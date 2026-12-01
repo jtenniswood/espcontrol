@@ -137,6 +137,7 @@ partly_snow_and_rain=שלג וגשם מקומיים
 partly_snowy=שלג מקומי
 pause=השהיה
 paused=מושהה
+timer_running=פועל
 pending=בהמתנה
 permanenthold=קיבוע תמידי
 pin_was_not_accepted=הקוד לא התקבל

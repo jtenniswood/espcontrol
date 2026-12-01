@@ -186,7 +186,19 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "domains": [
       "timer"
     ],
-    "options": [],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "status"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      }
+    ],
     "default": {
       "entity": "",
       "label": "",
@@ -1929,6 +1941,18 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "speed",
+          "preset"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "fan_light_entity",
         "label": "Light Entity",
         "kind": "text",
@@ -1986,6 +2010,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "fan_light_entity",
         "fan_tabs"
       ],
@@ -2528,6 +2553,18 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     ],
     "options": [
       {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "brightness",
+          "temperature"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
+      {
         "name": "light_tabs",
         "label": "Visible Tabs",
         "kind": "text",
@@ -2575,6 +2612,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "light_tabs"
       ],
       "optionHook": "normalize_light_control_options"
@@ -2679,6 +2717,17 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "media_player"
     ],
     "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "state"
+        ],
+        "defaultValue": "off",
+        "omitDefault": true
+      },
       {
         "name": "media_mode",
         "label": "Type",
@@ -2996,6 +3045,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
+        "supporting_information",
         "label_display",
         "number_display",
         "cover_art_details",
@@ -5274,6 +5324,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "supporting_information": "supporting_information",
   "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
   "threshold_colors": "threshold_colors",
