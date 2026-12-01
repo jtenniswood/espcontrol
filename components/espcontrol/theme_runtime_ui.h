@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "theme_runtime_static.h"
 
 inline void image_card_refresh_theme(uint32_t fit_background_color);
@@ -61,8 +63,8 @@ inline void theme_apply_grid_button(lv_obj_t *button, uint32_t neutral,
   if (!button) return;
   // Change only the neutral/default fill. Checked and pressed backgrounds are
   // owned by the persisted user accent and the card's state callbacks.
-  const bool content_fill = lv_obj_has_flag(button, LV_OBJ_FLAG_USER_1) &&
-                            !lv_obj_has_flag(button, LV_OBJ_FLAG_USER_3);
+  const bool content_fill = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_1>(button) &&
+                            !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_3>(button);
   if (!content_fill) {
     // Store the surface role explicitly: cards and information panels are
     // both white in Light, but must return to different Dark colors.

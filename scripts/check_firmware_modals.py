@@ -692,12 +692,12 @@ def firmware_media_modal_progress_layout_errors(root: Path) -> list[str]:
         "bool progress_layout_ready = false;",
         "bool progress_refresh_pending = false;",
         "if (!ui.progress_layout_ready) {\n    ui.progress_refresh_pending = true;\n    return;\n  }",
-        "if (ui.progress_fill) lv_obj_add_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);",
-        "if (ui.progress_handle) lv_obj_add_flag(ui.progress_handle, LV_OBJ_FLAG_HIDDEN);",
+        "if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, true);",
+        "if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, true);",
         "ui.progress_layout_ready = false;\n    lv_obj_set_size(ui.progress_slider, progress_slider_w, progress_slider_h);",
         "lv_obj_update_layout(ui.progress_slider);\n    ui.progress_layout_ready = true;",
-        "media_control_refresh_progress(ctx);\n    if (ui.progress_fill) lv_obj_clear_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);",
-        "lv_obj_clear_flag(ui.progress_slider, LV_OBJ_FLAG_HIDDEN);",
+        "media_control_refresh_progress(ctx);\n    if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);",
+        "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);",
     )
     for needle in required:
         if needle not in text:
@@ -1534,8 +1534,8 @@ def valid_media_modal_progress_layout_text() -> str:
         "  }\n"
         "}\n"
         "inline void media_control_create_progress_tab_content(MediaControlCtx *ctx) {\n"
-        "  if (ui.progress_fill) lv_obj_add_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);\n"
-        "  if (ui.progress_handle) lv_obj_add_flag(ui.progress_handle, LV_OBJ_FLAG_HIDDEN);\n"
+        "  if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, true);\n"
+        "  if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, true);\n"
         "}\n"
         "inline void media_control_layout_modal(MediaControlCtx *ctx) {\n"
         "  ui.progress_layout_ready = false;\n"
@@ -1543,8 +1543,8 @@ def valid_media_modal_progress_layout_text() -> str:
         "  lv_obj_update_layout(ui.progress_slider);\n"
         "    ui.progress_layout_ready = true;\n"
         "  media_control_refresh_progress(ctx);\n"
-        "    if (ui.progress_fill) lv_obj_clear_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);\n"
-        "  lv_obj_clear_flag(ui.progress_slider, LV_OBJ_FLAG_HIDDEN);\n"
+        "    if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);\n"
+        "  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);\n"
         "}\n"
     )
 

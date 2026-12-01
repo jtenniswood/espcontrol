@@ -1,4 +1,6 @@
 #pragma once
+
+#include "lvgl_object_flags.h"
 #include "screensaver_pin.h"
 #include "screen_lock_state.h"
 #include "pin_keypad.h"
@@ -114,7 +116,7 @@ inline void screensaver_pin_refresh(bool active, const lv_font_t *label_font,
   // The overlay stays above the active page when navigation changes it.
   ui.overlay = lv_obj_create(lv_layer_sys());
   control_modal_style_overlay(ui.overlay);
-  lv_obj_add_flag(ui.overlay, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.overlay, true);
   if (!keypad_requested) {
     lv_obj_add_event_cb(ui.overlay, screensaver_pin_guard_cb, LV_EVENT_RELEASED, nullptr);
     return;

@@ -12,7 +12,7 @@ The normal [browser install](/getting-started/install) is the easiest route. Use
 ## What You Need
 
 - A supported ESP32 panel.
-- ESPHome 2026.10.0 or newer, using Device Builder in Home Assistant or the ESPHome command line on your computer.
+- ESPHome 2026.11.1, using Device Builder in Home Assistant or the ESPHome command line on your computer.
 - A USB-C data cable for the first install.
 - Your WiFi name and password, unless you are using an advanced wired Ethernet option.
 
@@ -76,6 +76,13 @@ If you do not use ESPHome secrets, replace the two `!secret` lines with your WiF
 wifi:
   ssid: "Your WiFi Name"
   password: "Your WiFi Password"
+```
+
+If you are still compiling P4 WiFi firmware with ESPHome 2026.10.1 or 2026.10.2, add this to your device YAML. Remove it when you update ESPHome.
+
+```yaml
+esp32_hosted:
+  active_high: true
 ```
 
 ## Advanced: Password-Protect the Web Page
@@ -220,6 +227,14 @@ Use this for the first install.
 4. Wait for compiling and flashing to finish before unplugging the display.
 
 If ESPHome cannot access the USB port directly, choose **Manual download** instead. For a blank screen, select the factory firmware option if ESPHome asks which format to use. Then open [ESPHome Web Tools](https://web.esphome.io/) in Chrome or Edge, connect to the display, and flash the downloaded file.
+
+### Windows remote builder cannot find an LVGL header
+
+If ESPHome reports `lv_conf_internal.h: No such file or directory` while building remotely on Windows, select the Home Assistant Device Builder as the build host and run the install again. The Windows build path can become too long once it includes all the LVGL subdirectories. Building on the Home Assistant host resolved the reported 4848S040 failure. [Install report](https://github.com/jtenniswood/espcontrol/issues/2542)
+
+### GPIO19 and GPIO20 warnings on the 4848S040
+
+The 4848S040 uses these pins for the display and touch hardware. Its USB-C port uses a separate serial bridge, so you can continue a normal USB install when ESPHome warns about native USB-Serial-JTAG on these pins.
 
 ## After the Display Boots
 

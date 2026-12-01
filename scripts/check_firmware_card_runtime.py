@@ -151,7 +151,7 @@ def check_root(root: Path) -> list[str]:
         compact_grid = re.sub(r"\s+", " ", text)
         visual_setup = function_body(text, "setup_card_visual")
         if visual_setup is not None:
-            clickable_reset = "lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);"
+            clickable_reset = "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, true);"
             reset_index = visual_setup.find(clickable_reset)
             driver_index = visual_setup.find("if (espcontrol::cards::")
             if reset_index < 0 or driver_index < 0 or reset_index > driver_index:
@@ -1228,7 +1228,7 @@ inline void setup_light_temp_visual() {
                 "button_grid_grid.h": (
                     "inline void clear_unsupported_card_slot_visuals() {}\n"
                     "inline void setup_card_visual() {\n"
-                    "  lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);\n"
+                    "  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, true);\n"
                     "  if (espcontrol::cards::image_driver_setup_visual()) return;\n"
                     "  ESP_LOGW(\"card_runtime\", \"Unsupported card type has no visual driver: type=%s\", type);\n"
                     "}\n"

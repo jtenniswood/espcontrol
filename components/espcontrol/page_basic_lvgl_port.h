@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include <algorithm>
 #include <array>
 #include <cassert>
@@ -253,9 +255,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_pos(w.sensor_container, shells_[i].sensor_x, shells_[i].sensor_y);
       shells_[i].icon_layout=label_layout(w.icon);shells_[i].label_layout=label_layout(w.label);
       restore_label(w.icon,shells_[i].icon_layout);restore_label(w.label,shells_[i].label_layout);
-      lv_obj_add_flag(w.button,LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(w.sensor_container,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE));
-      lv_obj_clear_flag(w.button,LV_OBJ_FLAG_CHECKABLE);lv_obj_clear_state(w.button,LV_STATE_CHECKED);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(w.sensor_container, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CHECKABLE>(w.button, false);lv_obj_clear_state(w.button,LV_STATE_CHECKED);
       for(const auto selector:{static_cast<lv_style_selector_t>(LV_PART_MAIN),
            (static_cast<lv_style_selector_t>(LV_PART_MAIN)|static_cast<lv_style_selector_t>(LV_STATE_CHECKED))}) {
         lv_obj_set_style_bg_color(w.button,lv_color_hex(theme_.surface),selector);
@@ -293,8 +295,8 @@ class PageBasicLvglPort final:public PageRendererPort {
                                     static_cast<lv_style_selector_t>(LV_PART_MAIN) | LV_STATE_DISABLED);
       }
       if(w.fill) {
-        lv_obj_add_flag(w.fill,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_HIDDEN|LV_OBJ_FLAG_IGNORE_LAYOUT|LV_OBJ_FLAG_FLOATING));
-        lv_obj_clear_flag(w.fill,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE));
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_FLOATING>(w.fill, true);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(w.fill, false);
         lv_obj_set_style_bg_opa(w.fill,LV_OPA_COVER,LV_PART_MAIN);
         lv_obj_set_style_border_width(w.fill,0,LV_PART_MAIN);lv_obj_set_style_shadow_width(w.fill,0,LV_PART_MAIN);
         lv_obj_set_style_pad_all(w.fill,0,LV_PART_MAIN);
@@ -302,15 +304,15 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_pos(w.fill,0,0);lv_obj_set_size(w.fill,0,0);lv_obj_move_background(w.fill);
         lv_obj_set_style_clip_corner(w.button,true,LV_PART_MAIN);
         for(auto *label:{w.icon,w.label,w.value,w.unit}) {
-          lv_obj_add_flag(label,LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS>(label, true);
           if(!lv_obj_add_event_cb(label,contrast_event,LV_EVENT_DRAW_TASK_ADDED,&shells_[i]))return false;
           ++shells_[i].contrast_callbacks;
         }
       }
       if(w.slider) {
         lv_slider_set_range(w.slider,0,100);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);
-        lv_obj_add_flag(w.slider,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_HIDDEN|LV_OBJ_FLAG_IGNORE_LAYOUT|LV_OBJ_FLAG_FLOATING));
-        lv_obj_clear_flag(w.slider,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_SCROLLABLE|LV_OBJ_FLAG_EVENT_BUBBLE));
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_FLOATING>(w.slider, true);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_EVENT_BUBBLE>(w.slider, false);
         for(const auto part:{LV_PART_MAIN,LV_PART_INDICATOR,LV_PART_KNOB}) {
           lv_obj_set_style_bg_opa(w.slider,LV_OPA_TRANSP,part);lv_obj_set_style_border_width(w.slider,0,part);
           lv_obj_set_style_shadow_width(w.slider,0,part);lv_obj_set_style_pad_all(w.slider,0,part);
@@ -324,8 +326,8 @@ class PageBasicLvglPort final:public PageRendererPort {
         shells_[i].slider_callback=true;
       }
       if(w.forecast) {
-        lv_obj_add_flag(w.forecast,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_HIDDEN|LV_OBJ_FLAG_IGNORE_LAYOUT));
-        lv_obj_clear_flag(w.forecast,static_cast<lv_obj_flag_t>(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_SCROLLABLE));
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT>(w.forecast, true);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(w.forecast, false);
         lv_obj_set_style_bg_color(w.forecast, lv_color_white(), LV_PART_MAIN);
         lv_obj_set_style_bg_opa(w.forecast,LV_OPA_TRANSP,LV_PART_MAIN);lv_obj_set_style_border_width(w.forecast,0,LV_PART_MAIN);
         lv_obj_set_style_pad_all(w.forecast,0,LV_PART_MAIN);lv_obj_set_style_shadow_width(w.forecast,0,LV_PART_MAIN);
@@ -891,7 +893,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.dragging = false;
       shell.pending_target = -1;
     }
-    detach_text();for(const auto &w:widgets_){lv_obj_add_flag(w.button,LV_OBJ_FLAG_HIDDEN);if(w.forecast)lv_obj_add_flag(w.forecast,LV_OBJ_FLAG_HIDDEN);}
+    detach_text();for(const auto &w:widgets_){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);}
     release(active_);store_={};media_layout_dirty_=false;
   }
   void unbind(size_t index,PageBindingToken)override {
@@ -901,7 +903,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool feedback=s.definition&&s.definition->definition.push_feedback;
     cancel_position_gesture(s);
     s.token={};s.pressed={};s.definition=nullptr;s.back={};s.cell={};s.label=s.unit=s.number=nullptr;
-    const auto &w=widgets_[index];lv_obj_add_flag(w.button,LV_OBJ_FLAG_HIDDEN);
+    const auto &w=widgets_[index];espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);
     for(const auto selector:{static_cast<lv_style_selector_t>(LV_PART_MAIN),
          static_cast<lv_style_selector_t>(LV_PART_MAIN)|static_cast<lv_style_selector_t>(LV_STATE_CHECKED)})
       lv_obj_set_style_transition(w.button,page_basic_no_transition(),selector);
@@ -912,10 +914,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_bg_color(w.button,lv_color_hex(s.background),selector);
     lv_obj_clear_state(w.button, static_cast<lv_state_t>(LV_STATE_CHECKED | LV_STATE_PRESSED |
                                                          LV_STATE_USER_1 | LV_STATE_USER_2));
-    lv_obj_clear_flag(w.button,LV_OBJ_FLAG_CLICKABLE);
-    s.dragging=false;s.pending_target=-1;if(w.slider){lv_obj_add_flag(w.slider,LV_OBJ_FLAG_HIDDEN);lv_obj_clear_flag(w.slider,LV_OBJ_FLAG_CLICKABLE);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);}
-    s.frame=nullptr;if(w.forecast)lv_obj_add_flag(w.forecast,LV_OBJ_FLAG_HIDDEN);
-    s.fill_percent=0;if(w.fill){lv_obj_add_flag(w.fill,LV_OBJ_FLAG_HIDDEN);lv_obj_set_size(w.fill,0,0);}
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
+    s.dragging=false;s.pending_target=-1;if(w.slider){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, true);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);}
+    s.frame=nullptr;if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
+    s.fill_percent=0;if(w.fill){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);lv_obj_set_size(w.fill,0,0);}
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
   }
@@ -1028,7 +1030,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto *text=static_cast<char *>(active_.arena)+active_.cards*sizeof(Prepared)+index*active_.stride;
     s.label=text;s.unit=text+active_.label_capacity;s.number=s.unit+active_.unit_capacity;
     lv_obj_set_grid_cell(w.button,LV_GRID_ALIGN_STRETCH,cell.column,cell.column_span,LV_GRID_ALIGN_STRETCH,cell.row,cell.row_span);
-    lv_obj_clear_flag(w.button,LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, false);
     const bool clickable =
         cell.back ||
         (s.definition &&
@@ -1060,7 +1062,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::MEDIA_ACTION ||
           s.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART ||
           s.definition->definition.kind == BasicCardKind::MEDIA_CONTROL));
-    if(clickable)lv_obj_add_flag(w.button,LV_OBJ_FLAG_CLICKABLE);else lv_obj_clear_flag(w.button,LV_OBJ_FLAG_CLICKABLE);
+    if(clickable)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     // Do not read the new state graph here: its activation may follow ours.
   }
   void update(size_t index, PageBindingToken token) override {
@@ -1184,9 +1186,9 @@ class PageBasicLvglPort final:public PageRendererPort {
                                   static_cast<lv_style_selector_t>(LV_PART_MAIN) | LV_STATE_DISABLED);
     if (definition.kind == BasicCardKind::ACCESS) {
       if (disabled)
-        lv_obj_clear_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
       else
-        lv_obj_add_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);
     }
     const bool now_playing = media_text(definition.kind);
     if (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) {
@@ -1202,7 +1204,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
     if (definition.kind == BasicCardKind::LIGHT_TEMPERATURE) temperature_feedback(s, value);
     if (!now_playing) {
-      lv_obj_clear_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
       write(w.label, s.label, active_.label_capacity,
             value.formatted_label ? std::string_view(value.text) : value.label, value.clock_city_label);
     }
@@ -1245,10 +1247,10 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0,
                      -lv_obj_get_height(w.label) - CARD_SUBLABEL_GAP);
       }
-      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
-    } else if(number){lv_obj_add_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_clear_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
-    else {lv_obj_clear_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_add_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
+    } else if(number){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);}
+    else {espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);}
     const bool option = definition.kind == BasicCardKind::OPTION_SELECT;
     if (option) {
       lv_obj_set_width(w.sensor_container, lv_pct(100));
@@ -1272,7 +1274,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_translate_y(w.unit, unit_offset, LV_PART_MAIN);
     if (definition.kind == BasicCardKind::CLOCK) {
       if (clock_layout.wide) {
-        lv_obj_add_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
         lv_obj_align(w.sensor_container, clock_layout.center ? LV_ALIGN_CENTER : LV_ALIGN_LEFT_MID, 0, 0);
       } else {
         lv_obj_set_align(w.sensor_container, s.sensor_align);
@@ -1391,10 +1393,10 @@ class PageBasicLvglPort final:public PageRendererPort {
                        ? card_slider_fill_color(correct(definition.off_color))
                        : correct(active_card_color(definition.off_color)))
                 : theme_.active;
-        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);lv_obj_clear_flag(w.fill,LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
       } else {
         s.fill_percent = 0;
-        lv_obj_add_flag(w.fill, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
         lv_obj_set_size(w.fill, 0, 0);
       }
     }
@@ -1405,7 +1407,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     else if (inline_qr)
       update_qr(s);
     else if (w.forecast && definition.kind != BasicCardKind::MEDIA_COVER_ART)
-      lv_obj_add_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     if (!commit_seen) return;
     if (number_slider_) seen_number_slider_ = number_slider_->revision();
     if (temperature_) seen_temperature_ = temperature_->revision();
@@ -1464,7 +1466,7 @@ class PageBasicLvglPort final:public PageRendererPort {
             shell.cell.column_span >= 2)
           lv_obj_align_to(w.label, w.icon, LV_ALIGN_OUT_BOTTOM_LEFT, 0,
                           std::max<int32_t>(0, lv_obj_get_style_pad_top(w.button, LV_PART_MAIN) / 2));
-        if (!lv_obj_has_flag(w.label, LV_OBJ_FLAG_HIDDEN))
+        if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.label))
           write_media_label(w.label, shell.label, active_.label_capacity, shell.label, 1, true);
       }
     media_finishing_ = false;
@@ -1764,9 +1766,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       value.label = confirm ? confirm : "Confirm";
     }
     if (value.timer.mode == PageTimerMode::UNAVAILABLE)
-      lv_obj_clear_flag(widgets_[shell.index].button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widgets_[shell.index].button, false);
     else
-      lv_obj_add_flag(widgets_[shell.index].button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widgets_[shell.index].button, true);
   }
   void timer_click(Shell& shell, PageBindingToken origin) {
     const auto snapshot = timer_snapshot(shell);
@@ -1807,11 +1809,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell.dragging && (!snapshot.gesture || !snapshot.available ||
                            shell.gesture_connection != temperature_->connection_generation()))
       cancel_position_gesture(shell);
-    lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (snapshot.available)
-      lv_obj_add_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else
-      lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
     lv_slider_set_value(w.slider, snapshot.percent, LV_ANIM_OFF);
   }
   void temperature_pointer(Shell& shell) {
@@ -1897,11 +1899,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell.dragging && (!snapshot.gesture || !snapshot.available || !snapshot.ready ||
                            shell.gesture_connection != number_slider_->connection_generation()))
       cancel_position_gesture(shell);
-    lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (snapshot.available && snapshot.ready)
-      lv_obj_add_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else
-      lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
     lv_slider_set_range(w.slider, 0, snapshot.positions);
     lv_slider_set_value(w.slider, snapshot.position, LV_ANIM_OFF);
   }
@@ -1997,11 +1999,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto& w = widgets_[shell.index];
     if (shell.dragging && shell.gesture_connection != percent_slider_->connection_generation())
       cancel_position_gesture(shell);
-    lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (value.percent_slider.available)
-      lv_obj_add_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else {
-      lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
       cancel_position_gesture(shell);
     }
     if (!shell.dragging || shell.membership_revision != value.percent_slider.write_revision)
@@ -2252,11 +2254,11 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
     const bool interactive = position_snapshot(shell, snapshot) && seek_available(snapshot);
-    lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (interactive)
-      lv_obj_add_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else {
-      lv_obj_clear_flag(w.slider, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
       cancel_position_gesture(shell);
       shell.pending_target = -1;
     }
@@ -2294,10 +2296,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(shell.definition->definition.kind==BasicCardKind::MEDIA_POSITION)write(w.value, shell.number, active_.number_capacity, value.number);
     shell.fill_percent = value.fill_percent;
     if (seek_card(shell)) {
-      lv_obj_clear_flag(w.fill, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
       update_fill_geometry(shell);
     } else {
-      lv_obj_add_flag(w.fill, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
       lv_obj_set_size(w.fill, 0, 0);
     }
   }
@@ -2419,9 +2421,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     const auto& w = widgets_[shell.index];
     if (!w.forecast) return;
-    lv_obj_add_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(w.label, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
     const auto width = lv_obj_get_width(w.button), height = lv_obj_get_height(w.button);
     if (width <= 0 || height <= 0 || width > UINT16_MAX || height > UINT16_MAX) return;
     qr_tiles_->size(shell.token, width, height, shell.cell.row_span, shell.cell.column_span);
@@ -2437,7 +2439,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_bg_color(w.forecast, lv_color_white(), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(w.forecast, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(w.forecast, 0, LV_PART_MAIN);
-    lv_obj_clear_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     if (changed) lv_obj_invalidate(w.forecast);
   }
   void qr_event(Shell& shell, lv_event_t* event) {
@@ -2462,7 +2464,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.cover = {};
     shell.cover_asset = 0;
     if (!surface.source || !surface.asset) {
-      lv_obj_add_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
       return;
     }
     const auto overscan = esphome::artwork_image::cover_alignment_edge_overscan(decode_width, height, width,
@@ -2477,7 +2479,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                    shell.definition->definition.media.track_details};
     shell.cover_asset = surface.asset;
     lv_obj_move_background(w.forecast);
-    lv_obj_clear_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_refresh_ext_draw_size(w.forecast);
     lv_obj_invalidate(w.forecast);
     for (auto* label : {w.icon, w.label, w.value, w.unit})
@@ -2531,18 +2533,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.cover.fit = d.image.fit;
       shell.cover_asset = surface.policy.asset;
       lv_obj_move_background(w.forecast);
-      lv_obj_clear_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
       lv_obj_refresh_ext_draw_size(w.forecast);
       lv_obj_invalidate(w.forecast);
       write(w.label, shell.label, active_.label_capacity, value.label);
       if (d.image.label)
-        lv_obj_clear_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
       else
-        lv_obj_add_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
       if (d.image.icon)
-        lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       else
-        lv_obj_add_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_white(), LV_PART_MAIN);
     } else {
@@ -2550,7 +2552,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                                 lv_color_hex(d.custom_off ? shell.background : theme_.image_loading_surface),
                                 LV_PART_MAIN);
       lv_obj_set_style_bg_opa(w.forecast, LV_OPA_COVER, LV_PART_MAIN);
-      lv_obj_clear_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
       lv_obj_refresh_ext_draw_size(w.forecast);
       const auto* key = d.entity.empty()                                                       ? "Configure"
                         : page_image_entity_kind(d.entity) == PageImageEntityKind::UNSUPPORTED ? "Unavailable"
@@ -2559,15 +2561,15 @@ class PageBasicLvglPort final:public PageRendererPort {
                                                                                 : "Unavailable";
       const auto* caption = theme_.translate ? theme_.translate(key) : nullptr;
       write(w.label, shell.label, active_.label_capacity, caption ? caption : key);
-      lv_obj_clear_flag(w.label, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       if (std::strcmp(lv_label_get_text(w.icon), shell.definition->on) != 0)
         lv_label_set_text_static(w.icon, shell.definition->on);
       const auto color = d.custom_off ? display_text_color_for_bg(shell.background) : theme_.text;
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
     }
-    lv_obj_add_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
   }
   void image_event(Shell& shell, lv_event_t* event) {
     const auto code = lv_event_get_code(event);
@@ -2636,8 +2638,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
-      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
       return;
     }
     const bool large = cover && shell.cell.row_span >= 2 && shell.cell.column_span >= 2;
@@ -2706,18 +2708,18 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(w.label) != LV_LABEL_LONG_WRAP)
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
     if (cover && !definition.media.track_details && !value.media_source_title)
-      lv_obj_add_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
     else
-      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
     if (artist.empty() || (cover && !definition.media.track_details && !value.media_source_title))
-      lv_obj_add_flag(w.label, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
     else
-      lv_obj_clear_flag(w.label, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
     if (cover || definition.media.play_pause_background)
-      lv_obj_add_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);
     else
-      lv_obj_clear_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
   }
   void update_forecast(Shell& shell) {
     if (!shell.frame || !shell.definition || shell.definition->definition.kind != BasicCardKind::FORECAST ||
@@ -2730,9 +2732,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool mapped =
         forecasts_->snapshot({shell.token.configuration, shell.token.card}, definition.entity, snapshot);
     if (mapped)
-      lv_obj_add_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);
     else
-      lv_obj_clear_flag(w.button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     PageForecastTextStyle style;
     style.font = lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
     style.temperature_font = theme_.forecast_small_font ? theme_.forecast_small_font : style.font;
@@ -2752,11 +2754,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell.frame->placeholder) {
       if (std::strcmp(lv_label_get_text(w.icon), shell.frame->placeholder) != 0)
         lv_label_set_text_static(w.icon, shell.frame->placeholder);
-      lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_add_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     } else {
-      lv_obj_add_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(w.forecast, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
       lv_obj_invalidate(w.forecast);
     }
   }

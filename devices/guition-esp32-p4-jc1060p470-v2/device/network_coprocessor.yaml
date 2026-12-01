@@ -14,7 +14,6 @@ esp32_hosted:
   d1_pin: GPIO15
   d2_pin: GPIO16
   d3_pin: GPIO17
-  active_high: true
   # The V2 (new panel) boards show a fixed band of vertical streaks on the
   # MIPI-DSI panel whenever the ESP32-C6 SDIO link runs at 20MHz (interference
   # into the DSI stream; unaffected by DPI timing or lane rate). 10MHz removes

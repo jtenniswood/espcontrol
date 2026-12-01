@@ -1,5 +1,7 @@
 #pragma once
 
+#include "esphome/core/version.h"
+
 #if defined(USE_ESP32_VARIANT_ESP32S3) || defined(USE_ESP32_VARIANT_ESP32P4)
 #include "esphome/core/gpio.h"
 #include "esphome/components/display/display.h"
@@ -34,8 +36,13 @@ class MipiRgb : public display::Display {
   void loop() override;
   void update() override;
   void fill(Color color) override;
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  void draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr,
+                            display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) override;
+#else
   void draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
                       display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) override;
+#endif
   void write_to_display_(int x_start, int y_start, int w, int h, const uint8_t *ptr, int x_offset, int y_offset,
                          int x_pad, bool pre_rotated = false);
   bool check_buffer_();

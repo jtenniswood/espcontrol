@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Include after common config, HA, control-modal shell and power-layout helpers.
 // No legacy WifiQrModalUi, callbacks, QR canvas or guest timer is used.
 #include <algorithm>
@@ -172,8 +174,8 @@ class PageWifiQrModalPort final : public PageModalPort {
       r.off = control_modal_create_flat_icon_button(r.group, r.glyphs[3], r.environment.icon_font, 0,
                                                     LV_OPA_TRANSP);
       if (!r.on || !r.off) return false;
-      for (auto* button : {r.on, r.off}) lv_obj_clear_flag(button, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_add_flag(r.group, LV_OBJ_FLAG_CLICKABLE);
+      for (auto* button : {r.on, r.off}) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(button, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(r.group, true);
       control_modal_apply_pressed_fill(r.group);
       if (!lv_obj_add_event_cb(r.group, guest_event, LV_EVENT_ALL, &r)) return false;
       r.guest_bound = true;
@@ -200,7 +202,7 @@ class PageWifiQrModalPort final : public PageModalPort {
       r.guest_bound = false;
       guest_.unbind(r.token);
     }
-    if (r.overlay && ready()) lv_obj_add_flag(r.overlay, LV_OBJ_FLAG_HIDDEN);
+    if (r.overlay && ready()) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(r.overlay, true);
     if (control_modal_active().overlay == r.overlay) control_modal_service().reset_active();
   }
   void destroy(void* pointer) override {
@@ -316,8 +318,8 @@ class PageWifiQrModalPort final : public PageModalPort {
     lv_obj_set_style_border_width(object, 0, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(object, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(object, 0, LV_PART_MAIN);
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(object, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(object, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(object, false);
     return object;
   }
   static lv_obj_t* detail(lv_obj_t* parent, const char* text, const lv_font_t* font) {
@@ -332,9 +334,9 @@ class PageWifiQrModalPort final : public PageModalPort {
   static void show(lv_obj_t* object, bool visible) {
     if (!object) return;
     if (visible)
-      lv_obj_clear_flag(object, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, false);
     else
-      lv_obj_add_flag(object, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
   }
   static void caption(Record& r);
   static void tab_style(lv_obj_t* button, bool selected, const PageWifiQrModalEnvironment&);

@@ -91,12 +91,12 @@ def battery_substitution_lines(device: dict) -> list[str]:
                                      "battery_status_icon_label"),
         "      lv_obj_align(id(battery_status_button), LV_ALIGN_TOP_RIGHT,",
         "                   battery_status_icon_x, clock_bar_icon_y);",
-        "      lv_obj_clear_flag(id(battery_status_button), LV_OBJ_FLAG_HIDDEN);",
+        "      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), false);",
         "    } else {",
-        "      lv_obj_add_flag(id(battery_status_button), LV_OBJ_FLAG_HIDDEN);",
+        "      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
         "    }",
         "  battery_status_hide_code: |-",
-        "    lv_obj_add_flag(id(battery_status_button), LV_OBJ_FLAG_HIDDEN);",
+        "    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
     ]
 
 

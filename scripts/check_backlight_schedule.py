@@ -148,7 +148,7 @@ def check_clock_switches_without_fade() -> None:
         "all clock screensaver brightness writes must be immediate"
     )
     reveal_overlay = clock_view.index(
-        "lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);"
+        "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);"
     )
     refresh_overlay = clock_view.index("lv_refr_now(nullptr);", reveal_overlay)
     direct_brightness = clock_view.index(

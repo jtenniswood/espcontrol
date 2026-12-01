@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "page_scene_selection.h"
 
 // Included after the card drivers. Resolve afresh before and after waking;
@@ -57,7 +59,7 @@ struct RemoteModalSelection {
 inline RemoteModalSelection remote_modal_find(const std::string &entity) {
   RemoteModalSelection selection;
   for (const auto &entry : navigation_home_targets()) {
-    if (!entry.button || lv_obj_has_flag(entry.button, LV_OBJ_FLAG_HIDDEN)) continue;
+    if (!entry.button || espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(entry.button)) continue;
     const ParsedCfg config = parse_cfg(entry.config);
     selection.consider(espcontrol::cards::card_modal_target(
       card_runtime_context(config), config, entry.button), entity, config.entity,
@@ -66,9 +68,9 @@ inline RemoteModalSelection remote_modal_find(const std::string &entity) {
   for (const auto &page : navigation_subpages()) {
     const auto *parent = navigation_find_slot_target(page.slot);
     if (!page.screen || !parent || !parent->button ||
-        lv_obj_has_flag(parent->button, LV_OBJ_FLAG_HIDDEN)) continue;
+        espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(parent->button)) continue;
     for (const auto &card : page.cards) {
-      if (!card.button || lv_obj_has_flag(card.button, LV_OBJ_FLAG_HIDDEN)) continue;
+      if (!card.button || espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(card.button)) continue;
       const ParsedCfg config = parsed_cfg_from_subpage_btn(card.definition);
       selection.consider(espcontrol::cards::card_modal_target(
         card_runtime_context(config, espcontrol::cards::Surface::SUBPAGE),

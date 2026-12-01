@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include <limits>
 
 #include "climate_modal_lifetime.h"
@@ -1137,15 +1139,15 @@ inline void climate_update_card(ClimateControlCtx *ctx) {
       lv_label_set_display_text(ctx->icon_lbl,
         climate_card_icon_enabled(ctx) ? ctx->icon_on_glyph : ctx->icon_off_glyph);
       climate_layout_card_icon(ctx->icon_lbl);
-      lv_obj_clear_flag(ctx->icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, false);
     } else {
-      lv_obj_add_flag(ctx->icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, true);
     }
   }
   if (ctx->sensor_container) {
-    if (show_icon) lv_obj_add_flag(ctx->sensor_container, LV_OBJ_FLAG_HIDDEN);
+    if (show_icon) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->sensor_container, true);
     else {
-      lv_obj_clear_flag(ctx->sensor_container, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->sensor_container, false);
       climate_layout_card_sensor(ctx->sensor_container);
     }
   }
@@ -1391,10 +1393,10 @@ inline void climate_update_chip(lv_obj_t *chip, const char *title, const std::st
                                 bool visible, bool show_value = true) {
   if (!chip) return;
   if (!visible) {
-    lv_obj_add_flag(chip, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(chip, true);
     return;
   }
-  lv_obj_clear_flag(chip, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(chip, false);
   lv_obj_t *label = lv_obj_get_child(chip, 0);
   if (!label) return;
   std::string text = espcontrol_i18n(title);
@@ -1406,10 +1408,10 @@ inline void climate_update_option_chip(lv_obj_t *chip, const char *title,
                                        const std::string &value, bool visible) {
   if (!chip) return;
   if (!visible) {
-    lv_obj_add_flag(chip, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(chip, true);
     return;
   }
-  lv_obj_clear_flag(chip, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(chip, false);
   lv_obj_t *text_col = lv_obj_get_child(chip, 1);
   if (!text_col) return;
   lv_obj_t *title_lbl = lv_obj_get_child(text_col, 0);
@@ -1544,7 +1546,7 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
   lv_obj_t *btn = lv_btn_create(parent);
   lv_obj_set_size(btn, compensated_width(240, width_compensation_percent), 94);
   lv_obj_set_flex_grow(btn, 0);
-  lv_obj_add_flag(btn, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLL_CHAIN_HOR>(btn, true);
   lv_obj_set_style_radius(btn, 47, LV_PART_MAIN);
   lv_obj_set_style_bg_color(btn, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
   lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, LV_PART_MAIN);
@@ -1562,7 +1564,7 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
   control_modal_apply_pressed_fill(btn);
 
   lv_obj_t *icon_lbl = lv_label_create(btn);
-  lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLL_CHAIN_HOR>(icon_lbl, true);
   lv_label_set_display_text(icon_lbl, icon);
   lv_obj_set_style_text_color(icon_lbl, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(icon_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -1570,7 +1572,7 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
   apply_width_compensation(icon_lbl, width_compensation_percent);
 
   lv_obj_t *text_col = lv_obj_create(btn);
-  lv_obj_add_flag(text_col, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLL_CHAIN_HOR>(text_col, true);
   lv_obj_set_size(text_col, 0, LV_SIZE_CONTENT);
   lv_obj_set_flex_grow(text_col, 1);
   lv_obj_set_style_bg_opa(text_col, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -1581,11 +1583,11 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
   lv_obj_set_style_flex_flow(text_col, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(text_col, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(text_col, LV_FLEX_ALIGN_START, LV_PART_MAIN);
-  lv_obj_clear_flag(text_col, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(text_col, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(text_col, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(text_col, false);
 
   lv_obj_t *title_lbl = lv_label_create(text_col);
-  lv_obj_add_flag(title_lbl, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLL_CHAIN_HOR>(title_lbl, true);
   lv_obj_set_width(title_lbl, lv_pct(100));
   lv_label_set_display_text(title_lbl, espcontrol_i18n(title));
   lv_label_set_long_mode(title_lbl, LV_LABEL_LONG_CLIP);
@@ -1594,7 +1596,7 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
   if (title_font) lv_obj_set_style_text_font(title_lbl, title_font, LV_PART_MAIN);
 
   lv_obj_t *value_lbl = lv_label_create(text_col);
-  lv_obj_add_flag(value_lbl, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLL_CHAIN_HOR>(value_lbl, true);
   lv_obj_set_width(value_lbl, lv_pct(100));
   lv_label_set_display_text(value_lbl, espcontrol_i18n("None"));
   lv_label_set_long_mode(value_lbl, LV_LABEL_LONG_CLIP);
@@ -1607,18 +1609,18 @@ inline lv_obj_t *climate_create_option_chip(lv_obj_t *parent, const char *icon,
 
 inline void climate_set_obj_visible(lv_obj_t *obj, bool visible) {
   if (!obj) return;
-  if (visible) lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  if (visible) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, false);
+  else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, true);
 }
 
 inline void climate_set_arc_enabled(lv_obj_t *arc, bool enabled) {
   if (!arc) return;
   if (enabled) {
     lv_obj_clear_state(arc, LV_STATE_DISABLED);
-    lv_obj_add_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(arc, true);
   } else {
     lv_obj_add_state(arc, LV_STATE_DISABLED);
-    lv_obj_clear_flag(arc, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(arc, false);
   }
 }
 
@@ -1684,11 +1686,11 @@ inline void climate_set_step_button_enabled(lv_obj_t *btn, bool enabled) {
 
   if (enabled) {
     lv_obj_clear_state(btn, LV_STATE_DISABLED);
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(btn, true);
     if (label) lv_obj_clear_state(label, LV_STATE_DISABLED);
   } else {
     lv_obj_add_state(btn, LV_STATE_DISABLED);
-    lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(btn, false);
     if (label) lv_obj_add_state(label, LV_STATE_DISABLED);
   }
 }
@@ -1726,7 +1728,7 @@ inline lv_obj_t *climate_control_create_tab_button(lv_obj_t *parent, const char 
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -1807,7 +1809,7 @@ inline void climate_open_inline_option_list(ClimateControlCtx *ctx, const std::s
   lv_obj_set_style_flex_flow(ui.option_list_view, LV_FLEX_FLOW_ROW_WRAP, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(ui.option_list_view, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(ui.option_list_view, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_add_flag(ui.option_list_view, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.option_list_view, true);
   lv_obj_set_scroll_dir(ui.option_list_view, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(ui.option_list_view, LV_SCROLLBAR_MODE_OFF);
 
@@ -1860,7 +1862,7 @@ inline void climate_open_inline_option_list(ClimateControlCtx *ctx, const std::s
         lv_obj_set_style_flex_flow(content_parent, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN);
         lv_obj_set_style_flex_main_place(content_parent, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
         lv_obj_set_style_flex_cross_place(content_parent, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-        lv_obj_clear_flag(content_parent, LV_OBJ_FLAG_SCROLLABLE);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(content_parent, false);
       }
 
       lv_obj_t *icon_lbl = lv_label_create(content_parent);
@@ -2071,7 +2073,7 @@ inline void climate_control_set_modal_value(ClimateControlCtx *ctx) {
       lv_label_set_display_text(ui.target_lbl, "--");
     else lv_label_set_display_text(ui.target_lbl, climate_format_tenths(
       target, climate_target_display_precision(ctx)).c_str());
-    lv_obj_clear_flag(ui.target_lbl, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.target_lbl, false);
   }
   climate_set_obj_visible(ui.low_target_lbl, dual);
   climate_set_obj_visible(ui.target_separator_lbl, dual);
@@ -2213,7 +2215,7 @@ inline void climate_control_layout_modal(ClimateControlCtx *ctx) {
   lv_obj_set_width(ui.chips, lv_pct(CLIMATE_OPTION_ROW_WIDTH_PERCENT));
   lv_obj_set_height(ui.chips, chip_h);
   lv_obj_set_style_pad_column(ui.chips, chip_gap, LV_PART_MAIN);
-  lv_obj_add_flag(ui.chips, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.chips, true);
   lv_obj_set_scroll_dir(ui.chips, LV_DIR_HOR);
   lv_obj_set_scrollbar_mode(ui.chips, LV_SCROLLBAR_MODE_OFF);
   uint8_t visible_chip_count = 0;
@@ -2314,7 +2316,7 @@ inline void climate_control_layout_modal(ClimateControlCtx *ctx) {
       }
       for (uint32_t i = 0; i < child_count; i++) {
         lv_obj_t *tile = lv_obj_get_child(ui.option_list_view, i);
-        if (!lv_obj_has_flag(tile, LV_OBJ_FLAG_CLICKABLE)) continue;
+        if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_CLICKABLE>(tile)) continue;
         lv_obj_set_size(tile, tile_w, climate_control_option_tile_height(layout, tile_w));
         lv_obj_set_style_radius(tile, control_modal_card_radius(ctx->btn), LV_PART_MAIN);
         if (climate_control_uses_compact_portrait_modal_tuning(layout)) {
@@ -2432,14 +2434,14 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.menu_view, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.menu_view, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.menu_view, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.menu_view, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.menu_view, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.menu_view, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.menu_view, true);
 
   ui.menu_close_btn = control_modal_create_round_button(ui.panel, 32, "\U000F0156", ctx->icon_font,
     theme_display_color(current_theme().border), theme_display_color(current_theme().surface_primary), ctx->width_compensation_percent);
   lv_obj_set_style_bg_opa(ui.menu_close_btn, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.menu_close_btn, 0, LV_PART_MAIN);
-  lv_obj_add_flag(ui.menu_close_btn, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.menu_close_btn, true);
   bind_navigation_button_action(ui.menu_close_btn, [](lv_event_t *) {
     climate_hide_action_menu();
   }, nullptr);
@@ -2470,7 +2472,7 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_bg_opa(ui.arc, LV_OPA_TRANSP, LV_PART_KNOB);
   lv_obj_set_style_border_width(ui.arc, 0, LV_PART_KNOB);
   lv_obj_set_style_shadow_width(ui.arc, 0, LV_PART_KNOB);
-  lv_obj_add_flag(ui.arc, LV_OBJ_FLAG_ADV_HITTEST);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_ADV_HITTEST>(ui.arc, true);
 
   lv_obj_add_event_cb(ui.arc, [](lv_event_t *e) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
@@ -2506,9 +2508,9 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.current_dot, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.current_dot, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.current_dot, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.current_dot, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.current_dot, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.current_dot, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.current_dot, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.current_dot, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.current_dot, true);
 
   ui.handle_dot = lv_obj_create(ui.panel);
   theme_set_primary_foreground_fill(ui.handle_dot);
@@ -2517,9 +2519,9 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_border_width(ui.handle_dot, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.handle_dot, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.handle_dot, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.handle_dot, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.handle_dot, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.handle_dot, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.handle_dot, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.handle_dot, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.handle_dot, true);
 
   ui.target_row = lv_obj_create(ui.panel);
   lv_obj_set_size(ui.target_row, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
@@ -2530,8 +2532,8 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_layout(ui.target_row, LV_LAYOUT_FLEX);
   lv_obj_set_style_flex_flow(ui.target_row, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(ui.target_row, LV_FLEX_ALIGN_END, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.target_row, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.target_row, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.target_row, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.target_row, false);
 
   ui.target_lbl = lv_label_create(ui.target_row);
   lv_obj_set_style_text_color(ui.target_lbl, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
@@ -2549,9 +2551,9 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
       ? ctx->range_number_font : ctx->number_font;
     if (range_font) lv_obj_set_style_text_font(label, range_font, LV_PART_MAIN);
     apply_text_width_compensation(label);
-    lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_clear_flag(label, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(label, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(label, true);
     return label;
   };
   ui.low_target_lbl = create_range_target_label();
@@ -2565,7 +2567,7 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
     ? ctx->range_number_font : ctx->number_font;
   if (range_font)
     lv_obj_set_style_text_font(ui.target_separator_lbl, range_font, LV_PART_MAIN);
-  lv_obj_add_flag(ui.target_separator_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.target_separator_lbl, true);
 
   ui.high_target_lbl = create_range_target_label();
 
@@ -2607,8 +2609,8 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_flex_flow(ui.range_toggle, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(ui.range_toggle, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(ui.range_toggle, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.range_toggle, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.range_toggle, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.range_toggle, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.range_toggle, true);
 
   auto create_range_target_button = [&](const char *icon) {
     lv_obj_t *btn = lv_btn_create(ui.range_toggle);
@@ -2618,7 +2620,7 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
     lv_obj_set_style_border_width(btn, 0, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
-    lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
     control_modal_apply_pressed_fill(btn);
     lv_obj_t *label = lv_label_create(btn);
     lv_label_set_display_text(label, icon);
@@ -2655,7 +2657,7 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   lv_obj_set_style_flex_flow(ui.chips, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(ui.chips, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(ui.chips, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_add_flag(ui.chips, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.chips, true);
   lv_obj_set_scroll_dir(ui.chips, LV_DIR_HOR);
   lv_obj_set_scrollbar_mode(ui.chips, LV_SCROLLBAR_MODE_OFF);
 
@@ -2679,11 +2681,11 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
     ui.chips, find_icon("Swap Horizontal"), "Horizontal Swing",
     chip_icon_font, ctx->option_title_font, ctx->option_value_font,
     ctx->width_compensation_percent);
-  lv_obj_add_flag(ui.mode_chip, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(ui.preset_chip, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(ui.fan_chip, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(ui.swing_chip, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(ui.horizontal_swing_chip, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.mode_chip, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.preset_chip, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.fan_chip, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.swing_chip, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.horizontal_swing_chip, true);
   lv_obj_add_event_cb(ui.target_chip, [](lv_event_t *) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (ui.active) climate_open_option_menu(ui.active, "target");
@@ -2732,14 +2734,14 @@ inline void setup_climate_control_button(lv_obj_t *btn, lv_obj_t *icon_lbl,
     lv_label_set_display_text(icon_lbl, (p.icon.empty() || p.icon == "Auto") ? find_icon("Thermostat") : find_icon(p.icon.c_str()));
     if (show_icon) {
       climate_layout_card_icon(icon_lbl);
-      lv_obj_clear_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
     } else {
-      lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
     }
   }
   if (sensor_container) {
-    if (show_icon) lv_obj_add_flag(sensor_container, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(sensor_container, LV_OBJ_FLAG_HIDDEN);
+    if (show_icon) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_container, true);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_container, false);
     climate_layout_card_sensor(sensor_container);
   }
   if (sensor_lbl) lv_label_set_display_text(sensor_lbl, "--");

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "pin_keypad_order.h"
 
 // Shared alarm/screensaver PIN layout. Callers own submission and modal lifetime.
@@ -93,7 +95,7 @@ inline lv_obj_t *pin_keypad_create(lv_obj_t *panel, const ControlModalLayout &la
     lv_obj_set_style_bg_opa(label_parent, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(label_parent, 0, LV_PART_MAIN);
     lv_obj_set_style_pad_all(label_parent, 0, LV_PART_MAIN);
-    lv_obj_clear_flag(label_parent, LV_OBJ_FLAG_SCROLLABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(label_parent, false);
     lv_obj_set_size(label_parent, pin_w, prompt_h);
     lv_obj_align(label_parent, LV_ALIGN_TOP_MID, 0, prompt_top);
   }

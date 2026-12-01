@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "fan_control_modal_lifetime.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -582,7 +584,7 @@ inline lv_obj_t *fan_control_create_tab_button(lv_obj_t *parent, const char *ico
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -615,7 +617,7 @@ inline lv_obj_t *fan_control_create_icon_button(lv_obj_t *parent, const char *ic
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -781,8 +783,8 @@ inline void fan_control_apply_tab_visibility() {
   bool show_direction = visible_tabs.contains(FanControlTab::DIRECTION) && ui.tab == FanControlTab::DIRECTION;
   bool show_light = visible_tabs.contains(FanControlTab::LIGHT) && ui.tab == FanControlTab::LIGHT;
   if (ui.tab_row) {
-    if (show_tab_bar) lv_obj_clear_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
   }
   struct TabVisibility {
     lv_obj_t *btn;
@@ -798,33 +800,33 @@ inline void fan_control_apply_tab_visibility() {
   };
   for (auto &item : buttons) {
     if (!item.btn) continue;
-    if (show_tab_bar && visible_tabs.contains(item.tab)) lv_obj_clear_flag(item.btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(item.btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_tab_bar && visible_tabs.contains(item.tab)) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(item.btn, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(item.btn, true);
     fan_control_style_tab(item.btn, item.tab == ui.tab, ctx->on_color);
   }
   if (ui.power_group) {
-    if (show_power) lv_obj_clear_flag(ui.power_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.power_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_power) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_group, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_group, true);
   }
   if (ui.speed_group) {
-    if (show_speed) lv_obj_clear_flag(ui.speed_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.speed_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_speed) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speed_group, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speed_group, true);
   }
   if (ui.preset_list) {
-    if (show_preset) lv_obj_clear_flag(ui.preset_list, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.preset_list, LV_OBJ_FLAG_HIDDEN);
+    if (show_preset) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.preset_list, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.preset_list, true);
   }
   if (ui.oscillation_group) {
-    if (show_oscillation) lv_obj_clear_flag(ui.oscillation_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.oscillation_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_oscillation) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.oscillation_group, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.oscillation_group, true);
   }
   if (ui.direction_group) {
-    if (show_direction) lv_obj_clear_flag(ui.direction_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.direction_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_direction) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.direction_group, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.direction_group, true);
   }
   if (ui.light_group) {
-    if (show_light) lv_obj_clear_flag(ui.light_group, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.light_group, LV_OBJ_FLAG_HIDDEN);
+    if (show_light) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.light_group, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.light_group, true);
   }
   fan_control_apply_power(ctx);
   fan_control_apply_oscillation(ctx);
@@ -1061,7 +1063,7 @@ inline void fan_control_open_modal(FanCardCtx *ctx) {
   lv_obj_set_style_border_width(ui.speed_group, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.speed_group, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.speed_group, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.speed_group, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.speed_group, false);
   ui.speed_slider = lv_slider_create(ui.speed_group);
   light_control_style_slider(ui.speed_slider, ctx->on_color);
   lv_slider_set_value(ui.speed_slider, slider_clamp_pct(ctx->percentage), LV_ANIM_OFF);

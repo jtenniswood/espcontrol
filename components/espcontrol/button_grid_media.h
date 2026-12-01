@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #include "cover_art.h"
@@ -465,8 +467,8 @@ inline void media_control_apply_availability(lv_obj_t *visual_obj, lv_obj_t *inp
     if (available) lv_obj_clear_state(input_obj, LV_STATE_DISABLED);
     else lv_obj_add_state(input_obj, LV_STATE_DISABLED);
   }
-  if (available) lv_obj_add_flag(input_obj, LV_OBJ_FLAG_CLICKABLE);
-  else lv_obj_clear_flag(input_obj, LV_OBJ_FLAG_CLICKABLE);
+  if (available) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(input_obj, true);
+  else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(input_obj, false);
 }
 
 inline void media_control_refresh_parent_card(MediaControlCtx *ctx) {
@@ -1247,10 +1249,10 @@ inline void media_cover_art_set_idle_placeholder(MediaNowPlayingCtx *ctx,
     if (visible) {
       lv_label_set_display_text(ctx->icon_lbl, find_icon("Music"));
       lv_obj_align(ctx->icon_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
-      lv_obj_clear_flag(ctx->icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, false);
       lv_obj_move_foreground(ctx->icon_lbl);
     } else {
-      lv_obj_add_flag(ctx->icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, true);
     }
   }
   if (ctx->idle_lbl) {
@@ -1258,10 +1260,10 @@ inline void media_cover_art_set_idle_placeholder(MediaNowPlayingCtx *ctx,
       lv_label_set_display_text(ctx->idle_lbl, espcontrol_i18n("Idle"));
       lv_obj_align(ctx->idle_lbl, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       configure_button_label_wrap(ctx->idle_lbl);
-      lv_obj_clear_flag(ctx->idle_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->idle_lbl, false);
       lv_obj_move_foreground(ctx->idle_lbl);
     } else {
-      lv_obj_add_flag(ctx->idle_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->idle_lbl, true);
     }
   }
 }
@@ -1314,9 +1316,9 @@ inline void media_playback_apply_state_to_now_playing_snapshot(
     lv_label_set_display_text(ctx->title_lbl, title.c_str());
     if (!idle_placeholder &&
         (ctx->show_track_details || ctx->external_source_fallback)) {
-      lv_obj_clear_flag(ctx->title_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, false);
     } else {
-      lv_obj_add_flag(ctx->title_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, true);
     }
   }
   if (ctx->artist_lbl) {
@@ -1329,9 +1331,9 @@ inline void media_playback_apply_state_to_now_playing_snapshot(
         espcontrol::cover_art::media_now_playing_artist_visible(
           !artist.empty(), ctx->external_source,
           ctx->show_track_details, ctx->external_source_fallback)) {
-      lv_obj_clear_flag(ctx->artist_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->artist_lbl, false);
     } else {
-      lv_obj_add_flag(ctx->artist_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->artist_lbl, true);
     }
   }
   media_position_now_playing_artist(ctx);
@@ -2390,7 +2392,7 @@ inline void setup_media_action_layout(lv_obj_t *btn, lv_obj_t *icon_lbl,
                                       const ParsedCfg &p) {
   std::string mode = media_card_mode(p.sensor);
   if (icon_lbl) {
-    lv_obj_clear_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
     lv_label_set_display_text(icon_lbl, media_default_icon(mode, p.icon));
     lv_obj_align(icon_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
   }
@@ -2423,12 +2425,12 @@ inline void setup_media_now_playing_layout(lv_obj_t *btn, lv_obj_t *icon_lbl,
     if (available_width > 1) text_width = available_width;
   }
   if (tappable) {
-    lv_obj_add_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(btn, true);
     apply_push_button_transition(btn);
   } else {
-    lv_obj_clear_flag(btn, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(btn, false);
   }
-  if (icon_lbl) lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+  if (icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
   if (title_lbl) {
     if (title_font) lv_obj_set_style_text_font(title_lbl, title_font, LV_PART_MAIN);
     lv_obj_set_style_text_line_space(title_lbl, TITLE_LINE_SPACE, LV_PART_MAIN);
@@ -2525,10 +2527,10 @@ inline void setup_media_volume_button(lv_obj_t *btn, lv_obj_t *icon_lbl,
                                       lv_obj_t *text_lbl,
                                       const ParsedCfg &p) {
   if (icon_lbl) {
-    lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
   }
   if (sensor_container) {
-    lv_obj_clear_flag(sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_container, false);
     lv_obj_align(sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
     lv_obj_move_foreground(sensor_container);
   }
@@ -2558,13 +2560,13 @@ inline lv_obj_t *setup_media_slider_layout(lv_obj_t *btn, lv_obj_t *icon_lbl,
   bool horizontal = true;
 
   if (position) {
-    if (icon_lbl) lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    if (icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
     if (value_lbl) {
       lv_label_set_display_text(value_lbl, "0:00");
       lv_obj_move_foreground(value_lbl);
     }
     if (text_lbl) {
-      lv_obj_clear_flag(text_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(text_lbl, false);
       lv_label_set_display_text(text_lbl, media_position_show_state(p) ? espcontrol_i18n("Paused") : media_action_label(p, mode).c_str());
       lv_obj_align(text_lbl, LV_ALIGN_BOTTOM_LEFT, padding.left, -padding.bottom);
       configure_button_label_wrap(text_lbl);
@@ -2572,7 +2574,7 @@ inline lv_obj_t *setup_media_slider_layout(lv_obj_t *btn, lv_obj_t *icon_lbl,
     }
   } else {
     if (icon_lbl) {
-      lv_obj_clear_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
       lv_label_set_display_text(icon_lbl, media_default_icon(mode, p.icon));
       lv_obj_align(icon_lbl, LV_ALIGN_TOP_LEFT, padding.left, padding.top);
       lv_obj_move_foreground(icon_lbl);
@@ -2688,19 +2690,19 @@ inline void setup_media_control_button(lv_obj_t *btn, lv_obj_t *icon_lbl,
                                        const ParsedCfg &p) {
   bool show_volume = media_control_card_show_volume_number(p);
   if (show_volume) {
-    if (icon_lbl) lv_obj_add_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    if (icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
     if (sensor_container) {
-      lv_obj_clear_flag(sensor_container, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_container, false);
       lv_obj_align(sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_move_foreground(sensor_container);
     }
     if (sensor_lbl) lv_label_set_display_text(sensor_lbl, "--");
     if (unit_lbl) lv_label_set_display_text(unit_lbl, "");
   } else if (icon_lbl) {
-    lv_obj_clear_flag(icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
     lv_label_set_display_text(icon_lbl, media_default_icon(media_card_mode(p.sensor), p.icon));
     lv_obj_align(icon_lbl, LV_ALIGN_TOP_LEFT, 0, 0);
-    if (sensor_container) lv_obj_add_flag(sensor_container, LV_OBJ_FLAG_HIDDEN);
+    if (sensor_container) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_container, true);
   }
   if (text_lbl) {
     std::string label = media_control_card_show_status_label(p)
@@ -2821,8 +2823,8 @@ inline lv_obj_t *media_control_create_progress_fill(lv_obj_t *slider, lv_color_t
   lv_obj_set_style_shadow_width(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
   lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(fill, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(fill, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(fill, false);
   return fill;
 }
 
@@ -2837,8 +2839,8 @@ inline lv_obj_t *media_control_create_progress_handle(lv_obj_t *slider) {
   lv_obj_set_style_border_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(handle, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(handle, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(handle, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(handle, false);
   return handle;
 }
 
@@ -2908,7 +2910,7 @@ inline void media_control_update_progress_handle(lv_obj_t *slider, lv_obj_t *han
   lv_obj_set_size(handle, handle_w, handle_h);
   lv_obj_set_style_radius(handle, handle_w / 2, LV_PART_MAIN);
   lv_obj_align(handle, LV_ALIGN_LEFT_MID, x, 0);
-  lv_obj_clear_flag(handle, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
   lv_obj_move_foreground(handle);
 }
 
@@ -2953,8 +2955,8 @@ inline void media_control_refresh_volume_controls(MediaControlCtx *ctx) {
   const bool arc_interactive = grouped ? group_known :
     espcontrol::media::volume_arc_interactive(ctx->volume_control_mode);
   if (ui.volume_arc) {
-    if (arc_interactive) lv_obj_add_flag(ui.volume_arc, LV_OBJ_FLAG_CLICKABLE);
-    else lv_obj_clear_flag(ui.volume_arc, LV_OBJ_FLAG_CLICKABLE);
+    if (arc_interactive) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.volume_arc, true);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.volume_arc, false);
     lv_obj_set_style_bg_opa(
       ui.volume_arc,
       arc_interactive ? LV_OPA_COVER : LV_OPA_TRANSP,
@@ -2987,9 +2989,9 @@ inline void media_control_refresh_volume(MediaControlCtx *ctx) {
   if (ui.volume_group_lbl) {
     if (grouped) {
       lv_label_set_display_text(ui.volume_group_lbl, espcontrol_i18n("Group"));
-      lv_obj_clear_flag(ui.volume_group_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.volume_group_lbl, false);
     } else {
-      lv_obj_add_flag(ui.volume_group_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.volume_group_lbl, true);
     }
   }
   if (ui.volume_pct_lbl) {
@@ -3161,8 +3163,8 @@ inline void media_control_apply_tab_visibility() {
   if (!ui.active) return;
   const auto visible = media_control_visible_tabs(ui.active);
   if (ui.tab_row) {
-    if (!ui.active->group_only && visible.count > 1) lv_obj_clear_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.tab_row, LV_OBJ_FLAG_HIDDEN);
+    if (!ui.active->group_only && visible.count > 1) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tab_row, true);
   }
   const struct { lv_obj_t *btn; MediaControlTab tab; } buttons[] = {
     {ui.controls_tab, MediaControlTab::CONTROLS},
@@ -3173,8 +3175,8 @@ inline void media_control_apply_tab_visibility() {
   };
   for (const auto &button : buttons) {
     if (!button.btn) continue;
-    if (visible.contains(button.tab)) lv_obj_clear_flag(button.btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(button.btn, LV_OBJ_FLAG_HIDDEN);
+    if (visible.contains(button.tab)) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(button.btn, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(button.btn, true);
     media_control_style_tab(button.btn, button.tab == ui.tab);
   }
 }
@@ -3213,7 +3215,7 @@ inline bool media_control_ensure_progress_tab_button(MediaControlCtx *ctx) {
   if (ctx->group_only) return true;
   if (!ui.tab_row) return false;
   if (!media_control_progress_supported(ctx)) {
-    if (ui.progress_tab) lv_obj_add_flag(ui.progress_tab, LV_OBJ_FLAG_HIDDEN);
+    if (ui.progress_tab) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_tab, true);
     return true;
   }
   if (!ui.progress_tab) {
@@ -3222,7 +3224,7 @@ inline bool media_control_ensure_progress_tab_button(MediaControlCtx *ctx) {
       MediaControlTab::PROGRESS);
   }
   if (!ui.progress_tab) return false;
-  lv_obj_clear_flag(ui.progress_tab, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_tab, false);
   return true;
 }
 
@@ -3234,7 +3236,7 @@ inline bool media_control_ensure_speakers_tab_button(MediaControlCtx *ctx) {
     ctx->grouping_supported, ctx->speaker_discovery_available,
     media_control_group_size(ctx) > 1);
   if (!supported) {
-    if (ui.speakers_tab) lv_obj_add_flag(ui.speakers_tab, LV_OBJ_FLAG_HIDDEN);
+    if (ui.speakers_tab) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speakers_tab, true);
     media_control_ensure_visible_tab(ctx);
     return true;
   }
@@ -3244,7 +3246,7 @@ inline bool media_control_ensure_speakers_tab_button(MediaControlCtx *ctx) {
       MediaControlTab::SPEAKERS);
   }
   if (!ui.speakers_tab) return false;
-  lv_obj_clear_flag(ui.speakers_tab, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speakers_tab, false);
   return true;
 }
 
@@ -3254,7 +3256,7 @@ inline bool media_control_ensure_power_tab_button(MediaControlCtx *ctx) {
   if (ctx->group_only) return true;
   if (!ui.tab_row) return false;
   if (!media_control_power_supported(ctx)) {
-    if (ui.power_tab) lv_obj_add_flag(ui.power_tab, LV_OBJ_FLAG_HIDDEN);
+    if (ui.power_tab) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_tab, true);
     return true;
   }
   if (!ui.power_tab) {
@@ -3263,7 +3265,7 @@ inline bool media_control_ensure_power_tab_button(MediaControlCtx *ctx) {
       MediaControlTab::POWER);
   }
   if (!ui.power_tab) return false;
-  lv_obj_clear_flag(ui.power_tab, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.power_tab, false);
   return true;
 }
 
@@ -3274,7 +3276,7 @@ inline lv_obj_t *media_control_create_box(lv_obj_t *parent) {
   lv_obj_set_style_border_width(box, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(box, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(box, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(box, false);
   return box;
 }
 
@@ -3402,17 +3404,17 @@ inline void media_control_create_progress_tab_content(MediaControlCtx *ctx) {
   if (!ui.progress_slider) return;
   ui.progress_layout_ready = false;
   ui.progress_refresh_pending = true;
-  lv_obj_add_flag(ui.progress_slider, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, true);
   media_control_style_progress_slider(
     ui.progress_slider, theme_display_color(current_theme().surface_primary), ctx->accent_color);
   ui.progress_fill = media_control_create_progress_fill(
     ui.progress_slider, lv_color_hex(ctx->accent_color));
   ui.progress_handle = media_control_create_progress_handle(ui.progress_slider);
-  if (ui.progress_fill) lv_obj_add_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);
-  if (ui.progress_handle) lv_obj_add_flag(ui.progress_handle, LV_OBJ_FLAG_HIDDEN);
+  if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, true);
+  if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, true);
   ui.progress_time_lbl = lv_label_create(ui.content_box);
   if (ui.progress_time_lbl) {
-    lv_obj_add_flag(ui.progress_time_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, true);
     lv_label_set_display_text(ui.progress_time_lbl, "0:00");
     lv_obj_set_style_text_color(ui.progress_time_lbl, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
     lv_obj_set_style_text_align(ui.progress_time_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
@@ -3500,7 +3502,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   lv_obj_set_style_bg_color(ui.volume_arc, lv_color_hex(current_theme().text_primary), LV_PART_KNOB);
   lv_obj_set_style_border_width(ui.volume_arc, 0, LV_PART_KNOB);
   lv_obj_set_style_shadow_width(ui.volume_arc, 0, LV_PART_KNOB);
-  lv_obj_add_flag(ui.volume_arc, LV_OBJ_FLAG_ADV_HITTEST);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_ADV_HITTEST>(ui.volume_arc, true);
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *e) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -3547,7 +3549,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
     lv_obj_set_style_text_align(ui.volume_group_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     if (ctx->label_font) lv_obj_set_style_text_font(ui.volume_group_lbl, ctx->label_font, LV_PART_MAIN);
     apply_text_width_compensation(ui.volume_group_lbl);
-    lv_obj_add_flag(ui.volume_group_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.volume_group_lbl, true);
   }
 
   ui.volume_pct_lbl = lv_label_create(ui.content_box);
@@ -3627,10 +3629,10 @@ inline void media_control_set_speaker_status(const char *text, bool error = fals
   ui.speaker_status_error = error;
   if (!ui.speakers_status_lbl) return;
   if (!error && !show) {
-    lv_obj_add_flag(ui.speakers_status_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speakers_status_lbl, true);
     return;
   }
-  lv_obj_clear_flag(ui.speakers_status_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speakers_status_lbl, false);
   lv_label_set_display_text(ui.speakers_status_lbl, text ? text : "");
   lv_obj_set_style_text_color(
     ui.speakers_status_lbl,
@@ -3679,16 +3681,16 @@ inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
   const uint32_t text_color = row->selected ? readable_text_color_for_bg(bg_color)
                                             : current_theme().text_primary;
   if (row->row) {
-    if (visible) lv_obj_clear_flag(row->row, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(row->row, LV_OBJ_FLAG_HIDDEN);
+    if (visible) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->row, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->row, true);
     theme_set_content_background(row->row, row->selected);
     lv_obj_set_style_bg_color(row->row, lv_color_hex(bg_color), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(row->row, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_border_width(row->row, 0, LV_PART_MAIN);
     const bool clickable = row->available && !row->pending &&
       (!row->selected || row->entity_id != ctx->entity_id);
-    if (clickable) lv_obj_add_flag(row->row, LV_OBJ_FLAG_CLICKABLE);
-    else lv_obj_clear_flag(row->row, LV_OBJ_FLAG_CLICKABLE);
+    if (clickable) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(row->row, true);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(row->row, false);
     lv_obj_set_style_opa(row->row, row->available ? LV_OPA_COVER : LV_OPA_50, LV_PART_MAIN);
     if (media_control_modal_ui().active == ctx) {
       ControlModalLayout layout = control_modal_calc_layout(ctx->width_compensation_percent);
@@ -3712,23 +3714,23 @@ inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
     lv_label_set_display_text(
       row->speaker_icon,
       find_icon(row->selected ? "Speaker Wireless" : "Speaker Off"));
-    lv_obj_clear_flag(row->speaker_icon, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->speaker_icon, false);
     lv_obj_set_style_text_color(row->speaker_icon, lv_color_hex(text_color), LV_PART_MAIN);
   }
   if (row->volume_controls) {
-    if (show_volume) lv_obj_clear_flag(row->volume_controls, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(row->volume_controls, LV_OBJ_FLAG_HIDDEN);
+    if (show_volume) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_controls, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_controls, true);
   }
 #ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
   // Compact rows place the volume buttons directly on the card instead of in
   // a nested container, so their visibility is managed individually.
   if (row->volume_minus_btn) {
-    if (show_volume) lv_obj_clear_flag(row->volume_minus_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(row->volume_minus_btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_volume) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_minus_btn, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_minus_btn, true);
   }
   if (row->volume_plus_btn) {
-    if (show_volume) lv_obj_clear_flag(row->volume_plus_btn, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(row->volume_plus_btn, LV_OBJ_FLAG_HIDDEN);
+    if (show_volume) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_plus_btn, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_plus_btn, true);
   }
 #endif
   const bool volume_enabled = show_volume && row->available && row->volume_known;
@@ -3737,8 +3739,8 @@ inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
     row->volume_plus_btn,
     volume_enabled && row->volume_pct < media_control_volume_max_pct(ctx));
   if (row->volume_label) {
-    if (show_volume) lv_obj_clear_flag(row->volume_label, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(row->volume_label, LV_OBJ_FLAG_HIDDEN);
+    if (show_volume) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_label, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row->volume_label, true);
     lv_obj_set_style_text_color(row->volume_label, lv_color_hex(text_color), LV_PART_MAIN);
     lv_obj_set_style_text_opa(
       row->volume_label, MEDIA_CONTROL_SPEAKER_VOLUME_TEXT_OPA, LV_PART_MAIN);
@@ -4065,7 +4067,7 @@ inline lv_obj_t *media_control_create_speaker_volume_button(
   if (!ctx || !row || !parent) return nullptr;
   lv_obj_t *btn = lv_btn_create(parent);
   // Volume taps belong to this control, not the surrounding membership row.
-  lv_obj_clear_flag(btn, LV_OBJ_FLAG_EVENT_BUBBLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_EVENT_BUBBLE>(btn, false);
   lv_obj_set_size(btn, size, size);
   lv_obj_set_style_radius(btn, size / 2, LV_PART_MAIN);
   theme_set_primary_foreground_fill(btn);
@@ -4076,7 +4078,7 @@ inline lv_obj_t *media_control_create_speaker_volume_button(
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
   lv_obj_t *label = lv_label_create(btn);
-  lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
   lv_label_set_display_text(label, icon);
   if (ctx->icon_font) lv_obj_set_style_text_font(label, ctx->icon_font, LV_PART_MAIN);
   theme_set_content_foreground(label);
@@ -4171,7 +4173,7 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   lv_obj_set_style_border_width(row->row, 0, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(row->row, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(row->row, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(row->row, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(row->row, false);
   control_modal_apply_pressed_fill(row->row);
   lv_obj_set_user_data(row->row, row);
   lv_obj_add_event_cb(row->row, [](lv_event_t *event) {
@@ -4265,8 +4267,8 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   lv_obj_set_style_flex_main_place(row->content_box, LV_FLEX_ALIGN_START, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(row->content_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_track_place(row->content_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_clear_flag(row->content_box, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(row->content_box, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(row->content_box, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(row->content_box, false);
 
   row->speaker_icon = lv_label_create(row->content_box);
   lv_coord_t icon_column_w = control_modal_scaled_px(36, speaker_layout.short_side);
@@ -4290,8 +4292,8 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   lv_obj_set_style_flex_flow(row->text_box, LV_FLEX_FLOW_COLUMN, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(row->text_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(row->text_box, LV_FLEX_ALIGN_START, LV_PART_MAIN);
-  lv_obj_clear_flag(row->text_box, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(row->text_box, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(row->text_box, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(row->text_box, false);
 
   row->name_label = lv_label_create(row->text_box);
   lv_obj_set_width(row->name_label, LV_PCT(100));
@@ -4328,7 +4330,7 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   lv_obj_set_style_flex_flow(row->volume_controls, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
   lv_obj_set_style_flex_main_place(row->volume_controls, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_flex_cross_place(row->volume_controls, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_clear_flag(row->volume_controls, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(row->volume_controls, false);
 
   row->volume_minus_btn = media_control_create_speaker_volume_button(
     ctx, row, row->volume_controls, volume_button_size, find_icon("Minus"), false);
@@ -4404,7 +4406,7 @@ inline void media_control_create_speakers_tab_content(MediaControlCtx *ctx) {
   lv_obj_set_width(ui.speakers_status_lbl, LV_PCT(100));
   lv_obj_set_style_text_align(ui.speakers_status_lbl, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_style_text_color(ui.speakers_status_lbl, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
-  lv_obj_add_flag(ui.speakers_status_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.speakers_status_lbl, true);
   ui.speaker_list = lv_obj_create(ui.speakers_box);
   lv_obj_set_width(ui.speaker_list, LV_PCT(100));
   lv_obj_set_flex_grow(ui.speaker_list, 1);
@@ -4416,7 +4418,7 @@ inline void media_control_create_speakers_tab_content(MediaControlCtx *ctx) {
   lv_obj_set_style_pad_all(ui.speaker_list, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_row(ui.speaker_list, 8, LV_PART_MAIN);
   lv_obj_set_style_pad_column(ui.speaker_list, 0, LV_PART_MAIN);
-  lv_obj_add_flag(ui.speaker_list, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.speaker_list, true);
   lv_obj_set_scroll_dir(ui.speaker_list, LV_DIR_VER);
   lv_obj_set_scrollbar_mode(ui.speaker_list, LV_SCROLLBAR_MODE_OFF);
   lv_obj_add_event_cb(ui.speaker_list, [](lv_event_t *) {
@@ -4721,9 +4723,9 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
     ui.progress_layout_ready = true;
     ui.progress_refresh_pending = true;
     media_control_refresh_progress(ctx);
-    if (ui.progress_fill) lv_obj_clear_flag(ui.progress_fill, LV_OBJ_FLAG_HIDDEN);
-    if (ui.progress_handle) lv_obj_clear_flag(ui.progress_handle, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui.progress_slider, LV_OBJ_FLAG_HIDDEN);
+    if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);
+    if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);
   }
   if (ui.progress_time_lbl) {
     lv_coord_t time_h = title_font && title_font->line_height > 0
@@ -4737,7 +4739,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
     if (time_y < 0) time_y = 0;
     lv_obj_set_size(ui.progress_time_lbl, text_w, time_h);
     lv_obj_align(ui.progress_time_lbl, LV_ALIGN_TOP_MID, 0, time_y);
-    lv_obj_clear_flag(ui.progress_time_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, false);
   }
   lv_obj_t *buttons[5] = {
     ui.shuffle_btn, ui.previous_btn, ui.play_btn, ui.next_btn, ui.repeat_btn};
@@ -4999,7 +5001,7 @@ inline void setup_media_card(BtnSlot &s, const ParsedCfg &p, uint32_t on_color,
                              int col_span = 1,
                              bool custom_background = false,
                              uint32_t progress_color = DEFAULT_ACCENT_COLOR) {
-  lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
   std::string mode = media_card_mode(p.sensor);
   if (mode == "playlist") {
     setup_media_action_layout(s.btn, s.icon_lbl, s.text_lbl, p);
@@ -5021,7 +5023,7 @@ inline void setup_media_card(BtnSlot &s, const ParsedCfg &p, uint32_t on_color,
   }
   if (mode == "now_playing" || mode == "cover_art") {
     const CardPadding padding = capture_card_padding(s.btn);
-    lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
     lv_color_t text_color = lv_obj_get_style_text_color(s.sensor_lbl, LV_PART_MAIN);
     MediaNowPlayingCtx *ctx = new MediaNowPlayingCtx();
     ctx->btn = s.btn;
@@ -5040,9 +5042,9 @@ inline void setup_media_card(BtnSlot &s, const ParsedCfg &p, uint32_t on_color,
     const CardPadding layout_padding = ctx->progress_slider ? padding : CardPadding{};
     lv_obj_set_user_data(s.sensor_container, (void *)ctx);
     if (mode == "cover_art") {
-      if (s.icon_lbl) lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-      if (s.sensor_lbl) lv_obj_add_flag(s.sensor_lbl, LV_OBJ_FLAG_HIDDEN);
-      if (s.unit_lbl) lv_obj_add_flag(s.unit_lbl, LV_OBJ_FLAG_HIDDEN);
+      if (s.icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+      if (s.sensor_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_lbl, true);
+      if (s.unit_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.unit_lbl, true);
       lv_obj_t *title_lbl = lv_label_create(s.btn);
       lv_obj_set_style_text_color(title_lbl, lv_color_white(), LV_PART_MAIN);
       apply_text_width_compensation(title_lbl);
@@ -5054,13 +5056,13 @@ inline void setup_media_card(BtnSlot &s, const ParsedCfg &p, uint32_t on_color,
       apply_text_width_compensation(artist_lbl);
       if (s.text_lbl) {
         lv_label_set_display_text(s.text_lbl, "");
-        lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);
       }
       ctx->title_lbl = title_lbl;
       ctx->artist_lbl = artist_lbl;
       if (!ctx->show_track_details) {
-        lv_obj_add_flag(title_lbl, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(artist_lbl, LV_OBJ_FLAG_HIDDEN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(title_lbl, true);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(artist_lbl, true);
       }
       ctx->artist_below_title = media_cover_art_uses_screensaver_fonts(
         row_span, col_span);
@@ -5072,8 +5074,8 @@ inline void setup_media_card(BtnSlot &s, const ParsedCfg &p, uint32_t on_color,
         media_cover_art_title_line_limit(row_span, col_span),
         true, 0);
       lv_label_set_display_text(ctx->title_lbl, "");
-      lv_obj_add_flag(ctx->title_lbl, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_add_flag(ctx->artist_lbl, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, true);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->artist_lbl, true);
       // Wait for a known, available inactive state before presenting the card
       // as idle. Initial loading and unavailable entities are not idle.
       media_cover_art_set_idle_placeholder(ctx, false);
