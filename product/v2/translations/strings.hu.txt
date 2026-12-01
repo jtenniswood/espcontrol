@@ -318,3 +318,6 @@ ha_disconnected_title=Home Assistant leválasztva
 ha_disconnected_instructions=Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés
 ha_disconnected_path=Beállítások > Eszközök és szolgáltatások\n> ESPHome
 temperature=Jelenleg
+lock_locked=Zárva
+lock_unlocked=Nyitva
+speakers_ungrouped=Nincs csoportban

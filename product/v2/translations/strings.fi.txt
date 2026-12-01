@@ -318,3 +318,6 @@ ha_disconnected_title=Home Assistantin yhteys katkennut
 ha_disconnected_instructions=Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta
 ha_disconnected_path=Asetukset > Laitteet ja palvelut\n> ESPHome
 temperature=Nyt
+lock_locked=Lukittu
+lock_unlocked=Avattu
+speakers_ungrouped=Ryhmittämätön

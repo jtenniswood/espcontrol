@@ -314,6 +314,9 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálně";
+  if (std::strcmp(text, "Locked") == 0) return "Zamčeno";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Neseskupeno";
   return text;
 }
 
@@ -610,6 +613,9 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Lige nu";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Låst op";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ikke grupperet";
   return text;
 }
 
@@ -901,6 +907,9 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuell";
+  if (std::strcmp(text, "Locked") == 0) return "Verriegelt";
+  if (std::strcmp(text, "Unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nicht gruppiert";
   return text;
 }
 
@@ -1202,6 +1211,9 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Ahora";
+  if (std::strcmp(text, "Locked") == 0) return "Bloqueado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   return text;
 }
 
@@ -1506,6 +1518,9 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nyt";
+  if (std::strcmp(text, "Locked") == 0) return "Lukittu";
+  if (std::strcmp(text, "Unlocked") == 0) return "Avattu";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ryhmittämätön";
   return text;
 }
 
@@ -1800,6 +1815,9 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Actuellement";
+  if (std::strcmp(text, "Locked") == 0) return "Verrouillé";
+  if (std::strcmp(text, "Unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Non groupé";
   return text;
 }
 
@@ -2106,6 +2124,9 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "כעת";
+  if (std::strcmp(text, "Locked") == 0) return "נעול";
+  if (std::strcmp(text, "Unlocked") == 0) return "לא נעול";
+  if (std::strcmp(text, "Ungrouped") == 0) return "לא מקובץ";
   return text;
 }
 
@@ -2410,6 +2431,9 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Jelenleg";
+  if (std::strcmp(text, "Locked") == 0) return "Zárva";
+  if (std::strcmp(text, "Unlocked") == 0) return "Nyitva";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nincs csoportban";
   return text;
 }
 
@@ -2707,6 +2731,9 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Attualmente";
+  if (std::strcmp(text, "Locked") == 0) return "Bloccato";
+  if (std::strcmp(text, "Unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Non raggruppato";
   return text;
 }
 
@@ -3006,6 +3033,9 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nå";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Låst opp";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ikke gruppert";
   return text;
 }
 
@@ -3303,6 +3333,9 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Momenteel";
+  if (std::strcmp(text, "Locked") == 0) return "Vergrendeld";
+  if (std::strcmp(text, "Unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Niet gegroepeerd";
   return text;
 }
 
@@ -3603,6 +3636,9 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Obecnie";
+  if (std::strcmp(text, "Locked") == 0) return "Zablokowany";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Bez grupy";
   return text;
 }
 
@@ -3904,6 +3940,9 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Agora";
+  if (std::strcmp(text, "Locked") == 0) return "Trancado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   return text;
 }
 
@@ -4206,6 +4245,9 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Atualmente";
+  if (std::strcmp(text, "Locked") == 0) return "Trancado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   return text;
 }
 
@@ -4510,6 +4552,9 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Acum";
+  if (std::strcmp(text, "Locked") == 0) return "Încuiat";
+  if (std::strcmp(text, "Unlocked") == 0) return "Descuiat";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
   return text;
 }
 
@@ -4815,6 +4860,9 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Сейчас";
+  if (std::strcmp(text, "Locked") == 0) return "Заперто";
+  if (std::strcmp(text, "Unlocked") == 0) return "Отперто";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Без группы";
   return text;
 }
 
@@ -5118,6 +5166,9 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálne";
+  if (std::strcmp(text, "Locked") == 0) return "Zamknuté";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nezoskupené";
   return text;
 }
 
@@ -5418,6 +5469,9 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Trenutno";
+  if (std::strcmp(text, "Locked") == 0) return "Zaklenjeno";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Brez skupine";
   return text;
 }
 
@@ -5717,6 +5771,9 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Just nu";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Olåst";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ogrupperad";
   return text;
 }
 
@@ -6021,6 +6078,9 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Şu anda";
+  if (std::strcmp(text, "Locked") == 0) return "Kilitli";
+  if (std::strcmp(text, "Unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Gruplanmamış";
   return text;
 }
 
@@ -6327,6 +6387,9 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Зараз";
+  if (std::strcmp(text, "Locked") == 0) return "Замкнено";
+  if (std::strcmp(text, "Unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Без групи";
   return text;
 }
 
@@ -6642,6 +6705,9 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Check this device in Home Assistant\nfor an encryption key or connection alert";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Settings > Devices & Services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Currently";
+  if (std::strcmp(key, "lock_locked") == 0) return "Locked";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Unlocked";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ungrouped";
   return key;
 }
 
@@ -6952,6 +7018,9 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálně";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zamčeno";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Neseskupeno";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7254,6 +7323,9 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Lige nu";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Låst op";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke grupperet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7551,6 +7623,9 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuell";
+  if (std::strcmp(key, "lock_locked") == 0) return "Verriegelt";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nicht gruppiert";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7859,6 +7934,9 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Ahora";
+  if (std::strcmp(key, "lock_locked") == 0) return "Bloqueado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8171,6 +8249,9 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nyt";
+  if (std::strcmp(key, "lock_locked") == 0) return "Lukittu";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Avattu";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ryhmittämätön";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8472,6 +8553,9 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Actuellement";
+  if (std::strcmp(key, "lock_locked") == 0) return "Verrouillé";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non groupé";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8786,6 +8870,9 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "כעת";
+  if (std::strcmp(key, "lock_locked") == 0) return "נעול";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "לא נעול";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "לא מקובץ";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9098,6 +9185,9 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Jelenleg";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zárva";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Nyitva";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nincs csoportban";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9402,6 +9492,9 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Attualmente";
+  if (std::strcmp(key, "lock_locked") == 0) return "Bloccato";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non raggruppato";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9708,6 +9801,9 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nå";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Låst opp";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke gruppert";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10009,6 +10105,9 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Momenteel";
+  if (std::strcmp(key, "lock_locked") == 0) return "Vergrendeld";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Niet gegroepeerd";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10317,6 +10416,9 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Obecnie";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zablokowany";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Bez grupy";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10625,6 +10727,9 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Agora";
+  if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10934,6 +11039,9 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Atualmente";
+  if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11246,6 +11354,9 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Acum";
+  if (std::strcmp(key, "lock_locked") == 0) return "Încuiat";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Descuiat";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11559,6 +11670,9 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Сейчас";
+  if (std::strcmp(key, "lock_locked") == 0) return "Заперто";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Отперто";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без группы";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11870,6 +11984,9 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálne";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zamknuté";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nezoskupené";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12178,6 +12295,9 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Trenutno";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zaklenjeno";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Brez skupine";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12483,6 +12603,9 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Just nu";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Olåst";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ogrupperad";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12795,6 +12918,9 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Şu anda";
+  if (std::strcmp(key, "lock_locked") == 0) return "Kilitli";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Gruplanmamış";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13109,6 +13235,9 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Зараз";
+  if (std::strcmp(key, "lock_locked") == 0) return "Замкнено";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без групи";
   return espcontrol_i18n_key_en(key);
 }
 

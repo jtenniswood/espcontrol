@@ -717,6 +717,17 @@
       ],
       "options": [
         {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "reading"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
+        {
           "name": "large_numbers",
           "label": "Large Active Display Numbers",
           "kind": "flag",
@@ -813,6 +824,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "large_numbers",
           "on_pattern",
           "confirm_off",
@@ -851,6 +863,17 @@
         "select"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "reading"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "large_numbers",
           "label": "Large State Numbers",
@@ -1046,6 +1069,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "state_entity",
           "state_unit",
           "state_precision",
@@ -1083,6 +1107,18 @@
         "vacuum"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status",
+            "battery"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "vacuum_mode",
           "label": "Type",
@@ -1152,7 +1188,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": [],
+        "canonicalOptionOrder": ["supporting_information"],
         "migrationActions": [
           "legacy_vacuum_start",
           "legacy_vacuum_dock"
@@ -1191,6 +1227,18 @@
         "lawn_mower"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status",
+            "battery"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "lawn_mower_mode",
           "label": "Type",
@@ -1241,7 +1289,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -1442,6 +1490,19 @@
       }
     },
     "alarm_action": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Alarm",
       "allowInSubpage": true,
       "pickerKey": "alarm",
@@ -1485,7 +1546,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": [],
+        "canonicalOptionOrder": ["supporting_information"],
         "optionHook": "normalize_security_options"
       },
       "default": {
@@ -1688,7 +1749,9 @@
             "status",
             "actual",
             "target",
-            "off"
+            "off",
+            "fan_mode",
+            "preset"
           ],
           "defaultValue": "label",
           "omitDefault": true
@@ -1813,7 +1876,9 @@
             "status",
             "actual",
             "target",
-            "off"
+            "off",
+            "fan_mode",
+            "preset"
           ],
           "defaultValue": "label",
           "omitDefault": true
@@ -1936,6 +2001,18 @@
       ],
       "options": [
         {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status",
+            "position"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
+        {
           "name": "cover_mode",
           "label": "Type",
           "kind": "choice",
@@ -1970,7 +2047,9 @@
           "kind": "choice",
           "values": [
             "position",
-            "off"
+            "off",
+            "tilt",
+            "status"
           ],
           "defaultValue": "position",
           "omitDefault": true
@@ -2025,6 +2104,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "label_display",
           "cover_tabs"
         ],
@@ -2203,6 +2283,19 @@
       }
     },
     "fan_direction": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Fans",
       "allowInSubpage": true,
       "pickerKey": "fan_speed",
@@ -2243,7 +2336,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2258,6 +2351,19 @@
       }
     },
     "fan_oscillate": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Fans",
       "allowInSubpage": true,
       "pickerKey": "fan_speed",
@@ -2298,7 +2404,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2313,6 +2419,19 @@
       }
     },
     "fan_preset": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "show",
+            "off"
+          ],
+          "defaultValue": "show",
+          "omitDefault": true
+        }
+      ],
       "label": "Fans",
       "allowInSubpage": true,
       "pickerKey": "fan_speed",
@@ -2353,7 +2472,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2368,6 +2487,19 @@
       }
     },
     "fan_speed": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "show",
+            "off"
+          ],
+          "defaultValue": "show",
+          "omitDefault": true
+        }
+      ],
       "label": "Fans",
       "allowInSubpage": true,
       "domains": [
@@ -2407,7 +2539,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2518,6 +2650,19 @@
       }
     },
     "fan_switch": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Fans",
       "allowInSubpage": true,
       "pickerKey": "fan_speed",
@@ -2558,7 +2703,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2795,6 +2940,17 @@
       "domains": [],
       "options": [
         {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
+        {
           "name": "internal_mode",
           "label": "Mode",
           "kind": "choice",
@@ -2848,7 +3004,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2863,6 +3019,19 @@
       }
     },
     "light_brightness": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "show",
+            "off"
+          ],
+          "defaultValue": "show",
+          "omitDefault": true
+        }
+      ],
       "label": "Lights",
       "allowInSubpage": true,
       "domains": [
@@ -2900,7 +3069,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2915,6 +3084,19 @@
       }
     },
     "light_switch": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Lights",
       "allowInSubpage": true,
       "pickerKey": "light_brightness",
@@ -2953,7 +3135,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -2968,6 +3150,19 @@
       }
     },
     "light_temperature": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "show",
+            "off"
+          ],
+          "defaultValue": "show",
+          "omitDefault": true
+        }
+      ],
       "label": "Lights",
       "allowInSubpage": true,
       "pickerKey": "light_brightness",
@@ -3018,7 +3213,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -3126,6 +3321,17 @@
       ],
       "options": [
         {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "status"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
+        {
           "name": "lock_mode",
           "label": "Type",
           "kind": "choice",
@@ -3173,7 +3379,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "behavior": {
         "lock": {
@@ -3212,7 +3418,8 @@
           "kind": "choice",
           "values": [
             "off",
-            "state"
+            "state",
+            "group"
           ],
           "defaultValue": "state",
           "omitDefault": true
@@ -3713,6 +3920,12 @@
       "domains": [],
       "options": [
         {
+          "name": "show_status",
+          "label": "Show Status",
+          "kind": "flag",
+          "omitDefault": true
+        },
+        {
           "name": "screensaver_on_lock",
           "label": "Screensaver on lock",
           "kind": "flag",
@@ -3754,7 +3967,8 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
-          "screensaver_on_lock"
+          "screensaver_on_lock",
+          "show_status"
         ]
       },
       "default": {
@@ -3845,6 +4059,17 @@
         "text_sensor"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "reading"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "large_numbers",
           "label": "Large Sensor Numbers",
@@ -4102,6 +4327,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "large_numbers",
           "time_unit",
           "active_color",
@@ -4134,6 +4360,19 @@
       }
     },
     "local_sensor": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "reading"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        }
+      ],
       "label": "Local Sensor",
       "allowInSubpage": true,
       "pickerKey": "sensor",
@@ -4155,6 +4394,19 @@
       }
     },
     "slider": {
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "show",
+            "off"
+          ],
+          "defaultValue": "show",
+          "omitDefault": true
+        }
+      ],
       "label": "Slider",
       "allowInSubpage": true,
       "domains": [
@@ -4195,7 +4447,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -4214,6 +4466,17 @@
       "allowInSubpage": true,
       "domains": [],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "reading"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "subpage_kind",
           "label": "Subpage Type",
@@ -4286,6 +4549,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "subpage_kind",
           "large_numbers"
         ],
@@ -4392,6 +4656,17 @@
         "input_number"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "temperature"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "weather_mode",
           "label": "Type",
@@ -4570,6 +4845,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "wind_source",
           "rainfall_source",
           "pressure_source",
@@ -4601,6 +4877,17 @@
         "image"
       ],
       "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "age"
+          ],
+          "defaultValue": "off",
+          "omitDefault": true
+        },
         {
           "name": "image_label",
           "label": "Show Label",
@@ -4692,6 +4979,7 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
+          "supporting_information",
           "image_label",
           "image_icon",
           "image_modal_mode",

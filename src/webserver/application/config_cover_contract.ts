@@ -48,6 +48,8 @@ export function coverSupportsSupportingInformation(mode?: unknown): boolean {
     return mode === "modal" || mode === "" || mode === "tilt";
 }
 
-export function coverSupportingInformation(options?: string): "position" | "off" {
-    return configOptionValue(options, "label_display") === "off" ? "off" : "position";
+export function coverSupportingInformation(options?: string, mode?: string): "position" | "off" | "tilt" | "status" {
+    const value = configOptionValue(options, "label_display");
+    if (mode === "modal" && (value === "tilt" || value === "status")) return value;
+    return value === "off" ? "off" : "position";
 }

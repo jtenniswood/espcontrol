@@ -318,3 +318,6 @@ ha_disconnected_title=Home Assistant відключено
 ha_disconnected_instructions=Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання
 ha_disconnected_path=Налаштування > Пристрої та служби\n> ESPHome
 temperature=Зараз
+lock_locked=Замкнено
+lock_unlocked=Відімкнено
+speakers_ungrouped=Без групи

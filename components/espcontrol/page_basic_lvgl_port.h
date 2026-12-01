@@ -619,7 +619,8 @@ class PageBasicLvglPort final:public PageRendererPort {
           if (view.climate.number != ClimateCardNumber::ICON) numeric_sublabel_capacity = 97;
         }
         if (view.supporting_information == BasicSupportingInformation::STATUS ||
-            (view.supporting_information == BasicSupportingInformation::STATE && view.media.volume_number))
+            (view.supporting_information == BasicSupportingInformation::STATE &&
+             (view.media.volume_number || view.kind == BasicCardKind::MEDIA_POSITION)))
           numeric_sublabel_capacity = 97;
         if(view.kind==BasicCardKind::ACTION&&actions_.action==nullptr)return false;
         if ((view.kind == BasicCardKind::FAN_SWITCH || view.kind == BasicCardKind::FAN_OSCILLATE)) {
@@ -1027,7 +1028,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       const auto& d = s.definition->definition;
       image_tiles_->bind(token,
                          {d.entity, d.image_trigger(), static_cast<camera::RefreshMode>(d.image.refresh),
-                          static_cast<uint32_t>(d.image.interval_seconds) * 1000, d.image.fit});
+                          static_cast<uint32_t>(d.image.interval_seconds) * 1000, d.image.fit,
+                          d.supporting_information == BasicSupportingInformation::AGE});
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
       lv_obj_set_width(w.label, lv_pct(100));
       lv_obj_set_height(w.label, LV_SIZE_CONTENT);
@@ -1153,6 +1155,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
+      if (definition.supporting_information == BasicSupportingInformation::READING) number = false;
       const bool state_icon =
           definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY ||
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||
@@ -1211,8 +1214,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
     }
     const bool percent_value = definition.kind == BasicCardKind::PERCENT_SLIDER;
-    const bool slider_value = (percent_value && !definition.hide_sublabel) || definition.kind == BasicCardKind::NUMBER_SLIDER ||
-        definition.kind == BasicCardKind::LIGHT_TEMPERATURE;
+    const bool slider_value = definition.supporting_information != BasicSupportingInformation::HIDE &&
+        ((percent_value && !definition.hide_sublabel) || definition.kind == BasicCardKind::NUMBER_SLIDER ||
+         definition.kind == BasicCardKind::LIGHT_TEMPERATURE);
     const auto supporting_text = value.formatted_sublabel ? std::string_view(value.text) : value.sublabel;
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
         (definition.kind == BasicCardKind::CLIMATE ||
@@ -1256,7 +1260,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                     definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::FAN_CONTROL ||
                     definition.kind == BasicCardKind::TIMER ||
                     (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.kind == MediaActionKind::CONTROL_MODAL) ||
-                    definition.hide_sublabel;
+                    definition.hide_sublabel || definition.supporting_information == BasicSupportingInformation::HIDE;
     if (was_stacked && !s.stacked_reading) {
       lv_obj_align(w.label, s.label_layout.align, s.label_layout.x, s.label_layout.y);
       lv_obj_set_width(w.label, s.label_layout.width);
@@ -2111,7 +2115,8 @@ class PageBasicLvglPort final:public PageRendererPort {
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
     percent_feedback(shell, value);
-    if (!shell.definition->definition.hide_sublabel)
+    if (!shell.definition->definition.hide_sublabel &&
+        shell.definition->definition.supporting_information != BasicSupportingInformation::HIDE)
       write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
     update_fill_geometry(shell);
@@ -2601,6 +2606,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_radius(w.forecast, lv_obj_get_style_radius(w.button, LV_PART_MAIN), LV_PART_MAIN);
     lv_obj_set_style_clip_corner(w.forecast, true, LV_PART_MAIN);
     lv_obj_move_background(w.forecast);
+    shell.stacked_reading = ready && surface.policy.age_seconds != UINT32_MAX;
+    shell.bound_title = shell.stacked_reading;
+    if (!shell.stacked_reading) {
+      lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+      lv_obj_set_style_max_height(w.label, shell.title_max_height, LV_PART_MAIN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
+    }
     if (ready) {
       lv_obj_set_style_bg_opa(w.forecast, LV_OPA_TRANSP, LV_PART_MAIN);
       shell.cover.source = surface.source;
@@ -2621,6 +2633,28 @@ class PageBasicLvglPort final:public PageRendererPort {
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_white(), LV_PART_MAIN);
+      if (shell.stacked_reading) {
+        char age[32];
+        const auto seconds = surface.policy.age_seconds;
+        if (seconds < 60)
+          std::snprintf(age, sizeof(age), "%lu s", static_cast<unsigned long>(seconds));
+        else
+          std::snprintf(age, sizeof(age), "%lu min", static_cast<unsigned long>(seconds / 60));
+        const auto* font = theme_.forecast_small_font ? theme_.forecast_small_font : shell.unit_font;
+        lv_obj_set_style_text_font(w.value, font, LV_PART_MAIN);
+        lv_obj_set_style_text_opa(w.value, LV_OPA_70, LV_PART_MAIN);
+        lv_obj_set_style_text_color(w.value, lv_color_white(), LV_PART_MAIN);
+        lv_obj_set_width(w.sensor_container, lv_pct(100));
+        lv_obj_set_width(w.value, lv_pct(100));
+        lv_obj_set_style_max_height(w.value, font->line_height, LV_PART_MAIN);
+        lv_label_set_long_mode(w.value, LV_LABEL_LONG_DOT);
+        lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
+        write(w.unit, shell.unit, active_.unit_capacity, {});
+        write(w.value, shell.number, active_.number_capacity, age);
+        lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
+        position_reading_title(shell);
+      }
     } else {
       lv_obj_set_style_bg_color(w.forecast,
                                 lv_color_hex(d.custom_off ? shell.background : theme_.image_loading_surface),
@@ -2643,7 +2677,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
     }
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
   }
   void image_event(Shell& shell, lv_event_t* event) {
     const auto code = lv_event_get_code(event);
@@ -2886,8 +2919,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     lv_area_t content, reading;
     lv_obj_get_content_coords(w.button, &content);
-    lv_obj_get_coords(top, &reading);
-    lv_obj_get_transformed_area(top, &reading, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);
+    if (top == detail) {
+      reading.y2 = content.y1 - 1;
+    } else {
+      lv_obj_get_coords(top, &reading);
+      lv_obj_get_transformed_area(top, &reading, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);
+    }
     const auto* font = lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
     const auto line_space = lv_obj_get_style_text_line_space(w.label, LV_PART_MAIN);
     const int scale = std::max<int>(256, lv_obj_get_style_transform_scale_y(w.label, LV_PART_MAIN));

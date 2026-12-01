@@ -18,7 +18,7 @@ struct PageImageTileSource {
   std::string_view entity, trigger;
   camera::RefreshMode refresh{camera::RefreshMode::OFF};
   uint32_t interval_ms{10000};
-  bool fit{false};
+  bool fit{false}, show_age{false};
 };
 class PageImageTileEnvironment : public PageImageEnvironment {
  public:
@@ -37,6 +37,7 @@ struct PageImageTileSnapshot {
   bool bound{false}, pending{false}, can_open{false};
   PageImageTileStatus status{PageImageTileStatus::UNAVAILABLE};
   uint64_t asset{0};
+  uint32_t age_seconds{UINT32_MAX};
 };
 // A fixed policy record per leased downloader, sharing the pool with cover art.
 // Bind/unbind/observer work never allocates or starts I/O. Pump image maintenance,
@@ -235,6 +236,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
       result.status = PageImageTileStatus::READY;
       result.asset = image.asset;
+      if (r.source.show_age && r.policy.last_tile_completed) {
+        const auto elapsed = (now_() - r.policy.last_tile_completed) / 1000;
+        result.age_seconds = elapsed < 60 ? elapsed : elapsed - elapsed % 60;
+      }
       return result;
     }
     if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
@@ -289,9 +294,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
       maintain(slot);
       auto& r = records_[slot];
       if (!r.token.binding) continue;
-      const auto status = snapshot(r.token).status;
-      if (status != r.status) {
-        r.status = status;
+      const auto surface = snapshot(r.token);
+      if (surface.status != r.status || surface.age_seconds != r.age_seconds) {
+        r.status = surface.status;
+        r.age_seconds = surface.age_seconds;
         ++revision_;
       }
     }
@@ -306,7 +312,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     PageImageRefreshState policy;
     std::string selected;
     uint64_t serial{0}, handled_asset{0};
-    uint32_t started{0}, deadline{0}, endpoint{0};
+    uint32_t started{0}, deadline{0}, endpoint{0}, age_seconds{UINT32_MAX};
     PageImageTileStatus status{PageImageTileStatus::LOADING};
     bool dirty{false}, forced{false}, stale_unavailable{false}, cancelled_unavailable{false};
     bool request_scheduled{false}, deferred_scheduled{false}, failure_seen{false}, waiting{false},

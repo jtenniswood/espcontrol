@@ -204,6 +204,44 @@ inline std::string card_supporting_information_options(std::string_view type, co
   return mode == card_runtime_supporting_information_default(type) ? "" : "supporting_information=" + mode;
 }
 
+inline std::string additional_card_supporting_information(
+    std::string_view type, std::string_view sensor, std::string_view precision, const std::string &options) {
+  const auto mode = cfg_option_value(options, "supporting_information");
+  if (mode.empty()) return "";
+  if (mode == "reading" &&
+      ((type.empty() && !sensor.empty()) ||
+       (type == "action" && !cfg_option_value(options, "state_entity").empty()) ||
+       (type == "subpage" && !sensor.empty() && sensor != "indicator") ||
+       type == "sensor" || type == "local_sensor")) return mode;
+  if (mode == "off" && (type == "light_brightness" || type == "light_temperature" ||
+      type == "fan_speed" || type == "fan_preset" || type == "slider" || type == "option_select" ||
+      (type == "action" && (sensor == "select.select_option" || sensor == "input_select.select_option"))))
+    return mode;
+  if ((mode == "state" && type == "media" && (sensor == "play_pause" || sensor == "position")) ||
+      (mode == "group" && type == "media" && sensor == "speaker_group") ||
+      (mode == "age" && type == "image") ||
+      (mode == "temperature" && type == "weather" && precision.empty()) ||
+      (mode == "battery" && (type == "vacuum" || type == "lawn_mower"))) return mode;
+  const bool cover_button = type == "cover" && (sensor == "toggle" || sensor == "open" ||
+      sensor == "close" || sensor == "stop" || sensor == "set_position");
+  if (mode == "position" && cover_button) return mode;
+  if (mode == "status" && (cover_button ||
+      type == "fan_switch" || type == "fan_direction" || type == "fan_oscillate" ||
+      type == "light_switch" || type == "alarm_action" ||
+      (type == "lock" && (sensor == "lock" || sensor == "unlock")) ||
+      (type == "internal" && sensor != "push") ||
+      ((type == "vacuum" || type == "lawn_mower") && sensor != "status"))) return mode;
+  return "";
+}
+
+inline void retain_additional_card_supporting_information(
+    std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
+    const std::string &original) {
+  const auto mode = additional_card_supporting_information(type, sensor, precision, original);
+  if (!mode.empty() && cfg_option_value(options, "supporting_information").empty())
+    options = "supporting_information=" + mode + (options.empty() ? "" : "," + options);
+}
+
 inline std::string normalize_card_color_value(std::string value) {
   if (!value.empty() && value[0] == '#') value.erase(0, 1);
   if (value.size() != 6) return "";
@@ -614,8 +652,9 @@ inline std::string cover_card_options_normalized(const std::string &options,
   const bool modal = card_runtime_cover_modal_mode(mode);
   if (!modal && !mode.empty() && mode != "tilt") return "";
   std::string out;
-  if (cfg_option_value(options, LABEL_DISPLAY_OPTION) == "off")
-    out = std::string(LABEL_DISPLAY_OPTION) + "=off";
+  const auto display = cfg_option_value(options, LABEL_DISPLAY_OPTION);
+  if (display == "off" || (modal && (display == "tilt" || display == "status")))
+    out = std::string(LABEL_DISPLAY_OPTION) + "=" + display;
   if (modal) {
     const auto tabs = normalize_cover_control_tabs_value(cfg_option_value(options, COVER_CONTROL_TABS_OPTION));
     if (tabs != card_runtime_cover_control_tabs_default()) {
@@ -1617,6 +1656,7 @@ inline std::string normalize_saved_config_subpage_options(
 }
 
 inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
+  const auto original_options = p.options;
   const std::string card_colors = card_color_options_normalized(p.options);
   p.options = options_without_card_colors(p.options);
   migrate_saved_config_action_legacy(p);
@@ -1690,6 +1730,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   normalize_saved_config_sensor(p, was_legacy_text_sensor,
                                 normalize_saved_config_sensor_fields,
                                 sensor_card_options_normalized);
+  retain_additional_card_supporting_information(p.options, p.type, p.sensor, p.precision, original_options);
   if (!card_colors.empty()) {
     if (!p.options.empty()) p.options += ",";
     p.options += card_colors;

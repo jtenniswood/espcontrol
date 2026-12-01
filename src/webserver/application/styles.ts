@@ -109,6 +109,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn.sp-weather-wind-card>.sp-btn-label{max-height:none}" +
         ".sp-editable-title{cursor:text;pointer-events:auto}.sp-editable-title:focus-visible{outline:2px solid currentColor;outline-offset:2px}" +
         ".sp-card-name-input{display:block;box-sizing:border-box;width:100%;min-width:0;margin:0;padding:0;border:0;border-bottom:1px solid currentColor;border-radius:0;outline:none;background:transparent;color:inherit;font:inherit;line-height:inherit;user-select:text}" +
+        ".sp-image-age-card .sp-image-label-stack{display:flex;flex-direction:column;align-items:flex-start}" +
+        ".sp-btn-compact.sp-image-age-card .sp-image-label-text{max-height:1.2em;white-space:nowrap;text-overflow:ellipsis}" +
+        ".sp-image-age-card .sp-image-label-stack>.sp-card-sublabel{display:block}" +
         ".sp-image-label-stack:has(.sp-card-name-input){min-width:5em;max-width:100%;font-size:var(--btn-label);line-height:1.2;color:#fff}" +
         ".sp-sensor-badge{position:absolute;top:var(--sensor-top);right:var(--sensor-right);font-size:var(--sensor-fs);opacity:.5}" +
         ".sp-sensor-preview{display:flex;align-items:baseline;gap:.18em;color:var(--card-text-color,var(--preview-text-primary))}" +

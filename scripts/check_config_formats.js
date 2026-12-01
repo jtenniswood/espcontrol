@@ -740,7 +740,7 @@ const switchOptionSpecs = hooks.cardContractOptions("");
 const switchOptionByName = Object.fromEntries(switchOptionSpecs.map((option) => [option.name, option]));
 assert.deepStrictEqual(
   Array.from(switchOptionSpecs, (option) => option.name),
-  ["large_numbers", "confirmation_mode", "on_pattern", "confirm_message", "confirm_yes", "confirm_no"],
+  ["supporting_information", "large_numbers", "confirmation_mode", "on_pattern", "confirm_message", "confirm_yes", "confirm_no"],
   "switch option specs preserve current option order"
 );
 assert.deepStrictEqual(
@@ -766,7 +766,7 @@ const sensorOptionSpecs = hooks.cardContractOptions("sensor");
 const sensorOptionByName = Object.fromEntries(sensorOptionSpecs.map((option) => [option.name, option]));
 assert.deepStrictEqual(
   Array.from(sensorOptionSpecs, (option) => option.name),
-  ["large_numbers", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
+  ["supporting_information", "large_numbers", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
   "sensor option specs preserve current option order"
 );
 assert.strictEqual(sensorOptionByName.threshold_colors.label, "Threshold colours");
@@ -1643,9 +1643,15 @@ for (const [type, entity, sensor, unit, mode, otherOptions] of [
   ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
   ["timer", "timer.office", "confirm", "3", "off", ""],
   ["media", "media_player.office", "control_modal", "", "off", "label_display=label,number_display=volume"],
+  ["", "switch.office", "sensor.power", "W", "reading", "confirm_off"],
+  ["action", "script.office", "script.turn_on", "", "reading", "state_entity=sensor.power,state_precision=text"],
+  ["cover", "cover.office", "close", "", "position", ""],
+  ["media", "media_player.office", "speaker_group", "", "group", ""],
+  ["image", "camera.office", "", "", "age", "image_label"],
+  ["sensor", "", "sensor.power", "W", "reading", ""],
 ]) {
   const card = {
-    type, entity, sensor, unit, label: "Office", icon: "Fan", icon_on: "Auto", precision: "",
+    type, entity, sensor, unit, label: "Office", icon: type === "image" ? "Auto" : "Fan", icon_on: "Auto", precision: "",
     options: ["supporting_information=" + mode, otherOptions].filter(Boolean).join(","),
   };
   assertButtonRoundTrip(hooks, type + " supporting information", card, false);

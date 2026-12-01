@@ -82,7 +82,9 @@ struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
 };
-enum class BasicSupportingInformation : uint8_t { OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE };
+enum class BasicSupportingInformation : uint8_t {
+  OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE
+};
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};

@@ -60,6 +60,8 @@ export function registerClimateCardTypes(
                 ["status", "Status"],
                 ["actual", "Actual"],
                 ["target", "Target"],
+                ["fan_mode", "Fan Mode"],
+                ["preset", "Preset"],
             ],
         },
         numberDisplay: {
@@ -182,7 +184,7 @@ export function registerClimateCardTypes(
             }
             syncIconFields();
             cardSettings.appendChild(iconFields);
-            helpers.renderCardSegmentControl(cardSettings, b, helpers, {
+            const supportingControl = helpers.renderCardSegmentControl(cardSettings, b, helpers, {
                 segment: Object.assign({}, CLIMATE_CARD_METADATA.labelDisplay, {
                     value: function (this: any) { return climateLabelDisplayMode(b); },
                     onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
@@ -192,6 +194,7 @@ export function registerClimateCardTypes(
                     },
                 }),
             });
+            supportingControl.segment.classList.add("sp-segment-scroll");
             cardSettings.appendChild(labelField);
             var precisionField: any = helpers.selectField("Temperature Settings", helpers.idPrefix + "climate-precision", [
                 ["", "10"],
@@ -241,6 +244,8 @@ export function registerClimateCardTypes(
             const label = (b.label && b.label.trim()) || "Climate";
             const supportingMode = labelMode === "label" && numberMode === "actual" ? "target" : labelMode;
             const sublabel = supportingMode === "off" ? ""
+                : supportingMode === "fan_mode" ? "Auto"
+                : supportingMode === "preset" ? "Eco"
                 : supportingMode === "actual" && numberMode !== "actual" ? "Actual " + actualVal + unit
                 : supportingMode === "target" && numberMode !== "target" ? "Target " + targetVal + unit : "Idle";
             function climateLabelHtml(this: any) {
