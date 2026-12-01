@@ -459,7 +459,7 @@ if ".sp-media-cover-tint{position:absolute;inset:-2px;background:rgba(49,49,49,.
     raise SystemExit("Web preview media cover tint must use the 60% standard card grey")
 for required in (
     ".sp-btn-big .sp-media-cover-details-title{font-size:var(--media-cover-artist)}",
-    ".sp-btn-big.sp-media-cover-control-fonts .sp-media-cover-details-title{font-size:calc(var(--btn-label)*1.75)}",
+    ".sp-btn-big.sp-media-cover-control-fonts .sp-media-cover-details-title{font-size:var(--media-control-title)}",
     ".sp-btn-extra-large .sp-media-cover-details-title,.sp-btn-portrait-large .sp-media-cover-details-title{font-size:var(--media-cover-title)}",
     ".sp-btn-extra-large .sp-media-cover-details-row .sp-media-now-artist,.sp-btn-portrait-large .sp-media-cover-details-row .sp-media-now-artist{font-size:var(--media-cover-artist)}",
     ".sp-btn-extra-large .sp-media-cover-details-row .sp-media-now-artist{font-weight:300}",

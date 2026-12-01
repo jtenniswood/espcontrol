@@ -19,10 +19,7 @@
       "portrait": {
         "slots": 18
       },
-      "continuousCorners": true,
-      "btn": {
-        "smallTextSize": 1.5625
-      }
+      "continuousCorners": true
     },
     "firmware": {
       "package": {
@@ -40,9 +37,6 @@
       "portrait": {
         "cols": 3,
         "rows": 6
-      },
-      "grid": {
-        "gap": 0.78125
       }
     },
     "firmware": {
