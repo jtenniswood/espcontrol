@@ -2082,13 +2082,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell.dragging || snapshot.fill_known) {
       const auto percent = static_cast<unsigned>(shell.dragging ? lv_slider_get_value(widget.slider)
                                                                 : snapshot.percent);
-      const char* key = snapshot.kind == PagePercentSliderKind::COVER_POSITION ? "Open"
-                      : snapshot.kind == PagePercentSliderKind::COVER_TILT ? "Tilt" : nullptr;
-      const char* caption = key && theme_.translate ? theme_.translate(key) : nullptr;
-      if (key && (!caption || std::strcmp(caption, key) == 0))
-        caption = snapshot.kind == PagePercentSliderKind::COVER_POSITION ? "open" : "tilt";
-      if (caption)
-        std::snprintf(value, sizeof(value), "%u%% %s", percent, caption);
+      const bool tilt = snapshot.kind == PagePercentSliderKind::COVER_TILT;
+      if (tilt || snapshot.kind == PagePercentSliderKind::COVER_POSITION)
+        format_cover_sublabel(value, sizeof(value), percent, tilt, theme_.translate);
       else
         std::snprintf(value, sizeof(value), "%u%%", percent);
     }

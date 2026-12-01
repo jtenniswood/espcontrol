@@ -186,6 +186,7 @@ struct BasicCardState {
 // nor owns a copy of HA state. The result's views last until the next delivery.
 std::string_view basic_folder_child_indicator(const PageStore &,CardId);
 const char *basic_card_default_label(const BasicCardDefinition &,PageCardTranslate translate=nullptr);
+void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool tilt, PageCardTranslate translate);
 bool read_basic_indicator(ConfigurationHandle,std::string_view,PageEntityStateRuntime &,BasicFolderMode=BasicFolderMode::ENTITY);
 PagePercentSliderSnapshot read_basic_percent_slider(const BasicCardDefinition&, ConfigurationHandle,
                                                     PageEntityStateRuntime&, PagePercentSliderRuntime*);

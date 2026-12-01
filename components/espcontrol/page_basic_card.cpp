@@ -60,6 +60,13 @@ PageEntityValue find(PageEntityStateRuntime &state,ConfigurationHandle handle,
   return {};
 }
 }
+void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool tilt, PageCardTranslate translate) {
+  const char* key = tilt ? "Tilt" : "Open";
+  const char* caption = translate ? translate(key) : nullptr;
+  if (!caption || std::strcmp(caption, key) == 0) caption = tilt ? "tilt" : "open";
+  std::snprintf(text, capacity, "%u%% %s", percent, caption);
+}
+
 bool basic_card_is_forecast(const PageStore &store,CardId id) {
   const auto* card = store.card(id);
   if (!card) return false;
@@ -499,6 +506,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
         return false;
       out.unit = {};
       out.kind = BasicCardKind::COVER;
+      out.hide_sublabel = cfg_option_value(options, LABEL_DISPLAY_OPTION) == "off";
       out.push_feedback = true;
       out.default_label = "Cover";
       if (out.icon.empty() || out.icon == "Auto") out.icon = "Blinds";
@@ -1421,9 +1429,20 @@ BasicCardState read_basic_card(
   }
   if(card.kind==BasicCardKind::COVER) {
     std::optional<uint8_t> percent;
-    for(size_t ordinal=0;ordinal<state.dependency_count(handle);++ordinal) {
-      const auto value=state.dependency(handle,ordinal);
-      if(value.entity==card.entity&&value.attribute=="current_position"){percent=state.last_percent(handle,ordinal);break;}
+    for (size_t ordinal = 0; ordinal < state.dependency_count(handle); ++ordinal) {
+      const auto value = state.dependency(handle, ordinal);
+      if (value.entity == card.entity && value.attribute == "current_position") {
+        percent = state.last_percent(handle, ordinal);
+        break;
+      }
+    }
+    if (!card.hide_sublabel) {
+      if (percent && available(primary)) {
+        format_cover_sublabel(result.text, sizeof(result.text), *percent, false, translate);
+        result.formatted_sublabel = true;
+      } else {
+        result.sublabel = "--";
+      }
     }
     if(percent) {result.on=*percent>0;result.fill_percent=100-*percent;}
     else {

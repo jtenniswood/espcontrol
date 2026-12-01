@@ -1204,18 +1204,21 @@ assert(hooks.buttonTypePreviewFor("cover", coverPositionButton).labelHtml.includ
 assert(!hooks.buttonTypePreviewFor("cover", { ...coverPositionButton, options: "label_display=off" })
   .labelHtml.includes("sp-card-sublabel"), "cover position preview respects Supporting Information Off");
 
-const coverModalPreview = hooks.buttonTypePreviewFor("cover", {
+const coverModalButton = {
   entity: "cover.office_blind",
   label: "Office Blind",
   icon: "Blinds",
   icon_on: "Blinds Open",
   sensor: "modal",
   type: "cover",
-});
+};
+const coverModalPreview = hooks.buttonTypePreviewFor("cover", coverModalButton);
 assert(coverModalPreview.iconHtml.includes("sp-slider-preview"), "cover modal preview shows read-only position track");
 assert(coverModalPreview.iconHtml.includes("mdi-blinds"), "cover modal preview uses the cover icon");
 assert(!coverModalPreview.labelHtml.includes("sp-type-badge"), "cover modal preview omits the card-type badge");
-assert(!coverModalPreview.labelHtml.includes("sp-card-sublabel"), "cover modal preview matches the panel and shows the card name only");
+assert(coverModalPreview.labelHtml.includes("40% open"), "cover modal preview shows supporting position text");
+assert(!hooks.buttonTypePreviewFor("cover", { ...coverModalButton, options: "label_display=off" })
+  .labelHtml.includes("sp-card-sublabel"), "cover modal preview respects Supporting Information Off");
 
 const coverCommandPreview = hooks.buttonTypePreviewFor("cover", {
   entity: "cover.office_blind",

@@ -588,15 +588,19 @@ inline std::string normalize_cover_control_tabs_value(const std::string &value) 
 
 inline std::string cover_card_options_normalized(const std::string &options,
                                                  const std::string &mode) {
-  if (mode.empty() || mode == "tilt") {
-    return cfg_option_value(options, LABEL_DISPLAY_OPTION) == "off"
-               ? std::string(LABEL_DISPLAY_OPTION) + "=off" : "";
+  const bool modal = card_runtime_cover_modal_mode(mode);
+  if (!modal && !mode.empty() && mode != "tilt") return "";
+  std::string out;
+  if (cfg_option_value(options, LABEL_DISPLAY_OPTION) == "off")
+    out = std::string(LABEL_DISPLAY_OPTION) + "=off";
+  if (modal) {
+    const auto tabs = normalize_cover_control_tabs_value(cfg_option_value(options, COVER_CONTROL_TABS_OPTION));
+    if (tabs != card_runtime_cover_control_tabs_default()) {
+      if (!out.empty()) out += ',';
+      out += std::string(COVER_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+    }
   }
-  if (!card_runtime_cover_modal_mode(mode)) return "";
-  std::string tabs = normalize_cover_control_tabs_value(
-    cfg_option_value(options, COVER_CONTROL_TABS_OPTION));
-  if (tabs == card_runtime_cover_control_tabs_default()) return "";
-  return std::string(COVER_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  return out;
 }
 
 inline bool climate_control_tab_token_valid(const std::string &value) {
