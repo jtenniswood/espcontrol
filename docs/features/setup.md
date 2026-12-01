@@ -47,7 +47,7 @@ Some cards show a live value or status below the card name. This works on both t
 
 - [Climate](/card-types/climate) can show status, actual temperature, or target temperature. Choose **Supporting Information → Off** to hide the line.
 - [Cover](/card-types/covers) shows the open percentage in **All Controls** and **Slider: Position**, or the tilt percentage in **Slider: Tilt**. Choose **Supporting Information → Off** to hide the line.
-- [Lights](/card-types/lights) and [Fans](/card-types/fans) offer live readings in **All Controls**. [Timer](/card-types/timers) and [Media All Controls](/card-types/media) can show status. These options default to **Off**.
+- [Lights](/card-types/lights) and [Fans](/card-types/fans) offer live readings in **All Controls**. [Timer](/card-types/timers) and [Media All Controls](/card-types/media) can show status. The defaults are **Brightness**, **Speed**, **Status**, and **Playback State**, respectively. Choose **Off** to hide the line.
 - [Doors & Windows](/card-types/doors-windows) and [Presence](/card-types/presence) have a **Show Status** toggle. One-tap [Garage Door](/card-types/garage-doors) and [Gate](/card-types/gates) cards offer **Supporting Information → Status**.
 - [Sliders](/card-types/sliders), [Option Select](/card-types/option-select), and [Fan Preset](/card-types/fans#how-it-works-on-the-panel) show the current value or selection below the name.
 

@@ -5,7 +5,7 @@
     "media_player"
   ],
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "state"], "defaultValue": "off", "omitDefault": true},
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "state"], "defaultValue": "state", "omitDefault": true},
     {
       "name": "media_mode",
       "label": "Type",

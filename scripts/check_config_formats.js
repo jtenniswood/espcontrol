@@ -1639,10 +1639,10 @@ assert.strictEqual(
   "saved alarm action subtype remains represented in subpages");
 
 for (const [type, entity, sensor, unit, mode, otherOptions] of [
-  ["light_control", "light.office", "", "", "brightness", "light_tabs=power"],
+  ["light_control", "light.office", "", "", "temperature", "light_tabs=power"],
   ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
-  ["timer", "timer.office", "confirm", "3", "status", ""],
-  ["media", "media_player.office", "control_modal", "", "state", "label_display=label,number_display=volume"],
+  ["timer", "timer.office", "confirm", "3", "off", ""],
+  ["media", "media_player.office", "control_modal", "", "off", "label_display=label,number_display=volume"],
 ]) {
   const card = {
     type, entity, sensor, unit, label: "Office", icon: "Fan", icon_on: "Auto", precision: "",

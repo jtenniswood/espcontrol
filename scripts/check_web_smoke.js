@@ -1118,8 +1118,12 @@ for (const [type, sensor, mode, detail] of [
   const preview = hooks.buttonTypePreviewFor(type, card);
   assert(preview.labelHtml.includes("Room Name") && preview.labelHtml.includes(detail),
     type + "/" + mode + " shows the name and supporting information");
-  const off = hooks.buttonTypePreviewFor(type, { ...card, options: "" });
-  assert(!off.labelHtml.includes("sp-card-sublabel"), type + " defaults supporting information to Off");
+  const defaultPreview = hooks.buttonTypePreviewFor(type, { ...card, options: "" });
+  const defaultDetail = { light_control: "65%", fan_control: "80%", timer: "Idle", media: "Playing" }[type];
+  assert(defaultPreview.labelHtml.includes("Room Name") && defaultPreview.labelHtml.includes(defaultDetail),
+    type + " shows the default supporting information");
+  const off = hooks.buttonTypePreviewFor(type, { ...card, options: "supporting_information=off" });
+  assert(!off.labelHtml.includes("sp-card-sublabel"), type + " respects explicit Off");
 }
 
 

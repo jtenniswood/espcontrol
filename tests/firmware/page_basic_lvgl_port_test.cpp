@@ -704,9 +704,9 @@ struct Fixture {
         ";Controls;Home;Auto;indicator;;subpage;;",
         "media_player.room;;Unused Glyph;Auto;volume;;media;;volume_max=60",
         "media_player.room;Ignored;Unused "
-        "Glyph;Auto;control_modal;;media;;number_display=volume,volume_max=60",
-        "media_player.room;Ignored;Auto;Auto;control_modal;;media;;",
-        "media_player.room;Fixed;Auto;Auto;control_modal;;media;;label_display=label",
+        "Glyph;Auto;control_modal;;media;;supporting_information=off,number_display=volume,volume_max=60",
+        "media_player.room;Ignored;Auto;Auto;control_modal;;media;;supporting_information=off",
+        "media_player.room;Fixed;Auto;Auto;control_modal;;media;;supporting_information=off,label_display=label",
         "media_player.room;;Auto;Auto;speaker_group;;media;;number_display=volume,label_display=status"};
     for (uint8_t slot = 1; slot <= cards.size(); ++slot)
       assert(writer.append_button(slot, reinterpret_cast<const uint8_t*>(cards[slot - 1]),
@@ -714,7 +714,7 @@ struct Fixture {
     const std::string child =
         "~B,1,2,3,4|,light.child,Child,Auto,Auto,sensor.temp,W,1,|M,media_player.room,Volume,Auto,Auto,"
         "volume,,,volume_max=60|S,,Temp,Auto,Auto,sensor.temp,°C,1,|M,media_player.room,Controls,Auto,Auto,"
-        "control_modal,,,number_display=volume";
+        "control_modal,,,supporting_information=off%2Cnumber_display=volume";
     assert(writer.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
            PanelConfigStatus::OK);
     const std::string key = "button_order", order = "1,2,3,4,5,6";

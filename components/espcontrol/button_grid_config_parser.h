@@ -187,18 +187,21 @@ inline std::string cfg_option_value(const std::string &options, const char *name
 }
 
 inline std::string card_supporting_information(std::string_view type, const std::string &options) {
+  const auto* default_value = card_runtime_supporting_information_default(type);
+  if (!*default_value) return "";
   const auto value = cfg_option_value(options, "supporting_information");
-  if ((type == "light_control" && (value == "brightness" || value == "temperature")) ||
+  if (value == "off" ||
+      (type == "light_control" && (value == "brightness" || value == "temperature")) ||
       (type == "fan_control" && (value == "speed" || value == "preset")) ||
       (type == "timer" && value == "status") ||
       (type == "media" && value == "state"))
     return value;
-  return "";
+  return default_value;
 }
 
 inline std::string card_supporting_information_options(std::string_view type, const std::string &options) {
   const auto mode = card_supporting_information(type, options);
-  return mode.empty() ? "" : "supporting_information=" + mode;
+  return mode == card_runtime_supporting_information_default(type) ? "" : "supporting_information=" + mode;
 }
 
 inline std::string normalize_card_color_value(std::string value) {

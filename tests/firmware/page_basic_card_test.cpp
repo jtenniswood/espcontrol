@@ -1909,11 +1909,11 @@ void media_control_profile(const DeviceUiLimits& limits) {
   };
   exercise("media_player.room;Custom;Unused Glyph;Auto;volume;;media;;volume_max=60", false, false);
   exercise(
-      "media_player.room;Custom;Unused Glyph;Auto;control_modal;;media;;number_display=volume,volume_max=60",
+      "media_player.room;Custom;Unused Glyph;Auto;control_modal;;media;;supporting_information=off,number_display=volume,volume_max=60",
       true, true);
   exercise(
       "media_player.room;Custom;Unused "
-      "Glyph;Auto;control_modal;;media;;label_display=label,number_display=volume,volume_max=60",
+      "Glyph;Auto;control_modal;;media;;supporting_information=off,label_display=label,number_display=volume,volume_max=60",
       false, true);
   Fixture icon(limits, "media_player.room;;;;control_modal;;media;;");
   BasicCardDefinition card;
