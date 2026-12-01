@@ -31,7 +31,7 @@
     "firmware": {
       "package": {
         "substitutions": {
-          "clock_font_size": "\"140\""
+          "clock_font_size": "\"152\""
         },
         "backlightPwmFrequency": {
           "wifi": "1000Hz",
