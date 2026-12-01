@@ -1,0 +1,35 @@
+name: Share P4-86 auto-detect test firmware
+
+on:
+  push:
+    branches: [share-p4-86-auto-test]
+    paths: [.github/workflows/share-p4-86-auto-test.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download and verify the exact test binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir firmware
+          cd firmware
+          release_api="repos/${GITHUB_REPOSITORY}/releases/assets"
+          gh api -H 'Accept: application/octet-stream' "$release_api/800181491" > esp32-p4-86-auto-test.factory.bin
+          gh api -H 'Accept: application/octet-stream' "$release_api/800181494" > esp32-p4-86-auto-test.ota.bin
+          cat > SHA256SUMS-p4-86-auto.txt <<'CHECKSUMS'
+          14f5b6055e63139eb74bef9702bcf6430b6b8f1bb07233f3d306816fc42f7c87  esp32-p4-86-auto-test.factory.bin
+          e218a5b4e2887077828b12d4c9affc1f8a97d5c07fdbf6bc962690a2be95f2da  esp32-p4-86-auto-test.ota.bin
+          CHECKSUMS
+          sha256sum --check SHA256SUMS-p4-86-auto.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dev-p4-86-auto
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 90
