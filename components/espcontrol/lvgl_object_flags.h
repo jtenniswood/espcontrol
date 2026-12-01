@@ -1,5 +1,7 @@
 #pragma once
 
+#ifndef ESPCONTROL_LVGL_FLAG_STUBS
+
 #include "lvgl.h"
 
 namespace espcontrol::lvgl_flags {
@@ -54,3 +56,5 @@ template<uint32_t Flag> inline bool is_set(lv_obj_t *obj) {
 }
 
 }  // namespace espcontrol::lvgl_flags
+
+#endif  // ESPCONTROL_LVGL_FLAG_STUBS
