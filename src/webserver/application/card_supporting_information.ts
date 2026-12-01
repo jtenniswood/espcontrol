@@ -17,12 +17,19 @@ const labels: Record<string, string> = {
     group: "Speaker Count",
     battery: "Battery",
     age: "Snapshot Age",
+    source: "Source",
+    player: "Destination Player",
+    media_type: "Media Type",
 };
+
+const modalMediaModes = ["off", "state"];
+const playlistSupportingModes = ["off", "source", "player", "media_type"];
 
 export function supportingInformation(type: string, options: unknown): string {
     const value = configOptionValue(options, option);
     const spec = cardContractOptionSpec(type, option);
-    return value !== "group" && spec?.values?.includes(value) ? value : spec?.defaultValue ?? "off";
+    return spec?.values?.includes(value) && (type !== "media" || modalMediaModes.includes(value))
+        ? value : spec?.defaultValue ?? "off";
 }
 
 export function normalizeSupportingInformation(type: string, options: unknown): string {
@@ -32,7 +39,7 @@ export function normalizeSupportingInformation(type: string, options: unknown): 
 }
 
 export function renderSupportingInformation(panel: HTMLElement, card: any, helpers: any, onChange?: () => void) {
-    const modes: string[] = (cardContractOptionSpec(card.type, option)?.values ?? []).filter((mode: string) => mode !== "group");
+    const modes: string[] = card.type === "media" ? modalMediaModes : (cardContractOptionSpec(card.type, option)?.values ?? []);
     helpers.renderCardSegmentControl(panel, card, helpers, {
         label: "Supporting Information",
         options: modes.map(mode => [mode, labels[mode]]),
@@ -69,6 +76,7 @@ export function additionalSupportingModes(card: any): readonly string[] {
         case "vacuum": case "lawn_mower":
             return mode === "status" ? ["off", "battery"] : ["off", "status", "battery"];
         case "media":
+            if (mode === "playlist") return playlistSupportingModes;
             return mode === "speaker_group" ? ["off", "group"] : mode === "play_pause" || mode === "position"
                 ? ["off", "state"] : [];
         case "weather": return !card.precision ? ["off", "temperature"] : [];

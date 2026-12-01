@@ -83,7 +83,7 @@ struct BasicAccessOptions {
   bool command, status;
 };
 enum class BasicSupportingInformation : uint8_t {
-  OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE
+  OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE, MEDIA_SOURCE, MEDIA_PLAYER, MEDIA_TYPE
 };
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
@@ -110,7 +110,7 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload or colour rule source.
+  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
@@ -120,6 +120,7 @@ struct BasicCardDefinition {
   std::string_view qr_payload() const {
     return time_unit;
   }
+  std::string_view media_shortcut_caption() const { return time_unit; }
   bool text_overlay{false}, hide_sublabel{false};
   BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};

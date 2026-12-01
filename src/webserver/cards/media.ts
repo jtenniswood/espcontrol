@@ -74,6 +74,9 @@ export function registerMediaCardTypes(
         mediaPlaylistContentType,
         setMediaPlaylistContentId,
         setMediaPlaylistContentType,
+        playlistPlayerLabel,
+        updatePlaylistPlayerLabel,
+        mediaPlaylistSupportingText,
         mediaPlaylistPlayerSource,
         setMediaPlaylistPlayerSource,
     } = mediaOptions;
@@ -844,6 +847,17 @@ export function registerMediaCardTypes(
                     placeholder: "e.g. Morning Playlist",
                     rerender: true,
                 });
+                const playerName = helpers.renderCardTextField(playlistCardSettings, b, helpers, {
+                    label: "Destination Player Name",
+                    idSuffix: "playlist-player-label",
+                    bindName: "",
+                    placeholder: "Optional, e.g. Office Sonos",
+                    value: () => playlistPlayerLabel(b),
+                });
+                playerName.input.addEventListener("change", () => {
+                    updatePlaylistPlayerLabel(b, playerName.input.value);
+                    helpers.saveField("options", b.options);
+                });
             }
             if (b.sensor !== "play_pause" && b.sensor !== "now_playing" &&
                 b.sensor !== "cover_art" &&
@@ -982,7 +996,8 @@ export function registerMediaCardTypes(
             }
             return {
                 iconHtml: '<span class="sp-btn-icon mdi mdi-' + (b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : info.icon) + '"></span>',
-                labelHtml: cardBadgeLabelHtml(helpers, mode === "play_pause" && b.precision === "state" ? "Playing" : label, MEDIA_CARD_METADATA.preview.badge),
+                labelHtml: cardBadgeLabelHtml(helpers, mode === "play_pause" && b.precision === "state" ? "Playing" : label,
+                    MEDIA_CARD_METADATA.preview.badge, mode === "playlist" ? mediaPlaylistSupportingText(b) : undefined),
                 labelEditable: mode !== "play_pause" || b.precision !== "state",
             };
         },

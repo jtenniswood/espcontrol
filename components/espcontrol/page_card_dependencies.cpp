@@ -237,7 +237,8 @@ class CardEmitter {
       case Driver::MEDIA_POSITION:
         return pair(config.entity) && progress(config.entity);
       case Driver::MEDIA_PLAYLIST:
-        return pair(config.entity) && content(config.entity);
+        return pair(config.entity) && content(config.entity) &&
+               (detail != "player" || pair(config.entity, "friendly_name"));
       case Driver::MEDIA_NOW_PLAYING:
         if (cfg_option_token_present(config.options, MEDIA_COVER_ART_OPTION)) return cover_art(config);
         return content(config.entity) && pair(config.entity,"source") && metadata(config.entity) &&

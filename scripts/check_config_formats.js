@@ -1658,6 +1658,9 @@ for (const [type, entity, sensor, unit, mode, otherOptions] of [
   ["action", "script.office", "script.turn_on", "", "reading", "state_entity=sensor.power,state_precision=text"],
   ["cover", "cover.office", "close", "", "position", ""],
   ["media", "media_player.office", "speaker_group", "", "group", ""],
+  ["media", "media_player.office", "playlist", "", "source", "playlist_content_id=spotify%3Aplaylist%3Aabc"],
+  ["media", "media_player.office", "playlist", "", "player", "playlist_content_id=track,playlist_player_label=Studio%2C Sonos"],
+  ["media", "media_player.office", "playlist", "", "media_type", "playlist_content_id=track,playlist_content_type=album"],
   ["image", "camera.office", "", "", "age", "image_label"],
   ["sensor", "", "sensor.power", "W", "reading", ""],
 ]) {

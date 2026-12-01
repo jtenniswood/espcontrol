@@ -74,6 +74,7 @@ constexpr const char *MEDIA_SPEAKER_GROUP_ENTITY_OPTION = card_runtime_option_na
 constexpr const char *MEDIA_PLAYLIST_CONTENT_ID_OPTION = card_runtime_option_name_playlist_content_id();
 constexpr const char *MEDIA_PLAYLIST_CONTENT_TYPE_OPTION = card_runtime_option_name_playlist_content_type();
 constexpr const char *MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION = card_runtime_option_name_playlist_player_source();
+constexpr const char *MEDIA_PLAYLIST_PLAYER_LABEL_OPTION = card_runtime_option_name_playlist_player_label();
 // Extract the Nth semicolon-delimited field from a config string
 inline std::string cfg_field(const std::string &cfg, int idx) {
   size_t start = 0;
@@ -216,6 +217,8 @@ inline std::string additional_card_supporting_information(
   if (mode == "off" && (type == "light_brightness" || type == "light_temperature" ||
       type == "fan_speed" || type == "fan_preset" || type == "slider" || type == "option_select" ||
       (type == "action" && (sensor == "select.select_option" || sensor == "input_select.select_option"))))
+    return mode;
+  if (type == "media" && sensor == "playlist" && (mode == "source" || mode == "player" || mode == "media_type"))
     return mode;
   if ((mode == "state" && type == "media" && (sensor == "play_pause" || sensor == "position")) ||
       (mode == "group" && type == "media" && sensor == "speaker_group") ||
@@ -445,6 +448,11 @@ inline std::string media_card_options_normalized(const std::string &options,
     if (!player_source.empty()) {
       if (!out.empty()) out += ",";
       out += std::string(MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION) + "=" + encode_compact_field(player_source);
+    }
+    const auto player_label = trim_saved_option_value(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION));
+    if (!player_label.empty()) {
+      if (!out.empty()) out += ",";
+      out += std::string(MEDIA_PLAYLIST_PLAYER_LABEL_OPTION) + "=" + encode_compact_field(player_label);
     }
     return out;
   }

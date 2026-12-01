@@ -6412,7 +6412,7 @@ async function assertInlineCardNames(page, nativeState, label) {
     }
   }
   // The same families must still rename and persist when they display the name.
-  for (const [type, config] of [
+  for (const [type, config, expectedDetail] of [
     ["climate status", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=status"],
     ["climate actual", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=actual"],
     ["climate target", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=target"],
@@ -6436,6 +6436,10 @@ async function assertInlineCardNames(page, nativeState, label) {
     ["cover position status", "cover.blind;Custom name;Blinds;Auto;toggle;;cover;;supporting_information=position"],
     ["speaker group status", "media_player.living;Custom name;Auto;Auto;speaker_group;;media;;supporting_information=group"],
     ["track position status", "media_player.living;Custom name;Auto;Auto;position;;media;;supporting_information=state"],
+    ["media source status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Spotify"],
+    ["media player status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=player,playlist_content_id=test", "Office Sonos"],
+    ["media type status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=media_type,playlist_content_id=test,playlist_content_type=album", "Album"],
+    ["media playlist off", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;playlist_content_id=test"],
     ["slider off", "number.volume;Custom name;Auto;Auto;;;slider;;supporting_information=off"],
     ["alarm", "alarm_control_panel.home;Custom name;Security;Auto;;;alarm;;label_display=name"],
     ["garage", "cover.garage;Custom name;Garage;Auto;;;garage;;label_display=label"],
@@ -6446,6 +6450,7 @@ async function assertInlineCardNames(page, nativeState, label) {
     await page.waitForFunction(() => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === "Custom name");
     if (type.includes("status") || type === "climate actual" || type === "climate target") {
       const detail = page.locator('.sp-main [data-slot="1"] .sp-card-sublabel');
+      if (expectedDetail) assert.strictEqual(await detail.textContent(), expectedDetail);
       assert(await detail.isVisible() && await detail.textContent(), `${label}: ${type} retains supporting text`);
       assert.strictEqual(await title.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
     }
