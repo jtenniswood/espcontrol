@@ -7,6 +7,8 @@
 namespace espcontrol::lvgl_flags {
 
 #if LVGL_VERSION_MINOR >= 6
+template<uint32_t> inline constexpr bool dependent_false = false;
+
 inline void set_user_flag(lv_obj_t *obj, uint32_t bit, bool enabled) {
   // LVGL allocates optional widget attributes even when clearing an unset flag.
   if (lv_obj_get_user_flag(obj, bit) != enabled) lv_obj_set_user_flag(obj, bit, enabled);
@@ -49,7 +51,7 @@ template<uint32_t Flag> inline bool is_set(lv_obj_t *obj) {
   else if constexpr (Flag == LV_OBJ_FLAG_USER_2) return lv_obj_get_user_flag(obj, 1);
   else if constexpr (Flag == LV_OBJ_FLAG_USER_3) return lv_obj_get_user_flag(obj, 2);
   else if constexpr (Flag == LV_OBJ_FLAG_USER_4) return lv_obj_get_user_flag(obj, 3);
-  else static_assert(Flag != Flag, "Unsupported LVGL object flag query");
+  else static_assert(dependent_false<Flag>, "Unsupported LVGL object flag query");
 #else
   return lv_obj_has_flag(obj, static_cast<lv_obj_flag_t>(Flag));
 #endif
