@@ -22,7 +22,7 @@ Use a Lawn Mower card when you want to show the mower state, start mowing, send 
 
 | Type | What it does |
 |---|---|
-| **Status** | Shows the mower state, such as mowing, docked, paused, returning, error, unavailable, or unknown. |
+| **Status** | Shows the mower state below the card name. With the label left blank, it uses the Home Assistant friendly name when available. |
 | **Start Mowing** | Sends `lawn_mower.start_mowing`. |
 | **Dock** | Sends `lawn_mower.dock`. |
 | **Pause / Resume** | Sends `lawn_mower.pause` while the mower is mowing, and `lawn_mower.start_mowing` otherwise. |

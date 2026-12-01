@@ -48,8 +48,7 @@ Use this when you only need quick on/off control.
 
 ## Brightness
 
-- The current brightness appears below the card name as a percentage. Colour Temperature cards show the selected value in kelvin.
-Brightness mode gives the card a vertical fill bar.
+Brightness mode gives the card a vertical fill bar and shows the current percentage below the card name.
 
 - Drag the fill bar to set brightness from 0 to 100 percent.
 - Releasing the slider sends `light.turn_on` with `brightness_pct`.
@@ -60,7 +59,7 @@ Use this when you want direct dimmer-style control from the panel.
 
 ## Colour Temperature
 
-Colour Temperature mode controls the white temperature of a light.
+Colour Temperature mode controls the white temperature of a light and shows the current value in kelvin below the card name.
 
 - Drag the fill bar to move between the configured minimum and maximum Kelvin values.
 - The default range is **2000 K** to **6500 K**.

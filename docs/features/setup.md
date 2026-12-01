@@ -41,6 +41,17 @@ Select an existing card and choose **Edit** to change its entity, label, icon, o
 
 To choose another type for a new card, close its settings and start again from the empty slot. Local cards such as Clock, Screen Lock, and Internal Switches do not need a Home Assistant entity; check the [card guide](/card-types/) for requirements.
 
+## Supporting Information
+
+Some cards show a live value or status below the card name. This works on both the home screen and subpages. Open **Layout**, select the card, and choose **Edit**. Look under **Card Settings** for supporting information options when available.
+
+- [Climate](/card-types/climate) can show status, actual temperature, or target temperature. Choose **Supporting Information → Off** to hide the line.
+- [Cover](/card-types/covers) shows the open percentage in **All Controls** and **Slider: Position**, or the tilt percentage in **Slider: Tilt**. Choose **Supporting Information → Off** to hide the line.
+- [Doors & Windows](/card-types/doors-windows) and [Presence](/card-types/presence) have a **Show Status** toggle. One-tap [Garage Door](/card-types/garage-doors) and [Gate](/card-types/gates) cards offer **Supporting Information → Status**.
+- [Sliders](/card-types/sliders), [Option Select](/card-types/option-select), and [Fan Preset](/card-types/fans#how-it-works-on-the-panel) show the current value or selection below the name.
+
+On a **1×1** card with supporting information visible, the panel uses one line for the name and one for the supporting information. Long text is shortened to fit below the icon or main reading. Hiding the supporting line gives the name room to wrap. Larger cards can show more title lines where space allows.
+
 <span id="moving-cards"></span>
 <span id="card-sizes"></span>
 

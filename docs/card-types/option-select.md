@@ -28,7 +28,7 @@ The panel automatically reads the entity's current value and its available optio
 
 ## How It Works on the Panel
 
-When Home Assistant reports the entity state, the card shows that value on the card. When you tap the card, EspControl opens the option list from the entity's `options` attribute.
+The card keeps its name visible and shows the selected value from Home Assistant on the line below. When you tap the card, EspControl opens the option list from the entity's `options` attribute.
 
 Choosing an option sends:
 

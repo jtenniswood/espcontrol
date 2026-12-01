@@ -33,7 +33,7 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 ### All Controls Interaction
 
 - **Tap** the card to open the full-screen cover controls.
-- The card fill shows the closed amount. With **Supporting Information** on, the text shows the open percentage from Home Assistant.
+- The card fill shows how far the cover is closed. With **Supporting Information** on, the line below the card name shows the open percentage from Home Assistant. It shows **--** while the position is unavailable.
 - The **Simple Controls** tab shows the supported actions: **Up**, **Stop**, and **Down**. For tilt-only covers, these use Home Assistant's tilt commands.
 - The **Position** tab lets you drag the cover position from 0 to 100 percent, and is hidden when the entity does not support position control.
 - The **Tilt** tab appears only when the Home Assistant cover entity supports tilt, and lets you drag the cover tilt from 0 to 100 percent.
