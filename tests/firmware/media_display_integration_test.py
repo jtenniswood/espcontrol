@@ -46,7 +46,7 @@ bool cover_art_external_input_active = false;
 std::string cover_art_media_source, cover_art_title, cover_art_artist;
 #define id(x) x
 struct Label { std::string text; bool hidden = false; };
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
+void lv_obj_set_hidden(Label *label, bool hidden) { label->hidden = hidden; }
 struct MediaNowPlayingCtx {
   bool source_known = false, external_source = false, cover_art_mode = false;
   bool external_source_fallback = false, show_track_details = true, play_pause_background = false;
@@ -64,8 +64,6 @@ void media_cover_art_set_idle_placeholder(MediaNowPlayingCtx*, bool) {}
 void image_card_clear_media_artwork(void*) {}
 void image_card_set_media_artwork_suppressed(void*, bool) {}
 void lv_label_set_display_text(Label *label, const char *text) { label->text = normalize_display_text(text); }
-void lv_obj_clear_flag(Label *label, int) { label->hidden = false; }
-void lv_obj_add_flag(Label *label, int) { label->hidden = true; }
 void media_position_now_playing_artist(MediaNowPlayingCtx*) {}
 void set_card_checked_state(Label*, bool) {}
 '''

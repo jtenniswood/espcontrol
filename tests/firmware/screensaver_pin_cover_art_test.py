@@ -23,15 +23,13 @@ source = r'''
 #include "screensaver_pin.h"
 #include "display_mode_controller.h"
 #define id(value) value
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 constexpr int LV_OPA_50 = 128, LV_OPA_COVER = 255;
 struct Widget { bool hidden = false; } widget, button, icon, pill, pause_button;
 Widget *cover_art_screensaver = &widget;
 Widget *cover_art_playback_button = &button, *cover_art_playback_icon = &icon;
 Widget *cover_art_track_controls = &pill, *cover_art_track_pause_button = &pause_button;
-bool lv_obj_has_flag(Widget *obj, int) { return obj->hidden; }
-void lv_obj_add_flag(Widget *obj, int) { obj->hidden = true; }
-void lv_obj_clear_flag(Widget *obj, int) { obj->hidden = false; }
+bool lv_obj_is_hidden(Widget *obj) { return obj->hidden; }
+void lv_obj_set_hidden(Widget *obj, bool hidden) { obj->hidden = hidden; }
 void lv_label_set_text(Widget *, const char *) {}
 void lv_obj_set_style_opa(Widget *, int, int) {}
 bool square_panel = false;

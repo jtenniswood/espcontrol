@@ -76,7 +76,7 @@ struct lv_obj_t {
 bool lv_obj_check_type(const lv_obj_t *obj, const lv_obj_class_t *type) {
   return obj->type == type;
 }
-bool lv_obj_has_flag(const lv_obj_t *obj, lv_obj_flag_t flag) { return (obj->flags & flag) != 0; }
+bool lv_obj_get_user_flag(lv_obj_t *obj, uint32_t bit) { return (obj->flags & (LV_OBJ_FLAG_USER_1 << bit)) != 0; }
 bool lv_obj_has_state(const lv_obj_t *obj, int state) { return (obj->state & state) != 0; }
 lv_style_res_t lv_obj_get_local_style_prop(lv_obj_t *obj, lv_style_prop_t prop, lv_style_value_t *value, int selector) {
   assert(prop == LV_STYLE_BG_COLOR);
@@ -92,8 +92,11 @@ lv_style_res_t lv_obj_get_local_style_prop(lv_obj_t *obj, lv_style_prop_t prop, 
   }
   return LV_STYLE_RES_FOUND;
 }
-void lv_obj_add_flag(lv_obj_t *obj, lv_obj_flag_t flag) { obj->flags |= flag; }
-void lv_obj_clear_flag(lv_obj_t *obj, lv_obj_flag_t flag) { obj->flags &= ~flag; }
+void lv_obj_set_user_flag(lv_obj_t *obj, uint32_t bit, bool enabled) {
+  const uint32_t flag = LV_OBJ_FLAG_USER_1 << bit;
+  if (enabled) obj->flags |= flag;
+  else obj->flags &= ~flag;
+}
 lv_obj_t *lv_obj_get_parent(const lv_obj_t *obj) { return obj->parent; }
 int lv_obj_get_style_bg_opa(const lv_obj_t *obj, int) { return obj->opacity; }
 lv_color_t lv_obj_get_style_bg_color(const lv_obj_t *obj, int part) {

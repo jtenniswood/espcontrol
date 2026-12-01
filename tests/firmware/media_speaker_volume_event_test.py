@@ -64,6 +64,18 @@ lv_obj_t *lv_btn_create(lv_obj_t *parent) {
 lv_obj_t *lv_label_create(lv_obj_t *parent) { return lv_btn_create(parent); }
 void lv_obj_clear_flag(lv_obj_t *obj, int flag) { obj->flags &= ~flag; }
 void lv_obj_add_flag(lv_obj_t *obj, int flag) { obj->flags |= flag; }
+inline void lv_obj_set_hidden(lv_obj_t *obj, bool hidden) {
+  if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+void lv_obj_set_clickable(lv_obj_t *obj, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+}
+void lv_obj_set_event_bubble(lv_obj_t *obj, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);
+  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE);
+}
 void lv_obj_set_user_data(lv_obj_t *obj, void *data) { obj->user_data = data; }
 void *lv_obj_get_user_data(lv_obj_t *obj) { return obj->user_data; }
 [[maybe_unused]] void *lv_event_get_target(lv_event_t *event) { return event->target; }

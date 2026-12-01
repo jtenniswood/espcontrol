@@ -584,7 +584,7 @@ def test_rotation_refresh_preserves_native_scene() -> None:
             assert eager_call not in sensors, f"{slug}: startup/refresh must not enter the legacy renderer"
         boot = sensors.split("\nesphome:", 1)[1]
         assert boot.count("page_native_device_start(") == 1, f"{slug}: exactly one native owner"
-        assert "lv_obj_add_flag(slots[" not in sensors, f"{slug}: geometry changes must be transactional"
+        assert "lv_obj_set_hidden(slots[" not in sensors, f"{slug}: geometry changes must be transactional"
 
 
 def test_restored_display_sensors_bind_without_reboot() -> None:
@@ -946,10 +946,10 @@ def test_weather_card_mode_visibility_reset() -> None:
     )
     assert match, "current weather setup is missing"
     body = match.group(0)
-    assert "lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "lv_obj_set_hidden(slot.icon_lbl, false)" in body, (
         "current weather cards must restore the icon after forecast mode hid it"
     )
-    assert "lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "lv_obj_set_hidden(slot.sensor_container, true)" in body, (
         "current weather cards must hide the forecast sensor row"
     )
 

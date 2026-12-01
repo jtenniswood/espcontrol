@@ -111,10 +111,22 @@ void set_card_disabled_state(lv_obj_t *obj, bool disabled) {
   else lv_obj_clear_state(obj, LV_STATE_DISABLED);
 }
 bool lv_obj_has_flag(lv_obj_t *obj,int flag){return (obj->flags & flag)!=0;}
+inline bool lv_obj_is_hidden(lv_obj_t *obj) { return lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN); }
 constexpr int LV_OPA_50 = 128, MEDIA_CONTROL_SPEAKER_VOLUME_TEXT_OPA = 204;
 using lv_coord_t = int;
 void lv_obj_add_flag(lv_obj_t *obj, int flag) { obj->flags |= flag; }
 void lv_obj_clear_flag(lv_obj_t *obj, int flag) { obj->flags &= ~flag; }
+inline void lv_obj_set_hidden(lv_obj_t *obj, bool hidden) {
+  if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
+}
+void lv_obj_set_clickable(lv_obj_t *obj, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+}
+bool lv_obj_get_user_flag(lv_obj_t *obj, unsigned bit) {
+  return bit == 1 && lv_obj_has_flag(obj, LV_OBJ_FLAG_USER_2);
+}
 void lv_obj_set_style_opa(lv_obj_t *, int, int) {}
 void lv_obj_set_style_text_opa(lv_obj_t *, int, int) {}
 int lv_obj_get_height(lv_obj_t *obj) { return obj->area.y2 - obj->area.y1 + 1; }

@@ -140,8 +140,7 @@ constexpr uint32_t IMAGE_CARD_RETRY_INTERVAL_MS = 2000;
 constexpr uint32_t IMAGE_CARD_STARTUP_RETRY_MS = 30000;
 constexpr uint32_t IMAGE_CARD_ATTRIBUTE_REQUEST_TIMEOUT_MS = 10000;
 constexpr uint32_t IMAGE_CARD_MODAL_REFRESH_DELAY_MS = 1000;
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
-bool lv_obj_has_flag(Widget *w, int) { return w->hidden; }
+bool lv_obj_is_hidden(Widget *w) { return w->hidden; }
 void lv_obj_move_background(Widget *) {}
 void lv_obj_move_foreground(Widget *) {}
 constexpr int LV_PART_MAIN = 0;

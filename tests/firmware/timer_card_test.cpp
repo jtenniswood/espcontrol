@@ -15,7 +15,6 @@ uint32_t millis() { return now_ms; }
 struct lv_obj_t { std::string text; bool checked = false; };
 struct lv_timer_t { void *data; };
 struct lv_font_t {};
-constexpr int LV_OBJ_FLAG_HIDDEN = 1, LV_PART_MAIN = 0;
 int timers = 0;
 lv_timer_t *lv_timer_create(void (*)(lv_timer_t *), uint32_t, void *p) { ++timers; return new lv_timer_t{p}; }
 void lv_timer_del(lv_timer_t *t) { --timers; delete t; }
@@ -30,8 +29,8 @@ void set_card_checked_state(lv_obj_t *o, bool active) {
   ++checked_state_updates;
   o->checked = active;
 }
-void lv_obj_add_flag(lv_obj_t *, int) {}
-void lv_obj_clear_flag(lv_obj_t *, int) {}
+constexpr int LV_PART_MAIN = 0;
+void lv_obj_set_hidden(lv_obj_t *, bool) {}
 void lv_obj_set_style_text_font(lv_obj_t *, const lv_font_t *, int) {}
 const char *espcontrol_i18n(const char *s) { return s; }
 using Callback = std::function<void(esphome::StringRef)>;

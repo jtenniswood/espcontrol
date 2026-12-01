@@ -57,9 +57,6 @@ auto *clock_label = &label;
 auto *clock_screensaver = &overlay;
 auto *clock_date_label = &date;
 struct Switch { bool state = false; } clock_screensaver_show_date;
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
-void lv_obj_clear_flag(Widget *widget, int) { widget->hidden = false; }
-void lv_obj_add_flag(Widget *widget, int) { widget->hidden = true; }
 const char *espcontrol_i18n(const char *text) { return text; }
 struct Setting { std::string state = "FFFFFF"; } schedule_clock_text_color;
 bool clock_format_12h = false;
@@ -155,6 +152,7 @@ layout_source = r'''
 #include <cassert>
 using lv_coord_t = int;
 struct Widget { int w, h, x = 0, y = 0; Widget *parent = nullptr; };
+void lv_obj_set_hidden(Widget *widget, bool hidden) { widget->hidden = hidden; }
 using lv_obj_t = Widget;
 using lv_disp_t = int;
 constexpr int LV_SIZE_CONTENT = -1;

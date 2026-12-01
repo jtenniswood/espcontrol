@@ -165,11 +165,10 @@ source += "\nnamespace esphome::artwork_image {\n" + prepare_method[0] + "\n" + 
 # Run the production LVGL visibility bindings against main/subpage object trees.
 source += r"""
 struct lv_obj_t { lv_obj_t *parent = nullptr; bool hidden = false; int invalidations = 0; };
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 lv_obj_t *active_screen = nullptr;
 lv_obj_t *lv_scr_act() { return active_screen; }
 lv_obj_t *lv_obj_get_parent(lv_obj_t *widget) { return widget->parent; }
-bool lv_obj_has_flag(lv_obj_t *widget, int) { return widget->hidden; }
+bool lv_obj_is_hidden(lv_obj_t *widget) { return widget->hidden; }
 void lv_obj_invalidate(lv_obj_t *widget) { ++widget->invalidations; }
 using Artwork = esphome::artwork_image::ArtworkImage;
 struct ImageCardCtx {
