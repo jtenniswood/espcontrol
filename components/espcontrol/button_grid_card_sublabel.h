@@ -1,7 +1,5 @@
 #pragma once
 
-#include "lvgl.h"
-
 constexpr int CARD_SUBLABEL_GAP = 2;
 
 inline void apply_card_sublabel_style(lv_obj_t *label, lv_obj_t *card,
