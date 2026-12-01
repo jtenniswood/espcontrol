@@ -338,3 +338,5 @@ temperature=Trenutno
 lock_locked=Zaklenjeno
 lock_unlocked=Odklenjeno
 speakers_ungrouped=Brez skupine
+presence_detected=Zaznano
+presence_clear=Prosto

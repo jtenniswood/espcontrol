@@ -338,3 +338,5 @@ temperature=Сейчас
 lock_locked=Заперто
 lock_unlocked=Отперто
 speakers_ungrouped=Без группы
+presence_detected=Обнаружено
+presence_clear=Свободно

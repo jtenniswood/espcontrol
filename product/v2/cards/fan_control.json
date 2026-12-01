@@ -4,7 +4,7 @@
   "pickerKey": "fan_speed",
   "domains": ["fan"],
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "speed", "preset"], "defaultValue": "speed", "omitDefault": true},
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "speed", "preset", "power"], "defaultValue": "speed", "omitDefault": true},
     {
       "name": "fan_light_entity",
       "label": "Light Entity",

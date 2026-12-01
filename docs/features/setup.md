@@ -45,7 +45,7 @@ To choose another type for a new card, close its settings and start again from t
 
 Some cards show a live value or status below the card name. This works on both the home screen and subpages. Open **Layout**, select the card, and choose **Edit**. Look under **Card Settings** for supporting information options when available.
 
-- [Climate](/card-types/climate) can show status, actual temperature, or target temperature. Choose **Supporting Information → Off** to hide the line.
+- [Climate](/card-types/climate) labels **Auto** with the reading it will show. You can also explicitly choose status, a temperature that differs from the top reading, fan mode, or preset.
 - [Cover](/card-types/covers) shows the open percentage in **All Controls** and **Slider: Position**, or the tilt percentage in **Slider: Tilt**. Choose **Supporting Information → Off** to hide the line.
 - [Lights](/card-types/lights) and [Fans](/card-types/fans) offer live readings in **All Controls**. [Timer](/card-types/timers) and [Media All Controls](/card-types/media) can show status. The defaults are **Brightness**, **Speed**, **Status**, and **Playback State**, respectively. Choose **Off** to hide the line.
 - [Doors & Windows](/card-types/doors-windows) and [Presence](/card-types/presence) have a **Show Status** toggle. One-tap [Garage Door](/card-types/garage-doors) and [Gate](/card-types/gates) cards offer **Supporting Information → Status**.
@@ -60,10 +60,11 @@ Some cards show a live value or status below the card name. This works on both t
 | **Climate** | **Fan Mode** and **Preset** show the mode reported by the climate entity. |
 | **Fan Switch**, **Direction**, **Oscillation**, **Light Switch**, and **Internal Relay Switch** | **Status** shows the current state below the name. |
 | **Lock** and **Alarm** one-tap commands | **Status** shows the state reported by Home Assistant. |
-| **Vacuum** and **Lawn Mower** | Command cards can show **Status**. **Battery** shows the percentage when the same entity reports `battery_level`. |
-| **Media** | **Speaker Group** can show the number of speakers. **Play/Pause** and **Track Position** can show **Playback State** under the name. |
-| **Weather → Current Conditions** | **Temperature** shows the reading reported by the weather entity. |
-| **Camera / Image** | **Snapshot Age** shows the time since the panel loaded the displayed image. |
+| **Vacuum** and **Lawn Mower** | **Status** shows the robot state. **Battery** uses an optional Home Assistant battery sensor and falls back to the legacy `battery_level` attribute. **Off** hides the line. |
+| **Media** | **Speaker Group** can show the number of speakers. **Play/Pause** and **Track Position** can show **Playback State** under the name. **Track Position** can also show the **Track title**. |
+| **Weather → Current Conditions** | **Temperature**, **Feels like**, and **Humidity** use readings available from the weather entity. |
+| **Camera / Image** | **Last loaded** shows how long ago the panel loaded the picture. For an `image.*` entity, **Image age** uses the provider timestamp for that picture. |
+| **Timer** | **Status** is the default. **Finishes at** shows the local finish time while the timer runs. |
 | **Screen Lock** | **Show Status** adds the local lock state below the name. |
 
 Brightness and colour temperature sliders, fan speed and preset cards, generic sliders, and Option Select can hide their existing supporting line with **Off**.

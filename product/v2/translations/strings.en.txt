@@ -340,3 +340,5 @@ temperature=Currently
 lock_locked=Locked
 lock_unlocked=Unlocked
 speakers_ungrouped=Ungrouped
+presence_detected=Detected
+presence_clear=Clear

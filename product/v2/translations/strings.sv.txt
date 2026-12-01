@@ -338,3 +338,5 @@ temperature=Just nu
 lock_locked=Låst
 lock_unlocked=Olåst
 speakers_ungrouped=Ogrupperad
+presence_detected=Upptäckt
+presence_clear=Fritt

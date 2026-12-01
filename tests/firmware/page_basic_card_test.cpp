@@ -438,7 +438,7 @@ void status_actions_profile(const DeviceUiLimits &limits) {
       value=read_basic_card(definition,{17,0},state);
       const std::string_view input(raw);
       assert(value.label=="Room" && value.sublabel==(input=="unavailable" ? "Unavailable"
-          : kind=="presence" ? (input=="on" ? "On" : "Off") : (input=="on" ? "Open" : "Closed")));
+          : kind=="presence" ? (input=="on" ? "Detected" : "Clear") : (input=="on" ? "Open" : "Closed")));
     }
     assert(prepare_basic_card(status.store,0,definition));
     assert(state.prepare(status.store));state.activate_prepared(status.store);

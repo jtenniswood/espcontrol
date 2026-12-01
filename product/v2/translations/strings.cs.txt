@@ -338,3 +338,5 @@ temperature=Aktuálně
 lock_locked=Zamčeno
 lock_unlocked=Odemčeno
 speakers_ungrouped=Neseskupeno
+presence_detected=Zjištěno
+presence_clear=Čisto

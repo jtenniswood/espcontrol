@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 #include <limits>
 #include <utility>
 
@@ -110,6 +111,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       : supporting == "source" ? BasicSupportingInformation::MEDIA_SOURCE
       : supporting == "player" ? BasicSupportingInformation::MEDIA_PLAYER
       : supporting == "media_type" ? BasicSupportingInformation::MEDIA_TYPE
+      : supporting == "power" ? BasicSupportingInformation::POWER
+      : supporting == "finishes_at" ? BasicSupportingInformation::FINISHES_AT
+      : supporting == "track_title" ? BasicSupportingInformation::TRACK_TITLE
+      : supporting == "apparent_temperature" ? BasicSupportingInformation::APPARENT_TEMPERATURE
+      : supporting == "humidity" ? BasicSupportingInformation::HUMIDITY
+      : supporting == "image_age" ? BasicSupportingInformation::IMAGE_AGE
       : supporting == "hide" ? BasicSupportingInformation::HIDE
       : BasicSupportingInformation::OFF;
   std::optional<uint32_t> sensor_color_fallback;
@@ -484,6 +491,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   } else if (type == "vacuum" || type == "lawn_mower") {
     const bool mower = type == "lawn_mower";
     out.kind = BasicCardKind::CLEANING;
+    if (out.supporting_information == BasicSupportingInformation::BATTERY &&
+        !copy(robot_battery_entity(options), out.time_unit)) return false;
     out.cleaning = {cleaning::mode(out.sensor, mower), mower, cleaning::automatic_icon(out.icon, mower)};
     out.default_label = cleaning::default_label(out.cleaning);
     if (out.icon.empty() || out.icon == "Auto") out.icon = cleaning::default_icon(out.cleaning);
@@ -581,7 +590,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   } else if (type == "fan_direction" || type == "fan_preset") {
     out.kind = type == "fan_direction" ? BasicCardKind::FAN_DIRECTION : BasicCardKind::FAN_PRESET;
     out.active_color = out.push_feedback = true;
-    if (type == "fan_direction" && out.supporting_information != BasicSupportingInformation::STATUS) out.label = {};
+    if (type == "fan_direction" && out.supporting_information == BasicSupportingInformation::OFF) out.label = {};
     out.unit = {};
     out.default_label = type == "fan_direction" ? "Direction" : "Preset";
     if (out.icon.empty() || out.icon == "Auto") out.icon = fan_card_default_icon_name(std::string(type));
@@ -1077,7 +1086,15 @@ static BasicCardState read_basic_card_base(
         result.label = text ? text : "Timer";
       }
     }
-    if (card.supporting_information == BasicSupportingInformation::STATUS) {
+    if (card.supporting_information == BasicSupportingInformation::FINISHES_AT) {
+      result.sublabel = "--";
+      if (result.timer.mode == PageTimerMode::ACTIVE && result.timer.finish_epoch > 0) {
+        const auto epoch = static_cast<std::time_t>(result.timer.finish_epoch);
+        std::tm local{};
+        if (localtime_r(&epoch, &local))
+          result.formatted_sublabel = std::strftime(result.text, sizeof(result.text), "%H:%M", &local) > 0;
+      }
+    } else if (card.supporting_information == BasicSupportingInformation::STATUS) {
       const char* key = result.timer.mode == PageTimerMode::ACTIVE ? "Running"
                       : result.timer.mode == PageTimerMode::PAUSED ? "Paused"
                       : result.timer.mode == PageTimerMode::IDLE ? "Idle" : "Unavailable";
@@ -1232,7 +1249,7 @@ static BasicCardState read_basic_card_base(
                            ? field.value.substr(0, HA_SHORT_STATE_MAX_LEN)
                            : std::string_view{};
     result.on = direction ? fan_mode_equal(value, "reverse") : fan_mode_preset_active(value);
-    if (!direction) {
+    if (!direction || card.supporting_information == BasicSupportingInformation::HIDE) {
       result.label = card.label;
       if (result.label.empty()) {
         const auto name = find(state, handle, card.entity, "friendly_name");
@@ -1245,6 +1262,7 @@ static BasicCardState read_basic_card_base(
       const auto* translated = translate ? translate(key) : nullptr;
       (direction ? result.label : result.sublabel) = translated ? translated : key;
     };
+    if (direction && card.supporting_information == BasicSupportingInformation::HIDE) return result;
     if (!available(primary) || equal_state(primary.value, {})) {
       label("Unavailable");
       return result;
@@ -1379,7 +1397,16 @@ static BasicCardState read_basic_card_base(
       result.numeric=true;result.fill_percent=progress.percent;
     }
     const bool playback_sublabel = card.supporting_information == BasicSupportingInformation::STATE;
-    if (card.media.show_state || playback_sublabel) {
+    if (card.supporting_information == BasicSupportingInformation::TRACK_TITLE) {
+      const auto title = find(state, handle, card.entity, "media_title");
+      result.sublabel = "--";
+      if (available(playback) && playback.value != "off" && available(title) &&
+          media_owner && media_owner->current(handle, card.entity, "media_title")) {
+        auto decoded = decode_html_entities_bounded(result.text, sizeof(result.text), title.value);
+        result.formatted_sublabel =
+            !media::normalize_media_display_text_bounded(result.text, sizeof(result.text), decoded).empty();
+      }
+    } else if (card.media.show_state || playback_sublabel) {
       const char *key=nullptr;
       if (playback.status != PageEntityStatus::AVAILABLE || playback.value.empty() ||
           playback.value == "unknown")
@@ -1536,6 +1563,9 @@ static BasicCardState read_basic_card_base(
       const char* key = !available(primary) || primary.value.empty() ? "Unavailable" : "Off";
       const auto* caption = translate ? translate(key) : nullptr;
       result.sublabel = caption ? caption : key;
+    } else if (card.supporting_information == BasicSupportingInformation::POWER) {
+      const auto* caption = translate ? translate("On") : nullptr;
+      result.sublabel = caption ? caption : "On";
     } else {
       const auto mode = card.supporting_information;
       const char* attribute = mode == BasicSupportingInformation::BRIGHTNESS ? "brightness"
@@ -1549,7 +1579,9 @@ static BasicCardState read_basic_card_base(
           result.formatted_sublabel = true;
         } else if (mode == BasicSupportingInformation::TEMPERATURE) {
           int kelvin;
-          if (parse_light_temperature_state(reading.value, kelvin) && kelvin > 0) {
+          const auto color_mode = find(state, handle, card.entity, "color_mode");
+          const bool reports_kelvin = !available(color_mode) || color_mode.value.empty() || color_mode.value == "color_temp";
+          if (reports_kelvin && parse_light_temperature_state(reading.value, kelvin) && kelvin > 0) {
             std::snprintf(result.text, sizeof(result.text), "%d K", kelvin);
             result.formatted_sublabel = true;
           }
@@ -1593,7 +1625,7 @@ static BasicCardState read_basic_card_base(
         !equal_state(primary.value, "unknown") && !equal_state(primary.value, "unavailable");
     if (card.presence && known) result.on |= equal_state(primary.value, "detected");
     if (card.show_status) {
-      const char* key = !known ? "Unavailable" : card.presence ? (result.on ? "On" : "Off")
+      const char* key = !known ? "Unavailable" : card.presence ? (result.on ? "Detected" : "Clear")
                                                               : (result.on ? "Open" : "Closed");
       const auto* caption = translate ? translate(key) : nullptr;
       result.sublabel = caption ? caption : key;
@@ -1856,6 +1888,12 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       return;
     }
     if (kind == BasicCardKind::COVER && card.hide_sublabel) return;
+    if (kind == BasicCardKind::ACCESS) {
+      const auto& history = result.access.history;
+      result.sublabel = history.available && !history.status.empty() ? history.status : translated("Unavailable");
+      return;
+    }
+    if (kind == BasicCardKind::CLEANING && card.cleaning.mode == cleaning::Mode::STATUS) return;
     const auto primary = find(state, handle, card.entity);
     const auto attr = kind == BasicCardKind::FAN_DIRECTION ? "direction" : "oscillating";
     if (!available(primary) || primary.value.empty()) {
@@ -1895,9 +1933,13 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       result.sublabel = "--";
     stable_title(card.entity, "Cover");
   } else if (detail == Detail::BATTERY) {
-    const auto battery = find(state, handle, card.entity, "battery_level");
+    const auto battery = card.time_unit.empty() ? PageEntityValue{} : find(state, handle, card.time_unit);
+    const auto legacy = find(state, handle, card.entity, "battery_level");
     uint8_t percent;
-    if (available(battery) && parse_percent_slider_level(PagePercentSliderKind::FAN, battery.value, percent)) {
+    const auto reading = [&](const PageEntityValue& value) {
+      return available(value) && parse_percent_slider_level(PagePercentSliderKind::FAN, value.value, percent);
+    };
+    if (reading(battery) || reading(legacy)) {
       std::snprintf(result.text, sizeof(result.text), "%u%%", static_cast<unsigned>(percent));
       result.formatted_sublabel = true;
     } else {
@@ -1923,18 +1965,26 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
   } else if (kind == BasicCardKind::CLIMATE &&
              (detail == Detail::FAN_MODE || detail == Detail::PRESET)) {
     const auto reading = find(state, handle, card.entity, detail == Detail::FAN_MODE ? "fan_mode" : "preset_mode");
-    format_reading(available(reading) ? reading.value : std::string_view{});
-  } else if (detail == Detail::TEMPERATURE && kind == BasicCardKind::WEATHER) {
-    const auto temperature = find(state, handle, card.entity, "temperature");
+    const auto primary = find(state, handle, card.entity);
+    format_reading(available(primary) && available(reading) ? reading.value : std::string_view{});
+  } else if (kind == BasicCardKind::WEATHER &&
+             (detail == Detail::TEMPERATURE || detail == Detail::APPARENT_TEMPERATURE || detail == Detail::HUMIDITY)) {
+    const auto primary = find(state, handle, card.entity);
+    const bool humidity = detail == Detail::HUMIDITY;
+    const auto reading = find(state, handle, card.entity, humidity ? "humidity" :
+        detail == Detail::APPARENT_TEMPERATURE ? "apparent_temperature" : "temperature");
     const auto unit = find(state, handle, card.entity, "temperature_unit");
-    const auto amount = available(temperature) ? weather_reading::amount(
-        weather_reading::value(std::string(temperature.value)), "", true) : std::string("--");
+    double number = available(primary) && available(reading)
+                        ? weather_reading::value(std::string(reading.value)) : NAN;
+    if (humidity && (number < 0 || number > 100)) number = NAN;
+    const auto amount = weather_reading::amount(number, "", !humidity);
     if (result.formatted_label) {
       // The condition can be unknown to the icon map. Keep its text when the extra reading shares storage.
       result.label = translated("Currently");
       result.formatted_label = false;
     }
-    const auto suffix = amount != "--" && available(unit) ? unit.value.substr(0, 16) : std::string_view{};
+    const auto suffix = amount == "--" ? std::string_view{} : humidity ? std::string_view("%")
+                          : available(unit) ? unit.value.substr(0, 16) : std::string_view{};
     std::snprintf(result.text, sizeof(result.text), "%s%s%.*s", amount.c_str(), suffix.empty() ? "" : " ",
                   static_cast<int>(suffix.size()), suffix.empty() ? "" : suffix.data());
     result.formatted_sublabel = true;

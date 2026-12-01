@@ -621,6 +621,8 @@ class PageBasicLvglPort final:public PageRendererPort {
           if (view.climate.number != ClimateCardNumber::ICON) numeric_sublabel_capacity = 97;
         }
         if (view.supporting_information == BasicSupportingInformation::STATUS ||
+            view.supporting_information == BasicSupportingInformation::FINISHES_AT ||
+            view.supporting_information == BasicSupportingInformation::TRACK_TITLE ||
             (view.supporting_information == BasicSupportingInformation::STATE &&
              (view.media.volume_number || view.kind == BasicCardKind::MEDIA_POSITION)))
           numeric_sublabel_capacity = 97;
@@ -1038,7 +1040,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       image_tiles_->bind(token,
                          {d.entity, d.image_trigger(), static_cast<camera::RefreshMode>(d.image.refresh),
                           static_cast<uint32_t>(d.image.interval_seconds) * 1000, d.image.fit,
-                          d.supporting_information == BasicSupportingInformation::AGE});
+                          d.supporting_information == BasicSupportingInformation::AGE,
+                          d.supporting_information == BasicSupportingInformation::IMAGE_AGE});
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
       lv_obj_set_width(w.label, lv_pct(100));
       lv_obj_set_height(w.label, LV_SIZE_CONTENT);
@@ -1238,7 +1241,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
         (definition.kind == BasicCardKind::CLIMATE ||
          definition.supporting_information == BasicSupportingInformation::STATUS ||
-         definition.supporting_information == BasicSupportingInformation::STATE);
+         definition.supporting_information == BasicSupportingInformation::STATE ||
+         definition.supporting_information == BasicSupportingInformation::FINISHES_AT ||
+         definition.supporting_information == BasicSupportingInformation::TRACK_TITLE);
     const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
@@ -2657,7 +2662,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_radius(w.forecast, lv_obj_get_style_radius(w.button, LV_PART_MAIN), LV_PART_MAIN);
     lv_obj_set_style_clip_corner(w.forecast, true, LV_PART_MAIN);
     lv_obj_move_background(w.forecast);
-    shell.stacked_reading = ready && surface.policy.age_seconds != UINT32_MAX;
+    shell.stacked_reading = ready && (surface.policy.age_seconds != UINT32_MAX ||
+                                     d.supporting_information == BasicSupportingInformation::IMAGE_AGE);
     shell.bound_title = shell.stacked_reading;
     if (!shell.stacked_reading) {
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -2687,7 +2693,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (shell.stacked_reading) {
         char age[32];
         const auto seconds = surface.policy.age_seconds;
-        if (seconds < 60)
+        if (seconds == UINT32_MAX)
+          std::snprintf(age, sizeof(age), "--");
+        else if (seconds < 60)
           std::snprintf(age, sizeof(age), "%lu s", static_cast<unsigned long>(seconds));
         else
           std::snprintf(age, sizeof(age), "%lu min", static_cast<unsigned long>(seconds / 60));

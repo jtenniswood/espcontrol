@@ -157,7 +157,8 @@ class CardEmitter {
         return pair(config.entity) && pair(config.entity,"color_temp_kelvin") && friendly(config,config.entity);
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
-            {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
+            {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"}) &&
+               (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));
@@ -179,7 +180,7 @@ class CardEmitter {
                                      : card_runtime_lawn_mower_state_mode(config.sensor);
         if ((needs_state || !detail.empty() || (in_subpage && aggregate_parent)) && !pair(config.entity)) return false;
         return (config.sensor != "status" || friendly(config, config.entity)) &&
-               (detail != "battery" || pair(config.entity, "battery_level"));
+               (detail != "battery" || (pair(config.entity, "battery_level") && pair(robot_battery_entity(config.options))));
       }
       case Driver::WEATHER:
         if (card_runtime_weather_forecast_supported() &&
@@ -198,7 +199,10 @@ class CardEmitter {
         if (weather_metric_mode(config.precision) || config.precision == "rainfall")
           return (config.precision == "rainfall" && !config.unit.empty()) ||
                  pair(config.entity, "unit_of_measurement");
-        return detail != "temperature" || attributes(config.entity, {"temperature", "temperature_unit"});
+        if (detail == "temperature" || detail == "apparent_temperature")
+          return pair(config.entity, detail.c_str()) && pair(config.entity, "temperature_unit");
+        if (detail == "humidity") return pair(config.entity, "humidity");
+        return true;
       case Driver::IMAGE: {
         if (!starts(config.entity,"camera.") && !starts(config.entity,"image.")) return true;
         if (!pair(config.entity) || !attributes(config.entity,{"entity_picture","access_token"}) ||
@@ -235,7 +239,8 @@ class CardEmitter {
       case Driver::MEDIA_VOLUME:
         return pair(config.entity) && attributes(config.entity,{"volume_level","supported_features"}) && friendly(config,config.entity);
       case Driver::MEDIA_POSITION:
-        return pair(config.entity) && progress(config.entity);
+        return pair(config.entity) && progress(config.entity) &&
+               (detail != "track_title" || pair(config.entity, "media_title"));
       case Driver::MEDIA_PLAYLIST:
         return pair(config.entity) && content(config.entity) &&
                (detail != "player" || pair(config.entity, "friendly_name"));

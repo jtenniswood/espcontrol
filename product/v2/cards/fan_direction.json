@@ -1,6 +1,6 @@
 {
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true}
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "title"], "defaultValue": "title", "omitDefault": true}
   ],
   "label": "Fans",
   "allowInSubpage": true,

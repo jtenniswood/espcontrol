@@ -1,3 +1,4 @@
+#include <ctime>
 #include "native_scene_test_support.h"
 #include "nested_page_fixture.h"
 #include <cmath>
@@ -1216,7 +1217,8 @@ std::vector<test::Row> card_mode_graph(const DeviceUiLimits &limits, const CardM
       rows.push_back(row);
     }
   }
-  if (mode.fields[8].find("state_entity=sensor.example") != std::string_view::npos) {
+  if (mode.fields[8].find("state_entity=sensor.example") != std::string_view::npos ||
+      mode.fields[8].find("battery_entity=sensor.example") != std::string_view::npos) {
     test::Row source;
     source.kind = test::K::STRING;
     source.id = 120;
@@ -1528,14 +1530,20 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "closed"}}, "", "closing", "Closed", "Closing", ""},
     {{"House Alarm", {"alarm_control_panel.example", "House Alarm", "Auto", "Auto", "", "", "alarm", "", ""}}, "alarm_control_panel.example",
      {{"", "disarmed"}}, "", "armed_away", "Disarmed", "Armed Away", ""},
+    {{"Light Power", {"light.example", "Light Power", "Auto", "Auto", "", "", "light_control", "", "supporting_information=power"}}, "light.example",
+     {{"", "on"}}, "", "off", "On", "Off", ""},
     {{"Room Light", {"light.example", "Room Light", "Auto", "Auto", "", "", "light_control", "", ""}}, "light.example",
      {{"", "on"}, {"brightness", "153"}}, "brightness", "204", "60%", "80%", ""},
     {{"Lamp", {"light.example", "Lamp", "Auto", "Auto", "", "", "light_control", "", "supporting_information=temperature"}}, "light.example",
      {{"", "on"}, {"color_temp_kelvin", "2700"}}, "color_temp_kelvin", "4300", "2700 K", "4300 K", ""},
+    {{"Colour Mode Lamp", {"light.example", "Colour Mode Lamp", "Auto", "Auto", "", "", "light_control", "", "supporting_information=temperature"}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}, {"color_mode", "color_temp"}}, "color_mode", "rgb", "2700 K", "--", ""},
     {{"Room Fan", {"fan.example", "Room Fan", "Auto", "Auto", "", "", "fan_control", "", ""}}, "fan.example",
      {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
     {{"Bedroom Fan", {"fan.example", "Bedroom Fan", "Auto", "Auto", "", "", "fan_control", "", "supporting_information=preset"}}, "fan.example",
      {{"", "on"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "Sleep", "Auto", ""},
+    {{"Timer Finish Time", {"timer.example", "Timer Finish Time", "Auto", "Auto", "", "", "timer", "", "supporting_information=finishes_at"}}, "timer.example",
+     {{"", "active"}, {"finishes_at", "2031-01-01T12:30:00Z"}}, "", "paused", "local finish time", "--", ""},
     {{"Timer", {"timer.example", "Timer", "Auto", "Auto", "", "", "timer", "", ""}}, "timer.example",
      {{"", "paused"}, {"remaining", "0:05:00"}}, "", "idle", "Paused", "Idle", ""},
     {{"Media", {"media_player.example", "Media", "Auto", "Auto", "control_modal", "", "media", "", ""}}, "media_player.example",
@@ -1556,6 +1564,8 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "open"}, {"current_tilt_position", "20"}}, "current_tilt_position", "60", "20% tilt", "60% tilt", ""},
     {{"Direction", {"fan.example", "Direction", "Auto", "Auto", "", "", "fan_direction", "", "supporting_information=status"}}, "fan.example",
      {{"", "on"}, {"direction", "forward"}}, "direction", "reverse", "Forward", "Reverse", ""},
+    {{"Fan Direction Hidden", {"fan.example", "Fan Direction Hidden", "Auto", "Auto", "", "", "fan_direction", "", "supporting_information=off"}}, "fan.example",
+     {{"", "on"}, {"direction", "forward"}}, "direction", "reverse", "", "", ""},
     {{"Oscillation", {"fan.example", "Oscillation", "Auto", "Auto", "", "", "fan_oscillate", "", "supporting_information=status"}}, "fan.example",
      {{"", "on"}, {"oscillating", "true"}}, "oscillating", "false", "Oscillating", "Still", ""},
     {{"Speaker Group", {"media_player.example", "Speaker Group", "Auto", "Auto", "speaker_group", "", "media", "", "supporting_information=group"}}, "media_player.example",
@@ -1568,14 +1578,24 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "idle"}, {"friendly_name", "Office Sonos"}}, "friendly_name", "Kitchen", "Studio Sonos", "Studio Sonos", ""},
     {{"Favorite Album", {"media_player.office_sonos", "Favorite Album", "Music", "Auto", "playlist", "", "media", "", "supporting_information=media_type,playlist_content_id=track,playlist_content_type=album"}}, "media_player.office_sonos",
      {{"", "idle"}}, "", "playing", "Album", "Album", ""},
+    {{"Track Position", {"media_player.example", "Track Position", "Auto", "Auto", "position", "", "media", "", "supporting_information=track_title"}}, "media_player.example",
+     {{"", "playing"}, {"media_title", "First Track"}, {"media_position", "42"}, {"media_duration", "120"}}, "media_title", "Second Track", "First Track", "Second Track", ""},
     {{"Play/Pause", {"media_player.example", "Play/Pause", "Auto", "Auto", "play_pause", "", "media", "", "supporting_information=state"}}, "media_player.example",
      {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
     {{"Light Switch", {"light.example", "Light Switch", "Auto", "Auto", "", "", "light_switch", "", "supporting_information=status"}}, "light.example",
      {{"", "on"}}, "", "off", "On", "Off", ""},
     {{"Lock Door", {"lock.example", "Lock Door", "Auto", "Auto", "lock", "", "lock", "", "supporting_information=status"}}, "lock.example",
      {{"", "unlocked"}}, "", "locked", "Unlocked", "Locked", ""},
+    {{"Robot Sensor Battery", {"vacuum.example", "Robot Sensor Battery", "Auto", "Auto", "status", "", "vacuum", "", "supporting_information=battery,battery_entity=sensor.example"}}, "sensor.example",
+     {{"", "82"}}, "", "unavailable", "82%", "60%", ""},
+    {{"Quiet Robot", {"vacuum.example", "Quiet Robot", "Auto", "Auto", "status", "", "vacuum", "", "supporting_information=off"}}, "vacuum.example",
+     {{"", "docked"}}, "", "cleaning", "", "", ""},
     {{"Robot Battery", {"vacuum.example", "Robot Battery", "Auto", "Auto", "dock", "", "vacuum", "", "supporting_information=battery"}}, "vacuum.example",
      {{"", "docked"}, {"battery_level", "60"}}, "battery_level", "85", "60%", "85%", ""},
+    {{"Feels Like", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=apparent_temperature"}}, "weather.example",
+     {{"", "cloudy"}, {"apparent_temperature", "16"}, {"temperature_unit", "°C"}}, "", "unavailable", "16 °C", "--", ""},
+    {{"Room Humidity", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
+     {{"", "cloudy"}, {"humidity", "65"}}, "humidity", "70", "65 %", "70 %", ""},
     {{"Cloudy", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=temperature"}}, "weather.example",
      {{"", "cloudy"}, {"temperature", "17"}, {"temperature_unit", "°C"}}, "temperature", "20", "17 °C", "20 °C", ""},
     {{"Dimming", {"light.example", "Dimming", "Auto", "Auto", "", "", "light_brightness", "", "supporting_information=off"}}, "light.example",
@@ -1593,7 +1613,7 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
     {{"Office Window", {"", "Office Window", "Auto", "Auto", "binary_sensor.window", "", "door_window", "window", "show_status"}}, "binary_sensor.window",
      {{"", "on"}}, "", "unavailable", "Open", "Unavailable", ""},
     {{"Office Presence", {"", "Office Presence", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", "show_status"}}, "binary_sensor.presence",
-     {{"", "on"}}, "", "off", "On", "Off", ""},
+     {{"", "on"}}, "", "off", "Detected", "Clear", ""},
     {{"Presence Icon Only", {"", "Presence Icon Only", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", ""}}, "binary_sensor.presence",
      {{"", "on"}}, "", "off", "", "", ""},
 };
@@ -1615,18 +1635,34 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
       if (report.attribute) coordinator.report(fixture.entity, report.attribute, report.value);
     }
     if (std::string_view(fixture.card.name) == "Heater") coordinator.report("switch.example", "", "on");
+    if (fixture.entity == std::string_view("sensor.example") && fixture.card.fields[6] == "vacuum") {
+      coordinator.report("vacuum.example", "", "docked");
+      coordinator.report("vacuum.example", "battery_level", "60");
+    }
     const auto check = [&](size_t slot, const char* expected) {
       const auto& widget = h.widgets[slot];
       const auto type = fixture.card.fields[6];
       const auto options = fixture.card.fields[8];
       const bool climate = type == "climate";
-      const bool numeric = climate || type == "timer" ||
-                           (type == "media" && options.find("number_display=volume") != std::string_view::npos);
+      const bool volume = type == "media" && options.find("number_display=volume") != std::string_view::npos;
+      const bool track = type == "media" && options == "supporting_information=track_title";
+      const bool numeric = climate || type == "timer" || volume || track;
+      char local_finish[16]{};
+      if (std::string_view(expected) == "local finish time") {
+        const std::time_t timestamp = 1925037000;
+        std::tm local{};
+        assert(localtime_r(&timestamp, &local));
+        assert(std::strftime(local_finish, sizeof(local_finish), "%H:%M", &local));
+        expected = local_finish;
+      }
       auto* sublabel = numeric ? widget.icon : widget.value;
       const std::string_view title = lv_label_get_text(widget.label);
       const std::string_view detail = lv_label_get_text(sublabel);
       const std::string_view unit = lv_label_get_text(widget.unit);
-      if (title != fixture.card.fields[1] || detail != expected || unit != fixture.unit) {
+      const auto expected_title = type == "weather" && std::string_view(expected) == "--" &&
+                                          options == "supporting_information=apparent_temperature"
+                                      ? "Unavailable" : fixture.card.fields[1];
+      if (title != expected_title || detail != expected || unit != fixture.unit) {
         std::fprintf(stderr, "%s page %u: expected %s / %s / %s, saw %s / %s / %s\n",
                      h.scene_limits.device_profile, h.scene->active_page(), fixture.card.name, expected,
                      fixture.unit, title.data(), detail.data(), unit.data());
@@ -1642,7 +1678,8 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
         assert(lv_obj_get_style_text_opa(sublabel, LV_PART_MAIN) == LV_OPA_70);
         if (climate) assert(std::string_view(lv_label_get_text(widget.value)) == "21");
         if (type == "timer") assert(std::string_view(lv_label_get_text(widget.value)).find(':') != std::string_view::npos);
-        if (type == "media" && numeric) assert(std::string_view(lv_label_get_text(widget.value)) == "42");
+        if (volume) assert(std::string_view(lv_label_get_text(widget.value)) == "42");
+        if (track) assert(std::string_view(lv_label_get_text(widget.value)).find(':') != std::string_view::npos);
         if constexpr (ProfileIndex == 7) {
           if (type == "light_control" || type == "fan_control" || type == "timer" || type == "media") {
             const auto* title_font = lv_obj_get_style_text_font(widget.label, LV_PART_MAIN);

@@ -338,3 +338,5 @@ temperature=Nyt
 lock_locked=Lukittu
 lock_unlocked=Avattu
 speakers_ungrouped=Ryhmittämätön
+presence_detected=Havaittu
+presence_clear=Vapaa

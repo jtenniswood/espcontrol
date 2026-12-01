@@ -15,7 +15,7 @@ A Climate card controls a Home Assistant `climate` entity, such as a thermostat,
 1. Select a card and change its type to **Climate**.
 2. Enter the **Climate Entity**, for example `climate.living_room`.
 3. Choose **Supporting Information** for the line below the card name.
-   - **Auto** shows the target when the main reading is the actual temperature. In other modes, it shows the status.
+   - **Auto (Target temperature)** appears when the top reading is actual temperature. **Auto (Status)** appears when the top shows the target or an icon. The dropdown offers the temperature that differs from the top reading.
    - **Status** shows the current HVAC status.
    - **Actual** or **Target** shows that temperature. If the main reading already shows the same temperature, the supporting line shows the status.
    - **Off** hides the line so a long card name can wrap. The selected icon or main temperature stays visible.

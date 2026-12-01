@@ -97,13 +97,14 @@ registry.register("timer", {
   },
   renderPreview: function (b, helpers) {
     var label = b.label || b.entity || "Timer";
+    const mode = supportingInformation("timer", b.options);
     return {
       iconHtml:
         '<span class="sp-sensor-preview">' +
           '<span class="sp-sensor-value">0:00</span>' +
         '</span>',
-      labelHtml: supportingInformation("timer", b.options) === "status"
-        ? fields.cardBadgeLabelHtml(helpers, label, "timer-outline", "Idle")
+      labelHtml: mode !== "off"
+        ? fields.cardBadgeLabelHtml(helpers, label, "timer-outline", mode === "finishes_at" ? "19:30" : "Idle")
         : '<span class="sp-btn-label-row"><span class="sp-btn-label">' + helpers.escHtml(label) + '</span>' +
           '<span class="sp-type-badge mdi mdi-timer-outline"></span></span>',
     };

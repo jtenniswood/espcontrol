@@ -1,4 +1,4 @@
-import { preserveCardColorOptions } from "../model/config_primitives";
+import { normalizeRobotSupportingOptions, renderRobotBatterySensor } from "../application/config_robot_card_options";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -82,7 +82,7 @@ export function registerVacuumCardTypes(
                 helpers.saveField("sensor", mode);
             }
             b.precision = "";
-            b.options = preserveCardColorOptions(b.options, "");
+            b.options = normalizeRobotSupportingOptions(b);
             b.icon_on = "Auto";
             if (!vacuumModeNeedsArea(mode) && b.unit) {
                 b.unit = "";
@@ -99,6 +99,7 @@ export function registerVacuumCardTypes(
                         var oldMode: any = mode;
                         mode = normalizeVacuumMode(this.value);
                         applyEntityModeCardModeChange(b, helpers, oldMode, mode, {
+                            normalizeOptions: normalizeRobotSupportingOptions,
                             defaultIcon: vacuumModeDefaultIcon,
                             keepUnit: vacuumModeNeedsArea,
                             usesDefaultIcon: vacuumUsesDefaultIcon,
@@ -108,6 +109,7 @@ export function registerVacuumCardTypes(
                 }),
             }));
             helpers.renderCardEntityField(panel, b, helpers, VACUUM_CARD_METADATA);
+            renderRobotBatterySensor(panel, b, helpers);
             helpers.renderCardTextField(panel, b, helpers, Object.assign({}, VACUUM_CARD_METADATA.labelField, {
                 placeholder: mode === "clean_area" ? "e.g. Clean Kitchen" : "e.g. Kitchen Vacuum",
             }));

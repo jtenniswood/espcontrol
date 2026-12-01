@@ -16,7 +16,14 @@ const labels: Record<string, string> = {
     tilt: "Tilt",
     group: "Speaker Count",
     battery: "Battery",
-    age: "Snapshot Age",
+    age: "Last loaded",
+    image_age: "Image age",
+    power: "Power state",
+    finishes_at: "Finishes at",
+    track_title: "Track title",
+    apparent_temperature: "Feels like",
+    humidity: "Humidity",
+    title: "Direction as title",
     source: "Source",
     player: "Destination Player",
     media_type: "Media Type",
@@ -73,20 +80,21 @@ export function additionalSupportingModes(card: any): readonly string[] {
         case "sensor": case "local_sensor": return ["off", "reading"];
         case "cover": return mode === "toggle" || ["open", "close", "stop", "set_position"].includes(mode)
                 ? ["off", "status", "position"] : [];
-        case "fan_switch": case "fan_direction": case "fan_oscillate": case "light_switch":
+        case "fan_direction": return ["title", "off", "status"];
+        case "fan_switch": case "fan_oscillate": case "light_switch":
         case "alarm_action": return ["off", "status"];
         case "internal": return mode === "push" ? [] : ["off", "status"];
         case "lock": return mode === "lock" || mode === "unlock" ? ["off", "status"] : [];
         case "fan_speed": case "fan_preset": case "light_brightness": case "light_temperature":
         case "slider": return ["show", "off"];
         case "vacuum": case "lawn_mower":
-            return mode === "status" ? ["off", "battery"] : ["off", "status", "battery"];
+            return mode === "status" ? ["status", "off", "battery"] : ["off", "status", "battery"];
         case "media":
             if (mode === "playlist") return playlistSupportingModes;
-            return mode === "speaker_group" ? ["off", "group"] : mode === "play_pause" || mode === "position"
-                ? ["off", "state"] : [];
-        case "weather": return !card.precision ? ["off", "temperature"] : [];
-        case "image": return ["off", "age"];
+            if (mode === "position") return ["off", "state", "track_title"];
+            return mode === "speaker_group" ? ["off", "group"] : mode === "play_pause" ? ["off", "state"] : [];
+        case "weather": return !card.precision ? ["off", "temperature", "apparent_temperature", "humidity"] : [];
+        case "image": return card.entity?.startsWith("image.") ? ["off", "age", "image_age"] : ["off", "age"];
         default: return [];
     }
 }
@@ -101,7 +109,11 @@ export function preserveAdditionalSupportingInformation(card: any, rawOptions: u
     const modes = additionalSupportingModes(card);
     if (!modes.length) return card.options || "";
     const mode = additionalSupportingMode(card, rawOptions);
-    const rest = setConfigOptionValue(card.options, option, "");
+    let rest = setConfigOptionValue(card.options, option, "");
+    if (card.type === "vacuum" || card.type === "lawn_mower") {
+        const battery = configOptionValue(rawOptions, "battery_entity").trim();
+        if (/^sensor\.[a-z0-9_]+$/.test(battery)) rest = setConfigOptionValue(rest, "battery_entity", battery);
+    }
     return mode === modes[0] ? rest : [option + "=" + mode, rest].filter(Boolean).join(",");
 }
 
@@ -109,8 +121,24 @@ export function renderAdditionalSupportingInformation(panel: HTMLElement, card: 
     const modes = additionalSupportingModes(card);
     if (!modes.length) return;
     renderSupportingInformationSelect(panel, helpers,
-        modes.map(mode => [mode, mode === "temperature" ? "Temperature" : labels[mode] ?? mode]),
+        modes.map(mode => [mode, additionalSupportingLabel(card.type, mode)]),
         additionalSupportingMode(card), changed);
+}
+
+function additionalSupportingLabel(type: string, mode: string): string {
+    if (mode === "show") return ({
+        action: "Selected option", slider: "Current value", light_brightness: "Brightness",
+        light_temperature: "Colour temperature", fan_speed: "Speed", fan_preset: "Preset",
+    } as Record<string, string>)[type] ?? "Current value";
+    if (mode === "status") return ({
+        fan_switch: "Power state", light_switch: "Power state", internal: "Power state",
+        fan_direction: "Direction", fan_oscillate: "Oscillation",
+    } as Record<string, string>)[type] ?? "Status";
+    if (mode === "reading") return ({
+        "": "Active reading", action: "State entity reading", subpage: "State entity reading",
+        sensor: "Sensor reading", local_sensor: "Local reading",
+    } as Record<string, string>)[type] ?? "Live reading";
+    return mode === "temperature" ? "Temperature" : labels[mode] ?? mode;
 }
 
 export function additionalSupportingSample(card: any): string {
@@ -133,5 +161,6 @@ export function additionalSupportingSample(card: any): string {
         }
     }
     return ({ state: "Playing", group: "3 speakers", position: "40% open", tilt: "25% tilt",
-        battery: "85%", temperature: "21 °C", age: "15s" } as Record<string, string>)[mode] || "";
+        battery: "85%", temperature: "21 °C", age: "15 s", image_age: "3 min",
+        apparent_temperature: "19 °C", humidity: "65%", track_title: "Track title" } as Record<string, string>)[mode] || "";
 }

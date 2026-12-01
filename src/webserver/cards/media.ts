@@ -159,11 +159,11 @@ export function registerMediaCardTypes(
             ],
         },
         controlLabelDisplay: {
-            label: "Label",
+            label: "Title",
             inputId: "media-control-label-display",
             options: [
-                ["label", "Label"],
-                ["status", "State"],
+                ["label", "Card name"],
+                ["status", "Playback state"],
             ],
         },
         controlNumberDisplay: {

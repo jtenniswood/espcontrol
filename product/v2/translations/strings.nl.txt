@@ -338,3 +338,5 @@ temperature=Momenteel
 lock_locked=Vergrendeld
 lock_unlocked=Ontgrendeld
 speakers_ungrouped=Niet gegroepeerd
+presence_detected=Gedetecteerd
+presence_clear=Vrij

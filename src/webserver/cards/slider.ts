@@ -321,7 +321,7 @@ export function registerSliderCardTypes(
                             if (coverSupportsSupportingInformation(coverMode)) {
                                 const options: [string, string][] = coverMode === "modal"
                                     ? [["off", "Off"], ["position", "Position"], ["tilt", "Tilt"], ["status", "Status"]]
-                                    : [["off", "Off"], ["position", "On"]];
+                                    : [["off", "Off"], ["position", coverMode === "tilt" ? "Tilt" : "Position"]];
                                 renderSupportingInformationSelect(supportingInformation, helpers, options,
                                     coverSupportingInformation(b.options, coverMode), mode => {
                                         b.options = setConfigOptionValue(b.options, "label_display", mode === "position" ? "" : mode);

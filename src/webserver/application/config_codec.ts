@@ -788,7 +788,7 @@ export function createConfigCodecFeature(
             unit = "";
             precision = "";
         }
-        options = preserveAdditionalSupportingInformation({ type, sensor, precision, options }, originalOptions);
+        options = preserveAdditionalSupportingInformation({ type, sensor, precision, entity: b?.entity, options }, originalOptions);
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
         return trimConfigFields([
             (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : savedSubpageEntity(b),

@@ -338,3 +338,5 @@ temperature=Aktuálne
 lock_locked=Zamknuté
 lock_unlocked=Odomknuté
 speakers_ungrouped=Nezoskupené
+presence_detected=Zistené
+presence_clear=Voľné
