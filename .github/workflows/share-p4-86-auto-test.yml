@@ -11,21 +11,32 @@ permissions:
 jobs:
   package:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 30
     steps:
-      - name: Download and verify the exact test binaries
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: 670a020c39bc07d37540414cf0ae5961163d6783
+          persist-credentials: false
+      - name: Compile the auto-detect firmware from the original source
         run: |
+          source .github/esphome.env
+          docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/config \
+            -v "$PWD:/config" \
+            "ghcr.io/esphome/esphome:${ESPHOME_VERSION}" \
+            compile /config/builds/esp32-p4-86-auto-test.factory.yaml
+      - name: Package the USB and OTA images
+        run: |
+          factory=$(find builds/.esphome/build/espcontrol-p4-86 -name firmware.factory.bin -print -quit)
+          test -s "$factory"
+          ota="$(dirname "$factory")/firmware.ota.bin"
+          test -s "$ota"
           mkdir firmware
+          cp "$factory" firmware/esp32-p4-86-auto-test.factory.bin
+          cp "$ota" firmware/esp32-p4-86-auto-test.ota.bin
           cd firmware
-          release_api="repos/${GITHUB_REPOSITORY}/releases/assets"
-          gh api -H 'Accept: application/octet-stream' "$release_api/800181491" > esp32-p4-86-auto-test.factory.bin
-          gh api -H 'Accept: application/octet-stream' "$release_api/800181494" > esp32-p4-86-auto-test.ota.bin
-          cat > SHA256SUMS-p4-86-auto.txt <<'CHECKSUMS'
-          14f5b6055e63139eb74bef9702bcf6430b6b8f1bb07233f3d306816fc42f7c87  esp32-p4-86-auto-test.factory.bin
-          e218a5b4e2887077828b12d4c9affc1f8a97d5c07fdbf6bc962690a2be95f2da  esp32-p4-86-auto-test.ota.bin
-          CHECKSUMS
+          sha256sum ./*.bin > SHA256SUMS-p4-86-auto.txt
           sha256sum --check SHA256SUMS-p4-86-auto.txt
       - uses: actions/upload-artifact@v7
         with:
