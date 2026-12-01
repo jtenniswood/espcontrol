@@ -62,6 +62,7 @@ struct Setting { std::string state = "FFFFFF"; } schedule_clock_text_color;
 bool clock_format_12h = false;
 bool screensaver_sensor_presentation_active = false;
 int drift_minute = -1;
+void lv_obj_set_hidden(Widget *widget, bool hidden) { widget->hidden = hidden; }
 void lv_label_set_text(Widget *widget, const char *text) { widget->text = text; ++widget->writes; }
 void lv_label_set_display_text(Widget *widget, const char *text) { lv_label_set_text(widget, text); }
 void apply_clock_screensaver_text_color(Widget *, const std::string &) {}

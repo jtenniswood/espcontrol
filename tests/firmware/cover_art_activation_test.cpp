@@ -173,8 +173,7 @@ HaReadCoordinator<Transport, Heap> coordinator;
 void ha_release_callbacks_for_owner(void *owner) { coordinator.release_owner(owner); }
 void ha_log_subscription_diagnostics(const char*) {}
 int cover_art_image_widget = 0;
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
-void lv_obj_add_flag(int, int) {}
+void lv_obj_set_hidden(int, bool) {}
 #define id(x) x
 #define ESP_LOGD(...) ((void)0)
 #define ESP_LOGI(...) ((void)0)

@@ -88,8 +88,13 @@ NOOP(lv_label_set_long_mode)
 void lv_obj_set_style_text_align(lv_obj_t *obj,int align,int){obj->text_align=align;}
 void lv_obj_set_pos(lv_obj_t *obj,int x,int y){obj->x=x;obj->y=y;}
 void lv_obj_set_y(lv_obj_t *obj,int y){obj->y=y;}
-void lv_obj_add_flag(lv_obj_t *obj,int flag){obj->flags|=flag;}
-void lv_obj_clear_flag(lv_obj_t *obj,int flag){obj->flags&=~flag;}
+void set_object_flag(lv_obj_t *obj, int flag, bool enabled) {
+  if (enabled) obj->flags |= flag;
+  else obj->flags &= ~flag;
+}
+void lv_obj_set_hidden(lv_obj_t *obj, bool enabled) { set_object_flag(obj, LV_OBJ_FLAG_HIDDEN, enabled); }
+void lv_obj_set_clickable(lv_obj_t *obj, bool enabled) { set_object_flag(obj, LV_OBJ_FLAG_CLICKABLE, enabled); }
+void lv_obj_set_scrollable(lv_obj_t *obj, bool enabled) { set_object_flag(obj, LV_OBJ_FLAG_SCROLLABLE, enabled); }
 void lv_obj_align(lv_obj_t *obj,int,int x,int y){obj->x=(obj->parent?obj->parent->width-obj->width:0)/2+x;obj->y=y;}
 NOOP(lv_obj_set_style_bg_color) NOOP(lv_obj_center)
 NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_bg_opa) NOOP(lv_obj_set_style_border_width) NOOP(lv_obj_set_style_pad_all)
@@ -540,7 +545,7 @@ int main(){
   // Imported/unsafe entity IDs fail visibly without allocating a loading source.
   for(const auto *entity:{"", "sensor.temperature", "weather.", "weather.bad.id", "weather.bad'", "weather.bad name"}) {
     auto *owner=lv_obj_create(nullptr);BtnSlot slot{owner,lv_label_create(owner),lv_label_create(owner)};
-    lv_obj_add_flag(slot.icon_lbl,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(slot.icon_lbl, true);
     weather_daily_setup(slot,{entity,""},{});
     assert(slot.text_lbl->text=="Forecast unavailable" && slot.icon_lbl->text=="unavailable-icon");
     assert(!(slot.icon_lbl->flags & LV_OBJ_FLAG_HIDDEN) && !(owner->flags & LV_OBJ_FLAG_CLICKABLE));
@@ -551,7 +556,7 @@ int main(){
     auto *owner=lv_obj_create(nullptr);BtnSlot slot{owner,lv_label_create(owner),lv_label_create(owner)};
     auto *source=weather_daily_acquire_source("weather.allocation"); // The next nothrow new belongs to the card.
     assert(source && source->users==1);
-    lv_obj_add_flag(slot.icon_lbl,LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(slot.icon_lbl, true);
     if(root_failure)fail_lvgl_allocation=true;else fail_nothrow_allocation=true;
     weather_daily_setup(slot,{"weather.allocation",""},{});
     assert(!weather_daily_card_for(owner) && source->users==1);

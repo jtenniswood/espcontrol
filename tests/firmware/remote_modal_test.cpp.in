@@ -69,9 +69,8 @@ using OptionSelectCtx = Runtime;
 #undef OptionSelectCtx
 using WeatherDailyCard = Runtime;
 struct lv_obj_t { Runtime *runtime = nullptr; bool hidden = false; lv_obj_t *parent = nullptr; };
-constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 void *lv_obj_get_user_data(lv_obj_t *obj) { return obj->runtime; }
-bool lv_obj_has_flag(lv_obj_t *obj, int) { return obj->hidden; }
+bool lv_obj_is_hidden(lv_obj_t *obj) { return obj->hidden; }
 struct BtnSlot {};
 struct NavigationHomeTargetEntry {
   int slot, display_order;
