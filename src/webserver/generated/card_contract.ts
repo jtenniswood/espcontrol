@@ -1530,6 +1530,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Lit When Open",
         "kind": "flag",
         "omitDefault": true
+      },
+      {
+        "name": "show_status",
+        "label": "Show Status",
+        "kind": "flag",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -1569,7 +1575,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "active_color"
+        "active_color",
+        "show_status"
       ],
       "optionHook": "normalize_occupancy_options"
     },
@@ -1597,6 +1604,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "active_color",
         "label": "Lit When Detected",
+        "kind": "flag",
+        "omitDefault": true
+      },
+      {
+        "name": "show_status",
+        "label": "Show Status",
         "kind": "flag",
         "omitDefault": true
       }
@@ -1637,7 +1650,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "active_color"
+        "active_color",
+        "show_status"
       ],
       "optionHook": "normalize_occupancy_options"
     },
@@ -5212,6 +5226,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",
+  "show_status": "show_status",
   "speaker_group_entity": "speaker_group_entity",
   "ssid64": "ssid64",
   "state_entity": "state_entity",

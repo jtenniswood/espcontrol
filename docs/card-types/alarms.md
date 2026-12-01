@@ -32,12 +32,8 @@ All Controls is the most complete alarm card mode. Tapping the card opens an ala
 
 The setup page lets you choose up to three actions to appear. This is useful when a panel should allow arming but not disarming, or when you only use certain arming modes such as Night and Away.
 
-The card can show:
+The card shows the label or Home Assistant friendly name, with the current alarm state underneath. Choose a static icon or a status icon in Card Settings.
 
-- **Name** - the label or Home Assistant friendly name.
-- **Status** - the current alarm state, such as Disarmed, Armed Away, Armed Home, Armed Night, Armed Vacation, Pending, Triggered, or Unavailable.
-- **Static icon** - the icon you choose.
-- **Status icon** - an icon that changes with the alarm state.
 
 ## One-Tap Alarm Actions
 

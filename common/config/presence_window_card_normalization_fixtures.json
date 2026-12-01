@@ -45,8 +45,8 @@
     }
   },
   {
-    "name": "door window can disable active color",
-    "input": "binary_sensor.front_door;Front Door;Door;Door Open;binary_sensor.front_door;ignored;door_window;door;ignored=1",
+    "name": "door window can show status without active color",
+    "input": "binary_sensor.front_door;Front Door;Door;Door Open;binary_sensor.front_door;ignored;door_window;door;ignored=1,show_status",
     "expected": {
       "entity": "",
       "label": "Front Door",
@@ -56,7 +56,7 @@
       "unit": "",
       "type": "door_window",
       "precision": "door",
-      "options": ""
+      "options": "show_status"
     }
   },
   {
@@ -76,7 +76,7 @@
   },
   {
     "name": "presence preserves custom icon pair",
-    "input": "binary_sensor.living_room;Living Room;Account Off;Account;binary_sensor.living_room;ignored;presence;icon;active_color,ignored=1",
+    "input": "binary_sensor.living_room;Living Room;Account Off;Account;binary_sensor.living_room;ignored;presence;icon;show_status,active_color,ignored=1",
     "expected": {
       "entity": "",
       "label": "Living Room",
@@ -86,7 +86,7 @@
       "unit": "",
       "type": "presence",
       "precision": "",
-      "options": "active_color"
+      "options": "active_color,show_status"
     }
   },
   {

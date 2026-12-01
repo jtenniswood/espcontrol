@@ -376,9 +376,9 @@ export function registerSliderCardTypes(
                     };
                 }
                 const domain = (b.entity || "").split(".")[0];
-                const sublabel = opts.type === "slider"
-                    ? (domain === "number" || domain === "input_number" ? "21.5" : "80%")
-                    : undefined;
+                const sublabel = opts.type === "cover"
+                    ? (b.sensor === "tilt" ? "25% tilt" : "40% open")
+                    : (domain === "number" || domain === "input_number" ? "21.5" : "80%");
                 return {
                     buttonClass: opts.type === "cover" ? "sp-cover-preview" : "",
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>' +

@@ -53,9 +53,9 @@ export function registerClimateCardTypes(
             requiredMessage: "Add a climate entity before saving.",
         },
         labelDisplay: {
-            label: "Label Display",
+            label: "Supporting Information",
             options: [
-                ["label", "Label"],
+                ["label", "Auto"],
                 ["status", "Status"],
                 ["actual", "Actual"],
                 ["target", "Target"],
@@ -144,9 +144,7 @@ export function registerClimateCardTypes(
                 placeholder: "Climate",
                 rerender: true,
             });
-            function syncLabelField(this: any) {
-                labelField.classList.toggle("sp-visible", climateLabelDisplayMode(b) === "label");
-            }
+            labelField.classList.add("sp-visible");
             var cardSettingsDisclosure: any = helpers.disclosureSection("Card Settings", helpers.idPrefix + "climate-card-settings", false);
             var cardSettings: any = cardSettingsDisclosure.section;
             helpers.renderCardSegmentControl(cardSettings, b, helpers, {
@@ -189,12 +187,10 @@ export function registerClimateCardTypes(
                     onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
                         setClimateLabelDisplayMode(button, value);
                         cardHelpers.saveField("options", button.options);
-                        syncLabelField();
                         renderQueue.schedule();
                     },
                 }),
             });
-            syncLabelField();
             cardSettings.appendChild(labelField);
             var precisionField: any = helpers.selectField("Temperature Settings", helpers.idPrefix + "climate-precision", [
                 ["", "10"],
@@ -241,32 +237,24 @@ export function registerClimateCardTypes(
             var numberMode: any = climateNumberDisplayMode(b);
             var numberVal: any = numberMode === "actual" ? actualVal : targetVal;
             var labelMode: any = climateLabelDisplayMode(b);
-            var label: any = (b.label && b.label.trim()) || "Climate";
-            if (labelMode === "status") {
-                label = "Idle";
-            }
-            else if (labelMode === "actual") {
-                label = actualVal + unit;
-            }
-            else if (labelMode === "target") {
-                label = targetVal + unit;
-            }
+            const label = (b.label && b.label.trim()) || "Climate";
+            const supportingMode = labelMode === "label" && numberMode === "actual" ? "target" : labelMode;
+            const sublabel = supportingMode === "actual" && numberMode !== "actual" ? "Actual " + actualVal + unit
+                : supportingMode === "target" && numberMode !== "target" ? "Target " + targetVal + unit : "Idle";
             function climateLabelHtml(this: any) {
-                return cardBadgeLabelHtml(helpers, label, CLIMATE_CARD_METADATA.preview.badge);
+                return cardBadgeLabelHtml(helpers, label, CLIMATE_CARD_METADATA.preview.badge, sublabel);
             }
             if (numberMode === "icon") {
                 var iconName: any = b.icon && b.icon !== "Auto" ? b.icon : "Thermostat";
                 return {
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconSlug(iconName) + '"></span>',
                     labelHtml: climateLabelHtml(),
-                    labelEditable: labelMode === "label",
                 };
             }
             return {
                 buttonClass: "sp-climate-temp-card",
                 iconHtml: cardSensorPreviewHtml(b, helpers, numberVal, unit),
                 labelHtml: climateLabelHtml(),
-                labelEditable: labelMode === "label",
             };
         },
     });

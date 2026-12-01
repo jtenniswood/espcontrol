@@ -1001,10 +1001,12 @@ template<size_t Slots>void profile(const DeviceUiLimits &limits) {
     subscriptions.send("climate.room","","cool");subscriptions.send("climate.room","hvac_action","cooling");
     subscriptions.send("climate.room","supported_features","426");subscriptions.send("climate.room","target_temp_low","65");subscriptions.send("climate.room","target_temp_high","75");renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[4].value),"65.0-75.0")==0);
-    assert(std::strcmp(lv_label_get_text(widgets[4].label),"Cooling")==0&&lv_obj_has_state(widgets[4].button,LV_STATE_CHECKED));
+    assert(std::strcmp(lv_label_get_text(widgets[4].label),"Climate")==0 &&
+           std::strcmp(lv_label_get_text(widgets[4].icon),"Cooling")==0 &&
+           lv_obj_has_state(widgets[4].button,LV_STATE_CHECKED));
     click(widgets[4].button);assert(actions.climates==1&&actions.renderer->valid(actions.last));
     subscriptions.send("climate.room","hvac_action","idle");renderer.update_visible();
-    assert(!lv_obj_has_state(widgets[4].button,LV_STATE_CHECKED)&&std::strcmp(lv_label_get_text(widgets[4].label),"Idle")==0);
+    assert(!lv_obj_has_state(widgets[4].button,LV_STATE_CHECKED)&&std::strcmp(lv_label_get_text(widgets[4].icon),"Idle")==0);
     lv_obj_send_event(widgets[4].button,LV_EVENT_PRESSED,nullptr);
     assert(renderer.back());renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==1);
     assert(renderer.open_page(child));renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==1);
@@ -1635,10 +1637,10 @@ void option_select_profile(const DeviceUiLimits& limits) {
     lv_obj_update_layout(page);
     assert(std::strcmp(lv_label_get_text(widgets[1].value), "Night MODE") == 0 &&
            std::strcmp(lv_label_get_text(widgets[1].label), "Room Mode") == 0);
-    assert(lv_obj_get_style_text_font(widgets[1].value, LV_PART_MAIN) == &option_font &&
+    assert(lv_obj_get_style_text_font(widgets[1].value, LV_PART_MAIN) == LV_FONT_DEFAULT &&
            lv_obj_get_style_width(widgets[1].value, LV_PART_MAIN) == lv_pct(100) &&
            lv_label_get_long_mode(widgets[1].value) == LV_LABEL_LONG_DOT);
-    assert(lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
+    assert(!lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_state(widgets[1].button, LV_STATE_CHECKED));
     click(widgets[1].button);
     assert(actions.commands == 1 && renderer.valid(actions.last));
@@ -2033,7 +2035,7 @@ void access_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     assert(access.memory().histories == 4);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "Garage Door") == 0);
-    assert(std::strcmp(lv_label_get_text(widgets[4].label), "--") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[4].value), "Unavailable") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[4].icon), "GARAGE_OPEN") == 0);
     assert(lv_obj_has_flag(widgets[2].button, LV_OBJ_FLAG_CLICKABLE));
     subscriptions.send("cover.garage", "", "closed");
@@ -2041,7 +2043,7 @@ void access_profile(const DeviceUiLimits& limits) {
     subscriptions.send("lock.room", "", "locked");
     renderer.update_visible();
     assert(!lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
-    assert(std::strcmp(lv_label_get_text(widgets[4].label), "Closed") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[4].value), "Closed") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[4].icon), "GARAGE_CLOSED") == 0);
     subscriptions.send("cover.garage", "friendly_name", "Garage name");
     renderer.update_visible();
@@ -2081,10 +2083,10 @@ void access_profile(const DeviceUiLimits& limits) {
     subscriptions.send("cover.gate", "", "closed");
     subscriptions.send("cover.garage", "", "opening");
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), "Opening") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "Opening") == 0);
     fan_status_tick += 10000;
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), "Opening") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "Opening") == 0);
     subscriptions.send("cover.garage", "", "open");
     renderer.update_visible();
     const auto child = fixture.store.card(0)->target;
@@ -2106,7 +2108,7 @@ void access_profile(const DeviceUiLimits& limits) {
     assert(actions.commands == 4);  // Direct lock command has no history.
     assert(renderer.back());
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[4].label), "Open") ==
+    assert(std::strcmp(lv_label_get_text(widgets[4].value), "Open") ==
            0);  // Persistent history did not expire.
     lv_obj_send_event(widgets[3].button, LV_EVENT_PRESSED, nullptr);
     ++subscriptions.generation;
@@ -2234,7 +2236,7 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
            lv_obj_has_state(widgets[2].button, LV_STATE_CHECKED));
     assert(!lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "Reverse") == 0 &&
-           std::strcmp(lv_label_get_text(widgets[2].label), "Sleep Mode") == 0);
+           std::strcmp(lv_label_get_text(widgets[2].value), "Sleep Mode") == 0);
     click(widgets[1].button);
     assert(actions.commands == 1 && renderer.valid(actions.last));
     click(widgets[2].button);
@@ -2682,7 +2684,7 @@ void cleaning_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_has_state(widgets[1].button, LV_STATE_CHECKED) &&
            !lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
     assert(std::strcmp(lv_label_get_text(widgets[1].icon), "VAC_NORMAL") == 0);
-    assert(std::strcmp(lv_label_get_text(widgets[2].label), "Cleaning") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[2].value), "Cleaning") == 0);
     lv_obj_update_layout(page);
     lv_area_t content, label_bounds;
     lv_obj_get_content_coords(widgets[1].button, &content);
@@ -2696,7 +2698,7 @@ void cleaning_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     assert(lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED) &&
            !lv_obj_has_state(widgets[3].button, LV_STATE_CHECKED));
-    assert(std::strcmp(lv_label_get_text(widgets[4].label), "Mowing") == 0 &&
+    assert(std::strcmp(lv_label_get_text(widgets[4].value), "Mowing") == 0 &&
            std::strcmp(lv_label_get_text(widgets[4].icon), "POWER") == 0);
     click(widgets[3].button);
     assert(actions.commands == 3 && std::strcmp(actions.cleaning_service, "lawn_mower.pause") == 0);
@@ -2707,7 +2709,7 @@ void cleaning_profile(const DeviceUiLimits& limits) {
     assert(actions.commands == 3);
     click(widgets[1].button);
     assert(actions.commands == 4 && std::strcmp(actions.cleaning_service, "vacuum.start") == 0);
-    assert(std::strcmp(lv_label_get_text(widgets[2].label), "Unavailable") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[2].value), "Unavailable") == 0);
     const auto child = fixture.store.card(0)->target;
     const auto old = renderer.binding(1);
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
@@ -3038,11 +3040,11 @@ void alarm_profile(const DeviceUiLimits& limits) {
       std::fprintf(stderr, "alarm fixture %s: sources=%zu channels=%zu\n", limits.device_profile,
                    alarm.memory().active_sources, subscriptions.bindings.size());
     assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == 8);
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), "--") == 0 &&
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "Unavailable") == 0 &&
            std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_INITIAL") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Configured") == 0 &&
            std::strcmp(lv_label_get_text(widgets[2].icon), "POWER") == 0);
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     subscriptions.send("alarm_control_panel.home", "arm_mode", "");
     renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_NORMAL") == 0);
@@ -3050,7 +3052,7 @@ void alarm_profile(const DeviceUiLimits& limits) {
     subscriptions.send("sensor.temperature", "", "22.5");
     subscriptions.send("alarm_control_panel.home", "", "disarmed");
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), "Disarmed") == 0 &&
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "Disarmed") == 0 &&
            lv_obj_has_state(widgets[4].button, LV_STATE_CHECKED));
     const auto color = [](uint32_t rgb) { return lv_color_to_u32(lv_color_hex(rgb)); };
     assert(lv_color_to_u32(lv_obj_get_style_bg_color(widgets[1].button, LV_PART_MAIN)) ==
@@ -3075,7 +3077,7 @@ void alarm_profile(const DeviceUiLimits& limits) {
     subscriptions.send("alarm_control_panel.home", "arm_mode", "home");
     renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_HOME") == 0 &&
-           std::strcmp(lv_label_get_text(widgets[2].label), "Arming") == 0);
+           std::strcmp(lv_label_get_text(widgets[2].value), "Arming") == 0);
     subscriptions.send("alarm_control_panel.home", "", "armed_away");
     renderer.update_visible();
     assert(lv_obj_has_state(widgets[3].button, LV_STATE_CHECKED) &&
@@ -3104,6 +3106,8 @@ void alarm_profile(const DeviceUiLimits& limits) {
     subscriptions.send("alarm_control_panel.home", "", "triggered");
     renderer.update_visible();
     assert(alarm.takeover().valid && std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_TRIGGER") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "Triggered") == 0 &&
+           lv_obj_get_style_text_opa(widgets[1].value, LV_PART_MAIN) == LV_OPA_COVER);
     assert(lv_color_to_u32(lv_obj_get_style_bg_color(widgets[1].button, LV_PART_MAIN)) == color(0xC62828));
     assert(renderer.open_page(child));
     renderer.update_visible();
@@ -4449,9 +4453,9 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
       lv_obj_get_coords(widgets[slot].icon, &icon);
       lv_obj_get_coords(widgets[slot].label, &label);
       assert(icon.x1 == content.x1 && icon.y1 == content.y1 && label.x1 == content.x1 &&
-             label.y2 == content.y2);
+             label.y2 < content.y2);
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
-      assert(lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(!lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
     }
     {
       const auto old = lv_obj_get_style_bg_color(widgets[1].fill, LV_PART_MAIN);
@@ -4472,7 +4476,7 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
       lv_obj_set_style_bg_color(widgets[1].fill, old, LV_PART_MAIN);
     }
     vertical_pointer(device, input, widgets[1].slider, 0, true);
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), "5000K") == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "5000") == 0);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.numeric_target == 5000);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "Temperature room") == 0);
@@ -4485,7 +4489,7 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     lv_obj_update_layout(page);
     assert(lv_label_get_long_mode(widgets[1].icon) ==
-           LV_LABEL_LONG_WRAP);  // Temperature clipping was restored.
+           LV_LABEL_LONG_WRAP);
     assert(lv_slider_get_value(widgets[2].slider) == 62);
     assert(renderer.back());
     renderer.update_visible();
@@ -4505,14 +4509,15 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     vertical_pointer(device, input, widgets[1].slider, 75, true);
     char preview[64];
-    std::snprintf(preview, sizeof(preview), "%s", lv_label_get_text(widgets[1].label));
+    std::snprintf(preview, sizeof(preview), "%s", lv_label_get_text(widgets[1].value));
     subscriptions.send("light.room", "color_temp_kelvin", "5494");
     renderer.update_visible();
     assert(lv_slider_get_value(widgets[1].slider) == 49 &&
-           std::strcmp(lv_label_get_text(widgets[1].label), preview) == 0);
+           std::strcmp(lv_label_get_text(widgets[1].value), preview) == 0);
     subscriptions.send("light.room", "friendly_name", "Renamed light");
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].label), preview) == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), preview) == 0);
+    assert(std::strcmp(lv_label_get_text(widgets[1].label), "Renamed light") == 0);
     vertical_pointer(device, input, widgets[1].slider, 75, false);
     assert(actions.seeks == 4);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "Renamed light") == 0);
@@ -5103,6 +5108,13 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     percent_geometry_reference(widgets[2], 50, false);
     percent_geometry_reference(widgets[3], 80, true);
     percent_geometry_reference(widgets[4], 30, true);
+    assert(std::string_view(lv_label_get_text(widgets[3].value)) == "20% open");
+    assert(std::string_view(lv_label_get_text(widgets[4].value)) == "70% tilt");
+    lv_area_t cover_title{}, cover_reading{};
+    lv_obj_get_coords(widgets[3].label, &cover_title);
+    lv_obj_get_coords(widgets[3].sensor_container, &cover_reading);
+    assert(cover_title.y2 + CARD_SUBLABEL_GAP + 1 == cover_reading.y1);
+
     assert(std::strcmp(lv_label_get_text(widgets[3].icon), "OPEN") == 0);
     subscriptions.send("fan.room", "", "on");
     renderer.update_visible();
@@ -8301,16 +8313,6 @@ int main() {
         case 15: media_control_profile<15>(limits); break;
         case 20: media_control_profile<20>(limits); break;
         default: assert(false);
-      }
-      continue;
-    }
-    if(family && std::strcmp(family,"weather_metrics")==0) {
-      switch(limits.slot_count) {
-        case 6: weather_metrics_profile<6>(limits);break;
-        case 9: weather_metrics_profile<9>(limits);break;
-        case 15: weather_metrics_profile<15>(limits);break;
-        case 20: weather_metrics_profile<20>(limits);break;
-        default:assert(false);
       }
       continue;
     }

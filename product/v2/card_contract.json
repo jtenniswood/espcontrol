@@ -2039,6 +2039,12 @@
           "label": "Lit When Open",
           "kind": "flag",
           "omitDefault": true
+        },
+        {
+          "name": "show_status",
+          "label": "Show Status",
+          "kind": "flag",
+          "omitDefault": true
         }
       ],
       "normalization": {
@@ -2078,7 +2084,8 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
-          "active_color"
+          "active_color",
+          "show_status"
         ],
         "optionHook": "normalize_occupancy_options"
       },
@@ -2106,6 +2113,12 @@
         {
           "name": "active_color",
           "label": "Lit When Detected",
+          "kind": "flag",
+          "omitDefault": true
+        },
+        {
+          "name": "show_status",
+          "label": "Show Status",
           "kind": "flag",
           "omitDefault": true
         }
@@ -2146,7 +2159,8 @@
         },
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
-          "active_color"
+          "active_color",
+          "show_status"
         ],
         "optionHook": "normalize_occupancy_options"
       },

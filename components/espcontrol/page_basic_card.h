@@ -98,6 +98,7 @@ struct BasicCardDefinition {
     AlarmCardOptions alarm;
     BasicImageOptions image;
     bool qr_tile;
+    bool show_status;
     bool screensaver_on_lock;
   };
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
@@ -163,7 +164,8 @@ struct PageAlarmCardSnapshot {
 };
 struct BasicCardState {
   bool on{false}, numeric{false}, formatted_label{false}, climate_icon_on{false}, cover_icon_open{false};
-  std::string_view label,unit,media_title,media_artist;
+  std::string_view label,unit,media_title,media_artist,sublabel;
+  bool formatted_sublabel{false};
   bool media_external_input{false}, media_idle{false}, media_source_title{false};
   PageMediaVolumeSnapshot media_volume;
   PagePercentSliderSnapshot percent_slider;

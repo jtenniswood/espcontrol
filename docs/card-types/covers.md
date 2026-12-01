@@ -41,6 +41,7 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 
 ### Slider Interaction
 
+- The exact open or tilt percentage appears below the card name and follows your finger while dragging.
 - **Drag** the slider to set the selected cover value from 0 to 100.
 - In **Position** mode, releasing the slider sends the new position to Home Assistant via `cover.set_cover_position`.
 - In **Tilt** mode, releasing the slider sends the new tilt value to Home Assistant via `cover.set_cover_tilt_position`.

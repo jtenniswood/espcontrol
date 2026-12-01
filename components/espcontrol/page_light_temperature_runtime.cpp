@@ -246,7 +246,8 @@ PageLightTemperatureSnapshot PageLightTemperatureRuntime::read(ConfigurationHand
     const auto& card = active_.card[i];
     if (card.card != handle.index) continue;
     return {card.minimum,   card.maximum,  card.fill_kelvin, card.display_kelvin, card.percent,
-            card.available, card.dragging, card.gesture,     card.color,          card.write_revision};
+            card.available, card.dragging, card.gesture,     card.color,          card.write_revision,
+            card.last_kelvin, card.has_kelvin};
   }
   return {};
 }

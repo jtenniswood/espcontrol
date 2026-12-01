@@ -96,6 +96,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.icon_on = out.icon;
   } else if (type == "light_temperature") {
     out.kind = BasicCardKind::LIGHT_TEMPERATURE;
+    out.default_label = "Light";
     out.unit = {};
     out.sensor = {};
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb";
@@ -175,8 +176,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.sensor = {};
     out.unit = {};
     out.default_label = "Option";
-    // The text value replaces the icon for both the dedicated and Action form.
-    out.icon = out.icon_on = "";
+    if (out.icon.empty() || out.icon == "Auto") out.icon = "Check";
+    out.icon_on = out.icon;
   } else if (type.empty() || type == "light_switch") {
     out.text_overlay=!out.sensor.empty()&&precision=="text";
     out.kind=out.entity.empty()?BasicCardKind::EMPTY:BasicCardKind::TOGGLE;
@@ -221,6 +222,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   } else if (type == "door_window" || type == "presence") {
     out.kind=out.sensor.empty()?BasicCardKind::EMPTY:BasicCardKind::STATUS;
     out.presence=type=="presence";out.active_color=cfg_option_enabled(options,"active_color");
+    out.show_status=cfg_option_enabled(options,"show_status");
     const bool window=normalize_door_window_subtype(std::string(precision))=="window";
     if(out.kind==BasicCardKind::STATUS) {
       out.default_label=out.presence?"Presence":window?"Window":"Door";
@@ -514,7 +516,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   } else if (type == "fan_direction" || type == "fan_preset") {
     out.kind = type == "fan_direction" ? BasicCardKind::FAN_DIRECTION : BasicCardKind::FAN_PRESET;
     out.active_color = out.push_feedback = true;
-    out.label = {};
+    if (type == "fan_direction") out.label = {};
     out.unit = {};
     out.default_label = type == "fan_direction" ? "Direction" : "Preset";
     if (out.icon.empty() || out.icon == "Auto") out.icon = fan_card_default_icon_name(std::string(type));
@@ -847,13 +849,12 @@ BasicCardState read_basic_card(
                                                          : card.default_label ? card.default_label
                                                                               : "Alarm")
                                       : card.label;
-    if (history.valid && card.alarm.panel) {
-      if (card.alarm.status_label)
-        result.label =
-            history.status_known ? alarm_card_visible_caption(history.status) : std::string_view("--");
-      else if (history.status_showing)
-        result.label = alarm_card_visible_caption(history.status);
-      else if (card.label.empty()) {
+    if (card.alarm.panel) {
+      const auto* unavailable = translate ? translate("Unavailable") : nullptr;
+      result.sublabel = history.available && history.status_known
+          ? alarm_card_visible_caption(history.status)
+          : std::string_view(unavailable ? unavailable : "Unavailable");
+      if (card.label.empty()) {
         const auto name = find(state, handle, card.entity, "friendly_name");
         if (name.status == PageEntityStatus::AVAILABLE)
           result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
@@ -886,15 +887,21 @@ BasicCardState read_basic_card(
   if (card.kind == BasicCardKind::CLEANING) {
     result.cleaning = read_basic_cleaning(card, handle, state);
     result.on = result.cleaning.on;
-    if (result.cleaning.label_key) {
-      const auto* caption = translate ? translate(result.cleaning.label_key) : nullptr;
-      result.label = caption ? caption : result.cleaning.label_key;
-    } else if (!card.label.empty())
-      result.label = card.label;
-    else {
-      const auto* caption = translate ? translate(card.default_label) : nullptr;
-      result.label = caption ? caption : card.default_label;
+    if (card.cleaning.mode == cleaning::Mode::STATUS) {
+      const auto* key = result.cleaning.label_key ? result.cleaning.label_key
+                       : result.cleaning.state_seen ? "Unknown" : "Unavailable";
+      const auto* caption = translate ? translate(key) : nullptr;
+      result.sublabel = caption ? caption : key;
+      if (card.label.empty()) {
+        const auto name = find(state, handle, card.entity, "friendly_name");
+        if (name.status == PageEntityStatus::AVAILABLE)
+          result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+      }
     }
+    if (!card.label.empty())
+      result.label = card.label;
+    else if (result.label.empty())
+      result.label = basic_card_default_label(card, translate);
     return result;
   }
   if (card.kind == BasicCardKind::ACCESS) {
@@ -902,15 +909,14 @@ BasicCardState read_basic_card(
     const auto& history = result.access.history;
     result.on = history.on;
     result.cover_icon_open = history.icon_on;
-    if (find(state, handle, card.entity).status == PageEntityStatus::EXHAUSTED) {
-      result.on = result.cover_icon_open = false;
-      const auto* caption = translate ? translate("Unavailable") : nullptr;
-      result.label = caption ? caption : "Unavailable";
-    } else if (history.showing)
-      result.label = history.status;
-    else if (card.access.status)
-      result.label = "--";
-    else if (!card.label.empty())
+    const bool exhausted = find(state, handle, card.entity).status == PageEntityStatus::EXHAUSTED;
+    if (exhausted) result.on = result.cover_icon_open = false;
+    if (!card.access.command || card.access.status) {
+      const auto* unavailable = translate ? translate("Unavailable") : nullptr;
+      result.sublabel = !exhausted && history.available && !history.status.empty()
+          ? history.status : std::string_view(unavailable ? unavailable : "Unavailable");
+    }
+    if (!card.label.empty())
       result.label = card.label;
     else if (!card.access.command &&
              find(state, handle, card.entity, "friendly_name").status == PageEntityStatus::AVAILABLE)
@@ -988,9 +994,14 @@ BasicCardState read_basic_card(
       if (name.status == PageEntityStatus::AVAILABLE)
         result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
     }
-    if (result.light_temperature.dragging) {
-      result.formatted_label = true;
-      std::snprintf(result.text, sizeof(result.text), "%dK", result.light_temperature.display_kelvin);
+    if (result.label.empty()) result.label = basic_card_default_label(card, translate);
+    const auto& live = result.light_temperature;
+    if (live.available && (live.dragging || live.kelvin_known)) {
+      std::snprintf(result.number, sizeof(result.number), "%d",
+                    live.dragging ? live.display_kelvin : live.reported_kelvin);
+      result.unit = "K";
+    } else {
+      std::strcpy(result.number, "--");
     }
     return result;
   }
@@ -1077,7 +1088,7 @@ BasicCardState read_basic_card(
     const auto length = std::min(value.size(), sizeof(result.text) - 1);
     if (length) std::memcpy(result.text, value.data(), length);
     result.text[length] = '\0';
-    result.numeric = true;
+    result.formatted_sublabel = true;
     return result;
   }
   if (card.kind == BasicCardKind::FAN_SWITCH || card.kind == BasicCardKind::FAN_OSCILLATE) {
@@ -1114,9 +1125,18 @@ BasicCardState read_basic_card(
                            ? field.value.substr(0, HA_SHORT_STATE_MAX_LEN)
                            : std::string_view{};
     result.on = direction ? fan_mode_equal(value, "reverse") : fan_mode_preset_active(value);
+    if (!direction) {
+      result.label = card.label;
+      if (result.label.empty()) {
+        const auto name = find(state, handle, card.entity, "friendly_name");
+        if (name.status == PageEntityStatus::AVAILABLE)
+          result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+      }
+      if (result.label.empty()) result.label = basic_card_default_label(card, translate);
+    }
     const auto label = [&](const char* key) {
       const auto* translated = translate ? translate(key) : nullptr;
-      result.label = translated ? translated : key;
+      (direction ? result.label : result.sublabel) = translated ? translated : key;
     };
     if (!available(primary) || equal_state(primary.value, {})) {
       label("Unavailable");
@@ -1135,7 +1155,7 @@ BasicCardState read_basic_card(
         return result;
       }
       if (!result.on) {
-        label("Preset");
+        label("None");
         return result;
       }
     }
@@ -1146,7 +1166,8 @@ BasicCardState read_basic_card(
       std::memmove(result.text, translated, length);
       result.text[length] = '\0';
     }
-    result.formatted_label = true;
+    result.formatted_label = direction;
+    result.formatted_sublabel = !direction;
     return result;
   }
   if (card.kind == BasicCardKind::MEDIA_NOW_PLAYING || card.kind == BasicCardKind::MEDIA_COVER_ART) {
@@ -1338,10 +1359,34 @@ BasicCardState read_basic_card(
     return result;
   }
   if(card.kind==BasicCardKind::CLIMATE) {
-    const auto climate=read_climate_card(card.entity,card.label,card.climate,handle,state,temperature_unit,translate);
-    result.on=climate.active;result.climate_icon_on=climate.icon_on;result.numeric=climate.number;result.unit=climate.unit;
-    result.label=climate.configured_label;result.formatted_label=climate.configured_label.empty();
-    std::memcpy(result.number,climate.value,sizeof(result.number));std::memcpy(result.text,climate.label,sizeof(result.text));return result;
+    auto options = card.climate;
+    if (options.label == ClimateCardLabel::LABEL)
+      options.label = options.number == ClimateCardNumber::ACTUAL ? ClimateCardLabel::TARGET
+                                                                  : ClimateCardLabel::STATUS;
+    if ((options.label == ClimateCardLabel::ACTUAL && options.number == ClimateCardNumber::ACTUAL) ||
+        (options.label == ClimateCardLabel::TARGET && options.number == ClimateCardNumber::TARGET))
+      options.label = ClimateCardLabel::STATUS;
+    const auto climate = read_climate_card(card.entity, card.label, options, handle, state, temperature_unit, translate);
+    result.on = climate.active;
+    result.climate_icon_on = climate.icon_on;
+    result.numeric = climate.number;
+    result.unit = climate.unit;
+    result.label = card.label;
+    if (result.label.empty()) {
+      const auto* caption = translate ? translate("Climate") : nullptr;
+      result.label = caption ? caption : "Climate";
+    }
+    result.formatted_sublabel = true;
+    std::memcpy(result.number, climate.value, sizeof(result.number));
+    if (options.label == ClimateCardLabel::ACTUAL || options.label == ClimateCardLabel::TARGET) {
+      const auto* key = options.label == ClimateCardLabel::ACTUAL ? "Actual" : "Target";
+      const auto* caption = translate ? translate(key) : nullptr;
+      std::snprintf(result.text, sizeof(result.text), "%s %.*s", caption ? caption : key,
+                    static_cast<int>(sizeof(climate.value) + temperature_unit.size()), climate.label);
+    } else {
+      std::memcpy(result.text, climate.label, sizeof(result.text));
+    }
+    return result;
   }
   result.label=card.label;result.unit=card.unit;
   const bool folder_number=card.folder_mode==BasicFolderMode::NUMBER,folder_text=card.folder_mode==BasicFolderMode::TEXT;
@@ -1378,7 +1423,17 @@ BasicCardState read_basic_card(
       result.fill_percent=available(primary)&&(equal_state(primary.value,"closed")||equal_state(primary.value,"closing"))?100:0;
     }
   }
-  if(card.kind==BasicCardKind::STATUS&&card.presence&&available(primary))result.on|=equal_state(primary.value,"detected");
+  if (card.kind == BasicCardKind::STATUS) {
+    const bool known = available(primary) && !equal_state(primary.value, {}) &&
+        !equal_state(primary.value, "unknown") && !equal_state(primary.value, "unavailable");
+    if (card.presence && known) result.on |= equal_state(primary.value, "detected");
+    if (card.show_status) {
+      const char* key = !known ? "Unavailable" : card.presence ? (result.on ? "On" : "Off")
+                                                              : (result.on ? "Open" : "Closed");
+      const auto* caption = translate ? translate(key) : nullptr;
+      result.sublabel = caption ? caption : key;
+    }
+  }
   if(action_number)result.on=false;
   if(card.kind==BasicCardKind::FOLDER) {
     result.on=card.folder_mode==BasicFolderMode::ENTITY||card.folder_mode==BasicFolderMode::CLIMATE||card.folder_mode==BasicFolderMode::MOWER?

@@ -243,7 +243,8 @@ export function registerFanCardTypes(
                 }
                 return {
                     iconHtml: iconHtml,
-                    labelHtml: cardBadgeLabelHtml(helpers, label, fanControlBadgeIcon(type)),
+                    labelHtml: cardBadgeLabelHtml(helpers, label, fanControlBadgeIcon(type),
+                        type === "fan_speed" ? "80%" : type === "fan_preset" ? "Sleep" : undefined),
                 };
             },
         };

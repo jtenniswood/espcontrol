@@ -100,9 +100,7 @@ class CardEmitter {
         return pair(action_card_state_entity(config));
       case Driver::ALARM:
         return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
-               (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==
-                    "status" ||
-                friendly(config, config.entity));
+               friendly(config, config.entity);
       case Driver::ALARM_ACTION:
         return pair(config.entity) && attributes(config.entity,{"arm_mode","delay"});
       case Driver::DATE_TIME:
@@ -135,12 +133,11 @@ class CardEmitter {
         if (context.runtime.type == Type::GARAGE) {
           const bool status = normalize_garage_label_display(cfg_option_value(config.options,"label_display")) == "status";
           if (card_runtime_garage_command_mode(config.sensor) && !status) return true;
-          return pair(config.entity) && (status || friendly(config,config.entity));
+          return pair(config.entity) && (card_runtime_garage_command_mode(config.sensor) || friendly(config,config.entity));
         }
         if (context.runtime.type == Type::GATE) {
-          const bool status = normalize_gate_label_display(cfg_option_value(config.options,"label_display")) == "status";
           const bool command = card_runtime_gate_command_mode(config.sensor);
-          return pair(config.entity) && (status || command || friendly(config,config.entity));
+          return pair(config.entity) && (command || friendly(config,config.entity));
         }
         return card_runtime_lock_command_mode(config.sensor) || (pair(config.entity) && friendly(config,config.entity));
       }

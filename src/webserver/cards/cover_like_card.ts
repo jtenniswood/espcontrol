@@ -165,23 +165,20 @@ export function createCoverLikeCardRegistration(registry: CardRegistry, renderQu
                 var labelControl: any = helpers.renderCardTextField(labelHost, b, helpers, Object.assign({}, metadata.labelField, {
                     placeholder: commandMode(mode) ? commandPlaceholder(mode) : config.labelPlaceholder,
                 }));
-                function setLabelVisible(this: any, value?: any) {
-                    labelControl.field.style.display = value === "label" ? "" : "none";
-                }
                 var labelMode: any = config.labelDisplayMode(b);
-                helpers.renderCardSegmentControl(panel, b, helpers, {
+                if (commandMode(mode)) helpers.renderCardSegmentControl(panel, b, helpers, {
                     segment: Object.assign({}, metadata.display, {
+                        label: "Supporting Information",
+                        options: [["label", "None"], ["status", "Status"]],
                         value: function (this: any) { return labelMode; },
                         onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
                             labelMode = value;
                             config.setLabelDisplayMode(button, value);
                             cardHelpers.saveField("options", button.options);
-                            setLabelVisible(value);
                             renderQueue.schedule();
                         },
                     }),
                 });
-                setLabelVisible(labelMode);
                 panel.appendChild(labelControl.field);
                 helpers.renderCardEntityField(panel, b, helpers, metadata);
                 var closedIconVal: any = b.icon && b.icon !== "Auto" ? b.icon : config.closedIcon;
@@ -220,11 +217,10 @@ export function createCoverLikeCardRegistration(registry: CardRegistry, renderQu
             renderPreview: function (this: any, b?: any, helpers?: any) {
                 var mode: any = normalizeMode(b.sensor);
                 var label: any = b.label || (commandMode(mode) ? config.defaultLabel(mode) : b.entity || config.defaultCardLabel);
-                if (config.labelDisplayMode(b) === "status")
-                    label = config.statusLabel || "Closed";
                 return cardBadgePreview(b, helpers, {
                     label: label,
-                    labelEditable: config.labelDisplayMode(b) !== "status",
+                    sublabel: !commandMode(mode) || config.labelDisplayMode(b) === "status"
+                        ? config.statusLabel || "Closed" : undefined,
                     iconFallback: config.defaultIcon(mode),
                     badge: metadata.preview.badge,
                 });
