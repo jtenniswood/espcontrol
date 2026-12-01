@@ -117,7 +117,7 @@ struct BasicCardDefinition {
   std::string_view qr_payload() const {
     return time_unit;
   }
-  bool text_overlay{false};
+  bool text_overlay{false}, hide_sublabel{false};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};

@@ -129,7 +129,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-image-label-stack:has(.sp-card-name-input){min-width:5em;max-width:100%;font-size:var(--btn-label);line-height:1.2;color:#fff}" +
         ".sp-sensor-badge{position:absolute;top:var(--sensor-top);right:var(--sensor-right);font-size:var(--sensor-fs);opacity:.5}" +
         ".sp-sensor-preview{display:flex;align-items:baseline;gap:.18em;color:var(--card-text-color,var(--preview-text-primary))}" +
-        ".sp-climate-temp-card .sp-sensor-preview{position:absolute;left:var(--btn-pad);top:var(--btn-pad)}" +
+        ".sp-climate-temp-card>.sp-sensor-preview,.sp-climate-icon-card>.sp-btn-icon,.sp-cover-preview>.sp-btn-icon,.sp-btn:has(>.sp-card-label-stack)>.sp-btn-icon{position:relative;inset:auto;flex:none}" +
         ".sp-climate-temp-card .sp-btn-label-row{margin-top:auto}" +
         ".sp-sensor-preview-large .sp-sensor-value{font-size:var(--sensor-value-large);font-weight:300}" +
         ".sp-sensor-preview-large .sp-sensor-unit{transform:translateY(var(--large-sensor-unit-offset-y,-20px))}" +
@@ -148,7 +148,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-card-sublabel{white-space:nowrap}" +
         ".sp-card-sublabel-line{display:block;margin-top:.2em}" +
         ".sp-card-label-stack.sp-btn-label-row{flex-direction:column;align-items:stretch}" +
-        ".sp-card-label-stack .sp-card-sublabel{overflow:hidden;text-overflow:ellipsis}" +
+        ".sp-card-label-stack .sp-card-sublabel{overflow:hidden;text-overflow:ellipsis;flex:none}" +
+        ".sp-btn-compact>.sp-card-label-stack>.sp-btn-label{white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-flights-sublabel{max-width:100%;flex-shrink:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
         ".sp-sensor-value{font-size:var(--sensor-value);line-height:1;font-weight:300}" +
         ".sp-sensor-unit{font-size:var(--btn-label);line-height:1;color:var(--card-text-color,var(--preview-text-primary))}" +

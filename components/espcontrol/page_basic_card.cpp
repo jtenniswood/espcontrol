@@ -111,7 +111,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (slider == PagePercentSliderKind::LIGHT) set_light_icons();
     out.unit = {};
     out.sensor = {};
-    if (type == "cover" && (out.icon.empty() || out.icon == "Auto")) out.icon = "Blinds";
+    if (type == "cover") {
+      out.hide_sublabel = cfg_option_value(options, "label_display") == "off";
+      if (out.icon.empty() || out.icon == "Auto") out.icon = "Blinds";
+    }
     if (out.icon_on.empty() || out.icon_on == "Auto")
       out.icon_on = type == "cover" ? "Blinds Open" : out.icon;
   } else if (PageNumberSliderRuntime::supported(store, id)) {
@@ -550,7 +553,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   } else if (type == "climate" || type == "climate_control") {
     out.kind=BasicCardKind::CLIMATE;out.active_color=true;
     const auto label=normalize_climate_label_display(cfg_option_value(options,"label_display"));
-    out.climate.label=label=="status"?ClimateCardLabel::STATUS:label=="actual"?ClimateCardLabel::ACTUAL:label=="target"?ClimateCardLabel::TARGET:ClimateCardLabel::LABEL;
+    out.climate.label = label == "off" ? ClimateCardLabel::OFF
+                        : label == "status" ? ClimateCardLabel::STATUS
+                        : label == "actual" ? ClimateCardLabel::ACTUAL
+                        : label == "target" ? ClimateCardLabel::TARGET
+                                            : ClimateCardLabel::LABEL;
     const auto number=normalize_climate_number_display(cfg_option_value(options,"number_display"));
     out.climate.number=number=="actual"?ClimateCardNumber::ACTUAL:number=="icon"?ClimateCardNumber::ICON:ClimateCardNumber::TARGET;
     const auto step = normalize_climate_temperature_step(cfg_option_value(options, TEMPERATURE_STEP_OPTION));
@@ -1428,8 +1435,9 @@ BasicCardState read_basic_card(
       const auto* caption = translate ? translate("Climate") : nullptr;
       result.label = caption ? caption : "Climate";
     }
-    result.formatted_sublabel = true;
     std::memcpy(result.number, climate.value, sizeof(result.number));
+    if (options.label == ClimateCardLabel::OFF) return result;
+    result.formatted_sublabel = true;
     if (options.label == ClimateCardLabel::ACTUAL || options.label == ClimateCardLabel::TARGET) {
       const auto* key = options.label == ClimateCardLabel::ACTUAL ? "Actual" : "Target";
       const auto* caption = translate ? translate(key) : nullptr;

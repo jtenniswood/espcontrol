@@ -334,7 +334,7 @@ template<size_t ProfileIndex>
 struct ProfileHarness {
   static constexpr const auto& limits=DEVICE_UI_PROFILES[ProfileIndex];
   static constexpr size_t slots=limits.slot_count, image_slots=limits.image_slot_count;
-  static_assert(ProfileIndex==0||ProfileIndex==2||ProfileIndex==6||ProfileIndex==8,"All grid sizes with actual profile budgets");
+  static_assert(ProfileIndex==0||ProfileIndex==2||ProfileIndex==6||ProfileIndex==7||ProfileIndex==8,"All grid sizes with actual profile budgets");
   static constexpr bool constrained=ProfileIndex==8;
   DeviceUiLimits scene_limits{limits};
   Arena arena; Styles styles; Platform platform; PageNetworkStatusSource network;
@@ -364,6 +364,13 @@ struct ProfileHarness {
       auto& w=widgets[i];
       w.button=lv_button_create(root);w.icon=lv_label_create(w.button);w.label=lv_label_create(w.button);
       w.sensor_container=lv_obj_create(w.button);w.value=lv_label_create(w.sensor_container);w.unit=lv_label_create(w.sensor_container);
+      if constexpr (ProfileIndex == 7) {
+        lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_align(w.sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_set_height(w.sensor_container, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(w.sensor_container, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_all(w.sensor_container, 0, LV_PART_MAIN);
+      }
       source[i]={w.button,w.icon,w.label,w.sensor_container,w.value,w.unit};
     }
     bank.emplace(source);widgets=bank->widgets;
@@ -1591,6 +1598,63 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
               h.scene_limits.device_profile, std::size(subpage_sublabels));
 }
 
+void compact_sublabel_layout() {
+  ProfileHarness<7> h(false, true, nullptr, true);
+  uint32_t generation = 40;
+  for (const bool climate : {false, true}) {
+    for (const bool off : {false, true}) {
+      const CardModeFixture card = climate
+          ? CardModeFixture{"Climate", {"climate.room", "Test Room Climate With A Long Name", "Auto",
+                                       "Auto", "", "", "climate", "",
+                                       off ? "label_display=off" : "label_display=status"}}
+          : CardModeFixture{"Cover", {"cover.blinds", "Test Blinds Position With A Long Name", "Auto",
+                                     "Auto", "", "", "cover", "", off ? "label_display=off" : ""}};
+      const auto bytes = test::wire(card_mode_graph(h.scene_limits, card));
+      assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+      assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+      h.scene->loop();
+      if (climate) {
+        coordinator.report("climate.room", "", "off");
+        coordinator.report("climate.room", "temperature", "22");
+      } else {
+        coordinator.report("cover.blinds", "", "open");
+        coordinator.report("cover.blinds", "current_position", "40");
+      }
+      for (const size_t slot : {2, 1}) {
+        click(h.widgets[slot == 2 ? 0 : 1].button);
+        h.scene->loop();
+        assert(h.scene->active_page() == (slot == 2 ? 1 : 2));
+        const auto& w = h.widgets[slot];
+        lv_obj_update_layout(w.button);
+        auto* const top = climate ? w.sensor_container : w.icon;
+        auto* const detail = climate ? w.icon : w.sensor_container;
+        lv_area_t title_bounds, reading_bounds, detail_bounds;
+        lv_obj_get_coords(w.label, &title_bounds);
+        lv_obj_get_coords(top, &reading_bounds);
+        lv_obj_get_coords(detail, &detail_bounds);
+        const int line_height = lv_obj_get_style_text_font(w.label, LV_PART_MAIN)->line_height;
+        assert(!lv_obj_has_flag(top, LV_OBJ_FLAG_HIDDEN));
+        assert(reading_bounds.y2 < title_bounds.y1);
+        assert(lv_obj_has_flag(detail, LV_OBJ_FLAG_HIDDEN) == off);
+        if (off) {
+          assert(lv_obj_get_height(w.label) > line_height);
+        } else {
+          assert(lv_obj_get_height(w.label) == line_height);
+          assert(title_bounds.y2 < detail_bounds.y1);
+          auto* const detail_label = climate ? w.icon : w.value;
+          assert(lv_obj_get_height(detail_label) ==
+                 lv_obj_get_style_text_font(detail_label, LV_PART_MAIN)->line_height);
+        }
+        if (climate) assert(std::string_view(lv_label_get_text(w.value)) == "22");
+      }
+      for (int i = 0; i < 2; ++i) {
+        click(h.widgets[0].button);
+        h.scene->loop();
+      }
+    }
+  }
+}
+
 void nested_remote_navigation() {
   for(unsigned scenario=0;scenario<3;++scenario) {
     Harness h(false,false,nullptr,true);
@@ -1999,6 +2063,7 @@ int main(int argc,char** argv) {
     subpage_sublabel_updates<2>();
     subpage_sublabel_updates<6>();
     subpage_sublabel_updates<8>();
+    compact_sublabel_layout();
   } else if(nested) {
     nested_remote_navigation();
   } else if(six) {

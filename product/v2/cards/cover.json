@@ -24,6 +24,14 @@
       "step": 1
     },
     {
+      "name": "label_display",
+      "label": "Supporting Information",
+      "kind": "choice",
+      "values": ["position", "off"],
+      "defaultValue": "position",
+      "omitDefault": true
+    },
+    {
       "name": "cover_tabs",
       "label": "Visible Tabs",
       "kind": "text",
@@ -45,7 +53,7 @@
       "options": { "policy": "hook", "hook": "normalize_access_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["cover_tabs"],
+    "canonicalOptionOrder": ["label_display", "cover_tabs"],
     "optionHook": "normalize_access_options"
   },
   "behavior": {

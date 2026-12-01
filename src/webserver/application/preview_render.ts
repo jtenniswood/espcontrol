@@ -222,9 +222,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                     })
                     : null;
                 var btn: any = document.createElement("div");
+                const cardSizeClass = sizeClass(slotSz);
                 btn.className = "sp-btn" +
                     (typePreview && typePreview.buttonClass ? " " + typePreview.buttonClass : "") +
-                    sizeClass(slotSz) +
+                    (cardSizeClass || " sp-btn-compact") +
                     (c.selected.indexOf(slot) !== -1 ? " sp-selected" : "");
                 btn.style.backgroundColor = "#" + (cardOffColor || color);
                 btn.style.setProperty("--card-active-color", "#" + (cardOnColor || state.onColor || WEB_UI_COLORS.primary));

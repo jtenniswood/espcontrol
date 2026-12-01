@@ -56,6 +56,7 @@ export function registerClimateCardTypes(
             label: "Supporting Information",
             options: [
                 ["label", "Auto"],
+                ["off", "Off"],
                 ["status", "Status"],
                 ["actual", "Actual"],
                 ["target", "Target"],
@@ -239,7 +240,8 @@ export function registerClimateCardTypes(
             var labelMode: any = climateLabelDisplayMode(b);
             const label = (b.label && b.label.trim()) || "Climate";
             const supportingMode = labelMode === "label" && numberMode === "actual" ? "target" : labelMode;
-            const sublabel = supportingMode === "actual" && numberMode !== "actual" ? "Actual " + actualVal + unit
+            const sublabel = supportingMode === "off" ? ""
+                : supportingMode === "actual" && numberMode !== "actual" ? "Actual " + actualVal + unit
                 : supportingMode === "target" && numberMode !== "target" ? "Target " + targetVal + unit : "Idle";
             function climateLabelHtml(this: any) {
                 return cardBadgeLabelHtml(helpers, label, CLIMATE_CARD_METADATA.preview.badge, sublabel);
@@ -247,6 +249,7 @@ export function registerClimateCardTypes(
             if (numberMode === "icon") {
                 var iconName: any = b.icon && b.icon !== "Auto" ? b.icon : "Thermostat";
                 return {
+                    buttonClass: "sp-climate-icon-card",
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconSlug(iconName) + '"></span>',
                     labelHtml: climateLabelHtml(),
                 };
