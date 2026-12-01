@@ -2105,7 +2105,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
     percent_feedback(shell, value);
-    if (kind == PagePercentSliderKind::LIGHT || kind == PagePercentSliderKind::FAN)
+    if (!shell.definition->definition.hide_sublabel)
       write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
     update_fill_geometry(shell);

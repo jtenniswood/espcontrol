@@ -5114,6 +5114,18 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     lv_obj_get_coords(widgets[3].label, &cover_title);
     lv_obj_get_coords(widgets[3].sensor_container, &cover_reading);
     assert(cover_title.y2 + CARD_SUBLABEL_GAP + 1 == cover_reading.y1);
+    for (const size_t slot : {3, 4}) {
+      const auto& cover = widgets[slot];
+      vertical_pointer(device, input, cover.slider, 60, true);
+      const auto preview = lv_slider_get_value(cover.slider);
+      assert(preview != (slot == 3 ? 20 : 70));
+      const auto expected = std::to_string(preview) + (slot == 3 ? "% open" : "% tilt");
+      assert(std::string_view(lv_label_get_text(cover.value)) == expected);
+      lv_obj_send_event(cover.slider, LV_EVENT_PRESS_LOST, nullptr);
+      vertical_pointer(device, input, cover.slider, 60, false);
+      assert(std::string_view(lv_label_get_text(cover.value)) == (slot == 3 ? "20% open" : "70% tilt"));
+    }
+    assert(actions.seeks == 0);
 
     assert(std::strcmp(lv_label_get_text(widgets[3].icon), "OPEN") == 0);
     subscriptions.send("fan.room", "", "on");

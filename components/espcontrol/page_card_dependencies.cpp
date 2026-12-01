@@ -163,9 +163,13 @@ class CardEmitter {
         return friendly(config,config.sensor);
       }
       case Driver::VACUUM:
-        return (!card_runtime_vacuum_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
-      case Driver::LAWN_MOWER:
-        return (!card_runtime_lawn_mower_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
+      case Driver::LAWN_MOWER: {
+        const bool needs_state = context.runtime.driver == Driver::VACUUM
+                                     ? card_runtime_vacuum_state_mode(config.sensor)
+                                     : card_runtime_lawn_mower_state_mode(config.sensor);
+        if ((needs_state || (in_subpage && aggregate_parent)) && !pair(config.entity)) return false;
+        return config.sensor != "status" || friendly(config, config.entity);
+      }
       case Driver::WEATHER:
         if (card_runtime_weather_forecast_supported() &&
             admission::daily_forecast(config.type, config.precision, config.options)) return true;
