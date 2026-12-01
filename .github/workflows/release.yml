@@ -306,6 +306,8 @@ jobs:
         working-directory: espcontrol-${{ matrix.slug }}
         env:
           VERSION: ${{ inputs.release_tag }}
+          # Bypass ccache for P4 builds after assembler failures on xesppie.
+          IDF_CCACHE_ENABLE: ${{ matrix.chip == 'esp32p4' && '0' || '' }}
         run: |
           SOURCE_DIR="${PWD}"
           compile_config() {
@@ -314,6 +316,7 @@ jobs:
             container=$(${DOCKER} create \
               --user "$(id -u):$(id -g)" \
               -e HOME=/config \
+              -e IDF_CCACHE_ENABLE \
               -e PLATFORMIO_CORE_DIR=/config/.esphome/platformio \
               -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
               -v "${PLATFORMIO_CACHE}:/config/.esphome" \
