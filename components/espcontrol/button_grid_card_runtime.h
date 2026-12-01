@@ -547,6 +547,14 @@ inline bool card_runtime_light_control_tab_valid(const std::string &tab) {
   return card_contract_light_control_tab_valid(tab);
 }
 
+inline const char *card_runtime_supporting_information_default(std::string_view type) {
+  if (type == "light_control") return CARD_CONTRACT_LIGHT_CONTROL_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "fan_control") return CARD_CONTRACT_FAN_CONTROL_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "timer") return CARD_CONTRACT_TIMER_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "media") return CARD_CONTRACT_MEDIA_SUPPORTING_INFORMATION_DEFAULT;
+  return "";
+}
+
 inline const char *card_runtime_light_control_tabs_default() {
   return CARD_CONTRACT_LIGHT_CONTROL_TABS_DEFAULT;
 }

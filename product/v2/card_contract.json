@@ -690,7 +690,7 @@
             "off",
             "status"
           ],
-          "defaultValue": "off",
+          "defaultValue": "status",
           "omitDefault": true
         }
       ],
@@ -2458,7 +2458,7 @@
             "speed",
             "preset"
           ],
-          "defaultValue": "off",
+          "defaultValue": "speed",
           "omitDefault": true
         },
         {
@@ -3070,7 +3070,7 @@
             "brightness",
             "temperature"
           ],
-          "defaultValue": "off",
+          "defaultValue": "brightness",
           "omitDefault": true
         },
         {
@@ -3234,7 +3234,7 @@
             "off",
             "state"
           ],
-          "defaultValue": "off",
+          "defaultValue": "state",
           "omitDefault": true
         },
         {

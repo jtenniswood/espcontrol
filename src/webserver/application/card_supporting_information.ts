@@ -14,12 +14,14 @@ const labels: Record<string, string> = {
 
 export function supportingInformation(type: string, options: unknown): string {
     const value = configOptionValue(options, option);
-    return cardContractOptionSpec(type, option)?.values?.includes(value) ? value : "off";
+    const spec = cardContractOptionSpec(type, option);
+    return spec?.values?.includes(value) ? value : spec?.defaultValue ?? "off";
 }
 
 export function normalizeSupportingInformation(type: string, options: unknown): string {
     const mode = supportingInformation(type, options);
-    return mode === "off" ? "" : setConfigOptionValue("", option, mode);
+    const defaultMode = cardContractOptionSpec(type, option)?.defaultValue ?? "off";
+    return mode === defaultMode ? "" : setConfigOptionValue("", option, mode);
 }
 
 export function renderSupportingInformation(panel: HTMLElement, card: any, helpers: any, onChange?: () => void) {
@@ -29,7 +31,8 @@ export function renderSupportingInformation(panel: HTMLElement, card: any, helpe
         options: modes.map(mode => [mode, labels[mode]]),
         value: () => supportingInformation(card.type, card.options),
         onSelect: (_card: any, _helpers: any, mode: string) => {
-            card.options = setConfigOptionValue(card.options, option, mode === "off" ? "" : mode);
+            const defaultMode = cardContractOptionSpec(card.type, option)?.defaultValue ?? "off";
+            card.options = setConfigOptionValue(card.options, option, mode === defaultMode ? "" : mode);
             helpers.saveField("options", card.options);
             onChange?.();
         },

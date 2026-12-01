@@ -195,7 +195,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "off",
           "status"
         ],
-        "defaultValue": "off",
+        "defaultValue": "status",
         "omitDefault": true
       }
     ],
@@ -1949,7 +1949,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "speed",
           "preset"
         ],
-        "defaultValue": "off",
+        "defaultValue": "speed",
         "omitDefault": true
       },
       {
@@ -2561,7 +2561,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "brightness",
           "temperature"
         ],
-        "defaultValue": "off",
+        "defaultValue": "brightness",
         "omitDefault": true
       },
       {
@@ -2725,7 +2725,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "off",
           "state"
         ],
-        "defaultValue": "off",
+        "defaultValue": "state",
         "omitDefault": true
       },
       {
