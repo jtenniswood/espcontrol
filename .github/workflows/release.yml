@@ -307,7 +307,7 @@ jobs:
         env:
           VERSION: ${{ inputs.release_tag }}
           # Bypass ccache for P4 builds after assembler failures on xesppie.
-          IDF_CCACHE_ENABLE: ${{ matrix.chip == 'esp32p4' && '0' || '' }}
+          IDF_CCACHE_ENABLE: ${{ matrix.chip == 'ESP32-P4' && '0' || '' }}
         run: |
           SOURCE_DIR="${PWD}"
           compile_config() {
