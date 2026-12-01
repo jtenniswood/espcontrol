@@ -1,6 +1,8 @@
 #pragma once
 
+#ifndef ESPCONTROL_SUBPAGE_PARSER_ONLY
 #include "lvgl_object_flags.h"
+#endif
 
 #include "button_grid_order_parser.h"
 
