@@ -71,9 +71,9 @@ const { loadTypeScriptModule } = require("./load_typescript_module");
       const tile = screen.firstElementChild;
       const button = tile.querySelector("button");
       const mark = button.querySelector("path");
-      const measurements = [12, 38].flatMap(radius => [false, true].map(continuous => {
+      const measurements = [12, 38].flatMap(radius => [false, true].flatMap(continuous => [false, true, false].map(largeCurve => {
         tile.style.setProperty("--btn-r", radius + "px");
-        resize.syncPreviewCorners(screen, radius / 4, radius / 4, continuous);
+        resize.syncPreviewCorners(screen, radius / 4, radius / 4, continuous, largeCurve);
         const outlineSvg = tile.querySelector(".sp-card-outline");
         outlineSvg.style.display = "block";
         const outline = outlineSvg.firstElementChild;
@@ -85,13 +85,14 @@ const { loadTypeScriptModule } = require("./load_typescript_module");
           return Math.min(...perimeter.map(edge =>
             Math.hypot(button.offsetLeft + point.x - edge.x, button.offsetTop + point.y - edge.y)));
         });
-        return { radius, continuous, length, gaps };
-      }));
+        return { radius, continuous, largeCurve, length, gaps };
+      })));
       screen.remove();
       return measurements;
     });
     for (const fit of cornerFits) {
-      assert(Math.abs(fit.length - 36) < 1, "the resize mark stays the same length as the card radius changes");
+      const expectedLength = fit.continuous && fit.largeCurve ? 48 : 36;
+      assert(Math.abs(fit.length - expectedLength) < 1, `unexpected resize mark length: ${JSON.stringify(fit)}`);
       assert(fit.gaps.every(gap => Math.abs(gap - 7) < 1), `resize mark must follow the card corner at a consistent inset: ${JSON.stringify(fit)}`);
     }
     const start = async (dx = 110, dy = 0) => {

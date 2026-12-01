@@ -22,7 +22,7 @@ export function continuousCornerPath(width: number, height: number, radius: numb
     return path + " Z";
 }
 
-function resizeHandleShape(radius: number, continuous: boolean): { size: number; path: string } {
+function resizeHandleShape(radius: number, continuous: boolean, largeCurve: boolean): { size: number; path: string } {
     const inset = 7;
     const extent = continuous ? radius * 2 : radius;
     const exponent = continuous ? .5 : 1;
@@ -38,7 +38,7 @@ function resizeHandleShape(radius: number, continuous: boolean): { size: number;
     const half = [middle];
     // Trace an equal length on each side of the diagonal, extending along
     // the straight edges when the configured corner is small.
-    const halfLength = 18;
+    const halfLength = continuous && largeCurve ? 24 : 18;
     let remaining = halfLength;
     let last = middle;
     for (let step = 15; step >= -1 && remaining > 0; step--) {
@@ -65,12 +65,13 @@ interface PreviewCorners {
     radius: number;
     emptyRadius: number;
     enabled: boolean;
+    largeCurve: boolean;
     refresh(): void;
 }
 
 const previews = new WeakMap<HTMLElement, PreviewCorners>();
 
-export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRadius: number, enabled: boolean): void {
+export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRadius: number, enabled: boolean, largeCurve = false): void {
     let corners = previews.get(screen);
     if (!corners) {
         let cards = new Set<HTMLElement>();
@@ -91,13 +92,13 @@ export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRad
                 const width = borderBox(style.width, [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]);
                 const height = borderBox(style.height, [style.paddingTop, style.paddingBottom, style.borderTopWidth, style.borderBottomWidth]);
                 if (!(width > 0 && height > 0)) continue;
-                const key = `${width}:${height}:${nominal}:${settings.enabled}:${empty}`;
+                const key = `${width}:${height}:${nominal}:${settings.enabled}:${settings.largeCurve}:${empty}`;
                 let shape = cache.get(key);
                 if (shape === undefined) {
                     const path = settings.enabled ? continuousCornerPath(width, height, nominal) : "";
                     const edge = path ? `<path d="${path}"/>` : `<rect width="${width}" height="${height}" rx="${nominal}"/>`;
                     const radius = Math.min(nominal, width / 2, height / 2);
-                    shape = { clip: path ? `path("${path}")` : "", edge, handle: resizeHandleShape(radius, !!path) };
+                    shape = { clip: path ? `path("${path}")` : "", edge, handle: resizeHandleShape(radius, !!path, settings.largeCurve) };
                     if (cache.size >= 64) cache.clear();
                     cache.set(key, shape);
                 }
@@ -128,7 +129,7 @@ export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRad
                 }
             }
         };
-        const settings: PreviewCorners = { radius, emptyRadius, enabled, refresh };
+        const settings: PreviewCorners = { radius, emptyRadius, enabled, largeCurve, refresh };
         const resize = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(refresh);
         resize?.observe(screen);
         new MutationObserver(refresh).observe(screen, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
@@ -138,5 +139,6 @@ export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRad
     corners.radius = radius;
     corners.emptyRadius = emptyRadius;
     corners.enabled = enabled;
+    corners.largeCurve = largeCurve;
     corners.refresh();
 }
