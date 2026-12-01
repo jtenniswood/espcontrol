@@ -104,7 +104,7 @@ Replace `PANEL_ADDRESS` with your panel's hostname or IP address. If web authent
 
 The file contains the saved cards, subpages, panel name and supported device settings, and can be restored using **Import** below. It has the same credential exclusions as a browser backup. Unsaved browser edits are excluded. The panel returns an error while configuration is starting or unavailable; the command above keeps the previous backup when a download fails. The export date is included once the panel's clock has synchronized.
 
-Nested-page backups require firmware that supports those pages and must be restored to the same device profile. They use a newer backup format so older editors reject the file rather than discard nested pages. Saved inactive cards and pages remain in the native backup data.
+Backups preserve second-level subpages and saved inactive cards and pages.
 
 ### Restore a Backup
 
@@ -118,6 +118,8 @@ A backup from a compatible, different-sized panel can change the visible layout.
 ### Compatibility Notes
 
 Older backup files are recognized automatically; keep the file as exported, without manually converting it.
+
+A backup with second-level subpages must be restored to a panel with the same device profile and firmware that can [save second-level subpages](/features/subpages#add-a-second-level-subpage). Firmware v2.17.0 can open and export an already saved nested layout.
 
 A backup can contain cards or subpages outside the destination's visible grid, or settings that need newer firmware. If **Import** asks you to update the destination, these compatibility checks stop the restore before writing cards or settings. Update that panel, then retry with the original backup.
 

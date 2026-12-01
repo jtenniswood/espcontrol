@@ -31,7 +31,17 @@ You can also right-click an empty space on the home screen and choose **Create S
 
 Subpages can contain Switch, Lights, Action, Local Action, Option Select, Webhook, Trigger, Sensor, Local Sensor, Doors & Windows, Presence, Slider, Fans, Vacuum, Lawn Mower, Cover, Garage Door, Lock, Alarm, Date & Time, Clock, World Clock, Weather, Camera, Media, Climate, Internal Switches, and Screen Lock cards.
 
-The web editor offers **Subpage** as a card type inside a first-level subpage when the panel supports saving nested subpages. Use **Back** to return one level at a time. Firmware v2.17.0 can open saved second-level subpages.
+## Add a Second-Level Subpage
+
+Use a second level to group controls within a room or category, such as **Home → Lighting → Upstairs**.
+
+1. Open the first-level subpage in the web editor with **Edit Subpage**.
+2. Select an empty slot, choose the **Subpage** card type, enter a **Label**, and click **Save**.
+3. Choose **Edit Subpage** on the new card, then add the cards you want there.
+
+On the panel and in the editor preview, **Back** returns to the parent subpage. Press **Back** again to return Home. A second-level subpage can contain control cards and is the deepest level.
+
+The published v2.17.0 firmware can open and back up existing second-level subpages. To create, edit, or restore them, use firmware that offers **Subpage** as a card type inside the first-level subpage. See [backup compatibility](/settings/system#compatibility-notes) before restoring a nested layout or installing older firmware.
 
 ## Automate Panel Navigation and Controls
 
