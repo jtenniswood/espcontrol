@@ -4,6 +4,12 @@
 #include "esphome/core/gpio.h"
 #include "esphome/components/display/display.h"
 #include "esp_lcd_panel_ops.h"
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+#include "esp_lcd_panel_rgb.h"
+#include "frame_buffer_pair.h"
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#endif
 #ifdef USE_SPI
 #include "esphome/components/spi/spi.h"
 #endif
@@ -33,6 +39,11 @@ class MipiRgb : public display::Display {
   void write_to_display_(int x_start, int y_start, int w, int h, const uint8_t *ptr, int x_offset, int y_offset,
                          int x_pad, bool pre_rotated = false);
   bool check_buffer_();
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
+  void begin_frame();
+  void end_frame();
+#endif
 
   display::ColorOrder get_color_mode() { return this->color_mode_; }
   void set_color_mode(display::ColorOrder color_mode) { this->color_mode_ = color_mode; }
@@ -70,6 +81,23 @@ class MipiRgb : public display::Display {
   void setup_enables_();
   void common_setup_();
   bool apply_panel_rotation_(display::DisplayRotation rotation);
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  static esp_err_t configure_frame_buffers_(esp_lcd_panel_handle_t panel, void *context);
+  static bool IRAM_ATTR frame_complete_(esp_lcd_panel_handle_t panel,
+                                       const esp_lcd_rgb_panel_event_data_t *event, void *context);
+  struct FrameSubmission {
+    MipiRgb *display;
+    esp_err_t result{ESP_FAIL};
+  };
+  static void submit_frame_(void *context);
+  uint32_t frame_completion_timeout_ms_() const;
+  uint32_t frame_isr_core_{0};
+  bool double_buffered_{false};
+  bool frame_active_{false};
+  FrameBufferPair frames_;
+  StaticSemaphore_t frame_done_storage_{};
+  SemaphoreHandle_t frame_done_{nullptr};
+#endif
   display::DisplayRotation panel_rotation_{display::DISPLAY_ROTATION_0_DEGREES};
   bool panel_rotation_valid_{false};
   InternalGPIOPin *de_pin_{nullptr};

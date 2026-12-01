@@ -8,6 +8,9 @@
 #include <driver/gpio.h>
 #include <esp_lcd_panel_rgb.h>
 #include <span>
+#if defined(USE_MIPI_RGB_DOUBLE_BUFFER) && !defined(CONFIG_FREERTOS_UNICORE)
+#include <esp_ipc.h>
+#endif
 #ifdef USE_ESP32_VARIANT_ESP32S3
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -133,11 +136,17 @@ void MipiRgb::setup() {
   this->common_setup_();
 }
 
-static esp_err_t setup_rgb_panel(const esp_lcd_rgb_panel_config_t &config, esp_lcd_panel_handle_t &handle) {
+using RgbPanelConfigure = esp_err_t (*)(esp_lcd_panel_handle_t, void *);
+
+static esp_err_t setup_rgb_panel(const esp_lcd_rgb_panel_config_t &config, esp_lcd_panel_handle_t &handle,
+                                 RgbPanelConfigure configure, void *context) {
   esp_err_t err = esp_lcd_new_rgb_panel(&config, &handle);
   if (err != ESP_OK)
     return err;
-  err = esp_lcd_panel_reset(handle);
+  if (configure != nullptr)
+    err = configure(handle, context);
+  if (err == ESP_OK)
+    err = esp_lcd_panel_reset(handle);
   if (err == ESP_OK)
     err = esp_lcd_panel_init(handle);
   if (err != ESP_OK) {
@@ -152,25 +161,28 @@ static esp_err_t setup_rgb_panel(const esp_lcd_rgb_panel_config_t &config, esp_l
 struct RgbPanelSetup {
   const esp_lcd_rgb_panel_config_t &config;
   esp_lcd_panel_handle_t &handle;
+  RgbPanelConfigure configure;
+  void *context;
   SemaphoreHandle_t done;
   esp_err_t result;
 };
 
 static void setup_rgb_panel_task(void *arg) {
   auto &setup = *static_cast<RgbPanelSetup *>(arg);
-  setup.result = setup_rgb_panel(setup.config, setup.handle);
+  setup.result = setup_rgb_panel(setup.config, setup.handle, setup.configure, setup.context);
   xSemaphoreGive(setup.done);
   vTaskDelete(nullptr);
 }
 
 static esp_err_t setup_rgb_panel_on_core_0(const esp_lcd_rgb_panel_config_t &config,
-                                         esp_lcd_panel_handle_t &handle) {
+                                         esp_lcd_panel_handle_t &handle,
+                                         RgbPanelConfigure configure, void *context) {
   // Allocate the LCD and DMA interrupts on core 0, away from LVGL and image decoding.
   SemaphoreHandle_t done = xSemaphoreCreateBinary();
   if (done == nullptr)
     return ESP_ERR_NO_MEM;
 
-  RgbPanelSetup setup{config, handle, done, ESP_ERR_NO_MEM};
+  RgbPanelSetup setup{config, handle, configure, context, done, ESP_ERR_NO_MEM};
   if (xTaskCreatePinnedToCore(setup_rgb_panel_task, "rgb_lcd_init", 4096, &setup, 5, nullptr, 0) == pdPASS) {
     xSemaphoreTake(done, portMAX_DELAY);
   }
@@ -221,10 +233,26 @@ void MipiRgb::common_setup_() {
   config.pclk_gpio_num = static_cast<gpio_num_t>(this->pclk_pin_->get_pin());
   this->panel_rotation_valid_ = false;
 #ifdef USE_ESP32_VARIANT_ESP32S3
-  esp_err_t err = setup_rgb_panel_on_core_0(config, this->handle_);
+  auto setup = setup_rgb_panel_on_core_0;
 #else
-  esp_err_t err = setup_rgb_panel(config, this->handle_);
+  auto setup = setup_rgb_panel;
 #endif
+  esp_err_t err = ESP_OK;
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  if (this->double_buffered_) {
+    config.num_fbs = 2;
+    err = setup(config, this->handle_, configure_frame_buffers_, this);
+    if (err == ESP_OK) {
+      ESP_LOGCONFIG(TAG, "RGB double buffering enabled");
+    } else {
+      ESP_LOGW(TAG, "Double buffering unavailable (%s); using one framebuffer", esp_err_to_name(err));
+      this->double_buffered_ = false;
+      config.num_fbs = 1;
+    }
+  }
+  if (!this->double_buffered_)
+#endif
+    err = setup(config, this->handle_, nullptr, nullptr);
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "lcd setup failed: %s", esp_err_to_name(err));
     this->mark_failed(LOG_STR("lcd setup failed"));
@@ -233,6 +261,89 @@ void MipiRgb::common_setup_() {
   ESP_LOGCONFIG(TAG, "MipiRgb setup complete: pclk=%" PRIu32 "Hz bounce_rows=%u", this->pclk_frequency_,
                 this->bounce_buffer_rows_);
 }
+
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+esp_err_t MipiRgb::configure_frame_buffers_(esp_lcd_panel_handle_t panel, void *context) {
+  auto *display = static_cast<MipiRgb *>(context);
+  void *front = nullptr;
+  void *back = nullptr;
+  auto err = esp_lcd_rgb_panel_get_frame_buffer(panel, 2, &front, &back);
+  if (err != ESP_OK)
+    return err;
+
+  const size_t bytes = display->width_ * display->height_ * sizeof(uint16_t);
+  std::memset(front, 0, bytes);
+  std::memset(back, 0, bytes);
+  display->frames_.reset(static_cast<uint16_t *>(front), static_cast<uint16_t *>(back),
+                         display->width_, display->height_);
+  display->frame_done_ = xSemaphoreCreateBinaryStatic(&display->frame_done_storage_);
+  esp_lcd_rgb_panel_event_callbacks_t callbacks{};
+  display->frame_isr_core_ = xPortGetCoreID();
+  callbacks.on_frame_buf_complete = frame_complete_;
+  return esp_lcd_rgb_panel_register_event_callbacks(panel, &callbacks, context);
+}
+
+bool IRAM_ATTR MipiRgb::frame_complete_(esp_lcd_panel_handle_t,
+                                       const esp_lcd_rgb_panel_event_data_t *, void *context) {
+  auto *display = static_cast<MipiRgb *>(context);
+  BaseType_t woken = pdFALSE;
+  xSemaphoreGiveFromISR(display->frame_done_, &woken);
+  return woken == pdTRUE;
+}
+
+void MipiRgb::begin_frame() {
+  if (this->double_buffered_ && !this->is_failed()) this->frame_active_ = true;
+}
+
+void MipiRgb::submit_frame_(void *context) {
+  auto &submission = *static_cast<FrameSubmission *>(context);
+  auto *display = submission.display;
+  submission.result = esp_lcd_panel_draw_bitmap(display->handle_, 0, 0, display->width_, display->height_,
+                                                display->frames_.pending());
+  // The bounce ISR runs on this core. A callback from before the switch can
+  // finish before this drain, but it cannot straddle it.
+  xSemaphoreTake(display->frame_done_, 0);
+}
+
+uint32_t MipiRgb::frame_completion_timeout_ms_() const {
+  const uint64_t horizontal = this->width_ + this->hsync_pulse_width_ +
+                              this->hsync_back_porch_ + this->hsync_front_porch_;
+  const uint64_t vertical = this->height_ + this->vsync_pulse_width_ +
+                            this->vsync_back_porch_ + this->vsync_front_porch_;
+  const uint64_t frame_ms = (horizontal * vertical * 1000 + this->pclk_frequency_ - 1) / this->pclk_frequency_;
+  // Allow two full scan periods plus margin for clock rounding and scheduler ticks.
+  return 2 * frame_ms + 20;
+}
+
+void MipiRgb::end_frame() {
+  if (!this->frame_active_ || this->is_failed()) return;
+  this->frame_active_ = false;
+  if (!this->frames_.dirty()) return;
+  FrameSubmission submission{this};
+#ifndef CONFIG_FREERTOS_UNICORE
+  if (xPortGetCoreID() != this->frame_isr_core_) {
+    // Submit and discard old signals on the interrupt core. Wait for the new
+    // signal on the application core, since blocking inside an IPC task is unsafe.
+    auto err = esp_ipc_call_blocking(this->frame_isr_core_, submit_frame_, &submission);
+    if (err != ESP_OK)
+      submission.result = err;
+  } else
+#endif
+  {
+    submit_frame_(&submission);
+  }
+  if (submission.result != ESP_OK) {
+    this->mark_failed(LOG_STR("Could not present RGB frame"));
+    return;
+  }
+  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(this->frame_completion_timeout_ms_())) != pdTRUE) {
+    this->mark_failed(LOG_STR("RGB frame completion timed out"));
+    return;
+  }
+  this->frames_.complete();
+}
+
+#endif
 
 void MipiRgb::loop() {
   // ESP-IDF owns the configured VSYNC recovery; no scanout work runs here.
@@ -308,6 +419,17 @@ bool MipiRgb::apply_panel_rotation_(display::DisplayRotation rotation) {
 
 void MipiRgb::write_to_display_(int x_start, int y_start, int w, int h, const uint8_t *ptr, int x_offset, int y_offset,
                                 int x_pad, bool pre_rotated) {
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  if (this->double_buffered_) {
+    const bool standalone = !this->frame_active_;
+    if (standalone) this->begin_frame();
+    const auto rotation = pre_rotated ? FrameRotation::NONE : static_cast<FrameRotation>(this->rotation_);
+    if (!this->frames_.write(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad, rotation))
+      ESP_LOGW(TAG, "Invalid buffered RGB draw area");
+    if (standalone) this->end_frame();
+    return;
+  }
+#endif
   // The pixel-at-a-time fallback already writes physical coordinates.
   if (!this->apply_panel_rotation_(pre_rotated ? display::DISPLAY_ROTATION_0_DEGREES : this->rotation_))
     return;

@@ -16,7 +16,8 @@ production = (root / "components/mipi_rgb/mipi_rgb.cpp").read_text()
 methods = "\n".join(re.search(r"^" + signature + r".*?^\}", production, re.M | re.S)[0] for signature in (
     r"bool MipiRgb::apply_panel_rotation_\(", r"void MipiRgb::write_to_display_\("))
 metadata = (root / "components/mipi_rgb/display.py").read_text()
-assert metadata.count("has_hardware_rotation=True") == 2
+assert "hardware_rotation = not config[CONF_DOUBLE_BUFFERED]" in metadata
+assert metadata.count("has_hardware_rotation=hardware_rotation") == 2
 source = r'''
 #include <cassert>
 #include <cstdint>

@@ -431,6 +431,7 @@ display:
     pclk_frequency: 7MHz
     # Internal bounce buffers isolate display DMA from direct PSRAM bus stalls.
     bounce_buffer_rows: 30
+    double_buffered: true
     update_interval: never
     auto_clear_enabled: False
     # Keep the ST7701S panel init sequence on the non-mirrored path. The
@@ -447,10 +448,12 @@ lvgl:
   id: main_lvgl
   # Keep LVGL after WiFi and after the display driver.
   setup_priority: 230
-  # Use one full-screen render buffer so page changes are presented in a single
-  # LVGL flush instead of several horizontal partial-buffer updates.
-  buffer_size: 100%
-  full_refresh: true
+  # Render into the inactive LCD framebuffer and present the finished refresh.
+  buffer_size: 12%
+  on_draw_start:
+    - lambda: id(my_display).begin_frame();
+  on_draw_end:
+    - lambda: id(my_display).end_frame();
   displays: my_display
   rotation: 180
   touchscreens:
