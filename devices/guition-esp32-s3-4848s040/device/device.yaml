@@ -447,10 +447,10 @@ lvgl:
   id: main_lvgl
   # Keep LVGL after WiFi and after the display driver.
   setup_priority: 230
-  # Use one full-screen render buffer so page changes are presented in a single
-  # LVGL flush instead of several horizontal partial-buffer updates.
+  # Keep enough buffer for a full page while letting LVGL redraw only the
+  # affected area for small changes such as a toggle or slider update.
   buffer_size: 100%
-  full_refresh: true
+  full_refresh: false
   displays: my_display
   rotation: 180
   touchscreens:
