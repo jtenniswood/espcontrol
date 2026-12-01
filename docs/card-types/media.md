@@ -40,6 +40,17 @@ Add your Sonos, Spotify, Apple TV, Plex, Music Assistant, or other player integr
 - All Controls hides tabs that the selected player does not support. Its speaker tab appears only when compatible speakers are available.
 - For **Track, Album or Playlist**, choose the speaker, then provide the content ID or URI. You can also set the player source or input when the integration uses one.
 
+### Supporting information for media shortcuts
+
+For **Track, Album or Playlist**, use **Supporting Information** to show one line below the card name:
+
+- **Source** shows the configured provider, such as **Spotify**. Recognized provider links also show the provider. Other web links show **Web URL**, and custom IDs can use **Player Source / Input** as their caption.
+- **Destination Player** uses the player's Home Assistant friendly name. If that name is missing or resembles an entity ID, `media_player.office_sonos` displays as **Office Sonos**. To pick your own caption, enter a **Destination Player Name** under **Card Settings**. The editor preview uses the entity ID when no override is set.
+- **Media Type** shows the configured type, such as **Track**, **Album**, or **Playlist**.
+- **Off** is the default for existing shortcuts. It gives a long title room to wrap where space allows.
+
+On a **1×1** card with a supporting line, the card uses one line for the name and one for supporting information. Long text is shortened to fit.
+
 ## Modal Settings
 
 For **All Controls** and **Cover Art**, open **Modal Settings** to reorder the popup tabs by dragging or using the up/down arrows, and switch off tabs you do not want. The popup opens the first available tab in your order. Unsupported tabs stay hidden; if none of your selected tabs is available, Controls remains available as a fallback.

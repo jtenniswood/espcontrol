@@ -2936,7 +2936,10 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "off",
           "state",
-          "group"
+          "group",
+          "source",
+          "player",
+          "media_type"
         ],
         "defaultValue": "state",
         "omitDefault": true
@@ -3203,6 +3206,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         ]
       },
       {
+        "name": "playlist_player_label",
+        "label": "Destination Player Name",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "playlist"
+          }
+        ]
+      },
+      {
         "name": "large_numbers",
         "label": "Large Media Numbers",
         "kind": "flag",
@@ -3270,6 +3287,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "playlist_content_id",
         "playlist_content_type",
         "playlist_player_source",
+        "playlist_player_label",
         "large_numbers"
       ],
       "optionHook": "normalize_media_options"
@@ -5599,6 +5617,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "pin_scramble": "pin_scramble",
   "playlist_content_id": "playlist_content_id",
   "playlist_content_type": "playlist_content_type",
+  "playlist_player_label": "playlist_player_label",
   "playlist_player_source": "playlist_player_source",
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",

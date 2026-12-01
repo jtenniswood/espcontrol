@@ -1260,6 +1260,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                     definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::FAN_CONTROL ||
                     definition.kind == BasicCardKind::TIMER ||
                     (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.kind == MediaActionKind::CONTROL_MODAL) ||
+                    (definition.kind == BasicCardKind::MEDIA_ACTION && definition.media.kind == MediaActionKind::PLAYLIST) ||
                     definition.hide_sublabel || definition.supporting_information == BasicSupportingInformation::HIDE;
     if (was_stacked && !s.stacked_reading) {
       lv_obj_align(w.label, s.label_layout.align, s.label_layout.x, s.label_layout.y);

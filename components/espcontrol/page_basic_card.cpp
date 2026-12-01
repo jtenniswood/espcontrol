@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <utility>
 
 #include "bounded_sensor_text.h"
 #include "button_grid_contract_generated.h"
@@ -12,6 +13,7 @@
 #include "calendar_card_text.h"
 #include "climate_state_logic.h"
 #include "i18n_generated.h"
+#include "media_display_text.h"
 #include "media_playlist_match.h"
 #include "page_fan_mode.h"
 #include "page_media_group.h"
@@ -102,6 +104,9 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       : supporting == "tilt" ? BasicSupportingInformation::TILT
       : supporting == "battery" ? BasicSupportingInformation::BATTERY
       : supporting == "age" ? BasicSupportingInformation::AGE
+      : supporting == "source" ? BasicSupportingInformation::MEDIA_SOURCE
+      : supporting == "player" ? BasicSupportingInformation::MEDIA_PLAYER
+      : supporting == "media_type" ? BasicSupportingInformation::MEDIA_TYPE
       : supporting == "hide" ? BasicSupportingInformation::HIDE
       : BasicSupportingInformation::OFF;
   std::optional<uint32_t> sensor_color_fallback;
@@ -362,6 +367,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       auto content_type=cfg_option_value(options,MEDIA_PLAYLIST_CONTENT_TYPE_OPTION);
       if(content_type.empty())out.media.playlist_type="playlist";
       else if(!copy(content_type,out.media.playlist_type))return false;
+      if (supporting == "player" && !copy(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION), out.time_unit))
+        return false;
+      if (supporting == "source" && !copy(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION), out.time_unit))
+        return false;
     }
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;
@@ -1618,6 +1627,47 @@ static BasicCardState read_basic_card_base(
 }
 
 namespace {
+const char* media_shortcut_source_label(std::string_view id) {
+  id = media::playlist_trim(id);
+  const auto scheme_end = id.find(':');
+  if (scheme_end == std::string_view::npos) return nullptr;
+  const auto scheme = id.substr(0, scheme_end);
+  using media::playlist_equal;
+  if (playlist_equal(scheme, "spotify")) return "Spotify";
+  if (playlist_equal(scheme, "apple_music")) return "Apple Music";
+  if (playlist_equal(scheme, "youtube_music")) return "YouTube Music";
+  if (playlist_equal(scheme, "plex")) return "Plex";
+  if (playlist_equal(scheme, "jellyfin")) return "Jellyfin";
+  if (playlist_equal(scheme, "media-source")) return "Media Source";
+  if ((playlist_equal(scheme, "http") || playlist_equal(scheme, "https")) &&
+      id.substr(scheme_end, 3) == "://") {
+    const auto url = id.substr(scheme_end + 3);
+    const auto host = url.substr(0, url.find_first_of("/?#"));
+    if (playlist_equal(host, "open.spotify.com")) return "Spotify";
+    if (playlist_equal(host, "music.apple.com")) return "Apple Music";
+    if (playlist_equal(host, "music.youtube.com")) return "YouTube Music";
+    if (!host.empty()) return "Web URL";
+  }
+  return nullptr;
+}
+
+const char* media_shortcut_type_label(std::string_view type) {
+  static constexpr std::pair<std::string_view, const char*> labels[]{
+      {"playlist", "Playlist"}, {"music", "Music"}, {"album", "Album"},
+      {"artist", "Artist"}, {"track", "Track"}, {"channel", "Channel"},
+      {"episode", "Episode"}, {"podcast", "Podcast"}, {"tvshow", "TV Show"},
+      {"video", "Video"}, {"movie", "Movie"}, {"app", "App"}, {"url", "URL"},
+  };
+  for (const auto& [id, caption] : labels)
+    if (media::playlist_equal(id, type)) return caption;
+  return nullptr;
+}
+
+std::string_view clean_media_shortcut_label(char* output, size_t capacity, std::string_view label) {
+  const auto text = decode_html_entities_bounded(output, capacity, label);
+  return media::normalize_media_display_text_bounded(output, capacity, text);
+}
+
 void apply_card_supporting_information(BasicCardState& result, const BasicCardDefinition& card,
                                        ConfigurationHandle handle, PageEntityStateRuntime& state,
                                        PageCardTranslate translate, bool screen_locked) {
@@ -1649,6 +1699,40 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
   if (detail == Detail::HIDE) {
     result.sublabel = {};
     result.formatted_sublabel = false;
+  } else if (detail == Detail::MEDIA_PLAYER) {
+    constexpr std::string_view domain = "media_player.";
+    const auto object_id = card.entity.substr(card.entity.substr(0, domain.size()) == domain ? domain.size() : 0);
+    auto label = media::normalize_media_display_text_bounded(result.text, sizeof(result.text),
+                                                           card.media_shortcut_caption());
+    if (label.empty()) {
+      const auto friendly = find(state, handle, card.entity, "friendly_name");
+      if (available(friendly))
+        label = clean_media_shortcut_label(result.text, sizeof(result.text), friendly.value);
+      if (label.empty() || label.substr(0, domain.size()) == domain ||
+          media::playlist_equal(label, object_id) || media::playlist_equal(label, "unknown") ||
+          media::playlist_equal(label, "unavailable") || media::playlist_equal(label, "none") ||
+          media::playlist_equal(label, "null"))
+        label = {result.text, format_sensor_text(result.text, sizeof(result.text), object_id)};
+    }
+    result.formatted_sublabel = !label.empty();
+    if (!result.formatted_sublabel) result.sublabel = "—";
+  } else if (detail == Detail::MEDIA_SOURCE) {
+    if (const auto* caption = media_shortcut_source_label(card.media.playlist_id)) {
+      result.sublabel = translated(caption);
+    } else {
+      result.formatted_sublabel = !media::normalize_media_display_text_bounded(
+          result.text, sizeof(result.text), card.media_shortcut_caption()).empty();
+      if (!result.formatted_sublabel)
+        result.sublabel = card.media.playlist_id.empty() ? "—" : translated("Custom");
+    }
+  } else if (detail == Detail::MEDIA_TYPE) {
+    const auto type = media::playlist_trim(card.media.playlist_type);
+    if (const auto* caption = media_shortcut_type_label(type)) {
+      result.sublabel = translated(caption);
+    } else {
+      result.formatted_sublabel = format_sensor_text(result.text, sizeof(result.text), type) > 0;
+      if (!result.formatted_sublabel) result.sublabel = "—";
+    }
   } else if (detail == Detail::READING) {
     if (kind == BasicCardKind::TOGGLE && !result.on) return;
     const bool raw_reading = kind == BasicCardKind::ICON ||

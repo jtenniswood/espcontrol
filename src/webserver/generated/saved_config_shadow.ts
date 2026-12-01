@@ -174,6 +174,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "playlist_content_id",
       "playlist_content_type",
       "playlist_player_source",
+      "playlist_player_label",
       "large_numbers"
     ],
     "optionHook": "normalize_media_options"

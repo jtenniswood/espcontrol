@@ -5265,7 +5265,10 @@
             "values": [
               "off",
               "state",
-              "group"
+              "group",
+              "source",
+              "player",
+              "media_type"
             ],
             "defaultValue": "state",
             "omitDefault": true
@@ -5532,6 +5535,20 @@
             ]
           },
           {
+            "name": "playlist_player_label",
+            "label": "Destination Player Name",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "equals",
+                "value": "playlist"
+              }
+            ]
+          },
+          {
             "name": "large_numbers",
             "label": "Large Media Numbers",
             "kind": "flag",
@@ -5599,6 +5616,7 @@
             "playlist_content_id",
             "playlist_content_type",
             "playlist_player_source",
+            "playlist_player_label",
             "large_numbers"
           ],
           "optionHook": "normalize_media_options"
