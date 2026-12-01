@@ -1124,6 +1124,11 @@ void report_subpage_weather() {
 
 template <size_t ProfileIndex> void subpage_card_modes() {
   ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  for (const auto& widget : h.widgets) {
+    lv_obj_set_height(widget.sensor_container, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(widget.sensor_container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(widget.sensor_container, 0, LV_PART_MAIN);
+  }
   unsigned count = 0;
   uint32_t generation = 20;
   for (const auto &mode : card_modes) {
@@ -1164,7 +1169,28 @@ template <size_t ProfileIndex> void subpage_card_modes() {
                        lv_label_get_text(widget.label), lv_label_get_text(widget.value), lv_label_get_text(widget.unit));
           std::abort();
         }
-        if (*weather->value) assert(!lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+        if (*weather->value) {
+          assert(!lv_obj_has_flag(widget.icon, LV_OBJ_FLAG_HIDDEN));
+          assert(!lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+          lv_obj_update_layout(widget.button);
+          lv_area_t title{}, reading{};
+          lv_obj_get_coords(widget.label, &title);
+          lv_obj_get_coords(widget.sensor_container, &reading);
+          if (title.y2 + CARD_SUBLABEL_GAP + 1 != reading.y1) {
+            std::fprintf(stderr, "Page %u, %s: title ends at %d and reading spans %d to %d\n",
+                         page, mode.name, title.y2, reading.y1, reading.y2);
+            std::abort();
+          }
+          assert(lv_obj_get_style_text_font(widget.value, LV_PART_MAIN) ==
+                 lv_obj_get_style_text_font(widget.unit, LV_PART_MAIN));
+          lv_area_t number{}, unit{};
+          lv_obj_get_coords(widget.value, &number);
+          lv_obj_get_coords(widget.unit, &unit);
+          const auto* font = lv_obj_get_style_text_font(widget.value, LV_PART_MAIN);
+          assert(unit.x1 - number.x2 - 1 == lv_font_get_glyph_width(font, ' ', 0));
+          assert(lv_obj_get_style_text_opa(widget.value, LV_PART_MAIN) == LV_OPA_70);
+          assert(lv_obj_get_style_text_opa(widget.unit, LV_PART_MAIN) == LV_OPA_70);
+        }
       }
       if (toggle) {
         assert(lv_obj_has_state(widget.button, LV_STATE_CHECKED));

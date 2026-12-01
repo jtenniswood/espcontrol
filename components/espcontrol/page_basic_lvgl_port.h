@@ -10,6 +10,7 @@
 #include "../artwork_image/image_pipeline_policy.h"
 #include "basic_number_layout.h"
 #include "bounded_display_text.h"
+#include "button_grid_card_sublabel.h"
 #include "button_grid_order_parser.h"
 #include "button_grid_slider_contrast.h"
 #include "button_grid_slider_geometry.h"
@@ -174,6 +175,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(shells_[slot].forecast_callback)lv_obj_remove_event_cb_with_user_data(w.forecast,forecast_event,&shells_[slot]);
       if(shells_[slot].slider_guard_callback)lv_obj_remove_event_cb_with_user_data(w.slider,slider_guard,&shells_[slot]);
       if(shells_[slot].slider_callback)lv_obj_remove_event_cb_with_user_data(w.slider,slider_event,&shells_[slot]);
+      if (shells_[slot].reading_layout_callback)
+        lv_obj_remove_event_cb_with_user_data(w.sensor_container, reading_layout_event, &shells_[slot]);
       const std::array<lv_obj_t *,4>labels={w.icon,w.label,w.value,w.unit};
       for(size_t i=0;i<shells_[slot].contrast_callbacks;++i)
         lv_obj_remove_event_cb_with_user_data(labels[i],contrast_event,&shells_[slot]);
@@ -194,7 +197,10 @@ class PageBasicLvglPort final:public PageRendererPort {
   bool initialize() {
     if(initialized_)return true;
     if(callbacks_!=0)return false;
-    for(const auto &shell:shells_)if(shell.contrast_callbacks||shell.forecast_callback||shell.slider_guard_callback||shell.slider_callback)return false;
+    for (const auto& shell : shells_)
+      if (shell.contrast_callbacks || shell.forecast_callback || shell.slider_guard_callback ||
+          shell.slider_callback || shell.reading_layout_callback)
+        return false;
     if(actions_.icon==nullptr)return false;
     page_basic_push_transition();
     page_basic_no_transition();
@@ -219,6 +225,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       shells_[i].sensor_x = lv_obj_get_style_x(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_y = lv_obj_get_style_y(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_width = lv_obj_get_style_width(w.sensor_container, LV_PART_MAIN);
+      shells_[i].sensor_column_gap = lv_obj_get_style_pad_column(w.sensor_container, LV_PART_MAIN);
+      lv_obj_set_style_pad_column(w.sensor_container, shells_[i].sensor_column_gap, LV_PART_MAIN);
       shells_[i].value_width = lv_obj_get_style_width(w.value, LV_PART_MAIN);
       shells_[i].value_mode = lv_label_get_long_mode(w.value);
       lv_obj_set_style_translate_y(w.unit, 0, LV_PART_MAIN);
@@ -226,6 +234,10 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.sensor_font ? theme_.sensor_font : lv_obj_get_style_text_font(w.value, LV_PART_MAIN);
       shells_[i].unit_font = lv_obj_get_style_text_font(w.unit, LV_PART_MAIN);
       lv_obj_set_style_text_font(w.unit, shells_[i].unit_font, LV_PART_MAIN);
+      shells_[i].unit_bottom_padding = lv_obj_get_style_pad_bottom(w.unit, LV_PART_MAIN);
+      lv_obj_set_style_pad_bottom(w.unit, shells_[i].unit_bottom_padding, LV_PART_MAIN);
+      for (auto* reading : {w.value, w.unit})
+        lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
       lv_obj_set_style_transform_scale_x(
           w.sensor_container,
           lv_obj_get_style_transform_scale_x(w.sensor_container, LV_PART_MAIN),
@@ -325,6 +337,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (!lv_obj_add_event_cb(w.forecast, forecast_event, LV_EVENT_ALL, &shells_[i])) return false;
         shells_[i].forecast_callback=true;
       }
+      if (!lv_obj_add_event_cb(w.sensor_container, reading_layout_event, LV_EVENT_SIZE_CHANGED, &shells_[i]))
+        return false;
+      shells_[i].reading_layout_callback = true;
       if(theme_.sensor_font)lv_obj_set_style_text_font(w.value,theme_.sensor_font,LV_PART_MAIN);
       if(lv_obj_add_event_cb(w.button,event,LV_EVENT_ALL,&shells_[i])==nullptr)return false;
       ++callbacks_;
@@ -909,6 +924,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto &s=shells_[index];const auto &w=widgets_[index];
     restore_label(w.icon,s.icon_layout);restore_label(w.label,s.label_layout);
     lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
+    lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(w.sensor_container, s.sensor_column_gap, LV_PART_MAIN);
+    for (auto* reading : {w.value, w.unit})
+      lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
     if (theme_.device_width_profile) {
       lv_obj_set_style_transform_scale_x(w.icon, theme_.icon_scale_x,
                                          LV_PART_MAIN);
@@ -1207,12 +1226,25 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
     }
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
+    const auto* weather_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     if (definition.kind == BasicCardKind::FLIGHTS || slider_value || weather_reading) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
-      lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, -lv_obj_get_height(w.label) - 2);
+      if (weather_reading) {
+        lv_obj_set_style_text_font(w.unit, weather_font, LV_PART_MAIN);
+        lv_obj_set_style_pad_bottom(w.unit, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_column(w.sensor_container,
+                                    lv_font_get_glyph_width(weather_font, ' ', 0), LV_PART_MAIN);
+        for (auto* reading : {w.value, w.unit})
+          lv_obj_set_style_text_opa(reading, LV_OPA_70, LV_PART_MAIN);
+        lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+        position_reading_title(w);
+      } else {
+        lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0,
+                     -lv_obj_get_height(w.label) - CARD_SUBLABEL_GAP);
+      }
       lv_obj_clear_flag(w.icon, LV_OBJ_FLAG_HIDDEN);
       lv_obj_clear_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN);
     } else if(number){lv_obj_add_flag(w.icon,LV_OBJ_FLAG_HIDDEN);lv_obj_clear_flag(w.sensor_container,LV_OBJ_FLAG_HIDDEN);}
@@ -1247,7 +1279,8 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       }
     }
-    const auto font = slider_value && s.unit_font ? s.unit_font
+    const auto font = weather_reading ? weather_font
+                      : slider_value && s.unit_font ? s.unit_font
                       : option ? (theme_.option_select_font ? theme_.option_select_font
                                 : theme_.media_title_font ? theme_.media_title_font
                                                           : s.label_layout.font)
@@ -1622,6 +1655,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     LabelLayout icon_layout, label_layout;
     lv_align_t sensor_align{LV_ALIGN_DEFAULT};
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
+    lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
+    bool reading_layout_callback{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
     const lv_font_t *value_font{nullptr}, *unit_font{nullptr};
     size_t index{0};
@@ -2757,6 +2792,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       draw_forecast_text(lv_event_get_layer(event), shell->frame->texts[i], {area.x1, area.y1}, style, color,
                          opacity, antialias);
     }
+  }
+  static void position_reading_title(const PageBasicWidgets& widgets) {
+    lv_obj_set_y(widgets.label, -lv_obj_get_height(widgets.sensor_container) - CARD_SUBLABEL_GAP);
+  }
+  static void reading_layout_event(lv_event_t* event) {
+    const auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
+    if (shell->definition && shell->definition->definition.kind == BasicCardKind::WEATHER &&
+        shell->definition->definition.weather.mode != BasicWeatherMode::CURRENT)
+      position_reading_title(shell->port->widgets_[shell->index]);
   }
   static void event(lv_event_t *event) {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
