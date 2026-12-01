@@ -880,6 +880,14 @@ private:
     ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD, 0};
     close_requested_ = true;
     cover_for_request();
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+    // A folder press can dirty the old page during LVGL's input pass. Let the
+    // scene bind the new page before the refresh timer runs again.
+    if (page != renderer_.active_page() && platform_.grid_active()) {
+      auto *display = lv_obj_get_display(lv_screen_active());
+      lv_timer_reset(lv_display_get_refr_timer(display));
+    }
+#endif
     return true;
   }
   void process_ui_request() {
@@ -902,6 +910,15 @@ private:
       return;
     if (!page_reachable(request.page))
       return;
+#ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+    if (request.page != renderer_.active_page() && platform_.grid_active()) {
+      auto *screen = lv_screen_active();
+      // Invalidate before rebinding so overlapping card changes are covered by
+      // one page refresh. Make that refresh due on the next LVGL pass.
+      lv_obj_invalidate(screen);
+      lv_timer_ready(lv_display_get_refr_timer(lv_obj_get_display(screen)));
+    }
+#endif
     if (!renderer_.open_page(request.page))
       return;
     advance_chrome();
