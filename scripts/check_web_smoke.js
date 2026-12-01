@@ -1064,7 +1064,10 @@ const actionOptionPreview = hooks.buttonTypePreviewFor("action", {
   sensor: "input_select.select_option",
   type: "action",
 });
-assert(actionOptionPreview.iconHtml.includes("Option"), "action option-select preview uses option text");
+assert(actionOptionPreview.iconHtml.includes("mdi-check"), "option select preview uses its icon");
+assert(actionOptionPreview.labelHtml.includes('>Preset</span>') &&
+  actionOptionPreview.labelHtml.includes('sp-card-sublabel-line">Guest</span>'),
+  "option select keeps the card name above the selected value");
 assert(!actionOptionPreview.labelHtml.includes("sp-type-badge"), "action option-select preview omits the card-type badge");
 
 const localActionPreview = hooks.buttonTypePreviewFor("action", {
@@ -1270,7 +1273,8 @@ const garageStatusPreview = hooks.buttonTypePreviewFor("garage", {
   options: "label_display=status",
 });
 assert(garageStatusPreview.iconHtml.includes("mdi-garage"), "garage status preview uses the garage icon");
-assert(garageStatusPreview.labelHtml.includes("Closed"), "garage status preview uses the status label");
+assert(garageStatusPreview.labelHtml.includes('sp-card-sublabel-line">Closed</span>'),
+  "garage status preview uses a separate status line");
 assert(!garageStatusPreview.labelHtml.includes("sp-type-badge"), "garage status preview omits the card-type badge");
 
 const garageOpenPreview = hooks.buttonTypePreviewFor("garage", {
