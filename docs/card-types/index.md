@@ -8,7 +8,7 @@ description:
 
 Cards are the controls and information tiles shown on the EspControl screen. Each card type is built for a specific job: some send Home Assistant actions, some display live state, some control local panel hardware, and some open extra pages.
 
-Use this page when you know what you want the panel to do but are not sure which card type to choose.
+Use this page to choose a card for the display. For live values below the card name and title wrapping, see [Supporting Information](/features/setup#supporting-information).
 
 ## Choose a Card
 

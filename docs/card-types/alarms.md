@@ -22,9 +22,8 @@ Use Alarm cards for house alarms, zone alarms, and Home Assistant alarm integrat
    - **Disarm** sends the disarm action.
 3. Enter the **Alarm Entity**, for example `alarm_control_panel.house`.
 4. For **All Controls**, choose the visible actions for this panel.
-5. For **All Controls**, choose whether the card label shows the alarm name or the current alarm status.
-6. For **All Controls**, choose whether the icon is static or follows the current alarm status.
-7. Choose whether a PIN is required for arming, disarming, or both.
+5. For **All Controls**, choose whether the icon is static or follows the current alarm status.
+6. Choose whether a PIN is required for arming, disarming, or both.
 
 ## All Controls
 
