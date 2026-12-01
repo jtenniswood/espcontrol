@@ -679,7 +679,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn-label-row .sp-btn-label{flex:1;min-width:0}" +
         ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;" +
         "cursor:pointer;border-radius:4px}" +
-        ".sp-btn:has(.sp-subpage-badge)>.sp-resize-handle{right:calc(var(--btn-pad) + var(--subpage-fs))}" +
+        ".sp-btn:has(>.sp-resize-handle) .sp-subpage-badge{margin-right:max(0px,calc(36px - var(--btn-pad)))}" +
         ".sp-hide-subpage-chevrons .sp-subpage-badge{display:none}" +
         "@media(max-width:768px){" +
         ":root{--gap:12px}" +

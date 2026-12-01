@@ -14,7 +14,7 @@ const { loadTypeScriptModule } = require("./load_typescript_module");
   const browser = await engine.launch(process.env.ESPCONTROL_BROWSER_EXECUTABLE_PATH ? { executablePath: process.env.ESPCONTROL_BROWSER_EXECUTABLE_PATH } : {});
   try {
     const page = await browser.newPage();
-    await page.setContent(`<style>${createWebStyles(false)} #grid{display:grid;width:320px;height:320px;gap:10px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)} .sp-btn{background:#333;--btn-r:20px}</style><div id="grid"><div class="sp-btn" data-slot="1" draggable="true"><button class="sp-resize-handle"><svg viewBox="0 0 32 32"><path d="M 27 8 Q 24 24 8 27"/></svg></button></div><div class="sp-btn sp-move-test-card" data-slot="2" draggable="true">Other card</div>${'<div class="sp-empty-cell"></div>'.repeat(7)}</div>`);
+    await page.setContent(`<style>${createWebStyles(false)} #grid{display:grid;width:320px;height:320px;gap:10px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)} .sp-btn{background:#333;--btn-r:20px;--btn-pad:12px;--subpage-fs:16px}</style><div id="grid"><div class="sp-btn" data-slot="1" draggable="true"><span class="sp-btn-label-row"><span class="sp-btn-label">Rooms</span><span class="sp-subpage-badge">›</span></span><button class="sp-resize-handle"><svg viewBox="0 0 32 32"><path d="M 27 8 Q 24 24 8 27"/></svg></button></div><div class="sp-btn sp-move-test-card" data-slot="2" draggable="true">Other card</div>${'<div class="sp-empty-cell"></div>'.repeat(7)}</div>`);
     await page.addScriptTag({ content: bundle.outputFiles[0].text });
     await page.evaluate(() => {
       window.commits = [];
@@ -55,6 +55,14 @@ const { loadTypeScriptModule } = require("./load_typescript_module");
     }));
     let initialBounds = await emptyBounds();
     assert.equal(await opacity(), "0");
+    const [cardBox, handleBox, badgeBox] = await Promise.all([
+      card.boundingBox(),
+      card.locator(".sp-resize-handle").boundingBox(),
+      card.locator(".sp-subpage-badge").boundingBox(),
+    ]);
+    assert.equal(cardBox.x + cardBox.width - handleBox.x - handleBox.width, 2);
+    assert.equal(cardBox.y + cardBox.height - handleBox.y - handleBox.height, 2);
+    assert(badgeBox.x + badgeBox.width < handleBox.x, "the subpage chevron and corner resize handle must have separate hit targets");
     const start = async (dx = 110, dy = 0) => {
       await restored();
       await page.mouse.move(0, 0);
