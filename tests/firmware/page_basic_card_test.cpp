@@ -675,6 +675,10 @@ void cleaning_profile(const DeviceUiLimits& limits) {
       state.activate_prepared(fixture.store);
       auto read = [&]() { return read_basic_card(definition, {17, 0}, state); };
       assert(!read().cleaning.state_seen);
+      if (options.mode == cleaning::Mode::STATUS) {
+        subscriptions.send(key, "friendly_name", "Garden robot");
+        assert(read().label == "Garden robot");
+      }
       for (const auto* raw :
            {"cleaning", "mowing", "docked", "paused", "returning", "unknown", "UNAVAILABLE", "custom"}) {
         subscriptions.send(key, "", raw);
