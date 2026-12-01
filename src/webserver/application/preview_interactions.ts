@@ -159,13 +159,20 @@ export function createPreviewInteractionsFeature(
         box.className = "sp-selection-box";
         box.setAttribute("aria-hidden", "true");
 
-        wrap.addEventListener("pointerdown", start => {
+        document.addEventListener("pointerdown", start => {
             const target = start.target as Element;
             // The icon build scans quoted literals for glyph names.
             const isMouse = /^mouse$/.test(start.pointerType);
             if (!start.isPrimary || !isMouse || start.button !== 0 ||
-                isConfigLocked() || grid.classList.contains("sp-grid-loading") ||
+                state.activeTab !== "screen" || isConfigLocked() || grid.classList.contains("sp-grid-loading") ||
                 target.closest("[data-pos], .sp-topbar")) return;
+
+            if (!wrap.contains(target)) {
+                // Include the blank margins alongside the preview without taking over other controls.
+                if (target !== document.body && target !== document.documentElement) return;
+                const { top, bottom } = wrap.getBoundingClientRect();
+                if (start.clientY < top || start.clientY >= bottom) return;
+            }
 
             // Preserve the starting selection before the document's mousedown handler can clear it.
             start.preventDefault();
@@ -193,7 +200,8 @@ export function createPreviewInteractionsFeature(
                 if (dragging) renderPreview();
             }
             function update() {
-                if (state.editingSubpage !== page || isConfigLocked() || grid.classList.contains("sp-grid-loading")) {
+                if (state.activeTab !== "screen" || state.editingSubpage !== page ||
+                    isConfigLocked() || grid.classList.contains("sp-grid-loading")) {
                     cancel();
                     return;
                 }
@@ -262,6 +270,24 @@ export function createPreviewInteractionsFeature(
     function setupPreviewEvents(this: any) {
         var container: any = els.previewMain;
         setupBoxSelection(els.previewWrap, container);
+        const document: Document = container.ownerDocument;
+        document.addEventListener("keydown", event => {
+            if ((event.key !== "Delete" && event.key !== "Backspace") ||
+                event.defaultPrevented || event.isComposing || event.repeat ||
+                event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+                state.activeTab !== "screen" || isConfigLocked() || runtime.dragSrcPos !== -1) return;
+
+            const target = event.target as HTMLElement;
+            if (target.isContentEditable || target.closest("input, textarea, select") ||
+                document.querySelector("dialog[open], .sp-transfer-overlay, .sp-settings-overlay.sp-visible, .sp-selection-box, .sp-resizing")) return;
+
+            const c = ctx();
+            const slots = c.selected.filter((slot: number) => slot > 0 && c.grid.includes(slot));
+            if (!slots.length) return;
+            event.preventDefault();
+            dependencies.contextMenu.hide();
+            deleteButtons(slots);
+        });
         var pendingCellIdx: any = -1;
         state.clockBarDragItem = "";
         if (els.topbar) {

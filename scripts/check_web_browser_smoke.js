@@ -2929,18 +2929,24 @@ function boxSelectedSlots(page) {
     cards.map(card => Number(card.dataset.slot)));
 }
 
-async function dragSelectionBox(page, fromSlot, toSlot, fromGap = false) {
+async function dragSelectionBox(page, fromSlot, toSlot, startAt = "top") {
   // Read the bounds together because device updates can replace the card elements.
-  const points = await page.waitForFunction(({ fromSlot, toSlot, fromGap }) => {
+  const points = await page.waitForFunction(({ fromSlot, toSlot, startAt }) => {
     const wrap = document.querySelector(".sp-wrap")?.getBoundingClientRect();
     const from = document.querySelector(`.sp-main [data-slot="${fromSlot}"]`)?.getBoundingClientRect();
     const to = document.querySelector(`.sp-main [data-slot="${toSlot}"]`)?.getBoundingClientRect();
     if (!wrap?.height || !from?.height || !to?.height) return null;
-    const start = fromGap
-      ? [(from.right + to.left) / 2, from.top + from.height * 0.25]
-      : [from.x + from.width * 0.75, wrap.y + 8];
+    const start = [from.x + from.width * 0.75, wrap.top + 8];
+    if (startAt === "gap") {
+      start[0] = (from.right + to.left) / 2;
+      start[1] = from.top + from.height * 0.25;
+    } else if (startAt === "left margin") {
+      start[0] = wrap.left / 2;
+    } else if (startAt === "right margin") {
+      start[0] = (wrap.right + document.documentElement.clientWidth) / 2;
+    }
     return { start, end: [to.x + to.width * 0.25, to.y + to.height * 0.5] };
-  }, { fromSlot, toSlot, fromGap });
+  }, { fromSlot, toSlot, startAt });
   const { start, end } = await points.jsonValue();
   await points.dispose();
   await page.mouse.move(...start);
@@ -2959,7 +2965,7 @@ async function assertCardBoxSelection(page, label) {
   assert.strictEqual(await box.count(), 0);
   assert.deepStrictEqual(await boxSelectedSlots(page), [1], `${label}: Escape restores the previous selection`);
 
-  await dragSelectionBox(page, 1, 2, true);
+  await dragSelectionBox(page, 1, 2, "gap");
   await page.mouse.up();
   assert.deepStrictEqual(await boxSelectedSlots(page), [2], `${label}: drag from a gap replaces the selection`);
 
@@ -2975,6 +2981,17 @@ async function assertCardBoxSelection(page, label) {
   await page.mouse.up();
   await page.keyboard.up(toggleKey);
   assert.deepStrictEqual(await boxSelectedSlots(page), [2], `${label}: Command or Ctrl toggles cards in the box`);
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ ...viewport, width: 1440 });
+  for (const [margin, slot] of [["left margin", 1], ["right margin", 2]]) {
+    await dragSelectionBox(page, slot, slot, margin);
+    await page.mouse.up();
+    assert((await boxSelectedSlots(page)).includes(slot), `${label}: drag from the ${margin} selects the card`);
+    assert.strictEqual(await page.evaluate(() => window.getSelection().toString()), "",
+      `${label}: drag from the ${margin} leaves no selected text`);
+  }
+  await page.setViewportSize(viewport);
 
   await dragSelectionBox(page, 2, 1);
   await page.mouse.up();
@@ -3269,6 +3286,39 @@ async function assertContextColourPicker(browser, testCase) {
           `${label}: ${type} keeps its fixed background`);
         await page.keyboard.press("Escape");
       }
+      await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+      const back = page.locator(".sp-back-btn");
+      const backWidth = (await back.boundingBox()).width;
+      await back.click({ position: { x: backWidth - 12, y: 12 } });
+      assert.deepStrictEqual(await boxSelectedSlots(page), [-2], `${label}: Back is selected`);
+      await page.keyboard.press("Delete");
+      assert(await back.isVisible(), `${label}: Delete preserves the Back card`);
+
+      await card(1).click({ position: { x: 12, y: 12 } });
+      await card(1).locator(".sp-editable-title").click();
+      const name = card(1).getByRole("textbox", { name: "Card name" });
+      await name.fill("Kitchen");
+      await name.evaluate(input => input.setSelectionRange(input.value.length, input.value.length));
+      await page.keyboard.press("Backspace");
+      assert.strictEqual(await name.inputValue(), "Kitche", `${label}: Backspace still edits the card name`);
+      await page.keyboard.press("Escape");
+      assert.deepStrictEqual(await boxSelectedSlots(page), [1], `${label}: the card stays selected after editing`);
+      await page.keyboard.press("Backspace");
+      await card(1).waitFor({ state: "detached" });
+      await waitForSaved(() => !storedSubpage()?.includes("light.kitchen"));
+      await back.locator(".sp-back-hit").click();
+
+      await dragSelectionBox(page, 2, 1);
+      await page.mouse.up();
+      assert.deepStrictEqual(await boxSelectedSlots(page), [1, 2], `${label}: two Home cards are selected`);
+      await page.keyboard.press("Delete");
+      await Promise.all([1, 2].map(slot => card(slot).waitFor({ state: "detached" })));
+      await waitForSaved(() => {
+        const order = native ? fixture.document.settings.button_order : legacyTextState.button_order;
+        const slots = (order || "").split(",").map(value => parseInt(value, 10));
+        return slots.includes(3) && !slots.includes(1) && !slots.includes(2);
+      });
+      assert(await card(3).isVisible(), `${label}: Delete leaves unselected cards in place`);
       assert.deepStrictEqual(errors, [], `${label}: colour menu has no browser errors`);
     } catch (error) {
       console.error(`${label}: browser errors`, errors);
