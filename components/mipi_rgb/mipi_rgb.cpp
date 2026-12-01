@@ -423,7 +423,8 @@ void MipiRgb::write_to_display_(int x_start, int y_start, int w, int h, const ui
   if (this->double_buffered_) {
     const bool standalone = !this->frame_active_;
     if (standalone) this->begin_frame();
-    if (!this->frames_.write(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad))
+    const auto rotation = pre_rotated ? FrameRotation::NONE : static_cast<FrameRotation>(this->rotation_);
+    if (!this->frames_.write(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad, rotation))
       ESP_LOGW(TAG, "Invalid buffered RGB draw area");
     if (standalone) this->end_frame();
     return;

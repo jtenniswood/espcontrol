@@ -7,7 +7,9 @@
 
 namespace esphome::mipi_rgb {
 
-// LVGL may flush a page in many rotated strips. Keep them off the scanned
+enum class FrameRotation : uint16_t { NONE = 0, RIGHT = 90, HALF = 180, LEFT = 270 };
+
+// LVGL may flush a page in many strips. Keep them off the scanned
 // buffer until the driver presents the complete refresh at a frame boundary.
 class FrameBufferPair {
  public:
@@ -25,16 +27,60 @@ class FrameBufferPair {
   const uint16_t *pending() const { return this->back_; }
 
   bool write(int x, int y, int width, int height, const uint8_t *pixels,
-             int x_offset, int y_offset, int x_pad) {
+             int x_offset, int y_offset, int x_pad, FrameRotation rotation = FrameRotation::NONE) {
+    const bool swapped = rotation == FrameRotation::RIGHT || rotation == FrameRotation::LEFT;
+    const int logical_width = swapped ? this->height_ : this->width_;
+    const int logical_height = swapped ? this->width_ : this->height_;
     if (!this->available() || !pixels || x < 0 || y < 0 || width <= 0 || height <= 0 ||
-        x > this->width_ || width > this->width_ - x ||
-        y > this->height_ || height > this->height_ - y ||
+        x > logical_width || width > logical_width - x ||
+        y > logical_height || height > logical_height - y ||
         x_offset < 0 || y_offset < 0 || x_pad < 0) return false;
     const size_t stride = (static_cast<size_t>(x_offset) + width + x_pad) * sizeof(uint16_t);
     pixels += static_cast<size_t>(y_offset) * stride + x_offset * sizeof(uint16_t);
-    for (int row = 0; row < height; ++row) {
-      std::memcpy(this->back_ + static_cast<size_t>(y + row) * this->width_ + x,
-                  pixels + row * stride, width * sizeof(uint16_t));
+
+    const int source_width = width;
+    const int source_height = height;
+    std::ptrdiff_t pixel_step = 1;
+    std::ptrdiff_t row_step = this->width_;
+    std::ptrdiff_t first_pixel_offset = 0;
+    switch (rotation) {
+      case FrameRotation::RIGHT:
+        std::swap(x, y);
+        std::swap(width, height);
+        x = this->width_ - x - width;
+        first_pixel_offset = width - 1;
+        pixel_step = this->width_;
+        row_step = -1;
+        break;
+      case FrameRotation::HALF:
+        x = this->width_ - x - width;
+        y = this->height_ - y - height;
+        first_pixel_offset = static_cast<std::ptrdiff_t>(height - 1) * this->width_ + width - 1;
+        pixel_step = -1;
+        row_step = -this->width_;
+        break;
+      case FrameRotation::LEFT:
+        std::swap(x, y);
+        std::swap(width, height);
+        y = this->height_ - y - height;
+        first_pixel_offset = static_cast<std::ptrdiff_t>(height - 1) * this->width_;
+        pixel_step = -this->width_;
+        row_step = 1;
+        break;
+      case FrameRotation::NONE:
+        break;
+    }
+    auto row_start = static_cast<std::ptrdiff_t>(y) * this->width_ + x + first_pixel_offset;
+    for (int row = 0; row < source_height; ++row, row_start += row_step) {
+      const auto *source = pixels + row * stride;
+      if (rotation == FrameRotation::NONE) {
+        std::memcpy(this->back_ + row_start, source, source_width * sizeof(uint16_t));
+      } else {
+        // Read each RGB565 pixel without assuming the source is aligned.
+        auto destination = row_start;
+        for (int column = 0; column < source_width; ++column, destination += pixel_step)
+          std::memcpy(this->back_ + destination, source + column * sizeof(uint16_t), sizeof(uint16_t));
+      }
     }
     if (!this->dirty_) {
       this->left_ = x;

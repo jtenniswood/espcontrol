@@ -69,8 +69,52 @@ code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
 code += function("void MipiRgb::end_frame() {")
 code += r'''
 }
+static void check_rotated_strips() {
+  using namespace esphome::mipi_rgb;
+  constexpr int panel_width = 7, panel_height = 5;
+  constexpr int x = 1, y = 2, width = 3, height = 2;
+  constexpr int source_x = 1, source_y = 1, pad = 2;
+  constexpr int stride = source_x + width + pad;
+  const std::array<uint16_t, width * height> values = {10, 20, 30, 40, 50, 60};
+  std::array<uint8_t, 1 + stride * (source_y + height) * sizeof(uint16_t)> storage{};
+  auto *pixels = storage.data() + 1; // Exercise unaligned, padded source rows.
+  for (int row = 0; row < height; ++row)
+    std::memcpy(pixels + ((source_y + row) * stride + source_x) * sizeof(uint16_t),
+                values.data() + row * width, width * sizeof(uint16_t));
+
+  for (auto rotation : {FrameRotation::NONE, FrameRotation::RIGHT, FrameRotation::HALF, FrameRotation::LEFT}) {
+    std::array<uint16_t, panel_width * panel_height> front{}, back{}, expected{};
+    for (int row = 0; row < height; ++row) {
+      for (int column = 0; column < width; ++column) {
+        const int sx = x + column, sy = y + row;
+        int dx = sx, dy = sy;
+        switch (rotation) {
+          case FrameRotation::RIGHT: dx = panel_width - 1 - sy; dy = sx; break;
+          case FrameRotation::HALF: dx = panel_width - 1 - sx; dy = panel_height - 1 - sy; break;
+          case FrameRotation::LEFT: dx = sy; dy = panel_height - 1 - sx; break;
+          case FrameRotation::NONE: break;
+        }
+        expected[dy * panel_width + dx] = values[row * width + column];
+      }
+    }
+    FrameBufferPair frames;
+    frames.reset(front.data(), back.data(), panel_width, panel_height);
+    assert(frames.write(x, y, width, height, pixels, source_x, source_y, pad, rotation));
+    assert(front != expected && back == expected);
+    frames.complete();
+    assert(front == expected && back == expected);
+  }
+
+  std::array<uint16_t, panel_width * panel_height> front{}, back{};
+  FrameBufferPair frames;
+  frames.reset(front.data(), back.data(), panel_width, panel_height);
+  assert(!frames.write(4, y, width, height, pixels, source_x, source_y, pad, FrameRotation::RIGHT));
+  assert(!frames.dirty());
+}
+
 int main() {
   using namespace esphome::mipi_rgb;
+  check_rotated_strips();
   std::array<uint16_t, 8> front{}, back{};
   std::array<uint16_t, 4> strip{1, 2, 3, 4};
   MipiRgb driver;
@@ -121,4 +165,4 @@ with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:
                     "-I", str(ROOT / "components/mipi_rgb"), str(temp / "test.cpp"),
                     "-o", str(temp / "test")], check=True)
     subprocess.run([str(temp / "test")], check=True)
-print("RGB presents once per refresh and never recycles a frame before completion.")
+print("RGB stages rotated strips and presents once without recycling before completion.")
