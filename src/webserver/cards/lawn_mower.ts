@@ -120,7 +120,7 @@ export function registerLawnMowerCardTypes(
             var stateBadge: any = mode === "status" ? '<span class="sp-sensor-badge mdi mdi-format-text"></span>' : "";
             return {
                 iconHtml: stateBadge + '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>',
-                labelHtml: cardBadgeLabelHtml(helpers, label, lawnMowerModeBadgeIcon(mode)),
+                labelHtml: cardBadgeLabelHtml(helpers, label, lawnMowerModeBadgeIcon(mode), mode === "status" ? "Docked" : undefined),
             };
         },
     });

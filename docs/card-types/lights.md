@@ -48,6 +48,7 @@ Use this when you only need quick on/off control.
 
 ## Brightness
 
+- The current brightness appears below the card name as a percentage. Colour Temperature cards show the selected value in kelvin.
 Brightness mode gives the card a vertical fill bar.
 
 - Drag the fill bar to set brightness from 0 to 100 percent.

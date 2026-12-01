@@ -401,10 +401,12 @@ void climate_profile(const DeviceUiLimits &limits) {
     assert(value.on&&value.climate_icon_on&&value.numeric==(std::strcmp(number,"icon")!=0));
     if(std::strcmp(number,"actual")==0)assert(std::strcmp(value.number,"-2.40")==0);
     if(std::strcmp(number,"target")==0)assert(std::strcmp(value.number,"20.20")==0);
-    if(std::strcmp(label,"label")==0)assert(value.label.size()==600&&!value.formatted_label);
-    if(std::strcmp(label,"actual")==0)assert(std::strcmp(value.text,u8"-2.40°C")==0);
-    if(std::strcmp(label,"target")==0)assert(std::strcmp(value.text,u8"20.20°C")==0);
-    if(std::strcmp(label,"status")==0)assert(std::strcmp(value.text,"Heating")==0);
+    assert(value.label.size()==600 && value.formatted_sublabel && !value.formatted_label);
+    const std::string_view selected(label), shown(number);
+    const auto expected = selected == "actual" && shown != "actual" ? "Actual -2.40°C"
+        : (selected == "target" && shown != "target") || (selected == "label" && shown == "actual")
+            ? "Target 20.20°C" : "Heating";
+    assert(std::strcmp(value.text,expected)==0);
   }
 }
 
@@ -427,6 +429,19 @@ void status_actions_profile(const DeviceUiLimits &limits) {
       for(size_t i=0;i<100;++i){value=read_basic_card(definition,{17,0},state);assert(value.on==expected&&!value.numeric);}
       assert(allocations==before);
     }
+    assert(value.sublabel.empty());
+    Fixture with_status(limits,";Room;Auto;Auto;binary_sensor.room;;"+kind+";window;show_status");
+    assert(prepare_basic_card(with_status.store,0,definition));
+    assert(state.prepare(with_status.store));state.activate_prepared(with_status.store);
+    for (const auto* raw : {"on", "off", "unavailable"}) {
+      subs.send("binary_sensor.room","",raw);
+      value=read_basic_card(definition,{17,0},state);
+      const std::string_view input(raw);
+      assert(value.label=="Room" && value.sublabel==(input=="unavailable" ? "Unavailable"
+          : kind=="presence" ? (input=="on" ? "On" : "Off") : (input=="on" ? "Open" : "Closed")));
+    }
+    assert(prepare_basic_card(status.store,0,definition));
+    assert(state.prepare(status.store));state.activate_prepared(status.store);
     subs.send("binary_sensor.room","friendly_name","Front window");
     assert(read_basic_card(definition,{17,0},state).label=="Front window");
   }
@@ -606,18 +621,18 @@ void access_profile(const DeviceUiLimits& limits) {
         subscriptions.send("cover.room", "", lock ? "locked" : "closed");
         if (!command || (!lock && persistent)) assert(read().access.history.reported);
         subscriptions.send("cover.room", "friendly_name", "Access name");
-        assert(read().label == (!lock && persistent ? "Closed"
-                                : command           ? (lock ? "Unlock" : "Open")
-                                                    : "Access name"));
+        const auto title = command ? (lock ? "Unlock" : "Open") : "Access name";
+        const bool shows_status = !command || (!lock && persistent);
+        assert(read().label == title);
+        assert(read().sublabel == (shows_status ? (lock ? "Locked" : "Closed") : ""));
         subscriptions.send("cover.room", "", lock ? "unlocking" : "opening");
-        if (!command || (!lock && persistent))
-          assert(read().on && read().cover_icon_open && read().label == (lock ? "Unlocking" : "Opening"));
+        if (shows_status)
+          assert(read().on && read().cover_icon_open && read().sublabel == (lock ? "Unlocking" : "Opening"));
         subscriptions.send("cover.room", "", lock ? "unlocked" : "open");
         cover_toggle_tick += 3000;
         access.loop();
-        assert(read().label == (!lock && persistent ? "Open"
-                                : command           ? (lock ? "Unlock" : "Open")
-                                                    : "Access name"));
+        assert(read().label == title);
+        assert(read().sublabel == (shows_status ? (lock ? "Unlocked" : "Open") : ""));
         const auto before = allocations;
         for (int n = 0; n < 1000; ++n) (void)read();
         assert(before == allocations);
@@ -698,7 +713,8 @@ void cleaning_profile(const DeviceUiLimits& limits) {
     subscriptions.send("vacuum.room", "", "custom");
     assert(read_basic_card(definition, {17, 0}, state).label == "Fallback");
     subscriptions.send("vacuum.room", "", "cleaning");
-    assert(read_basic_card(definition, {17, 0}, state).label == "Cleaning");
+    const auto result = read_basic_card(definition, {17, 0}, state);
+    assert(result.label == "Fallback" && result.sublabel == "Cleaning");
   }
   Fixture empty_area(limits, "vacuum.room;Area;Auto;Auto;clean_area;;vacuum;;");
   BasicCardDefinition definition;
@@ -756,8 +772,8 @@ void alarm_profile(const DeviceUiLimits& limits) {
       transport.send("alarm_control_panel.home", "", "arming");
       transport.send("alarm_control_panel.home", "arm_mode", "away");
       result = read();
-      assert(result.on && result.label == (panel ? std::string_view(espcontrol_i18n("Arming"))
-                                                 : std::string_view("Configured")));
+      assert(result.on && result.label == "Configured");
+      assert(result.sublabel == (panel ? espcontrol_i18n("Arming") : ""));
       transport.send("alarm_control_panel.home", "", "armed_away");
       result = read();
       assert(result.on);
@@ -794,17 +810,17 @@ void alarm_profile(const DeviceUiLimits& limits) {
                            nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &alarm);
   };
   auto result = read();
-  assert(result.label == "--" && !result.alarm.dynamic_icon);
+  assert(result.label == "Alarm" && result.sublabel == "Unavailable" && !result.alarm.dynamic_icon);
   transport.send("alarm_control_panel.home", "arm_mode", "");
   result = read();
   assert(result.alarm.dynamic_icon && result.alarm.glyph == AlarmCardGlyph::ALARM);
   transport.send("alarm_control_panel.home", "", "triggered");
   result = read();
-  assert(result.label == "Triggered" && result.on && result.alarm.glyph == AlarmCardGlyph::TRIGGERED &&
+  assert(result.label == "Alarm" && result.sublabel == "Triggered" && result.on && result.alarm.glyph == AlarmCardGlyph::TRIGGERED &&
          result.alarm.history.triggered);
   transport.send("alarm_control_panel.home", "", std::string("arming\0suffix", 13));
   result = read();
-  assert(result.label == "Arming" && !result.on);
+  assert(result.label == "Alarm" && result.sublabel == "Arming" && !result.on);
 }
 void number_layout_profile(const DeviceUiLimits& limits) {
   for (const auto* type : {"sensor", "duration", "climate", "action", "subpage"})
@@ -1187,13 +1203,13 @@ void option_select_profile(const DeviceUiLimits& limits) {
     const ConfigurationHandle handle{17, 0};
     const std::string entity(definition.entity);
     auto value = read_basic_card(definition, handle, state);
-    assert(value.numeric && !value.on && value.label == entity && std::strcmp(value.text, "--") == 0);
+    assert(value.formatted_sublabel && !value.numeric && !value.on && value.label == entity && std::strcmp(value.text, "--") == 0);
     transport.send(entity.c_str(), "friendly_name", "Room Mode");
     for (const char* raw : {"Night MODE", "garage", u8"Été", "  Raw punctuation: [x]  "}) {
       transport.send(entity.c_str(), "", raw);
       value = read_basic_card(definition, handle, state);
       assert(value.label == "Room Mode" && std::strcmp(value.text, raw) == 0 && !value.on &&
-             !value.formatted_label && value.numeric);
+             !value.formatted_label && value.formatted_sublabel && !value.numeric);
     }
     const std::string long_value(HA_STATE_TEXT_MAX_LEN + 30, 'x');
     transport.send(entity.c_str(), "", long_value);
@@ -1203,7 +1219,7 @@ void option_select_profile(const DeviceUiLimits& limits) {
       assert(std::strcmp(read_basic_card(definition, handle, state).text, "--") == 0);
     }
     const auto before = allocations;
-    for (int i = 0; i < 1000; ++i) assert(read_basic_card(definition, handle, state).numeric);
+    for (int i = 0; i < 1000; ++i) assert(read_basic_card(definition, handle, state).formatted_sublabel);
     assert(allocations == before);
     ++transport.generation;
     value = read_basic_card(definition, handle, state);
@@ -1363,13 +1379,13 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   subscriptions.send("light.room", "color_temp_kelvin", "5500");
   assert(read().fill_percent == 0 && read().label == "Raw light");
   subscriptions.send("light.room", "", "on");
-  assert(read().on && read().fill_percent == 50);
+  assert(read().on && read().fill_percent == 50 && std::string_view(read().number) == "5500");
   assert(temperature.begin({17, 0}) && temperature.drag({17, 0}, 80));
   auto value = read();
-  assert(value.formatted_label && !value.numeric && std::strcmp(value.text, "5800K") == 0);
+  assert(value.label == "Raw light" && std::strcmp(value.number, "5800") == 0 && value.unit == "K");
   subscriptions.send("light.room", "color_temp_kelvin", "5494");
   value = read();
-  assert(value.fill_percent == 49 && std::strcmp(value.text, "5800K") == 0);
+  assert(value.fill_percent == 49 && std::strcmp(value.number, "5800") == 0);
   int target;
   assert(temperature.finish({17, 0}, 49, target) && target == 5490);
   assert(!read().formatted_label && read().label == "Raw light");
@@ -1617,7 +1633,8 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
     BasicCardDefinition definition;
     assert(prepare_basic_card(fixture.store, 0, definition));
     assert(definition.kind == (direction ? BasicCardKind::FAN_DIRECTION : BasicCardKind::FAN_PRESET));
-    assert(definition.label.empty() && definition.unit.empty() && definition.active_color &&
+    assert((direction ? definition.label.empty() : definition.label == "Ignored") &&
+           definition.unit.empty() && definition.active_color &&
            definition.push_feedback);
     assert(definition.icon == (direction ? "Swap Horizontal" : "Fan Auto") &&
            definition.icon_on == definition.icon);
@@ -1630,22 +1647,22 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
     state.activate_prepared(fixture.store);
     const ConfigurationHandle handle{17, 0};
     auto read = [&]() { return read_basic_card(definition, handle, state); };
-    assert(read().label == "Unavailable");
+    assert((direction ? read().label : read().sublabel) == "Unavailable");
     transport.send("fan.room", "", "off");
-    assert(read().label == "Unsupported");
+    assert((direction ? read().label : read().sublabel) == "Unsupported");
     const char* attribute = direction ? "direction" : "preset_mode";
     transport.send("fan.room", "preset_modes", "['presetModes', 'direction']");
     transport.send("fan.room", attribute, direction ? " ReVeRsE " : " sleep_mode ");
-    if (!direction) assert(read().label == "Unsupported");
+    if (!direction) assert(read().sublabel == "Unsupported");
     transport.send("fan.room", "preset_modes", "['sleep_mode', 'auto']");
     auto value = read();
-    assert(value.on && value.formatted_label && !value.numeric);
+    assert(value.on && value.formatted_label == direction && value.formatted_sublabel == !direction && !value.numeric);
     assert(std::strcmp(value.text, direction ? "Reverse" : "Sleep Mode") == 0);
     assert(!read_basic_indicator(handle, "fan.room", state));  // Folder follows primary power.
     transport.send("fan.room", "", "on");
     assert(read_basic_indicator(handle, "fan.room", state));
     transport.send("fan.room", "", "unavailable");
-    assert(read().on && read().label == "Unavailable");
+    assert(read().on && (direction ? read().label : read().sublabel) == "Unavailable");
     transport.send("fan.room", "", "on");
     transport.send("fan.room", attribute, direction ? "FORWARD" : " OFF ");
     value = read();
@@ -1653,7 +1670,7 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
     if (direction)
       assert(value.formatted_label && std::strcmp(value.text, "Forward") == 0);
     else
-      assert(value.label == "Preset");
+      assert(value.sublabel == "None");
     transport.send("fan.room", attribute, direction ? "invalid" : "unknown");
     value = read();
     if (direction)
@@ -1668,12 +1685,12 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
     for (int i = 0; i < 1000; ++i) assert(read().on);
     assert(allocations == before);
     ++transport.generation;
-    assert(!read().on && read().label == "Unavailable");
+    assert(!read().on && (direction ? read().label : read().sublabel) == "Unavailable");
     Fixture custom_mode(limits, std::string("fan.room;Ignored;Custom Glyph;Fan;;;") +
                                     (direction ? "fan_direction" : "fan_preset") + ";;");
     assert(prepare_basic_card(custom_mode.store, 0, definition));
     assert(definition.icon == "Custom Glyph" && definition.icon_on == definition.icon &&
-           definition.label.empty());
+           (direction ? definition.label.empty() : definition.label == "Ignored"));
   }
 }
 

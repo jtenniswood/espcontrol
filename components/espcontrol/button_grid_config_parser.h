@@ -1057,11 +1057,17 @@ inline const char *door_window_open_icon_name(const std::string &subtype) {
 }
 
 inline std::string door_window_card_options_normalized(const std::string &options) {
-  return cfg_option_token_present(options, "active_color") ? "active_color" : "";
+  std::string out;
+  for (const auto* key : {"active_color", "show_status"}) {
+    if (!cfg_option_token_present(options, key)) continue;
+    if (!out.empty()) out += ',';
+    out += key;
+  }
+  return out;
 }
 
 inline std::string presence_card_options_normalized(const std::string &options) {
-  return cfg_option_token_present(options, "active_color") ? "active_color" : "";
+  return door_window_card_options_normalized(options);
 }
 
 inline std::string normalize_climate_label_display(const std::string &value) {

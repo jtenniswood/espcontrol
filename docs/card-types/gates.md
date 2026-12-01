@@ -19,9 +19,7 @@ Unlike a **Cover** card, it does not show a slider. It normally shows your label
    - **Close** sends only a close command.
    - **Stop** sends only a stop command, useful for gates that support stopping mid-travel.
 3. Enter an **Entity** — the Home Assistant gate cover entity, for example `cover.driveway_gate`.
-4. Set **Label Display** for toggle cards.
-   - **Label** shows the card label normally, then briefly shows the live gate state when it changes.
-   - **Status** keeps the live gate state visible on the card.
+4. Command cards can optionally show the live state under **Supporting Information**.
 5. Choose the icons. Toggle cards use closed and open icons, while Open, Close, and Stop command cards use a single icon.
 6. Set a **Label** (optional). If left blank, toggle cards use the entity's friendly name from Home Assistant, and command cards show **Open**, **Close**, or **Stop**.
 
@@ -32,5 +30,5 @@ Unlike a **Cover** card, it does not show a slider. It normally shows your label
 - In **Close** mode, tapping the card sends `cover.close_cover`.
 - In **Stop** mode, tapping the card sends `cover.stop_cover`.
 - Toggle cards light up while the gate is open, opening, or closing.
-- Toggle cards can show the Home Assistant state, such as **Open**, **Closed**, **Opening**, or **Closing**, either briefly or all the time depending on **Label Display**.
+- Toggle cards keep the name visible and show the live gate state below it, such as **Open**, **Closed**, **Opening**, or **Closing**.
 - Open, Close, and Stop command cards briefly flash when tapped. They do not stay highlighted based on the live gate state.

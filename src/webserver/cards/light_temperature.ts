@@ -297,6 +297,7 @@ export function registerLightTemperatureCardTypes(
                     '<span class="sp-slider-fill"></span>' +
                     '</span></span>',
                 badge: LIGHT_TEMPERATURE_CARD_METADATA.preview.badge,
+                sublabel: "2700 K",
             });
         },
     });
