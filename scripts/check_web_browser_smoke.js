@@ -2934,18 +2934,24 @@ function boxSelectedSlots(page) {
     cards.map(card => Number(card.dataset.slot)));
 }
 
-async function dragSelectionBox(page, fromSlot, toSlot, fromGap = false) {
+async function dragSelectionBox(page, fromSlot, toSlot, startAt = "top") {
   // Read the bounds together because device updates can replace the card elements.
-  const points = await page.waitForFunction(({ fromSlot, toSlot, fromGap }) => {
+  const points = await page.waitForFunction(({ fromSlot, toSlot, startAt }) => {
     const wrap = document.querySelector(".sp-wrap")?.getBoundingClientRect();
     const from = document.querySelector(`.sp-main [data-slot="${fromSlot}"]`)?.getBoundingClientRect();
     const to = document.querySelector(`.sp-main [data-slot="${toSlot}"]`)?.getBoundingClientRect();
     if (!wrap?.height || !from?.height || !to?.height) return null;
-    const start = fromGap
-      ? [(from.right + to.left) / 2, from.top + from.height * 0.25]
-      : [from.x + from.width * 0.75, wrap.y + 8];
+    const start = [from.x + from.width * 0.75, wrap.top + 8];
+    if (startAt === "gap") {
+      start[0] = (from.right + to.left) / 2;
+      start[1] = from.top + from.height * 0.25;
+    } else if (startAt === "left margin") {
+      start[0] = wrap.left / 2;
+    } else if (startAt === "right margin") {
+      start[0] = (wrap.right + document.documentElement.clientWidth) / 2;
+    }
     return { start, end: [to.x + to.width * 0.25, to.y + to.height * 0.5] };
-  }, { fromSlot, toSlot, fromGap });
+  }, { fromSlot, toSlot, startAt });
   const { start, end } = await points.jsonValue();
   await points.dispose();
   await page.mouse.move(...start);
@@ -2964,7 +2970,7 @@ async function assertCardBoxSelection(page, label) {
   assert.strictEqual(await box.count(), 0);
   assert.deepStrictEqual(await boxSelectedSlots(page), [1], `${label}: Escape restores the previous selection`);
 
-  await dragSelectionBox(page, 1, 2, true);
+  await dragSelectionBox(page, 1, 2, "gap");
   await page.mouse.up();
   assert.deepStrictEqual(await boxSelectedSlots(page), [2], `${label}: drag from a gap replaces the selection`);
 
@@ -2980,6 +2986,17 @@ async function assertCardBoxSelection(page, label) {
   await page.mouse.up();
   await page.keyboard.up(toggleKey);
   assert.deepStrictEqual(await boxSelectedSlots(page), [2], `${label}: Command or Ctrl toggles cards in the box`);
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ ...viewport, width: 1440 });
+  for (const [margin, slot] of [["left margin", 1], ["right margin", 2]]) {
+    await dragSelectionBox(page, slot, slot, margin);
+    await page.mouse.up();
+    assert((await boxSelectedSlots(page)).includes(slot), `${label}: drag from the ${margin} selects the card`);
+    assert.strictEqual(await page.evaluate(() => window.getSelection().toString()), "",
+      `${label}: drag from the ${margin} leaves no selected text`);
+  }
+  await page.setViewportSize(viewport);
 
   await dragSelectionBox(page, 2, 1);
   await page.mouse.up();
