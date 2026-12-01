@@ -174,6 +174,11 @@ inline void lv_obj_clear_state(lv_obj_t *, int) {}
 inline bool lv_obj_has_state(lv_obj_t *, int) { return false; }
 inline void lv_obj_add_flag(lv_obj_t *obj, int flag) { if (obj) obj->flags |= flag; }
 inline void lv_obj_clear_flag(lv_obj_t *obj, int flag) { if (obj) obj->flags &= ~flag; }
+using lv_obj_flag_t = int;
+inline void lv_obj_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, flag);
+  else lv_obj_clear_flag(obj, flag);
+}
 inline bool lv_obj_has_flag(lv_obj_t *obj, int flag) { return obj && (obj->flags & flag); }
 inline uint32_t lv_obj_get_child_cnt(lv_obj_t *) { return 0; }
 inline lv_obj_t *lv_obj_get_child(lv_obj_t *, uint32_t) { return nullptr; }
@@ -1117,6 +1122,8 @@ def main() -> int:
         shutil.copy2(STRING_HEADER.parent / "camera_refresh_policy.h", tmp_path / "camera_refresh_policy.h")
         shutil.copy2(STRING_HEADER.parent / "media_control_tabs.h", tmp_path / "media_control_tabs.h")
         shutil.copy2(DISPLAY_TEXT_HEADER, tmp_path / "display_text.h")
+        shutil.copy2(CLOCK_BAR_HEADER.with_name("lvgl_object_flags.h"), tmp_path / "lvgl_object_flags.h")
+        (tmp_path / "lvgl.h").write_text("#define LVGL_VERSION_MINOR 5\n", encoding="utf-8")
         lvgl_stub = tmp_path / "esphome" / "components" / "lvgl" / "lvgl_esphome.h"
         lvgl_stub.parent.mkdir(parents=True, exist_ok=True)
         lvgl_stub.write_text("", encoding="utf-8")

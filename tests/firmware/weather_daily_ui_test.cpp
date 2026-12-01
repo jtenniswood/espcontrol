@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 // Exercise the production widget ownership and resizing against a small LVGL
 // object/event model. Physical font rendering remains a device test.
 #include <cassert>

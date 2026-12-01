@@ -599,7 +599,7 @@ script:
             lambda: |-
               return !espcontrol::screensaver_pin().cover_art_playback_allowed() ||
                      !id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART) ||
-                     lv_obj_has_flag(id(cover_art_screensaver), LV_OBJ_FLAG_HIDDEN) ||
+                     espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver)) ||
                      id(screensaver_wake_touch_guard_active);
           then:
             - script.execute: cover_art_pause_after_touch
@@ -645,14 +645,14 @@ script:
               id(cover_art_last_playback_state) == "playing" &&
               !id(cover_art_active_media_player_entity).empty();
           if (show_track_controls) {
-            lv_obj_clear_flag(id(cover_art_track_controls), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_track_controls), false);
           } else {
-            lv_obj_add_flag(id(cover_art_track_controls), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_track_controls), true);
           }
           if (show_playback && !show_track_controls) {
-            lv_obj_clear_flag(id(cover_art_playback_button), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_playback_button), false);
           } else {
-            lv_obj_add_flag(id(cover_art_playback_button), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_playback_button), true);
           }
           auto &control = id(cover_art_playback_control);
           control.expire(millis());
@@ -673,7 +673,7 @@ script:
               (!id(cover_art_track_controls_enabled).state || espcontrol::screensaver_pin().locked() ||
                id(cover_art_last_playback_state) != "playing")) return;
           if (!id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART) ||
-              lv_obj_has_flag(id(cover_art_screensaver), LV_OBJ_FLAG_HIDDEN) ||
+              espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver)) ||
               id(screensaver_wake_touch_guard_active) || !espcontrol::screensaver_pin().cover_art_playback_allowed() ||
               !ha_api_state_connected()) return;
           auto &control = id(cover_art_playback_control);
@@ -693,9 +693,9 @@ script:
       - lambda: |-
           if (!id(cover_art_track_controls_enabled).state ||
               id(cover_art_last_playback_state) != "playing" ||
-              lv_obj_has_flag(id(cover_art_track_controls), LV_OBJ_FLAG_HIDDEN) ||
+              espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_track_controls)) ||
               !id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART) ||
-              lv_obj_has_flag(id(cover_art_screensaver), LV_OBJ_FLAG_HIDDEN) ||
+              espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver)) ||
               id(screensaver_wake_touch_guard_active) || espcontrol::screensaver_pin().locked() ||
               !ha_api_state_connected()) return;
           auto &control = id(cover_art_playback_control);
@@ -830,7 +830,7 @@ script:
           lv_obj_align(id(cover_art_track_controls), LV_ALIGN_BOTTOM_RIGHT, -playback.margin, -playback.margin);
           // Keep the title line limit even when the square-screen control is disabled.
           lv_obj_set_style_max_height(id(cover_art_title_label), playback.title_max_height, LV_PART_MAIN);
-          lv_obj_clear_flag(id(cover_art_playback_button), LV_OBJ_FLAG_EVENT_BUBBLE);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_EVENT_BUBBLE>(id(cover_art_playback_button), false);
           lv_obj_set_size(id(cover_art_playback_button), playback.size, playback.size);
           lv_obj_align(id(cover_art_playback_button), LV_ALIGN_BOTTOM_RIGHT, -playback.margin, -playback.margin);
           if (track_controls_enabled) {
@@ -880,7 +880,7 @@ script:
           lv_obj_set_style_max_height(artist, LV_COORD_MAX, LV_PART_MAIN);
           if (layout.title_max_lines == 0) return;
           lv_obj_update_layout(id(cover_art_track_panel));
-          const int time_height = lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)
+          const int time_height = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label))
               ? 0 : lv_obj_get_height(id(cover_art_time_label));
           const int artist_height = espcontrol::cover_art::artist_height_budget(
               lv_obj_get_content_height(id(cover_art_track_panel)),
@@ -1784,8 +1784,8 @@ script:
             id(cover_art_last_progress_percent) = -1;
             lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);
             lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00");
-            lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);
             return;
           }
           #ifdef ESPCONTROL_LOW_HEAP_COVER_ART
@@ -1799,10 +1799,10 @@ script:
             espcontrol::cover_art::progress_available(id(cover_art_media_duration));
           #endif
           if (progress_available) {
-            lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false);
           } else {
-            lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);
           }
 
       - script.execute: cover_art_fit_artist_text
@@ -1819,9 +1819,9 @@ script:
           then:
             - script.stop: cover_art_refresh_progress
       - lambda: |-
-          const bool time_was_hidden = lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
+          const bool time_was_hidden = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label));
           auto refit_artist_if_needed = [&]() {
-            if (time_was_hidden != lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)) {
+            if (time_was_hidden != espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label))) {
               id(cover_art_fit_artist_text).execute();
             }
           };
@@ -1831,8 +1831,8 @@ script:
             id(cover_art_last_progress_percent) = -1;
             lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);
             lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00");
-            lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);
             refit_artist_if_needed();
             return;
           }
@@ -1863,8 +1863,8 @@ script:
             id(cover_art_position_anchor_epoch) = 0;
             if (now.is_valid()) id(cover_art_last_position_timestamp) = now.timestamp;
             if (id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART) && progress_playing) {
-              lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-              lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+              espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false);
+              espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);
             }
           } else {
             duration = 0.0f;
@@ -1884,15 +1884,15 @@ script:
             id(cover_art_last_progress_percent) = -1;
             lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);
             lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00");
-            lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);
             refit_artist_if_needed();
             return;
           }
 
           if (id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)) {
-            lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);
           }
 
           if (progress_playing && now.is_valid()) {
@@ -2378,7 +2378,7 @@ script:
             id(cover_art_artwork_pending_count) = 0;
             id(cover_art_downloaded_image)->cancel_update();
             id(cover_art_downloaded_image)->release();
-            lv_obj_add_flag(id(cover_art_image_widget), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_image_widget), true);
             id(cover_art_show_black_screen).execute();
             return;
           }
@@ -2567,7 +2567,7 @@ script:
               id(cover_art_last_progress_percent) = -1;
               id(cover_art_downloaded_image)->cancel_update();
               id(cover_art_downloaded_image)->release();
-              lv_obj_add_flag(id(cover_art_image_widget), LV_OBJ_FLAG_HIDDEN);
+              espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_image_widget), true);
               lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);
               lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00");
             }

@@ -388,8 +388,8 @@ script:
                      id(camera_screensaver_transition_generation), espcontrol::DisplayMode::CAMERA) &&
                    !id(camera_screensaver_entity_unavailable) &&
                    id(camera_screensaver_image_available) &&
-                   !lv_obj_has_flag(id(camera_screensaver), LV_OBJ_FLAG_HIDDEN) &&
-                   !lv_obj_has_flag(id(camera_screensaver_image), LV_OBJ_FLAG_HIDDEN);
+                   !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver)) &&
+                   !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_image));
           }, []() {
             lv_obj_invalidate(id(camera_screensaver_image));
           }, []() {
@@ -429,6 +429,6 @@ script:
           #endif
           id(camera_screensaver_downloaded_image)->release();
           id(camera_screensaver_image_available) = false;
-          lv_obj_add_flag(id(camera_screensaver_image), LV_OBJ_FLAG_HIDDEN);
-          lv_obj_clear_flag(id(camera_screensaver_unavailable), LV_OBJ_FLAG_HIDDEN);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_image), true);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_unavailable), false);
       - lvgl.widget.hide: camera_screensaver

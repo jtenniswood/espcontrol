@@ -189,6 +189,10 @@ def test_generated_web(profiles: dict[str, dict]) -> None:
     assert '\\"device_slug\\"' in server and "ESPCONTROL_DEVICE_PROFILE" in server, (
         "firmware metadata endpoint does not expose the shared web profile"
     )
+    assert 'request->url_to(url_buf) != "/espcontrol/editor.js"' in server, "firmware must serve the local editor bridge"
+    assert 'new URL("https://jtenniswood.github.io/espcontrol/webserver/www.js")' in server, (
+        "the local bridge must keep hosted editor updates available"
+    )
     for slug in profiles:
         dev = (ROOT / "devices" / slug / "dev.yaml").read_text(encoding="utf-8")
         assert 'js_include: "../../docs/public/webserver/embedded/www.js"' in dev, (
@@ -198,8 +202,8 @@ def test_generated_web(profiles: dict[str, dict]) -> None:
             build = (ROOT / "builds" / f"{slug}{suffix}").read_text(encoding="utf-8")
             assert 'docs/public/webserver/embedded/www.js"' in build, f"{slug}{suffix}: firmware does not embed its offline editor"
         factory = (ROOT / "builds" / f"{slug}.factory.yaml").read_text(encoding="utf-8")
-        assert "webserver/www.js?device=${device_slug}&v=${firmware_version}" in factory, (
-            f"{slug}.factory.yaml: release firmware does not request its compatible hosted editor"
+        assert 'js_url: "/espcontrol/editor.js?device=${device_slug}&v=${firmware_version}' in factory, (
+            f"{slug}.factory.yaml: release firmware must load its compatible editor through the local bridge"
         )
 
 
@@ -584,7 +588,7 @@ def test_rotation_refresh_preserves_native_scene() -> None:
             assert eager_call not in sensors, f"{slug}: startup/refresh must not enter the legacy renderer"
         boot = sensors.split("\nesphome:", 1)[1]
         assert boot.count("page_native_device_start(") == 1, f"{slug}: exactly one native owner"
-        assert "lv_obj_add_flag(slots[" not in sensors, f"{slug}: geometry changes must be transactional"
+        assert not re.search(r"lvgl_flags::set<[^>]+>\(slots\[", sensors), f"{slug}: geometry changes must be transactional"
 
 
 def test_restored_display_sensors_bind_without_reboot() -> None:
@@ -946,10 +950,10 @@ def test_weather_card_mode_visibility_reset() -> None:
     )
     assert match, "current weather setup is missing"
     body = match.group(0)
-    assert "lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false)" in body, (
         "current weather cards must restore the icon after forecast mode hid it"
     )
-    assert "lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN)" in body, (
+    assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true)" in body, (
         "current weather cards must hide the forecast sensor row"
     )
 

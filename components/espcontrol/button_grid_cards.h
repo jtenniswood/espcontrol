@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #include "button_grid_datetime_cards.h"
@@ -161,11 +163,11 @@ inline void setup_action_card(BtnSlot &s, const ParsedCfg &p) {
   const char *icon_cp = (p.icon.empty() || p.icon == "Auto") ? find_icon("Flash") : find_icon(p.icon.c_str());
   lv_label_set_display_text(s.icon_lbl, icon_cp);
   if (action_card_state_icon_mode(p) || action_card_state_text_mode(p)) {
-    lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
   } else if (action_card_state_numeric_mode(p)) {
-    lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, false);
     lv_label_set_display_text(s.sensor_lbl, "--");
     std::string unit = trim_display_unit(action_card_state_unit(p));
     lv_label_set_display_text(s.unit_lbl, unit.c_str());
@@ -223,8 +225,8 @@ inline void setup_subpage_parent_state_card(BtnSlot &s, const ParsedCfg &p,
                                             int subpage_chevron_text_width_percent = 94) {
   setup_toggle_visual(s, p);
   if (p.precision == "text") {
-    lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
     set_wrapped_button_label_text(s.text_lbl, "--");
     set_subpage_chevron_visible(
       s, subpage_chevron_enabled, subpage_chevron_x, subpage_chevron_y,
@@ -232,8 +234,8 @@ inline void setup_subpage_parent_state_card(BtnSlot &s, const ParsedCfg &p,
     return;
   }
 
-  lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, false);
   if (value_font) lv_obj_set_style_text_font(s.sensor_lbl, value_font, LV_PART_MAIN);
   lv_label_set_display_text(s.sensor_lbl, "--");
   std::string unit = trim_display_unit(p.unit);

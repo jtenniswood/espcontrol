@@ -1313,7 +1313,7 @@ script:
       - lambda: |-
           auto &controller = id(espcontrol_app).display();
           const bool clock_visible =
-              !lv_obj_has_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);
+              !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver));
           const bool unfinished =
               controller.has_transition_in_progress() ||
               controller.presentation_incomplete();
@@ -1703,9 +1703,9 @@ script:
             snprintf(date_buf, sizeof(date_buf), "%d %s %d", time.day_of_month,
                      calendar_month_name(time.month), time.year);
             lv_label_set_display_text(id(clock_date_label), date_buf);
-            lv_obj_clear_flag(id(clock_date_label), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_date_label), false);
           } else {
-            lv_obj_add_flag(id(clock_date_label), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_date_label), true);
           }
           if (time.is_valid()) {
             char buf[8];
@@ -1755,9 +1755,9 @@ script:
             lv_obj_set_style_margin_bottom(id(screensaver_sensor_unit_label),
                                            value_font->base_line - caption_font->base_line, LV_PART_MAIN);
             lv_label_set_display_text(id(screensaver_sensor_unit_label), configured_unit.c_str());
-            lv_obj_clear_flag(id(screensaver_sensor_unit_label), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(screensaver_sensor_unit_label), false);
           } else {
-            lv_obj_add_flag(id(screensaver_sensor_unit_label), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(screensaver_sensor_unit_label), true);
           }
 
           std::string caption = id(screensaver_sensor_label).state;
@@ -1828,7 +1828,7 @@ script:
                                                  id(network_status_button));
                 network_status_hide_modal();
                 refresh_screensaver_fullscreen(id(clock_screensaver), id(dim_screensaver_touch_guard));
-                lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);
+                espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);
                 lv_obj_move_foreground(id(clock_screensaver));
                 // Commit the black clock frame while the current UI brightness
                 // is still active. If PWM is lowered before LVGL refreshes, the
@@ -1877,7 +1877,7 @@ script:
       - lambda: |-
           const auto mode = static_cast<espcontrol::DisplayMode>(target_mode);
           if (mode != espcontrol::DisplayMode::CAMERA) {
-            lv_obj_add_flag(id(clock_image_overlay), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_image_overlay), true);
             return;
           }
           auto time = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
@@ -1888,12 +1888,12 @@ script:
               id(photo_metadata_subscribed_entity) == id(screensaver_metadata_entity).state &&
               id(photo_metadata_subscription_generation) == ha_subscription_generation();
           if (!clock_visible && !metadata_visible) {
-            lv_obj_add_flag(id(clock_image_overlay), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_image_overlay), true);
             return;
           }
           auto show = [](lv_obj_t *obj, bool visible) {
-            if (visible) lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-            else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+            if (visible) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, false);
+            else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, true);
           };
           show(id(clock_image_overlay_shadow), clock_visible);
           show(id(clock_image_overlay_label), clock_visible);
@@ -1917,7 +1917,7 @@ script:
               id(clock_image_overlay_label), id(photo_metadata_label),
               id(photo_metadata_shadow),
               clock_visible, metadata_visible);
-          lv_obj_clear_flag(id(clock_image_overlay), LV_OBJ_FLAG_HIDDEN);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_image_overlay), false);
           lv_obj_move_foreground(id(clock_image_overlay));
 
   - id: clock_overlay_keep_on_top
@@ -1926,10 +1926,10 @@ script:
       - lambda: |-
           const auto mode = id(espcontrol_app).display().current_mode();
           if (mode != espcontrol::DisplayMode::CAMERA) {
-            lv_obj_add_flag(id(clock_image_overlay), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_image_overlay), true);
             return;
           }
-          if (!lv_obj_has_flag(id(clock_image_overlay), LV_OBJ_FLAG_HIDDEN)) {
+          if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_image_overlay))) {
             lv_obj_move_foreground(id(clock_image_overlay));
           }
 

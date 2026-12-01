@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 #include <cassert>
 #include <cctype>
 #include <cstdio>

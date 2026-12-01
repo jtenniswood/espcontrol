@@ -210,15 +210,15 @@ script:
               ${clock_bar_item_gap});
 
           if (show_time) {
-            lv_obj_clear_flag(id(display_time), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(display_time), false);
           } else {
-            lv_obj_add_flag(id(display_time), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(display_time), true);
           }
           if (show_network) {
-            lv_obj_clear_flag(id(network_status_button), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(network_status_button), false);
             id(network_status_refresh).execute();
           } else {
-            lv_obj_add_flag(id(network_status_button), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(network_status_button), true);
             network_status_hide_modal();
           }
           ${battery_status_apply_code}
@@ -232,9 +232,9 @@ script:
             lv_obj_align(id(night_mode_status_icon), LV_ALIGN_TOP_RIGHT,
                          night_mode_icon_x,
                          clock_bar_icon_y);
-            lv_obj_clear_flag(id(night_mode_status_icon), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(night_mode_status_icon), false);
           } else {
-            lv_obj_add_flag(id(night_mode_status_icon), LV_OBJ_FLAG_HIDDEN);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(night_mode_status_icon), true);
           }
           if (!visible) return;
 

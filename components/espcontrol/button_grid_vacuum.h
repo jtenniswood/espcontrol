@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 struct VacuumCardCtx {
@@ -91,9 +93,9 @@ inline void setup_vacuum_card(BtnSlot &s, const ParsedCfg &p) {
   lv_label_set_display_text(s.text_lbl, label.c_str());
   lv_label_set_display_text(s.icon_lbl, vacuum_card_icon(p));
   if (vacuum_card_read_only(p)) {
-    lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, false);
     return;
   }
   apply_push_button_transition(s.btn);

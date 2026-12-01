@@ -1,5 +1,9 @@
 #pragma once
 
+#ifndef ESPCONTROL_SUBPAGE_PARSER_ONLY
+#include "lvgl_object_flags.h"
+#endif
+
 #include "button_grid_order_parser.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -473,9 +477,9 @@ inline lv_obj_t *create_card_sensor_container(lv_obj_t *parent,
   lv_obj_t *container = lv_obj_create(parent);
   lv_obj_set_align(container, LV_ALIGN_TOP_LEFT);
   lv_obj_set_size(container, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-  lv_obj_clear_flag(container, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(container, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(container, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(container, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(container, true);
   lv_obj_set_style_bg_opa(container, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(container, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(container, 0, LV_PART_MAIN);
@@ -532,7 +536,7 @@ inline BtnSlot create_dynamic_card_slot(lv_obj_t *btn,
   lv_obj_set_style_text_opa(slot.subpage_lbl, LV_OPA_50, LV_PART_MAIN);
   lv_label_set_display_text(slot.subpage_lbl, "\U000F0142");
   lv_obj_align(slot.subpage_lbl, LV_ALIGN_BOTTOM_RIGHT, 0, 2);
-  lv_obj_add_flag(slot.subpage_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.subpage_lbl, true);
   return slot;
 }
 

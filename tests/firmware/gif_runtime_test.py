@@ -1144,7 +1144,7 @@ inline void *heap_caps_realloc(void *pointer, size_t size, int caps) {
         executable = temp / (("test-esp32-heap" if native_heap else "test") +
                              ("-s3" if small_target else "") + ("-sdk-default" if sdk_default else ""))
         subprocess.run(shlex.split(os.environ.get("CXX", "c++")) + [
-            "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DUSE_ARTWORK_IMAGE_GIF_SUPPORT",
+            "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror", "-DUSE_ARTWORK_IMAGE_GIF_SUPPORT",
             *(["-DUSE_ESP32"] if native_heap else []),
             *(["-DUSE_ESP_IDF", "-DCONFIG_IDF_TARGET_ESP32S3"] if small_target else []),
             *(["-DTEST_SDK_DEFAULT"] if sdk_default else []),

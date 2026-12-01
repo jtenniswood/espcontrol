@@ -129,7 +129,7 @@ with tempfile.TemporaryDirectory(prefix="media-display-test-") as tmp:
     path.write_text(source, encoding="utf-8")
     subprocess.run([
         sys.argv[1] if len(sys.argv) > 1 else "g++",
-        "-std=c++17", "-Wall", "-Wextra", "-Werror",
+        "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror",
         "-I", str(root / "components/espcontrol"),
         "-I", str(root / "tests/firmware/stubs"), str(path), "-o", str(binary),
     ], check=True)
