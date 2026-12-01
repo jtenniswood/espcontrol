@@ -85,6 +85,13 @@ class MipiRgb : public display::Display {
   static esp_err_t configure_frame_buffers_(esp_lcd_panel_handle_t panel, void *context);
   static bool IRAM_ATTR frame_complete_(esp_lcd_panel_handle_t panel,
                                        const esp_lcd_rgb_panel_event_data_t *event, void *context);
+  struct FrameSubmission {
+    MipiRgb *display;
+    esp_err_t result{ESP_FAIL};
+  };
+  static void submit_frame_(void *context);
+  uint32_t frame_completion_timeout_ms_() const;
+  uint32_t frame_isr_core_{0};
   bool double_buffered_{false};
   bool frame_active_{false};
   FrameBufferPair frames_;

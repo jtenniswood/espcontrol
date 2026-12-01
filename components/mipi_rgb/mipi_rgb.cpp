@@ -8,6 +8,9 @@
 #include <driver/gpio.h>
 #include <esp_lcd_panel_rgb.h>
 #include <span>
+#if defined(USE_MIPI_RGB_DOUBLE_BUFFER) && !defined(CONFIG_FREERTOS_UNICORE)
+#include <esp_ipc.h>
+#endif
 #ifdef USE_ESP32_VARIANT_ESP32S3
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
@@ -234,7 +237,7 @@ void MipiRgb::common_setup_() {
 #else
   auto setup = setup_rgb_panel;
 #endif
-  esp_err_t err;
+  esp_err_t err = ESP_OK;
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
   if (this->double_buffered_) {
     config.num_fbs = 2;
@@ -275,6 +278,7 @@ esp_err_t MipiRgb::configure_frame_buffers_(esp_lcd_panel_handle_t panel, void *
                          display->width_, display->height_);
   display->frame_done_ = xSemaphoreCreateBinaryStatic(&display->frame_done_storage_);
   esp_lcd_rgb_panel_event_callbacks_t callbacks{};
+  display->frame_isr_core_ = xPortGetCoreID();
   callbacks.on_frame_buf_complete = frame_complete_;
   return esp_lcd_rgb_panel_register_event_callbacks(panel, &callbacks, context);
 }
@@ -291,21 +295,48 @@ void MipiRgb::begin_frame() {
   if (this->double_buffered_ && !this->is_failed()) this->frame_active_ = true;
 }
 
+void MipiRgb::submit_frame_(void *context) {
+  auto &submission = *static_cast<FrameSubmission *>(context);
+  auto *display = submission.display;
+  submission.result = esp_lcd_panel_draw_bitmap(display->handle_, 0, 0, display->width_, display->height_,
+                                                display->frames_.pending());
+  // The bounce ISR runs on this core. A callback from before the switch can
+  // finish before this drain, but it cannot straddle it.
+  xSemaphoreTake(display->frame_done_, 0);
+}
+
+uint32_t MipiRgb::frame_completion_timeout_ms_() const {
+  const uint64_t horizontal = this->width_ + this->hsync_pulse_width_ +
+                              this->hsync_back_porch_ + this->hsync_front_porch_;
+  const uint64_t vertical = this->height_ + this->vsync_pulse_width_ +
+                            this->vsync_back_porch_ + this->vsync_front_porch_;
+  const uint64_t frame_ms = (horizontal * vertical * 1000 + this->pclk_frequency_ - 1) / this->pclk_frequency_;
+  // Allow two full scan periods plus margin for clock rounding and scheduler ticks.
+  return 2 * frame_ms + 20;
+}
+
 void MipiRgb::end_frame() {
   if (!this->frame_active_ || this->is_failed()) return;
   this->frame_active_ = false;
   if (!this->frames_.dirty()) return;
-  esp_err_t err = esp_lcd_panel_draw_bitmap(this->handle_, 0, 0, this->width_, this->height_,
-                                           this->frames_.pending());
-  if (err != ESP_OK) {
+  FrameSubmission submission{this};
+#ifndef CONFIG_FREERTOS_UNICORE
+  if (xPortGetCoreID() != this->frame_isr_core_) {
+    // Submit and discard old signals on the interrupt core. Wait for the new
+    // signal on the application core, since blocking inside an IPC task is unsafe.
+    auto err = esp_ipc_call_blocking(this->frame_isr_core_, submit_frame_, &submission);
+    if (err != ESP_OK)
+      submission.result = err;
+  } else
+#endif
+  {
+    submit_frame_(&submission);
+  }
+  if (submission.result != ESP_OK) {
     this->mark_failed(LOG_STR("Could not present RGB frame"));
     return;
   }
-  // Discard any notification from before submission. A subsequent completed
-  // bounce-buffer frame has switched to the submitted image, so the old front
-  // can safely become the next drawing buffer. Never overwrite it on timeout.
-  xSemaphoreTake(this->frame_done_, 0);
-  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(100)) != pdTRUE) {
+  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(this->frame_completion_timeout_ms_())) != pdTRUE) {
     this->mark_failed(LOG_STR("RGB frame completion timed out"));
     return;
   }
