@@ -387,16 +387,19 @@ export function registerSliderCardTypes(
             renderPreview: function (this: any, b?: any, helpers?: any) {
                 var label: any = b.label || b.entity || opts.fallbackLabel;
                 var iconName: any = b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : opts.fallbackIcon;
-                if (opts.interactionMode && (b.sensor === "toggle" || coverCommandMode(b.sensor))) {
+                const coverMode = opts.interactionMode ? normalizeCoverMode(b.sensor, true) : null;
+                if (coverMode === "toggle" || coverCommandMode(coverMode)) {
                     return {
                         iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>',
                         labelHtml: cardBadgeLabelHtml(helpers, label, metadata.preview.badge),
                     };
                 }
                 const domain = (b.entity || "").split(".")[0];
-                const sublabel = opts.type === "cover"
-                    ? coverSupportingInformation(b.options) === "off" ? "" : b.sensor === "tilt" ? "25% tilt" : "40% open"
-                    : (domain === "number" || domain === "input_number" ? "21.5" : "80%");
+                const sublabel = coverMode === null
+                    ? (domain === "number" || domain === "input_number" ? "21.5" : "80%")
+                    : isCoverSlider(coverMode) && coverSupportingInformation(b.options) !== "off"
+                        ? (coverMode === "tilt" ? "25% tilt" : "40% open")
+                        : "";
                 return {
                     buttonClass: opts.type === "cover" ? "sp-cover-preview" : "",
                     iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>' +
