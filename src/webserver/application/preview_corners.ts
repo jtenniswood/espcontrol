@@ -1,14 +1,13 @@
 // Match the firmware's fourth-power corner mask, including browsers that
 // cannot draw CSS corner-shape. Coordinates stay in the card's own pixels.
-function cornerPoint(extent: number, angle: number, exponent: number): [number, number] {
-    return [extent * (1 - Math.cos(angle) ** exponent),
-        extent * (1 - Math.sin(angle) ** exponent)];
-}
-
 export function continuousCornerPath(width: number, height: number, radius: number): string {
     if (![width, height, radius].every(Number.isFinite) || radius <= 0 || width < radius * 4 || height < radius * 4) return "";
     const extent = radius * 2;
-    const point = (step: number) => cornerPoint(extent, step * Math.PI / 64, .5);
+    const point = (step: number): [number, number] => {
+        const angle = step * Math.PI / 64;
+        return [extent * (1 - Math.sqrt(Math.cos(angle))),
+            extent * (1 - Math.sqrt(Math.sin(angle)))];
+    };
     const coordinate = (value: number) => value.toFixed(3);
     let path = `M ${coordinate(extent)} 0 L ${coordinate(width - extent)} 0`;
     const line = (x: number, y: number) => { path += ` L ${coordinate(x)} ${coordinate(y)}`; };
@@ -22,43 +21,11 @@ export function continuousCornerPath(width: number, height: number, radius: numb
     return path + " Z";
 }
 
-function resizeHandleShape(radius: number, continuous: boolean): { size: number; path: string } {
-    const inset = 7;
-    const extent = continuous ? radius * 2 : radius;
-    const exponent = continuous ? .5 : 1;
-    const point = (angle: number): [number, number] => {
-        if (extent <= inset) return [inset, inset];
-        const [x, y] = cornerPoint(extent, angle, exponent);
-        const nx = Math.cos(angle) ** (2 - exponent);
-        const ny = Math.sin(angle) ** (2 - exponent);
-        const offset = inset / Math.hypot(nx, ny);
-        return [x + nx * offset, y + ny * offset];
-    };
-    const middle = point(Math.PI / 4);
-    const half = [middle];
-    // Trace an equal length on each side of the diagonal, extending along
-    // the straight edges when the configured corner is small.
-    const halfLength = 18;
-    let remaining = halfLength;
-    let last = middle;
-    for (let step = 15; step >= -1 && remaining > 0; step--) {
-        const next: [number, number] = step >= 0 ? point(step * Math.PI / 64) : [inset, Math.max(inset, extent) + halfLength];
-        const [x, y] = last;
-        const dx = next[0] - x;
-        const dy = next[1] - y;
-        const distance = Math.hypot(dx, dy);
-        if (!distance) continue;
-        const fraction = Math.min(1, remaining / distance);
-        last = [x + dx * fraction, y + dy * fraction];
-        half.push(last);
-        remaining -= distance;
-    }
-    const extentOfMark = Math.max(...half.flat());
-    const size = Math.ceil(Math.max(32, extentOfMark + 3, 2 * middle[0]));
-    // The hit target sits 2px inside the card's bottom and right edges.
-    const local = (x: number, y: number) => `${(size + 2 - x).toFixed(2)} ${(size + 2 - y).toFixed(2)}`;
-    const path = [...half.slice(1).reverse().map(([x, y]) => local(y, x)), ...half.map(([x, y]) => local(x, y))];
-    return { size, path: `M ${path.join(" L ")}` };
+function resizeHandleOffset(radius: number, continuous: boolean): number {
+    const diagonalCut = continuous ? 2 * radius * (1 - 2 ** -.25) : radius * (1 - Math.SQRT1_2);
+    // The fixed mark reaches 11.25px from the corner on the diagonal.
+    // Allow room for its 5px stroke if a larger card corner cuts further in.
+    return Math.max(2, Math.ceil(diagonalCut + 2.5 * Math.SQRT1_2 - 11.25));
 }
 
 interface PreviewCorners {
@@ -74,7 +41,7 @@ export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRad
     let corners = previews.get(screen);
     if (!corners) {
         let cards = new Set<HTMLElement>();
-        const cache = new Map<string, { clip: string; edge: string; handle: ReturnType<typeof resizeHandleShape> }>();
+        const cache = new Map<string, { clip: string; edge: string; handleOffset: string }>();
         const edges = new WeakMap<SVGSVGElement, string>();
         const refresh = () => {
             const next = new Set(screen.querySelectorAll<HTMLElement>(".sp-btn,.sp-empty-cell"));
@@ -97,17 +64,13 @@ export function syncPreviewCorners(screen: HTMLElement, radius: number, emptyRad
                     const path = settings.enabled ? continuousCornerPath(width, height, nominal) : "";
                     const edge = path ? `<path d="${path}"/>` : `<rect width="${width}" height="${height}" rx="${nominal}"/>`;
                     const radius = Math.min(nominal, width / 2, height / 2);
-                    shape = { clip: path ? `path("${path}")` : "", edge, handle: resizeHandleShape(radius, !!path) };
+                    shape = { clip: path ? `path("${path}")` : "", edge, handleOffset: `${resizeHandleOffset(radius, !!path)}px` };
                     if (cache.size >= 64) cache.clear();
                     cache.set(key, shape);
                 }
                 if (card.style.clipPath !== shape.clip) card.style.clipPath = shape.clip;
-                const handle = card.querySelector<SVGSVGElement>(":scope > .sp-resize-handle > svg");
-                const mark = handle?.querySelector("path");
-                if (handle && mark && mark.getAttribute("d") !== shape.handle.path) {
-                    card.style.setProperty("--resize-hit-size", `${shape.handle.size}px`);
-                    handle.setAttribute("viewBox", `0 0 ${shape.handle.size} ${shape.handle.size}`);
-                    mark.setAttribute("d", shape.handle.path);
+                if (!empty && card.style.getPropertyValue("--resize-handle-offset") !== shape.handleOffset) {
+                    card.style.setProperty("--resize-handle-offset", shape.handleOffset);
                 }
                 let outline = card.querySelector<SVGSVGElement>(":scope > .sp-card-outline");
                 if (!outline) {

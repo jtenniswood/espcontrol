@@ -349,11 +349,11 @@ def cfg_lines(device: dict) -> list[str]:
     lines.append("            cfg.subpage_chevrons_enabled = id(subpage_chevrons_enabled).state;")
     base_radius = int(device["package"]["substitutions"]["radius"].removesuffix("px"))
     substitutions = device["package"]["substitutions"]
-    radius_overrides = ""
-    if "card_curve_small_radius" in substitutions or "card_curve_medium_radius" in substitutions:
-        small_radius = int(substitutions.get("card_curve_small_radius", "-1px").removesuffix("px"))
-        medium_radius = int(substitutions.get("card_curve_medium_radius", "-1px").removesuffix("px"))
-        radius_overrides = f", {small_radius}, {medium_radius}"
+    curve_keys = ("card_curve_small_radius", "card_curve_medium_radius", "card_curve_large_radius")
+    curve_radii = [int(substitutions.get(key, "-1px").removesuffix("px")) for key in curve_keys]
+    while curve_radii and curve_radii[-1] == -1:
+        curve_radii.pop()
+    radius_overrides = "".join(f", {radius}" for radius in curve_radii)
     lines.append(f"            cfg.card_corner_radius = card_curve_radius({base_radius}, id(card_curve_select).current_option(){radius_overrides});")
     if device.get("continuous_card_corners"):
         lines.append("            cfg.continuous_card_corners = true;")

@@ -84,8 +84,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         "cursor:pointer;transition:background-color .2s,box-shadow .2s,filter .2s,opacity .2s,transform .2s,color .2s;box-sizing:border-box;border:0;" +
         "position:relative;overflow:hidden;min-width:0;color:var(--card-text-color,var(--preview-text-primary))}" +
         ".sp-btn:hover{filter:brightness(1.15)}" +
-        ".sp-resize-handle{position:absolute;right:2px;bottom:2px;width:var(--resize-hit-size,32px);height:var(--resize-hit-size,32px);padding:0;border:0;background:transparent;color:var(--card-text-color,#fff);cursor:nwse-resize;touch-action:none;opacity:0;z-index:5}" +
-        ".sp-resize-handle svg{display:block;width:100%;height:100%;pointer-events:none;fill:none;stroke:currentColor;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}" +
+        ".sp-resize-handle{position:absolute;right:var(--resize-handle-offset,2px);bottom:var(--resize-handle-offset,2px);width:32px;height:32px;padding:0;border:0;background:transparent;color:var(--card-text-color,#fff);cursor:nwse-resize;touch-action:none;opacity:0;z-index:5}" +
+        ".sp-resize-handle svg{display:block;width:100%;height:100%;pointer-events:none;fill:none;stroke:currentColor;stroke-width:5;stroke-linecap:round}" +
         ".sp-btn:hover>.sp-resize-handle,.sp-resize-handle:focus-visible,.sp-btn.sp-resizing>.sp-resize-handle{opacity:1}" +
         ".sp-btn.sp-resizing>.sp-resize-handle{color:var(--accent)}" +
         ".sp-btn.sp-resizing{transition:none;z-index:6;filter:none}" +
@@ -679,7 +679,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn-label-row .sp-btn-label{flex:1;min-width:0}" +
         ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;" +
         "cursor:pointer;border-radius:4px}" +
-        ".sp-btn:has(>.sp-resize-handle) .sp-subpage-badge{margin-right:max(0px,calc(var(--resize-hit-size,32px) + 4px - var(--btn-pad)))}" +
+        ".sp-btn:has(>.sp-resize-handle) .sp-subpage-badge{margin-right:max(0px,calc(38px + var(--resize-handle-offset,2px) - var(--btn-pad)))}" +
         ".sp-hide-subpage-chevrons .sp-subpage-badge{display:none}" +
         "@media(max-width:768px){" +
         ":root{--gap:12px}" +

@@ -126,6 +126,9 @@ int main() {
     assert(card_curve_radius(radii[0], "Large") == radii[0]);
   }
   assert(card_curve_radius(25, "invalid") == 20);
+  assert(card_curve_radius(22, "Small", -1, -1, 32) == 13);
+  assert(card_curve_radius(22, "Medium", -1, -1, 32) == 18);
+  assert(card_curve_radius(22, "Large", -1, -1, 32) == 32);
   lv_obj_t adjustable;
   adjustable.width = 145; adjustable.height = 140; adjustable.radius = 26;
   attach(&adjustable);

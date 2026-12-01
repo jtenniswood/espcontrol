@@ -983,9 +983,9 @@ def web_config(profile: dict[str, Any]) -> dict[str, Any]:
     }
     substitutions = profile["firmware"]["package"]["substitutions"]
     curve_radii = {
-        preset: int(substitutions[key].removesuffix("px"))
-        for preset, key in (("Small", "card_curve_small_radius"), ("Medium", "card_curve_medium_radius"))
-        if key in substitutions
+        preset: int(substitutions[f"card_curve_{preset.lower()}_radius"].removesuffix("px"))
+        for preset in ("Small", "Medium", "Large")
+        if f"card_curve_{preset.lower()}_radius" in substitutions
     }
     if curve_radii:
         cfg["cardCurveRadii"] = curve_radii

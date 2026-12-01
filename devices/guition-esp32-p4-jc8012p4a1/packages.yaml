@@ -31,6 +31,7 @@ substitutions:
   sensor_value_font: font_number_value
   padding: 18px
   radius: 22px
+  card_curve_large_radius: 32px
   main_page_card_gap: "10"
   main_page_pad_top: "46"
   main_page_compact_pad_top: "5"

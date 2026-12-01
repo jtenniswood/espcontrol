@@ -7745,7 +7745,8 @@ async function assertCardCurveSettings(browser, testCase) {
     const base = Number(substitutions.radius.replace("px", ""));
     const small = Number((substitutions.card_curve_small_radius || '').replace('px', '')) || Math.round(base * .6);
     const medium = Number((substitutions.card_curve_medium_radius || '').replace('px', '')) || Math.round(base * .8);
-    for (const [preset, firmwareRadius] of [["Small", small], ["Medium", medium], ["Large", base]]) {
+    const large = Number((substitutions.card_curve_large_radius ?? substitutions.radius).replace('px', ''));
+    for (const [preset, firmwareRadius] of [["Small", small], ["Medium", medium], ["Large", large]]) {
       const expected = firmwareRadius;
       const posted = page.waitForResponse(response => response.url().includes(`/select/screen__card_curve/set?option=${preset}`));
       await page.locator("#sp-set-card-curve").getByRole("button", { name: preset, exact: true }).click();

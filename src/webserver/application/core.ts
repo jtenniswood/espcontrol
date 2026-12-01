@@ -100,8 +100,10 @@ export function createCoreFeature(
         r.setProperty("--btn-r", scaledCqw(btn.radius * curveScale, scale));
         var previewScreen = document.querySelector(".sp-screen");
         if (previewScreen) {
-            previewScreen.classList.toggle("sp-continuous-corners", !!applicationLayout.config.continuousCorners);
-            syncPreviewCorners(previewScreen as HTMLElement, btn.radius * curveScale * scale, emptyCell.radius * curveScale * scale, !!applicationLayout.config.continuousCorners);
+            const continuous = !!applicationLayout.config.continuousCorners;
+            previewScreen.classList.toggle("sp-continuous-corners", continuous);
+            syncPreviewCorners(previewScreen as HTMLElement, btn.radius * curveScale * scale,
+                emptyCell.radius * curveScale * scale, continuous);
         }
         r.setProperty("--btn-pad", scaledCqw(btn.padding, scale));
         r.setProperty("--btn-icon", scaledCqw(btn.iconSize, scale));
