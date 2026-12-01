@@ -1469,6 +1469,128 @@ template <size_t ProfileIndex> void subpage_card_modes() {
               h.scene_limits.device_profile, count);
 }
 
+struct SubpageSublabelFixture {
+  CardModeFixture card;
+  const char* entity;
+  struct Report { const char* attribute; const char* value; } initial[5];
+  const char *attribute, *updated, *before, *after, *unit;
+};
+constexpr SubpageSublabelFixture subpage_sublabels[] = {
+    {{"Number Slider", {"input_number.example", "Number Slider", "Auto", "Auto", "", "", "slider", "", ""}}, "input_number.example",
+     {{"min", "0"}, {"max", "100"}, {"step", "1"}, {"unit_of_measurement", "W"}, {"", "22"}}, "", "35", "22", "35", "W"},
+    {{"Light Brightness", {"light.example", "Light Brightness", "Auto", "Auto", "", "", "light_brightness", "", ""}}, "light.example",
+     {{"", "on"}, {"brightness", "102"}}, "brightness", "153", "40%", "60%", ""},
+    {{"Fan Speed", {"fan.example", "Fan Speed", "Auto", "Auto", "", "", "fan_speed", "", ""}}, "fan.example",
+     {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
+    {{"Blinds Position", {"cover.example", "Blinds Position", "Auto", "Auto", "", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blinds Tilt", {"cover.example", "Blinds Tilt", "Auto", "Auto", "tilt", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_tilt_position", "25"}}, "current_tilt_position", "75", "25% tilt", "75% tilt", ""},
+    {{"Light Colour Temperature", {"light.example", "Light Colour Temperature", "Auto", "Auto", "", "", "light_temperature", "", ""}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}}, "color_temp_kelvin", "4300", "2700", "4300", "K"},
+    {{"House Mode", {"input_select.example", "House Mode", "Auto", "Auto", "select.select_option", "", "action", "", ""}}, "input_select.example",
+     {{"options", "['Guest', 'Away']"}, {"", "Guest"}}, "", "Away", "Guest", "Away", ""},
+    {{"Fan Preset", {"fan.example", "Fan Preset", "Auto", "Auto", "", "", "fan_preset", "", ""}}, "fan.example",
+     {{"", "on"}, {"preset_modes", "['sleep', 'auto']"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "Sleep", "Auto", ""},
+    {{"Front Door Lock", {"lock.example", "Front Door Lock", "Auto", "Auto", "", "", "lock", "", ""}}, "lock.example",
+     {{"", "locked"}}, "", "jammed", "Locked", "Jammed", ""},
+    {{"Garage Door", {"cover.garage", "Garage Door", "Auto", "Auto", "", "", "garage", "", ""}}, "cover.garage",
+     {{"", "closed"}}, "", "opening", "Closed", "Opening", ""},
+    {{"Driveway Gate", {"cover.gate", "Driveway Gate", "Auto", "Auto", "", "", "gate", "", ""}}, "cover.gate",
+     {{"", "closed"}}, "", "closing", "Closed", "Closing", ""},
+    {{"House Alarm", {"alarm_control_panel.example", "House Alarm", "Auto", "Auto", "", "", "alarm", "", ""}}, "alarm_control_panel.example",
+     {{"", "disarmed"}}, "", "armed_away", "Disarmed", "Armed Away", ""},
+    {{"Room Climate", {"climate.example", "Room Climate", "Auto", "Auto", "", "", "climate", "", "label_display=status"}}, "climate.example",
+     {{"", "heat"}, {"temperature", "21"}, {"hvac_action", "heating"}}, "hvac_action", "idle", "Heating", "Idle", "°C"},
+    {{"Robot Vacuum", {"vacuum.example", "Robot Vacuum", "Auto", "Auto", "status", "", "vacuum", "", ""}}, "vacuum.example",
+     {{"", "docked"}}, "", "cleaning", "Docked", "Cleaning", ""},
+    {{"Robot Mower", {"lawn_mower.example", "Robot Mower", "Auto", "Auto", "status", "", "lawn_mower", "", ""}}, "lawn_mower.example",
+     {{"", "docked"}}, "", "mowing", "Docked", "Mowing", ""},
+    {{"Patio Door", {"", "Patio Door", "Auto", "Auto", "binary_sensor.door", "", "door_window", "door", "show_status"}}, "binary_sensor.door",
+     {{"", "off"}}, "", "on", "Closed", "Open", ""},
+    {{"Office Window", {"", "Office Window", "Auto", "Auto", "binary_sensor.window", "", "door_window", "window", "show_status"}}, "binary_sensor.window",
+     {{"", "on"}}, "", "unavailable", "Open", "Unavailable", ""},
+    {{"Office Presence", {"", "Office Presence", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", "show_status"}}, "binary_sensor.presence",
+     {{"", "on"}}, "", "off", "On", "Off", ""},
+    {{"Presence Icon Only", {"", "Presence Icon Only", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", ""}}, "binary_sensor.presence",
+     {{"", "on"}}, "", "off", "", "", ""},
+};
+
+template <size_t ProfileIndex> void subpage_sublabel_updates() {
+  ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  for (const auto& widget : h.widgets) {
+    lv_obj_set_height(widget.sensor_container, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(widget.sensor_container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(widget.sensor_container, 0, LV_PART_MAIN);
+  }
+  uint32_t generation = 20;
+  for (const auto& fixture : subpage_sublabels) {
+    const auto bytes = test::wire(card_mode_graph(h.scene_limits, fixture.card));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    for (const auto& report : fixture.initial) {
+      if (report.attribute) coordinator.report(fixture.entity, report.attribute, report.value);
+    }
+    const auto check = [&](size_t slot, const char* expected) {
+      const auto& widget = h.widgets[slot];
+      const bool climate = fixture.card.fields[6] == "climate";
+      auto* sublabel = climate ? widget.icon : widget.value;
+      const std::string_view title = lv_label_get_text(widget.label);
+      const std::string_view detail = lv_label_get_text(sublabel);
+      const std::string_view unit = lv_label_get_text(widget.unit);
+      if (title != fixture.card.fields[1] || detail != expected || unit != fixture.unit) {
+        std::fprintf(stderr, "%s page %u: expected %s / %s / %s, saw %s / %s / %s\n",
+                     h.scene_limits.device_profile, h.scene->active_page(), fixture.card.name, expected,
+                     fixture.unit, title.data(), detail.data(), unit.data());
+        std::abort();
+      }
+      if (*expected) {
+        assert(!lv_obj_has_flag(climate ? sublabel : widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+        lv_obj_update_layout(widget.button);
+        lv_area_t title_bounds{}, detail_bounds{};
+        lv_obj_get_coords(widget.label, &title_bounds);
+        lv_obj_get_coords(climate ? sublabel : widget.sensor_container, &detail_bounds);
+        assert(title_bounds.y2 < detail_bounds.y1);
+        assert(lv_obj_get_style_text_opa(sublabel, LV_PART_MAIN) == LV_OPA_70);
+        if (climate) assert(std::string_view(lv_label_get_text(widget.value)) == "21");
+      } else {
+        assert(lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+      }
+    };
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    check(2, fixture.before);
+
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+    check(1, fixture.before);
+    if (fixture.card.fields[6] == "climate") {
+      auto& modal = PageNativeModalBank::instance->runtime();
+      click(h.widgets[1].button);
+      h.scene->loop();
+      assert(modal.token().kind == ControlModalKind::CLIMATE && h.styles.page == 2);
+      h.scene->close_modal();
+      h.scene->loop();
+    }
+    coordinator.report(fixture.entity, fixture.attribute, fixture.updated);
+    h.scene->loop();
+    check(1, fixture.after);
+
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    check(2, fixture.after);
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 0);
+  }
+  std::printf("%s: %zu supporting label cases updated across both subpage levels\n",
+              h.scene_limits.device_profile, std::size(subpage_sublabels));
+}
+
 void nested_remote_navigation() {
   for(unsigned scenario=0;scenario<3;++scenario) {
     Harness h(false,false,nullptr,true);
@@ -1873,6 +1995,10 @@ int main(int argc,char** argv) {
     subpage_card_modes<2>();
     subpage_card_modes<6>();
     subpage_card_modes<8>();
+    subpage_sublabel_updates<0>();
+    subpage_sublabel_updates<2>();
+    subpage_sublabel_updates<6>();
+    subpage_sublabel_updates<8>();
   } else if(nested) {
     nested_remote_navigation();
   } else if(six) {
