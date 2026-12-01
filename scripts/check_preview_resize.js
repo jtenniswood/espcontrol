@@ -63,6 +63,37 @@ const { loadTypeScriptModule } = require("./load_typescript_module");
     assert.equal(cardBox.x + cardBox.width - handleBox.x - handleBox.width, 2);
     assert.equal(cardBox.y + cardBox.height - handleBox.y - handleBox.height, 2);
     assert(badgeBox.x + badgeBox.width < handleBox.x, "the subpage chevron and corner resize handle must have separate hit targets");
+    const cornerFits = await page.evaluate(() => {
+      const screen = document.createElement("div");
+      screen.style.cssText = "width:400px;position:absolute;left:-999px";
+      screen.innerHTML = '<div class="sp-btn" style="width:220px;height:180px"><button class="sp-resize-handle"><svg viewBox="0 0 32 32"><path/></svg></button></div>';
+      document.body.appendChild(screen);
+      const tile = screen.firstElementChild;
+      const button = tile.querySelector("button");
+      const mark = button.querySelector("path");
+      const measurements = [12, 38].flatMap(radius => [false, true].map(continuous => {
+        tile.style.setProperty("--btn-r", radius + "px");
+        resize.syncPreviewCorners(screen, radius / 4, radius / 4, continuous);
+        const outlineSvg = tile.querySelector(".sp-card-outline");
+        outlineSvg.style.display = "block";
+        const outline = outlineSvg.firstElementChild;
+        const perimeter = Array.from({ length: Math.ceil(outline.getTotalLength()) }, (_, index) =>
+          outline.getPointAtLength(index));
+        const length = mark.getTotalLength();
+        const gaps = [0, .25, .5, .75, 1].map(fraction => {
+          const point = mark.getPointAtLength(length * fraction);
+          return Math.min(...perimeter.map(edge =>
+            Math.hypot(button.offsetLeft + point.x - edge.x, button.offsetTop + point.y - edge.y)));
+        });
+        return { radius, continuous, length, gaps };
+      }));
+      screen.remove();
+      return measurements;
+    });
+    for (const fit of cornerFits) {
+      assert(Math.abs(fit.length - 36) < 1, "the resize mark stays the same length as the card radius changes");
+      assert(fit.gaps.every(gap => Math.abs(gap - 7) < 1), `resize mark must follow the card corner at a consistent inset: ${JSON.stringify(fit)}`);
+    }
     const start = async (dx = 110, dy = 0) => {
       await restored();
       await page.mouse.move(0, 0);
