@@ -3,7 +3,7 @@ import type { ApplicationLayoutState } from "./application_context";
 import type { AppState } from "../state/types";
 import type { UiRuntimeState } from "./state";
 import { syncPreviewCorners } from "./preview_corners";
-import { cardCurveRadius, normalizeCardCurve } from "../model/settings";
+import { cardCurveRadius } from "../model/settings";
 
 export interface CoreFeatureDependencies {
     readonly state: AppState;
@@ -81,8 +81,7 @@ export function createCoreFeature(
         var grid: any = layoutSection(layout, "grid");
         var btn: any = layoutSection(layout, "btn");
         const baseRadius = applicationLayout.config.cardRadiusPixels || 1;
-        const cardCurve = state.cardCurveSupported ? normalizeCardCurve(state.cardCurve) : "Large";
-        const curveScale = cardCurveRadius(baseRadius, cardCurve, applicationLayout.config.cardCurveRadii) / baseRadius;
+        const curveScale = cardCurveRadius(baseRadius, state.cardCurveSupported ? state.cardCurve : "Large", applicationLayout.config.cardCurveRadii) / baseRadius;
         var sensorBadge: any = layoutSection(layout, "sensorBadge");
         var emptyCell: any = layoutSection(layout, "emptyCell");
         var subpageBadge: any = layoutSection(layout, "subpageBadge");
@@ -104,7 +103,7 @@ export function createCoreFeature(
             const continuous = !!applicationLayout.config.continuousCorners;
             previewScreen.classList.toggle("sp-continuous-corners", continuous);
             syncPreviewCorners(previewScreen as HTMLElement, btn.radius * curveScale * scale,
-                emptyCell.radius * curveScale * scale, continuous, cardCurve === "Large");
+                emptyCell.radius * curveScale * scale, continuous);
         }
         r.setProperty("--btn-pad", scaledCqw(btn.padding, scale));
         r.setProperty("--btn-icon", scaledCqw(btn.iconSize, scale));
