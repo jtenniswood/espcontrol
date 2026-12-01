@@ -1,3 +1,4 @@
+import { renderSupportingInformationSelect } from "../application/card_supporting_information";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -165,20 +166,12 @@ export function createCoverLikeCardRegistration(registry: CardRegistry, renderQu
                 var labelControl: any = helpers.renderCardTextField(labelHost, b, helpers, Object.assign({}, metadata.labelField, {
                     placeholder: commandMode(mode) ? commandPlaceholder(mode) : config.labelPlaceholder,
                 }));
-                var labelMode: any = config.labelDisplayMode(b);
-                if (commandMode(mode)) helpers.renderCardSegmentControl(panel, b, helpers, {
-                    segment: Object.assign({}, metadata.display, {
-                        label: "Supporting Information",
-                        options: [["label", "None"], ["status", "Status"]],
-                        value: function (this: any) { return labelMode; },
-                        onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                            labelMode = value;
-                            config.setLabelDisplayMode(button, value);
-                            cardHelpers.saveField("options", button.options);
-                            renderQueue.schedule();
-                        },
-                    }),
-                });
+                if (commandMode(mode)) renderSupportingInformationSelect(panel, helpers,
+                    [["label", "Off"], ["status", "Status"]], config.labelDisplayMode(b), value => {
+                        config.setLabelDisplayMode(b, value);
+                        helpers.saveField("options", b.options);
+                        renderQueue.schedule();
+                    });
                 panel.appendChild(labelControl.field);
                 helpers.renderCardEntityField(panel, b, helpers, metadata);
                 var closedIconVal: any = b.icon && b.icon !== "Auto" ? b.icon : config.closedIcon;

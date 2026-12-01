@@ -9,6 +9,7 @@ function element(value = "") {
     value, checked: false, style: {}, children: [], listeners: {},
     classList: { add() {}, remove() {}, toggle() {} },
     appendChild(child) { this.children.push(child); },
+    replaceChildren(...children) { this.children = children; },
     querySelector() { return null; },
     addEventListener(name, callback) { this.listeners[name] = callback; },
     setCustomValidity() {},
@@ -45,25 +46,28 @@ function editor() {
   const webhook = loadTypescriptTest("src/webserver/application/config_webhook_options.ts")
     .createConfigWebhookOptionsFeature();
   loadTypescriptTest("src/webserver/cards/webhook.ts").registerWebhookCardTypes(registry, webhook, fields, ui);
-  const saved = {}, inputs = {}, modes = [], segments = [];
+  const saved = {}, inputs = {}, modes = [];
   function field(value = "") { return { field: element(), input: element(value), select: element(value) }; }
   const helpers = {
     idPrefix: "test-",
     saveField(name, value) { saved[name] = value; },
     renderCardModeSelector(_panel, _button, _helpers, metadata) { modes.push(metadata.mode); return field(); },
-    renderCardSegmentControl(_panel, _button, _helpers, metadata) {
-      segments.push(metadata);
-      return { segment: { parentElement: element() }, buttons: { position: element(), tilt: element(), status: element(), off: element() } };
-    },
+    renderCardSegmentControl: () => ({ segment: element() }),
     renderCardEntityField: () => field(), renderCardTextField: () => field(),
     renderCardNumberField: () => field("50"), renderCardIconPicker: () => element(),
     renderBasicCardFields() {}, requireField() {}, requireEntityDomain() {},
     disclosureSection: () => ({ panel: element(), section: element() }),
     textField(_label, id, value) { const result = field(value); inputs[id] = result.input; return result; },
-    selectField(_label, id, _options, value) { const result = field(value); inputs[id] = result.select; return result; },
+    selectField(_label, id, options, value, onChange) {
+      const result = field(value);
+      result.select.options = options;
+      result.select.addEventListener("change", onChange);
+      inputs[id] = result.select;
+      return result;
+    },
     toggleRow(_label, id, checked) { const result = { row: element(), input: element() }; result.input.checked = checked; inputs[id] = result.input; return result; },
   };
-  return { registry, document, helpers, saved, inputs, modes, segments, lightCards, webhook };
+  return { registry, document, helpers, saved, inputs, modes, lightCards, webhook };
 }
 
 test("reopening robot, fan and cover editors keeps the chosen colour", () => {
@@ -94,12 +98,14 @@ test("cover slider supporting information can be turned off and saved with the c
       options: "card_off_color=00BCD4" };
     const definition = e.registry.definitions.cover;
     definition.renderSettings(element(), button, 1, e.helpers);
-    const control = e.segments.find(segment => segment.label === "Supporting Information");
-    assert.equal(control.value(), "position");
-    control.onSelect(button, e.helpers, "off");
+    const control = e.inputs["test-supporting-information"];
+    assert.deepEqual(control.options, [["off", "Off"], ["position", "On"]]);
+    assert.equal(control.value, "position");
+    control.value = "off";
+    control.listeners.change.call(control);
     assert.equal(e.saved.options, "card_off_color=00BCD4,label_display=off");
     definition.renderSettings(element(), button, 1, e.helpers);
-    assert.equal(e.segments.at(-1).value(), "off");
+    assert.equal(e.inputs["test-supporting-information"].value, "off");
     assert(button.options.includes("card_off_color=00BCD4"));
   } finally { global.document = previousDocument; }
 });

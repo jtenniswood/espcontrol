@@ -1,3 +1,4 @@
+import { renderSupportingInformationSelect } from "../application/card_supporting_information";
 import { setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
@@ -283,15 +284,8 @@ export function registerSliderCardTypes(
                 }
                 if (opts.renderLabelInSettings && (opts.labelAfterEntity || opts.coverControlTabs))
                     labelField();
-                const supportingInformation = opts.interactionMode ? helpers.renderCardSegmentControl(panel, b, helpers, {
-                    label: "Supporting Information",
-                    options: [["position", "Position"], ["tilt", "Tilt"], ["status", "Status"], ["off", "Off"]],
-                    value: () => coverSupportingInformation(b.options, coverMode),
-                    onSelect: (_button: any, _helpers: any, mode: string) => {
-                        b.options = setConfigOptionValue(b.options, "label_display", mode === "position" ? "" : mode);
-                        helpers.saveField("options", b.options);
-                    },
-                }) : null;
+                const supportingInformation = opts.interactionMode ? document.createElement("div") : null;
+                if (supportingInformation) panel.appendChild(supportingInformation);
                 if (opts.coverControlTabs) {
                     coverTabsSection = document.createElement("div");
                     modalSettingsPanel.appendChild(coverTabsSection);
@@ -323,13 +317,16 @@ export function registerSliderCardTypes(
                         offIconSection.style.display = singleIcon ? "none" : "";
                         onIconSection.style.display = singleIcon ? "none" : "";
                         if (supportingInformation) {
-                            supportingInformation.segment.parentElement.style.display = coverSupportsSupportingInformation(coverMode) ? "" : "none";
-                            const mode = coverSupportingInformation(b.options, coverMode);
-                            supportingInformation.buttons.position.textContent = coverMode === "modal" ? "Position" : "On";
-                            for (const choice of ["position", "tilt", "status", "off"]) {
-                                const button = supportingInformation.buttons[choice];
-                                button.style.display = coverMode === "modal" || choice === "position" || choice === "off" ? "" : "none";
-                                button.classList.toggle("active", mode === choice);
+                            supportingInformation.replaceChildren();
+                            if (coverSupportsSupportingInformation(coverMode)) {
+                                const options: [string, string][] = coverMode === "modal"
+                                    ? [["off", "Off"], ["position", "Position"], ["tilt", "Tilt"], ["status", "Status"]]
+                                    : [["off", "Off"], ["position", "On"]];
+                                renderSupportingInformationSelect(supportingInformation, helpers, options,
+                                    coverSupportingInformation(b.options, coverMode), mode => {
+                                        b.options = setConfigOptionValue(b.options, "label_display", mode === "position" ? "" : mode);
+                                        helpers.saveField("options", b.options);
+                                    });
                             }
                         }
                         if (coverPositionField) {

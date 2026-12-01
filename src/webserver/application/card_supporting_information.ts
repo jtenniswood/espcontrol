@@ -38,19 +38,25 @@ export function normalizeSupportingInformation(type: string, options: unknown): 
     return mode === defaultMode ? "" : setConfigOptionValue("", option, mode);
 }
 
+export function renderSupportingInformationSelect(
+    panel: HTMLElement, helpers: any, options: readonly [string, string][], value: string,
+    changed: (mode: string) => void,
+) {
+    const ordered = [...options].sort((left, right) => Number(right[1] === "Off") - Number(left[1] === "Off"));
+    const control = helpers.selectField("Supporting Information", helpers.idPrefix + "supporting-information", ordered,
+        value, function (this: HTMLSelectElement) { changed(this.value); });
+    panel.appendChild(control.field);
+}
+
 export function renderSupportingInformation(panel: HTMLElement, card: any, helpers: any, onChange?: () => void) {
     const modes: string[] = card.type === "media" ? modalMediaModes : (cardContractOptionSpec(card.type, option)?.values ?? []);
-    helpers.renderCardSegmentControl(panel, card, helpers, {
-        label: "Supporting Information",
-        options: modes.map(mode => [mode, labels[mode]]),
-        value: () => supportingInformation(card.type, card.options),
-        onSelect: (_card: any, _helpers: any, mode: string) => {
+    renderSupportingInformationSelect(panel, helpers, modes.map(mode => [mode, labels[mode] ?? mode]),
+        supportingInformation(card.type, card.options), mode => {
             const defaultMode = cardContractOptionSpec(card.type, option)?.defaultValue ?? "off";
             card.options = setConfigOptionValue(card.options, option, mode === defaultMode ? "" : mode);
             helpers.saveField("options", card.options);
             onChange?.();
-        },
-    });
+        });
 }
 
 export function additionalSupportingModes(card: any): readonly string[] {
@@ -102,12 +108,9 @@ export function preserveAdditionalSupportingInformation(card: any, rawOptions: u
 export function renderAdditionalSupportingInformation(panel: HTMLElement, card: any, helpers: any, changed: (mode: string) => void) {
     const modes = additionalSupportingModes(card);
     if (!modes.length) return;
-    helpers.renderCardSegmentControl(panel, card, helpers, {
-        label: "Supporting Information",
-        options: modes.map(mode => [mode, mode === "temperature" ? "Temperature" : labels[mode]]),
-        value: () => additionalSupportingMode(card),
-        onSelect: (_card: any, _helpers: any, mode: string) => changed(mode),
-    });
+    renderSupportingInformationSelect(panel, helpers,
+        modes.map(mode => [mode, mode === "temperature" ? "Temperature" : labels[mode] ?? mode]),
+        additionalSupportingMode(card), changed);
 }
 
 export function additionalSupportingSample(card: any): string {

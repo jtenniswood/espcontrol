@@ -1,3 +1,4 @@
+import { renderSupportingInformationSelect } from "../application/card_supporting_information";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -53,16 +54,15 @@ export function registerClimateCardTypes(
             requiredMessage: "Add a climate entity before saving.",
         },
         labelDisplay: {
-            label: "Supporting Information",
             options: [
-                ["label", "Auto"],
                 ["off", "Off"],
+                ["label", "Auto"],
                 ["status", "Status"],
                 ["actual", "Actual"],
                 ["target", "Target"],
                 ["fan_mode", "Fan Mode"],
                 ["preset", "Preset"],
-            ],
+            ] as [string, string][],
         },
         numberDisplay: {
             label: "Icon & Temperatures",
@@ -184,17 +184,12 @@ export function registerClimateCardTypes(
             }
             syncIconFields();
             cardSettings.appendChild(iconFields);
-            const supportingControl = helpers.renderCardSegmentControl(cardSettings, b, helpers, {
-                segment: Object.assign({}, CLIMATE_CARD_METADATA.labelDisplay, {
-                    value: function (this: any) { return climateLabelDisplayMode(b); },
-                    onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                        setClimateLabelDisplayMode(button, value);
-                        cardHelpers.saveField("options", button.options);
-                        renderQueue.schedule();
-                    },
-                }),
-            });
-            supportingControl.segment.classList.add("sp-segment-scroll");
+            renderSupportingInformationSelect(cardSettings, helpers, CLIMATE_CARD_METADATA.labelDisplay.options,
+                climateLabelDisplayMode(b), mode => {
+                    setClimateLabelDisplayMode(b, mode);
+                    helpers.saveField("options", b.options);
+                    renderQueue.schedule();
+                });
             cardSettings.appendChild(labelField);
             var precisionField: any = helpers.selectField("Temperature Settings", helpers.idPrefix + "climate-precision", [
                 ["", "10"],
