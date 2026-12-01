@@ -2876,7 +2876,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_get_coords(detail, &detail_bounds);
       const int detail_top = detail_bounds.y1;
       lv_obj_get_transformed_area(detail, &detail_bounds, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);
-      offset += std::max(0, detail_top - detail_bounds.y1);
+      offset += std::max<int>(0, detail_top - detail_bounds.y1);
     }
     lv_area_t content, reading;
     lv_obj_get_content_coords(w.button, &content);
