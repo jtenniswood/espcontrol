@@ -113,7 +113,7 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
         return {
           iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
           labelHtml: (rowSpan > 1 || colSpan > 1) && selected !== "off"
-            ? '<span class="sp-btn-label-row sp-card-label-stack">' + caption + detail + '</span>'
+            ? '<span class="sp-btn-label-row sp-card-label-stack sp-calendar-event-label">' + caption + detail + '</span>'
             : caption,
           labelEditable: false,
         };

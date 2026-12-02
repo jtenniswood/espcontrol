@@ -1305,7 +1305,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
-      position_reading_title(w);
+      position_reading_title(w, definition.kind);
     } else if (definition.kind == BasicCardKind::FLIGHTS || slider_value || weather_reading) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -1319,7 +1319,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         for (auto* reading : {w.value, w.unit})
           lv_obj_set_style_text_opa(reading, LV_OPA_70, LV_PART_MAIN);
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-        position_reading_title(w);
+        position_reading_title(w, definition.kind);
       } else {
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0,
                      -lv_obj_get_height(w.label) - CARD_SUBLABEL_GAP);
@@ -3016,8 +3016,9 @@ class PageBasicLvglPort final:public PageRendererPort {
                          opacity, antialias);
     }
   }
-  static void position_reading_title(const PageBasicWidgets& widgets) {
-    lv_obj_set_y(widgets.label, -lv_obj_get_height(widgets.sensor_container) - CARD_SUBLABEL_GAP);
+  static void position_reading_title(const PageBasicWidgets& widgets, BasicCardKind kind) {
+    const int gap = kind == BasicCardKind::AGENDA ? 4 : CARD_SUBLABEL_GAP;
+    lv_obj_set_y(widgets.label, -lv_obj_get_height(widgets.sensor_container) - gap);
   }
   static void reading_layout_event(lv_event_t* event) {
     const auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
@@ -3027,7 +3028,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if ((definition.kind == BasicCardKind::WEATHER && definition.weather.mode != BasicWeatherMode::CURRENT) ||
         (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY &&
          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(widgets.sensor_container)))
-      position_reading_title(widgets);
+      position_reading_title(widgets, definition.kind);
   }
   static void event(lv_event_t *event) {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
