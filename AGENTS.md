@@ -27,6 +27,40 @@
 - Only work directly on `main` when the user explicitly asks for it, or for a tiny emergency/documentation-only change where a PR would add no value.
 - After a pull request is merged, clean up its local worktree and branch when practical.
 
+## Code comments
+
+- State plainly why a setting or workaround is needed. Do not record the debugging
+  history in source comments ("this caused flicker during bring-up"); a reader has no
+  context for it. Keep observed-symptom history in the pull request description.
+
+## Device bring-up notes
+
+- For RGB (MIPI parallel) panels, declare `byte_order` on the `display` platform to
+  match how the panel latches RGB565 words. ESPHome's big-endian default arrives
+  byte-swapped on some panels: white and black still look correct, but greys and
+  antialiased text edges take on a green/cyan cast. LVGL follows the display setting
+  automatically, so never set the byte order on the `lvgl` block instead.
+- ESP32-S31 devices need `framework: type: esp-idf, version: "6.1"`; earlier framework
+  versions do not know the `esp32s31` target.
+- Keep `bounce_buffer_rows: 0` (direct DMA from the PSRAM frame buffers) on the
+  ESP32-S31. Bounce buffers are the ESP32-S3 workaround for its DMA reporting EOF
+  before the descriptor switch; on the S31 the extra copy runs in an interrupt that
+  a flash write cannot serve, and the stalled refill shifts the picture vertically.
+  `double_buffered` is only required to have bounce buffers on the ESP32-S3. The
+  `mipi_rgb` default is 20 rows, so an RGB device states its own value.
+- Do not set `CONFIG_LCD_RGB_ISR_IRAM_SAFE` for ESP32-S31 panel builds: with the
+  IDF 6.1 preview support the IRAM-safe path faults on PSRAM cache accesses. The
+  ESP32-S3 devices need the opposite, so keep the two device families separate here.
+  The S3-only `CONFIG_LCD_RGB_RESTART_IN_VSYNC` is not available on the S31 either.
+- Do not put station Wi-Fi credentials in `builds/*.yaml` profiles: a static
+  network overrides the network the user saved through the captive portal, and full
+  flash writes also erase the stored one. Production profiles carry only the
+  `wifi: ap:` fallback; the deployed device config supplies real credentials.
+- Guition board definitions (https://github.com/Guition-JC/Guition) are the starting
+  point for Guition panel timings, touch and backlight pins, and need checking
+  against real hardware: the JC8048F550 definition declares big-endian RGB565, but
+  the panel latches the framebuffer words little-endian.
+
 ## Pull requests
 
 - PR descriptions should explain the purpose of the change, the practical impact, and how it was checked.

@@ -1,0 +1,439 @@
+# =============================================================================
+# DEVICE - Guition ESP32-S31-JC8048F550 hardware definition
+# =============================================================================
+# Pin assignments, peripherals, and platform config for the 5" landscape
+# panel. Includes the ESP32-S31 SoC (native WiFi), MIPI RGB display, GT911
+# capacitive touchscreen, and backlight PWM.
+# =============================================================================
+
+substitutions:
+  espcontrol_component_url: "https://github.com/jtenniswood/espcontrol"
+  espcontrol_component_ref: "main"
+  icon_font_file: "https://raw.githubusercontent.com/jtenniswood/espcontrol/${espcontrol_component_ref}/common/assets/fonts/espcontrol-icons.ttf"
+
+# ---------------------------------------------------------------------------
+# ESP32-S31 platform (16MB flash, ESP-IDF framework)
+# ---------------------------------------------------------------------------
+esp32:
+  variant: esp32s31
+  flash_size: 16MB
+  # No flash_mode here: on the ESP32-S31 the boot mode comes from the module's
+  # efuse, and ESP-IDF stamps every image as DIO whatever this option says.
+  framework:
+    type: esp-idf
+    # ESP32-S31 support first appears in ESP-IDF 6.1 tooling; the 5.5.x and
+    # 6.0 defaults do not know the esp32s31 target.
+    version: "6.1"
+    advanced:
+      # The clock/cover-art display controller uses a deep ESPHome action chain.
+      # Keep enough headroom for rapid presence-driven sleep/wake transitions;
+      # the 8 KiB default can overflow loopTask on this profile.
+      loop_task_stack_size: 16384
+    sdkconfig_options:
+      # The display stack leaves little internal RAM for HTTPS OTA checks, so
+      # mbedTLS buffers come from PSRAM and firmware downloads can connect.
+      CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: "y"
+      # Keep the ESP32 task watchdog long enough for display startup.
+      CONFIG_ESP_TASK_WDT_TIMEOUT_S: "30"
+      # Wi-Fi and LWIP allocations may use PSRAM, which keeps the internal-RAM
+      # footprint flat.
+      CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP: "y"
+      CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM: "8"
+      # The static RX pool of eight requires an RX BA window of at most 16.
+      CONFIG_ESP_WIFI_RX_BA_WIN: "16"
+      # The RGB panel ISR is not forced into IRAM on the ESP32-S31: the
+      # IRAM-safe path in the IDF 6.1 preview support faults on PSRAM cache
+      # accesses. The ESP32-S3 needs the opposite (LCD_RGB_ISR_IRAM_SAFE), so
+      # that option deliberately stays absent from this device.
+
+# ---------------------------------------------------------------------------
+# External component
+# ---------------------------------------------------------------------------
+external_components:
+  - source:
+      type: git
+      url: ${espcontrol_component_url}
+      ref: ${espcontrol_component_ref}
+      path: components
+    components: [espcontrol, captive_portal, web_server_idf, artwork_image, mipi_rgb]
+    refresh: 1s
+
+espcontrol:
+  id: espcontrol_app
+  panel_config:
+    device_profile: ${device_slug}
+    storage: card_images
+    button_order: button_order
+    button_on_color: button_on_color
+    buttons:
+      - config: button_1_config
+        subpage_chunks: [subpage_1_config, subpage_1_config_ext, subpage_1_config_ext_2, subpage_1_config_ext_3]
+      - config: button_2_config
+        subpage_chunks: [subpage_2_config, subpage_2_config_ext, subpage_2_config_ext_2, subpage_2_config_ext_3]
+      - config: button_3_config
+        subpage_chunks: [subpage_3_config, subpage_3_config_ext, subpage_3_config_ext_2, subpage_3_config_ext_3]
+      - config: button_4_config
+        subpage_chunks: [subpage_4_config, subpage_4_config_ext, subpage_4_config_ext_2, subpage_4_config_ext_3]
+      - config: button_5_config
+        subpage_chunks: [subpage_5_config, subpage_5_config_ext, subpage_5_config_ext_2, subpage_5_config_ext_3]
+      - config: button_6_config
+        subpage_chunks: [subpage_6_config, subpage_6_config_ext, subpage_6_config_ext_2, subpage_6_config_ext_3]
+      - config: button_7_config
+        subpage_chunks: [subpage_7_config, subpage_7_config_ext, subpage_7_config_ext_2, subpage_7_config_ext_3]
+      - config: button_8_config
+        subpage_chunks: [subpage_8_config, subpage_8_config_ext, subpage_8_config_ext_2, subpage_8_config_ext_3]
+      - config: button_9_config
+        subpage_chunks: [subpage_9_config, subpage_9_config_ext, subpage_9_config_ext_2, subpage_9_config_ext_3]
+      - config: button_10_config
+        subpage_chunks: [subpage_10_config, subpage_10_config_ext, subpage_10_config_ext_2, subpage_10_config_ext_3]
+      - config: button_11_config
+        subpage_chunks: [subpage_11_config, subpage_11_config_ext, subpage_11_config_ext_2, subpage_11_config_ext_3]
+      - config: button_12_config
+        subpage_chunks: [subpage_12_config, subpage_12_config_ext, subpage_12_config_ext_2, subpage_12_config_ext_3]
+      - config: button_13_config
+        subpage_chunks: [subpage_13_config, subpage_13_config_ext, subpage_13_config_ext_2, subpage_13_config_ext_3]
+      - config: button_14_config
+        subpage_chunks: [subpage_14_config, subpage_14_config_ext, subpage_14_config_ext_2, subpage_14_config_ext_3]
+      - config: button_15_config
+        subpage_chunks: [subpage_15_config, subpage_15_config_ext, subpage_15_config_ext_2, subpage_15_config_ext_3]
+# ---------------------------------------------------------------------------
+# ESPHome core (device name from substitutions)
+# ---------------------------------------------------------------------------
+# ESP32-S31 with octal PSRAM and MIPI RGB display may fail to reinitialize
+# peripherals after a software reset. A brief deep sleep forces a full
+# hardware reset on wake, equivalent to a power cycle. The on_boot
+# handler catches USB-triggered and software-triggered resets (the
+# latter fired by the "Apply Configuration" restart button); the OTA
+# on_end hook catches wireless updates.
+# ---------------------------------------------------------------------------
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  build_flags:
+    - "-DESPCONTROL_IMAGE_CARD_MAX_CONTEXTS=2"
+    - "-DESPCONTROL_LOW_HEAP_MEDIA_CONTROL=1"
+    - "-DESPCONTROL_LOW_HEAP_COVER_ART=1"
+  on_boot:
+    - priority: 800
+      then:
+        - lambda: |-
+            auto reason = esp_reset_reason();
+            if (reason == ESP_RST_SW) {
+              esp_ota_img_states_t ota_state;
+              const esp_partition_t *running = esp_ota_get_running_partition();
+              if (running != nullptr &&
+                  esp_ota_get_state_partition(running, &ota_state) == ESP_OK &&
+                  ota_state == ESP_OTA_IMG_PENDING_VERIFY) {
+                ESP_LOGI("s3_reset", "Marking OTA image valid before hardware-reset workaround");
+                id(s31_jc8048f550_safe_mode).mark_successful();
+                global_preferences->sync();
+                esp_sleep_enable_timer_wakeup(100000);
+                esp_deep_sleep_start();
+                return;
+              }
+            }
+            if (reason == ESP_RST_USB || reason == ESP_RST_SW) {
+              esp_sleep_enable_timer_wakeup(100000);
+              esp_deep_sleep_start();
+            }
+    - priority: -100
+      then:
+        - lambda: 'id(screen_rotation_ready) = true;'
+        - script.execute: apply_screen_rotation
+        - script.execute: clock_bar_apply
+
+# ---------------------------------------------------------------------------
+# PSRAM (16MB octal PSRAM on the ESP32-S31-WROOM-1 module; also provides
+# the framebuffer memory for the RGB panel)
+# ---------------------------------------------------------------------------
+psram:
+  mode: octal
+  speed: 200MHz
+
+# ---------------------------------------------------------------------------
+# OTA updates (ESPHome native + HTTP-based)
+# ---------------------------------------------------------------------------
+ota:
+  - platform: esphome
+    on_begin:
+      then:
+        - script.execute: show_update_writing
+        - script.wait: show_update_writing
+    on_end:
+      then:
+        - globals.set:
+            id: firmware_update_complete_pending
+            value: 'true'
+        - lambda: 'global_preferences->sync();'
+        - lambda: |-
+            esp_sleep_enable_timer_wakeup(100000);
+            esp_deep_sleep_start();
+    on_error:
+      then:
+        - script.execute: show_update_failed
+  - platform: http_request
+    on_begin:
+      then:
+        - script.execute: show_update_writing
+        - script.wait: show_update_writing
+    on_end:
+      then:
+        - globals.set:
+            id: firmware_update_complete_pending
+            value: 'true'
+        - lambda: 'global_preferences->sync();'
+        - lambda: |-
+            esp_sleep_enable_timer_wakeup(100000);
+            esp_deep_sleep_start();
+    on_error:
+      then:
+        - script.execute: show_update_failed
+
+safe_mode:
+  id: s31_jc8048f550_safe_mode
+  boot_is_good_after: 10s
+
+# ---------------------------------------------------------------------------
+# Shared infrastructure (API, logging, web server, restart button)
+# ---------------------------------------------------------------------------
+packages:
+  psram_malloc: !include ../../../common/device/psram_malloc.yaml
+  core_infra: !include ../../../common/device/core_infra.yaml
+
+# The native API keeps a longer send queue than the default so reconnect bursts
+# and compact Home Assistant action responses do not drop the connection.
+api:
+  max_send_queue: 12
+
+# The JC8048F550 debug port is wired to the module's native USB serial.
+# No logger UART override on this board: there is no USB-UART bridge, and
+# UART0's pins are shared with the RGB panel's DE/HSYNC signals, so touching
+# the serial console configuration breaks the display. Logs ride the module's
+# native USB serial with ESPHome's defaults.
+
+wifi:
+  use_psram: true
+
+# ---------------------------------------------------------------------------
+# Backlight (LEDC PWM output + monochromatic light entity)
+# ---------------------------------------------------------------------------
+output:
+  - platform: ledc
+    pin: GPIO17
+    id: gpio_backlight_pwm
+    # The board's backlight driver is driven with standard LEDC PWM, matching
+    # the vendor example (20kHz).
+    frequency: 20kHz
+    min_power: 0.01
+    zero_means_zero: true
+
+light:
+  - platform: monochromatic
+    output: gpio_backlight_pwm
+    name: Display Backlight
+    icon: mdi:lightbulb-on
+    id: display_backlight
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
+    default_transition_length: 0s
+    gamma_correct: 1.0
+    on_turn_on:
+      then:
+        - if:
+            condition:
+              lambda: |-
+                auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
+                return (id(espcontrol_app).display().target_source_is(
+                            espcontrol::DisplayRequestSource::SCREEN_SCHEDULE) &&
+                        id(espcontrol_app).display().target_mode_is(
+                            espcontrol::DisplayMode::DISPLAY_OFF)) ||
+                       screen_schedule_waiting_for_time(
+                         id(screen_schedule_trigger).state,
+                         id(schedule_enabled).state,
+                         now.is_valid());
+            then:
+              - script.execute: backlight_force_display_off
+            else:
+              - if:
+                  condition:
+                    lambda: |-
+                      return id(espcontrol_app).display().current_mode_is(
+                          espcontrol::DisplayMode::DISPLAY_OFF);
+                  then:
+                    - script.execute: screensaver_wake
+    on_turn_off:
+      then:
+        - script.execute: display_backlight_handle_off
+    on_state:
+      then:
+        - script.execute: display_backlight_handle_state
+
+button:
+  - platform: template
+    name: Backlight Sweep Test
+    internal: true
+    disabled_by_default: true
+    entity_category: diagnostic
+    icon: mdi:brightness-percent
+    web_server:
+      sorting_group_id: sg_brightness
+    on_press:
+      then:
+        - script.execute: s31_backlight_sweep_test
+
+# ---------------------------------------------------------------------------
+# I2C bus and touchscreen (GT911 capacitive, wakes screensaver on touch)
+# ---------------------------------------------------------------------------
+i2c:
+  sda: GPIO2
+  scl: GPIO3
+
+touchscreen:
+  - platform: gt911
+    id: my_touchscreen
+    display: my_display
+    update_interval: 16ms
+    # Use this panel's native coordinate range instead of the GT911's
+    # auto-detected limits.
+    calibration:
+      x_min: 0
+      x_max: 800
+      y_min: 0
+      y_max: 480
+    transform:
+      mirror_x: false
+      mirror_y: false
+    on_touch:
+      - script.execute: cover_art_handle_touch
+
+# ---------------------------------------------------------------------------
+# Display (5" 800x480 MIPI RGB panel, direct RGB with no SPI init)
+# ---------------------------------------------------------------------------
+display:
+  - platform: mipi_rgb
+    model: GUITION-JC8048F550
+    id: my_display
+    # Start WiFi before the RGB panel allocates its frame buffers; otherwise the
+    # WiFi driver can fail to claim enough internal RX buffers on fresh boots.
+    setup_priority: 240
+    # Direct DMA from the PSRAM frame buffers; the extra copy step of bounce
+    # buffers is only needed on the ESP32-S3.
+    double_buffered: true
+    bounce_buffer_rows: 0
+    # The panel latches RGB565 words little-endian; LVGL follows this setting.
+    byte_order: little_endian
+    update_interval: never
+    auto_clear_enabled: False
+
+# ---------------------------------------------------------------------------
+# LVGL base (display binding, must be before any page definitions)
+# ---------------------------------------------------------------------------
+lvgl:
+  id: main_lvgl
+  # Keep LVGL after WiFi and after the display driver.
+  setup_priority: 230
+  # Render into the inactive LCD framebuffer and present the finished refresh.
+  buffer_size: 12%
+  on_draw_start:
+    - lambda: id(my_display).begin_frame();
+  on_draw_end:
+    - lambda: id(my_display).end_frame();
+  displays: my_display
+  rotation: 0
+  touchscreens:
+    - touchscreen_id: my_touchscreen
+      long_press_time: 3s
+
+script:
+  - id: s31_backlight_sweep_test
+    mode: restart
+    then:
+      - script.execute: screensaver_wake
+      - script.wait: screensaver_wake
+      - script.execute:
+          id: backlight_note_internal_brightness
+          brightness: 1.0
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
+          transition_length: 0s
+      - delay: 3s
+      - script.execute:
+          id: backlight_note_internal_brightness
+          brightness: 0.6
+      - light.turn_on:
+          id: display_backlight
+          brightness: 60%
+          transition_length: 0s
+      - delay: 3s
+      - script.execute:
+          id: backlight_note_internal_brightness
+          brightness: 0.3
+      - light.turn_on:
+          id: display_backlight
+          brightness: 30%
+          transition_length: 0s
+      - delay: 3s
+      - script.execute:
+          id: backlight_note_internal_brightness
+          brightness: 0.1
+      - light.turn_on:
+          id: display_backlight
+          brightness: 10%
+          transition_length: 0s
+      - delay: 3s
+      - script.execute:
+          id: backlight_note_internal_brightness
+          brightness: 1.0
+      - light.turn_on:
+          id: display_backlight
+          brightness: 100%
+          transition_length: 0s
+
+  - id: apply_screen_rotation
+    then:
+      - if:
+          condition:
+            lambda: 'return id(screen_rotation_select).current_option() == "90";'
+          then:
+            - lvgl.display.set_rotation: 90
+          else:
+            - if:
+                condition:
+                  lambda: 'return id(screen_rotation_select).current_option() == "180";'
+                then:
+                  - lvgl.display.set_rotation: 180
+                else:
+                  - if:
+                      condition:
+                        lambda: 'return id(screen_rotation_select).current_option() == "270";'
+                      then:
+                        - lvgl.display.set_rotation: 270
+                      else:
+                        - lvgl.display.set_rotation: 0
+      - script.execute: camera_screensaver_request_image
+
+select:
+  - platform: template
+    name: "${entity_screen_rotation}"
+    internal: true
+    disabled_by_default: true
+    id: screen_rotation_select
+    entity_category: config
+    icon: "mdi:screen-rotation"
+    optimistic: true
+    restore_value: true
+    initial_option: "0"
+    options:
+      - "0"
+      - "90"
+      - "180"
+      - "270"
+    on_value:
+      then:
+        - if:
+            condition:
+              lambda: 'return id(screen_rotation_ready);'
+            then:
+              - script.execute: apply_screen_rotation
+              - script.execute: clock_bar_apply

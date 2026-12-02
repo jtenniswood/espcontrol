@@ -28,6 +28,7 @@ RELEASE_URL_BASE = "https://github.com/jtenniswood/espcontrol/releases/tag/"
 PROJECT_NAME = "jtenniswood.espcontrol"
 DEVICE_CHIP_PATTERNS = (
     (re.compile(r"^\s+variant:\s*esp32p4\s*$", re.M), "ESP32-P4"),
+    (re.compile(r"^\s+variant:\s*esp32s31\s*$", re.M), "ESP32-S31"),
     (re.compile(r"^\s+variant:\s*esp32s3\s*$", re.M), "ESP32-S3"),
     (re.compile(r"^\s+board:\s*esp32-s3(?:-|\b)", re.M), "ESP32-S3"),
 )

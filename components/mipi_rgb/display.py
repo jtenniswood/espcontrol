@@ -11,7 +11,13 @@ from esphome.components.const import (
     CONF_DRAW_ROUNDING,
 )
 from esphome.components.display import CONF_SHOW_TEST_CARD
-from esphome.components.esp32 import VARIANT_ESP32P4, VARIANT_ESP32S3, only_on_variant
+from esphome.components.esp32 import (
+    VARIANT_ESP32P4,
+    VARIANT_ESP32S3,
+    VARIANT_ESP32S31,
+    get_esp32_variant,
+    only_on_variant,
+)
 from esphome.components.mipi import (
     COLOR_ORDERS,
     CONF_DE_PIN,
@@ -227,14 +233,20 @@ def _config_schema(config):
     config = cv.All(
         schema,
         cv.only_on_esp32,
-        only_on_variant(supported=[VARIANT_ESP32S3, VARIANT_ESP32P4]),
+        only_on_variant(supported=[VARIANT_ESP32S3, VARIANT_ESP32S31, VARIANT_ESP32P4]),
     )(config)
     model = MODELS[config[CONF_MODEL].upper()]
     width, height = model_dimensions(config, model)
     if config[CONF_BOUNCE_BUFFER_ROWS] and height % config[CONF_BOUNCE_BUFFER_ROWS] != 0:
         raise cv.Invalid("bounce_buffer_rows must divide the display height")
-    if config[CONF_DOUBLE_BUFFERED] and not config[CONF_BOUNCE_BUFFER_ROWS]:
-        raise cv.Invalid("double_buffered requires LCD bounce buffers")
+    # The ESP32-S3 GDMA reports EOF before the descriptor switch; the ESP32-S31
+    # and ESP32-P4 GDMA report a link switch and read the frame buffers directly.
+    if (
+        config[CONF_DOUBLE_BUFFERED]
+        and not config[CONF_BOUNCE_BUFFER_ROWS]
+        and get_esp32_variant() == VARIANT_ESP32S3
+    ):
+        raise cv.Invalid("double_buffered requires LCD bounce buffers on the ESP32-S3")
     has_writer = requires_buffer(config) or config.get(CONF_AUTO_CLEAR_ENABLED) is True
     # LVGL rotates strips before the double-buffered driver copies them into
     # the inactive frame. Single buffering can still use the IDF transform.
