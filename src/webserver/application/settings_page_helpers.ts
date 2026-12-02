@@ -780,7 +780,7 @@ export function createSettingsPageHelpersFeature(
             syncClockScreensaverControls();
         });
         clockBrightnessField.appendChild(daySlider.wrap);
-        var nightSlider: any = createRangeSlider("Nighttime Brightness", state.clockBrightnessNight, postClockBrightnessNight);
+        var nightSlider: any = createRangeSlider("Nighttime Clock Brightness", state.clockBrightnessNight, postClockBrightnessNight);
         nightSlider.range.min = "1";
         nightSlider.range.step = "1";
         nightSlider.range.addEventListener("input", function (this: any) {

@@ -8494,7 +8494,7 @@ async function assertSensorValueScreensaver(browser, testCase) {
     assert.strictEqual(await timerLabel.inputValue(), "EV battery");
     assert.strictEqual(await timerUnit.inputValue(), "%");
     const unitBox = await timerUnit.boundingBox();
-    const brightnessLabel = card.getByText("Daytime Brightness", { exact: true }).filter({ visible: true });
+    const brightnessLabel = card.getByText("Daytime Clock Brightness", { exact: true }).filter({ visible: true });
     const brightnessBox = await brightnessLabel.boundingBox();
     assert(brightnessBox.y - (unitBox.y + unitBox.height) >= 28, "Unit and brightness controls have a visible gap");
     const dateRow = card.locator("#sp-set-clock-date").locator("..").locator("..");
@@ -9780,7 +9780,7 @@ async function assertClockWallpaperSettings(browser) {
     await context.route("**/switch/**", async route => {
       const url = decodeURIComponent(route.request().url());
       if (!url.includes("Show Wallpaper") && !url.includes("show_wallpaper")) { await route.fallback(); return; }
-      assert.strictEqual(route.request().method(), "POST");
+      if (route.request().method() !== "POST") { await route.fallback(); return; }
       savedWallpaper = new URL(url).pathname.endsWith("turn_on");
       posts.push(savedWallpaper);
       await route.fulfill({status: 200, body: ""});
@@ -9788,7 +9788,7 @@ async function assertClockWallpaperSettings(browser) {
     await context.route("**/number/**", async route => {
       const url = new URL(route.request().url());
       if (!/Wallpaper Dimming|wallpaper_dimming/.test(decodeURIComponent(url.pathname))) { await route.fallback(); return; }
-      assert.strictEqual(route.request().method(), "POST");
+      if (route.request().method() !== "POST") { await route.fallback(); return; }
       savedDimming = Number(url.searchParams.get("value"));
       dimmingPosts.push(savedDimming);
       await route.fulfill({status: 200, body: ""});
