@@ -14,7 +14,7 @@ AI Layout Access is off by default. You can run **espdesktop** on the display or
 With firmware that includes the on-device server, setup works from a browser on Windows or macOS and requires no Node.js installation.
 
 1. On your display’s setup page, open **System > AI Layout Access** and switch on **Allow AI layout access**.
-2. Select **Generate connection key**, then copy the MCP URL and key shown on the page.
+2. Select **Generate connection key**, then copy the MCP URL and key shown on the page. On the S3, close this tab after copying to free a connection for your AI client.
 3. Add a server named **espdesktop** to a local AI client that supports **Streamable HTTP** and a configurable bearer token. Use the displayed URL and key. For Codex, add the following entry in your local MCP configuration and supply the key through the named environment variable.
 
    ```toml
