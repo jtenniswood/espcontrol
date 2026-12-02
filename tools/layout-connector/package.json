@@ -1,0 +1,21 @@
+{
+  "name": "espcontrol-layout-connector",
+  "version": "0.1.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "build": "esbuild main.ts connector.test.ts benchmark.ts --bundle --platform=node --format=esm --packages=external --out-extension:.js=.mjs --outdir=build",
+    "check": "tsc -p tsconfig.json",
+    "test": "npm run check && npm run build && node --test build/connector.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "esbuild": "^0.28.0",
+    "typescript": "^7.0.0"
+  }
+}
