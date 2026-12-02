@@ -5,6 +5,7 @@ packages:
 substitutions:
   firmware_version: "dev-p4-86-rev3-auto"
   firmware_manifest_slug: "esp32-p4-86-rev3-auto-test"
+  esp32_c6_firmware_update_package_suffix: "_disabled"
 
 esp32:
   engineering_sample: false
