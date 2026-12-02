@@ -55,5 +55,5 @@ export function registerAgendaCardType(registry: CardRegistry): void {
     },
   });
   registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-timer-play", "Dentist"));
-  registry.register("agenda_next", compact("agenda_next", "Next", "progress-clock", "Football practice"));
+  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice"));
 }

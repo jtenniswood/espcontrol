@@ -2683,6 +2683,11 @@
       "name": "Airplane Mode Inactive",
       "codepoint": "F4080",
       "mdi": "material-symbol-airplanemode-inactive"
+    },
+    {
+      "name": "Event Upcoming",
+      "codepoint": "F4081",
+      "mdi": "material-symbol-event-upcoming"
     }
   ],
   "domain_defaults": {

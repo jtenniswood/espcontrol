@@ -12,7 +12,7 @@
     "deviceProfiles": 10,
     "cardTypes": 48,
     "entityNames": 118,
-    "icons": 503,
+    "icons": 504,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -2561,7 +2561,7 @@
             },
             "icon": {
               "policy": "default",
-              "value": "Progress Clock"
+              "value": "Event Upcoming"
             },
             "icon_on": {
               "policy": "default",
@@ -2578,7 +2578,7 @@
         "default": {
           "entity": "",
           "label": "",
-          "icon": "Progress Clock",
+          "icon": "Event Upcoming",
           "icon_on": "Auto",
           "sensor": "",
           "unit": "",
@@ -11235,6 +11235,11 @@
         "name": "Airplane Mode Inactive",
         "codepoint": "F4080",
         "mdi": "material-symbol-airplanemode-inactive"
+      },
+      {
+        "name": "Event Upcoming",
+        "codepoint": "F4081",
+        "mdi": "material-symbol-event-upcoming"
       }
     ],
     "domain_defaults": {

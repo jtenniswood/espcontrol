@@ -16,11 +16,11 @@
   },
   {
     "name": "agenda_next: next",
-    "input": "~calendar.family,,Progress%20Clock,Auto,,,agenda_next,,",
+    "input": "~calendar.family,,Event%20Upcoming,Auto,,,agenda_next,,",
     "expected": {
       "entity": "calendar.family",
       "label": "",
-      "icon": "Progress Clock",
+      "icon": "Event Upcoming",
       "icon_on": "Auto",
       "sensor": "",
       "unit": "",
