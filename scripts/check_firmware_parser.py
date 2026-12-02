@@ -174,19 +174,12 @@ inline void lv_obj_clear_state(lv_obj_t *, int) {}
 inline bool lv_obj_has_state(lv_obj_t *, int) { return false; }
 inline void lv_obj_add_flag(lv_obj_t *obj, int flag) { if (obj) obj->flags |= flag; }
 inline void lv_obj_clear_flag(lv_obj_t *obj, int flag) { if (obj) obj->flags &= ~flag; }
-inline void lv_obj_set_hidden(lv_obj_t *obj, bool hidden) {
-  if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-}
-inline void lv_obj_set_clickable(lv_obj_t *obj, bool enabled) {
-  if (enabled) lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-}
-inline bool lv_obj_get_user_flag(lv_obj_t *obj, unsigned bit) {
-  return bit == 1 && obj && (obj->flags & LV_OBJ_FLAG_USER_2);
+using lv_obj_flag_t = int;
+inline void lv_obj_set_flag(lv_obj_t *obj, lv_obj_flag_t flag, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, flag);
+  else lv_obj_clear_flag(obj, flag);
 }
 inline bool lv_obj_has_flag(lv_obj_t *obj, int flag) { return obj && (obj->flags & flag); }
-inline bool lv_obj_is_hidden(lv_obj_t *obj) { return lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN); }
 inline uint32_t lv_obj_get_child_cnt(lv_obj_t *) { return 0; }
 inline lv_obj_t *lv_obj_get_child(lv_obj_t *, uint32_t) { return nullptr; }
 inline int lv_obj_get_width(lv_obj_t *obj) { return obj ? obj->width : 480; }
@@ -363,17 +356,17 @@ int main() {
     &main_page, awake_clock_bar.visible, false, true, NAN, 21.0f);
   set_clock_bar_subpage_label("Settings");
   assert(temperature_1.text == "Settings");
-  assert(!lv_obj_is_hidden(&temperature_1));
+  assert(!lv_obj_has_flag(&temperature_1, LV_OBJ_FLAG_HIDDEN));
   assert(lv_obj_get_width(&temperature_1) == 180);
   set_clock_bar_subpage_label("");
   assert(temperature_1.text == "21°");
-  assert(!lv_obj_is_hidden(&temperature_1));
+  assert(!lv_obj_has_flag(&temperature_1, LV_OBJ_FLAG_HIDDEN));
   assert(lv_obj_get_width(&temperature_1) == 180);
   hide_clock_bar_top_layer_widgets(
     temperature_labels, 1, &display_time, &network_status_button);
-  assert(lv_obj_is_hidden(&temperature_1));
-  assert(lv_obj_is_hidden(&display_time));
-  assert(lv_obj_is_hidden(&network_status_button));
+  assert(lv_obj_has_flag(&temperature_1, LV_OBJ_FLAG_HIDDEN));
+  assert(lv_obj_has_flag(&display_time, LV_OBJ_FLAG_HIDDEN));
+  assert(lv_obj_has_flag(&network_status_button, LV_OBJ_FLAG_HIDDEN));
   set_clock_bar_temperature_value_count(0);
 
   // Settings remains above modal and nested overlays, even when a modal
@@ -385,7 +378,7 @@ int main() {
   modal.parent = &top_layer;
   nested_modal.parent = &top_layer;
   top_layer.children = {&network_status_button};
-  lv_obj_set_hidden(&network_status_button, false);
+  lv_obj_clear_flag(&network_status_button, LV_OBJ_FLAG_HIDDEN);
   clock_bar_enable_settings_access(&network_status_button);
   top_layer.children.push_back(&modal);
   test_send_event(&top_layer, LV_EVENT_CHILD_CHANGED);
@@ -397,11 +390,11 @@ int main() {
   assert(top_layer.children.back() == &network_status_button);
 
   // A hidden clock bar is never brought back by opening a modal.
-  lv_obj_set_hidden(&network_status_button, true);
+  lv_obj_add_flag(&network_status_button, LV_OBJ_FLAG_HIDDEN);
   lv_obj_move_foreground(&nested_modal);
   assert(top_layer.children.back() == &nested_modal);
-  assert(lv_obj_is_hidden(&network_status_button));
-  lv_obj_set_hidden(&network_status_button, false);
+  assert(lv_obj_has_flag(&network_status_button, LV_OBJ_FLAG_HIDDEN));
+  lv_obj_clear_flag(&network_status_button, LV_OBJ_FLAG_HIDDEN);
   clock_bar_raise_settings_button(&network_status_button);
   assert(top_layer.children.back() == &network_status_button);
 
@@ -1117,7 +1110,6 @@ def main() -> int:
         shutil.copy2(SAVED_CONFIG_SUBPAGE_HEADER, tmp_path / "button_grid_saved_config_subpage_generated.h")
         shutil.copy2(SAVED_CONFIG_SWITCH_HEADER, tmp_path / "button_grid_saved_config_switch_generated.h")
         shutil.copy2(CLOCK_BAR_HEADER, tmp_path / "clock_bar.h")
-        shutil.copy2(CLOCK_BAR_HEADER.with_name("lvgl_flag_compat.h"), tmp_path / "lvgl_flag_compat.h")
         shutil.copy2(BACKLIGHT_HEADER, tmp_path / "backlight.h")
         shutil.copy2(BACKLIGHT_HEADER.with_name("photo_metadata.h"), tmp_path / "photo_metadata.h")
         shutil.copy2(BACKLIGHT_FADE_HEADER, tmp_path / "backlight_fade.h")
@@ -1130,6 +1122,8 @@ def main() -> int:
         shutil.copy2(STRING_HEADER.parent / "camera_refresh_policy.h", tmp_path / "camera_refresh_policy.h")
         shutil.copy2(STRING_HEADER.parent / "media_control_tabs.h", tmp_path / "media_control_tabs.h")
         shutil.copy2(DISPLAY_TEXT_HEADER, tmp_path / "display_text.h")
+        shutil.copy2(CLOCK_BAR_HEADER.with_name("lvgl_object_flags.h"), tmp_path / "lvgl_object_flags.h")
+        (tmp_path / "lvgl.h").write_text("#define LVGL_VERSION_MINOR 5\n", encoding="utf-8")
         lvgl_stub = tmp_path / "esphome" / "components" / "lvgl" / "lvgl_esphome.h"
         lvgl_stub.parent.mkdir(parents=True, exist_ok=True)
         lvgl_stub.write_text("", encoding="utf-8")

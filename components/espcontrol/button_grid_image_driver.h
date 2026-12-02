@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 #include "card_modal_target.h"
 
 // Shared lifecycle driver for Image cards. The downloader, cache, geometry,
@@ -49,10 +50,10 @@ inline bool image_driver_refresh_layout(
       image_card_refresh_loading_layout(loading);
     }
   }
-  if (slot.text_lbl && !lv_obj_is_hidden(slot.text_lbl)) {
+  if (slot.text_lbl && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.text_lbl)) {
     image_card_align_label_stack(slot.text_lbl, slot.btn, slot.icon_lbl);
   }
-  if (slot.icon_lbl && !lv_obj_is_hidden(slot.icon_lbl)) {
+  if (slot.icon_lbl && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl)) {
     image_card_align_icon(slot.icon_lbl, slot.btn);
   }
   return true;

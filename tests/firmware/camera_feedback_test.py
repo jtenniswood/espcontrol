@@ -140,7 +140,8 @@ constexpr uint32_t IMAGE_CARD_RETRY_INTERVAL_MS = 2000;
 constexpr uint32_t IMAGE_CARD_STARTUP_RETRY_MS = 30000;
 constexpr uint32_t IMAGE_CARD_ATTRIBUTE_REQUEST_TIMEOUT_MS = 10000;
 constexpr uint32_t IMAGE_CARD_MODAL_REFRESH_DELAY_MS = 1000;
-bool lv_obj_is_hidden(Widget *w) { return w->hidden; }
+constexpr int LV_OBJ_FLAG_HIDDEN = 1;
+bool lv_obj_has_flag(Widget *w, int) { return w->hidden; }
 void lv_obj_move_background(Widget *) {}
 void lv_obj_move_foreground(Widget *) {}
 constexpr int LV_PART_MAIN = 0;
@@ -545,7 +546,7 @@ with tempfile.TemporaryDirectory(prefix='camera-feedback-') as temp:
                           (root / 'components/espcontrol/device_ui_limits_generated.h').read_text(), re.M)
     assert profiles
     for profile in [None, *profiles]:
-        subprocess.run([*shlex.split(os.environ.get('CXX', sys.argv[1] if len(sys.argv) > 1 else 'c++')), '-std=c++17',
+        subprocess.run([*shlex.split(os.environ.get('CXX', sys.argv[1] if len(sys.argv) > 1 else 'c++')), '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")),
                         '-Wall', '-Wextra', '-Werror', '-I', str(root / 'components/artwork_image'),
                         '-I', str(root / 'components/espcontrol'),
                         *(['-D' + profile] if profile else []), str(cpp), '-o', str(binary)], check=True)

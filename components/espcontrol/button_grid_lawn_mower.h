@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 struct LawnMowerCardCtx {
@@ -77,9 +78,9 @@ inline void setup_lawn_mower_card(BtnSlot &s, const ParsedCfg &p) {
   lv_label_set_display_text(s.text_lbl, label.c_str());
   lv_label_set_display_text(s.icon_lbl, lawn_mower_card_icon(p));
   if (lawn_mower_card_read_only(p)) {
-    lv_obj_set_hidden(s.icon_lbl, false);
-    lv_obj_set_hidden(s.sensor_container, true);
-    lv_obj_set_clickable(s.btn, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, false);
     return;
   }
   apply_push_button_transition(s.btn);

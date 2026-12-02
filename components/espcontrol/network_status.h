@@ -3,7 +3,8 @@
 // =============================================================================
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 #include "button_grid_limits.h"
 #include "display_text.h"
 #include "network_status_layout.h"
@@ -104,9 +105,9 @@ inline void network_status_update_visibility(lv_obj_t *button,
   if (!button) return;
   if (clock_bar_enabled && network_status_enabled &&
       clock_bar_active_on_button_grid_page(main_page_obj)) {
-    lv_obj_set_hidden(button, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(button, false);
   } else {
-    lv_obj_set_hidden(button, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(button, true);
   }
 }
 
@@ -155,10 +156,10 @@ inline void network_status_refresh_lock_button() {
   auto &ui = network_status_modal_ui();
   if (!ui.overlay || !ui.lock_button) return;
   const bool has_pin = espcontrol::screensaver_pin().has_pin();
-  const bool hidden = lv_obj_is_hidden(ui.lock_button);
+  const bool hidden = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ui.lock_button);
   if (hidden == !has_pin) return;
-  if (has_pin) lv_obj_set_hidden(ui.lock_button, false);
-  else lv_obj_set_hidden(ui.lock_button, true);
+  if (has_pin) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.lock_button, false);
+  else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.lock_button, true);
 
   // The optional lock button is last, so hiding it leaves no gap between cards.
   const int visible_cards = ui.card_count - (has_pin ? 0 : 1);
@@ -236,7 +237,7 @@ inline void network_status_open_modal(const std::string &device_name,
   const lv_coord_t top = lv_obj_get_style_pad_top(page, LV_PART_MAIN);
   lv_obj_set_size(ui.overlay, lv_pct(100), lv_obj_get_height(page) - top);
   lv_obj_set_pos(ui.overlay, 0, top);
-  lv_obj_set_scrollable(ui.overlay, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.overlay, false);
   lv_obj_set_style_radius(ui.overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(ui.overlay, LV_OPA_COVER, LV_PART_MAIN);
@@ -309,7 +310,7 @@ inline void network_status_open_modal(const std::string &device_name,
                           LV_EVENT_CLICKED, nullptr);
       continue;
     }
-    lv_obj_set_clickable(button, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(button, false);
     if (i == NETWORK_STATUS_IP_CARD_INDEX) {
       ui.ip_lbl = slot.text_lbl;
     } else if (i == NETWORK_STATUS_WIFI_CARD_INDEX) {

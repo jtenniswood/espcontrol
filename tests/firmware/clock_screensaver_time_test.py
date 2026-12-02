@@ -57,12 +57,14 @@ auto *clock_label = &label;
 auto *clock_screensaver = &overlay;
 auto *clock_date_label = &date;
 struct Switch { bool state = false; } clock_screensaver_show_date;
+constexpr int LV_OBJ_FLAG_HIDDEN = 1;
+void lv_obj_clear_flag(Widget *widget, int) { widget->hidden = false; }
+void lv_obj_add_flag(Widget *widget, int) { widget->hidden = true; }
 const char *espcontrol_i18n(const char *text) { return text; }
 struct Setting { std::string state = "FFFFFF"; } schedule_clock_text_color;
 bool clock_format_12h = false;
 bool screensaver_sensor_presentation_active = false;
 int drift_minute = -1;
-void lv_obj_set_hidden(Widget *widget, bool hidden) { widget->hidden = hidden; }
 void lv_label_set_text(Widget *widget, const char *text) { widget->text = text; ++widget->writes; }
 void lv_label_set_display_text(Widget *widget, const char *text) { lv_label_set_text(widget, text); }
 void apply_clock_screensaver_text_color(Widget *, const std::string &) {}
@@ -140,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix='clock-screensaver-time-') as directory:
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(source)
-    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-Wall', '-Wextra', '-Werror',
                     '-I', str(root / 'components/espcontrol'), str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Screensaver minute-boundary refresh, entry, format, fallback and visibility checks passed.')
@@ -193,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix='clock-screensaver-layout-') as director
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(layout_source)
-    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-Wall', '-Wextra', '-Werror',
                     str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Clock/date alignment, spacing, drift and screen bounds checks passed.')

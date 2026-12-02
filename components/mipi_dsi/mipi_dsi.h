@@ -3,13 +3,14 @@
 //
 #pragma once
 
+#include "esphome/core/version.h"
+
 // only applicable on ESP32-P4
 #ifdef USE_ESP32_VARIANT_ESP32P4
 #include "esphome/core/component.h"
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
 #include "esphome/core/gpio.h"
-#include "esphome/core/version.h"
 
 #include "esphome/components/display/display.h"
 #include "esp_lcd_panel_ops.h"
@@ -70,7 +71,10 @@ class MipiDsi final : public display::Display {
 
   void setup() override;
 
-#if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+  void draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr,
+                            display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) override;
+#else
   void draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
                       display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) override;
 #endif
@@ -83,10 +87,6 @@ class MipiDsi final : public display::Display {
   void dump_config() override;
 
  protected:
-#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
-  void draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorBitness bitness,
-                            bool big_endian, int x_offset, int y_offset, int x_pad) override;
-#endif
   bool setup_dsi_();
 #ifdef USE_WAVESHARE_P4_86_LCD_PROBE
   bool detect_waveshare_p4_86_();

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_flag_stubs.h"
+
 #include <cassert>
 #include <functional>
 #include <map>
@@ -33,10 +35,8 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj, int value, int) { obj->text_opa=va
 void lv_obj_set_style_text_color(lv_obj_t *obj, int value, int) { obj->text_color=value; }
 int lv_obj_get_style_text_color(lv_obj_t *obj, int) { return obj->text_color; }
 void lv_obj_set_style_pad_bottom(lv_obj_t *, int, int) {}
-void lv_obj_set_hidden(lv_obj_t *obj, bool enabled) {
-  if (enabled) obj->flags |= LV_OBJ_FLAG_HIDDEN;
-  else obj->flags &= ~LV_OBJ_FLAG_HIDDEN;
-}
+void lv_obj_clear_flag(lv_obj_t *o, int flag) { o->flags &= ~flag; }
+void lv_obj_add_flag(lv_obj_t *o, int flag) { o->flags |= flag; }
 void lv_obj_align(lv_obj_t *o, int, int, int y) { o->y=y; }
 int lv_obj_get_height(lv_obj_t *obj) { return obj->height; }
 lv_obj_t *lv_event_get_current_target(lv_event_t *event) { return event->target; }

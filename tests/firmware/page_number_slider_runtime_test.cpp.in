@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 #include <array>
 #include <cassert>
 #include <cstdlib>
@@ -36,9 +38,11 @@ void lv_slider_set_range(lv_obj_t* object, int, int maximum) {
   object->maximum = maximum;
   object->value = std::min(object->value, maximum);
 }
-void lv_obj_set_clickable(lv_obj_t *object, bool enabled) {
-  if (enabled) object->flags |= LV_OBJ_FLAG_CLICKABLE;
-  else object->flags &= ~LV_OBJ_FLAG_CLICKABLE;
+void lv_obj_add_flag(lv_obj_t* object, unsigned flag) {
+  object->flags |= flag;
+}
+void lv_obj_clear_flag(lv_obj_t* object, unsigned flag) {
+  object->flags &= ~flag;
 }
 void lv_label_set_display_text(lv_obj_t* object, const char* text) {
   object->text = text;

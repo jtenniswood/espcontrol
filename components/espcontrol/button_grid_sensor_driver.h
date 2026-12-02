@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 // Shared lifecycle driver for Home Assistant sensors and the local-sensor
 // compatibility form. Numeric, text, icon, duration, and local ESPHome values
 // all use the same setup/binding path on the main grid and subpages.
@@ -44,27 +45,27 @@ inline bool sensor_driver_setup_visual(
     return true;
   }
 
-  lv_obj_set_clickable(slot.btn, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
 
   if (sensor_driver_is_text(config, context)) {
     setup_toggle_visual(slot, config);
-    lv_obj_set_hidden(slot.icon_lbl, false);
-    lv_obj_set_hidden(slot.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true);
     set_wrapped_button_label_text(slot.text_lbl, "--");
     return true;
   }
 
   if (!local && config.precision == "icon") {
-    lv_obj_set_hidden(slot.icon_lbl, false);
-    lv_obj_set_hidden(slot.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true);
     lv_label_set_display_text(slot.icon_lbl, find_icon("Minus"));
     set_card_disabled_state(slot.btn, true);
     if (!config.label.empty()) lv_label_set_display_text(slot.text_lbl, config.label.c_str());
     return true;
   }
 
-  lv_obj_set_hidden(slot.icon_lbl, true);
-  lv_obj_set_hidden(slot.sensor_container, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
   if (local) lv_label_set_display_text(slot.sensor_lbl, "--");
   if (config.precision == "time") lv_label_set_display_text(slot.unit_lbl, "");
   if (!config.unit.empty()) {
@@ -78,7 +79,7 @@ inline bool sensor_driver_setup_visual(
 inline bool sensor_driver_attach_interaction(
     BtnSlot &slot, const ParsedCfg &, const Context &context) {
   if (!sensor_driver_matches(context)) return false;
-  lv_obj_set_clickable(slot.btn, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
   return true;
 }
 

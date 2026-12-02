@@ -1,9 +1,10 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Local guest-network sharing. The values arrive as base64url option values;
 // they are decoded only while the modal is open and are never logged.
 
-#include "lvgl_flag_compat.h"
 #include "wifi_qr_codec.h"
 #include "guest_wifi_state.h"
 
@@ -89,8 +90,8 @@ inline void wifi_qr_hide_modal() {
 
 inline void wifi_qr_set_visible(lv_obj_t *obj, bool visible) {
   if (!obj) return;
-  if (visible) lv_obj_set_hidden(obj, false);
-  else lv_obj_set_hidden(obj, true);
+  if (visible) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, false);
+  else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, true);
 }
 
 inline void wifi_qr_style_tab(lv_obj_t *btn, bool active) {
@@ -264,7 +265,7 @@ inline lv_obj_t *wifi_qr_create_tab_button(lv_obj_t *parent, const char *icon,
   lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(btn, 0, LV_PART_MAIN);
   control_modal_apply_pressed_fill(btn);
-  lv_obj_set_scrollable(btn, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(btn, false);
   lv_obj_t *label = lv_label_create(btn);
   if (label) {
     lv_label_set_display_text(label, icon);
@@ -292,7 +293,7 @@ inline lv_obj_t *wifi_qr_create_view(lv_obj_t *parent) {
   lv_obj_set_style_shadow_width(view, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_top(view, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_bottom(view, 0, LV_PART_MAIN);
-  lv_obj_set_scrollable(view, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(view, false);
   return view;
 }
 
@@ -365,7 +366,7 @@ inline void wifi_qr_open_modal(const ParsedCfg &config, lv_obj_t *owner) {
       lv_obj_set_style_bg_opa(spacer, LV_OPA_TRANSP, LV_PART_MAIN);
       lv_obj_set_style_border_width(spacer, 0, LV_PART_MAIN);
       lv_obj_set_style_pad_all(spacer, 0, LV_PART_MAIN);
-      lv_obj_set_scrollable(spacer, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(spacer, false);
     }
     wifi_qr_create_detail_label(
       ui.details_view, espcontrol_i18n_key("password"), current_theme().text_muted,

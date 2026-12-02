@@ -1,8 +1,9 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Include after the stateless grid-card, theme and text helpers. Settings owns
 // only its demanded six cards; no legacy BtnSlot, timer or HA registration.
-#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cmath>
@@ -12,7 +13,6 @@
 #include <string_view>
 #include <tuple>
 
-#include "lvgl_flag_compat.h"
 #include "network_status_layout.h"
 #include "network_status_text.h"
 #include "page_lvgl_dispatch.h"
@@ -140,7 +140,7 @@ class PageNetworkStatusModalPort final : public PageModalPort {
     if (control_modal_active().kind != ControlModalKind::NONE || !runtime_->valid(token)) return false;
     r.overlay = lv_obj_create(lv_layer_top());
     if (!r.overlay) return false;
-    lv_obj_set_scrollable(r.overlay, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(r.overlay, false);
     lv_obj_set_style_border_width(r.overlay, 0, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(r.overlay, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(r.overlay, 0, LV_PART_MAIN);
@@ -154,13 +154,13 @@ class PageNetworkStatusModalPort final : public PageModalPort {
                                            lv_color_hex(current_theme().text_primary), e.continuous_corners);
       r.cards[i] = card;
       if (!card) return false;
-      lv_obj_set_scrollable(card, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(card, false);
       if (i != NETWORK_STATUS_BACK_CARD_INDEX && i != NETWORK_STATUS_LOCK_CARD_INDEX)
-        lv_obj_set_clickable(card, false);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(card, false);
       r.icons[i] = lv_label_create(card);
       r.labels[i] = lv_label_create(card);
       if (!r.icons[i] || !r.labels[i]) return false;
-      for (auto* label : {r.icons[i], r.labels[i]}) lv_obj_set_clickable(label, false);
+      for (auto* label : {r.icons[i], r.labels[i]}) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
       lv_label_set_display_text(r.icons[i], icons[i]);
       configure_button_label_wrap(r.labels[i]);
       lv_obj_align(r.icons[i], LV_ALIGN_TOP_LEFT, 0, 0);
@@ -236,10 +236,10 @@ class PageNetworkStatusModalPort final : public PageModalPort {
       set_label(r, NETWORK_STATUS_IP_CARD_INDEX,
                 sample.ip[0] ? sample.ip.data() : espcontrol_i18n("Not available"));
       if (r.wifi) {
-        char quality[sizeof("100%")]{};
+        char quality[13]{};
         if (std::isfinite(sample.wifi_percent)) {
-          const auto percent = static_cast<uint8_t>(std::lround(std::clamp(sample.wifi_percent, 0.0f, 100.0f)));
-          std::snprintf(quality, sizeof(quality), "%hhu%%", percent);
+          std::snprintf(quality, sizeof(quality), "%d%%",
+                        static_cast<int>(std::lround(std::max(0.0f, std::min(100.0f, sample.wifi_percent)))));
           set_label(r, NETWORK_STATUS_WIFI_CARD_INDEX, quality);
         } else
           set_label(r, NETWORK_STATUS_WIFI_CARD_INDEX, espcontrol_i18n_key("disconnected"));
@@ -257,7 +257,7 @@ class PageNetworkStatusModalPort final : public PageModalPort {
     r.lock_pending = false;
     r.gestures.invalidate();
     // Revoke in draw/event dispatch without invalidating the object being drawn.
-    if (r.overlay && ready()) lv_obj_set_hidden(r.overlay, true);
+    if (r.overlay && ready()) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(r.overlay, true);
     if (r.overlay && control_modal_active().overlay == r.overlay) control_modal_service().reset_active();
     if (r.settings) {
       r.settings = false;
@@ -328,9 +328,9 @@ class PageNetworkStatusModalPort final : public PageModalPort {
     for (int i = 0; i < NETWORK_STATUS_CARD_COUNT; ++i)
       if (auto* card = r.cards[i]) {
         if (i == NETWORK_STATUS_LOCK_CARD_INDEX && !r.pin)
-          lv_obj_set_hidden(card, true);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card, true);
         else {
-          lv_obj_set_hidden(card, false);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card, false);
           const auto cell = network_status_grid_cell(index++, e.columns);
           lv_obj_set_grid_cell(card, LV_GRID_ALIGN_STRETCH, cell.column, 1, LV_GRID_ALIGN_STRETCH, cell.row,
                                1);

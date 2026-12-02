@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 #include <algorithm>
 #include <cassert>
 #include <cctype>
@@ -23,11 +25,13 @@ void lv_obj_add_event_cb(lv_obj_t *obj, void (*callback)(lv_event_t *), int, voi
   obj->delete_callback = callback;
   obj->callbacks++;
 }
+constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 void lv_obj_set_width(lv_obj_t *obj, int width) { obj->width = width; }
 const char *lv_label_get_text(lv_obj_t *obj) { return obj->text.c_str(); }
 void lv_label_set_display_text(lv_obj_t *obj, const char *text) { obj->text = text; }
-bool lv_obj_is_hidden(lv_obj_t *obj) { return obj->hidden; }
-void lv_obj_set_hidden(lv_obj_t *obj, bool hidden) { obj->hidden = hidden; }
+bool lv_obj_has_flag(lv_obj_t *obj, int) { return obj->hidden; }
+void lv_obj_add_flag(lv_obj_t *obj, int) { obj->hidden = true; }
+void lv_obj_clear_flag(lv_obj_t *obj, int) { obj->hidden = false; }
 bool clock_bar_active_on_button_grid_page(lv_obj_t *) { return true; }
 const char *temperature_suffix = "°";
 const char *display_clock_bar_temperature_suffix() { return temperature_suffix; }

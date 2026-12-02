@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 #include "card_availability.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -95,8 +96,8 @@ inline void apply_control_availability(lv_obj_t *visual_obj, lv_obj_t *input_obj
     else lv_obj_add_state(input_obj, LV_STATE_DISABLED);
   }
   if (!input_obj) return;
-  if (available) lv_obj_set_clickable(input_obj, true);
-  else lv_obj_set_clickable(input_obj, false);
+  if (available) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(input_obj, true);
+  else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(input_obj, false);
 }
 
 inline void register_ha_control_availability(lv_obj_t *visual_obj, lv_obj_t *input_obj) {
@@ -481,15 +482,15 @@ inline void subscribe_toggle_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
         bool show_numeric_sensor = *slot_has_sensor && !*slot_sensor_text_mode;
         if (show_numeric_sensor && sensor_ctr) {
           if (on) {
-            lv_obj_set_hidden(icon_lbl, true);
-            lv_obj_set_hidden(sensor_ctr, false);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_ctr, false);
           } else {
-            lv_obj_set_hidden(icon_lbl, false);
-            lv_obj_set_hidden(sensor_ctr, true);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_ctr, true);
           }
         } else {
-          if (icon_lbl) lv_obj_set_hidden(icon_lbl, false);
-          if (sensor_ctr) lv_obj_set_hidden(sensor_ctr, true);
+          if (icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(icon_lbl, false);
+          if (sensor_ctr) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(sensor_ctr, true);
           if (*slot_has_icon_on)
             lv_label_set_display_text(icon_lbl, on ? *slot_icon_on : *slot_icon_off);
         }

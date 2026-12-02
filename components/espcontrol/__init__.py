@@ -186,8 +186,8 @@ async def to_code(config):
         cg.add(espcontrol_ns.namespace("reset").watch_update(update_entity))
 
     # ESPHome's native ESP-IDF generator only forwards -D and -W entries from
-    # esphome.build_flags. Keep S3 C++ literals within Xtensa load range
-    # by using the dedicated C++ flag channel for native builds.
+    # esphome.build_flags. Use the C++ flag channel for the S3 so Xtensa can
+    # reach the literals in the generated display and modal code.
     if get_esp32_variant() == VARIANT_ESP32S3:
         if CORE.using_toolchain_platformio:
             cg.add_build_flag("-mtext-section-literals")
@@ -195,14 +195,17 @@ async def to_code(config):
             cg.add_cxx_build_flag("-mtext-section-literals")
 
     comp_dir = os.path.dirname(os.path.abspath(__file__))
+    if CORE.using_toolchain_platformio:
+        cg.add_build_flag(f"-I{comp_dir}")
     comp_include_dir = comp_dir.replace("\\", "/")
     cg.add_global(
         cg.RawStatement('#include "esphome/components/espcontrol/espcontrol_app.h"'),
         prepend=True,
     )
-    if CORE.using_toolchain_platformio:
-        cg.add_build_flag(f"-I{comp_dir}")
-    cg.add_global(cg.RawStatement(f'#include "{comp_include_dir}/lvgl_flag_compat.h"'), prepend=True)
+    cg.add_global(
+        cg.RawStatement('#include "esphome/components/espcontrol/lvgl_object_flags.h"'),
+        prepend=True,
+    )
     # The audited nonvirtual state handler is called across SDK object files.
     # Preserve its decoder/authentication gate; the version-pinned wrapper uses
     # the original handler whenever a prepared native lookup is unavailable.

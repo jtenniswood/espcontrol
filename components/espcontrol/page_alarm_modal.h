@@ -1,6 +1,7 @@
 #pragma once
 
-#include "lvgl_flag_compat.h"
+#include "lvgl_object_flags.h"
+
 #include "page_modal_admission.h"
 
 // Include after button_grid.h's existing alarm UI helpers.
@@ -226,7 +227,7 @@ class PageAlarmModalPort final : public PageModalPort {
     if (reason == PageModalClose::REPLACED || reason == PageModalClose::SHUTDOWN || !ready()) {
       for (auto* overlay : {control_overlay(record), pin_overlay(record)})
         if (overlay) {
-          lv_obj_set_hidden(overlay, true);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, true);
           if (control_modal_active().overlay == overlay) control_modal_service().reset_active();
         }
     } else

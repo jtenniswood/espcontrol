@@ -165,10 +165,11 @@ source += "\nnamespace esphome::artwork_image {\n" + prepare_method[0] + "\n" + 
 # Run the production LVGL visibility bindings against main/subpage object trees.
 source += r"""
 struct lv_obj_t { lv_obj_t *parent = nullptr; bool hidden = false; int invalidations = 0; };
+constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 lv_obj_t *active_screen = nullptr;
 lv_obj_t *lv_scr_act() { return active_screen; }
 lv_obj_t *lv_obj_get_parent(lv_obj_t *widget) { return widget->parent; }
-bool lv_obj_is_hidden(lv_obj_t *widget) { return widget->hidden; }
+bool lv_obj_has_flag(lv_obj_t *widget, int) { return widget->hidden; }
 void lv_obj_invalidate(lv_obj_t *widget) { ++widget->invalidations; }
 using Artwork = esphome::artwork_image::ArtworkImage;
 struct ImageCardCtx {
@@ -1143,7 +1144,7 @@ inline void *heap_caps_realloc(void *pointer, size_t size, int caps) {
         executable = temp / (("test-esp32-heap" if native_heap else "test") +
                              ("-s3" if small_target else "") + ("-sdk-default" if sdk_default else ""))
         subprocess.run(shlex.split(os.environ.get("CXX", "c++")) + [
-            "-std=c++17", "-Wall", "-Wextra", "-Werror", "-DUSE_ARTWORK_IMAGE_GIF_SUPPORT",
+            "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror", "-DUSE_ARTWORK_IMAGE_GIF_SUPPORT",
             *(["-DUSE_ESP32"] if native_heap else []),
             *(["-DUSE_ESP_IDF", "-DCONFIG_IDF_TARGET_ESP32S3"] if small_target else []),
             *(["-DTEST_SDK_DEFAULT"] if sdk_default else []),

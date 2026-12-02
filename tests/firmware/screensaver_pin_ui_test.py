@@ -63,16 +63,7 @@ void lv_obj_del(lv_obj_t *root) {
 }
 void lv_obj_add_flag(lv_obj_t *obj, unsigned flag) { obj->flags |= flag; }
 void lv_obj_clear_flag(lv_obj_t *obj, unsigned flag) { obj->flags &= ~flag; }
-inline void lv_obj_set_hidden(lv_obj_t *obj, bool hidden) {
-  if (hidden) lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-}
-void lv_obj_set_clickable(lv_obj_t *obj, bool enabled) {
-  if (enabled) lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-  else lv_obj_clear_flag(obj, LV_OBJ_FLAG_CLICKABLE);
-}
 bool lv_obj_has_flag(lv_obj_t *obj, unsigned flag) { return (obj->flags & flag) != 0; }
-inline bool lv_obj_is_hidden(lv_obj_t *obj) { return lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN); }
 struct SettingsUi {
   lv_obj_t *overlay{}, *lock_button{};
   int card_count{6}, grid_columns{5}, configured_rows{1};
@@ -314,13 +305,13 @@ int main() {
   settings_ui.overlay = &settings_page;
   settings_ui.lock_button = &settings_lock;
   network_status_refresh_lock_button();
-  assert(lv_obj_is_hidden(&settings_lock));
+  assert(lv_obj_has_flag(&settings_lock, LV_OBJ_FLAG_HIDDEN));
   assert(settings_ui.rows[1] == LV_GRID_TEMPLATE_LAST); // No empty second row.
   network_status_lock_cb(nullptr);
   assert(!pin.locked() && !ui.overlay); // Cannot lock without a PIN.
   assert(pin.save(false, &code));
   network_status_refresh_lock_button();
-  assert(!lv_obj_is_hidden(&settings_lock) && !pin.enabled());
+  assert(!lv_obj_has_flag(&settings_lock, LV_OBJ_FLAG_HIDDEN) && !pin.enabled());
   assert(settings_ui.rows[2] == LV_GRID_TEMPLATE_LAST);
   int previous_updates = settings_layout_updates;
   network_status_refresh_lock_button();
@@ -338,13 +329,13 @@ int main() {
   assert(!pin.locked() && !ui.overlay && settings_ui.overlay == &settings_page);
   assert(pin.save(false, &empty));
   network_status_refresh_lock_button();
-  assert(lv_obj_is_hidden(&settings_lock));
+  assert(lv_obj_has_flag(&settings_lock, LV_OBJ_FLAG_HIDDEN));
   assert(settings_ui.rows[1] == LV_GRID_TEMPLATE_LAST);
   // Ethernet omits Wi-Fi and still shows the lock without expanding its grid.
   settings_ui.card_count = 5;
   assert(pin.save(false, &code));
   network_status_refresh_lock_button();
-  assert(!lv_obj_is_hidden(&settings_lock));
+  assert(!lv_obj_has_flag(&settings_lock, LV_OBJ_FLAG_HIDDEN));
   assert(settings_ui.rows[1] == LV_GRID_TEMPLATE_LAST);
   settings_ui.overlay = nullptr;
   network_status_refresh_lock_button(); // Closing Settings stops touching its widgets.
@@ -354,7 +345,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     source.write_text(stubs + lock + ui + navigation + settings + checks)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'c++', '-std=c++17', '-pthread',
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-pthread',
                     '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'components/espcontrol'),
                     '-I', str(ROOT / 'tests/firmware/screensaver_pin_stubs'), str(source),
                     str(ROOT / 'components/espcontrol/screensaver_pin.cpp'), '-o', str(binary)], check=True)

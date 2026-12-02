@@ -1,7 +1,9 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "display_color.h"
-#include "lvgl_flag_compat.h"
+#include "lvgl.h"
 
 // LVGL's draw-task clip is needed to split a glyph at the fill boundary.
 // Reuse the native label descriptor so wrapping, scrolling and fonts stay intact.
@@ -52,7 +54,7 @@ inline void slider_bind_text_contrast(lv_obj_t *object, lv_obj_t *fill) {
   if (!object) return;
   lv_obj_remove_event_cb(object, slider_text_contrast_event_cb);
   if (fill) {
-    lv_obj_set_send_draw_task_events(object, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS>(object, true);
     lv_obj_add_event_cb(object, slider_text_contrast_event_cb, LV_EVENT_DRAW_TASK_ADDED, fill);
   }
   for (uint32_t i = 0; i < lv_obj_get_child_cnt(object); ++i) {

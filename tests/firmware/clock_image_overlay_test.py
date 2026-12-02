@@ -20,15 +20,17 @@ source = r'''
 #include <string>
 using espcontrol::DisplayMode;
 struct Widget { bool hidden = true; int raised = 0; };
-void lv_obj_set_hidden(Widget *w, bool hidden) { w->hidden = hidden; }
 using lv_obj_t = Widget;
+constexpr int LV_OBJ_FLAG_HIDDEN = 1;
 Widget overlay, shadow, label, metadata, metadata_shadow;
 auto *clock_image_overlay = &overlay;
 auto *clock_image_overlay_shadow = &shadow;
 auto *clock_image_overlay_label = &label;
 auto *photo_metadata_label = &metadata;
 auto *photo_metadata_shadow = &metadata_shadow;
-bool lv_obj_is_hidden(Widget *w) { return w->hidden; }
+void lv_obj_add_flag(Widget *w, int) { w->hidden = true; }
+void lv_obj_clear_flag(Widget *w, int) { w->hidden = false; }
+bool lv_obj_has_flag(Widget *w, int) { return w->hidden; }
 void lv_obj_move_foreground(Widget *w) { ++w->raised; }
 void lv_label_set_text(Widget *, const char *) {}
 struct Time { int hour = 12, minute = 30; bool is_valid() { return true; } };
@@ -93,7 +95,7 @@ with tempfile.TemporaryDirectory(prefix="clock-image-overlay-") as directory:
     cpp = Path(directory) / "test.cpp"
     binary = Path(directory) / "test"
     cpp.write_text(source)
-    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
+    subprocess.run(["c++", "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror",
                     "-I", str(root / "components/espcontrol"), str(cpp),
                     "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

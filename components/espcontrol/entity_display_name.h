@@ -5,11 +5,12 @@
 
 namespace espcontrol {
 
-class EntityNameBuffer {
+// Buffer for entity names stored in flash in recent ESPHome versions.
+class EntityDisplayName {
  public:
-  esphome::StringRef get(const esphome::EntityBase &entity) {
+  esphome::StringRef read(const esphome::EntityBase &entity) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
-    return entity.get_name_to(buffer_);
+    return entity.get_name_to(this->buffer_);
 #else
     return entity.get_name();
 #endif

@@ -286,8 +286,8 @@ void MipiDsi::update() {
 }
 
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
-void MipiDsi::draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorBitness bitness,
-                                  bool big_endian, int x_offset, int y_offset, int x_pad) {
+void MipiDsi::draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr,
+                                   display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) {
 #else
 void MipiDsi::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
                              display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) {
@@ -298,7 +298,8 @@ void MipiDsi::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8
   // note that endianness is not considered here - it is assumed to match!
   if (bitness != this->color_depth_) {
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
-    Display::draw_pixels_internal(x_start, y_start, w, h, ptr, bitness, big_endian, x_offset, y_offset, x_pad);
+    display::Display::draw_pixels_internal(x_start, y_start, w, h, ptr, bitness, big_endian, x_offset, y_offset,
+                                     x_pad);
 #else
     display::Display::draw_pixels_at(x_start, y_start, w, h, ptr, order, bitness, big_endian, x_offset, y_offset,
                                      x_pad);
