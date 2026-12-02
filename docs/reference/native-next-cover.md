@@ -1,3 +1,8 @@
+---
+title: Next-track covers on the native 10-inch V3 pilot
+description: Set up a Home Assistant automation to preload the next track’s artwork on the native 10-inch V3 pilot.
+---
+
 # Next-track covers on the native 10-inch V3 pilot
 
 The optional Home Assistant action `esphome.<node>_preload_cover_art` downloads one JPEG for the next track. A Cover Art card or the cover-art screensaver must have requested artwork for that player to establish the target size. The device uses the prepared pixels when that player reports the matching `media_content_id` and the view still needs the same dimensions and crop mode. A miss follows the usual artwork path.
