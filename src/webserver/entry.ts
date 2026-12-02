@@ -1,3 +1,4 @@
+import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
 import * as DeviceConfig from "./device_config";
@@ -539,7 +540,10 @@ function composeApplicationContext(): ApplicationContext {
       subpageEntityKeys: configurationPersistence.subpageEntityKeys,
       connectEvents: () => appEvents.connect(),
       readNativeLayout: () => nativePanelConfig.client?.readDocument() ?? Promise.resolve("legacy"),
-      applyNativeLayout: (document) => configEvents.applyNativeLayout(document),
+      applyNativeLayout: (document) => {
+        configEvents.applyNativeLayout(document);
+        systemSection.syncAiLayoutAccessBadge(document);
+      },
     },
   );
   const clockBar = createClockBarController();
@@ -928,6 +932,7 @@ function composeApplicationContext(): ApplicationContext {
   );
   const systemSection = createSettingsSystemSectionFeature({
     buildIdentityCard: identity.buildCard,
+    nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
     importBackup: backupApplication.importConfig,
   }, runtime, firmwareVersion, firmwareUpdate, c6Firmware, shell, requestApi,
@@ -1047,6 +1052,8 @@ function startEspControl(): void {
       if (result === true) {
         void context.configuration.codec.refreshNativePages();
         context.controllers.buttonSettings.render();
+        const draftId = new URL(context.dom.window.location.href).searchParams.get("espcontrol");
+        if (draftId && /^[a-f0-9]{32}$/.test(draftId)) void reviewEspControlDraft(context, draftId);
       }
     });
   };

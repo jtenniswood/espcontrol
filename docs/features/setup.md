@@ -60,6 +60,8 @@ To choose another type for a new card, close its settings and start again from t
 
 Sizes depend on the card type, panel, and orientation. The handle snaps to supported sizes that fit. If nearby cards cannot move to make room, the size change is not applied. Live text such as dates and sensor readings cannot be renamed directly.
 
+To draft moves or resizes with a local AI assistant, see [Arrange an EspControl Dashboard with AI](/guides/ai-layout-setup).
+
 ## Organise Controls into Subpages
 
 Add a **Subpage** card for a room or group of devices, then choose **Edit Subpage** to add its controls. Use **Back** to return home. Subpages cannot contain other subpages. See [Subpages](/features/subpages) for state indicators, copying, and navigation automations.

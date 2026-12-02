@@ -11,6 +11,7 @@ import {
 } from "../features/native_panel_config";
 import type { PanelConfigDocument } from "../model";
 import { pageDepth, parentPageKey } from "../model/page_keys";
+import { AI_LAYOUT_ACCESS_SETTING, aiLayoutAccessEnabled } from "../model/ai_layout_access";
 
 export type NativePanelConfigUpdate = (document: PanelConfigDocument) => PanelConfigDocument;
 export type NativePanelConfigSaveOutcome = NativePanelConfigSaveResult | "legacy-fallback";
@@ -227,6 +228,12 @@ export class NativePanelConfigController {
     });
   }
 
+  writeAiLayoutAccess(enabled: boolean): Promise<NativePanelConfigSaveOutcome> | null {
+    return this.schedule(current => updateNativePanelConfigDocument(
+      current, this.dependencies.deviceProfile(), "settings", AI_LAYOUT_ACCESS_SETTING, enabled ? "1" : "",
+    ));
+  }
+
   writeDocument(document: PanelConfigDocument): Promise<NativePanelConfigSaveOutcome> | null {
     if (!this.client_) return null;
     return this.schedule((current) => {
@@ -237,7 +244,10 @@ export class NativePanelConfigController {
           nativeBackupHasInactiveRecords(document, this.dependencies.slotCount())) {
         throw new NativePanelConfigCompatibilityError(NATIVE_BACKUP_UPDATE_REQUIRED_MESSAGE);
       }
-      return document;
+      // A layout backup cannot grant or revoke access to a different panel.
+      return updateNativePanelConfigDocument(
+        document, current.deviceProfile, "settings", AI_LAYOUT_ACCESS_SETTING, aiLayoutAccessEnabled(current) ? "1" : "",
+      );
     });
   }
 

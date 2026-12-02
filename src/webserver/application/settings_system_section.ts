@@ -1,3 +1,7 @@
+import { copyText } from "./clipboard_text";
+import type { PanelConfigDocument } from "../model/panel_config";
+import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
+import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
 import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
@@ -20,13 +24,17 @@ import type { PublicFirmwareInstallFeature } from "./public_firmware_install";
 import type { ControlsFieldsFeature } from "./controls_fields";
 import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeature } from "./settings_page_helpers";
 
+const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
+
 export interface SettingsSystemSectionActions {
     buildIdentityCard?(): HTMLElement;
+    nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
 }
 
 export interface SettingsSystemSectionFeature {
+    syncAiLayoutAccessBadge(document: PanelConfigDocument | null): void;
     buildSystemSettingsCards(...args: any[]): any;
 }
 
@@ -74,6 +82,147 @@ export function createSettingsSystemSectionFeature(
     } = firmwarePostApi;
     const { postHomeAssistantArtworkPort, postHomeAssistantArtworkProtocol, postHomeAssistantArtworkHost, postHomeAssistantArtworkEndpointMode } = artworkPostApi;
     const { installPublicFirmwareViaWebOta } = publicFirmwareInstall;
+    let aiLayoutAccess = false;
+    let aiLayoutAccessBadge: HTMLElement | undefined;
+    function syncAiLayoutAccessBadge(document: PanelConfigDocument | null): void {
+        aiLayoutAccess = !!document && aiLayoutAccessEnabled(document);
+        aiLayoutAccessBadge?.classList.toggle("sp-hidden", !aiLayoutAccess);
+    }
+
+    function buildAiLayoutAccessCard(): HTMLElement {
+        const badge: HTMLElement = statusBadge("MCP server on");
+        badge.className = "sp-card-badge";
+        badge.classList.toggle("sp-hidden", !aiLayoutAccess);
+        aiLayoutAccessBadge = badge;
+        const body = document.createElement("div");
+        const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
+        const description = infoPanel(
+            "sp-ai-layout-access-description",
+            "Turn on access to arrange your display with your AI assistant.",
+        );
+        const instruction: HTMLElement = description.lastElementChild;
+        input.setAttribute("aria-describedby", description.id);
+        input.disabled = true;
+        const status = document.createElement("p");
+        status.className = "sp-mcp-status";
+        status.setAttribute("role", "status");
+
+        const guide = document.createElement("a");
+        guide.id = "sp-mcp-guide";
+        guide.href = MCP_SETUP_GUIDE;
+        guide.target = "_blank";
+        guide.rel = "noopener noreferrer";
+        guide.textContent = "Setup guide";
+
+        const connection = document.createElement("div");
+        connection.className = "sp-mcp-setup";
+
+        const address = new URL("/api/v1/espcontrol/mcp", window.location.href).href;
+        const url = document.createElement("input");
+        url.id = "sp-mcp-url";
+        url.className = "sp-input";
+        url.readOnly = true;
+        url.value = address;
+        const urlLabel = fieldLabel("Server URL", url.id);
+        const urlRow = document.createElement("div");
+        urlRow.className = "sp-mcp-field";
+        const copyUrl = createActionButton("sp-action-btn sp-cancel-btn", "Copy URL");
+        urlRow.append(url, copyUrl);
+        const manualFields = document.createElement("div");
+        manualFields.append(urlLabel, urlRow);
+        const manual = inlineDisclosure("Manual setup", manualFields, false);
+        manual.hidden = true;
+
+        const prompt = document.createElement("textarea");
+        prompt.id = "sp-mcp-prompt";
+        prompt.className = "sp-input sp-textarea";
+        prompt.readOnly = true;
+        prompt.spellcheck = false;
+        prompt.rows = 3;
+        prompt.setAttribute("aria-label", "Setup prompt");
+        prompt.value = `Help me connect my EspControl display using MCP at ${address}.`;
+        const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
+        const promptField = document.createElement("div");
+        promptField.className = "sp-mcp-prompt";
+        promptField.append(prompt, copyPrompt);
+        const promptPanel = inlineDisclosure("Setup prompt", promptField, false);
+        promptPanel.hidden = true;
+
+        async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
+            const value = field.value;
+            if (!value) return;
+            if (await copyText(document, value)) {
+                status.textContent = `${label} copied.`;
+            } else if (input.checked && field.value === value) {
+                field.focus();
+                field.select();
+                status.textContent = `Use your browser’s Copy command to copy the selected ${label.toLowerCase()}.`;
+            }
+        }
+        copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
+        copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
+
+        connection.append(promptPanel, manual, guide, status);
+        body.append(row, description, connection);
+
+        function showConnection(enabled: boolean) {
+            promptPanel.hidden = !enabled;
+            manual.hidden = !enabled;
+            instruction.textContent = enabled
+                ? "Open Setup prompt, then copy and paste it into your AI assistant."
+                : "Turn on access to arrange your display with your AI assistant.";
+        }
+
+        let refreshing = false;
+        let saving = false;
+        async function refresh(): Promise<void> {
+            if (refreshing || saving) return;
+            refreshing = true;
+            input.disabled = true;
+            try {
+                const snapshot = await actions.nativePanelConfig.readSnapshot();
+                syncAiLayoutAccessBadge(snapshot?.document ?? null);
+                if (!snapshot) {
+                    showConnection(false);
+                    status.textContent = "This firmware does not support AI layout access.";
+                    return;
+                }
+                input.checked = aiLayoutAccessEnabled(snapshot.document);
+                showConnection(input.checked);
+                input.disabled = false;
+            } catch {
+                status.textContent = "Could not read this setting. Close and reopen it to try again.";
+            } finally {
+                refreshing = false;
+            }
+        }
+
+        input.addEventListener("change", async () => {
+            if (input.disabled) return;
+            saving = true;
+            input.disabled = true;
+            try {
+                const saved = await actions.nativePanelConfig.writeAiLayoutAccess(input.checked);
+                status.textContent = saved === "saved" || saved === "mirror-failed"
+                    ? "" : "Could not save AI layout access.";
+            } catch {
+                status.textContent = "Could not save AI layout access.";
+            } finally {
+                saving = false;
+            }
+            await refresh();
+        });
+        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true, badge);
+        // Collapsible cards update their class before this click listener runs.
+        card.querySelector(".card-header")?.addEventListener("click", () => {
+            if (!card.classList.contains("collapsed")) {
+                status.textContent = "";
+                void refresh();
+            }
+        });
+        return card;
+    }
+
     // ── Settings System Section ────────────────────────────────────────
     function buildSystemSettingsCards(this: any) {
         var backupBody: any = document.createElement("div");
@@ -459,6 +608,7 @@ export function createSettingsSystemSectionFeature(
         return {
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
+            aiLayoutAccessCard: buildAiLayoutAccessCard(),
             resetCard: buildResetSettings(actions.exportBackup, makeCollapsibleCard, infoPanel),
             firmwareCard: firmwareCard,
             homeAssistantSettingsCard: homeAssistantSettingsCard,
@@ -466,5 +616,6 @@ export function createSettingsSystemSectionFeature(
     }
     return {
         buildSystemSettingsCards,
+        syncAiLayoutAccessBadge,
     };
 }
