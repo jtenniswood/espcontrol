@@ -82,14 +82,18 @@ export function createSettingsSystemSectionFeature(
     } = firmwarePostApi;
     const { postHomeAssistantArtworkPort, postHomeAssistantArtworkProtocol, postHomeAssistantArtworkHost, postHomeAssistantArtworkEndpointMode } = artworkPostApi;
     const { installPublicFirmwareViaWebOta } = publicFirmwareInstall;
-    let aiLayoutAccessBadge: HTMLElement;
+    let aiLayoutAccess = false;
+    let aiLayoutAccessBadge: HTMLElement | undefined;
     function syncAiLayoutAccessBadge(document: PanelConfigDocument | null): void {
-        aiLayoutAccessBadge.classList.toggle("sp-hidden", !document || !aiLayoutAccessEnabled(document));
+        aiLayoutAccess = !!document && aiLayoutAccessEnabled(document);
+        aiLayoutAccessBadge?.classList.toggle("sp-hidden", !aiLayoutAccess);
     }
 
     function buildAiLayoutAccessCard(): HTMLElement {
-        aiLayoutAccessBadge = statusBadge("MCP server on");
-        aiLayoutAccessBadge.className = "sp-card-badge sp-hidden";
+        const badge: HTMLElement = statusBadge("MCP server on");
+        badge.className = "sp-card-badge";
+        badge.classList.toggle("sp-hidden", !aiLayoutAccess);
+        aiLayoutAccessBadge = badge;
         const body = document.createElement("div");
         const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
         const description = infoPanel(
@@ -213,7 +217,7 @@ export function createSettingsSystemSectionFeature(
             }
             await refresh();
         });
-        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true, aiLayoutAccessBadge);
+        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true, badge);
         // Collapsible cards update their class before this click listener runs.
         card.querySelector(".card-header")?.addEventListener("click", () => {
             if (!card.classList.contains("collapsed")) {

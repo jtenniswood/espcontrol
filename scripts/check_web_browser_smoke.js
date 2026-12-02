@@ -6519,6 +6519,7 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
       "the saved On badge appears before expanding the MCP card");
     const savedToggle = await openToggle();
     assert.equal(await savedToggle.isChecked(), true, "AI layout access remains on after reload");
+    assert(await badge.isHidden(), "the toggle shows the state while the MCP card is open");
 
     const serverUrl = "http://espcontrol.test/api/v1/espdesktop/mcp";
     assert.equal(await banner.innerText(), "Paste the setup prompt into your AI assistant to connect.");
