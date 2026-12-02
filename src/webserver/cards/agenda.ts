@@ -104,13 +104,15 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
         panel.appendChild(field.field);
       },
       renderPreview(button, helpers) {
-        const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
         const { selected } = agendaDetails(type, button.options);
+        const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
+        const showDetail = selected !== "off";
         const caption = '<span class="sp-btn-label">' + title + '</span>';
         const detail = '<span class="sp-card-sublabel">' + (selected === "time_range" ? range : timing) + '</span>';
         return {
+          buttonClass: showDetail && rowSpan === 1 && colSpan === 1 ? "sp-calendar-single-detail" : "",
           iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
-          labelHtml: (rowSpan > 1 || colSpan > 1) && selected !== "off"
+          labelHtml: showDetail
             ? '<span class="sp-btn-label-row sp-card-label-stack sp-calendar-event-label">' + caption + detail + '</span>'
             : caption,
           labelEditable: false,
