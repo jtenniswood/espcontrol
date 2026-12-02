@@ -1,0 +1,53 @@
+name: Build P4-86 rev3.x LCD test firmware
+on:
+  push:
+    branches: [share-p4-86-rev3-lcd-test]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: a32fe6d37f0397c2fd6dad8188e96740df83cb9a
+          persist-credentials: false
+      - name: Compile rev3.x USB firmware
+        run: |
+          source .github/esphome.env
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/config \
+            -v "$PWD:/config" "ghcr.io/esphome/esphome:${ESPHOME_VERSION}" \
+            compile /config/builds/esp32-p4-86-rev3-auto-test.factory.yaml
+      - name: Verify the embedded application and package the factory image
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          from pathlib import Path
+          import shutil
+          import struct
+
+          factory, = Path("builds/.esphome/build").rglob("firmware.factory.bin")
+          application = factory.with_name("firmware.ota.bin").read_bytes()
+          assert application[0] == 0xe9
+          assert struct.unpack_from("<H", application, 12)[0] == 18  # ESP32-P4
+          assert 300 <= struct.unpack_from("<H", application, 15)[0] <= 302
+          assert application in factory.read_bytes()
+          assert b"dev-p4-86-rev3-auto" in application
+          assert b"Detected P4-86 LCD: JD9365DA" in application
+          assert b"Detected P4-86 LCD: ST7703" in application
+          output = Path("firmware")
+          output.mkdir()
+          destination = output / "esp32-p4-86-rev3-auto-test.factory.bin"
+          shutil.copyfile(factory, destination)
+          checksum = hashlib.sha256(destination.read_bytes()).hexdigest()
+          (output / "SHA256SUMS.txt").write_text(f"{checksum}  {destination.name}\n")
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dev-p4-86-rev3-auto
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 90
