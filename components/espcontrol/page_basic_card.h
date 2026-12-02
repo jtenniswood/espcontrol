@@ -96,7 +96,7 @@ struct BasicCardDefinition {
   MediaActionOptions media;
   union {
     weather::View forecast_view{weather::View::DAILY};
-    AgendaView agenda_view;
+    AgendaCardOptions agenda;
     BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;

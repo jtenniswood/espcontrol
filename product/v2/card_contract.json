@@ -5563,7 +5563,20 @@
       "domains": [
         "calendar"
       ],
-      "options": [],
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "countdown",
+            "time_range"
+          ],
+          "defaultValue": "countdown",
+          "omitDefault": true
+        }
+      ],
       "normalization": {
         "fields": {
           "label": {
@@ -5579,7 +5592,7 @@
             "policy": "clear"
           },
           "options": {
-            "policy": "clear"
+            "policy": "keep"
           },
           "entity": {
             "policy": "keep"
@@ -5598,7 +5611,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
@@ -5618,7 +5631,20 @@
       "domains": [
         "calendar"
       ],
-      "options": [],
+      "options": [
+        {
+          "name": "supporting_information",
+          "label": "Supporting Information",
+          "kind": "choice",
+          "values": [
+            "off",
+            "countdown",
+            "time_range"
+          ],
+          "defaultValue": "countdown",
+          "omitDefault": true
+        }
+      ],
       "normalization": {
         "fields": {
           "label": {
@@ -5634,7 +5660,7 @@
             "policy": "clear"
           },
           "options": {
-            "policy": "clear"
+            "policy": "keep"
           },
           "entity": {
             "policy": "keep"
@@ -5653,7 +5679,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": []
+        "canonicalOptionOrder": ["supporting_information"]
       },
       "default": {
         "entity": "",
