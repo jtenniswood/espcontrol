@@ -754,8 +754,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
       this->decode_content_height_ = content_height;
       this->decode_offset_x_ = offset_x;
       this->decode_offset_y_ = offset_y;
-      memset(this->decode_buffer_, 0, new_size);
-      this->fill_fit_background_();
+      this->initialize_decode_buffer_();
       if (geometry_changed) ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
                width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
       return new_size;
@@ -784,11 +783,23 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
   this->decode_content_height_ = content_height;
   this->decode_offset_x_ = offset_x;
   this->decode_offset_y_ = offset_y;
-  memset(this->decode_buffer_, 0, new_size);
-  this->fill_fit_background_();
+  this->initialize_decode_buffer_();
   ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
            width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
   return new_size;
+}
+
+void ArtworkImage::initialize_decode_buffer_() {
+  // The margin fill overwrites every byte above and below a fitted picture.
+  // Clear just the content rows to avoid writing those PSRAM bands twice.
+  // Packed binary rows also have padding bits, so clear their full storage.
+  const bool letterboxed = this->resize_mode_ == ImageResizeMode::FIT && this->get_bpp() >= 8 &&
+                           this->decode_content_height_ < this->decode_buffer_height_;
+  const int first_row = letterboxed ? this->decode_offset_y_ : 0;
+  const int rows = letterboxed ? this->decode_content_height_ : this->decode_buffer_height_;
+  const size_t stride = this->get_buffer_size_(this->decode_buffer_width_, 1);
+  memset(this->decode_buffer_ + first_row * stride, 0, rows * stride);
+  this->fill_fit_background_();
 }
 
 void ArtworkImage::set_fit_background_color(uint32_t color) {
