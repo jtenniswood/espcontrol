@@ -295,9 +295,23 @@ export function createPreviewInteractionsFeature(
         state.clockBarDragItem = "";
         if (els.topbar) {
             let clockBarDidDrag = false;
-            const clearClockBarDrop = () => {
-                els.topbar.querySelectorAll(".sp-clockbar-drop,.sp-clockbar-insert").forEach((el: HTMLElement) => el.classList.remove("sp-clockbar-drop", "sp-clockbar-insert"));
-            };
+            let markedTarget: HTMLElement | null = null;
+            function markDrop(target: HTMLElement | null, side?: string) {
+                if (target === markedTarget && target?.dataset.clockbarDrop === side) return;
+                if (markedTarget) delete markedTarget.dataset.clockbarDrop;
+                markedTarget = target;
+                if (target) target.dataset.clockbarDrop = side;
+            }
+            function dropTarget(event: DragEvent) {
+                const element = (event.target as HTMLElement).closest<HTMLElement>("[data-clockbar-section]");
+                const group = element?.dataset.clockbarSection as ClockBarGroup | undefined;
+                const item = element?.dataset.clockbarItem;
+                if (!element || !group) return null;
+                if (!item) return { element, group, item, side: "group" };
+                const bounds = element.getBoundingClientRect();
+                const side = event.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
+                return { element, group, item, side };
+            }
             els.topbar.addEventListener("dragstart", (event: DragEvent) => {
                 const target = (event.target as HTMLElement).closest<HTMLElement>("[data-clockbar-item]");
                 if (!target || !state.clockBarLayoutSupported || isConfigLocked() || state.clockBarLayoutSaving) { event.preventDefault(); return; }
@@ -308,28 +322,38 @@ export function createPreviewInteractionsFeature(
             });
             els.topbar.addEventListener("dragover", (event: DragEvent) => {
                 if (!state.clockBarDragItem || isConfigLocked()) return;
-                event.preventDefault(); clearClockBarDrop();
-                const target = event.target as HTMLElement;
-                const item = target.closest<HTMLElement>("[data-clockbar-item]");
-                const section = target.closest<HTMLElement>("[data-clockbar-section]");
-                (item || section)?.classList.add(item ? "sp-clockbar-insert" : "sp-clockbar-drop");
+                const target = dropTarget(event);
+                if (!target) { markDrop(null); return; }
+                event.preventDefault();
+                markDrop(target.element, target.side);
                 if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+            });
+            els.topbar.addEventListener("dragleave", (event: DragEvent) => {
+                if (!els.topbar.contains(event.relatedTarget)) markDrop(null);
             });
             els.topbar.addEventListener("drop", (event: DragEvent) => {
                 if (!state.clockBarDragItem || isConfigLocked()) return;
-                event.preventDefault(); event.stopPropagation(); clearClockBarDrop();
-                const target = event.target as HTMLElement;
-                const item = target.closest<HTMLElement>("[data-clockbar-item]");
-                const section = target.closest<HTMLElement>("[data-clockbar-section]");
-                const group = section?.dataset.clockbarSection as ClockBarGroup | undefined;
-                const id = state.clockBarDragItem; state.clockBarDragItem = "";
-                if (!group) return;
-                const before = item && event.clientX < item.getBoundingClientRect().left + item.getBoundingClientRect().width / 2
-                    ? item.dataset.clockbarItem : item ? dependencies.clockBar.layout().items.filter(entry => entry.group === group)[dependencies.clockBar.layout().items.filter(entry => entry.group === group).findIndex(entry => entry.id === item.dataset.clockbarItem) + 1]?.id : undefined;
-                void dependencies.clockBar.saveLayout(moveClockBarElement(dependencies.clockBar.layout(), id, group, before));
+                event.preventDefault();
+                event.stopPropagation();
+                const target = dropTarget(event);
+                const id = state.clockBarDragItem;
+                state.clockBarDragItem = "";
+                markDrop(null);
+                setTimeout(() => { clockBarDidDrag = false; }, 0);
+                if (!target || target.item === id || state.clockBarLayoutSaving) return;
+                const layout = dependencies.clockBar.layout();
+                let before = target.item;
+                if (target.side === "after") {
+                    const group = layout.items.filter(entry => entry.group === target.group);
+                    const index = group.findIndex(entry => entry.id === target.item);
+                    before = group[index + 1]?.id;
+                }
+                const next = moveClockBarElement(layout, id, target.group, before);
+                if (next !== layout) void dependencies.clockBar.saveLayout(next);
             });
             els.topbar.addEventListener("dragend", () => {
-                state.clockBarDragItem = ""; clearClockBarDrop();
+                state.clockBarDragItem = "";
+                markDrop(null);
                 setTimeout(() => { clockBarDidDrag = false; }, 0);
             });
             els.topbar.addEventListener("click", function (this: any, e?: any) {

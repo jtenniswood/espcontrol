@@ -69,6 +69,10 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
 export function moveClockBarElement(layout: ClockBarLayout, id: string, group: ClockBarGroup, beforeId?: string): ClockBarLayout {
   const moving = layout.items.find(item => item.id === id);
   if (!moving || beforeId === id) return layout;
+  if (moving.group === group) {
+    const siblings = layout.items.filter(item => item.group === group);
+    if (siblings[siblings.indexOf(moving) + 1]?.id === beforeId) return layout;
+  }
   const items = layout.items.filter(item => item.id !== id);
   const before = beforeId ? items.findIndex(item => item.id === beforeId && item.group === group) : -1;
   items.splice(before < 0 ? items.length : before, 0, { ...moving, group });

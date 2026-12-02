@@ -56,12 +56,13 @@ void lv_obj_move_foreground(lv_obj_t *object) {
 struct Config { std::string type; };
 struct Widget { Config config; lv_obj_t *box; };
 struct Runtime {
- bool active = false, rebuilding = false, raising_settings = false;
+ bool rebuilding = false, raising_settings = false;
  lv_obj_t *settings_layer = nullptr;
  std::vector<Widget> widgets;
 };
 Runtime &runtime() { static Runtime state; return state; }
 '''
+program += function(clock, 'inline bool &clock_bar_editable_layout_active()') + '\n'
 program += function(clock, 'inline void clock_bar_raise_settings_button(') + '\n'
 program += function(runtime, 'inline void raise_settings()') + '\n'
 program += function(runtime, 'inline void register_settings_access(') + '\n'
@@ -69,7 +70,7 @@ program += r'''
 int main() {
   auto &state = runtime();
   lv_obj_t first, second, sensor, modal;
-  state.active = true;
+  clock_bar_editable_layout_active() = true;
   state.widgets = {{{"network"}, &first}, {{"humidity"}, &sensor}, {{"network"}, &second}};
   children = {&first, &sensor, &second, &modal};
   for (int i = 0; i < 20; ++i) register_settings_access(&layer);
@@ -90,7 +91,7 @@ int main() {
   state.rebuilding = false;
   state.widgets = {{{"network"}, &second}}; second.hidden = false;
   dispatch(); assert(children.back() == &second && callbacks.size() == 1);
-  state.active = false;
+  clock_bar_editable_layout_active() = false;
   const int inactive_moves = moves;
   dispatch(); assert(moves == inactive_moves);
 }

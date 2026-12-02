@@ -10011,11 +10011,38 @@ async function assertEditableClockBar(browser, testCase) {
     const network = clockBar.layout.items.find(item => item.type === "network");
     if (network) {
       await page.getByRole("button", { name: "Manage clock bar", exact: true }).click();
-      await page.getByRole("button", { name: "Connectivity / settings · right", exact: true }).click();
+      const manager = page.locator(".sp-clockbar-manager");
+      await page.setViewportSize({ width: 320, height: 740 });
+      assert(await manager.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "all manager controls fit on a phone");
+      const alignment = manager.getByRole("combobox", { name: "Alignment for Connectivity / settings", exact: true });
+      clockBar.failSave = true;
+      await alignment.selectOption("middle");
+      await page.getByRole("alert").filter({ hasText: "Could not move" }).waitFor();
+      assert.equal(await alignment.inputValue(), "right");
+      clockBar.failSave = false;
+      for (const group of ["middle", "left", "right"]) {
+        await alignment.selectOption(group);
+        await page.waitForFunction(({id, group}) => document.activeElement?.id === "sp-clockbar-position-" + id &&
+          document.activeElement.value === group && document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === group, {id: network.id, group});
+        if (group === "middle") {
+          const ids = () => clockBar.layout.items.filter(item => item.group === "middle").map(item => item.id);
+          const original = ids();
+          assert.equal(original.at(-1), network.id, "moving appends to the destination group");
+          await manager.getByRole("button", { name: "Move Connectivity / settings earlier" }).click();
+          await page.waitForFunction(id => Array.from(document.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")).at(-2)?.dataset.clockbarItem === id, network.id);
+          assert.equal(ids().at(-2), network.id);
+          await manager.getByRole("button", { name: "Move Connectivity / settings later" }).click();
+          await page.waitForFunction(id => Array.from(document.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")).at(-1)?.dataset.clockbarItem === id, network.id);
+          assert.deepEqual(ids(), original);
+        }
+      }
+      await page.setViewportSize(testCase.viewport);
+      await manager.getByRole("button", { name: /^Connectivity \/ settings(?:Hidden to fit)?$/ }).click();
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Delete", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
       await page.getByRole("button", { name: "Manage clock bar", exact: true }).click();
+      await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.locator("#sp-clockbar-add-type").selectOption("network");
       await page.locator("#sp-clockbar-group").selectOption("right");
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();

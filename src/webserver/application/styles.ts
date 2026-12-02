@@ -65,8 +65,13 @@ export function createWebStyles(dragAnimation: boolean): string {
         "border-radius:8px;background:transparent;color:var(--preview-clockbar-text);font:inherit;font-size:min(22px,calc(var(--topbar-h) - 6px));line-height:1;cursor:pointer;pointer-events:auto}" +
         ".sp-clockbar-add-target:hover:not(:disabled),.sp-clockbar-add-target:focus-visible{border-color:var(--accent);background:var(--accent-soft)}" +
         ".sp-clockbar-add-target:focus-visible{outline:2px solid var(--accent);outline-offset:2px}.sp-clockbar-add-target:disabled{opacity:.45;cursor:not-allowed}" +
-        ".sp-clockbar-section.sp-clockbar-drop{background:var(--accent-soft);outline:1px dashed var(--accent)}" +
-        ".sp-clockbar-custom.sp-clockbar-insert{border-left:3px solid var(--accent)}" +
+        ".sp-clockbar-manager{border:0;padding:0;margin:0;min-width:0}.sp-clockbar-manager h3{font-size:var(--text-md);margin:16px 0 8px}" +
+        ".sp-clockbar-manager-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;margin-bottom:6px;align-items:stretch}" +
+        ".sp-clockbar-manager-row .sp-secondary-btn{min-width:32px;padding:8px}.sp-clockbar-manager-row .sp-select{width:auto;min-width:0;padding-left:8px}" +
+        ".sp-clockbar-manager-item{text-align:left;overflow-wrap:anywhere}.sp-clockbar-manager-item small{display:block;font-weight:400}" +
+        ".sp-clockbar-manager .sp-save-btn{margin-top:12px}.sp-clockbar-manager button:disabled{opacity:.45}" +
+        ".sp-clockbar-section[data-clockbar-drop=group]{background:var(--accent-soft);outline:1px dashed var(--accent)}" +
+        ".sp-clockbar-custom[data-clockbar-drop=before]{box-shadow:inset 3px 0 var(--accent)}.sp-clockbar-custom[data-clockbar-drop=after]{box-shadow:inset -3px 0 var(--accent)}" +
         ".sp-clockbar-left{justify-content:flex-start}.sp-clockbar-middle{justify-content:center}.sp-clockbar-right{justify-content:flex-end}" +
         ".sp-clockbar-subpage-title,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
         ".sp-btn-label{font-size:var(--btn-label);line-height:1.2;color:var(--card-text-color,var(--preview-text-primary));font-weight:var(--btn-label-weight,400)}" +

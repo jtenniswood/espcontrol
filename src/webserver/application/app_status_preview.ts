@@ -250,7 +250,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         if (!els.topbar || !els.clockBarSections) return;
         els.topbar.classList.add("sp-clockbar-editable");
         refitClockBar = null;
-        const elements: Record<string, HTMLDivElement> = {};
+        const elements: Record<string, HTMLDivElement> = Object.create(null);
         els.clockBarItems = elements;
         els.temps = {};
         els.clock = null;
@@ -308,16 +308,18 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             if (els.clockBarItems !== elements) return;
             const width = Math.max(0, els.topbar.clientWidth - 12);
             const gap = Math.max(4, width * .006);
-            const measured = items.map(item => {
-                const element = els.clockBarItems[item.id];
+            for (const element of Object.values(elements)) {
                 element.style.display = "";
                 element.style.width = "";
+            }
+            if (title) { title.style.width = ""; title.style.display = ""; }
+            const measured = items.map(item => {
+                const element = elements[item.id]!;
                 const children = Array.from(element.children) as HTMLElement[];
                 const contentWidth = children.reduce((sum, child) => sum + child.scrollWidth, 0);
                 const desired = Math.min(width * .35, Math.max(28, contentWidth + (children.length > 1 ? 4 : 0) + 4));
                 return { id: item.id, group: item.group, width: desired };
             });
-            if (title) { title.style.width = ""; title.style.display = ""; }
             let titleWidth = 0;
             if (title) {
                 const range = document.createRange();
@@ -482,10 +484,14 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     }
     function updateNetworkPreview(this: any) {
         const customIcons = els.topbar?.querySelectorAll("[data-clockbar-network]") as NodeListOf<HTMLElement> | undefined;
+        const networkClass = "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent);
+        let changed = false;
         customIcons?.forEach((icon: HTMLElement) => {
-            icon.className = "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent);
+            if (icon.className === networkClass) return;
+            icon.className = networkClass;
+            changed = true;
         });
-        if (customIcons?.length) refitClockBar?.();
+        if (changed) refitClockBar?.();
         if (!els.networkPreview)
             return;
         var show: any = clockBarVisibleInPreview();

@@ -134,7 +134,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return;
         if (!isConfigLocked() && !c.selected.length && state.clockBarLayoutSupported && state.clockBarOn) {
             els.selectionBar.className = "sp-selection-bar sp-visible sp-clockbar-selection";
-            const manage = createActionButton("sp-selection-btn", "Manage clock bar"); manage.addEventListener("click", () => editor.open()); els.selectionBar.appendChild(manage);
+            const manage = createActionButton("sp-selection-btn", "Manage clock bar"); manage.addEventListener("click", () => editor.manage()); els.selectionBar.appendChild(manage);
             return;
         }
         if (isConfigLocked() || !c.selected.length) {

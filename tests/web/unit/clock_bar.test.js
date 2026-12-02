@@ -53,6 +53,13 @@ test("moving elements inserts within and between groups without losing duplicate
   assert.deepEqual(layout.items.filter(i => i.group === "right").map(i => i.id), [c.id, b.id]);
   assert.equal(layout.items.length, 3);
 });
+test("dropping in the current position preserves the layout without a device write", () => {
+  const a = item(), b = item("time", "middle", [a]), c = item("humidity", "left", [a, b]);
+  const layout = { version: 1, items: [a, b, c] };
+  assert.equal(model.moveClockBarElement(layout, a.id, "left", c.id), layout);
+  assert.equal(model.moveClockBarElement(layout, b.id, "middle"), layout);
+  assert.equal(model.moveClockBarElement(layout, c.id, "left", c.id), layout);
+});
 test("middle is centred in the remaining gap between unequal outer groups", () => {
   const result = placeClockBarItems([{ id: "a", group: "left", width: 100 }, { id: "b", group: "middle", width: 60 }, { id: "c", group: "right", width: 40 }], 400, 8);
   assert.equal(result.items.find(i => i.id === "b").x, 200);
