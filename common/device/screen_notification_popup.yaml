@@ -1,35 +1,5 @@
-# =============================================================================
-# SCREEN: NOTIFICATION POPUP
-# =============================================================================
-# Top-layer overlay for HA-pushed notifications. Two actions are exposed:
-#
-# Persistent (user must tap to dismiss):
-#   action: esphome.<device>_send_notification
-#   data:
-#     message: "Front door camera triggered"
-#     title: "Motion Detected"   # optional — omit or pass "" to hide title
-#     message_id: "motion_front"  # optional, returned in HA events
-#
-# Auto-dismissing:
-#   action: esphome.<device>_send_expiring_notification
-#   data:
-#     message: "Front door camera triggered"
-#     title: "Motion Detected"   # optional
-#     timeout: 15                # seconds until auto-dismiss
-#     message_id: "motion_front"  # optional, returned in HA events
-#
-# The popup fires one of two HA events on close:
-#   esphome.notification_acknowledged  – user tapped to dismiss
-#   esphome.notification_expired       – auto-timeout elapsed unread
-#
-# Both events carry: device_name, message_id
-#
-# Implementation: LVGL top_layer card (always above all pages/screensaver).
-# Background is a semi-transparent dark scrim; there is no GPU blur on ESP32.
-# Tapping anywhere (card or scrim) dismisses the popup.
-# notification_popup.h is auto-included by ESPHome's component resource system.
-# =============================================================================
-
+# A single popup owns the display while loading or visible. New actions silently
+# replace the previous notification, including its download and expiry timer.
 lvgl:
   top_layer:
     widgets:
@@ -39,8 +9,8 @@ lvgl:
           id: notification_scrim
           x: 0
           y: 0
-          width: ${screen_width}
-          height: ${screen_height}
+          width: 100%
+          height: 100%
           bg_color: 0x000000
           bg_opa: 75%
           radius: 0
@@ -53,7 +23,7 @@ lvgl:
           on_click:
             then:
               - lambda: |-
-                  notification_popup_dismiss(true);
+                  id(notification_dismiss).execute(true);
           widgets:
             # Notification card — centered dark panel with title + body.
             # Tapping the card also dismisses (same as tapping the scrim).
@@ -81,7 +51,7 @@ lvgl:
                 on_click:
                   then:
                     - lambda: |-
-                        notification_popup_dismiss(true);
+                        id(notification_dismiss).execute(true);
                 widgets:
                   - label:
                       id: notification_title_lbl
@@ -98,6 +68,83 @@ lvgl:
                       long_mode: wrap
                       width: 100%
 
+script:
+  - id: notification_receive
+    mode: restart
+    parameters:
+      title: string
+      message: string
+      message_id: string
+      timeout_sec: int
+      image: bool
+      image_url: string
+      image_sizing: string
+    then:
+      - script.stop: notification_autodismiss
+      - lvgl.widget.hide: notification_scrim
+      - lvgl.widget.hide: image_notif_root
+      - lambda: |-
+          auto &popup = notification_popup();
+          // release() invalidates the artwork service generation, even for a
+          // replacement download of the same URL with a different sizing mode.
+          if (popup.has_image()) id(image_notification_image)->release();
+          const bool acquire = popup.begin(title, message, message_id, timeout_sec, image);
+          if (acquire) {
+            id(screensaver_wake).execute();
+            id(display_takeover_begin).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
+          }
+      - script.wait: screensaver_wake
+      - lambda: |-
+          if (image) {
+            id(image_notif_request).execute(image_url, image_sizing);
+          } else {
+            id(notification_show_text).execute();
+          }
+
+  - id: notification_show_text
+    then:
+      - lambda: |-
+          const auto &popup = notification_popup();
+          lv_label_set_display_text(id(notification_title_lbl), popup.title.c_str());
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(notification_title_lbl), popup.title.empty());
+          const bool empty_fallback = popup.image_failed() && popup.title.empty() && popup.message.empty();
+          lv_label_set_display_text(id(notification_body_lbl),
+              empty_fallback ? espcontrol_i18n("Unavailable") : popup.message.c_str());
+      - lvgl.widget.show: notification_scrim
+      - lambda: lv_obj_move_foreground(id(notification_scrim));
+      - script.execute: notification_autodismiss
+
+  - id: notification_autodismiss
+    mode: restart
+    then:
+      - if:
+          condition:
+            lambda: return notification_popup().timeout_ms > 0;
+          then:
+            - delay: !lambda return notification_popup().timeout_ms;
+            - lambda: id(notification_dismiss).execute(false);
+
+  - id: notification_dismiss
+    parameters:
+      tapped: bool
+    then:
+      - lambda: |-
+          auto &popup = notification_popup();
+          const bool release_image = popup.has_image();
+          if (!popup.dismiss()) return;
+          if (tapped) id(notification_autodismiss).stop();
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(notification_scrim), true);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_root), true);
+          if (release_image) id(image_notification_image)->release();
+          esphome::api::HomeassistantActionRequest request;
+          const char *event = tapped ? "esphome.notification_acknowledged" : "esphome.notification_expired";
+          if (ha_action_begin(request, event, true, 2)) {
+            ha_action_add_data(request, "device_name", esphome::App.get_name().c_str());
+            ha_action_add_data(request, "message_id", popup.message_id.c_str());
+            ha_action_send(request);
+          }
+          id(display_takeover_end).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
+
 api:
   actions:
     - action: send_notification
@@ -106,15 +153,7 @@ api:
         title: string
         message_id: string
       then:
-        - script.execute: screensaver_wake
-        - lambda: |-
-            notification_popup_show(
-              id(notification_scrim),
-              id(notification_title_lbl),
-              id(notification_body_lbl),
-              title, message,
-              0,
-              message_id);
+        - lambda: id(notification_receive).execute(title, message, message_id, 0, false, "", "");
     - action: send_expiring_notification
       variables:
         message: string
@@ -122,12 +161,4 @@ api:
         timeout: int
         message_id: string
       then:
-        - script.execute: screensaver_wake
-        - lambda: |-
-            notification_popup_show(
-              id(notification_scrim),
-              id(notification_title_lbl),
-              id(notification_body_lbl),
-              title, message,
-              timeout,
-              message_id);
+        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, "", "");

@@ -39,6 +39,32 @@ You only need to do this once per device. The setting persists across firmware u
 
 You won't be able to control any devices, it will be in a read-only state, and entities such as lights, switches, fans, scenes, scripts, helpers, covers, locks, media players, and climate devices won't do anything when tapped. Weather cards set to **Today's Forecast**, **Tomorrow's Forecast**, or **Daily Forecast** also won't be able to fetch the daily forecast.
 
+## Send a notification to the panel
+
+In **Developer Tools > Actions**, choose the ESPHome action for your panel. For example, this shows a snapshot for 20 seconds after it loads.
+
+```yaml
+action: esphome.hall_panel_send_expiring_image_notification
+data:
+  image_url: "/local/front-door.jpg"
+  image_sizing: "fit"
+  title: "Front door"
+  message: "Someone rang the bell."
+  message_id: "doorbell"
+  timeout: 20
+```
+
+| Action suffix | Fields to send |
+| --- | --- |
+| `send_notification` | `title`, `message`, `message_id` |
+| `send_expiring_notification` | Same text fields plus `timeout` in seconds |
+| `send_image_notification` | Same text fields plus `image_url` and `image_sizing` |
+| `send_expiring_image_notification` | Same image fields plus `timeout` in seconds |
+
+Supply every field listed for the action. Use `""` for an unused title, message, or ID. For images, `fit` shows the whole picture and `cover` (or `""`) fills the frame. Use a panel-accessible HTTP(S) URL or a path on the configured Home Assistant artwork server. For a protected camera snapshot, pass the camera's current `entity_picture` attribute including its token. If the image fails, the panel displays the text instead.
+
+Tapping the popup sends `esphome.notification_acknowledged`. Expiry sends `esphome.notification_expired`. Both Home Assistant events carry `device_name` and `message_id` and require the permission enabled above. Sending a new notification replaces the previous one silently, including any pending image download.
+
 ## Device Not Showing Up?
 
 If you don't see your EspControl device in the ESPHome integration, it may not have been added to Home Assistant yet. Head back to the [Install](/getting-started/install#add-to-home-assistant) guide to add it first.
