@@ -289,6 +289,8 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Déšť";
   if (std::strcmp(text, "Rain chance") == 0) return "Pravděpodobnost deště";
   if (std::strcmp(text, "Rainfall") == 0) return "Srážky";
+  if (std::strcmp(text, "Precipitation") == 0) return "Srážky";
+  if (std::strcmp(text, "Temp.") == 0) return "Tepl.";
   if (std::strcmp(text, "Wind") == 0) return "Vítr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(text, "Visibility") == 0) return "Dohlednost";
@@ -584,6 +586,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Risiko for regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nedbør";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nedbør";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttryk";
   if (std::strcmp(text, "Visibility") == 0) return "Sigtbarhed";
@@ -876,6 +879,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regen";
   if (std::strcmp(text, "Rain chance") == 0) return "Regenwahrscheinlichkeit";
   if (std::strcmp(text, "Rainfall") == 0) return "Niederschlag";
+  if (std::strcmp(text, "Precipitation") == 0) return "Niederschlag";
   if (std::strcmp(text, "Air Pressure") == 0) return "Luftdruck";
   if (std::strcmp(text, "Visibility") == 0) return "Sichtweite";
   if (std::strcmp(text, "Humidity") == 0) return "Luftfeuchtigkeit";
@@ -1174,6 +1178,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Lluvia";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidad de lluvia";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitación";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitación";
   if (std::strcmp(text, "Wind") == 0) return "Viento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Presión atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidad";
@@ -1477,6 +1482,8 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Sade";
   if (std::strcmp(text, "Rain chance") == 0) return "Sateen todennäköisyys";
   if (std::strcmp(text, "Rainfall") == 0) return "Sademäärä";
+  if (std::strcmp(text, "Precipitation") == 0) return "Sade";
+  if (std::strcmp(text, "Temp.") == 0) return "Lämpöt.";
   if (std::strcmp(text, "Wind") == 0) return "Tuuli";
   if (std::strcmp(text, "Air Pressure") == 0) return "Ilmanpaine";
   if (std::strcmp(text, "Visibility") == 0) return "Näkyvyys";
@@ -1770,6 +1777,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Pluie";
   if (std::strcmp(text, "Rain chance") == 0) return "Risque de pluie";
   if (std::strcmp(text, "Rainfall") == 0) return "Précipitations";
+  if (std::strcmp(text, "Precipitation") == 0) return "Précipitations";
   if (std::strcmp(text, "Wind") == 0) return "Vent";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pression atmosphérique";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilité";
@@ -2075,6 +2083,8 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "גשם";
   if (std::strcmp(text, "Rain chance") == 0) return "סיכוי לגשם";
   if (std::strcmp(text, "Rainfall") == 0) return "כמות משקעים";
+  if (std::strcmp(text, "Precipitation") == 0) return "משקעים";
+  if (std::strcmp(text, "Temp.") == 0) return "טמפ׳";
   if (std::strcmp(text, "Wind") == 0) return "רוח";
   if (std::strcmp(text, "Air Pressure") == 0) return "לחץ אוויר";
   if (std::strcmp(text, "Visibility") == 0) return "ראות";
@@ -2378,6 +2388,8 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Eső";
   if (std::strcmp(text, "Rain chance") == 0) return "Eső valószínűsége";
   if (std::strcmp(text, "Rainfall") == 0) return "Csapadék";
+  if (std::strcmp(text, "Precipitation") == 0) return "Csapadék";
+  if (std::strcmp(text, "Temp.") == 0) return "Hőm.";
   if (std::strcmp(text, "Wind") == 0) return "Szél";
   if (std::strcmp(text, "Air Pressure") == 0) return "Légnyomás";
   if (std::strcmp(text, "Visibility") == 0) return "Látótávolság";
@@ -2674,6 +2686,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Pioggia";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilità di pioggia";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitazioni";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitazioni";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressione atmosferica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilità";
@@ -2972,6 +2985,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Sjanse for regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nedbør";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nedbør";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttrykk";
   if (std::strcmp(text, "Visibility") == 0) return "Sikt";
@@ -3270,6 +3284,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regen";
   if (std::strcmp(text, "Rain chance") == 0) return "Kans op regen";
   if (std::strcmp(text, "Rainfall") == 0) return "Neerslag";
+  if (std::strcmp(text, "Precipitation") == 0) return "Neerslag";
   if (std::strcmp(text, "Air Pressure") == 0) return "Luchtdruk";
   if (std::strcmp(text, "Visibility") == 0) return "Zicht";
   if (std::strcmp(text, "Humidity") == 0) return "Luchtvochtigheid";
@@ -3567,6 +3582,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Deszcz";
   if (std::strcmp(text, "Rain chance") == 0) return "Prawdopodobieństwo deszczu";
   if (std::strcmp(text, "Rainfall") == 0) return "Opady";
+  if (std::strcmp(text, "Precipitation") == 0) return "Opady";
   if (std::strcmp(text, "Wind") == 0) return "Wiatr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Ciśnienie atmosferyczne";
   if (std::strcmp(text, "Visibility") == 0) return "Widoczność";
@@ -3867,6 +3883,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Chuva";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitação";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitação";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidade";
@@ -4168,6 +4185,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Chuva";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitação";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitação";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidade";
@@ -4471,6 +4489,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Ploaie";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilitate de ploaie";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitații";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitații";
   if (std::strcmp(text, "Wind") == 0) return "Vânt";
   if (std::strcmp(text, "Air Pressure") == 0) return "Presiune atmosferică";
   if (std::strcmp(text, "Visibility") == 0) return "Vizibilitate";
@@ -4775,6 +4794,8 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Дождь";
   if (std::strcmp(text, "Rain chance") == 0) return "Вероятность дождя";
   if (std::strcmp(text, "Rainfall") == 0) return "Осадки";
+  if (std::strcmp(text, "Precipitation") == 0) return "Осадки";
+  if (std::strcmp(text, "Temp.") == 0) return "Темп.";
   if (std::strcmp(text, "Wind") == 0) return "Ветер";
   if (std::strcmp(text, "Air Pressure") == 0) return "Атмосферное давление";
   if (std::strcmp(text, "Visibility") == 0) return "Видимость";
@@ -5077,6 +5098,8 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Dážď";
   if (std::strcmp(text, "Rain chance") == 0) return "Pravdepodobnosť dažďa";
   if (std::strcmp(text, "Rainfall") == 0) return "Zrážky";
+  if (std::strcmp(text, "Precipitation") == 0) return "Zrážky";
+  if (std::strcmp(text, "Temp.") == 0) return "Tepl.";
   if (std::strcmp(text, "Wind") == 0) return "Vietor";
   if (std::strcmp(text, "Air Pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(text, "Visibility") == 0) return "Dohľadnosť";
@@ -5376,6 +5399,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Dež";
   if (std::strcmp(text, "Rain chance") == 0) return "Verjetnost dežja";
   if (std::strcmp(text, "Rainfall") == 0) return "Padavine";
+  if (std::strcmp(text, "Precipitation") == 0) return "Padavine";
   if (std::strcmp(text, "Wind") == 0) return "Veter";
   if (std::strcmp(text, "Air Pressure") == 0) return "Zračni tlak";
   if (std::strcmp(text, "Visibility") == 0) return "Vidljivost";
@@ -5674,6 +5698,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Risk för regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nederbörd";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nederbörd";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttryck";
   if (std::strcmp(text, "Visibility") == 0) return "Sikt";
@@ -5977,6 +6002,8 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Yağmur";
   if (std::strcmp(text, "Rain chance") == 0) return "Yağmur olasılığı";
   if (std::strcmp(text, "Rainfall") == 0) return "Yağış";
+  if (std::strcmp(text, "Precipitation") == 0) return "Yağış";
+  if (std::strcmp(text, "Temp.") == 0) return "Sıc.";
   if (std::strcmp(text, "Wind") == 0) return "Rüzgâr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Hava basıncı";
   if (std::strcmp(text, "Visibility") == 0) return "Görüş mesafesi";
@@ -6282,6 +6309,8 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Дощ";
   if (std::strcmp(text, "Rain chance") == 0) return "Імовірність дощу";
   if (std::strcmp(text, "Rainfall") == 0) return "Опади";
+  if (std::strcmp(text, "Precipitation") == 0) return "Опади";
+  if (std::strcmp(text, "Temp.") == 0) return "Темп.";
   if (std::strcmp(text, "Wind") == 0) return "Вітер";
   if (std::strcmp(text, "Air Pressure") == 0) return "Атмосферний тиск";
   if (std::strcmp(text, "Visibility") == 0) return "Видимість";
@@ -6589,6 +6618,8 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Rain";
   if (std::strcmp(key, "rain_chance") == 0) return "Rain chance";
   if (std::strcmp(key, "rainfall") == 0) return "Rainfall";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitation";
+  if (std::strcmp(key, "temperature_short") == 0) return "Temp.";
   if (std::strcmp(key, "wind") == 0) return "Wind";
   if (std::strcmp(key, "air_pressure") == 0) return "Air Pressure";
   if (std::strcmp(key, "visibility") == 0) return "Visibility";
@@ -6898,6 +6929,8 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Déšť";
   if (std::strcmp(key, "rain_chance") == 0) return "Pravděpodobnost deště";
   if (std::strcmp(key, "rainfall") == 0) return "Srážky";
+  if (std::strcmp(key, "precipitation") == 0) return "Srážky";
+  if (std::strcmp(key, "temperature_short") == 0) return "Tepl.";
   if (std::strcmp(key, "wind") == 0) return "Vítr";
   if (std::strcmp(key, "air_pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(key, "visibility") == 0) return "Dohlednost";
@@ -7201,6 +7234,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Risiko for regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nedbør";
+  if (std::strcmp(key, "precipitation") == 0) return "Nedbør";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttryk";
   if (std::strcmp(key, "visibility") == 0) return "Sigtbarhed";
@@ -7499,6 +7533,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regen";
   if (std::strcmp(key, "rain_chance") == 0) return "Regenwahrscheinlichkeit";
   if (std::strcmp(key, "rainfall") == 0) return "Niederschlag";
+  if (std::strcmp(key, "precipitation") == 0) return "Niederschlag";
   if (std::strcmp(key, "air_pressure") == 0) return "Luftdruck";
   if (std::strcmp(key, "visibility") == 0) return "Sichtweite";
   if (std::strcmp(key, "humidity") == 0) return "Luftfeuchtigkeit";
@@ -7803,6 +7838,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Lluvia";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidad de lluvia";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitación";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitación";
   if (std::strcmp(key, "wind") == 0) return "Viento";
   if (std::strcmp(key, "air_pressure") == 0) return "Presión atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidad";
@@ -8113,6 +8149,8 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Sade";
   if (std::strcmp(key, "rain_chance") == 0) return "Sateen todennäköisyys";
   if (std::strcmp(key, "rainfall") == 0) return "Sademäärä";
+  if (std::strcmp(key, "precipitation") == 0) return "Sade";
+  if (std::strcmp(key, "temperature_short") == 0) return "Lämpöt.";
   if (std::strcmp(key, "wind") == 0) return "Tuuli";
   if (std::strcmp(key, "air_pressure") == 0) return "Ilmanpaine";
   if (std::strcmp(key, "visibility") == 0) return "Näkyvyys";
@@ -8414,6 +8452,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Pluie";
   if (std::strcmp(key, "rain_chance") == 0) return "Risque de pluie";
   if (std::strcmp(key, "rainfall") == 0) return "Précipitations";
+  if (std::strcmp(key, "precipitation") == 0) return "Précipitations";
   if (std::strcmp(key, "wind") == 0) return "Vent";
   if (std::strcmp(key, "air_pressure") == 0) return "Pression atmosphérique";
   if (std::strcmp(key, "visibility") == 0) return "Visibilité";
@@ -8726,6 +8765,8 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "גשם";
   if (std::strcmp(key, "rain_chance") == 0) return "סיכוי לגשם";
   if (std::strcmp(key, "rainfall") == 0) return "כמות משקעים";
+  if (std::strcmp(key, "precipitation") == 0) return "משקעים";
+  if (std::strcmp(key, "temperature_short") == 0) return "טמפ׳";
   if (std::strcmp(key, "wind") == 0) return "רוח";
   if (std::strcmp(key, "air_pressure") == 0) return "לחץ אוויר";
   if (std::strcmp(key, "visibility") == 0) return "ראות";
@@ -9037,6 +9078,8 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Eső";
   if (std::strcmp(key, "rain_chance") == 0) return "Eső valószínűsége";
   if (std::strcmp(key, "rainfall") == 0) return "Csapadék";
+  if (std::strcmp(key, "precipitation") == 0) return "Csapadék";
+  if (std::strcmp(key, "temperature_short") == 0) return "Hőm.";
   if (std::strcmp(key, "wind") == 0) return "Szél";
   if (std::strcmp(key, "air_pressure") == 0) return "Légnyomás";
   if (std::strcmp(key, "visibility") == 0) return "Látótávolság";
@@ -9341,6 +9384,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Pioggia";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilità di pioggia";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitazioni";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitazioni";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressione atmosferica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilità";
@@ -9646,6 +9690,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Sjanse for regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nedbør";
+  if (std::strcmp(key, "precipitation") == 0) return "Nedbør";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttrykk";
   if (std::strcmp(key, "visibility") == 0) return "Sikt";
@@ -9950,6 +9995,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regen";
   if (std::strcmp(key, "rain_chance") == 0) return "Kans op regen";
   if (std::strcmp(key, "rainfall") == 0) return "Neerslag";
+  if (std::strcmp(key, "precipitation") == 0) return "Neerslag";
   if (std::strcmp(key, "air_pressure") == 0) return "Luchtdruk";
   if (std::strcmp(key, "visibility") == 0) return "Zicht";
   if (std::strcmp(key, "humidity") == 0) return "Luchtvochtigheid";
@@ -10252,6 +10298,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Deszcz";
   if (std::strcmp(key, "rain_chance") == 0) return "Prawdopodobieństwo deszczu";
   if (std::strcmp(key, "rainfall") == 0) return "Opady";
+  if (std::strcmp(key, "precipitation") == 0) return "Opady";
   if (std::strcmp(key, "wind") == 0) return "Wiatr";
   if (std::strcmp(key, "air_pressure") == 0) return "Ciśnienie atmosferyczne";
   if (std::strcmp(key, "visibility") == 0) return "Widoczność";
@@ -10560,6 +10607,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Chuva";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitação";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitação";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidade";
@@ -10868,6 +10916,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Chuva";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitação";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitação";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidade";
@@ -11178,6 +11227,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Ploaie";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilitate de ploaie";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitații";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitații";
   if (std::strcmp(key, "wind") == 0) return "Vânt";
   if (std::strcmp(key, "air_pressure") == 0) return "Presiune atmosferică";
   if (std::strcmp(key, "visibility") == 0) return "Vizibilitate";
@@ -11490,6 +11540,8 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Дождь";
   if (std::strcmp(key, "rain_chance") == 0) return "Вероятность дождя";
   if (std::strcmp(key, "rainfall") == 0) return "Осадки";
+  if (std::strcmp(key, "precipitation") == 0) return "Осадки";
+  if (std::strcmp(key, "temperature_short") == 0) return "Темп.";
   if (std::strcmp(key, "wind") == 0) return "Ветер";
   if (std::strcmp(key, "air_pressure") == 0) return "Атмосферное давление";
   if (std::strcmp(key, "visibility") == 0) return "Видимость";
@@ -11800,6 +11852,8 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Dážď";
   if (std::strcmp(key, "rain_chance") == 0) return "Pravdepodobnosť dažďa";
   if (std::strcmp(key, "rainfall") == 0) return "Zrážky";
+  if (std::strcmp(key, "precipitation") == 0) return "Zrážky";
+  if (std::strcmp(key, "temperature_short") == 0) return "Tepl.";
   if (std::strcmp(key, "wind") == 0) return "Vietor";
   if (std::strcmp(key, "air_pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(key, "visibility") == 0) return "Dohľadnosť";
@@ -12107,6 +12161,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Dež";
   if (std::strcmp(key, "rain_chance") == 0) return "Verjetnost dežja";
   if (std::strcmp(key, "rainfall") == 0) return "Padavine";
+  if (std::strcmp(key, "precipitation") == 0) return "Padavine";
   if (std::strcmp(key, "wind") == 0) return "Veter";
   if (std::strcmp(key, "air_pressure") == 0) return "Zračni tlak";
   if (std::strcmp(key, "visibility") == 0) return "Vidljivost";
@@ -12413,6 +12468,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Risk för regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nederbörd";
+  if (std::strcmp(key, "precipitation") == 0) return "Nederbörd";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttryck";
   if (std::strcmp(key, "visibility") == 0) return "Sikt";
@@ -12722,6 +12778,8 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Yağmur";
   if (std::strcmp(key, "rain_chance") == 0) return "Yağmur olasılığı";
   if (std::strcmp(key, "rainfall") == 0) return "Yağış";
+  if (std::strcmp(key, "precipitation") == 0) return "Yağış";
+  if (std::strcmp(key, "temperature_short") == 0) return "Sıc.";
   if (std::strcmp(key, "wind") == 0) return "Rüzgâr";
   if (std::strcmp(key, "air_pressure") == 0) return "Hava basıncı";
   if (std::strcmp(key, "visibility") == 0) return "Görüş mesafesi";
@@ -13035,6 +13093,8 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Дощ";
   if (std::strcmp(key, "rain_chance") == 0) return "Імовірність дощу";
   if (std::strcmp(key, "rainfall") == 0) return "Опади";
+  if (std::strcmp(key, "precipitation") == 0) return "Опади";
+  if (std::strcmp(key, "temperature_short") == 0) return "Темп.";
   if (std::strcmp(key, "wind") == 0) return "Вітер";
   if (std::strcmp(key, "air_pressure") == 0) return "Атмосферний тиск";
   if (std::strcmp(key, "visibility") == 0) return "Видимість";

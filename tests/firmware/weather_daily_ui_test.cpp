@@ -519,12 +519,13 @@ int main(){
   small_font.line_height=12;font.line_height=16;icons.line_height=32;summary_font.line_height=24;measured_font_pixels=0;
   modal_top_padding=0;modal_bottom_padding=0;modal_back=40;modal_inset=10;
   wide_card->source->forecast=saved_week;wide_card->source->stale=false;
-  screen_width=480;screen_height=480;modal_width=436;
+  screen_width=720;screen_height=720;modal_width=676;
   auto &rain_day=wide_card->source->forecast.days[0];
   rain_day.precipitation=2.4f;rain_day.wind=0;rain_day.humidity=82.4f;
   weather_daily_open_modal(wide_card);
   auto &metrics=weather_daily_modal();
-  assert(metrics.columns[0].conditions->text.find("2.4 mm")!=std::string::npos);
+  assert(metrics.columns[0].temperature->text=="Temp. 18°/10°");
+  assert(metrics.columns[0].conditions->text.find("Precipitation 2.4 mm")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("0 km/h")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("2.4 mm")!=std::string::npos);
   const auto first_tile=metrics.columns[0].button;

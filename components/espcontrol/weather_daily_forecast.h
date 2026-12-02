@@ -12,6 +12,7 @@
 #include <string_view>
 
 namespace espcontrol::weather {
+inline constexpr std::array<const char *, 7> WEEKDAY_LABELS{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
 constexpr size_t MAX_DAYS = 8;
 constexpr size_t MAX_SOURCES = 8;
 constexpr size_t MAX_CARDS = 16;
