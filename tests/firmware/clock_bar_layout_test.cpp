@@ -5,7 +5,9 @@ int main() {
   const std::vector<MeasuredItem> input{{0, "left", 100}, {1, "middle", 60}, {2, "right", 40}};
   auto full = place(input, 400, 8);
   assert(full.items.size() == 3);
-  assert(full.items[1].x == 200);
+  assert(full.items[1].x == 170);
+  auto asymmetric = place(input, 240, 8);
+  assert(asymmetric.items.size() == 2 && asymmetric.items[1].index == 2);
   auto crowded = place(input, 150, 8);
   assert(crowded.items.size() == 2);
   assert(crowded.items[0].index == 0 && crowded.items[1].index == 2);

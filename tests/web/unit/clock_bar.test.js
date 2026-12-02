@@ -60,13 +60,14 @@ test("dropping in the current position preserves the layout without a device wri
   assert.equal(model.moveClockBarElement(layout, b.id, "middle"), layout);
   assert.equal(model.moveClockBarElement(layout, c.id, "left", c.id), layout);
 });
-test("middle is centred in the remaining gap between unequal outer groups", () => {
+test("middle stays at the bar midpoint with unequal outer groups", () => {
   const result = placeClockBarItems([{ id: "a", group: "left", width: 100 }, { id: "b", group: "middle", width: 60 }, { id: "c", group: "right", width: 40 }], 400, 8);
-  assert.equal(result.items.find(i => i.id === "b").x, 200);
+  assert.equal(result.items.find(i => i.id === "b").x, 170);
 });
 test("overflow drops middle then inner left and right elements; title displaces left", () => {
   const input = [{ id: "a", group: "left", width: 70 }, { id: "b", group: "middle", width: 60 }, { id: "c", group: "right", width: 40 }];
   assert.deepEqual(placeClockBarItems(input, 120, 8).items.map(i => i.id), ["a", "c"]);
+  assert.deepEqual(placeClockBarItems(input, 180, 8).items.map(i => i.id), ["a", "c"]);
   const titled = placeClockBarItems(input, 120, 8, 110);
   assert.deepEqual(titled.items.map(i => i.id), ["c"]);
   assert.equal(titled.titleWidth, 72);

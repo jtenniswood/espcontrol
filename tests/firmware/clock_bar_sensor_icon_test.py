@@ -43,17 +43,18 @@ int main() {
  assert(sensor_icon_prefix(widget, &prototype, 30) == 30);
  assert(icon.font == &icon_font && text.font == &text_font);
  assert(icon.color == text.color && icon.height == 30 && icon.width == 26);
+ size_content(widget, 100, 0);
  assert(icon.x == 0 && icon.align == LV_ALIGN_LEFT_MID);
- size_content(widget, 100);
  assert(text.width == 70 && text.x == 30 && text.align == LV_ALIGN_LEFT_MID);
  assert(icon.x + icon.width < text.x && text.x + text.width == 100);
- size_content(widget, 20); assert(text.width == 0);
+ size_content(widget, 100, 2); assert(icon.x == 2 && text.x == 32 && text.width == 68);
+ size_content(widget, 20, 0); assert(text.width == 0);
  text.color = 0xffffff;
  assert(sensor_icon_prefix(widget, &prototype, 50) == 30);
  assert(icon.color == text.color && icon.height == 36);
  Widget plain{&text, nullptr};
  assert(sensor_icon_prefix(plain, &prototype, 30) == 0);
- size_content(plain, 100);
+ size_content(plain, 100, 0);
  assert(text.width == 100 && text.x == 0 && text.align == LV_ALIGN_CENTER);
 }
 '''

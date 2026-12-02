@@ -126,13 +126,13 @@ inline int sensor_icon_prefix(Widget &widget, lv_obj_t *prototype, int height) {
   lv_obj_set_style_text_color(widget.sensor_icon, lv_obj_get_style_text_color(widget.label, LV_PART_MAIN), LV_PART_MAIN);
   widget.sensor_icon_width = text_width(widget.sensor_icon, lv_label_get_text(widget.sensor_icon));
   lv_obj_set_size(widget.sensor_icon, widget.sensor_icon_width, std::min(height, static_cast<int>(lv_font_get_line_height(font))));
-  lv_obj_align(widget.sensor_icon, LV_ALIGN_LEFT_MID, 0, 0);
   return widget.sensor_icon_width + 4;
 }
-inline void size_content(Widget &widget, int width) {
+inline void size_content(Widget &widget, int width, int inset) {
   const int prefix = widget.sensor_icon ? widget.sensor_icon_width + 4 : 0;
-  lv_obj_set_width(widget.label, std::max(0, width - prefix));
-  lv_obj_align(widget.label, prefix ? LV_ALIGN_LEFT_MID : LV_ALIGN_CENTER, prefix, 0);
+  if (widget.sensor_icon) lv_obj_align(widget.sensor_icon, LV_ALIGN_LEFT_MID, inset, 0);
+  lv_obj_set_width(widget.label, std::max(0, width - prefix - inset));
+  lv_obj_align(widget.label, prefix ? LV_ALIGN_LEFT_MID : LV_ALIGN_CENTER, prefix + inset, 0);
 }
 inline void refresh(bool visible) {
   auto &state = runtime();
@@ -181,10 +181,13 @@ inline void refresh(bool visible) {
     // DOT mode needs a bounded height; content height would wrap long readings into the card area.
     lv_obj_set_height(widget.label, std::min(state.height, static_cast<int>(lv_font_get_line_height(font))));
     lv_obj_set_style_text_color(widget.label, lv_obj_get_style_text_color(prototype, LV_PART_MAIN), LV_PART_MAIN);
-    lv_obj_set_style_text_align(widget.label, icon ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
+    const bool centre = item.group == "middle";
+    lv_obj_set_style_text_align(widget.label, (icon || (centre && !widget.sensor_icon)) ? LV_TEXT_ALIGN_CENTER : LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
     lv_label_set_display_text(widget.label, text.c_str());
     const int prefix = sensor_icon_prefix(widget, state.network, state.height);
-    const int desired = std::min(max_item_width, std::max(icon ? 44 : 24, text_width(widget.label, text) + prefix + (icon ? 12 : 2)));
+    const int content_width = text_width(widget.label, text) + prefix;
+    const int desired = std::min(max_item_width, std::max(icon ? 44 : 24, content_width + (icon ? 12 : 2)));
+    size_content(widget, desired, centre && widget.sensor_icon ? std::max(0, desired - content_width) / 2 : 0);
     measured.push_back({index, item.group, desired});
   }
   const auto &title = clock_bar_left_title();
@@ -208,7 +211,6 @@ inline void refresh(bool visible) {
   for (const auto &placement : layout.items) {
     auto &widget = state.widgets[placement.index];
     lv_obj_set_size(widget.box, placement.width, state.height);
-    size_content(widget, placement.width);
     lv_obj_align(widget.box, LV_ALIGN_TOP_LEFT, margin + placement.x, 0);
     clock_bar_set_widget_hidden(widget.box, false);
   }

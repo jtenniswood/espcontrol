@@ -6,7 +6,7 @@ function sameCustomIcon(a: unknown, b: unknown): boolean {
 }
 
 export interface ButtonSettingsIconPickerFeature {
-    init(picker: any, currentIcon: any, onSelect: (icon: any) => void, options?: readonly string[]): void;
+    init(picker: any, currentIcon: any, onSelect: (icon: any) => void): void;
 }
 
 export function createButtonSettingsIconPickerFeature(
@@ -19,7 +19,7 @@ export function createButtonSettingsIconPickerFeature(
 ): ButtonSettingsIconPickerFeature {
     // ── Button Settings Icon Picker ───────────────────────────────────
     // ── Icon picker (optimized) ────────────────────────────────────────────
-    function initIconPicker(this: any, picker?: any, currentIcon?: any, onSelect?: any, options: readonly string[] = ICON_OPTIONS) {
+    function initIconPicker(this: any, picker?: any, currentIcon?: any, onSelect?: any) {
         var input: any = picker.querySelector(".sp-icon-picker-input");
         var dropdown: any = picker.querySelector(".sp-icon-dropdown");
         var preview: any = picker.querySelector(".sp-icon-picker-preview");
@@ -32,7 +32,7 @@ export function createButtonSettingsIconPickerFeature(
         // typed codepoint, so Enter prefers a matching built-in icon.
         var customFirst: any = false;
         function isAvailableCustomIcon(this: any, icon?: any) {
-            var available: readonly string[] = options === ICON_OPTIONS ? availableCustomIcons() : [];
+            var available: readonly string[] = availableCustomIcons();
             for (var i: any = 0; i < available.length; i++) {
                 if (sameCustomIcon(normalizeCustomIcon(available[i]), icon))
                     return true;
@@ -54,7 +54,7 @@ export function createButtonSettingsIconPickerFeature(
                     selectOpt(customEl._optName);
             });
             frag.appendChild(customEl);
-            options.forEach(function (this: any, opt?: any) {
+            ICON_OPTIONS.forEach(function (this: any, opt?: any) {
                 var row: any = document.createElement("div");
                 row.className = "sp-icon-option" + (opt === currentIcon ? " sp-active" : "");
                 row.appendChild(mdiIcon(opt, "sp-icon-option-icon mdi"));

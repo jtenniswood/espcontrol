@@ -9818,12 +9818,12 @@ async function assertClockBarSelectionDiscovery(browser) {
       await page.locator('[data-clockbar-item="network"]').click();
       assert.equal(await page.locator('.sp-selection-label').textContent(), 'Connectivity selected');
       release();
-      await page.locator('[data-clockbar-add]').waitFor();
+      await page.locator('.sp-clockbar-editable').waitFor();
       assert.equal(await page.locator('.sp-selection-label').count(), 0, 'discovery clears the stale fixed-layout selection');
       assert.equal(await page.locator('.sp-clockbar-item[aria-pressed="true"]').count(), 0);
       if (scenario === 'empty') {
         assert.equal(await page.locator('.sp-clockbar-custom').count(), 0);
-        await page.locator('[data-clockbar-add]').click();
+        await page.getByRole("button", {name: "Manage clock bar"}).click();
         await page.getByRole('button', { name: 'Add element', exact: true }).waitFor();
       } else {
         const network = page.locator('.sp-clockbar-custom[aria-label="Connectivity / settings"]');
@@ -9932,52 +9932,46 @@ async function assertEditableClockBar(browser, testCase) {
     await page.waitForSelector("#sp-app");
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await page.waitForSelector("[data-clockbar-add]");
-    const addTarget = page.locator(".sp-topbar [data-clockbar-add]");
-    await page.locator('.sp-topbar').screenshot({ path: path.join(FAILURE_DIR, `clock-bar-add-target-${testCase.slug}.png`) });
-    assert.equal(await addTarget.count(), 1, "add touch point is inside the clock bar preview");
-    assert.equal(await page.locator('.sp-selection-bar [data-clockbar-add]').count(), 0, "adding does not depend on the selection toolbar");
-    await page.locator('.sp-main [data-slot="1"]').click();
-    assert(await addTarget.isVisible(), "add touch point remains visible with a card selected");
-    await addTarget.focus();
-    await addTarget.press("Enter");
+    const manage = page.getByRole("button", { name: "Manage clock bar", exact: true });
+    await manage.click();
+    const overlay = page.locator(".sp-settings-overlay");
+    await overlay.getByRole("button", { name: "Add element", exact: true }).press("Enter");
+    assert.equal(await page.locator(".sp-topbar [data-clockbar-add]").count(), 0);
+    assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
+    assert.equal(await overlay.locator(".sp-field > .sp-field-label").count(), 4);
     await page.locator("#sp-clockbar-add-type").selectOption("humidity");
     await page.locator("#sp-clockbar-entity").fill("sensor.room_humidity");
-    await page.locator("#sp-clockbar-icon").fill("Water Percent");
-    await page.locator(".sp-icon-dropdown").getByText("Water Percent", { exact: true }).click();
+    await page.setViewportSize({width:320, height:740});
+    const modal = overlay.locator(".sp-settings-modal");
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "sensor form fits a narrow screen");
+    await modal.screenshot({path: path.join(FAILURE_DIR, `clock-bar-form-${testCase.slug}.png`)});
+    await page.setViewportSize(testCase.viewport);
+    assert.deepEqual(await page.locator("#sp-clockbar-precision option").allTextContents(), ["10", "10.2", "10.21", "10.213"]);
+    await page.getByLabel("Decimal places").selectOption({label: "10.21"});
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     const humidity = clockBar.layout.items.find(item => item.type === "humidity");
     assert(humidity, "humidity is saved as an explicit sensor type");
-    assert.equal(humidity.icon, "Water Percent", "sensor icon is saved with the element");
     const humidityItem = page.locator(`[data-clockbar-item="${humidity.id}"]`);
-    assert.equal(await humidityItem.locator('.sp-clockbar-sensor-icon.mdi-water-percent').count(), 1);
-    assert(await humidityItem.evaluate(element => {
-      const icon = element.querySelector('.sp-clockbar-sensor-icon').getBoundingClientRect();
-      const text = element.querySelector('.sp-clockbar-value').getBoundingClientRect();
-      return icon.right <= text.left && text.right <= element.getBoundingClientRect().right + 1;
-    }), "sensor icon sits to the left of the reading without overlap");
+    assert.equal(humidity.group, "left");
+    assert.equal(humidity.source, "ha");
+    assert.equal(humidity.precision, 2);
+    assert.equal(await humidityItem.innerText(), "48.00%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
     await page.getByRole("button", { name: "Duplicate", exact: true }).click();
-    await page.waitForSelector("#sp-clockbar-group");
+    await overlay.getByLabel("Element", {exact:true}).waitFor();
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
-    assert.equal(duplicate.icon, "Water Percent", "duplicating a sensor preserves its icon");
-    await page.locator("#sp-clockbar-group").selectOption("right");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "right", duplicate.id);
+    await overlay.getByRole("button", {name:"Save", exact:true}).click();
+    await overlay.waitFor({state:"hidden"});
     await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(page.locator('.sp-clockbar-section[data-clockbar-section="middle"]'));
     await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "middle", duplicate.id);
-    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).click();
-    assert(await addTarget.isVisible(), "add touch point remains visible with an element selected");
-    await addTarget.click();
-    await page.locator("#sp-clockbar-source").selectOption("local");
-    await page.locator("#sp-clockbar-entity").fill("room_temp");
-    await page.locator("#sp-clockbar-icon").fill("Thermometer");
-    await page.locator(".sp-icon-dropdown").getByText("Thermometer", { exact: true }).click();
-    await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
-    await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
-    assert(clockBar.layout.items.some(item => item.source === "local" && item.entity === "room_temp" && item.icon === "Thermometer"));
+    const centred = await page.locator(".sp-topbar").evaluate(bar => {
+      const middle = [...bar.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")].filter(el => el.clientWidth);
+      const bounds = bar.getBoundingClientRect();
+      return middle.length && Math.abs(middle[0].getBoundingClientRect().left + middle.at(-1).getBoundingClientRect().right - bounds.left - bounds.right) <= 2;
+    });
+    assert(centred, "visible middle elements are centred on the whole bar");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
@@ -9986,19 +9980,15 @@ async function assertEditableClockBar(browser, testCase) {
     // A failed save must leave the existing preview and configuration intact.
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    assert.equal(await page.locator("#sp-clockbar-icon").inputValue(), "Water Percent", "reload and edit restore the selected icon");
-    await page.locator("#sp-clockbar-icon").fill("None");
-    await page.locator(".sp-icon-dropdown").getByText("None", { exact: true }).click();
     clockBar.failSave = true;
-    await page.locator("#sp-clockbar-label").fill("Failed edit");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.waitForSelector(".sp-banner.sp-error:not([hidden])");
-    assert.notEqual(clockBar.layout.items.find(item => item.id === humidity.id).label, "Failed edit");
+    await page.getByLabel("Unit", {exact:true}).fill(" RH");
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.getByRole("alert").filter({hasText:"could not be saved"}).waitFor();
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).unit, "%");
     clockBar.failSave = false;
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
-    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).icon, "", "None removes the sensor icon");
-    assert.equal(await humidityItem.locator('.sp-clockbar-sensor-icon').count(), 0);
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.waitFor({state:"hidden"});
+    assert.equal(await humidityItem.innerText(), "48.00 RH");
     await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
     await page.waitForSelector(".sp-clockbar-subpage-title");
     assert.equal(await page.locator('.sp-clockbar-left [data-clockbar-item]:visible').count(), 0, "subpage title replaces left elements");
@@ -10006,7 +9996,7 @@ async function assertEditableClockBar(browser, testCase) {
       const range = document.createRange(); range.selectNodeContents(title);
       return range.getBoundingClientRect().width <= title.clientWidth + 1;
     }), "short titles remain complete when there is room");
-    const boxes = await page.locator('.sp-topbar [data-clockbar-item]:visible,.sp-clockbar-subpage-title:visible,.sp-topbar [data-clockbar-add]:visible').evaluateAll(elements => elements.map(el => { const b = el.getBoundingClientRect(); return { x: b.x, right: b.right }; }).sort((a,b) => a.x-b.x));
+    const boxes = await page.locator('.sp-topbar [data-clockbar-item]:visible,.sp-clockbar-subpage-title:visible').evaluateAll(elements => elements.map(el => { const b = el.getBoundingClientRect(); return { x: b.x, right: b.right }; }).sort((a,b) => a.x-b.x));
     for (let i=1; i<boxes.length; i++) assert(boxes[i].x >= boxes[i-1].right - 1, "visible clock bar elements do not overlap");
     const network = clockBar.layout.items.find(item => item.type === "network");
     if (network) {
@@ -10044,18 +10034,18 @@ async function assertEditableClockBar(browser, testCase) {
       await page.getByRole("button", { name: "Manage clock bar", exact: true }).click();
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.locator("#sp-clockbar-add-type").selectOption("network");
-      await page.locator("#sp-clockbar-group").selectOption("right");
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
-      assert(clockBar.layout.items.some(item => item.type === "network"), "deleted connectivity can be added again");
+      await manage.click();
+      await page.getByLabel("Alignment for Connectivity / settings").selectOption("right");
+      await page.waitForFunction(() => document.querySelector('.sp-clockbar-right [data-clockbar-network]'));
+      await page.locator(".sp-settings-close:visible").click();
     }
     const connectivity = clockBar.layout.items.find(item => item.type === 'network');
     await page.locator(`[data-clockbar-item="${connectivity.id}"]`).click();
     await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
-    await page.waitForSelector('#sp-clockbar-group');
-    await page.locator('#sp-clockbar-group').selectOption('left');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: 'hidden' });
+    await overlay.getByRole('button', { name: 'Save', exact: true }).click();
+    await overlay.waitFor({state:"hidden"});
     assert.equal(await page.locator('[data-clockbar-network]').count(), 2);
     await page.evaluate(() => { window.__clockBarNetworkNodes = Array.from(document.querySelectorAll('[data-clockbar-network]')); });
     for (const [event, icon] of [
@@ -10068,12 +10058,6 @@ async function assertEditableClockBar(browser, testCase) {
       assert(await page.evaluate(() => window.__clockBarNetworkNodes.every(el => el.isConnected)), 'network updates preserve the existing elements');
     }
     await page.setViewportSize({ width: 320, height: 740 });
-    assert(await addTarget.isVisible(), "add touch point remains visible on a phone");
-    await page.waitForFunction(() => {
-      const button = document.querySelector('.sp-topbar [data-clockbar-add]');
-      const target = button.getBoundingClientRect(), bar = button.closest('.sp-topbar').getBoundingClientRect();
-      return target.left >= bar.left - 1 && target.right <= bar.right + 1 && target.top >= bar.top - 1 && target.bottom <= bar.bottom + 1;
-    });
     const visibleItem = page.locator(".sp-topbar [data-clockbar-item]:visible").first();
     await visibleItem.click();
     assert(await page.locator(".sp-selection-bar").evaluate(bar => {
@@ -10085,34 +10069,31 @@ async function assertEditableClockBar(browser, testCase) {
     await page.setViewportSize(testCase.viewport);
     assert.deepEqual(errors, [], "clock bar editor raises no browser errors");
     await page.screenshot({ path: path.join(FAILURE_DIR, `editable-clock-bar-${testCase.slug}.png`) });
-    // Empty and crowded layouts must both keep the add location discoverable.
+    // The manager is also the entry point for empty and full layouts.
     clockBar.layout = { version: 1, items: [] };
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await addTarget.waitFor({ state: "visible" });
-    assert(await addTarget.isEnabled(), "an empty bar retains the add touch point");
-    assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0, "the placeholder is never a saved element");
-    await addTarget.click();
+    await manage.click();
+    assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
+    await overlay.getByRole("button", {name:"Add element"}).click();
     await page.locator("#sp-clockbar-add-type").selectOption("network");
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
-    assert.equal(clockBar.layout.items.length, 1, "the empty bar can be populated directly from its touch point");
+    assert.equal(clockBar.layout.items.length, 1, "the manager can populate an empty bar");
     const networkTemplate = clockBar.layout.items[0];
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({ ...networkTemplate, id: "full" + index, group: "right" }));
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await addTarget.waitFor({ state: "visible" });
-    await page.waitForFunction(() => document.querySelector('[data-clockbar-add]')?.disabled);
-    assert.equal(await addTarget.getAttribute('title'), "Clock bar limit reached (12 elements)");
-    const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible,.sp-topbar [data-clockbar-add]').evaluateAll(elements => elements.map(el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right }; }).sort((a,b) => a.left-b.left));
-    for (let i=1; i<crowded.length; i++) assert(crowded[i].left >= crowded[i-1].right - 1, "crowded bar keeps the add target separate from readings");
-    await addTarget.evaluate(button => button.click());
-    assert.equal(await page.locator('.sp-settings-overlay.sp-visible').count(), 0, "disabled add target cannot exceed the limit");
+    await manage.click();
+    assert(await overlay.getByRole("button", {name:"12-element limit reached"}).isDisabled());
+    assert.equal(await overlay.locator(".sp-clockbar-manager-row").count(), 12);
+    const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
+    for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
     assert.equal(clockBar.layout.items.length, 12);
     assert.deepEqual(errors, [], "empty and full clock bars raise no browser errors");
-    console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/local/save failure/reload/title checks passed.`);
+    console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
   } finally { await context.close(); }
 }
 

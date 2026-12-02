@@ -73,23 +73,23 @@ The clock bar is the narrow status area at the top of the panel. Enable it in **
 
 ### Add and arrange elements
 
-Tap the dashed **+** slot at the end of the clock bar in the **Layout** preview to add an element. It stays available while a card or clock bar element is selected. The slot is an editor control and is not shown on the physical panel; it becomes disabled at the 12-element limit. With no card selected, **Manage clock bar** above the preview also lists all configured elements. Select an existing element to **Edit**, **Duplicate**, or **Delete** it. Right-clicking an element offers the same actions.
+With no card selected, open **Manage clock bar** above the **Layout** preview and choose **Add element**. Select an existing element to **Edit**, **Duplicate**, or **Delete** it. Right-clicking an element offers the same actions.
 
 In **Manage clock bar**, choose **Left**, **Centre**, or **Right** beside an element. It moves to the end of that group. Use the up and down arrows to change its order within the group. Each move saves immediately. Tap an element’s name to edit its details. You can also drag elements directly in the preview. The highlighted edge shows where the element will land.
 
-The middle group is centred in the space between the outer groups. All pages share one layout. On subpages and while a card control or Settings is open, the page or control title replaces the left group and can temporarily displace middle elements. Closing the control restores the normal arrangement.
+The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 
 Long readings are truncated. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Manage clock bar** lists them even when they are hidden in the preview. The preview uses example sensor values; check the physical panel with your actual readings.
 
 ### Available elements
 
-- **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose **Home Assistant** and a `sensor` entity, or **Local sensor** and a numeric sensor on the panel. Local readings continue working without Home Assistant. The local picker includes internal diagnostics; you can also enter the sensor's ESPHome `object_id` manually.
+- **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose a numeric Home Assistant `sensor` entity. New elements start on the left.
 - **Clock:** follows the device's [time format and timezone](/settings/system#time).
 - **Connectivity / settings:** shows network status. Tap it on the panel to open Settings.
 - **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.
 - **Device battery status:** available on battery-capable hardware.
 
-Sensor elements support an optional icon, short label, unit suffix and decimal places. Choose an icon using the same searchable picker as cards; it appears to the left of the label and reading. Choose **None** to remove it. Set the unit to match the sensor's reading; changing the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
+Choose the unit suffix and a precision example, such as **10.2** for one decimal place. Use the sensor’s own unit because the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
 
 A bar supports up to 12 elements, including duplicates. Every built-in element can be deleted and added again. If you delete every connectivity/settings element, add one back through the web editor to restore that settings entry point on the panel.
 

@@ -27,7 +27,7 @@ export interface ButtonSettingsSelectionFeature {
 
 export interface ButtonSettingsSelectionDependencies {
     readonly document: Document;
-    readonly fields: Pick<ControlsFieldsFeature, "fieldLabel" | "toggleRow" | "selectField">;
+    readonly fields: Pick<ControlsFieldsFeature, "fieldLabel" | "toggleRow" | "selectField" | "fieldWithControl" | "textInput">;
     readonly renderPreview: () => void;
     readonly renderButtonSettings: (force?: boolean) => void;
     readonly showSelectionMenu: (event?: any) => void;
@@ -48,7 +48,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         setItemVisible: setClockBarItemVisible,
     } = clockBar;
     const editor = createClockBarEditor(runtime, clockBar, {
-        entityInput, locked: isConfigLocked, close: closeSettings,
+        entityInput, fields: dependencies.fields, createActionButton, locked: isConfigLocked, close: closeSettings,
     });
     // ── Button Settings Selection ─────────────────────────────────────
     function hideSettingsOverlay(this: any) {

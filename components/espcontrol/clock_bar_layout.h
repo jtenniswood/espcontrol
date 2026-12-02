@@ -34,27 +34,20 @@ inline Layout place(const std::vector<MeasuredItem> &input, int width, int gap, 
     for (const auto &item : items) result += item.width;
     return result;
   };
-  auto required = [&]() {
-    int total = 0, count = 0;
-    for (int w : {title_width ? title_width : size(left), size(middle), size(right)}) {
-      if (w > 0) { total += w; count++; }
-    }
-    return total + std::max(0, count - 1) * gap;
-  };
-  while (required() > width && !middle.empty()) middle.pop_back();
-  while (required() > width && !left.empty()) left.pop_back();
+  const int right_width = size(right);
+  const int inset = std::max(title_width ? title_width : size(left), right_width);
+  const int centre_space = width - 2 * (inset ? inset + gap : 0);
+  while (!middle.empty() && size(middle) > centre_space) middle.pop_back();
+  while (!left.empty() && size(left) + (right_width ? gap : 0) + right_width > width) left.pop_back();
   while ((size(right) > width || (title_width > 0 && size(right) + gap + std::min(title_width, 48) > width)) && !right.empty()) right.erase(right.begin());
   Layout result;
   const int rw = size(right);
   result.title_width = title_width ? std::max(0, std::min(title_width, width - rw - (rw ? gap : 0))) : 0;
-  const int lw = result.title_width ? result.title_width : size(left);
   auto append = [&](const std::vector<MeasuredItem> &items, int x) {
     for (const auto &item : items) { result.items.push_back({item.index, x, item.width}); x += item.width + gap; }
   };
   append(left, 0);
-  const int start = lw ? lw + gap : 0;
-  const int end = width - rw - (rw ? gap : 0);
-  append(middle, start + std::max(0, end - start - size(middle)) / 2);
+  append(middle, (width - size(middle)) / 2);
   append(right, width - rw);
   return result;
 }
