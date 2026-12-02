@@ -508,7 +508,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (view.confirmation && !actions_.confirmation) return false;
         if (view.kind == BasicCardKind::AGENDA) {
           if (!actions_.agenda || !actions_.agenda_revision) return false;
-          if (view.agenda_view == AgendaView::TODAY) {
+          if (view.agenda.view == AgendaView::TODAY) {
             for (const auto& w : widgets_) if (!w.forecast) return false;
           } else {
             label_capacity = std::max(label_capacity, sizeof(AgendaAppointment::title));
@@ -1133,14 +1133,14 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
-      if (definition.kind == BasicCardKind::AGENDA && definition.agenda_view != AgendaView::TODAY) {
+      if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY) {
         bool loading = false;
         const auto* agenda = actions_.agenda(actions_.owner, definition.entity, true, loading);
-        const bool current = definition.agenda_view == AgendaView::NOW;
+        const bool current = definition.agenda.view == AgendaView::NOW;
         const auto* appointment = !agenda ? nullptr : current ? &agenda->now : &agenda->next;
         expanded_appointment = s.cell.column_span > 1 || s.cell.row_span > 1;
         if (expanded_appointment && appointment && appointment->present)
-          agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, current,
+          agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, definition.agenda.detail, current,
                                agenda->received_ms, agenda->sampled_ms, theme_.translate);
         if (appointment && appointment->present && appointment->title[0]) {
           std::snprintf(value.text, sizeof(value.text), "%s", appointment->title);
@@ -1478,7 +1478,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     if(now_playing)media_layout_dirty_=true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
-    else if (definition.kind == BasicCardKind::AGENDA && definition.agenda_view == AgendaView::TODAY)
+    else if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view == AgendaView::TODAY)
       update_agenda(s);
     else if (definition.kind == BasicCardKind::IMAGE)
       update_image(s, value);
@@ -2967,7 +2967,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* port = shell->port;
     if (!port->active_.arena || !shell->token.binding) return;
     if (shell->definition && shell->definition->definition.kind == BasicCardKind::AGENDA &&
-        shell->definition->definition.agenda_view == AgendaView::TODAY) {
+        shell->definition->definition.agenda.view == AgendaView::TODAY) {
       if (lv_event_get_code(event) == LV_EVENT_DRAW_MAIN) port->draw_agenda(*shell, event);
       return;
     }
@@ -3009,7 +3009,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto& definition = shell->definition->definition;
     const auto& widgets = shell->port->widgets_[shell->index];
     if ((definition.kind == BasicCardKind::WEATHER && definition.weather.mode != BasicWeatherMode::CURRENT) ||
-        (definition.kind == BasicCardKind::AGENDA && definition.agenda_view != AgendaView::TODAY &&
+        (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY &&
          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(widgets.sensor_container)))
       position_reading_title(widgets);
   }

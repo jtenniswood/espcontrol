@@ -1,6 +1,7 @@
 import { cardSizeDefinition } from "../model/grid";
-import type { CardDefinition, CardRegistry } from "../application/card_registry";
-import { cardContractDefaultConfig, cardContractDomains } from "../generated/card_contract";
+import type { CardDefinition, CardRegistry, CardUiServices } from "../application/card_registry";
+import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
+import { cardContractDefaultConfig, cardContractDomains, cardContractOptions } from "../generated/card_contract";
 
 const AGENDA_METADATA = {
   entity: {
@@ -12,7 +13,21 @@ const AGENDA_METADATA = {
   },
 };
 
-export function registerAgendaCardType(registry: CardRegistry): void {
+const SUPPORTING_INFORMATION = "supporting_information";
+type CompactAgendaType = "agenda_now" | "agenda_next";
+
+function agendaDetails(type: CompactAgendaType, options: string) {
+  const spec = cardContractOptions(type).find(option => option.name === SUPPORTING_INFORMATION);
+  const stored = configOptionValue(options, SUPPORTING_INFORMATION);
+  const fallback = spec?.defaultValue ?? "countdown";
+  return {
+    choices: spec?.values ?? [],
+    selected: spec?.values?.includes(stored) ? stored : fallback,
+    fallback,
+  };
+}
+
+export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiServices): void {
   const agendaSettings = (type: "agenda" | "agenda_now" | "agenda_next", label: string): CardDefinition => ({
     label,
     allowInSubpage: true,
@@ -43,22 +58,39 @@ export function registerAgendaCardType(registry: CardRegistry): void {
     },
   });
 
-  const compact = (type: "agenda_now" | "agenda_next", label: string, icon: string,
-                   title: string, timing: string): CardDefinition => ({
-    ...agendaSettings(type, label),
-    renderPreview(_button, helpers) {
-      const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
-      const caption = '<span class="sp-btn-label">' + title + '</span>';
-      const detail = '<span class="sp-card-sublabel">' + timing + '</span>';
-      return {
-        iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
-        labelHtml: rowSpan > 1 || colSpan > 1
-          ? '<span class="sp-btn-label-row sp-card-label-stack">' + caption + detail + '</span>'
-          : caption,
-        labelEditable: false,
-      };
-    },
-  });
-  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-calendar-check", "Dentist", "32 min left"));
-  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice", "In 23 min"));
+  const compact = (type: CompactAgendaType, label: string, icon: string,
+                   title: string, range: string, timing: string): CardDefinition => {
+    const settings = agendaSettings(type, label);
+    return {
+      ...settings,
+      renderSettings(panel, button, slot, helpers) {
+        settings.renderSettings?.(panel, button, slot, helpers);
+        const detail = agendaDetails(type, button.options);
+        const labels: Record<string, string> = { off: "Off", countdown: "Countdown", time_range: "Time Range" };
+        const field = helpers.selectField("Supporting Information", helpers.idPrefix + "supporting-information",
+          detail.choices.map(value => [value, labels[value]]), detail.selected, function (this: HTMLSelectElement) {
+            button.options = setConfigOptionValue(button.options, SUPPORTING_INFORMATION,
+              this.value === detail.fallback ? "" : this.value);
+            helpers.saveField("options", button.options);
+            cardUi.renderPreview();
+          });
+        panel.appendChild(field.field);
+      },
+      renderPreview(button, helpers) {
+        const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
+        const { selected } = agendaDetails(type, button.options);
+        const caption = '<span class="sp-btn-label">' + title + '</span>';
+        const detail = '<span class="sp-card-sublabel">' + (selected === "time_range" ? range : timing) + '</span>';
+        return {
+          iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
+          labelHtml: (rowSpan > 1 || colSpan > 1) && selected !== "off"
+            ? '<span class="sp-btn-label-row sp-card-label-stack">' + caption + detail + '</span>'
+            : caption,
+          labelEditable: false,
+        };
+      },
+    };
+  };
+  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-calendar-check", "Dentist", "09:30 - 10:30", "32 min left"));
+  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice", "16:00 - 17:00", "In 23 min"));
 }

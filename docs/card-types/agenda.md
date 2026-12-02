@@ -15,6 +15,10 @@ The panel needs [permission to perform Home Assistant actions](/getting-started/
 
 ## Now and Next
 
-Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon and the event title. They fit in a single slot. A **Wide**, **Tall**, or larger card shows one extra detail. For timed events today, that’s the countdown. For later events, it’s **Tomorrow** or the date. An all-day event happening today shows **All day**.
+Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon and the event title. They fit in a single slot. A **Wide**, **Tall**, or larger card can show one extra detail. Choose **Supporting Information** in the editor.
+
+- **Countdown** shows minutes left on Now or minutes until a same-day event on Next. For later events, Next shows **Tomorrow** or the date.
+- **Time Range** shows the start and end time, or **All day** for an all-day event.
+- **Off** hides the extra detail.
 
 **Now** shows an event already in progress, with timed events taking priority over all-day events. It shows **Free** between events. **Next** shows the first event that has yet to start and looks up to 30 days ahead. Both cards update when an event starts or ends.

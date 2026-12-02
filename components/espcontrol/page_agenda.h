@@ -12,6 +12,18 @@
 
 namespace espcontrol::pages {
 enum class AgendaView : uint8_t { TODAY, NOW, NEXT };
+enum class AgendaDetail : uint8_t { COUNTDOWN, TIME_RANGE, OFF };
+
+struct AgendaCardOptions {
+  AgendaView view;
+  AgendaDetail detail;
+};
+
+inline AgendaDetail agenda_detail_mode(std::string_view value) {
+  return value == "off" ? AgendaDetail::OFF
+       : value == "time_range" ? AgendaDetail::TIME_RANGE
+       : AgendaDetail::COUNTDOWN;
+}
 
 struct AgendaRow {
   char time[6]{};
@@ -19,7 +31,7 @@ struct AgendaRow {
 };
 struct AgendaAppointment {
   char title[97]{};
-  char day[6]{};
+  char day[6]{}, start[6]{}, end[6]{};
   uint32_t seconds_remaining{0};
   bool present{false}, timed{false};
 };
@@ -57,13 +69,18 @@ inline uint32_t agenda_next_minute(const AgendaAppointment& event, uint32_t rece
 
 using AgendaTranslate = const char* (*)(const char*);
 inline void agenda_format_detail(char* out, size_t capacity, const AgendaAppointment& event,
-                                 bool current, uint32_t received, uint32_t now,
+                                 AgendaDetail detail, bool current, uint32_t received, uint32_t now,
                                  AgendaTranslate translate) {
   const auto localized = [translate](const char* text) {
     const auto* result = translate ? translate(text) : nullptr;
     return result ? result : text;
   };
-  if (event.day[0]) {
+  if (detail == AgendaDetail::OFF) {
+    if (capacity) out[0] = '\0';
+  } else if (detail == AgendaDetail::TIME_RANGE) {
+    if (event.timed) std::snprintf(out, capacity, "%s - %s", event.start, event.end);
+    else std::snprintf(out, capacity, "%s", localized("All day"));
+  } else if (event.day[0]) {
     const auto* day = std::string_view(event.day) == "T" ? localized("Tomorrow") : event.day;
     std::snprintf(out, capacity, "%s", day);
   } else if (event.timed) {
@@ -76,7 +93,7 @@ inline void agenda_format_detail(char* out, size_t capacity, const AgendaAppoint
 }
 
 inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
-  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG5\n") return false;
+  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG6\n") return false;
   payload.remove_prefix(4);
   const auto line = [&]() {
     const auto end = payload.find('\n');
@@ -124,15 +141,20 @@ inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
     if (!number(field(), dest.seconds_remaining) || dest.seconds_remaining > AGENDA_MAX_COUNTDOWN_SECONDS)
       return false;
     const auto day = field();
-    const auto timed = field();
+    const auto start = field();
+    const auto end = field();
     const auto digit = [](char value) { return value >= '0' && value <= '9'; };
     if (!complete) return false;
     if (!day.empty() && day != "T" &&
         (day.size() != 5 || !digit(day[0]) || !digit(day[1]) || day[2] != '/' ||
          !digit(day[3]) || !digit(day[4]))) return false;
     std::memcpy(dest.day, day.data(), day.size());
-    if (timed != "0" && timed != "1") return false;
-    dest.timed = timed == "1";
+    if (start != "A" || !end.empty()) {
+      if (!valid_time(start) || !valid_time(end)) return false;
+      std::memcpy(dest.start, start.data(), start.size());
+      std::memcpy(dest.end, end.data(), end.size());
+      dest.timed = true;
+    }
     copy_title(entry, dest.title, sizeof(dest.title));
     dest.present = true;
     return true;

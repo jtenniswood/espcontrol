@@ -340,10 +340,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
   } else if (type == "agenda" || type == "agenda_now" || type == "agenda_next") {
     out.kind = BasicCardKind::AGENDA;
-    out.agenda_view = type == "agenda_now" ? AgendaView::NOW
-                    : type == "agenda_next" ? AgendaView::NEXT : AgendaView::TODAY;
-    if (out.agenda_view != AgendaView::TODAY)
-      out.icon = out.icon_on = out.agenda_view == AgendaView::NOW ? "Calendar Check" : "Event Upcoming";
+    out.agenda = {type == "agenda_now" ? AgendaView::NOW
+                  : type == "agenda_next" ? AgendaView::NEXT : AgendaView::TODAY,
+                  agenda_detail_mode(cfg_option_value(options, "supporting_information"))};
+    if (out.agenda.view != AgendaView::TODAY)
+      out.icon = out.icon_on = out.agenda.view == AgendaView::NOW ? "Calendar Check" : "Event Upcoming";
     out.label = out.sensor = out.unit = {};
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;

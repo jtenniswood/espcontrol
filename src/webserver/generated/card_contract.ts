@@ -186,7 +186,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "domains": [
       "calendar"
     ],
-    "options": [],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "countdown",
+          "time_range"
+        ],
+        "defaultValue": "countdown",
+        "omitDefault": true
+      }
+    ],
     "normalization": {
       "fields": {
         "label": {
@@ -202,7 +215,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "clear"
         },
         "options": {
-          "policy": "clear"
+          "policy": "keep"
         },
         "entity": {
           "policy": "keep"
@@ -221,7 +234,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -241,7 +256,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "domains": [
       "calendar"
     ],
-    "options": [],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "countdown",
+          "time_range"
+        ],
+        "defaultValue": "countdown",
+        "omitDefault": true
+      }
+    ],
     "normalization": {
       "fields": {
         "label": {
@@ -257,7 +285,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "policy": "clear"
         },
         "options": {
-          "policy": "clear"
+          "policy": "keep"
         },
         "entity": {
           "policy": "keep"
@@ -276,7 +304,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       "unknownOptions": "drop",
-      "canonicalOptionOrder": []
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
     },
     "default": {
       "entity": "",
@@ -5432,6 +5462,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "supporting_information": "supporting_information",
   "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
   "threshold_colors": "threshold_colors",
