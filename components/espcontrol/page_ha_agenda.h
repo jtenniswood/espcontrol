@@ -10,25 +10,43 @@ namespace espcontrol::pages {
 inline std::string agenda_response_template(const std::string& entity) {
   // Keep calendar descriptions, locations and long event lists on Home Assistant.
   return "{% set items = response['" + entity + "']['events'] %}"
-    "{% set ns = namespace(rows=[]) %}"
-    "{% set now_ts = as_timestamp(now()) %}"
+    "{% set ns = namespace(rows=[], current=none, upcoming=none) %}"
+    "{% set local_now = now() %}"
+    "{% set now_ts = as_timestamp(local_now) %}"
     "{% set midnight = as_timestamp(today_at() + timedelta(days=1)) %}"
     "{% for event in items %}"
       "{% set all_day = event.start | length == 10 %}"
       "{% set start = as_datetime(event.start, none) %}"
       "{% set end = as_datetime(event.end, none) %}"
       "{% if start is not none and end is not none %}"
-        "{% set start = start.replace(tzinfo=now().tzinfo) if start.tzinfo is none else start %}"
-        "{% set end = end.replace(tzinfo=now().tzinfo) if end.tzinfo is none else end %}"
-        "{% if as_timestamp(start) < midnight and as_timestamp(end) > now_ts %}"
-          "{% set ns.rows = ns.rows + [{'rank': 0 if all_day else 1, "
-            "'start': as_timestamp(start), 'time': 'A' if all_day else as_local(start).strftime('%H:%M'), "
-            "'title': (event.summary or '')[:96] | replace('\\n', ' ') | replace('\\r', ' ') }] %}"
+        "{% set start = as_local(start.replace(tzinfo=local_now.tzinfo) if start.tzinfo is none else start) %}"
+        "{% set end = as_local(end.replace(tzinfo=local_now.tzinfo) if end.tzinfo is none else end) %}"
+        "{% set from_ts = as_timestamp(start) %}{% set to_ts = as_timestamp(end) %}"
+        "{% if to_ts > now_ts %}"
+          "{% set row = {'rank': 0 if all_day else 1, 'start': from_ts, 'end': to_ts, "
+            "'time': 'A' if all_day else start.strftime('%H:%M'), "
+            "'range': (start.strftime('%d/%m ') if start.date() > local_now.date() else '') "
+              "~ ('A' if all_day else start.strftime('%H:%M') ~ '-' ~ end.strftime('%H:%M')), "
+            "'title': (event.summary or '')[:96] | replace('\\n', ' ') | replace('\\r', ' ') } %}"
+          "{% if from_ts < midnight %}{% set ns.rows = ns.rows + [row] %}{% endif %}"
+          "{% if from_ts <= now_ts %}"
+            "{% if not ns.current or row.rank > ns.current.rank or "
+                "(row.rank == ns.current.rank and from_ts < ns.current.start) %}"
+              "{% set ns.current = row %}"
+            "{% endif %}"
+          "{% elif not ns.upcoming or from_ts < ns.upcoming.start %}"
+            "{% set ns.upcoming = row %}"
+          "{% endif %}"
         "{% endif %}"
       "{% endif %}"
     "{% endfor %}"
+    "{% set boundary = [midnight, ns.current.end if ns.current else midnight, "
+                         "ns.upcoming.start if ns.upcoming else midnight] | min %}"
     "{% set ordered = ns.rows | sort(attribute='start') | sort(attribute='rank') %}"
-    "{{ 'AG1\\n' ~ ((midnight - now_ts) | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
+    "{{ 'AG2\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
+    "{% for event in [ns.current, ns.upcoming] %}"
+      "{{ (event.range ~ '|' ~ event.title if event else '-') ~ '\\n' }}"
+    "{% endfor %}"
     "{% for row in ordered[:3] %}{{ row.time ~ '|' ~ row.title ~ '\\n' }}{% endfor %}";
 }
 
@@ -40,7 +58,7 @@ class PageHaAgenda {
   ~PageHaAgenda() { clear(); }
   uint32_t revision() const { return revision_; }
 
-  // Only visible, Large cards request entries. Five fit in a 20-slot grid.
+  // A visible card shares an entry with any other view of the same calendar.
   const AgendaSnapshot* view(std::string_view entity, bool request, bool& loading) {
     loading = false;
     if (!agenda_entity_valid(entity) || !ha_api_state_connected()) return nullptr;
@@ -119,10 +137,10 @@ class PageHaAgenda {
     return nullptr;
   }
   void finish(Entry& entry, const char* payload) {
-    const auto length = payload ? strnlen(payload, 1401) : 0;
+    const auto length = payload ? strnlen(payload, AGENDA_MAX_PAYLOAD_BYTES + 1) : 0;
     entry.valid = length && agenda_parse({payload, length}, entry.data);
     const uint32_t now = esphome::millis();
-    entry.expires = now + (entry.valid ? entry.data.seconds_to_midnight * 1000 : 0);
+    entry.expires = now + (entry.valid ? entry.data.seconds_to_boundary * 1000 : 0);
     entry.refresh = now + (entry.valid ? std::min<uint32_t>(900000, entry.expires - now) : 60000);
     entry.due = false;
     ++revision_;
@@ -147,8 +165,9 @@ class PageHaAgenda {
     ha_action_add_entity(req, entry.entity);
     req.data_template.init(1);
     // The action defaults to now and includes events whose exclusive end is later.
+    // Include the next 30 full local days for the Next card.
     ha_action_add_data_template(req, "end_date_time",
-      "{{ (today_at() + timedelta(days=1)).isoformat() }}");
+      "{{ (today_at() + timedelta(days=31)).isoformat() }}");
     const std::string response_template = agenda_response_template(entry.entity);
     req.response_template = decltype(req.response_template)(response_template);
     if (!ha_register_action_response_callback(id, [this, id](const esphome::api::ActionResponse& response) {
@@ -175,7 +194,7 @@ class PageHaAgenda {
       cancel("agenda send failed");
     }
   }
-  std::array<Entry, 6> entries_{};
+  std::array<Entry, MAX_GRID_SLOTS + 1> entries_{};
   Entry* pending_{nullptr};
   uint64_t use_{0};
   uint32_t call_id_{0}, started_{0}, generation_{0}, revision_{0};

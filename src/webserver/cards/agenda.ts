@@ -1,5 +1,5 @@
 import { cardSizeDefinition } from "../model/grid";
-import type { CardRegistry } from "../application/card_registry";
+import type { CardDefinition, CardRegistry } from "../application/card_registry";
 import { cardContractDefaultConfig, cardContractDomains } from "../generated/card_contract";
 
 const AGENDA_METADATA = {
@@ -13,17 +13,20 @@ const AGENDA_METADATA = {
 };
 
 export function registerAgendaCardType(registry: CardRegistry): void {
-  registry.register("agenda", {
-    label: "Agenda",
+  const agendaSettings = (type: "agenda" | "agenda_now" | "agenda_next", label: string): CardDefinition => ({
+    label,
     allowInSubpage: true,
     hideLabel: true,
     cardMetadata: AGENDA_METADATA,
-    defaultConfig: () => cardContractDefaultConfig("agenda"),
-    onSelect: (button) => { Object.assign(button, cardContractDefaultConfig("agenda")); },
+    defaultConfig: () => cardContractDefaultConfig(type),
+    onSelect: (button: object) => { Object.assign(button, cardContractDefaultConfig(type)); },
     renderSettings(panel, button, _slot, helpers) {
       const { input } = helpers.renderCardEntityField(panel, button, helpers, AGENDA_METADATA);
       helpers.requireEntityDomain(input, ["calendar"], "Choose a calendar entity (calendar.*).");
     },
+  });
+  registry.register("agenda", {
+    ...agendaSettings("agenda", "Agenda"),
     renderPreview(_button, helpers) {
       const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
       const large = rowSpan >= 2 && colSpan >= 2;
@@ -39,4 +42,20 @@ export function registerAgendaCardType(registry: CardRegistry): void {
       };
     },
   });
+
+  const compact = (type: "agenda_now" | "agenda_next", label: string, icon: string,
+                   title: string, time: string): CardDefinition => ({
+    ...agendaSettings(type, label),
+    renderPreview() {
+      return {
+        iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
+        labelHtml: '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' + label +
+          '</span><span class="sp-card-sublabel">' + title +
+          '</span><span class="sp-card-sublabel">' + time + '</span></span>',
+        labelEditable: false,
+      };
+    },
+  });
+  registry.register("agenda_now", compact("agenda_now", "Now", "clock-outline", "Dentist", "09:30-10:00"));
+  registry.register("agenda_next", compact("agenda_next", "Next", "progress-clock", "Football practice", "16:00-17:00"));
 }

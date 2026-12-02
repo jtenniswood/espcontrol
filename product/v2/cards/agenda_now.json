@@ -1,0 +1,55 @@
+{
+  "label": "Now",
+  "allowInSubpage": true,
+  "domains": [
+    "calendar"
+  ],
+  "options": [],
+  "normalization": {
+    "fields": {
+      "label": {
+        "policy": "clear"
+      },
+      "sensor": {
+        "policy": "clear"
+      },
+      "unit": {
+        "policy": "clear"
+      },
+      "precision": {
+        "policy": "clear"
+      },
+      "options": {
+        "policy": "clear"
+      },
+      "entity": {
+        "policy": "keep"
+      },
+      "icon": {
+        "policy": "default",
+        "value": "Clock"
+      },
+      "icon_on": {
+        "policy": "default",
+        "value": "Auto"
+      },
+      "type": {
+        "policy": "default",
+        "value": "agenda_now"
+      }
+    },
+    "unknownOptions": "drop",
+    "canonicalOptionOrder": []
+  },
+  "default": {
+    "entity": "",
+    "label": "",
+    "icon": "Clock",
+    "icon_on": "Auto",
+    "sensor": "",
+    "unit": "",
+    "type": "agenda_now",
+    "precision": "",
+    "options": ""
+  }
+}

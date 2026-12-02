@@ -2,6 +2,68 @@
   "baselineVersion": 1,
   "cases": [
     {
+      "name": "agenda_now: now",
+      "sourceKind": "contract",
+      "sourceType": "agenda_now",
+      "mode": "now",
+      "canonicalType": "agenda_now",
+      "web": {
+        "registration": "agenda_now",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "c57fa0daa6e46eda"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "agenda_next: next",
+      "sourceKind": "contract",
+      "sourceType": "agenda_next",
+      "mode": "next",
+      "canonicalType": "agenda_next",
+      "web": {
+        "registration": "agenda_next",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "dc86d07bcfb41fe1"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
       "name": "agenda: today",
       "sourceKind": "contract",
       "sourceType": "agenda",

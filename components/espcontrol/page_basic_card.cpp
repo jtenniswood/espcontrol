@@ -400,8 +400,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if (supporting == "source" && !copy(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION), out.time_unit))
         return false;
     }
-  } else if (type == "agenda") {
+  } else if (type == "agenda" || type == "agenda_now" || type == "agenda_next") {
     out.kind = BasicCardKind::AGENDA;
+    out.agenda_view = type == "agenda_now" ? AgendaView::NOW
+                    : type == "agenda_next" ? AgendaView::NEXT : AgendaView::TODAY;
+    if (out.agenda_view != AgendaView::TODAY)
+      out.icon = out.icon_on = out.agenda_view == AgendaView::NOW ? "Clock" : "Progress Clock";
     out.label = out.sensor = out.unit = {};
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;

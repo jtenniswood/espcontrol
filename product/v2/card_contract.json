@@ -691,6 +691,30 @@
           "runtimeAllocation": false,
           "subpage": true
         }
+      },
+      "agenda_now": {
+        "driver": "agenda",
+        "capabilities": {
+          "informationOnly": true,
+          "subscriptions": true,
+          "actions": false,
+          "numericControl": false,
+          "modal": false,
+          "runtimeAllocation": false,
+          "subpage": true
+        }
+      },
+      "agenda_next": {
+        "driver": "agenda",
+        "capabilities": {
+          "informationOnly": true,
+          "subscriptions": true,
+          "actions": false,
+          "numericControl": false,
+          "modal": false,
+          "runtimeAllocation": false,
+          "subpage": true
+        }
       }
     }
   },
@@ -5532,6 +5556,116 @@
         "precision": "",
         "options": ""
       }
+    },
+    "agenda_next": {
+      "label": "Next",
+      "allowInSubpage": true,
+      "domains": [
+        "calendar"
+      ],
+      "options": [],
+      "normalization": {
+        "fields": {
+          "label": {
+            "policy": "clear"
+          },
+          "sensor": {
+            "policy": "clear"
+          },
+          "unit": {
+            "policy": "clear"
+          },
+          "precision": {
+            "policy": "clear"
+          },
+          "options": {
+            "policy": "clear"
+          },
+          "entity": {
+            "policy": "keep"
+          },
+          "icon": {
+            "policy": "default",
+            "value": "Progress Clock"
+          },
+          "icon_on": {
+            "policy": "default",
+            "value": "Auto"
+          },
+          "type": {
+            "policy": "default",
+            "value": "agenda_next"
+          }
+        },
+        "unknownOptions": "drop",
+        "canonicalOptionOrder": []
+      },
+      "default": {
+        "entity": "",
+        "label": "",
+        "icon": "Progress Clock",
+        "icon_on": "Auto",
+        "sensor": "",
+        "unit": "",
+        "type": "agenda_next",
+        "precision": "",
+        "options": ""
+      }
+    },
+    "agenda_now": {
+      "label": "Now",
+      "allowInSubpage": true,
+      "domains": [
+        "calendar"
+      ],
+      "options": [],
+      "normalization": {
+        "fields": {
+          "label": {
+            "policy": "clear"
+          },
+          "sensor": {
+            "policy": "clear"
+          },
+          "unit": {
+            "policy": "clear"
+          },
+          "precision": {
+            "policy": "clear"
+          },
+          "options": {
+            "policy": "clear"
+          },
+          "entity": {
+            "policy": "keep"
+          },
+          "icon": {
+            "policy": "default",
+            "value": "Clock"
+          },
+          "icon_on": {
+            "policy": "default",
+            "value": "Auto"
+          },
+          "type": {
+            "policy": "default",
+            "value": "agenda_now"
+          }
+        },
+        "unknownOptions": "drop",
+        "canonicalOptionOrder": []
+      },
+      "default": {
+        "entity": "",
+        "label": "",
+        "icon": "Clock",
+        "icon_on": "Auto",
+        "sensor": "",
+        "unit": "",
+        "type": "agenda_now",
+        "precision": "",
+        "options": ""
+      }
     }
   },
   "migrationActions": {
@@ -5814,6 +5948,8 @@
     "subpage": "G",
     "flights": "FL",
     "gpio_relay": "GR",
-    "agenda": "AG"
+    "agenda": "AG",
+    "agenda_now": "AN",
+    "agenda_next": "AX"
   }
 }
