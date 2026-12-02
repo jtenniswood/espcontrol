@@ -72,11 +72,11 @@ try {
   await sample("restored before MCP start");
   await mcp.connect(transport);
   console.log(JSON.stringify({ phase: "MCP idle", connectorRssKiB: rss(transport.pid) }));
-  const listed = await mcp.callTool({ name: "read_layout" });
+  const listed = await mcp.callTool({ name: "espdesktop_read_layout" });
   const layout = listed.structuredContent;
   assert.ok(layout && typeof layout === "object" && "cards" in layout);
   assert.deepEqual(layout.cards, inspectLayout(original.document).cards);
-  const staged = await mcp.callTool({ name: "draft_layout", arguments: { changes } });
+  const staged = await mcp.callTool({ name: "espdesktop_draft_layout", arguments: { changes } });
   const draft = staged.structuredContent;
   assert.ok(draft && typeof draft === "object" && "reviewUrl" in draft && typeof draft.reviewUrl === "string");
   const reviewUrl = draft.reviewUrl;

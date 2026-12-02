@@ -41,6 +41,9 @@ Switch off **Allow AI layout access** in the display’s web settings to block
 reads, drafts and pending approvals. The display address and shared card names
 may appear in your assistant’s conversation.
 
+The server offers `espdesktop_read_layout` to read the home screen and
+`espdesktop_draft_layout` to preview moves and resizes.
+
 ## Test
 
 From `tools/layout-connector`, run `npm test` for the loopback integration tests. They

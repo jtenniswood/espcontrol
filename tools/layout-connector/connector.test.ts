@@ -66,10 +66,10 @@ test("MCP honors the panel toggle, requires human approval, and rejects stale ed
     await client.connect(transport);
     assert.equal(client.getServerVersion()?.name, "espdesktop");
     const tools = await client.listTools();
-    assert.deepEqual(tools.tools.map(tool => tool.name), ["read_layout", "draft_layout"]);
+    assert.deepEqual(tools.tools.map(tool => tool.name), ["espdesktop_read_layout", "espdesktop_draft_layout"]);
     for (const request of [
-      { name: "read_layout" },
-      { name: "draft_layout", arguments: { changes } },
+      { name: "espdesktop_read_layout" },
+      { name: "espdesktop_draft_layout", arguments: { changes } },
     ]) {
       const denied = await client.callTool(request);
       assert.equal(denied.isError, true);
@@ -88,11 +88,11 @@ test("MCP honors the panel toggle, requires human approval, and rejects stale ed
     toggleAccess(true);
     const enabledLayout = document;
 
-    const layout = await client.callTool({ name: "read_layout" });
+    const layout = await client.callTool({ name: "espdesktop_read_layout" });
     assert.doesNotMatch(JSON.stringify(layout), /private-password|private-ssid|private-hook-token/);
 
     async function draft() {
-      const result = await client.callTool({ name: "draft_layout", arguments: { changes } });
+      const result = await client.callTool({ name: "espdesktop_draft_layout", arguments: { changes } });
       const data = result.structuredContent;
       assert.ok(data && typeof data === "object" && "reviewUrl" in data && typeof data.reviewUrl === "string");
       const url = new URL(data.reviewUrl);

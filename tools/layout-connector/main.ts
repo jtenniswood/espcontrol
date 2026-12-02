@@ -28,7 +28,7 @@ async function readEnabledSnapshot() {
   return snapshot;
 }
 
-server.registerTool("read_layout", {
+server.registerTool("espdesktop_read_layout", {
   description: "Read the paired EspControl home screen when AI layout access is enabled. Cells are numbered from 1, left to right and top to bottom.",
   annotations: { readOnlyHint: true, openWorldHint: false },
 }, async () => {
@@ -36,7 +36,7 @@ server.registerTool("read_layout", {
   return reply({ panel: panel.address, profile: document.deviceProfile, ...layoutForReview(document) });
 });
 
-server.registerTool("draft_layout", {
+server.registerTool("espdesktop_draft_layout", {
   description: "Move or resize existing home-screen cards in order without writing to the display. Give the user the local review link to inspect and apply in their browser. A newer draft replaces the previous one. Start from the saved layout each time.",
   inputSchema: {
     changes: z.array(z.strictObject({
