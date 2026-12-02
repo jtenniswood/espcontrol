@@ -1,5 +1,6 @@
 {
   "label": "Now",
+  "pickerKey": "agenda",
   "allowInSubpage": true,
   "domains": [
     "calendar"

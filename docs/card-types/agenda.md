@@ -3,11 +3,11 @@ title: "Show Today’s Calendar Events"
 description: Display today's Home Assistant calendar events on an EspControl panel.
 ---
 
-# Agenda
+# Calendar
 
 The Agenda card shows up to three all-day, ongoing, or upcoming events from one Home Assistant calendar. It lists any additional events as a count. It uses the Home Assistant timezone and displays start times in 24-hour format.
 
-1. Add an **Agenda** card in the EspControl editor.
+1. Add a **Calendar** card in the EspControl editor and choose **Agenda** under **Type**.
 2. Choose a **Calendar**, such as `calendar.family`.
 3. Resize the card to **Large** or bigger and save.
 
@@ -15,7 +15,7 @@ The panel needs [permission to perform Home Assistant actions](/getting-started/
 
 ## Now and Next
 
-Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon and the event title. They fit in a single slot. A **Wide**, **Tall**, or larger card can show one extra detail. Choose **Supporting Information** in the editor.
+Choose **Now** or **Next** under **Type** and select a **Calendar** entity. These compact cards show an icon and the event title. They fit in a single slot. A **Wide**, **Tall**, or larger card can show one extra detail. Choose **Supporting Information** in the editor.
 
 - **Countdown** shows minutes left on Now or minutes until a same-day event on Next. For later events, Next shows **Tomorrow** or the date.
 - **Time Range** shows the start and end time, or **All day** for an all-day event.

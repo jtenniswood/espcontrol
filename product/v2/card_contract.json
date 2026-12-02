@@ -5503,7 +5503,7 @@
       }
     },
     "agenda": {
-      "label": "Agenda",
+      "label": "Calendar",
       "allowInSubpage": true,
       "domains": [
         "calendar"
@@ -5559,6 +5559,7 @@
     },
     "agenda_next": {
       "label": "Next",
+      "pickerKey": "agenda",
       "allowInSubpage": true,
       "domains": [
         "calendar"
@@ -5627,6 +5628,7 @@
     },
     "agenda_now": {
       "label": "Now",
+      "pickerKey": "agenda",
       "allowInSubpage": true,
       "domains": [
         "calendar"

@@ -1,5 +1,5 @@
 {
-  "label": "Agenda",
+  "label": "Calendar",
   "allowInSubpage": true,
   "domains": [
     "calendar"
