@@ -11,159 +11,10 @@ artwork_image:
     p4_pipeline: MODAL
     on_download_finished:
       - lambda: |-
-          if (notification_popup().show_image()) id(image_notif_show).execute();
+          if (notification_popup().show_image()) id(notification_present).execute(true);
     on_error:
       - lambda: |-
-          if (notification_popup().fallback()) id(notification_show_text).execute();
-
-lvgl:
-  top_layer:
-    widgets:
-      # Root scrim: dark overlay + tap-to-dismiss behind the modal panel.
-      - obj:
-          id: image_notif_root
-          x: 0
-          y: 0
-          width: 100%
-          height: 100%
-          bg_color: 0x000000
-          bg_opa: 75%
-          radius: 0
-          border_width: 0
-          pad_all: 0
-          scrollable: false
-          scrollbar_mode: "off"
-          clickable: true
-          hidden: true
-          on_click:
-            then:
-              - lambda: id(notification_dismiss).execute(true);
-          widgets:
-            # ---- Modal group: shared control-modal panel look, image fills the
-            # panel edge-to-edge, text sits directly on it (no background box). ----
-            - obj:
-                id: image_notif_modal_group
-                x: 0
-                y: 0
-                width: 100%
-                height: 100%
-                bg_opa: 0%
-                radius: 0
-                border_width: 0
-                pad_all: 0
-                scrollable: false
-                scrollbar_mode: "off"
-                clickable: false
-                widgets:
-                  # Panel geometry (size/position/radius) is computed at runtime
-                  # from control_modal_calc_layout(). These are just placeholder
-                  # values so the widget tree is valid before the first
-                  # notification resizes it.
-                  - obj:
-                      id: image_notif_modal_frame
-                      x: 0
-                      y: 0
-                      width: 10px
-                      height: 10px
-                      bg_color: 0x1E1E1E
-                      bg_opa: cover
-                      radius: 18
-                      border_width: 0
-                      pad_all: 0
-                      clip_corner: true
-                      clickable: false
-                      scrollable: false
-                      widgets:
-                        - image:
-                            id: image_notif_modal_image
-                            x: 0
-                            y: 0
-                            width: 10px
-                            height: 10px
-                            radius: 18
-                            clip_corner: true
-                            clickable: false
-                            src: image_notification_image
-                        - obj:
-                            id: image_notif_modal_caption
-                            align: bottom_left
-                            width: 100%
-                            height: SIZE_CONTENT
-                            bg_opa: 0%
-                            border_width: 0
-                            pad_all: 0
-                            scrollable: false
-                            clickable: false
-                            hidden: true
-                            layout:
-                              type: flex
-                              flex_flow: COLUMN
-                              pad_row: 6
-                            widgets:
-                              - obj:
-                                  id: image_notif_modal_title_row
-                                  width: 100%
-                                  height: SIZE_CONTENT
-                                  bg_opa: 0%
-                                  border_width: 0
-                                  pad_all: 0
-                                  scrollable: false
-                                  clickable: false
-                                  hidden: true
-                                  widgets:
-                                    - label:
-                                        id: image_notif_modal_title_shadow
-                                        align: top_left
-                                        x: 1
-                                        y: 1
-                                        text: ""
-                                        text_font: ${setup_body_font_id}
-                                        text_color: 0x000000
-                                        text_opa: 50%
-                                        long_mode: wrap
-                                        width: 100%
-                                    - label:
-                                        id: image_notif_modal_title
-                                        align: top_left
-                                        x: 0
-                                        y: 0
-                                        text: ""
-                                        text_font: ${setup_body_font_id}
-                                        text_color: 0xFFFFFF
-                                        long_mode: wrap
-                                        width: 100%
-                              - obj:
-                                  id: image_notif_modal_message_row
-                                  width: 100%
-                                  height: SIZE_CONTENT
-                                  bg_opa: 0%
-                                  border_width: 0
-                                  pad_all: 0
-                                  scrollable: false
-                                  clickable: false
-                                  hidden: true
-                                  widgets:
-                                    - label:
-                                        id: image_notif_modal_message_shadow
-                                        align: top_left
-                                        x: 1
-                                        y: 1
-                                        text: ""
-                                        text_font: ${label_font}
-                                        text_color: 0x000000
-                                        text_opa: 50%
-                                        long_mode: wrap
-                                        width: 100%
-                                    - label:
-                                        id: image_notif_modal_message
-                                        align: top_left
-                                        x: 0
-                                        y: 0
-                                        text: ""
-                                        text_font: ${label_font}
-                                        text_color: 0xDDDDDD
-                                        long_mode: wrap
-                                        width: 100%
+          if (notification_popup().fallback()) id(notification_present).execute(false);
 
 script:
   - id: image_notif_request
@@ -173,54 +24,31 @@ script:
     then:
       - lambda: |-
           auto *img = id(image_notification_image);
-          const auto layout = control_modal_calc_layout(100);
+          const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
           const int target_w = layout.panel_w;
           const int target_h = layout.panel_h;
           auto url = notification_image_url(id(cover_art_home_assistant_base_url), image_url);
           if (url.empty() || !image_card_memory_available(nullptr, "notification", target_w, target_h)) {
             notification_popup().fallback();
-            id(notification_show_text).execute();
+            id(notification_present).execute(false);
             return;
           }
-          lv_coord_t radius = control_modal_card_radius(nullptr);
-          lv_obj_set_size(id(image_notif_modal_frame), target_w, target_h);
-          lv_obj_set_pos(id(image_notif_modal_frame), layout.panel_x, layout.panel_y);
-          lv_obj_set_style_radius(id(image_notif_modal_frame), radius, LV_PART_MAIN);
-          lv_obj_set_size(id(image_notif_modal_image), target_w, target_h);
-          lv_obj_set_style_radius(id(image_notif_modal_image), radius, LV_PART_MAIN);
-          static lv_obj_t *close_button = nullptr;
-          if (close_button == nullptr) {
-            close_button = control_modal_create_round_button(
-                id(image_notif_modal_frame), 32, "\U000F0156",
-                id(font_icon_main)->get_lv_font(), theme_display_color(current_theme().border),
-                theme_display_color(current_theme().surface_primary), 100);
-            lv_obj_add_event_cb(close_button, [](lv_event_t *) {
-              id(notification_dismiss).execute(true);
-            }, LV_EVENT_CLICKED, nullptr);
-          }
-          control_modal_style_chrome_button(close_button, layout, true);
-          control_modal_style_translucent_chrome_button(close_button);
-          lv_coord_t content_w = layout.panel_w - layout.inset * 2;
-          if (content_w < 120) content_w = layout.panel_w;
-          lv_obj_set_width(id(image_notif_modal_caption), content_w);
-          lv_obj_align(id(image_notif_modal_caption), LV_ALIGN_BOTTOM_LEFT, layout.inset, -layout.inset);
           int request_w = 0, request_h = 0;
           image_card_limit_target_size(target_w, target_h, &request_w, &request_h);
           url = image_card_sized_url(url, request_w, request_h);
           const bool fit = image_sizing == "fit";
           notification_popup().fit = fit;
           img->set_target_size(target_w, target_h);
+          img->set_fit_background_color(current_theme().overlay);
           img->set_resize_mode(fit ? esphome::artwork_image::ImageResizeMode::FIT
                                    : esphome::artwork_image::ImageResizeMode::COVER);
           if (img->request_update_url(url, std::max(request_w, request_h)).empty()) {
             notification_popup().fallback();
-            id(notification_show_text).execute();
+            id(notification_present).execute(false);
           }
 
-  - id: image_notif_show
+  - id: image_notif_caption
     then:
-      - wait_until:
-          lambda: return !alarm_display_takeover_active();
       - lambda: |-
           const auto &popup = notification_popup();
           const bool has_title = !popup.title.empty();
@@ -232,6 +60,10 @@ script:
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_title_row), !has_title);
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_message_row), !has_message);
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_caption), !has_title && !has_message);
+          apply_text_width_compensation(id(image_notif_modal_title));
+          apply_text_width_compensation(id(image_notif_modal_title_shadow));
+          apply_text_width_compensation(id(image_notif_modal_message));
+          apply_text_width_compensation(id(image_notif_modal_message_shadow));
           if (popup.fit) {
             auto *img = id(image_notification_image);
             #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
@@ -250,12 +82,6 @@ script:
                                             (uint32_t(accent.green) << 8) | uint32_t(accent.blue));
             }
           }
-      - lvgl.image.update:
-          id: image_notif_modal_image
-          src: image_notification_image
-      - lvgl.widget.show: image_notif_root
-      - lambda: lv_obj_move_foreground(id(image_notif_root));
-      - script.execute: notification_autodismiss
 
 api:
   actions:
