@@ -10,11 +10,12 @@ namespace espcontrol::pages {
 inline std::string agenda_response_template(const std::string& entity) {
   // Keep calendar descriptions, locations and long event lists on Home Assistant.
   return "{% set items = response['" + entity + "']['events'] %}"
-    "{% set ns = namespace(rows=[], current=none, upcoming=none) %}"
+    "{% set ns = namespace(today=[], tomorrow=[], current=none, upcoming=none) %}"
     "{% set local_now = now() %}"
     "{% set now_ts = as_timestamp(local_now) %}"
     "{% set tomorrow = local_now.date() + timedelta(days=1) %}"
     "{% set midnight = as_timestamp(today_at() + timedelta(days=1)) %}"
+    "{% set tomorrow_end = as_timestamp(today_at() + timedelta(days=2)) %}"
     "{% for event in items %}"
       "{% set all_day = event.start | length == 10 %}"
       "{% set start = as_datetime(event.start, none) %}"
@@ -29,7 +30,8 @@ inline std::string agenda_response_template(const std::string& entity) {
             "'end_time': '' if all_day else end.strftime('%H:%M'), "
             "'day': 'T' if start.date() == tomorrow else start.strftime('%d/%m') if start.date() > tomorrow else '', "
             "'title': (event.summary or '')[:96] | replace('\\n', ' ') | replace('\\r', ' ') } %}"
-          "{% if from_ts < midnight %}{% set ns.rows = ns.rows + [row] %}{% endif %}"
+          "{% if from_ts < midnight %}{% set ns.today = ns.today + [row] %}{% endif %}"
+          "{% if from_ts < tomorrow_end and to_ts > midnight %}{% set ns.tomorrow = ns.tomorrow + [row] %}{% endif %}"
           "{% if from_ts <= now_ts %}"
             "{% if not ns.current or row.rank > ns.current.rank or "
                 "(row.rank == ns.current.rank and from_ts < ns.current.start) %}"
@@ -43,8 +45,7 @@ inline std::string agenda_response_template(const std::string& entity) {
     "{% endfor %}"
     "{% set boundary = [midnight, ns.current.end if ns.current else midnight, "
                          "ns.upcoming.start if ns.upcoming else midnight] | min %}"
-    "{% set ordered = ns.rows | sort(attribute='start') | sort(attribute='rank') %}"
-    "{{ 'AG6\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
+    "{{ 'AG7\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' }}"
     "{% for event in [ns.current, ns.upcoming] %}"
       "{% if event %}"
         "{% set deadline = event.end if loop.first else event.start %}"
@@ -52,7 +53,15 @@ inline std::string agenda_response_template(const std::string& entity) {
         "{{ seconds ~ '|' ~ event.day ~ '|' ~ event.time ~ '|' ~ event.end_time ~ '|' ~ event.title ~ '\\n' }}"
       "{% else %}{{ '-\\n' }}{% endif %}"
     "{% endfor %}"
-    "{% for row in ordered[:3] %}{{ row.time ~ '|' ~ row.title ~ '\\n' }}{% endfor %}";
+    "{% for group in [ns.today, ns.tomorrow] %}"
+      "{% set tomorrow_group = loop.last %}"
+      "{% set ordered = (group | sort(attribute='start') | sort(attribute='rank'))[:3] %}"
+      "{{ ordered | length ~ '\\n' }}"
+      "{% for row in ordered %}"
+        "{% set time = '00:00' if tomorrow_group and row.rank and row.start < midnight else row.time %}"
+        "{{ time ~ '|' ~ row.title ~ '\\n' }}"
+      "{% endfor %}"
+    "{% endfor %}";
 }
 
 class PageHaAgenda {

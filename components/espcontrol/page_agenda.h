@@ -35,13 +35,15 @@ struct AgendaAppointment {
   uint32_t seconds_remaining{0};
   bool present{false}, timed{false};
 };
+struct AgendaDay {
+  std::array<AgendaRow, 3> rows{};
+  uint8_t count{0};
+};
 struct AgendaSnapshot {
   AgendaAppointment now, next;
-  std::array<AgendaRow, 3> rows{};
+  std::array<AgendaDay, 2> days{};
   uint32_t received_ms{0}, sampled_ms{0};
   uint32_t seconds_to_boundary{0};
-  uint32_t more{0};
-  uint8_t count{0};
 };
 
 inline bool agenda_entity_valid(std::string_view value) {
@@ -51,7 +53,7 @@ inline bool agenda_entity_valid(std::string_view value) {
   return true;
 }
 
-inline constexpr size_t AGENDA_MAX_PAYLOAD_BYTES = 2200;
+inline constexpr size_t AGENDA_MAX_PAYLOAD_BYTES = 3400;
 inline constexpr size_t AGENDA_DETAIL_CAPACITY = 64;
 inline constexpr uint32_t AGENDA_MAX_COUNTDOWN_SECONDS = 2800000;
 
@@ -93,7 +95,7 @@ inline void agenda_format_detail(char* out, size_t capacity, const AgendaAppoint
 }
 
 inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
-  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG6\n") return false;
+  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG7\n") return false;
   payload.remove_prefix(4);
   const auto line = [&]() {
     const auto end = payload.find('\n');
@@ -161,22 +163,35 @@ inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
   };
   AgendaSnapshot parsed;
   if (!number(line(), parsed.seconds_to_boundary) || parsed.seconds_to_boundary > 90000 ||
-      !number(line(), parsed.more) || !appointment(parsed.now) || !appointment(parsed.next)) return false;
-  while (!payload.empty()) {
-    if (parsed.count == parsed.rows.size()) return false;
-    const auto entry = line();
-    const auto separator = entry.find('|');
-    if (separator != 1 && separator != 5) return false;
-    auto& row = parsed.rows[parsed.count++];
-    const auto time = entry.substr(0, separator);
-    if (time != "A") {
-      if (!valid_time(time)) return false;
-      std::memcpy(row.time, time.data(), time.size());
+      !appointment(parsed.now) || !appointment(parsed.next)) return false;
+  for (auto& day : parsed.days) {
+    uint32_t count;
+    if (!number(line(), count) || count > day.rows.size()) return false;
+    day.count = static_cast<uint8_t>(count);
+    for (size_t n = 0; n < count; ++n) {
+      const auto entry = line();
+      const auto separator = entry.find('|');
+      if (separator != 1 && separator != 5) return false;
+      auto& row = day.rows[n];
+      const auto time = entry.substr(0, separator);
+      if (time != "A") {
+        if (!valid_time(time)) return false;
+        std::memcpy(row.time, time.data(), time.size());
+      }
+      copy_title(entry.substr(separator + 1), row.title, sizeof(row.title));
     }
-    copy_title(entry.substr(separator + 1), row.title, sizeof(row.title));
   }
-  if (parsed.more && parsed.count != parsed.rows.size()) return false;
+  if (!payload.empty()) return false;
   out = parsed;
   return true;
+}
+
+inline std::array<int32_t, 2> agenda_visible_rows(int32_t lines, const std::array<int32_t, 2>& rows,
+                                                 bool side_by_side) {
+  const int32_t available = std::max<int32_t>(0, lines - (side_by_side ? 1 : 2));
+  if (side_by_side) return {std::min(rows[0], available), std::min(rows[1], available)};
+  const int32_t today = std::min(rows[0], (available + 1) / 2);
+  const int32_t tomorrow = std::min(rows[1], available - today);
+  return {std::min(rows[0], available - tomorrow), tomorrow};
 }
 }  // namespace espcontrol::pages
