@@ -9966,7 +9966,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.locator("#sp-clockbar-group").selectOption("right");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "right", duplicate.id);
-    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(page.locator('.sp-clockbar-section[data-clockbar-section="middle"]'), { targetPosition: { x: 5, y: 5 } });
+    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(page.locator('.sp-clockbar-section[data-clockbar-section="middle"]'));
     await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "middle", duplicate.id);
     await page.locator(`[data-clockbar-item="${duplicate.id}"]`).click();
     assert(await addTarget.isVisible(), "add touch point remains visible with an element selected");
