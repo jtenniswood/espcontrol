@@ -10,7 +10,7 @@
   },
   "summary": {
     "deviceProfiles": 10,
-    "cardTypes": 45,
+    "cardTypes": 46,
     "entityNames": 118,
     "icons": 503,
     "structuralIcons": 28,
@@ -1909,7 +1909,8 @@
         "image",
         "wifi_qr",
         "timer",
-        "flights"
+        "flights",
+        "agenda"
       ],
       "capabilities": [
         "informationOnly",
@@ -2475,6 +2476,18 @@
             "subpage": true
           }
         },
+        "agenda": {
+          "driver": "agenda",
+          "capabilities": {
+            "informationOnly": true,
+            "subscriptions": true,
+            "actions": false,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": false,
+            "subpage": true
+          }
+        },
         "flights": {
           "driver": "flights",
           "capabilities": {
@@ -2495,6 +2508,61 @@
       "media_cover_art"
     ],
     "cards": {
+      "agenda": {
+        "label": "Agenda",
+        "allowInSubpage": true,
+        "domains": [
+          "calendar"
+        ],
+        "options": [],
+        "normalization": {
+          "fields": {
+            "label": {
+              "policy": "clear"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "clear"
+            },
+            "entity": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "type": {
+              "policy": "default",
+              "value": "agenda"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": []
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Auto",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "agenda",
+          "precision": "",
+          "options": ""
+        }
+      },
       "timer": {
         "label": "Timer",
         "allowInSubpage": true,
@@ -7055,7 +7123,8 @@
       "webhook": "WH",
       "internal": "I",
       "subpage": "G",
-      "flights": "FL"
+      "flights": "FL",
+      "agenda": "AG"
     }
   },
   "entityNames": {

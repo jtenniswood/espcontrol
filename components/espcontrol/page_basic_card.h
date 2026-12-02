@@ -41,6 +41,7 @@ enum class BasicCardKind : uint8_t {
   WEATHER,
   FORECAST,
   FLIGHTS,
+  AGENDA,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,

@@ -29,6 +29,7 @@
 #include "page_cover_art_frame.h"
 #include "page_cover_art_view.h"
 #include "page_forecast_frame.h"
+#include "page_agenda.h"
 #include "page_image_tile_view.h"
 #include "page_lvgl_dispatch.h"
 #include "page_media_group.h"
@@ -114,6 +115,8 @@ struct PageBasicActions {
   // Optional pooled device route. Admission only; never send from this callback.
   void (*device)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
   void (*slider_toggle)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
+  const AgendaSnapshot* (*agenda)(void*, std::string_view, bool, bool&){nullptr};
+  uint32_t (*agenda_revision)(void*){nullptr};
 };
 inline const lv_style_transition_dsc_t *page_basic_push_transition() {
   static const lv_style_prop_t properties[]={LV_STYLE_BG_COLOR,LV_STYLE_PROP_INV};
@@ -503,6 +506,10 @@ class PageBasicLvglPort final:public PageRendererPort {
         BasicCardDefinition view;
         if (!prepare_basic_card(store, card, view, &strings, relay_)) return false;
         if (view.confirmation && !actions_.confirmation) return false;
+        if (view.kind == BasicCardKind::AGENDA) {
+          if (!actions_.agenda || !actions_.agenda_revision) return false;
+          for (const auto& w : widgets_) if (!w.forecast) return false;
+        }
         if (view.kind == BasicCardKind::WIFI_QR) {
           if (!actions_.wifi_qr || !actions_.bound) return false;
           if (view.qr_tile) {
@@ -1326,6 +1333,7 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
            definition.kind == BasicCardKind::STATUS || definition.kind == BasicCardKind::WEATHER ||
            definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::FLIGHTS ||
+           definition.kind == BasicCardKind::AGENDA ||
            definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
@@ -1425,6 +1433,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     if(now_playing)media_layout_dirty_=true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
+    else if (definition.kind == BasicCardKind::AGENDA)
+      update_agenda(s);
     else if (definition.kind == BasicCardKind::IMAGE)
       update_image(s, value);
     else if (inline_qr)
@@ -1450,6 +1460,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     seen_screen_locked_ = actions_.screen_locked && actions_.screen_locked(actions_.owner);
     seen_theme_ = theme_.revision;
     seen_forecast_ = forecasts_ ? forecasts_->revision() : 0;
+    if (actions_.agenda_revision) seen_agenda_ = actions_.agenda_revision(actions_.owner);
     seen_media_ = media_ ? media_->revision() : 0;
     seen_artwork_ = artwork_ ? artwork_->revision() : 0;
   }
@@ -1534,6 +1545,7 @@ class PageBasicLvglPort final:public PageRendererPort {
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
            theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
+           (actions_.agenda_revision && actions_.agenda_revision(actions_.owner) != seen_agenda_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
     if (global_change) return true;
@@ -2809,10 +2821,109 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_invalidate(w.forecast);
     }
   }
+  static bool agenda_large(const Shell& shell) {
+    return shell.cell.row_span >= 2 && shell.cell.column_span >= 2;
+  }
+  void update_agenda(Shell& shell) {
+    const auto& w = widgets_[shell.index];
+    if (agenda_large(shell)) {
+      bool loading;
+      actions_.agenda(actions_.owner, shell.definition->definition.entity, true, loading);
+    }
+    for (auto* object : {w.icon, w.label, w.sensor_container})
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
+    lv_obj_invalidate(w.forecast);
+  }
+  void draw_agenda(const Shell& shell, lv_event_t* event) const {
+    const auto& w = widgets_[shell.index];
+    lv_area_t area;
+    lv_obj_get_coords(w.forecast, &area);
+    const int32_t width = lv_area_get_width(&area);
+    const auto* heading = theme_.label_font ? theme_.label_font
+                                          : lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
+    const auto* body = theme_.forecast_small_font ? theme_.forecast_small_font : heading;
+    const auto translate = [this](const char* text) {
+      const auto* value = theme_.translate ? theme_.translate(text) : nullptr;
+      return value ? value : text;
+    };
+    auto* layer = lv_event_get_layer(event);
+    const auto color = lv_obj_get_style_text_color(w.button, LV_PART_MAIN);
+    const auto measure = [](const char* text, const lv_font_t* font) {
+      lv_point_t size;
+      lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      return size.x;
+    };
+    const auto draw = [&](const char* text, const lv_font_t* font, int32_t x, int32_t y,
+                          int32_t available, lv_opa_t opacity = LV_OPA_COVER) {
+      if (available <= 0 || y + font->line_height > lv_area_get_height(&area)) return;
+      char shortened[101]{};
+      if (measure(text, font) > available) {
+        const auto ellipsis_width = measure("…", font);
+        if (ellipsis_width > available) return;
+        std::snprintf(shortened, sizeof(shortened), "%s", text);
+        size_t length = std::strlen(shortened);
+        while (length && (measure(shortened, font) + ellipsis_width > available || length > 97)) {
+          do { --length; } while (length && (static_cast<uint8_t>(shortened[length]) & 0xc0) == 0x80);
+          shortened[length] = 0;
+        }
+        std::memcpy(shortened + length, "…", sizeof("…"));
+        text = shortened;
+      }
+      lv_draw_label_dsc_t label;
+      lv_draw_label_dsc_init(&label);
+      label.font = font;
+      label.text = text;
+      label.text_local = 1;
+      label.color = color;
+      label.opa = opacity;
+      const lv_area_t bounds{area.x1 + x, area.y1 + y, area.x1 + x + available - 1,
+                             area.y1 + y + font->line_height - 1};
+      lv_draw_label(layer, &label, &bounds);
+    };
+    if (!agenda_large(shell)) {
+      draw(translate("Resize to Large"), body, 0, 0, width);
+      return;
+    }
+    draw(translate("Today"), heading, 0, 0, width);
+    const int32_t line = body->line_height;
+    const int32_t gap = std::max<int32_t>(2, line / 6);
+    int32_t y = heading->line_height + gap;
+    bool loading = false;
+    const auto* current = actions_.agenda(actions_.owner, shell.definition->definition.entity, false, loading);
+    if (!current || !current->count) {
+      const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";
+      draw(translate(text), body, 0, y, width);
+      return;
+    }
+    const auto snapshot = *current;
+    const auto* all_day = translate("All day");
+    const auto time_width = std::min(width / 2, std::max(measure(all_day, body), measure("00:00", body)));
+    const int32_t title_x = time_width + 2 * gap;
+    // On compact profiles leave room for the overflow count and use the rows that fit.
+    const auto available_rows = std::max<int32_t>(0, (lv_area_get_height(&area) - y + gap) / (line + gap));
+    const auto visible = std::min<int32_t>(snapshot.count,
+      std::max<int32_t>(0, available_rows - ((snapshot.more || available_rows < snapshot.count) ? 1 : 0)));
+    for (int32_t n = 0; n < visible; ++n, y += line + gap) {
+      const auto& row = snapshot.rows[n];
+      draw(row.time[0] ? row.time : all_day, body, 0, y, time_width, LV_OPA_70);
+      draw(row.title[0] ? row.title : translate("Untitled event"), body, title_x, y, width - title_x);
+    }
+    const auto more = snapshot.more + (snapshot.count - visible);
+    if (more) {
+      char text[80];
+      std::snprintf(text, sizeof(text), "+%lu %s", static_cast<unsigned long>(more), translate("more"));
+      draw(text, body, 0, y, width, LV_OPA_70);
+    }
+  }
   static void forecast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     if (!port->active_.arena || !shell->token.binding) return;
+    if (shell->definition && shell->definition->definition.kind == BasicCardKind::AGENDA) {
+      if (lv_event_get_code(event) == LV_EVENT_DRAW_MAIN) port->draw_agenda(*shell, event);
+      return;
+    }
     if (shell->definition && shell->definition->definition.kind == BasicCardKind::WIFI_QR &&
         shell->definition->definition.qr_tile) {
       port->qr_event(*shell, event);
@@ -3132,7 +3243,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   size_t callbacks_{0};
   uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
       seen_timer_{0}, seen_temperature_{0}, seen_number_slider_{0}, seen_percent_slider_{0},
-      seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
+      seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0}, seen_agenda_{0},
       seen_media_{0}, seen_artwork_{0};
   mutable uint64_t seen_state_{0};
   mutable std::optional<uint64_t> entity_update_since_;

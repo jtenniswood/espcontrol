@@ -122,6 +122,10 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-forecast-preview{white-space:nowrap;gap:0}" +
         ".sp-btn.sp-rainfall-card>.sp-btn-label{max-height:none}" +
         ".sp-weather-daily-card{font-size:var(--btn-label)}" +
+        ".sp-agenda{display:grid;gap:.35em;min-width:0;width:100%;font-size:var(--btn-label);text-align:left;line-height:1.2;overflow:hidden}" +
+        ".sp-agenda-events{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3em .7em;font-size:.86em}" +
+        ".sp-agenda-events span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-events span:nth-child(odd),.sp-agenda-overflow{opacity:.7}" +
+        ".sp-agenda-overflow{font-size:.86em}" +
         ".sp-weather-days{display:grid;width:100%;height:100%;min-height:0;align-items:stretch;overflow:hidden;gap:1.25em}" +
         ".sp-weather-day,.sp-flights-reading{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.2em;font-size:var(--btn-label);white-space:nowrap}" +
         ".sp-weather-day[hidden]{display:none}.sp-weather-day .mdi,.sp-flights-reading .mdi{font-size:var(--btn-icon);line-height:1;margin-bottom:auto}" +

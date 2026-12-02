@@ -1,5 +1,20 @@
 [
   {
+    "name": "agenda: today",
+    "input": "~calendar.family,,Auto,Auto,,,agenda,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
     "name": "flights: current in area",
     "input": "~sensor.flightradar24_current_in_area,Current%20in%20area,Travel,Auto,,,flights,,",
     "expected": {

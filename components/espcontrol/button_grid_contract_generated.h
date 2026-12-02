@@ -57,6 +57,7 @@ enum class CardTypeId : uint8_t {
   WIFI_QR,
   WIFI_QR_CARD,
   WEATHER_FORECAST,
+  AGENDA,
   FLIGHTS,
   UNKNOWN,
 };
@@ -106,6 +107,7 @@ enum class CardDriverId : uint8_t {
   WIFI_QR,
   TIMER,
   FLIGHTS,
+  AGENDA,
   UNKNOWN,
 };
 
@@ -175,6 +177,7 @@ inline CardTypeId card_type_id(const std::string &type) {
   if (type == "wifi_qr") return CardTypeId::WIFI_QR;
   if (type == "wifi_qr_card") return CardTypeId::WIFI_QR_CARD;
   if (type == "weather_forecast") return CardTypeId::WEATHER_FORECAST;
+  if (type == "agenda") return CardTypeId::AGENDA;
   if (type == "flights") return CardTypeId::FLIGHTS;
   return CardTypeId::UNKNOWN;
 }
@@ -225,6 +228,7 @@ inline CardRuntimeSpec card_runtime_spec(CardTypeId type) {
     case CardTypeId::WIFI_QR: return {type, CardDriverId::WIFI_QR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_SUBPAGE)};
     case CardTypeId::WIFI_QR_CARD: return {type, CardDriverId::WIFI_QR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_SUBPAGE)};
     case CardTypeId::WEATHER_FORECAST: return {type, CardDriverId::WEATHER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_SUBPAGE)};
     case CardTypeId::FLIGHTS: return {type, CardDriverId::FLIGHTS, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     default: return {};
   }
@@ -589,6 +593,7 @@ inline bool card_contract_alarm_action_legacy_icon_name(const std::string &mode,
 }
 
 inline const char *card_contract_card_label(const std::string &type) {
+  if (type == "agenda") return "Agenda";
   if (type == "timer") return "Timer";
   if (type == "") return "Switch";
   if (type == "action") return "Action";
@@ -638,6 +643,7 @@ inline const char *card_contract_card_label(const std::string &type) {
 }
 
 inline bool card_contract_allow_in_subpage(const std::string &type) {
+  if (type == "agenda") return true;
   if (type == "timer") return true;
   if (type == "") return true;
   if (type == "action") return true;
@@ -687,6 +693,7 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
 }
 
 inline const char *card_contract_default_icon_name(const std::string &type) {
+  if (type == "agenda") return "Auto";
   if (type == "timer") return "Auto";
   if (type == "") return "Auto";
   if (type == "action") return "Flash";
@@ -736,6 +743,7 @@ inline const char *card_contract_default_icon_name(const std::string &type) {
 }
 
 inline const char *card_contract_default_icon_on_name(const std::string &type) {
+  if (type == "agenda") return "Auto";
   if (type == "timer") return "Auto";
   if (type == "") return "Auto";
   if (type == "action") return "Auto";
@@ -857,6 +865,7 @@ inline const char *card_contract_subpage_type_code(const std::string &type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "agenda") return "AG";
   return type.c_str();
 }
 
@@ -902,6 +911,7 @@ inline std::string card_contract_subpage_type_from_code(const std::string &code)
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "AG") return "agenda";
   return code;
 }
 
@@ -947,6 +957,7 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "agenda") return "AG";
   return type;
 }
 
@@ -992,5 +1003,6 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "AG") return "agenda";
   return code;
 }

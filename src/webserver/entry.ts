@@ -106,6 +106,7 @@ import { createReconnectController } from "./features/reconnect";
 import { registerActionCardTypes } from "./cards/action";
 import { registerAlarmCardTypes } from "./cards/alarm";
 import { registerTimerCardTypes } from "./cards/timer";
+import { registerAgendaCardType } from "./cards/agenda";
 import { registerFlightsCardTypes } from "./cards/flights";
 import { registerCalendarCardTypes } from "./cards/calendar";
 import { registerClimateCardTypes } from "./cards/climate";
@@ -162,6 +163,7 @@ function registerCards(context: ApplicationContext) {
   registerAlarmCardTypes(registry, context.configuration.accessClimateAlarm, context.controllers.renderQueue, fields, cardUi);
   registerTimerCardTypes(registry);
   registerFlightsCardTypes(registry, cardUi);
+  registerAgendaCardType(registry);
   registerCalendarCardTypes(registry, context.configuration.dateTimeOptions, fields);
   registerClimateCardTypes(
     registry,

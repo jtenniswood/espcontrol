@@ -1,0 +1,42 @@
+import { cardSizeDefinition } from "../model/grid";
+import type { CardRegistry } from "../application/card_registry";
+import { cardContractDefaultConfig, cardContractDomains } from "../generated/card_contract";
+
+const AGENDA_METADATA = {
+  entity: {
+    label: "Calendar",
+    idSuffix: "entity",
+    placeholder: "e.g. calendar.family",
+    domains: cardContractDomains("agenda"),
+    requiredMessage: "Choose a calendar before saving.",
+  },
+};
+
+export function registerAgendaCardType(registry: CardRegistry): void {
+  registry.register("agenda", {
+    label: "Agenda",
+    allowInSubpage: true,
+    hideLabel: true,
+    cardMetadata: AGENDA_METADATA,
+    defaultConfig: () => cardContractDefaultConfig("agenda"),
+    onSelect: (button) => { Object.assign(button, cardContractDefaultConfig("agenda")); },
+    renderSettings(panel, button, _slot, helpers) {
+      const { input } = helpers.renderCardEntityField(panel, button, helpers, AGENDA_METADATA);
+      helpers.requireEntityDomain(input, ["calendar"], "Choose a calendar entity (calendar.*).");
+    },
+    renderPreview(_button, helpers) {
+      const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
+      const large = rowSpan >= 2 && colSpan >= 2;
+      return {
+        buttonClass: "sp-agenda-card",
+        iconHtml: large ? '<span class="sp-agenda"><strong>Today</strong>' +
+          '<span class="sp-agenda-events"><span>All day</span><span>School holidays</span>' +
+          '<span>09:30</span><span>Dentist</span><span>16:00</span><span>Football practice</span></span>' +
+          '<span class="sp-agenda-overflow">+2 more</span></span>' :
+          '<span class="sp-agenda">Resize to Large</span>',
+        labelHtml: "",
+        labelEditable: false,
+      };
+    },
+  });
+}
