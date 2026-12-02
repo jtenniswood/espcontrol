@@ -7,9 +7,15 @@ device-specific wiring.
 """
 import esphome.codegen as cg
 from esphome.components import text
-from esphome.components.esp32 import VARIANT_ESP32P4, VARIANT_ESP32S3, get_esp32_variant
+from esphome.components.esp32 import (
+    CONF_SDKCONFIG_OPTIONS,
+    VARIANT_ESP32P4,
+    VARIANT_ESP32S3,
+    add_idf_sdkconfig_option,
+    get_esp32_variant,
+)
 import esphome.config_validation as cv
-from esphome.const import CONF_ID, __version__
+from esphome.const import CONF_FRAMEWORK, CONF_ID, __version__
 from esphome.core import CORE, CoroPriority, Version, coroutine_with_priority
 import os
 
@@ -82,11 +88,21 @@ def _consume_endpoint_socket(config):
 CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _consume_endpoint_socket)
 
 
+@coroutine_with_priority(CoroPriority.FINAL)
+async def _apply_psram_allocator_choice():
+    # ESPHome's PSRAM codegen enables capability-only allocation after it
+    # reads the framework options. Reapply the panel's explicit malloc choice.
+    options = CORE.config["esp32"][CONF_FRAMEWORK][CONF_SDKCONFIG_OPTIONS]
+    if options.get("CONFIG_SPIRAM_USE_MALLOC") == "y" and options.get("CONFIG_SPIRAM_USE_CAPS_ALLOC") == "n":
+        add_idf_sdkconfig_option("CONFIG_SPIRAM_USE_CAPS_ALLOC", False)
+
+
 @coroutine_with_priority(CoroPriority.DIAGNOSTICS)
 async def to_code(config):
     # Run before safe_mode's early return and before any preference consumers.
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")
+    CORE.add_job(_apply_psram_allocator_choice)
     cg.add_define("USE_OTA_STATE_LISTENER")
     if (get_esp32_variant() == VARIANT_ESP32P4 and
             config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) == "esp32-p4-86"):
@@ -173,9 +189,14 @@ async def to_code(config):
     # esphome.build_flags. Use the C++ flag channel for the S3 so Xtensa can
     # reach the literals in the generated display and modal code.
     if get_esp32_variant() == VARIANT_ESP32S3:
-        cg.add_cxx_build_flag("-mtext-section-literals")
+        if CORE.using_toolchain_platformio:
+            cg.add_build_flag("-mtext-section-literals")
+        else:
+            cg.add_cxx_build_flag("-mtext-section-literals")
 
     comp_dir = os.path.dirname(os.path.abspath(__file__))
+    if CORE.using_toolchain_platformio:
+        cg.add_build_flag(f"-I{comp_dir}")
     comp_include_dir = comp_dir.replace("\\", "/")
     cg.add_global(
         cg.RawStatement('#include "esphome/components/espcontrol/espcontrol_app.h"'),
