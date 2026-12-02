@@ -5,9 +5,10 @@
   "license": "PolyForm-Noncommercial-1.0.0",
   "engines": { "node": ">=22" },
   "scripts": {
+    "setup": "node setup.mjs",
     "build": "esbuild main.ts connector.test.ts benchmark.ts --bundle --platform=node --format=esm --packages=external --out-extension:.js=.mjs --outdir=build",
     "check": "tsc -p tsconfig.json",
-    "test": "npm run check && npm run build && node --test build/connector.test.mjs"
+    "test": "npm run check && npm run build && node --test setup.test.mjs build/connector.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

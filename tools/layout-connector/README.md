@@ -10,24 +10,36 @@ It shows a side-by-side wireframe on a local review page. Review the draft in
 your browser and choose **Apply layout** to save it. Edits are checked against
 the panel's current configuration generation and reset session.
 
-## Connect a local client
+## Connect to Codex
 
-1. Use Node.js 22 or newer. From `tools/layout-connector`, run `npm ci` and then
-   `npm run build`.
-2. In your client, add a local MCP server using the **STDIO** transport. Set the
-   command to the absolute path to your Node executable. Supply these arguments
-   separately, in this order.
-   - The absolute path to `tools/layout-connector/build/main.mjs`.
-   - Your panel HTTP or HTTPS address.
-3. If the panel uses basic authentication, set `ESPCONTROL_HTTP_USERNAME` and
-   `ESPCONTROL_HTTP_PASSWORD` in the local server's environment.
-4. In the display’s web settings, open **System > AI Layout Access** and turn on **Allow AI layout access**.
-5. Ask the assistant to move a visible card into a free cell or resize it.
-   Follow the review link on the same computer and apply the draft if it fits.
+Use Node.js 22 or newer. Run this from the EspControl source folder with your
+display’s web address or IP.
 
-Codex can use a local MCP server. Use a locally running session and a panel
-with native configuration read/write support. Switch off **Allow AI layout access** in the display’s web settings to block reads, drafts and pending approvals. The display address and shared
-card names may appear in your assistant's conversation.
+```sh
+npm --prefix tools/layout-connector run setup -- http://panel.local
+```
+
+Setup installs and builds the connector, then registers **espdesktop** in
+Codex. It uses your installed Codex CLI or fetches the official CLI through
+npm. For another display, add `--name espdesktop-office` or another unique name.
+
+Open **System > AI Layout Access** in the display’s web settings and turn on
+**Allow AI layout access**. Start a new local Codex session, or restart the client
+if the server is missing. Ask the assistant to move or resize an existing
+home-screen card, then open the review link to apply it.
+
+## Connect another local MCP client
+
+From this folder, run `npm ci` and `npm run build`. Add a local STDIO server
+named **espdesktop** with the full path to Node as the command. Supply the full
+path to `build/main.mjs` and your panel URL as separate arguments.
+
+For a panel with basic authentication, set `ESPCONTROL_HTTP_USERNAME` and
+`ESPCONTROL_HTTP_PASSWORD` in the local MCP server’s environment.
+
+Switch off **Allow AI layout access** in the display’s web settings to block
+reads, drafts and pending approvals. The display address and shared card names
+may appear in your assistant’s conversation.
 
 ## Test
 

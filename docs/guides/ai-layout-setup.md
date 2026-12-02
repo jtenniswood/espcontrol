@@ -16,25 +16,25 @@ The connector runs on your computer and uses the panel's existing configuration 
 - Open your [panel's setup page](/features/setup) from the same computer. The panel's firmware must support native configuration reads and writes.
 - If you are reworking a dashboard, save a [backup](/settings/system#backup) first.
 
-## Connect your panel
+## Connect your panel to Codex
 
-1. Open a terminal in the EspControl source folder and build the connector.
+1. In the display’s web settings, open **System > AI Layout Access** and switch on **Allow AI layout access**.
+2. Open a terminal in the EspControl source folder. Run this command with your display’s web address or IP.
 
    ```sh
-   cd tools/layout-connector
-   npm ci
-   npm run build
+   npm --prefix tools/layout-connector run setup -- http://panel.local
    ```
 
-2. In the ChatGPT desktop app, open **Settings > MCP servers > Add server**. Enter a name such as **EspControl Living Room** and select **STDIO**.
-3. Set **Command** to your Node executable. On macOS or Linux, run `command -v node` to find the full path. In PowerShell, run `(Get-Command node).Source`. Add the following arguments separately and in order.
-   - The full path to `tools/layout-connector/build/main.mjs` in your EspControl checkout.
-   - Your panel's setup address, such as `http://panel.local`. Use your panel's IP address if the `.local` name does not resolve.
-4. If your panel uses HTTP basic authentication, give the local MCP server the `ESPCONTROL_HTTP_USERNAME` and `ESPCONTROL_HTTP_PASSWORD` environment variables. Codex can forward variables from the local environment using `env_vars`. Keep credentials out of the chat. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#stdio-servers)
-5. In the display’s web settings, open **System > AI Layout Access** and switch on **Allow AI layout access**.
-6. Save the MCP server entry and restart the AI client when prompted. In a local Codex session, type `/mcp` to check that the server is listed. Ask **“Read the home-screen layout on my EspControl panel.”** Check that the assistant returns the cards you see on that display.
+   This installs and builds the connector and adds **espdesktop** to your local Codex MCP settings. It uses the Codex CLI on your computer or downloads the official CLI through npm if needed.
+3. Start a new local Codex session. Restart the desktop app if the server doesn’t appear. Ask **“Read the home-screen layout through espdesktop.”** Check that the assistant returns the cards you see on that display.
 
-Each connector entry pairs with one panel. Add another named entry with the other panel's address to work on a second display. To turn AI layout access off, switch it off in the display’s web settings. Open drafts can no longer be reviewed or applied, and you can keep using the panel editor.
+Each entry pairs with one panel. To add another, run the command with its address and a different name, such as `--name espdesktop-office`. To turn AI layout access off, switch it off in the display’s web settings. Open drafts can no longer be reviewed or applied.
+
+### Connect another local MCP client
+
+Build the connector with `npm ci` and `npm run build` in `tools/layout-connector`. Add a local **STDIO** server named **espdesktop**. Set its command to the full path to your Node executable and give it two separate arguments. The first is the full path to `tools/layout-connector/build/main.mjs` in the checkout. The second is the display’s web address.
+
+If your panel uses HTTP basic authentication, give the local server the `ESPCONTROL_HTTP_USERNAME` and `ESPCONTROL_HTTP_PASSWORD` environment variables. Keep these credentials out of chat. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#stdio-servers)
 
 ## Build a room dashboard
 

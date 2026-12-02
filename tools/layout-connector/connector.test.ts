@@ -64,6 +64,7 @@ test("MCP honors the panel toggle, requires human approval, and rejects stale ed
   const client = new Client({ name: "layout-test", version: "1" });
   try {
     await client.connect(transport);
+    assert.equal(client.getServerVersion()?.name, "espdesktop");
     const tools = await client.listTools();
     assert.deepEqual(tools.tools.map(tool => tool.name), ["read_layout", "draft_layout"]);
     for (const request of [

@@ -13,7 +13,7 @@ if (!address || extra.length > 0) {
 }
 
 const panel = connectPanel(address);
-const server = new McpServer({ name: "espcontrol-layout", version: "0.1.0" });
+const server = new McpServer({ name: "espdesktop", version: "0.1.0" });
 let review: ReturnType<typeof openReviewServer> | undefined;
 server.server.onclose = () => { void review?.then(listener => listener.close(), () => {}); };
 const reply = (value: Record<string, unknown>) => ({
