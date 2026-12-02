@@ -21,6 +21,8 @@ Start with one [Light](/card-types/lights) or [Switch](/card-types/switches) car
 
 Add [Climate](/card-types/climate), [Fans](/card-types/fans), [Covers](/card-types/covers), or an [Action](/card-types/actions) for a scene or script. Use [subpages](/features/subpages) to group rooms, and [screensaver settings](/settings/sleep#screensaver) to wake or sleep the display using a Home Assistant presence sensor.
 
+To plan and rearrange a home screen with your own assistant, follow [Arrange an EspControl Dashboard with AI](/guides/ai-layout-setup).
+
 ## Make a Sonos or Home Assistant Media Remote
 
 Use a [Media card](/card-types/media) with a `media_player` entity. Playback, volume, artwork, and seeking depend on what that player's Home Assistant integration exposes. **All Controls** opens the full player view; **Track, Album or Playlist** creates a saved playback shortcut.
