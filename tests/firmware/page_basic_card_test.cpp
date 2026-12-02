@@ -366,6 +366,21 @@ void climate_profile(const DeviceUiLimits &limits) {
   Arena arena;Subscriptions subs;PageCardDependencies dependencies;
   PageEntityStateRuntime state(dependencies,arena,subs,{64,64,8192});
   const auto translated=[](const char *key)->const char * { return std::strcmp(key,"Cooling")==0?u8"Kühlen":key; };
+  for (const auto* mode : {"fan_mode", "preset"}) {
+    const std::string config = std::string("climate.room;Den;Auto;Auto;;;climate;;label_display=") + mode;
+    Fixture panel(limits, config);
+    BasicCardDefinition card;
+    assert(prepare_basic_card(panel.store, 0, card) && state.prepare(panel.store));
+    state.activate_prepared(panel.store);
+    subs.send("climate.room", "", "heat");
+    const char* attribute = std::strcmp(mode, "preset") == 0 ? "preset_mode" : "fan_mode";
+    auto german = [](const char* text) { return std::strcmp(text, "Low") == 0 ? "Niedrig" : text; };
+    subs.send("climate.room", attribute, "low");
+    assert(std::strcmp(read_basic_card(card, {17,0}, state, 2, "°C", german).text, "Niedrig") == 0);
+    subs.send("climate.room", attribute, "custom");
+    assert(std::strcmp(read_basic_card(card, {17,0}, state, 2, "°C", german).text, "Custom") == 0);
+    state.retire_active();
+  }
   Fixture fixture(limits,"climate.room;Den;Thermostat;Thermostat;;;climate;0;label_display=status,number_display=target,temperature_step=0.5");
   BasicCardDefinition definition;assert(prepare_basic_card(fixture.store,0,definition));assert(definition.kind==BasicCardKind::CLIMATE);
   assert(state.prepare(fixture.store));state.activate_prepared(fixture.store);
