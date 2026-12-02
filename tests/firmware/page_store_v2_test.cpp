@@ -123,6 +123,42 @@ void nested_depth_two() {
     ++cases;
   }
 }
+// Two folders both have a nested page in slot one. Wire IDs deliberately
+// place the second Home folder's nested page ahead of the first one's.
+void nested_siblings_follow_owner_slots() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  auto records = authored_nested(limits);  // Home slot two owns nested wire page one.
+  auto add_folder = [&](uint16_t parent, uint16_t slot, uint16_t owner, uint16_t child) {
+    Row card = records[3];
+    card.id = owner;
+    card.first = parent;
+    card.second = slot;
+    Row page;
+    page.kind = K::PAGE;
+    page.id = child;
+    page.first = parent;
+    page.second = owner;
+    Row navigation;
+    navigation.kind = K::NAVIGATION;
+    navigation.id = owner;
+    navigation.first = child;
+    records.insert(records.end(), {card, page, navigation});
+  };
+  add_folder(0, 1, 55, 63100);
+  add_folder(63100, 1, 56, 63200);
+  NativeGraphFixture fixture(limits, records);
+  const auto &store = fixture.store;
+  assert(store.page_count() == 5);
+  assert(store.card(0)->target == 1 && store.card(1)->target == 2);
+  for (PageId parent = 1; parent <= 2; ++parent) {
+    const auto owner = store.page(parent)->first_card;
+    const PageId child = parent + 2;
+    assert(store.card(owner)->target == child);
+    assert(store.page(child)->parent == parent && store.page(child)->owner == owner);
+  }
+  assert(store.page(3)->card_count == 0 && store.page(4)->card_count == 1);
+  ++cases;
+}
 void corpus() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     parity(make_v1(limits, ""), limits);
@@ -387,6 +423,7 @@ void dormant_and_owned_source() {
 }
 } // namespace
 int main() {
+  nested_siblings_follow_owner_slots();
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();
   retained_off_grid_subpage_cards();
   corpus(); replacement_and_failures(); hostile_and_bounds(); dormant_and_owned_source();
