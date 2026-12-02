@@ -336,6 +336,7 @@ void EspControlApp::apply_boot_configuration() {
   runtime->boot_configuration_due = false;
   configuration_buffer_retry_.clear();
   if (loaded.status == configuration::ServiceStatus::LEGACY_MIRROR_FAILED) {
+    native_configuration_applied_ = true;
     ESP_LOGW(TAG, "Native configuration restored; compatibility text "
                   "publication is incomplete");
     return;
@@ -343,11 +344,8 @@ void EspControlApp::apply_boot_configuration() {
   if (!loaded.ok()) {
     ESP_LOGE(TAG, "Native configuration could not reload for the live grid (%u)",
              static_cast<unsigned>(loaded.status));
-    this->set_timeout("native-configuration-apply", 5000,
-                      [this]() { this->apply_boot_configuration(); });
     return;
   }
-  runtime->boot_configuration_pending = false;
   native_configuration_applied_ = true;
 }
 
@@ -368,7 +366,8 @@ CardAssetReferenceState EspControlApp::check_recovery_references(
   if (loaded.status == configuration::ServiceStatus::EMPTY)
     return CardAssetReferenceState::UNREFERENCED;
   bool referenced = false;
-  if (!loaded.ok() || !panel_config_references_asset(document, loaded.document_size, id, referenced))
+  if (!loaded.ok() || !panel_config_references_asset(document, loaded.document_size, id, referenced,
+      allocate_configuration_slot, release_configuration_slot))
     return CardAssetReferenceState::UNAVAILABLE;
   return referenced ? CardAssetReferenceState::REFERENCED : CardAssetReferenceState::UNREFERENCED;
 }
@@ -381,14 +380,16 @@ bool EspControlApp::clear_card_asset_references(void *context, const std::string
   // This buffer belongs to this transaction, not the HTTP handler or startup
   // recovery. Keep the large document off the small device task stack/heap.
   const size_t capacity = service->maximum_document_size();
-  std::unique_ptr<uint8_t, decltype(&free)> buffer(
-      static_cast<uint8_t *>(heap_caps_malloc(capacity, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)), &free);
-  if (!buffer) return false;
-  struct Context { const std::string &id; } transform_context{id};
-  const auto result = service->transform_current(buffer.get(), capacity,
-      [](void *context, uint8_t *document, size_t &size) {
-        return clear_panel_config_asset_references(document, size,
-            static_cast<Context *>(context)->id);
+  configuration::ConfigurationBuffer buffer(allocate_configuration_slot,
+                                            release_configuration_slot);
+  auto *document = buffer.allocate(capacity);
+  if (!document) return false;
+  struct Context { const std::string &id; size_t capacity; } transform_context{id, capacity};
+  const auto result = service->transform_current(document, capacity,
+      [](void *context, uint8_t *data, size_t &size) {
+        const auto &request = *static_cast<Context *>(context);
+        return clear_panel_config_asset_references(data, size, request.capacity, request.id,
+            allocate_configuration_slot, release_configuration_slot);
       }, &transform_context);
   if (result.status != configuration::ServiceStatus::OK) {
     ESP_LOGE(TAG, "Card image reference transaction failed (%u)", static_cast<unsigned>(result.status));
@@ -650,9 +651,8 @@ void EspControlApp::initialize_native_configuration() {
       // Browser PUT requests still apply immediately through the runtime
       // adapter; this deferral is strictly for startup restoration.
       runtime.boot_configuration_pending = true;
-      this->set_timeout("native-configuration-apply", 1000,
-                        [this]() { this->apply_boot_configuration(); });
-    } else if (live_document.status == configuration::ServiceStatus::EMPTY) {
+      this->set_timeout(1000, [this]() { this->apply_boot_configuration(); });
+    } else if (loaded.status == configuration::ServiceStatus::EMPTY) {
       native_configuration_applied_ = true;
     }
   }
