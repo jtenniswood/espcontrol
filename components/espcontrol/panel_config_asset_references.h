@@ -1,14 +1,137 @@
 #pragma once
 
+#include "configuration_buffer.h"
 #include "legacy_card_config.h"
 #include "panel_config_document.h"
+#include "panel_config_document_v2.h"
+#include "panel_config_representation.h"
+
+#include <map>
 
 namespace espcontrol {
 
+namespace card_asset_detail {
+using namespace configuration;
+using Kind = PanelConfigV2Kind;
+constexpr auto OPTIONS = static_cast<size_t>(PanelConfigV2Field::OPTIONS);
+
+inline bool version_two(const uint8_t *document, size_t size) {
+  return document && size >= PANEL_CONFIG_HEADER_SIZE &&
+      panel_config_v2_detail::u16(document + 4) == PANEL_CONFIG_DOCUMENT_VERSION_2;
+}
+
+inline bool read_graph(PanelConfigV2Reader &reader, ConfigurationBuffer &scratch) {
+  size_t bytes = 0;
+  if (reader.workspace_bytes(&bytes) != PanelConfigStatus::OK ||
+      !bytes || bytes > PANEL_CONFIG_CONVERSION_MAX_WORKSPACE) return false;
+  auto *index = scratch.allocate(bytes);
+  return index && reader.validate(index, bytes) == PanelConfigStatus::OK;
+}
+
+inline bool clear_graph(uint8_t *document, size_t &size, size_t capacity, const std::string &id,
+                        ConfigurationBuffer::Allocate allocate, ConfigurationBuffer::Release release) {
+  ConfigurationBuffer scratch(allocate, release);
+  PanelConfigV2Reader reader(document, size);
+  if (!read_graph(reader, scratch)) return false;
+  bool changed = false;
+  for (size_t i = 0; i < reader.record_count(); ++i) {
+    PanelConfigV2Record row;
+    if (!reader.record(i, &row)) return false;
+    if (row.kind == Kind::CARD) {
+      std::string options(reader.string(row.fields[OPTIONS]));
+      if (clear_card_background_option(options, id)) { changed = true; break; }
+    }
+  }
+  if (!changed) return true;
+
+  ConfigurationBuffer rewritten(allocate, release);
+  auto *output = rewritten.allocate(capacity);
+  if (!output) return false;
+  PanelConfigV2Writer writer(output, capacity);
+  if (writer.begin() != PanelConfigStatus::OK) return false;
+  // An option can share its string with a label or another field. Give the
+  // changed value its own identity and keep all unrelated records intact.
+  std::map<std::string, uint16_t> additions;
+  uint16_t next_id = 1;
+  auto add_string = [&](const std::string &text, uint16_t &identity) {
+    if (text.empty()) { identity = 0; return true; }
+    const auto existing = additions.find(text);
+    if (existing != additions.end()) { identity = existing->second; return true; }
+    PanelConfigV2Record row;
+    while (next_id != PANEL_CONFIG_V2_NO_ID && reader.record(Kind::STRING, next_id, &row))
+      ++next_id;
+    if (next_id == PANEL_CONFIG_V2_NO_ID) return false;
+    identity = next_id++;
+    row = {};
+    row.kind = Kind::STRING;
+    row.id = identity;
+    row.text = text;
+    if (writer.append(row) != PanelConfigStatus::OK) return false;
+    additions.emplace(text, identity);
+    return true;
+  };
+  for (size_t i = 0; i < reader.record_count(); ++i) {
+    PanelConfigV2Record row;
+    if (!reader.record(i, &row)) return false;
+    if (row.kind == Kind::CARD) {
+      std::string options(reader.string(row.fields[OPTIONS]));
+      if (clear_card_background_option(options, id)) {
+        if (!add_string(options, row.fields[OPTIONS])) return false;
+        if (!row.fields[OPTIONS]) row.field_mask &= ~(uint16_t{1} << OPTIONS);
+        if (row.flags & PANEL_CONFIG_V2_RAW_SOURCE) {
+          PanelConfigV2Record page;
+          if (!reader.record(Kind::PAGE, row.first, &page)) return false;
+          std::string raw(reader.string(row.raw_source));
+          if (row.first != 0) {
+            const std::string prefix = (page.flags & PANEL_CONFIG_V2_COMPACT_IMPORT) ? "~B|" : "B|";
+            raw.insert(0, prefix);
+            if (!clear_subpage_background_references(raw, id)) return false;
+            raw.erase(0, prefix.size());
+          } else if (!clear_card_background_reference(raw, id)) {
+            return false;
+          }
+          if (!add_string(raw, row.raw_source)) return false;
+        }
+      }
+    }
+    if (writer.append(row) != PanelConfigStatus::OK) return false;
+  }
+  const size_t work_bytes = writer.workspace_bytes();
+  if (work_bytes > PANEL_CONFIG_CONVERSION_MAX_WORKSPACE) return false;
+  auto *index = scratch.allocate(work_bytes);
+  size_t updated_size = 0;
+  if (!index || writer.finish(index, work_bytes, &updated_size) != PanelConfigStatus::OK) return false;
+  std::memcpy(document, output, updated_size);
+  size = updated_size;
+  return true;
+}
+}  // namespace card_asset_detail
+
 // A malformed/unreadable document must never authorize image deletion.
 inline bool panel_config_references_asset(const uint8_t *document, size_t size,
-                                         const std::string &id, bool &referenced) {
+                                         const std::string &id, bool &referenced,
+                                         configuration::ConfigurationBuffer::Allocate allocate =
+                                             configuration::ConfigurationBuffer::allocate_host,
+                                         configuration::ConfigurationBuffer::Release release =
+                                             configuration::ConfigurationBuffer::release_host) {
   using namespace configuration;
+  if (card_asset_detail::version_two(document, size)) {
+    ConfigurationBuffer scratch(allocate, release);
+    PanelConfigV2Reader reader(document, size);
+    if (!card_asset_detail::read_graph(reader, scratch)) return false;
+    referenced = false;
+    for (size_t i = 0; i < reader.record_count(); ++i) {
+      PanelConfigV2Record row;
+      if (!reader.record(i, &row)) return false;
+      if (row.kind != PanelConfigV2Kind::CARD) continue;
+      std::string options(reader.string(row.fields[card_asset_detail::OPTIONS]));
+      if (clear_card_background_option(options, id)) {
+        referenced = true;
+        break;
+      }
+    }
+    return true;
+  }
   PanelConfigReader reader(document, size);
   if (reader.begin() != PanelConfigStatus::OK) return false;
   referenced = false;
@@ -60,6 +183,18 @@ inline bool clear_panel_config_asset_references(uint8_t *document, size_t &size,
     if (status != PanelConfigStatus::OK) return false;
   }
   return status == PanelConfigStatus::END && writer.finish(&size) == PanelConfigStatus::OK;
+}
+
+inline bool clear_panel_config_asset_references(
+    uint8_t *document, size_t &size, size_t capacity, const std::string &id,
+    configuration::ConfigurationBuffer::Allocate allocate =
+        configuration::ConfigurationBuffer::allocate_host,
+    configuration::ConfigurationBuffer::Release release =
+        configuration::ConfigurationBuffer::release_host) {
+  if (size > capacity) return false;
+  if (card_asset_detail::version_two(document, size))
+    return card_asset_detail::clear_graph(document, size, capacity, id, allocate, release);
+  return clear_panel_config_asset_references(document, size, id);
 }
 
 }  // namespace espcontrol

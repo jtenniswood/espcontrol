@@ -917,6 +917,47 @@ bool transient_service_buffers_release_and_fail_before_publication() {
          buffers.live == 0 && buffers.peak == 1;
 }
 
+bool image_reference_transform_preserves_shared_graph_strings() {
+  using Kind = PanelConfigV2Kind;
+  std::array<uint8_t, 1024> document{};
+  std::array<uint64_t, 20> workspace{};
+  PanelConfigV2Writer writer(document.data(), document.size());
+  PanelConfigV2Record profile;
+  profile.text = "panel-native";
+  PanelConfigV2Record root;
+  root.kind = Kind::PAGE;
+  root.first = root.second = PANEL_CONFIG_V2_NO_ID;
+  PanelConfigV2Record shared;
+  shared.kind = Kind::STRING;
+  shared.id = 12;
+  shared.text = "bg_image=asset-123,confirm_on";
+  PanelConfigV2Record card;
+  card.kind = Kind::CARD;
+  card.id = card.second = 1;
+  const auto label = static_cast<size_t>(PanelConfigV2Field::LABEL);
+  const auto options = static_cast<size_t>(PanelConfigV2Field::OPTIONS);
+  card.field_mask = (1u << label) | (1u << options);
+  card.fields[label] = card.fields[options] = shared.id;
+  size_t size = 0;
+  bool referenced = false;
+  if (writer.begin() != PanelConfigStatus::OK ||
+      writer.append(profile) != PanelConfigStatus::OK ||
+      writer.append(root) != PanelConfigStatus::OK ||
+      writer.append(shared) != PanelConfigStatus::OK ||
+      writer.append(card) != PanelConfigStatus::OK ||
+      writer.finish(workspace.data(), sizeof(workspace), &size) != PanelConfigStatus::OK ||
+      !espcontrol::panel_config_references_asset(document.data(), size, "asset-123", referenced) ||
+      !referenced ||
+      !espcontrol::clear_panel_config_asset_references(document.data(), size, document.size(), "asset-123") ||
+      !espcontrol::panel_config_references_asset(document.data(), size, "asset-123", referenced) ||
+      referenced) return false;
+  PanelConfigV2Reader reader(document.data(), size);
+  return reader.validate(workspace.data(), sizeof(workspace)) == PanelConfigStatus::OK &&
+      reader.record(Kind::CARD, 1, &card) &&
+      reader.string(card.fields[label]) == shared.text &&
+      reader.string(card.fields[options]) == "confirm_on";
+}
+
 bool image_reference_transform_preserves_native_configuration() {
   for (auto mode : {LegacyConfigurationMode::DUAL_WRITE, LegacyConfigurationMode::READ_IMPORT_ONLY}) {
     MemoryBackend backend(2048);
@@ -931,7 +972,7 @@ bool image_reference_transform_preserves_native_configuration() {
     PanelConfigWriter writer(document.data(), document.size());
     const auto profile = bytes("panel-native");
     const auto button = bytes("light.kitchen;Latest name;;;;;light;;bg_image=asset-123,confirm_on");
-    const auto subpage = bytes("1,2|light.a;A;;;;;light;;bg_image=asset-123|switch.b;B;;;;;switch;;bg_image=other");
+    const auto subpage = bytes("1,2|light.a:A:::::light::bg_image=asset-123|switch.b:B:::::switch::bg_image=other");
     const auto key = bytes("button_on_color");
     const auto value = bytes("FF0000");
     size_t size = 0;
@@ -1005,6 +1046,7 @@ int main() {
       import_only_still_publishes_live_compatibility_values() &&
       compatibility_edits_use_prepared_runtime_transaction() &&
       image_reference_transform_preserves_native_configuration() &&
+      image_reference_transform_preserves_shared_graph_strings() &&
       legacy_is_imported_once() &&
       partial_migration_refreshes_the_native_shadow() &&
       failed_legacy_mirror_keeps_the_native_save_durable() &&

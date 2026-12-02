@@ -8,6 +8,7 @@ namespace espcontrol {
 
 // Removes an exact bg_image reference from one persisted main-card config.
 // Both the original semicolon format and the compact '~' format are retained.
+bool clear_card_background_option(std::string &options, const std::string &asset_id);
 bool clear_card_background_reference(std::string &config, const std::string &asset_id);
 
 // Removes an exact bg_image reference from every card in one persisted
