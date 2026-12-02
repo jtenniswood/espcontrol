@@ -179,7 +179,35 @@ image:
     type: RGB565
     byte_order: LITTLE_ENDIAN
 
+# HA supplies the identity reported by the displayed player and a track-specific
+# URL. The queue itself can belong to a different (e.g. Music Assistant) entity.
+api:
+  actions:
+    - action: preload_cover_art
+      variables:
+        player: string
+        current_track: string
+        next_track: string
+        artwork_url: string
+      then:
+        - lambda: |-
+            auto fingerprint = [](const std::string &value) {
+              return espcontrol::media::media_content_identity_fingerprint(value);
+            };
+            id(next_cover_image)->offer_next_cover(fingerprint(player), fingerprint(current_track),
+                fingerprint(next_track), artwork_url);
+
 artwork_image:
+  - url: "https://placehold.co/1x1/000000/000000.jpg"
+    id: next_cover_image
+    format: AUTO
+    type: RGB565
+    byte_order: LITTLE_ENDIAN
+    resize: 1x1
+    priority: BACKGROUND
+    buffer_size: 8192
+    allow_insecure_local_urls: true
+
   - url: "https://placehold.co/${cover_art_decode_size}x${cover_art_decode_size}/111111/333333.jpg"
     id: cover_art_downloaded_image
     format: AUTO
@@ -212,6 +240,18 @@ artwork_image:
             - script.execute: cover_art_download_failed
 
 interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          using esphome::artwork_image::ArtworkImage;
+          const bool screensaver = id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART);
+          ArtworkImage::maintain_next_cover(ha_api_state_connected(), screensaver);
+          if (!ArtworkImage::wants_next_cover() || !id(cover_art_media_playing) ||
+              !id(cover_art_runtime).image_available || id(cover_art_runtime).refresh_needed ||
+              !screensaver) return;
+          id(cover_art_downloaded_image)->prepare_next_cover(
+              espcontrol::media::media_content_identity_fingerprint(id(cover_art_active_media_player_entity)),
+              id(cover_art_content_fingerprint));
   - interval: 5s
     then:
       - if:
@@ -1328,6 +1368,9 @@ script:
                          id(cover_art_runtime).refresh_needed ? "true" : "false");
                 id(cover_art_runtime).effective_download_url =
                     id(cover_art_downloaded_image)->request_update_url(id(cover_art_runtime).effective_download_url);
+                id(cover_art_downloaded_image)->match_next_cover(
+                    espcontrol::media::media_content_identity_fingerprint(id(cover_art_active_media_player_entity)),
+                    id(cover_art_content_fingerprint));
                 if (id(cover_art_runtime).effective_download_url.empty()) {
                   id(cover_art_runtime).active_download_source_url.clear();
                 }

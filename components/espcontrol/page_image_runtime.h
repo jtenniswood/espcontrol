@@ -16,6 +16,7 @@ struct PageImageOptions {
   bool cover{true}, retain_completed{false};
   PageImagePriority priority{PageImagePriority::COVER_ART};
   uint16_t max_source_dimension{0};
+  uint64_t cover_player{0}, cover_track{0};
 };
 struct PageImageSnapshot {
   bool ready{false}, pending{false}, failed{false}, cached{false}, resource_failure{false};
@@ -50,6 +51,8 @@ class PageImageRequests {
   virtual bool resource_failure(size_t) const { return false; }
   // Classification of the surface delivered by a successful completion.
   virtual bool image_is_animated(size_t) const { return false; }
+  virtual bool wants_next_cover() const { return false; }
+  virtual void prepare_next_cover(size_t, uint64_t, uint64_t) {}
   // Retire the token before calling cancel: cancellation may deliver a result.
   virtual void cancel(size_t slot) = 0;
   // The caller has detached the old LVGL source. Defer surface cleanup until
@@ -351,6 +354,12 @@ class PageImageRuntime final : public PageImageFrames {
       }
       release(i);
     }
+  }
+  bool wants_next_cover(size_t slot) const {
+    return requests_.wants_next_cover() && image_visible(slot);
+  }
+  void prepare_next_cover(size_t slot, uint64_t player, uint64_t track) {
+    requests_.prepare_next_cover(slot, player, track);
   }
   bool image_visible(size_t slot) const override {
     return slot < Slots && !parked(slot) && current(slot, slots_[slot].binding) && slots_[slot].state.ready &&
