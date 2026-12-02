@@ -969,6 +969,9 @@ struct CoverPrediction {
   int width{0}, height{0};
   bool cover{false};
   std::string visible_player;
+  std::string hint_player, hint_url;
+  uint64_t hint_track{0};
+  uint32_t hint_at{0}, staged_at{0};
 };
 static CoverPrediction next_cover;
 
@@ -986,24 +989,57 @@ uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int
 
 void ArtworkImage::prefetch_cover(const std::string &player, uint64_t track, const std::string &url) {
   auto &p = next_cover;
-  if (p.track && track == p.track && player == p.player && url == this->get_url() &&
-      p.width == fixed_width_ && p.height == fixed_height_ &&
-      p.cover == (resize_mode_ == ImageResizeMode::COVER) && (this->is_busy_() || buffer_)) return;
-  this->release();
-  prefetch_worker_owner = this;
-  p.image = this;
-  ++p.generation;
-  if (!p.generation) ++p.generation;
-  p.track = 0;
-  if (!track || player != p.visible_player || url.empty() || url.size() > 4096 ||
-      !this->can_use_p4_pipeline(url) || p.width <= 0 || p.height <= 0 ||
+  if (player.size() > 255 || url.size() > 4096) return;
+  if (!track || url.empty()) {
+    p.hint_track = p.track = 0;
+    p.hint_url.clear();
+    this->release();
+    return;
+  }
+  if (!this->can_use_p4_pipeline(url)) return;
+  p.hint_at = millis();
+  p.hint_track = track;
+  p.hint_player = player;
+  p.hint_url = url;
+}
+
+void ArtworkImage::service_cover_hint() {
+  auto &p = next_cover;
+  const uint32_t now = millis();
+  constexpr uint32_t lifetime = 15 * 60 * 1000;
+  if (p.track && now - p.staged_at >= lifetime) {
+    this->release();
+    p.track = 0;
+  }
+  if (!p.hint_track) return;
+  if (now - p.hint_at >= lifetime) {
+    p.hint_track = 0;
+    p.hint_url.clear();
+    return;
+  }
+  if (p.visible_player != p.hint_player || p.width <= 0 || p.height <= 0 ||
       p.width > 1280 || p.height > 1280) return;
+  // HA may announce the following item before the display handles the track
+  // transition. Allow the currently prepared cover to be consumed first.
+  if (buffer_ && now - p.hint_at < 4000) return;
+  const auto track = std::exchange(p.hint_track, 0);
+  auto url = std::move(p.hint_url);
+  if (p.track && track == p.track && p.hint_player == p.player &&
+      cap_artwork_url(url, p.width) == this->get_url() && p.width == fixed_width_ &&
+      p.height == fixed_height_ && p.cover == (resize_mode_ == ImageResizeMode::COVER) &&
+      (this->is_busy_() || buffer_)) return;
+  this->release();
+  p.image = this;
+  prefetch_worker_owner = this;
+  if (!++p.generation) ++p.generation;
+  p.track = 0;
   const size_t bytes = size_t(p.width) * p.height * 2;
   const auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
   if (heap_caps_get_largest_free_block(caps) < bytes ||
       heap_caps_get_free_size(caps) < 3 * bytes + 2 * 1024 * 1024) return;
   p.track = track;
-  p.player = player;
+  p.staged_at = now;
+  p.player = p.hint_player;
   this->set_target_size(p.width, p.height);
   this->set_resize_mode(p.cover ? ImageResizeMode::COVER : ImageResizeMode::FIT);
   this->request_update_url(url);

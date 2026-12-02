@@ -394,6 +394,17 @@ void decode_p4_jpeg_in_background(const uint8_t *data, size_t size, const P4Jpeg
                                   const std::atomic<bool> &cancelled, P4DecodedJpeg &decoded) {
   if (!target.enabled || size < 12 || size > MAX_JPEG_DOWNLOAD_SIZE || data[0] != 0xFF || data[1] != 0xD8 ||
       cancelled.load(std::memory_order_relaxed)) return;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  // Reject large originals before the hardware decoder allocates its padded
+  // surface. The file size alone cannot bound the decompressed dimensions.
+  jpeg_decode_picture_info_t info{};
+  if (jpeg_decoder_get_info(data, size, &info) != ESP_OK) return;
+  const uint64_t source_bytes = uint64_t(align_up(info.width, 16)) * align_up(info.height, 16) * 2;
+  const uint64_t target_bytes = uint64_t(target.width) * target.height * 2;
+  const auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  if (source_bytes > heap_caps_get_largest_free_block(caps) ||
+      source_bytes + 2 * target_bytes + size + 2 * 1024 * 1024 > heap_caps_get_free_size(caps)) return;
+#endif
   P4JpegWorkspace workspace;
   P4JpegFrame frame;
   if (!decode_p4_frame(data, size, target.width, target.height, target.cover, target.big_endian, 2, workspace, frame))

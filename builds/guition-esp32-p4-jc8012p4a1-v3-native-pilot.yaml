@@ -31,3 +31,8 @@ api:
         - lambda: |-
             id(next_cover_image)->prefetch_cover(player,
                 espcontrol::media::media_content_identity_fingerprint(track_id), artwork_url);
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: id(next_cover_image)->service_cover_hint();

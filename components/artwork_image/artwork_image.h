@@ -116,6 +116,7 @@ class ArtworkImage : public PollingComponent,
   void set_fit_background_color(uint32_t color);
   uint32_t get_fit_background_color() const { return this->fit_background_color_; }
 #ifdef USE_ESPCONTROL_NEXT_COVER
+  void service_cover_hint();
   void prefetch_cover(const std::string &player, uint64_t track, const std::string &url);
   static uint32_t cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover);
   void arm_cover_ticket(uint32_t ticket);
