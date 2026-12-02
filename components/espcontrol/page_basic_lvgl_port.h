@@ -2947,8 +2947,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
       return size.x;
     };
-    const auto draw = [&](const char* text, int32_t x, int32_t y,
-                          int32_t available, lv_opa_t opacity = LV_OPA_COVER) {
+    const auto draw = [&](const char* text, int32_t x, int32_t y, int32_t available,
+                          lv_opa_t opacity = LV_OPA_COVER, lv_text_align_t align = LV_TEXT_ALIGN_LEFT) {
       if (available <= 0 || y + font->line_height > height) return;
       char shortened[101]{};
       if (measure(text) > available) {
@@ -2969,6 +2969,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       label.text_local = 1;
       label.color = color;
       label.opa = opacity;
+      label.align = align;
       const lv_area_t bounds{area.x1 + x, area.y1 + y, area.x1 + x + available - 1,
                              area.y1 + y + font->line_height - 1};
       lv_draw_label(layer, &label, &bounds);
@@ -3001,13 +3002,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto snapshot = *current;
     const auto* all_day = translate("All day");
     const auto time_width = std::min(width / 2, std::max(measure(all_day), measure("00:00")));
-    const int32_t title_x = time_width + 2 * gap;
+    const int32_t time_x = width - time_width;
     const auto visible = std::min<int32_t>(snapshot.count, available_rows);
     int32_t y = content_top(visible);
     for (int32_t n = 0; n < visible; ++n, y += row_height) {
       const auto& row = snapshot.rows[n];
-      draw(row.time[0] ? row.time : all_day, 0, y, time_width, LV_OPA_70);
-      draw(row.title[0] ? row.title : translate("Untitled event"), title_x, y, width - title_x);
+      draw(row.title[0] ? row.title : translate("Untitled event"), 0, y, time_x - 2 * gap);
+      draw(row.time[0] ? row.time : all_day, time_x, y, time_width, LV_OPA_70, LV_TEXT_ALIGN_RIGHT);
     }
   }
   static void forecast_event(lv_event_t* event) {

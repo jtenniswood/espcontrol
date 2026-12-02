@@ -77,6 +77,8 @@ test("Agenda shows events for every expanded size and adds an icon on taller car
     assert.equal(preview.iconHtml.includes("School holidays"), rowSpan > 1 || colSpan > 1);
     assert.equal(preview.iconHtml.includes("mdi-calendar"), rowSpan > 1);
     assert.equal((preview.iconHtml.match(/class="sp-agenda-time"/g) || []).length, rowSpan > 1 || colSpan > 1 ? 3 : 0);
+    if (rowSpan > 1 || colSpan > 1)
+      assert.match(preview.iconHtml, /School holidays<\/span><span class="sp-agenda-time">All day/);
     assert.doesNotMatch(preview.iconHtml, />Today<|\+\d+ more/);
   }
 });
