@@ -363,7 +363,9 @@ class HaEntityCatalogHandler final
       return;
     }
     HaEntityCatalogPending *slot = nullptr;
-    uint32_t stale_call_id = 0;
+    std::array<uint32_t, HA_ENTITY_CATALOG_MAX_PENDING> stale_call_ids{};
+    size_t stale_count = 0;
+    uint32_t request_id = 0;
     {
       std::lock_guard<std::mutex> lock(ha_entity_catalog_mutex());
       for (auto &candidate : ha_entity_catalog_pending()) {
@@ -376,14 +378,11 @@ class HaEntityCatalogHandler final
         }
         if (candidate.state == HaEntityCatalogPending::State::PENDING &&
             esphome::millis() - candidate.created_ms > HA_ENTITY_CATALOG_TIMEOUT_MS) {
-          stale_call_id = candidate.call_id;
-          candidate.state = HaEntityCatalogPending::State::ERROR;
-          candidate.created_ms = esphome::millis();
-          candidate.error = "Home Assistant entity catalog request timed out";
+          stale_call_ids[stale_count++] = candidate.call_id;
+          candidate = {};
         }
-        if (candidate.state == HaEntityCatalogPending::State::FREE) {
+        if (slot == nullptr && candidate.state == HaEntityCatalogPending::State::FREE) {
           slot = &candidate;
-          break;
         }
       }
       if (slot == nullptr) {
@@ -391,18 +390,20 @@ class HaEntityCatalogHandler final
         return;
       }
       slot->state = HaEntityCatalogPending::State::PENDING;
-      slot->request_id = ha_entity_catalog_next_request_id();
+      request_id = ha_entity_catalog_next_request_id();
+      slot->request_id = request_id;
+      slot->call_id = 0;
       slot->created_ms = esphome::millis();
       slot->body.clear();
       slot->error.clear();
     }
-    if (stale_call_id != 0) {
-      ha_entity_catalog_schedule_cancel(stale_call_id, "entity catalog request timed out");
+    for (size_t i = 0; i < stale_count; ++i) {
+      ha_entity_catalog_schedule_cancel(stale_call_ids[i], "entity catalog request timed out");
     }
     ha_entity_catalog_schedule_send(
-        slot->request_id, query, field, area, device_id, capabilities, include_hidden,
+        request_id, query, field, area, device_id, capabilities, include_hidden,
         include_disabled, limit, cursor);
-    const std::string body = ha_entity_catalog_json_status("pending", slot->request_id);
+    const std::string body = ha_entity_catalog_json_status("pending", request_id);
     // See the polling response above: pending is represented in the JSON
     // payload because the web-server adapter does not preserve 202 here.
     request->send(200, "application/json", body.c_str());
