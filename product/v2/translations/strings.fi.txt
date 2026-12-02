@@ -324,3 +324,4 @@ agenda_empty=Ei enää tapahtumia tänään
 agenda_unavailable=Kalenteri ei ole saatavilla
 agenda_untitled=Nimetön tapahtuma
 agenda_resize=Muuta suureksi
+agenda_now=Nyt

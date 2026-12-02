@@ -324,3 +324,4 @@ agenda_empty=Сегодня больше нет событий
 agenda_unavailable=Календарь недоступен
 agenda_untitled=Событие без названия
 agenda_resize=Увеличьте карточку
+agenda_now=Сейчас

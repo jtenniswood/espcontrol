@@ -324,3 +324,4 @@ agenda_empty=Heute keine weiteren Termine
 agenda_unavailable=Kalender nicht verfügbar
 agenda_untitled=Termin ohne Titel
 agenda_resize=Auf Groß vergrößern
+agenda_now=Jetzt

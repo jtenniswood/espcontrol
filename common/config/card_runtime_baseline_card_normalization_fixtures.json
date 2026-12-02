@@ -1,5 +1,35 @@
 [
   {
+    "name": "agenda_now: now",
+    "input": "~calendar.family,,Clock,Auto,,,agenda_now,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Clock",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_now",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "agenda_next: next",
+    "input": "~calendar.family,,Progress%20Clock,Auto,,,agenda_next,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Progress Clock",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_next",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
     "name": "agenda: today",
     "input": "~calendar.family,,Auto,Auto,,,agenda,,",
     "expected": {

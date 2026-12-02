@@ -2826,11 +2826,13 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void update_agenda(Shell& shell) {
     const auto& w = widgets_[shell.index];
-    if (agenda_large(shell)) {
+    const bool compact = shell.definition->definition.agenda_view != AgendaView::TODAY;
+    if (compact || agenda_large(shell)) {
       bool loading;
       actions_.agenda(actions_.owner, shell.definition->definition.entity, true, loading);
     }
-    for (auto* object : {w.icon, w.label, w.sensor_container})
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !compact);
+    for (auto* object : {w.label, w.sensor_container})
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_invalidate(w.forecast);
@@ -2881,16 +2883,42 @@ class PageBasicLvglPort final:public PageRendererPort {
                              area.y1 + y + font->line_height - 1};
       lv_draw_label(layer, &label, &bounds);
     };
-    if (!agenda_large(shell)) {
+    const auto& definition = shell.definition->definition;
+    if (definition.agenda_view == AgendaView::TODAY && !agenda_large(shell)) {
       draw(translate("Resize to Large"), body, 0, 0, width);
       return;
     }
-    draw(translate("Today"), heading, 0, 0, width);
+    bool loading = false;
+    const auto* current = actions_.agenda(actions_.owner, definition.entity, false, loading);
     const int32_t line = body->line_height;
     const int32_t gap = std::max<int32_t>(2, line / 6);
+    if (definition.agenda_view != AgendaView::TODAY) {
+      const bool now = definition.agenda_view == AgendaView::NOW;
+      const AgendaAppointment appointment = current ? (now ? current->now : current->next) : AgendaAppointment{};
+      const bool show_time = appointment.present;
+      const int32_t height = lv_area_get_height(&area);
+      const int32_t title_y = std::max<int32_t>(0, height - heading->line_height - line - gap
+                                                 - (show_time ? line + gap : 0));
+      draw(translate(now ? "Now" : "Next"), heading, 0, title_y, width);
+      const char* title = appointment.present ? (appointment.title[0] ? appointment.title : translate("Untitled event"))
+                         : translate(current ? "None" : loading ? "Loading" : "Calendar unavailable");
+      const int32_t subtitle_y = title_y + heading->line_height + gap;
+      draw(title, body, 0, subtitle_y, width, LV_OPA_70);
+      if (show_time) {
+        const auto span = std::string_view(appointment.time);
+        const char* time = appointment.time;
+        char dated_all_day[80];
+        if (span.empty()) time = translate("All day");
+        else if (span.back() == 'A') {
+          std::snprintf(dated_all_day, sizeof(dated_all_day), "%.6s%s", time, translate("All day"));
+          time = dated_all_day;
+        }
+        draw(time, body, 0, subtitle_y + line + gap, width, LV_OPA_70);
+      }
+      return;
+    }
+    draw(translate("Today"), heading, 0, 0, width);
     int32_t y = heading->line_height + gap;
-    bool loading = false;
-    const auto* current = actions_.agenda(actions_.owner, shell.definition->definition.entity, false, loading);
     if (!current || !current->count) {
       const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";
       draw(translate(text), body, 0, y, width);

@@ -9,6 +9,8 @@ This generated reference lists stable setup facts from the shared card contract.
 
 | Card | Type | Entity domains | Subpages | Picker grouping | Main modes and options | Status |
 |---|---|---|---|---|---|---|
+| Next | agenda_next | calendar | Yes | Own picker item | None | Visible |
+| Now | agenda_now | calendar | Yes | Own picker item | None | Visible |
 | Agenda | agenda | calendar | Yes | Own picker item | None | Visible |
 | Timer | timer | timer | Yes | Own picker item | None | Visible |
 | Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |

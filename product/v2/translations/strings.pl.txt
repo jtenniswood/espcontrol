@@ -324,3 +324,4 @@ agenda_empty=Brak dalszych wydarzeń dzisiaj
 agenda_unavailable=Kalendarz niedostępny
 agenda_untitled=Wydarzenie bez tytułu
 agenda_resize=Zmień rozmiar na Duży
+agenda_now=Teraz

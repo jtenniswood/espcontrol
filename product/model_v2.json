@@ -90,6 +90,8 @@
       "": "product/v2/cards/default_switch.json",
       "timer": "product/v2/cards/timer.json",
       "flights": "product/v2/cards/flights.json",
+      "agenda_now": "product/v2/cards/agenda_now.json",
+      "agenda_next": "product/v2/cards/agenda_next.json",
       "agenda": "product/v2/cards/agenda.json"
     },
     "devices": {

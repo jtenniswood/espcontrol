@@ -324,3 +324,4 @@ agenda_empty=Ingen flere begivenheder i dag
 agenda_unavailable=Kalender utilgængelig
 agenda_untitled=Begivenhed uden titel
 agenda_resize=Skift til Stor
+agenda_now=Nu

@@ -324,3 +324,4 @@ agenda_empty=Geen afspraken meer vandaag
 agenda_unavailable=Agenda niet beschikbaar
 agenda_untitled=Afspraak zonder titel
 agenda_resize=Vergroot naar Groot
+agenda_now=Nu

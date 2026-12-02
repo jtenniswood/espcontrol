@@ -12,3 +12,9 @@ The Agenda card shows up to three all-day, ongoing, or upcoming events from one 
 3. Resize the card to **Large** or bigger and save.
 
 The panel needs [permission to perform Home Assistant actions](/getting-started/home-assistant-actions). The agenda refreshes every 15 minutes, at midnight, and when Home Assistant reconnects. The editor preview shows sample events.
+
+## Now and Next
+
+Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon, the event title, and its start and end times. They fit in a single slot. Use a **Wide** card to give longer titles more room.
+
+**Now** shows an event already in progress, with timed events taking priority over all-day events. **Next** shows the first event that has yet to start and looks up to 30 days ahead. If it starts on a later day, its date appears before the time. Both cards update when an event starts or ends.
