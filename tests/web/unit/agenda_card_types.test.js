@@ -97,7 +97,7 @@ test("single-slot Now and Next show the selected supporting information", () => 
       const { labelHtml, buttonClass } = card.renderPreview({ options }, { cardSize: CARD_SIZE_SINGLE });
       const sublabels = [...labelHtml.matchAll(/class="sp-card-sublabel">([^<]*)</g)];
       assert.deepEqual(sublabels.map(match => match[1]), expected ? [expected] : []);
-      assert.equal(buttonClass, expected ? "sp-calendar-single-detail" : "");
+      assert.equal(buttonClass, expected ? "sp-calendar-single sp-calendar-single-detail" : "sp-calendar-single");
     }
   }
 });

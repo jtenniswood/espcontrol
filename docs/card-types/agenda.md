@@ -19,6 +19,8 @@ The panel needs [permission to perform Home Assistant actions](/getting-started/
 
 Choose **Now** or **Next** under **Type** and select a **Calendar** entity. These compact cards show an icon and the event title. Choose **Supporting Information** in the editor to show one extra detail at any card size.
 
+At 1×1, the supporting detail takes one line. The title uses a second line when the card has enough vertical space.
+
 - **Countdown** shows minutes left on Now or minutes until a same-day event on Next. For later events, Next shows **Tomorrow** or the date.
 - **Time Range** shows the start and end time, or **All day** for an all-day event.
 - **Off** hides the extra detail.
