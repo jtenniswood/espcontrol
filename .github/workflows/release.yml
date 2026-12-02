@@ -288,7 +288,6 @@ jobs:
             build_cache="$2"
             # Keep the toolchain and build directory inside the container during compilation.
             container=$(${DOCKER} create \
-              --user "$(id -u):$(id -g)" \
               -e HOME=/config \
               -e "IDF_CCACHE_ENABLE=${IDF_CCACHE_ENABLE}" \
               -e PLATFORMIO_CORE_DIR=/config/.esphome/platformio \
