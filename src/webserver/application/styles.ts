@@ -136,6 +136,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-card-sublabel-line{display:block;margin-top:.2em}" +
         ".sp-card-label-stack.sp-btn-label-row{flex-direction:column;align-items:stretch}" +
         ".sp-calendar-event-label>.sp-btn-label{line-height:1.1}" +
+        ".sp-calendar-single-detail>.sp-btn-icon{font-size:calc(var(--btn-icon)*.85)}" +
         ".sp-card-label-stack .sp-card-sublabel{overflow:hidden;text-overflow:ellipsis}" +
         ".sp-flights-sublabel{max-width:100%;flex-shrink:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
         ".sp-sensor-value{font-size:var(--sensor-value);line-height:1;font-weight:300}" +

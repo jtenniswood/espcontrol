@@ -10,7 +10,7 @@ const { createCardRegistry } = loadTypeScriptModule(path.join(web, "application/
 const { registerAgendaCardType } = loadTypeScriptModule(path.join(web, "cards/agenda.ts"));
 const { registerCalendarCardTypes } = loadTypeScriptModule(path.join(web, "cards/calendar.ts"));
 const { cardTypePickerOptions, registryValue } = loadTypeScriptModule(path.join(web, "features/preview.ts"));
-const { CARD_SIZE_DEFINITIONS } = loadTypeScriptModule(path.join(web, "model/grid.ts"));
+const { CARD_SIZE_DEFINITIONS, CARD_SIZE_SINGLE } = loadTypeScriptModule(path.join(web, "model/grid.ts"));
 
 test("the card picker groups Agenda, Now, and Next under Calendar", () => {
   const registry = createCardRegistry();
@@ -78,5 +78,26 @@ test("Agenda shows events for every expanded size and adds an icon on taller car
     assert.equal(preview.iconHtml.includes("mdi-calendar"), rowSpan > 1);
     assert.equal((preview.iconHtml.match(/class="sp-agenda-time"/g) || []).length, rowSpan > 1 || colSpan > 1 ? 3 : 0);
     assert.doesNotMatch(preview.iconHtml, />Today<|\+\d+ more/);
+  }
+});
+
+test("single-slot Now and Next show the selected supporting information", () => {
+  const registry = createCardRegistry();
+  registerAgendaCardType(registry, {});
+  for (const [type, countdown, timeRange] of [
+    ["agenda_now", "32 min left", "09:30 - 10:30"],
+    ["agenda_next", "In 23 min", "16:00 - 17:00"],
+  ]) {
+    const card = registry.definitions[type];
+    for (const [options, expected] of [
+      ["", countdown],
+      ["supporting_information=time_range", timeRange],
+      ["supporting_information=off", ""],
+    ]) {
+      const { labelHtml, buttonClass } = card.renderPreview({ options }, { cardSize: CARD_SIZE_SINGLE });
+      const sublabels = [...labelHtml.matchAll(/class="sp-card-sublabel">([^<]*)</g)];
+      assert.deepEqual(sublabels.map(match => match[1]), expected ? [expected] : []);
+      assert.equal(buttonClass, expected ? "sp-calendar-single-detail" : "");
+    }
   }
 });

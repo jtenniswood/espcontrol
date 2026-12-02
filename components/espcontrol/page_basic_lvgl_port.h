@@ -1124,7 +1124,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto &s=shells_[index];const auto &w=widgets_[index];
     BasicCardState value;BasicCardDefinition definition;
     char agenda_detail[AGENDA_DETAIL_CAPACITY]{};
-    bool expanded_appointment = false;
+    bool appointment_card = false;
     const char *glyph="\xF3\xB0\x85\x81"; // MDI arrow-left, U+F0141
     bool number=false,checked=false;
     if(s.cell.back){value.label=s.back.custom_label.empty()?theme_.back_label:s.back.custom_label;definition.custom_off=s.back.custom_color;definition.off_color=s.back.background_color;}
@@ -1136,12 +1136,12 @@ class PageBasicLvglPort final:public PageRendererPort {
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
       if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY) {
+        appointment_card = true;
         bool loading = false;
         const auto* agenda = actions_.agenda(actions_.owner, definition.entity, true, loading);
         const bool current = definition.agenda.view == AgendaView::NOW;
         const auto* appointment = !agenda ? nullptr : current ? &agenda->now : &agenda->next;
-        expanded_appointment = s.cell.column_span > 1 || s.cell.row_span > 1;
-        if (expanded_appointment && appointment && appointment->present)
+        if (appointment && appointment->present)
           agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, definition.agenda.detail, current,
                                agenda->received_ms, agenda->sampled_ms, theme_.translate);
         if (appointment && appointment->present && appointment->title[0]) {
@@ -1271,7 +1271,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     else {
       if (percent_value) write_percent_sublabel(s, value.percent_slider);
       else write(w.value, s.number, active_.number_capacity,
-            expanded_appointment ? std::string_view(agenda_detail)
+            appointment_card ? std::string_view(agenda_detail)
             : value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
                                                                                                : value.number)
                             : std::string_view{});
@@ -1293,7 +1293,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
     const auto* weather_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     const bool agenda_reading = agenda_detail[0] != '\0';
-    if (expanded_appointment && !agenda_reading) lv_obj_set_y(w.label, 0);
+    if (appointment_card && s.cell.row_span == 1 && s.cell.column_span == 1) {
+      const int32_t percent = agenda_reading ? 85 : 100;
+      const auto x = theme_.device_width_profile ? theme_.icon_scale_x : s.icon_layout.scale_x;
+      const auto y = theme_.device_width_profile ? theme_.icon_scale_y : s.icon_layout.scale_y;
+      lv_obj_set_style_transform_scale_x(w.icon, x * percent / 100, LV_PART_MAIN);
+      lv_obj_set_style_transform_scale_y(w.icon, y * percent / 100, LV_PART_MAIN);
+    }
+    if (appointment_card && !agenda_reading) lv_obj_set_y(w.label, 0);
     if (agenda_reading) {
       lv_obj_set_width(w.sensor_container, lv_pct(100));
       lv_obj_set_width(w.value, lv_pct(100));
