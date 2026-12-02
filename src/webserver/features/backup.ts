@@ -67,7 +67,7 @@ export type BackupArchiveEntries = Readonly<Record<string, Uint8Array>>;
 
 export interface BackupAssetRestore<TImportPlan> {
   stage(): Promise<void>;
-  remapImportedReferences(plan: TImportPlan): void;
+  remapImportedReferences(plan: TImportPlan): Readonly<Record<string, string>>;
   commit(): Promise<void>;
   rollback(): Promise<void>;
 }

@@ -69,7 +69,7 @@ import type { CardImageService } from "./card_image_service";
 import { legacyRestoreFailureMessage, restoreLegacyLayoutDocument } from "../features/legacy_layout_restore";
 import { panelConfigDocumentContainsWifiSharing } from "../features/wifi_sharing_config";
 import { NATIVE_BACKUP_UPDATE_REQUIRED_MESSAGE, nativeBackupHasInactiveRecords } from "../features/native_panel_config";
-import { decodeNativeConfigBackupPayload, decodeNativeConfigDocument } from "../model/native_config_backup";
+import { decodeNativeConfigBackupPayload, decodeNativeConfigDocument, remapNativeBackupCardImages } from "../model/native_config_backup";
 import { panelPageDocumentDepth } from "../model/panel_config_conversion";
 
 export interface AppBackupControllers {
@@ -915,9 +915,11 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 }, applyBackupRestorePlan, restore ? {
                     stage: () => restore.stage(),
                     remap(plannedImport) {
-                        restore.remapImportedReferences(plannedImport.backupPlan);
-                        // Native documents in the archive still use the old asset IDs.
-                        plannedImport.backupPlan.config.native_config = null;
+                        const references = restore.remapImportedReferences(plannedImport.backupPlan);
+                        const config = plannedImport.backupPlan.config;
+                        if (config.native_config) {
+                            config.native_config = remapNativeBackupCardImages(config.native_config, references);
+                        }
                     },
                     commit: () => restore.commit(),
                     rollback: () => restore.rollback(),
