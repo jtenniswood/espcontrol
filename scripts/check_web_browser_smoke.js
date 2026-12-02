@@ -9964,7 +9964,20 @@ async function assertEditableClockBar(browser, testCase) {
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
     await overlay.waitFor({state:"hidden"});
-    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(page.locator('.sp-clockbar-section[data-clockbar-section="middle"]'));
+    const middleSection = page.locator(".sp-clockbar-section.sp-clockbar-middle");
+    // Outer items can extend into a third of the preview. Drop on an exposed part
+    // of the middle section or on one of its own items.
+    const dropPoint = await middleSection.evaluate(section => {
+      const rect = section.getBoundingClientRect();
+      for (const y of [rect.height / 2, 1, rect.height - 1]) {
+        for (let x = rect.width / 2; x < rect.width; x += 2) {
+          const target = document.elementFromPoint(rect.left + x, rect.top + y);
+          if (target?.closest("[data-clockbar-section]")?.dataset.clockbarSection === "middle") return {x, y};
+        }
+      }
+      throw new Error("No visible middle drop target");
+    });
+    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(middleSection, {targetPosition: dropPoint});
     await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "middle", duplicate.id);
     const centred = await page.locator(".sp-topbar").evaluate(bar => {
       const middle = [...bar.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")].filter(el => el.clientWidth);
