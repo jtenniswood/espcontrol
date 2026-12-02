@@ -22,6 +22,7 @@ struct IconEntry {
 
 static const IconEntry ICON_ENTRIES[] = {
     // --- GENERATED:ICONS START ---
+    {"Calendar",                           "\U000F00ED"},
     {"Wifi Off",                           "\U000F05AA"},
     {"Close",                              "\U000F0156"},
     {"Folder",                             "\U000F024B"},

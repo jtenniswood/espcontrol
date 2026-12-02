@@ -9,7 +9,9 @@ The Agenda card shows up to three all-day, ongoing, or upcoming events from one 
 
 1. Add a **Calendar** card in the EspControl editor and choose **Agenda** under **Type**.
 2. Choose a **Calendar**, such as `calendar.family`.
-3. Resize the card to **Large** or bigger and save.
+3. Resize the card to **Wide**, **Tall**, or larger and save.
+
+Cards two or more rows tall show a calendar icon at the top left and the agenda at the bottom. Cards one row tall and at least two columns wide show the agenda at the top.
 
 The panel needs [permission to perform Home Assistant actions](/getting-started/home-assistant-actions). The agenda refreshes every 15 minutes, at midnight, and when Home Assistant reconnects. The editor preview shows sample events.
 
