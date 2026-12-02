@@ -511,7 +511,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             for (const auto& w : widgets_) if (!w.forecast) return false;
           } else {
             label_capacity = std::max(label_capacity, sizeof(AgendaAppointment::title));
-            for (const auto* key : {"None", "Loading", "Calendar unavailable", "Untitled event"}) {
+            number_capacity = std::max(number_capacity, AGENDA_DETAIL_CAPACITY);
+            for (const auto* key : {"Free", "None", "Loading", "Calendar unavailable", "Untitled event"}) {
               const auto* caption = theme_.translate ? theme_.translate(key) : nullptr;
               label_capacity = std::max(label_capacity, std::strlen(caption ? caption : key) + 1);
             }
@@ -1185,6 +1186,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(index>=Slots||!same(shells_[index].token,token)||!active_.arena)return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     BasicCardState value;BasicCardDefinition definition;
+    char agenda_detail[AGENDA_DETAIL_CAPACITY]{};
+    bool expanded_appointment = false;
     const char *glyph="\xF3\xB0\x85\x81"; // MDI arrow-left, U+F0141
     bool number=false,checked=false;
     if(s.cell.back){value.label=s.back.custom_label.empty()?theme_.back_label:s.back.custom_label;definition.custom_off=s.back.custom_color;definition.off_color=s.back.background_color;}
@@ -1198,14 +1201,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (definition.kind == BasicCardKind::AGENDA && definition.agenda_view != AgendaView::TODAY) {
         bool loading = false;
         const auto* agenda = actions_.agenda(actions_.owner, definition.entity, true, loading);
-        const auto* appointment = !agenda ? nullptr
-            : definition.agenda_view == AgendaView::NOW ? &agenda->now : &agenda->next;
+        const bool current = definition.agenda_view == AgendaView::NOW;
+        const auto* appointment = !agenda ? nullptr : current ? &agenda->now : &agenda->next;
+        expanded_appointment = s.cell.column_span > 1 || s.cell.row_span > 1;
+        if (expanded_appointment && appointment && appointment->present)
+          agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, current,
+                               s.cell.row_span > 1, agenda->received_ms, agenda->sampled_ms, theme_.translate);
         if (appointment && appointment->present && appointment->title[0]) {
           std::snprintf(value.text, sizeof(value.text), "%s", appointment->title);
           value.formatted_label = true;
         } else {
           const auto* text = appointment && appointment->present ? "Untitled event"
-              : agenda ? "None" : loading ? "Loading" : "Calendar unavailable";
+              : agenda ? (current ? "Free" : "None") : loading ? "Loading" : "Calendar unavailable";
           const auto* translated = theme_.translate ? theme_.translate(text) : nullptr;
           value.label = translated ? translated : text;
         }
@@ -1333,6 +1340,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     else {
       if (percent_value && slider_value) write_percent_sublabel(s, value.percent_slider);
       else write(w.value, s.number, active_.number_capacity,
+                 expanded_appointment ? std::string_view(agenda_detail) :
                  text_reading ? supporting_text :
                  (value.numeric || slider_value) ? std::string_view(value.number) : std::string_view{});
       if (!numeric_sublabel) {
@@ -1353,9 +1361,11 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
     }
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
+    const bool agenda_reading = agenda_detail[0] != '\0';
+    if (expanded_appointment && !agenda_reading) lv_obj_set_y(w.label, 0);
     const auto* sublabel_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     const bool was_stacked = s.stacked_reading;
-    s.stacked_reading = weather_reading || slider_value || text_reading;
+    s.stacked_reading = weather_reading || slider_value || text_reading || agenda_reading;
     s.numeric_sublabel = numeric_sublabel;
     s.bound_title = s.stacked_reading || s.numeric_sublabel || definition.kind == BasicCardKind::CLIMATE ||
                     definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::FAN_CONTROL ||
