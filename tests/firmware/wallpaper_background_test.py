@@ -36,7 +36,7 @@ struct lv_obj_t {
 constexpr int LV_EVENT_DELETE = 1, LV_EVENT_SIZE_CHANGED = 2, LV_EVENT_SCREEN_LOAD_START = 3;
 constexpr int LV_OBJ_FLAG_IGNORE_LAYOUT = 1, LV_OBJ_FLAG_FLOATING = 2;
 constexpr int LV_OBJ_FLAG_CLICKABLE = 4, LV_OBJ_FLAG_SCROLLABLE = 8;
-constexpr int LV_ALIGN_CENTER = 0, LV_PART_MAIN = 0, LV_OPA_COVER = 255, LV_OPA_30 = 76;
+constexpr int LV_ALIGN_CENTER = 0, LV_PART_MAIN = 0, LV_OPA_COVER = 255;
 lv_obj_t *lv_event_get_target(lv_event_t *event) { return event->target; }
 void lv_obj_add_event_cb(lv_obj_t *obj, Callback cb, int code, void *) { obj->events.push_back({cb, code}); }
 void emit(lv_obj_t *obj, int code) {

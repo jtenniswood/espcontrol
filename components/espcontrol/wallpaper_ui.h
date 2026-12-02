@@ -21,8 +21,18 @@ struct WallpaperUi {
   uint8_t *retired_pixels = nullptr;
   uint32_t retired_at = 0;
   std::vector<lv_obj_t *> widgets;
+  std::vector<lv_obj_t *> native_cards;
 };
 inline WallpaperUi &wallpaper_ui() { static WallpaperUi ui; return ui; }
+inline void wallpaper_register_native_card(lv_obj_t *button) {
+  auto &cards = wallpaper_ui().native_cards;
+  if (!button || std::find(cards.begin(), cards.end(), button) != cards.end()) return;
+  cards.push_back(button);
+  lv_obj_add_event_cb(button, [](lv_event_t *event) {
+    auto &registered = wallpaper_ui().native_cards;
+    registered.erase(std::remove(registered.begin(), registered.end(), lv_event_get_target(event)), registered.end());
+  }, LV_EVENT_DELETE, nullptr);
+}
 inline void wallpaper_widget_deleted(lv_event_t *event) {
   auto &widgets = wallpaper_ui().widgets;
   auto *widget = lv_event_get_target(event);
@@ -84,6 +94,7 @@ inline void wallpaper_apply_card_opacity() {
   const bool enabled = ui.background.colour || ui.pixels;
   const lv_opa_t off = enabled ? wallpaper_opacity_byte(ui.opacities.off) : static_cast<lv_opa_t>(LV_OPA_COVER);
   const lv_opa_t active = enabled ? wallpaper_opacity_byte(ui.opacities.active) : static_cast<lv_opa_t>(LV_OPA_COVER);
+  for (auto *card : ui.native_cards) wallpaper_apply_card(card, off, active);
   auto &targets = theme_grid_targets();
   for (int i = 0; i < targets.count; ++i)
     wallpaper_apply_card(targets.buttons[i], off, active);
