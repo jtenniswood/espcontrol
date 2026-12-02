@@ -13,14 +13,22 @@ template = (HERE / "owned_ha_stubs/esphome/core/version.h.in").read_text()
 
 with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
     directory = Path(temporary)
-    for patch in (1, 2, 3):
-        include = directory / str(patch)
+    for version, audited in (
+        ("2026.10.1", True),
+        ("2026.10.2", True),
+        ("2026.10.3", False),
+        ("2026.11.1", True),
+        ("2026.11.2", True),
+        ("2026.11.3", False),
+    ):
+        major, minor, patch = version.split(".")
+        include = directory / version
         header = include / "esphome/core/version.h"
         header.parent.mkdir(parents=True)
-        header.write_text(template.replace("@ESPCONTROL_SDK_MAJOR@", "2026")
-                          .replace("@ESPCONTROL_SDK_MINOR@", "10")
-                          .replace("@ESPCONTROL_SDK_PATCH@", str(patch)))
-        binary = directory / f"transport-{patch}"
+        header.write_text(template.replace("@ESPCONTROL_SDK_MAJOR@", major)
+                          .replace("@ESPCONTROL_SDK_MINOR@", minor)
+                          .replace("@ESPCONTROL_SDK_PATCH@", patch))
+        binary = directory / f"transport-{version}"
         command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
                    "-fno-rtti", "-UNDEBUG", "-DUSE_API_HOMEASSISTANT_STATES",
                    "-I", str(include), "-I", str(HERE / "owned_ha_stubs"),
@@ -34,14 +42,14 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
         dispatch_command = command[:source_position] + [
             "-fsyntax-only", str(ROOT / "components/espcontrol/native_ha_state_dispatch.cpp")]
         dispatch_result = subprocess.run(dispatch_command, capture_output=True, text=True)
-        if patch == 3:
+        if not audited:
             assert result.returncode != 0, "Unaudited SDK version must fail compilation"
             assert "Audit owned HA subscription removal" in result.stderr, result.stderr
             assert dispatch_result.returncode != 0, "Unaudited native dispatch must fail compilation"
             assert "Audit native HA state dispatch" in dispatch_result.stderr, dispatch_result.stderr
         else:
-            assert result.returncode == 0, f"Audited SDK 2026.10.{patch}:\n{result.stderr}"
+            assert result.returncode == 0, f"Audited SDK {version}:\n{result.stderr}"
             assert dispatch_result.returncode == 0, dispatch_result.stderr
             subprocess.run([str(binary)], check=True)
 
-print("PASS audited 2026.10.1/2 transport behaviour and unaudited-version rejection")
+print("PASS transport checks for audited SDKs and rejection of unaudited patches")
