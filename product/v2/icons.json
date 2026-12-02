@@ -2688,6 +2688,11 @@
       "name": "Event Upcoming",
       "codepoint": "F4081",
       "mdi": "material-symbol-event-upcoming"
+    },
+    {
+      "name": "Calendar Check",
+      "codepoint": "F4082",
+      "mdi": "material-symbol-calendar-check"
     }
   ],
   "domain_defaults": {

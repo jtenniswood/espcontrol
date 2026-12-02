@@ -12,7 +12,7 @@
     "deviceProfiles": 10,
     "cardTypes": 48,
     "entityNames": 118,
-    "icons": 504,
+    "icons": 505,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -2616,7 +2616,7 @@
             },
             "icon": {
               "policy": "default",
-              "value": "Event Upcoming"
+              "value": "Calendar Check"
             },
             "icon_on": {
               "policy": "default",
@@ -2633,7 +2633,7 @@
         "default": {
           "entity": "",
           "label": "",
-          "icon": "Event Upcoming",
+          "icon": "Calendar Check",
           "icon_on": "Auto",
           "sensor": "",
           "unit": "",
@@ -11240,6 +11240,11 @@
         "name": "Event Upcoming",
         "codepoint": "F4081",
         "mdi": "material-symbol-event-upcoming"
+      },
+      {
+        "name": "Calendar Check",
+        "codepoint": "F4082",
+        "mdi": "material-symbol-calendar-check"
       }
     ],
     "domain_defaults": {

@@ -1,11 +1,11 @@
 [
   {
     "name": "agenda_now: now",
-    "input": "~calendar.family,,Event%20Upcoming,Auto,,,agenda_now,,",
+    "input": "~calendar.family,,Calendar%20Check,Auto,,,agenda_now,,",
     "expected": {
       "entity": "calendar.family",
       "label": "",
-      "icon": "Event Upcoming",
+      "icon": "Calendar Check",
       "icon_on": "Auto",
       "sensor": "",
       "unit": "",

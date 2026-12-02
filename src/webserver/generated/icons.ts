@@ -171,6 +171,7 @@ export const GENERATED_ICON_EXCEPTIONS: Readonly<Record<string, string>> = {
     "Connecting Airports": "material-symbol-connecting-airports",
     "Airplane Mode Inactive": "material-symbol-airplanemode-inactive",
     "Event Upcoming": "material-symbol-event-upcoming",
+    "Calendar Check": "material-symbol-calendar-check",
 };
 export const GENERATED_ICON_NAMES: readonly string[] = [
     "Chevron Left", "Chevron Right", "Account", "Air Conditioner", "Air Filter", "Air Purifier",
@@ -257,6 +258,7 @@ export const GENERATED_ICON_NAMES: readonly string[] = [
     "Wall Switch Off", "Wall-mounted Camera", "Water Conductivity", "Water Heater", "Water Leak", "Water Loss",
     "Water pH", "Water Tap", "Water Valve", "Wi-Fi Device", "Wi-Fi Setup Mode", "Window Contact Sensor",
     "Window Sensor", "Wired Camera", "Travel", "Connecting Airports", "Airplane Mode Inactive", "Event Upcoming",
+    "Calendar Check",
   ];
 // --- GENERATED:ICONS END ---
 

@@ -704,7 +704,7 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
 
 inline const char *card_contract_default_icon_name(const std::string &type) {
   if (type == "agenda_next") return "Event Upcoming";
-  if (type == "agenda_now") return "Event Upcoming";
+  if (type == "agenda_now") return "Calendar Check";
   if (type == "agenda") return "Auto";
   if (type == "timer") return "Auto";
   if (type == "") return "Auto";
