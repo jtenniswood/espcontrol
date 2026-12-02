@@ -53,6 +53,7 @@ import { normalizeSavedConfigLightControl } from "../generated/saved_config_ligh
 import { normalizeSavedConfigWebhook } from "../generated/saved_config_webhook";
 import { normalizeSavedConfigSubpage } from "../generated/saved_config_subpage";
 import { normalizeSavedConfigSwitch } from "../generated/saved_config_switch";
+import { normalizeSavedConfigNotification } from "../generated/saved_config_notification";
 import type { CardRegistry } from "./card_registry";
 import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ConfigMediaOptionsFeature } from "./config_media_options";
@@ -75,6 +76,7 @@ import {
     ACTION_CARD_OPTION_SELECT_ACTION,
 } from "./config_action_contract";
 import { normalizeCoverMode } from "./config_cover_contract";
+import { normalizeNotificationOptions } from "./config_notification_contract";
 import type { ConfigWeatherOptionsFeature } from "./config_weather_options";
 import type { ConfigWebhookOptionsFeature } from "./config_webhook_options";
 import type { ConfigRobotCardOptionsFeature } from "./config_robot_card_options";
@@ -420,6 +422,9 @@ export function createConfigCodecFeature(
             return;
         b.icon = imageIconEnabled(b) ? (b.icon && b.icon !== "Auto" ? b.icon : "Camera") : "Auto";
     }
+    function normalizeSavedConfigNotificationOptions(this: any, options?: any, _b?: any) {
+        return normalizeNotificationOptions(options);
+    }
     function normalizeSavedConfigImageOptions(this: any, options?: any, b?: any) {
         return normalizeImageOptions(options || "", b && b.entity);
     }
@@ -497,6 +502,8 @@ export function createConfigCodecFeature(
         if (b)
             normalizeSavedConfigImage(b, normalizeSavedConfigImageFields, normalizeSavedConfigImageOptions);
         if (b)
+            normalizeSavedConfigNotification(b, normalizeSavedConfigNotificationOptions);
+        if (b)
             normalizeSavedConfigLightControl(b, normalizeSavedConfigLightControlOptions);
         if (b)
             normalizeSavedConfigSubpage(b, normalizeSavedConfigSubpageFields, normalizeSavedConfigSubpageOptions);
@@ -508,7 +515,7 @@ export function createConfigCodecFeature(
         if (b?.type === "flights") {
             b.options = normalizeFlightsOptions(b.options);
         }
-        else if (b && !normalizedSavedSensor && !normalizedSavedSwitch && !normalizedSavedAccess && !normalizedSavedOccupancy && !normalizedSavedStatic && !normalizedSavedFan && !normalizedSavedMower && b.type !== "action" && b.type !== "alarm" && b.type !== "alarm_action" && !isClimateCardType(b.type) && b.type !== "webhook" && b.type !== "media" && b.type !== "subpage" && b.type !== "image" && b.type !== "wifi_qr" && b.type !== "wifi_qr_card" && b.type !== "light_control" && b.type !== "vacuum" && b.type !== "weather" && !cardLargeNumbersSupported(b)) {
+        else if (b && !normalizedSavedSensor && !normalizedSavedSwitch && !normalizedSavedAccess && !normalizedSavedOccupancy && !normalizedSavedStatic && !normalizedSavedFan && !normalizedSavedMower && b.type !== "action" && b.type !== "alarm" && b.type !== "alarm_action" && !isClimateCardType(b.type) && b.type !== "webhook" && b.type !== "media" && b.type !== "subpage" && b.type !== "image" && b.type !== "wifi_qr" && b.type !== "wifi_qr_card" && b.type !== "light_control" && b.type !== "notification" && b.type !== "vacuum" && b.type !== "weather" && !cardLargeNumbersSupported(b)) {
             b.options = "";
         }
         if (b && cardColorOptions) b.options = [b.options || "", cardColorOptions].filter(Boolean).join(",");
@@ -718,6 +725,9 @@ export function createConfigCodecFeature(
             label = wifiButton.label;
             icon = wifiButton.icon;
             options = wifiButton.options;
+        }
+        else if (type === "notification") {
+            options = normalizeNotificationOptions(options);
         }
         else if (type === "light_control") {
             options = normalizeLightControlOptions(options);
