@@ -91,9 +91,3 @@ For a display on your local network, use a local Claude Code session. [Claude re
 > Make the Lights card wider.
 
 If your assistant gives you a review link, open it and select **Apply layout** when you’re ready. For a missing card, use the display’s **Layout** tab to add it with the verified Home Assistant entity ID. [Card types](/card-types/)
-
-## Troubleshooting
-
-- **Display connection fails.** Check **Allow AI layout access**, confirm the display’s web page opens from your computer, and use a local AI session. If you saved a pairing key on an older build, remove it from your client’s settings.
-- **A device is missing.** Check its Home Assistant area and Assist exposure. Find its exact entity ID under **Settings > Devices & services > Entities**.
-- **A review link expired or the layout changed.** Ask the assistant to read the layout and suggest the changes again.
