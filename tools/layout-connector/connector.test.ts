@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { decodePanelConfig, encodePanelConfig, type PanelConfigDocument } from "../../src/webserver/model/panel_config";
+import { AI_LAYOUT_ACCESS_SETTING } from "../../src/webserver/model/ai_layout_access";
 import { planLayout } from "./layout";
 
 const original: PanelConfigDocument = {
@@ -23,32 +24,7 @@ test("planning uses the panel grid and preserves inactive cells", () => {
   assert.throws(() => planLayout(original, [{ slot: 2, position: 4, size: 3 }]), /Wi-Fi/);
 });
 
-test("MCP layout access is off by default and makes no panel requests", async () => {
-  let requests = 0;
-  const fixture = createServer((_request, response) => {
-    requests++;
-    response.writeHead(403).end();
-  });
-  await new Promise<void>(resolve => fixture.listen(0, "127.0.0.1", resolve));
-  const port = (fixture.address() as AddressInfo).port;
-  const transport = new StdioClientTransport({ command: process.execPath,
-    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`] });
-  const client = new Client({ name: "layout-default-test", version: "1" });
-  try {
-    await client.connect(transport);
-    assert.match(client.getInstructions() ?? "", /AI layout access is off/);
-    assert.equal(client.getServerCapabilities()?.tools, undefined);
-    await assert.rejects(client.callTool({ name: "read_layout" }));
-    await assert.rejects(client.callTool({ name: "draft_layout", arguments: { changes } }));
-    assert.equal(requests, 0);
-  } finally {
-    await client.close();
-    fixture.closeAllConnections();
-    await new Promise<void>(resolve => fixture.close(() => resolve()));
-  }
-});
-
-test("MCP previews locally, requires human approval, and rejects stale edits", async () => {
+test("MCP honors the panel toggle, requires human approval, and rejects stale edits", async () => {
   let document = original;
   let version = 1;
   let writes = 0;
@@ -84,12 +60,33 @@ test("MCP previews locally, requires human approval, and rejects stale edits", a
   await new Promise<void>(resolve => fixture.listen(0, "127.0.0.1", resolve));
   const port = (fixture.address() as AddressInfo).port;
   const transport = new StdioClientTransport({ command: process.execPath,
-    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`, "--enable-layout"] });
+    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`] });
   const client = new Client({ name: "layout-test", version: "1" });
   try {
     await client.connect(transport);
     const tools = await client.listTools();
     assert.deepEqual(tools.tools.map(tool => tool.name), ["read_layout", "draft_layout"]);
+    for (const request of [
+      { name: "read_layout" },
+      { name: "draft_layout", arguments: { changes } },
+    ]) {
+      const denied = await client.callTool(request);
+      assert.equal(denied.isError, true);
+      assert.match(JSON.stringify(denied.content), /AI layout access is off/);
+      assert.equal(denied.structuredContent, undefined);
+    }
+    assert.equal(writes, 0);
+
+    function toggleAccess(enabled: boolean) {
+      const settings = { ...document.settings };
+      if (enabled) settings[AI_LAYOUT_ACCESS_SETTING] = "1";
+      else delete settings[AI_LAYOUT_ACCESS_SETTING];
+      document = { ...document, settings };
+      version++;
+    }
+    toggleAccess(true);
+    const enabledLayout = document;
+
     const layout = await client.callTool({ name: "read_layout" });
     assert.doesNotMatch(JSON.stringify(layout), /private-password|private-ssid|private-hook-token/);
 
@@ -121,10 +118,26 @@ test("MCP previews locally, requires human approval, and rejects stale edits", a
     assert.equal((await fetch(resetDraft, { method: "POST", headers: { Origin: resetDraft.origin } })).status, 409);
     assert.equal(writes, 0);
 
+    const revoked = await draft();
+    toggleAccess(false);
+    assert.equal((await fetch(revoked, { method: "POST", headers: { Origin: revoked.origin } })).status, 409);
+    assert.equal(writes, 0);
+    toggleAccess(true);
+    const hidden = await draft();
+    toggleAccess(false);
+    assert.equal((await fetch(new URL("..", hidden))).status, 404);
+    const revokedReview = new URL(hidden);
+    revokedReview.pathname = revokedReview.pathname.slice(0, revokedReview.pathname.lastIndexOf("/"));
+    const held = await fetch(revokedReview);
+    assert.equal(held.status, 409);
+    assert.doesNotMatch(await held.text(), /Kitchen/);
+    toggleAccess(true);
+    assert.equal((await fetch(revokedReview)).status, 404);
+
     const approved = await draft();
     assert.equal((await fetch(approved, { method: "POST", headers: { Origin: approved.origin } })).status, 200);
     assert.equal(writes, 1);
-    assert.deepEqual(document, decodePanelConfig(encodePanelConfig(planLayout(original, changes))));
+    assert.deepEqual(document, decodePanelConfig(encodePanelConfig(planLayout(enabledLayout, changes))));
     assert.equal((await fetch(approved, { method: "POST", headers: { Origin: approved.origin } })).status, 404);
   } finally {
     await client.close();

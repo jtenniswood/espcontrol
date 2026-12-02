@@ -7,6 +7,7 @@ import {
 } from "../../src/webserver/features/native_panel_config";
 import { createNativePanelConfigMigrationController } from "../../src/webserver/application/native_panel_config_migration";
 import { NativePanelConfigController } from "../../src/webserver/controllers/native_panel_config_controller";
+import { aiLayoutAccessEnabled } from "../../src/webserver/model/ai_layout_access";
 import { decodePanelConfig, encodePanelConfig, type PanelConfigDocument } from "../../src/webserver/model";
 
 interface MigrationFixture {
@@ -165,6 +166,17 @@ export async function runNativePanelConfigBackupTests(): Promise<void> {
   controller.saveQueue = Promise.resolve("mirror-failed");
   equal(decodePanelConfig((await controller.readForBackup())!).settings.button_order, "1",
     "a durable native save remains available for backup even if its legacy mirror failed");
+
+  const backupWithoutAccess = { ...current, settings: { ...current.settings } };
+  equal(aiLayoutAccessEnabled(backupWithoutAccess), false, "older configurations default to AI access off");
+  equal(await controller.writeAiLayoutAccess(true), "saved", "the panel can opt in");
+  const backupWithAccess = { ...current, settings: { ...current.settings } };
+  equal(aiLayoutAccessEnabled(backupWithAccess), true, "the opt-in is persisted");
+  equal(await controller.writeDocument(backupWithoutAccess), "saved", "restore a backup without the setting");
+  equal(aiLayoutAccessEnabled(current), true, "a backup cannot revoke a target panel’s opt-in");
+  equal(await controller.writeAiLayoutAccess(false), "saved", "the panel can revoke AI layout access");
+  equal(await controller.writeDocument(backupWithAccess), "saved", "restore a backup that includes an opt-in");
+  equal(aiLayoutAccessEnabled(current), false, "a backup cannot opt a target panel in");
 }
 
 function response(

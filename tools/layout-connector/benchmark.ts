@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { aiLayoutAccessEnabled } from "../../src/webserver/model/ai_layout_access";
 import { connectPanel } from "./connection";
 import { inspectLayout, planLayout } from "./layout";
 
@@ -13,6 +14,7 @@ if (!address || !slot || !position || !size) {
 }
 const panel = connectPanel(address);
 const original = await panel.snapshot();
+assert.ok(aiLayoutAccessEnabled(original.document), "Enable AI Layout Access on the test panel before running the benchmark.");
 const jsonDocument = (value: object) => JSON.parse(JSON.stringify(value));
 const changes = [{ slot: Number(slot), position: Number(position), size: Number(size) }];
 const expected = planLayout(original.document, changes);
@@ -51,7 +53,7 @@ function rss(pid: number | null) {
   return pid === null ? null : Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim());
 }
 
-const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), address, "--enable-layout"] });
+const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), address] });
 const mcp = new Client({ name: "espcontrol-layout-benchmark", version: "1.0.0" });
 const interrupted = new AbortController();
 const stop = () => interrupted.abort();

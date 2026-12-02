@@ -6464,6 +6464,41 @@ async function assertGuestWifiSettings(page, label) {
   await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
 }
 
+async function assertAiLayoutAccessSettings(browser, testCase) {
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    async function openToggle() {
+      await page.getByRole("tab", { name: "System", exact: true }).click();
+      await page.getByRole("heading", { name: "AI Layout Access", exact: true }).click();
+      const toggle = page.getByRole("checkbox", { name: "Allow AI layout access" });
+      await page.waitForFunction(() => document.querySelector("#sp-set-ai-layout-access")?.disabled === false);
+      return toggle;
+    }
+
+    const toggle = await openToggle();
+    assert.equal(await toggle.isChecked(), false, "AI layout access defaults to off");
+    assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
+    const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
+    await track.click();
+    await waitForNativeState(nativeState, () => nativeState.document.settings.ai_layout_access === "1",
+      "enabling AI layout access persists the setting");
+
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const savedToggle = await openToggle();
+    assert.equal(await savedToggle.isChecked(), true, "AI layout access remains on after reload");
+    await track.click();
+    await waitForNativeState(nativeState, () => !("ai_layout_access" in nativeState.document.settings),
+      "turning AI layout access off removes the opt-in");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertNativeLayoutStartup(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
@@ -9565,6 +9600,7 @@ async function assertNestedBackup(browser,testCase) {
       return;
     }
     if (process.env.ESPCONTROL_NATIVE_LAYOUT_ONLY === "1") {
+      await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
       for (const testCase of ACTIVE_CASES) await assertNativeLayoutStartup(browser, testCase);
       console.log(`Native layout startup and retry passed for ${ACTIVE_CASES.length} generated layouts.`);
       return;
@@ -9730,6 +9766,7 @@ async function assertNestedBackup(browser,testCase) {
       console.log(`Card curve preset checks passed for ${ACTIVE_CASES.length} generated layouts.`);
       return;
     }
+    await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertCardCurveSettings(browser, ACTIVE_CASES[0]);
     for (const testCase of ACTIVE_CASES) {
       await assertDevicePreviewScale(browser, testCase);

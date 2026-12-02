@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { aiLayoutAccessEnabled } from "../../src/webserver/model/ai_layout_access";
 import { cardSizeDefinition } from "../../src/webserver/model/grid";
 import type { NativePanelConfigSnapshot } from "../../src/webserver/features/native_panel_config";
 import type { PanelConfigDocument } from "../../src/webserver/model/panel_config";
@@ -50,7 +51,20 @@ export async function openReviewServer(panel: ReturnType<typeof connectPanel>) {
       return;
     }
     if (request.method === "GET" && request.url === draft.path) {
-      send(200, "Review display layout", `<p>${escape(panel.address)}</p><main><section><h2>Current</h2>${preview(draft.before.document)}</section><section><h2>Proposed</h2>${preview(draft.after)}</section></main><form method="post" action="${draft.path}/${draft.approval}"><button>Apply layout</button></form>`);
+      const candidate = draft;
+      try {
+        const current = await panel.snapshot();
+        if (candidate !== draft || candidate.expires < Date.now()) {
+          send(404, "Draft unavailable");
+        } else if (!aiLayoutAccessEnabled(current.document) || current.etag !== candidate.before.etag) {
+          draft = undefined;
+          send(409, "Display configuration changed", "<p>Check AI Layout Access in the display web settings, then request a new draft.</p>");
+        } else {
+          send(200, "Review display layout", `<p>${escape(panel.address)}</p><main><section><h2>Current</h2>${preview(candidate.before.document)}</section><section><h2>Proposed</h2>${preview(candidate.after)}</section></main><form method="post" action="${candidate.path}/${candidate.approval}"><button>Apply layout</button></form>`);
+        }
+      } catch {
+        send(503, "Could not check display configuration");
+      }
       return;
     }
     if (request.method !== "POST" || request.headers.origin !== origin || request.url !== `${draft.path}/${draft.approval}`) {
@@ -60,10 +74,15 @@ export async function openReviewServer(panel: ReturnType<typeof connectPanel>) {
     const approved = draft;
     draft = undefined;
     try {
+      // apply() checks the reviewed document and generation before the conditional save.
+      if (!aiLayoutAccessEnabled(approved.before.document)) {
+        send(409, "Display configuration changed", "<p>Check AI Layout Access in the display web settings, then request a new draft.</p>");
+        return;
+      }
       const result = await panel.apply(approved.before, approved.after);
       if (result === "saved") send(200, "Layout saved", "<p>Open the panel editor or check the physical screen to see the result.</p>");
       else if (result === "mirror-failed") send(202, "Layout saved with a compatibility warning", "<p>Check the panel before creating another draft.</p>");
-      else if (result === "conflict") send(409, "Display layout changed", "<p>Ask your assistant to read the display and draft the edit again.</p>");
+      else if (result === "conflict") send(409, "Display configuration changed", "<p>Check AI Layout Access in the display web settings, then request a new draft.</p>");
       else send(422, "Could not confirm the layout was saved", `<p>Check the panel editor before retrying. Status: ${escape(result)}.</p>`);
     } catch {
       send(503, "Could not confirm the layout was saved", "<p>Check the panel editor before retrying.</p>");

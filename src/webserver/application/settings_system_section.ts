@@ -1,3 +1,5 @@
+import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
+import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
 import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
@@ -22,6 +24,7 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 
 export interface SettingsSystemSectionActions {
     buildIdentityCard?(): HTMLElement;
+    nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
 }
@@ -74,6 +77,65 @@ export function createSettingsSystemSectionFeature(
     } = firmwarePostApi;
     const { postHomeAssistantArtworkPort, postHomeAssistantArtworkProtocol, postHomeAssistantArtworkHost, postHomeAssistantArtworkEndpointMode } = artworkPostApi;
     const { installPublicFirmwareViaWebOta } = publicFirmwareInstall;
+    function buildAiLayoutAccessCard(): HTMLElement {
+        const body = document.createElement("div");
+        const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
+        const description = document.createElement("p");
+        description.id = "sp-ai-layout-access-description";
+        description.textContent = "Allow the EspControl connector to read this layout and draft changes for you to review.";
+        input.setAttribute("aria-describedby", description.id);
+        input.disabled = true;
+        const status = document.createElement("p");
+        status.setAttribute("role", "status");
+        body.append(row, description, status);
+
+        let refreshing = false;
+        let saving = false;
+        async function refresh(): Promise<void> {
+            if (refreshing || saving) return;
+            refreshing = true;
+            input.disabled = true;
+            try {
+                const snapshot = await actions.nativePanelConfig.readSnapshot();
+                if (!snapshot) {
+                    status.textContent = "This firmware does not support AI layout access.";
+                    return;
+                }
+                input.checked = aiLayoutAccessEnabled(snapshot.document);
+                input.disabled = false;
+            } catch {
+                status.textContent = "Could not read this setting. Close and reopen it to try again.";
+            } finally {
+                refreshing = false;
+            }
+        }
+
+        input.addEventListener("change", async () => {
+            if (input.disabled) return;
+            saving = true;
+            input.disabled = true;
+            try {
+                const saved = await actions.nativePanelConfig.writeAiLayoutAccess(input.checked);
+                status.textContent = saved === "saved" || saved === "mirror-failed"
+                    ? "" : "Could not save AI layout access.";
+            } catch {
+                status.textContent = "Could not save AI layout access.";
+            } finally {
+                saving = false;
+            }
+            await refresh();
+        });
+        const card: HTMLElement = makeCollapsibleCard("AI Layout Access", body, true);
+        // Collapsible cards update their class before this click listener runs.
+        card.querySelector(".card-header")?.addEventListener("click", () => {
+            if (!card.classList.contains("collapsed")) {
+                status.textContent = "";
+                void refresh();
+            }
+        });
+        return card;
+    }
+
     // ── Settings System Section ────────────────────────────────────────
     function buildSystemSettingsCards(this: any) {
         var backupBody: any = document.createElement("div");
@@ -459,6 +521,7 @@ export function createSettingsSystemSectionFeature(
         return {
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
+            aiLayoutAccessCard: buildAiLayoutAccessCard(),
             resetCard: buildResetSettings(actions.exportBackup, makeCollapsibleCard, infoPanel),
             firmwareCard: firmwareCard,
             homeAssistantSettingsCard: homeAssistantSettingsCard,

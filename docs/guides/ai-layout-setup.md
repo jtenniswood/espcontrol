@@ -30,11 +30,11 @@ The connector runs on your computer and uses the panel's existing configuration 
 3. Set **Command** to your Node executable. On macOS or Linux, run `command -v node` to find the full path. In PowerShell, run `(Get-Command node).Source`. Add the following arguments separately and in order.
    - The full path to `tools/layout-connector/build/main.mjs` in your EspControl checkout.
    - Your panel's setup address, such as `http://panel.local`. Use your panel's IP address if the `.local` name does not resolve.
-   - `--enable-layout` to opt in for this panel.
 4. If your panel uses HTTP basic authentication, give the local MCP server the `ESPCONTROL_HTTP_USERNAME` and `ESPCONTROL_HTTP_PASSWORD` environment variables. Codex can forward variables from the local environment using `env_vars`. Keep credentials out of the chat. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#stdio-servers)
-5. Save and restart when prompted. In a local Codex session, type `/mcp` to check that the server is listed. Ask **“Read the home-screen layout on my EspControl panel.”** Check that the assistant returns the cards you see on that display.
+5. In the display’s web settings, open **System > AI Layout Access** and switch on **Allow AI layout access**.
+6. Save the MCP server entry and restart the AI client when prompted. In a local Codex session, type `/mcp` to check that the server is listed. Ask **“Read the home-screen layout on my EspControl panel.”** Check that the assistant returns the cards you see on that display.
 
-Each connector entry pairs with one panel. Add another named entry with the other panel's address to work on a second display. To turn AI layout access off, remove `--enable-layout` from that entry and restart the client. The connector will stop offering layout tools and any review links from the previous session will expire. You can keep using the panel editor.
+Each connector entry pairs with one panel. Add another named entry with the other panel's address to work on a second display. To turn AI layout access off, switch it off in the display’s web settings. Open drafts can no longer be reviewed or applied, and you can keep using the panel editor.
 
 ## Build a room dashboard
 
@@ -59,7 +59,7 @@ Describe the card and the outcome you want.
 
 | What you see | What to check |
 | --- | --- |
-| The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that the server entry includes `--enable-layout`, that the session is local, and that the firmware supports native configuration. |
+| The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **AI Layout Access** is on in the display’s web settings, that the session is local, and that the firmware supports native configuration. If you upgraded from the command-line preview, remove its old enable argument. |
 | A move or resize does not fit | Ask for a smaller size or a free cell. The connector keeps neighbouring cards in place. |
 | The review page is unavailable | Open the newest link on the computer running the connector. Drafts expire after 15 minutes. |
 | The display changed after the draft | Read the layout again and create a fresh draft. The connector checks that the configuration still matches what you reviewed. |

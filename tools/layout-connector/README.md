@@ -19,24 +19,23 @@ the panel's current configuration generation and reset session.
    separately, in this order.
    - The absolute path to `tools/layout-connector/build/main.mjs`.
    - Your panel HTTP or HTTPS address.
-   - `--enable-layout` to opt in for this panel.
 3. If the panel uses basic authentication, set `ESPCONTROL_HTTP_USERNAME` and
    `ESPCONTROL_HTTP_PASSWORD` in the local server's environment.
-4. Ask the assistant to move a visible card into a free cell or resize it.
+4. In the display’s web settings, open **System > AI Layout Access** and turn on **Allow AI layout access**.
+5. Ask the assistant to move a visible card into a free cell or resize it.
    Follow the review link on the same computer and apply the draft if it fits.
 
 Codex can use a local MCP server. Use a locally running session and a panel
-with native configuration read/write support. To turn the feature off, remove
-`--enable-layout` from the panel's entry and restart the MCP client. The display address and shared
+with native configuration read/write support. Switch off **Allow AI layout access** in the display’s web settings to block reads, drafts and pending approvals. The display address and shared
 card names may appear in your assistant's conversation.
 
 ## Test
 
 From `tools/layout-connector`, run `npm test` for the loopback integration tests. They
 exercise the actual MCP transport, grid placement, browser approval, and
-generation and reset-session conflict handling.
+generation and reset-session conflict handling, and the display’s opt-in toggle.
 
-Run the paired resource comparison only on a test panel. It temporarily
+Run the paired resource comparison only on a test panel with **AI Layout Access** enabled. It temporarily
 changes an existing card, applies the same draft through both paths, and
 restores the original configuration with a generation check. Use an edit
 that fits without displacing another card. Avoid editing the panel during
