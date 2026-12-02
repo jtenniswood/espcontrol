@@ -13,7 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
-#ifdef USE_ESPCONTROL_P4_BACKGROUND_JPEG
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)
 #include <mutex>
 #endif
 
@@ -217,7 +217,7 @@ struct P4JpegFrame {
 
 static bool decode_p4_frame(const uint8_t *buffer, size_t size, int target_width, int target_height,
                             bool cover, bool big_endian, int pixel_bytes, P4JpegWorkspace &workspace, P4JpegFrame &frame) {
-#ifdef USE_ESPCONTROL_P4_BACKGROUND_JPEG
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)
   // The decoder and PPA client are shared with the main-loop fallback. Do
   // not block either caller on another decode. Software fallback still works.
   static std::mutex hardware_mutex;
@@ -338,7 +338,7 @@ int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
   return static_cast<int>(size);
 }
 
-#ifdef USE_ESPCONTROL_P4_BACKGROUND_JPEG
+#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)
 P4DecodedJpeg::~P4DecodedJpeg() {
   if (this->data) RAMAllocator<uint8_t>{}.deallocate(this->data, this->size);
 }

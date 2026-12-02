@@ -18,7 +18,7 @@
 namespace esphome {
 namespace artwork_image {
 
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
 struct P4JpegTarget {
   int width{0};
   int height{0};

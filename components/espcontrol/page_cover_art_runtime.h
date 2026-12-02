@@ -3,6 +3,10 @@
 #include <array>
 #include <string>
 
+#ifdef USE_ESPCONTROL_NEXT_COVER
+#include "esphome/components/artwork_image/artwork_image.h"
+#include "media_metadata_policy.h"
+#endif
 #include "artwork_controller.h"
 #include "page_cover_art_policy.h"
 #include "page_image_environment.h"
@@ -313,6 +317,12 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     record.dirty = record.waiting = record.forced = record.retry = record.retry_selected =
         record.failure_seen = false;
     record.remote_changed[record.secondary] = false;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    const auto track = attribute(card, route.entity, "media_content_id", true);
+    record.options.cover_ticket = esphome::artwork_image::ArtworkImage::cover_ticket(route.entity,
+        media::media_content_identity_fingerprint(track.data(), track.size()),
+        record.options.width, record.options.height, record.options.cover);
+#endif
     images_.request(slot, token, url, record.options);
     // start/cancel may deliver synchronously or replace the entire scene. Do
     // not touch the borrowed route, graph values or record after this call.

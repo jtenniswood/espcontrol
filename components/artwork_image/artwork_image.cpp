@@ -150,10 +150,16 @@ static esp_err_t insecure_local_http_event_handler(esp_http_client_event_t *evt)
 #endif
 
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#ifdef USE_ESPCONTROL_NEXT_COVER
+static ArtworkImage *prefetch_worker_owner = nullptr;
+#endif
 static P4JpegTarget p4_jpeg_target(const ArtworkImage &image, ImageFormat format) {
   return {image.get_fixed_width(), image.get_fixed_height(), image.get_resize_mode() == ImageResizeMode::COVER,
           image.is_big_endian(),
+#ifndef USE_ESPCONTROL_P4_BACKGROUND_JPEG
+          &image == prefetch_worker_owner &&
+#endif
           image.hardware_acceleration_enabled() && !image.has_transparency() &&
               image.image_type() == ImageType::IMAGE_TYPE_RGB565 &&
               (format == ImageFormat::AUTO || format == ImageFormat::JPEG)};
@@ -168,7 +174,7 @@ struct P4PipelineJob {
   char *url{nullptr};
   std::vector<http_request::Header> headers;
   std::atomic<bool> cancelled{false};
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
   P4JpegTarget jpeg_target;
 #endif
 
@@ -187,7 +193,7 @@ struct P4PipelineResult {
   uint32_t first_byte_ms{0};
   uint32_t transfer_complete_ms{0};
 
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
   P4JpegTarget jpeg_target;
   P4DecodedJpeg jpeg;
 #endif
@@ -234,7 +240,7 @@ class P4ImagePipeline {
 
   bool submit(ArtworkImage *owner, uint32_t generation, uint8_t priority,
               const std::string &url, std::vector<http_request::Header> &headers
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
               , const P4JpegTarget &jpeg_target
 #endif
               ) {
@@ -251,7 +257,7 @@ class P4ImagePipeline {
     job->owner = owner;
     job->generation = generation;
     job->priority = priority;
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
     job->jpeg_target = jpeg_target;
 #endif
 
@@ -328,7 +334,7 @@ class P4ImagePipeline {
         P4PipelineJob *job = this->next_job_();
         if (!job) break;
         P4PipelineResult *result = this->perform_(job);
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
         if (result && result->error == ESP_OK && result->status != HTTP_CODE_NOT_MODIFIED &&
             p4_pipeline_http_status_is_success(result->status, is_ha_media_proxy_url(job->url))) {
           result->jpeg_target = job->jpeg_target;
@@ -953,7 +959,96 @@ void ArtworkImage::cancel_update() {
   }
 }
 
+#ifdef USE_ESPCONTROL_NEXT_COVER
+// Used only from the ESPHome loop. The speculative image is never attached to LVGL.
+struct CoverPrediction {
+  ArtworkImage *image{nullptr};
+  std::string player;
+  uint64_t track{0};
+  uint32_t generation{0};
+  int width{0}, height{0};
+  bool cover{false};
+  std::string visible_player;
+};
+static CoverPrediction next_cover;
+
+uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover) {
+  auto &p = next_cover;
+  p.visible_player.assign(player);
+  p.width = width;
+  p.height = height;
+  p.cover = cover;
+  if (!track || track != p.track || player != p.player || !p.image || !p.image->buffer_ ||
+      p.image->fixed_width_ != width || p.image->fixed_height_ != height ||
+      (p.image->resize_mode_ == ImageResizeMode::COVER) != cover) return 0;
+  return p.generation;
+}
+
+void ArtworkImage::prefetch_cover(const std::string &player, uint64_t track, const std::string &url) {
+  auto &p = next_cover;
+  if (p.track && track == p.track && player == p.player && url == this->get_url() &&
+      p.width == fixed_width_ && p.height == fixed_height_ &&
+      p.cover == (resize_mode_ == ImageResizeMode::COVER) && (this->is_busy_() || buffer_)) return;
+  this->release();
+  prefetch_worker_owner = this;
+  p.image = this;
+  ++p.generation;
+  if (!p.generation) ++p.generation;
+  p.track = 0;
+  if (!track || player != p.visible_player || url.empty() || url.size() > 4096 ||
+      !this->can_use_p4_pipeline(url) || p.width <= 0 || p.height <= 0 ||
+      p.width > 1280 || p.height > 1280) return;
+  const size_t bytes = size_t(p.width) * p.height * 2;
+  const auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  if (heap_caps_get_largest_free_block(caps) < bytes ||
+      heap_caps_get_free_size(caps) < 3 * bytes + 2 * 1024 * 1024) return;
+  p.track = track;
+  p.player = player;
+  this->set_target_size(p.width, p.height);
+  this->set_resize_mode(p.cover ? ImageResizeMode::COVER : ImageResizeMode::FIT);
+  this->request_update_url(url);
+}
+
+void ArtworkImage::arm_cover_ticket(uint32_t ticket) {
+  cover_ticket_ = this->service_pending_ ? ticket : 0;
+  cover_request_generation_ = this->service_generation_;
+}
+
+bool ArtworkImage::take_prefetched_cover_() {
+  auto &p = next_cover;
+  auto *src = p.image;
+  if (!cover_ticket_ || cover_ticket_ != p.generation || cover_request_generation_ != service_generation_ ||
+      !src || !src->buffer_ || src == this || this->type_ != src->type_ ||
+      this->transparency_ != src->transparency_ || this->is_big_endian_ != src->is_big_endian_ ||
+      fixed_width_ != src->buffer_width_ || fixed_height_ != src->buffer_height_ || resize_mode_ != src->resize_mode_)
+    return false;
+  this->discard_decode_buffer_();
+  decode_buffer_ = std::exchange(src->buffer_, nullptr);
+  decode_buffer_width_ = src->buffer_width_;
+  decode_buffer_height_ = src->buffer_height_;
+  decode_content_width_ = src->buffer_content_width_;
+  decode_content_height_ = src->buffer_content_height_;
+  decode_offset_x_ = src->buffer_offset_x_;
+  decode_offset_y_ = src->buffer_offset_y_;
+  src->data_start_ = nullptr;
+  src->width_ = src->height_ = src->buffer_width_ = src->buffer_height_ = 0;
+  src->invalidate_lvgl_cache_();
+  p.track = 0;
+  cover_ticket_ = 0;
+  this->fill_fit_background_();
+  this->last_http_status_ = HTTP_CODE_OK;
+  this->start_time_ = ::time(nullptr);
+  ESP_LOGI(TAG, "Publishing prepared next cover");
+  this->finish_download_();
+  return true;
+}
+#endif
+
 void ArtworkImage::update() {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (next_cover.image && next_cover.image != this && next_cover.image->is_busy_())
+    next_cover.image->cancel_update();
+#endif
   this->result_channel_.clear();
   if (this->service_pending_) {
     this->service_generation_++;
@@ -995,6 +1090,9 @@ void ArtworkImage::start_update_() {
   ESP_LOGD(TAG, "Artwork URL source: %s", classify_artwork_url_for_log(this->url_));
   this->log_state_("request-start");
 
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (this->take_prefetched_cover_()) return;
+#endif
   std::vector<http_request::Header> headers = {};
 
   http_request::Header accept_header;
@@ -1041,6 +1139,12 @@ void ArtworkImage::start_update_() {
       ESP_LOGD(TAG, "Queued local artwork on ESP32-P4 image pipeline");
       return;
     }
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    if (this == next_cover.image) {
+      this->fail_download_();
+      return;
+    }
+#endif
     ESP_LOGW(TAG, "ESP32-P4 image pipeline unavailable; using loop-based downloader");
   }
 #endif
@@ -1609,7 +1713,7 @@ bool ArtworkImage::start_p4_pipeline_(std::vector<http_request::Header> &headers
   if (!P4ImagePipeline::instance().submit(
           this, this->p4_pipeline_generation_, static_cast<uint8_t>(this->p4_pipeline_priority_),
           this->url_, headers
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
           , p4_jpeg_target(*this, this->format_)
 #endif
           )) {
@@ -1689,7 +1793,7 @@ bool ArtworkImage::consume_p4_pipeline_result_() {
     return true;
   }
 
-#if defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
+#if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
   if (result->jpeg.data && result->jpeg_target == p4_jpeg_target(*this, this->format_)) {
     this->cleanup_retired_buffers_(true);
     this->discard_decode_buffer_();
@@ -1710,6 +1814,14 @@ bool ArtworkImage::consume_p4_pipeline_result_() {
   }
 #endif
 
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  // Unsupported/progressive JPEGs remain eligible for normal foreground decoding.
+  if (this == next_cover.image) {
+    delete result;
+    this->fail_download_();
+    return true;
+  }
+#endif
   size_t result_size = result->size;
   uint8_t *result_data = result->release_data();
   if (!this->download_buffer_.adopt(result_data, result_size)) {

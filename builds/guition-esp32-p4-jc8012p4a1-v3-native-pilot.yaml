@@ -5,3 +5,29 @@ packages:
 
 esphome:
   build_path: build/espcontrol-jc8012p4a1-v3-native-pilot
+  build_flags:
+    - -DUSE_ESPCONTROL_NEXT_COVER
+
+artwork_image:
+  - id: next_cover_image
+    url: http://localhost/unused.jpg
+    format: JPEG
+    type: RGB565
+    byte_order: LITTLE_ENDIAN
+    resize: 1x1
+    priority: BACKGROUND
+    p4_pipeline: TILE
+    allow_insecure_local_urls: true
+    update_interval: never
+
+api:
+  actions:
+    - action: prefetch_next_cover
+      variables:
+        player: string
+        track_id: string
+        artwork_url: string
+      then:
+        - lambda: |-
+            id(next_cover_image)->prefetch_cover(player,
+                espcontrol::media::media_content_identity_fingerprint(track_id), artwork_url);
