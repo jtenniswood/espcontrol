@@ -5,6 +5,11 @@ export function normalizeTemperatureUnit(value: unknown): string {
   return "Auto";
 }
 
+export function normalizeForecastOrder(value: unknown): string {
+  const order = String(value == null ? "" : value).trim().toLowerCase().replace(/\s+/g, "");
+  return order === "low/high" ? "Low/High" : "High/Low";
+}
+
 export function normalizeClockBarTemperatureEntities(value: unknown): string[] {
   const input = Array.isArray(value) ? value : String(value || "").split(/[|,\n]/);
   const out: string[] = [];
@@ -400,6 +405,7 @@ export interface BackupPanelSettingsState {
   subpageChevron: boolean;
   timezone: string;
   temperatureUnit: string;
+  forecastOrder: string;
   language: string;
   clockFormat: string;
   hasNtpServer1: boolean;
@@ -554,6 +560,7 @@ export function normalizeBackupPanelSettings(
       : true,
     timezone: String(settings.timezone || current.timezone),
     temperatureUnit: normalizeTemperatureUnit(settings.temperature_unit),
+    forecastOrder: normalizeForecastOrder(settings.forecast_order),
     language: normalizeLanguage(settings.language || current.language),
     clockFormat,
     hasNtpServer1,

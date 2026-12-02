@@ -146,6 +146,7 @@ export {
   normalizeScreensaverCameraDimming,
   normalizeScreensaverDimmedBrightness,
   normalizeTemperatureUnit,
+  normalizeForecastOrder,
   normalizeTimeOfDay,
   scheduleModeOption,
   scheduleSensorActivationOption,

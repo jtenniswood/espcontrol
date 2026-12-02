@@ -17,6 +17,7 @@ struct PageForecastTextStyle {
   const lv_font_t *font{nullptr}, *temperature_font{nullptr}, *icon_font{nullptr};
   const char* (*translate)(const char*){nullptr};
   float (*temperature)(float, const char*){nullptr};
+  bool low_first{false};
   int32_t scale_x{256}, scale_y{256}, letter_space{0}, line_space{0};
   lv_base_dir_t direction{LV_BASE_DIR_AUTO};
 };
@@ -52,7 +53,10 @@ struct PageForecastFrame {
     char high[16], low[16];
     temperature(high, sizeof(high), day.high, unit, style);
     temperature(low, sizeof(low), day.low, unit, style);
-    std::snprintf(output, capacity, "%s°/%s°", high, low);
+    if (style.low_first)
+      std::snprintf(output, capacity, "%s°/%s°", low, high);
+    else
+      std::snprintf(output, capacity, "%s°/%s°", high, low);
   }
   static const char* weekday(const weather::Day& day, const PageForecastTextStyle& style) {
     static const char* keys[] = {"Sun", "Mon", "Tues", "Weds", "Thurs", "Fri", "Sat"};

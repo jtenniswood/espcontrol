@@ -33,7 +33,7 @@ Enable **Allow the device to perform Home Assistant actions** so the panel can r
 
 ### Configuration Examples
 
-The examples below use `weather.forecast_home`; replace it with your own entity. Older screenshots show separate forecast types; in the current editor choose **Forecast**, then **Period → Today**, **Tomorrow**, or **Week**. The preview uses sample data. Your panel loads real conditions and forecasts from Home Assistant.
+The examples below use `weather.forecast_home`; replace it with your own entity. Older screenshots show separate forecast types; in the current editor choose **Forecast**, then **Period → Today**, **Tomorrow**, or **Week**. Your panel loads conditions and forecasts from Home Assistant.
 
 <div class="weather-configuration-grid">
   <figure>
@@ -71,7 +71,9 @@ The examples below use `weather.forecast_home`; replace it with your own entity.
 
 ## How It Works on the Panel
 
-Forecasts show whole-degree high/low temperatures, such as **18°/2°**, using the panel's **Temperature Unit** setting. The Today and Tomorrow periods always show one day. Week adapts to the card's size: a row on wide cards, a grid on larger cards, or a column on tall narrow cards. Enlarge the card to show more days; the count also depends on your provider's data and font sizes.
+Forecasts show whole-degree temperatures using the panel's **Temperature Unit** setting. The cards, the details popup, and the sample temperatures in the setup preview all follow **Forecast Order**. [Change Forecast Order](/settings/system#forecast-order)
+
+Today and Tomorrow always show one day. Week displays a row on wide cards, a grid on larger cards, or a column on tall narrow cards. Enlarge the card to show more days; the count also depends on your provider's data and font sizes.
 
 Forecasts refresh hourly and after reconnecting. **Loading** appears while fetching data. If a refresh fails, the previous forecast keeps the same card layout, with **Last forecast** shown in the details popup; if no data is available for the requested date, the card shows **Forecast unavailable**. Your Home Assistant provider must support daily forecasts.
 

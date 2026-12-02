@@ -7,11 +7,11 @@ description: Configure EspControl language, time, temperature units, device nami
 
 Open **System** on your [device setup page](/features/setup) to manage preferences and device controls.
 
-Set your timezone first, then choose **Apply Configuration** after editing preferences. Export a backup before resetting or changing firmware versions. Naming, firmware installation, and reset controls have their own restart steps; some controls require supported hardware or firmware.
+Set your timezone first. Use **Apply Configuration** for changes that require a restart. Export a backup before resetting or changing firmware versions. Naming, firmware installation, and reset controls have their own restart steps; some controls require supported hardware or firmware.
 
 ## Preferences
 
-Open **System > Preferences** for language, local time, and temperature units.
+Open **System > Preferences** for language, local time, temperature units, and forecast order.
 
 ### Language
 
@@ -47,6 +47,15 @@ To show or hide the time on the panel, edit the Clock item in **Layout**, or con
 ### Temperature
 
 Open **System > Preferences > Temperature** on your [device setup page](/features/setup). Set **Temperature Unit** to **Auto**, **°C**, or **°F**. Auto selects °F for US and US-territory timezones, otherwise °C.
+
+#### Forecast Order
+
+In **System > Preferences > Temperature**, find **Forecast Order** directly below **Temperature Unit**.
+
+- **High/Low** is the default and shows the high first, for example **19°/10°**.
+- **Low/High** shows the low first, for example **10°/19°**.
+
+The order updates immediately in the Today, Tomorrow and Week cards, their setup previews, and the forecast details popup. Your choice is saved on the panel and included in backups. [Weather cards](/card-types/weather)
 
 #### Choose the Clock-Bar Sensor
 

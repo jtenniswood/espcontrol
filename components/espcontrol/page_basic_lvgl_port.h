@@ -52,6 +52,7 @@ struct PageBasicTheme {
   const lv_font_t *forecast_small_font{nullptr},*forecast_icon_font{nullptr};
   int32_t forecast_scale_x{256},forecast_scale_y{256};
   float (*forecast_temperature)(float,const char *){nullptr};
+  bool (*forecast_low_first)(){nullptr};
   uint32_t media_surface{0x212121};
   const lv_font_t *media_title_font{nullptr},*icon_font{nullptr},*label_font{nullptr};
   int32_t media_text_scale_x{256},media_text_scale_y{256};
@@ -2743,6 +2744,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                                                 : lv_obj_get_style_text_font(w.icon, LV_PART_MAIN);
     style.translate = theme_.translate;
     style.temperature = theme_.forecast_temperature;
+    style.low_first = theme_.forecast_low_first && theme_.forecast_low_first();
     style.scale_x = theme_.forecast_scale_x;
     style.scale_y = theme_.forecast_scale_y;
     style.letter_space = lv_obj_get_style_text_letter_space(w.label, LV_PART_MAIN);

@@ -33,7 +33,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     _indoorOn: false, _outdoorOn: false, _indoorVal: null, _outdoorVal: null,
     indoorEntity: "", outdoorEntity: "", clockBarTemperatureEntities: [],
     _clockBarTemperatureEntitiesReceived: false, _clockBarTemperatureVisibilityReceived: false,
-    temperatureUnit: "Auto", clockBarOn: false, _clockBarStateValues: {}, clockBarTimeOn: true,
+    temperatureUnit: "Auto", forecastOrder: "High/Low", clockBarOn: false, _clockBarStateValues: {}, clockBarTimeOn: true,
     clockBarNightModeOn: false,
     networkStatusOn: true, batteryStatusOn: false, voiceServicesOn: false,
     alarmDelayAudioOn: false, alarmDelayTtsOn: true,

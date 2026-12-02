@@ -296,7 +296,8 @@ inline void apply_weather_forecast_card_text(const WeatherForecastCardRef &ref,
   else snprintf(high_buf, sizeof(high_buf), "%d", weather_forecast_display_temp(high, unit));
   if (low == WEATHER_FORECAST_TEMP_MISSING) snprintf(low_buf, sizeof(low_buf), "--");
   else snprintf(low_buf, sizeof(low_buf), "%d", weather_forecast_display_temp(low, unit));
-  snprintf(buf, sizeof(buf), "%s/%s", high_buf, low_buf);
+  if (display_forecast_low_first()) snprintf(buf, sizeof(buf), "%s/%s", low_buf, high_buf);
+  else snprintf(buf, sizeof(buf), "%s/%s", high_buf, low_buf);
   lv_label_set_display_text(ref.value_lbl, buf);
   std::string normalized_unit = weather_forecast_unit_symbol(unit);
   lv_label_set_display_text(ref.unit_lbl, normalized_unit.c_str());

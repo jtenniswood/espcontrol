@@ -106,6 +106,7 @@ esphome:
             set_display_temperature_unit(id(temperature_unit_select).current_option(),
                                          id(timezone_select).current_option());
             set_display_temperature_degree_symbol(id(temperature_degree_symbol_enabled).state);
+            set_display_forecast_low_first(id(forecast_order_select).current_option() == "Low/High");
             set_clock_bar_temperature_precision(
                 static_cast<int>(id(clock_bar_temperature_precision_setting).state));
         - script.execute: clock_bar_hide
@@ -744,6 +745,27 @@ select:
               id(indoor_temp_enable).state,
               id(outdoor_temp_enable).state,
               id(indoor_temp), id(outdoor_temp));
+
+  - platform: template
+    name: "${entity_screen_forecast_order}"
+    internal: true
+    disabled_by_default: true
+    id: forecast_order_select
+    entity_category: config
+    icon: "mdi:swap-horizontal"
+    optimistic: true
+    restore_value: true
+    initial_option: "High/Low"
+    options:
+      - "High/Low"
+      - "Low/High"
+    web_server:
+      sorting_group_id: sg_display
+    on_value:
+      then:
+        - lambda: |-
+            set_display_forecast_low_first(id(forecast_order_select).current_option() == "Low/High");
+            refresh_forecast_order_labels();
 
 text:
   - platform: template

@@ -555,6 +555,12 @@ public:
     return ready() && !changing_ && active().page_count() &&
            active().page(0)->navigable;
   }
+  void refresh_forecast_order() override {
+    if (stopped_)
+      return;
+    modals_.refresh_temperature_unit();  // marks an open weather modal dirty
+    refresh_content();
+  }
   void refresh_temperature_unit(bool fahrenheit) override {
     if (stopped_)
       return;

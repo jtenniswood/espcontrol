@@ -7,6 +7,7 @@ import {
     cardContractHidden,
     cardContractPickerKey,
 } from "../generated/card_contract";
+import { state } from "../state/app_instance";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import type { ConfigWeatherOptionsFeature } from "../application/config_weather_options";
 import type { ClockBarFeature } from "../application/clock_bar_state";
@@ -241,12 +242,29 @@ export function registerWeatherCardTypes(
                 };
             }
             if (weatherCardIsForecastMode(b)) {
-                let samples: [string, string, string][] = [["Today", "weather-rainy", "18°/2°"], ["Tue", "weather-sunny", "20°/9°"], ["Wed", "weather-partly-cloudy", "18°/14°"], ["Thu", "weather-rainy", "20°/13°"], ["Fri", "weather-sunny", "14°/6°"], ["Sat", "weather-cloudy", "18°/10°"], ["Sun", "weather-sunny", "19°/11°"], ["Mon", "weather-cloudy", "17°/8°"]];
+                let samples: [string, string, number, number][] = [
+                    ["Today", "weather-rainy", 18, 2],
+                    ["Tue", "weather-sunny", 20, 9],
+                    ["Wed", "weather-partly-cloudy", 18, 14],
+                    ["Thu", "weather-rainy", 20, 13],
+                    ["Fri", "weather-sunny", 14, 6],
+                    ["Sat", "weather-cloudy", 18, 10],
+                    ["Sun", "weather-sunny", 19, 11],
+                    ["Mon", "weather-cloudy", 17, 8],
+                ];
                 if (b.precision === "today") samples = samples.slice(0, 1);
-                else if (b.precision === "tomorrow") samples = samples.slice(1, 2).map(([, condition, temperature]) => ["Tomorrow", condition, temperature]);
+                else if (b.precision === "tomorrow") samples = samples.slice(1, 2).map(([, condition, high, low]) => ["Tomorrow", condition, high, low]);
+                const lowFirst = state.forecastOrder === "Low/High";
+                const days = samples.map(([label, condition, high, low]) => {
+                    const weekday = label === "Today" ? "Mon" : label === "Tomorrow" ? "Tue" : label;
+                    const range = lowFirst ? `${low}°/${high}°` : `${high}°/${low}°`;
+                    return `<span class="sp-weather-day" data-weather-weekday="${weekday}">`
+                        + `<span class="mdi mdi-${condition}"></span><span>${label}</span>`
+                        + `<span class="sp-weather-temperature-high sp-card-sublabel">${range}</span></span>`;
+                });
                 return {
                     buttonClass: "sp-weather-daily-card",
-                    iconHtml: '<span class="sp-weather-days">' + samples.map((day) => '<span class="sp-weather-day" data-weather-weekday="' + (day[0] === "Today" ? "Mon" : day[0] === "Tomorrow" ? "Tue" : day[0]) + '"><span class="mdi mdi-' + day[1] + '"></span><span>' + day[0] + '</span><span class="sp-weather-temperature-high sp-card-sublabel">' + day[2] + '</span></span>').join("") + '</span>',
+                    iconHtml: `<span class="sp-weather-days">${days.join("")}</span>`,
                     labelHtml: "",
                 };
             }

@@ -8245,6 +8245,44 @@ async function assertWeatherWidthScaling(browser) {
   } finally { await page.close(); }
 }
 
+async function assertForecastOrderPreviews(browser) {
+  const slug = "guition-esp32-p4-jc1060p470-v2";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "weather.home;;Auto;Auto;;;weather;today";
+  nativeState.document.buttons[2] = "weather.home;;Auto;Auto;;;weather;tomorrow";
+  nativeState.document.buttons[3] = "weather.home;;Auto;Auto;;;weather;daily";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await installRoutes(context, slug, { nativeState });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+
+    const highFirst = [["18°/2°"], ["20°/9°"], ["18°/2°", "20°/9°", "18°/14°", "20°/13°", "14°/6°", "18°/10°", "19°/11°", "17°/8°"]];
+    const lowFirst = highFirst.map(ranges => ranges.map(range => range.split("/").reverse().join("/")));
+    const readRanges = () => Promise.all([1, 2, 3].map(slot => page
+      .locator(`.sp-main [data-slot="${slot}"] .sp-weather-temperature-high`).allTextContents()));
+    assert.deepStrictEqual(await readRanges(), highFirst, "All forecast periods default to High/Low");
+
+    await page.getByRole("tab", { name: "System", exact: true }).click();
+    const order = page.getByLabel("Forecast Order", { exact: true });
+    if (!(await order.isVisible())) await page.getByRole("heading", { name: "Temperature", exact: true }).click();
+    await order.selectOption("Low/High");
+    await page.getByRole("tab", { name: "Layout", exact: true }).click();
+    assert.deepStrictEqual(await readRanges(), lowFirst, "Changing Forecast Order updates every preview immediately");
+
+    await page.evaluate(() => window.__seedEspState([
+      { id: "select-screen__forecast_order", value: "High/Low", state: "High/Low" },
+    ]));
+    assert.deepStrictEqual(await readRanges(), highFirst, "A device update restores High/Low in every preview");
+    console.log("Today, Tomorrow and Week previews follow both forecast orders.");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertS3ForecastEditorLayout(browser) {
   const measureDay = day => {
     const left = day.getBoundingClientRect().left;
@@ -9714,6 +9752,7 @@ async function assertNestedBackup(browser,testCase) {
       return;
     }
     if (process.env.ESPCONTROL_FORECAST_PERIOD_ONLY === "1") {
+      await assertForecastOrderPreviews(browser);
       await assertS3ForecastEditorLayout(browser);
       await assertWeatherReadingEditors(browser);
       return;
@@ -9856,6 +9895,7 @@ async function assertNestedBackup(browser,testCase) {
     await assertExtendedSensorColours(browser);
     await assertFlightsPreviewLayout(browser);
     await assertWeatherWidthScaling(browser);
+    await assertForecastOrderPreviews(browser);
     await assertS3ForecastEditorLayout(browser);
     if (process.env.ESPCONTROL_RESET_ONLY === "1") {
       await assertResetControls(browser);

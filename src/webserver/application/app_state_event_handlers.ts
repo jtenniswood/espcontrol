@@ -30,6 +30,7 @@ import {
     normalizeScreensaverCameraDimming,
     normalizeScreensaverDimmedBrightness,
     normalizeTemperatureUnit,
+    normalizeForecastOrder,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -245,6 +246,12 @@ export function createAppStateEventHandlersFeature(
                 if (els.setTemperatureUnit)
                     els.setTemperatureUnit.value = state.temperatureUnit;
                 updateTempPreview();
+                renderPreview();
+            },
+            "select-screen__forecast_order": function (this: any, val?: any, d?: any) {
+                state.forecastOrder = normalizeForecastOrder(d.value || val);
+                if (els.setForecastOrder)
+                    els.setForecastOrder.value = state.forecastOrder;
                 renderPreview();
             },
             "number-screensaver_timeout": function (this: any, val?: any, d?: any) {

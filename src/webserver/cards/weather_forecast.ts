@@ -1,3 +1,4 @@
+import { state } from "../state/app_instance";
 import type { CardRegistry } from "../application/card_registry";
 import type { WeatherCardRegistration } from "./weather";
 import type { ClockBarFeature } from "../application/clock_bar_state";
@@ -37,7 +38,7 @@ export function registerWeatherForecastCardTypes(
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, "18/10", temperatureUnitSymbol(), "sp-forecast-preview", "sp-forecast-value"),
+                iconHtml: cardSensorPreviewHtml(b, helpers, state.forecastOrder === "Low/High" ? "10/18" : "18/10", temperatureUnitSymbol(), "sp-forecast-preview", "sp-forecast-value"),
                 labelHtml: cardBadgeLabelHtml(helpers, "Temperatures Tomorrow", WEATHER_FORECAST_CARD_METADATA.preview.forecastBadge),
                 labelEditable: false,
             };
