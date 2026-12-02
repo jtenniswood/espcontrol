@@ -63,7 +63,7 @@ const CARD_TYPE_PICKER_DETAILS: Readonly<Record<string, PickerDetails>> = {
   "": { icon: "toggle-switch", description: "Toggle lights, switches, helpers, or fans." },
   action: { icon: "flash", description: "Run a Home Assistant or local action." },
   alarm: { icon: "shield-home", description: "Control or trigger alarm panel actions." },
-  agenda_now: { icon: "material-symbol-event-upcoming", description: "Show the event happening now." },
+  agenda_now: { icon: "material-symbol-calendar-check", description: "Show the event happening now." },
   agenda_next: { icon: "material-symbol-event-upcoming", description: "Show the next calendar event." },
   agenda: { icon: "calendar-clock", description: "Show today’s events from one Home Assistant calendar." },
   calendar: { icon: "calendar-clock", description: "Show date, time, or world clock values." },
