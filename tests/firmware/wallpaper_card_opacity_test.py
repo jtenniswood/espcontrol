@@ -19,7 +19,7 @@ constexpr unsigned LV_PART_MAIN = 0, LV_STATE_CHECKED = 1, LV_STATE_PRESSED = 32
 constexpr uint8_t LV_OPA_COVER = 255;
 struct lv_obj_t { std::map<unsigned, uint8_t> opacity; };
 void lv_obj_set_style_bg_opa(lv_obj_t *card, uint8_t opacity, unsigned selector) { card->opacity[selector] = opacity; }
-struct WallpaperUi { uint8_t *pixels = nullptr; WallpaperOpacity opacities; WallpaperBackgroundSetting background; } ui;
+struct WallpaperUi { uint8_t *pixels = nullptr; WallpaperOpacity opacities; WallpaperBackgroundSetting background; std::vector<lv_obj_t *> native_cards; } ui;
 WallpaperUi &wallpaper_ui() { return ui; }
 struct Targets { int count = 2; lv_obj_t *buttons[2]; } targets;
 Targets &theme_grid_targets() { return targets; }
@@ -30,12 +30,14 @@ std::vector<Page> &navigation_subpages() { return pages; }
 /* PRODUCTION */
 int main() {
   lv_obj_t first, second, back, sub, unrelated;
+  lv_obj_t native;
+  ui.native_cards.push_back(&native);
   targets.buttons[0] = &first; targets.buttons[1] = &second;
   pages.push_back({&back, {{&sub}}});
   ui.pixels = reinterpret_cast<uint8_t *>(1);
   ui.opacities = {50, 90};
   wallpaper_apply_card_opacity();
-  for (auto *card : {&first, &second, &back, &sub}) {
+  for (auto *card : {&first, &second, &back, &sub, &native}) {
     assert(card->opacity.at(LV_PART_MAIN) == 128);
     assert(card->opacity.at(LV_STATE_CHECKED) == 230);
     assert(card->opacity.at(LV_STATE_PRESSED) == 230);
@@ -47,7 +49,7 @@ int main() {
   assert(first.opacity.at(LV_STATE_CHECKED) == 0);
   ui.pixels = nullptr;
   wallpaper_apply_card_opacity();
-  for (auto *card : {&first, &second, &back, &sub})
+  for (auto *card : {&first, &second, &back, &sub, &native})
     for (unsigned state : {LV_PART_MAIN, LV_STATE_CHECKED, LV_STATE_PRESSED}) assert(card->opacity.at(state) == 255);
   ui.background.colour = true;
   wallpaper_apply_card_opacity();
