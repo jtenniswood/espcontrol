@@ -1,11 +1,14 @@
 import io
+from contextlib import redirect_stderr, redirect_stdout
 from email.message import Message
+from pathlib import Path
 from struct import pack, unpack, unpack_from
+from tempfile import TemporaryDirectory
 from unittest import TestCase, main
 from unittest.mock import patch
 from zlib import crc32, decompress
 
-from capture import fetch_frame, frame_png
+from capture import fetch_frame, frame_png, main as capture_main
 
 
 class FrameResponse(io.BytesIO):
@@ -62,6 +65,25 @@ class CaptureTest(TestCase):
                 build_opener.return_value.open.return_value = FrameResponse(pixels, "1,1,0")
                 with self.assertRaisesRegex(ValueError, "incomplete or oversized"):
                     fetch_frame("espcontrol-4inch-s3.local")
+
+
+    @patch("sys.argv", ["capture.py", "espcontrol-4inch-s3.local", "light-modal"])
+    @patch("capture.fetch_frame", return_value=(1, 1, 0, b"\xf8\x00"))
+    def test_saves_png_and_preserves_it_on_repeat(self, fetch_frame_mock):
+        with TemporaryDirectory() as folder:
+            output_directory = Path(folder) / "images"
+            with patch("capture.OUTPUT_DIRECTORY", output_directory):
+                with redirect_stdout(io.StringIO()):
+                    capture_main()
+                output = output_directory / "light-modal.png"
+                original = output.read_bytes()
+                self.read_png(original)
+
+                with self.assertRaises(SystemExit) as error, redirect_stderr(io.StringIO()):
+                    capture_main()
+                self.assertEqual(error.exception.code, 1)
+                self.assertEqual(output.read_bytes(), original)
+                fetch_frame_mock.assert_called_once_with("espcontrol-4inch-s3.local")
 
 
 if __name__ == "__main__":
