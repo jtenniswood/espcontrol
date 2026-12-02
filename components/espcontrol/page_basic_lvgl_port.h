@@ -1812,6 +1812,11 @@ class PageBasicLvglPort final:public PageRendererPort {
 
   void size_appointment_labels(Shell& shell) {
     const auto& w = widgets_[shell.index];
+    auto* display = lv_obj_get_display(w.button);
+    // The 4-inch panels are 480×480 and 720×720. Keep their single-slot titles
+    // under the icon even when the label boxes suggest another line could fit.
+    const bool large_display = std::max(lv_display_get_horizontal_resolution(display),
+                                        lv_display_get_vertical_resolution(display)) > 720;
     const auto* title_font = lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
     const int32_t line = title_font->line_height;
     const int32_t spacing = lv_obj_get_style_text_line_space(w.label, LV_PART_MAIN);
@@ -1821,7 +1826,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const int32_t detail_height = has_detail
         ? lv_obj_get_style_text_font(w.value, LV_PART_MAIN)->line_height : 0;
     const int32_t available = lv_obj_get_content_height(w.button) - icon_height - detail_height - line / 3;
-    const int32_t lines = available >= 2 * line + spacing ? 2 : 1;
+    const int32_t lines = large_display && available >= 2 * line + spacing ? 2 : 1;
     if (lv_label_get_max_lines(w.label) != lines) lv_label_set_max_lines(w.label, lines);
     if (lv_label_get_max_lines(w.value) != 1) lv_label_set_max_lines(w.value, 1);
   }
