@@ -9,7 +9,7 @@
 // =============================================================================
 #pragma once
 #include <string>
-#include "esphome/components/api/homeassistant_service.h"
+#include "button_grid.h"
 
 // --------------------------------------------------------------------------
 // Module-level state (one popup at a time)
@@ -22,18 +22,11 @@ static lv_obj_t    *s_notification_scrim   = nullptr;
 // Fire a HA event with device_name + message_id payload
 // --------------------------------------------------------------------------
 inline void notification_fire_event(const char *event_name, const std::string &message_id) {
-  if (esphome::api::global_api_server == nullptr) return;
-  esphome::api::HomeassistantActionRequest req;
-  req.service  = decltype(req.service)(event_name);
-  req.is_event = true;
-  req.data.init(2);
-  auto &kv1   = req.data.emplace_back();
-  kv1.key     = decltype(kv1.key)("device_name");
-  kv1.value   = decltype(kv1.value)(esphome::App.get_name().c_str());
-  auto &kv2   = req.data.emplace_back();
-  kv2.key     = decltype(kv2.key)("message_id");
-  kv2.value   = decltype(kv2.value)(message_id.c_str());
-  esphome::api::global_api_server->send_homeassistant_action(req);
+  esphome::api::HomeassistantActionRequest request;
+  if (!ha_action_begin(request, event_name, true, 2)) return;
+  ha_action_add_data(request, "device_name", esphome::App.get_name().c_str());
+  ha_action_add_data(request, "message_id", message_id.c_str());
+  ha_action_send(request);
 }
 
 // --------------------------------------------------------------------------
