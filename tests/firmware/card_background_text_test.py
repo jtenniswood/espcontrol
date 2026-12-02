@@ -73,6 +73,7 @@ void *lv_event_get_user_data(lv_event_t *){return event_data;}
 bool lv_obj_check_type(lv_obj_t *obj,int *){return obj->label;}
 bool lv_obj_has_flag(lv_obj_t *obj,int flag){return flag==LV_OBJ_FLAG_HIDDEN?obj->hidden:(obj->flags&flag)!=0;}
 void lv_obj_add_flag(lv_obj_t *obj,int flag){obj->flags|=flag;}
+void lv_obj_clear_flag(lv_obj_t *obj,int flag){obj->flags&=~flag;}
 void lv_obj_remove_event_cb(lv_obj_t *obj,Callback cb){auto &v=obj->events;v.erase(std::remove_if(v.begin(),v.end(),[cb](auto &e){return e.cb==cb;}),v.end());}
 void lv_obj_add_event_cb(lv_obj_t *obj,Callback cb,int code,void *data){obj->events.push_back({cb,code,data});}
 unsigned lv_obj_get_event_count(lv_obj_t *obj){return obj->events.size();}
@@ -115,7 +116,7 @@ Assets *card_asset_service(){return assets_live?&assets:nullptr;}
 }
 '''
 for filename, namespace, names in [
-    ("button_grid_slider_contrast.h", "", ("slider_text_contrast_event_cb", "slider_bind_text_contrast")),
+    ("button_grid_slider_contrast.h", "", ("slider_text_contrast_event", "slider_text_contrast_event_cb", "slider_bind_text_contrast")),
     ("card_background_rendering.cpp", "espcontrol::card_background", ("card_background_text_on_image", "card_background_bind_text_tree", "card_background_text_child_created", "card_background_unbind_text_tree")),
 ]:
     if namespace:
@@ -239,6 +240,6 @@ source += r'''
 with tempfile.TemporaryDirectory(prefix="espcontrol-image-text-") as directory:
     path = Path(directory)
     (path / "test.cpp").write_text(source)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(headers), str(path / "test.cpp"), "-o", str(path / "test")], check=True)
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror", "-I", str(headers), str(path / "test.cpp"), "-o", str(path / "test")], check=True)
     subprocess.run([str(path / "test")], check=True)
 print(f"Image text rendering passed for {len(json.loads(types.replace('{','[').replace('}',']')))} supported card types: live text, secondary opacity, nested labels, visibility, layout, reuse and slider contrast.")
