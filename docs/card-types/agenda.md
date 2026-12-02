@@ -5,7 +5,7 @@ description: Display today's Home Assistant calendar events on an EspControl pan
 
 # Calendar
 
-The Agenda card shows up to three all-day, ongoing, or upcoming events from one Home Assistant calendar. It uses the Home Assistant timezone and displays start times in 24-hour format.
+The Agenda card shows up to three all-day, ongoing, or upcoming events from one Home Assistant calendar. Event titles appear on the left, with start times on the right in 24-hour format and in the Home Assistant timezone.
 
 1. Add a **Calendar** card in the EspControl editor and choose **Agenda** under **Type**.
 2. Choose a **Calendar**, such as `calendar.family`.

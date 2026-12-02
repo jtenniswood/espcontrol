@@ -75,9 +75,9 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
         buttonClass: "sp-agenda-card",
         iconHtml: (tall ? '<span class="sp-btn-icon mdi mdi-calendar" aria-hidden="true"></span>' : "") +
           (tall || colSpan > 1 ? '<span class="sp-agenda sp-agenda-events">' +
-          '<span class="sp-agenda-time">All day</span><span>School holidays</span>' +
-          '<span class="sp-agenda-time">09:30</span><span>Dentist</span>' +
-          '<span class="sp-agenda-time">16:00</span><span>Football practice</span></span>' :
+          '<span>School holidays</span><span class="sp-agenda-time">All day</span>' +
+          '<span>Dentist</span><span class="sp-agenda-time">09:30</span>' +
+          '<span>Football practice</span><span class="sp-agenda-time">16:00</span></span>' :
           '<span class="sp-agenda">Resize to Large</span>'),
         labelHtml: "",
         labelEditable: false,
