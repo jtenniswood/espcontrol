@@ -14,6 +14,29 @@ Use a Home Assistant automation or script with three string fields:
 
 For Music Assistant, call `music_assistant.get_queue` on its speaker entity, inspect the response in the automation trace, and map the next item's identity and artwork to those three fields. Confirm the ID against the displayed player's state in Developer Tools. A provider URI, a queue entry ID and a universal player's media content ID can differ. A local image proxy must serve the specific predicted item. An endpoint that always serves the currently playing track cannot supply a prediction.
 
+For example, this automation reads the active Music Assistant queue when its track changes. It gives the panel a few seconds to consume the previous prediction before announcing the next. Replace both player names if your queue provider and displayed player differ. Music Assistant returns the artwork and URI under `next_item.media_item`. If the image URL points to a public CDN, supply a local, item-specific JPEG endpoint for it.
+
+```yaml
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: media_player.living_room_ma
+    attribute: media_content_id
+actions:
+  - delay: "00:00:05"
+  - action: music_assistant.get_queue
+    target:
+      entity_id: media_player.living_room_ma
+    response_variable: queue_info
+  - variables:
+      item: "{{ ((queue_info.get('media_player.living_room_ma', {}).get('next_item') or {}).get('media_item') or {}) }}"
+  - action: esphome.my_v3_prefetch_next_cover
+    data:
+      player: media_player.living_room_ma
+      track_id: "{{ item.get('uri') or '' }}"
+      artwork_url: "{{ item.get('image') or '' }}"
+```
+
 For another integration, a template sensor can publish the next track ID as its state and a local JPEG URL as its `artwork_url` attribute. This example also runs when just the artwork attribute changes. Replace the action with the one listed for your V3 in Home Assistant.
 
 ```yaml
