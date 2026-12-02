@@ -13,6 +13,8 @@ Use your AI assistant to arrange cards on your EspControl display. Connect **Hom
 2. Select **Copy prompt** and paste it into your AI assistant. For manual setup, open **Manual setup**, select **Copy URL**, and add it to your AI client as **espcontrol** using **Streamable HTTP**.
 3. Ask your assistant what’s on the display. On the S3, close the display’s settings tab before testing the connection.
 
+If you connected an earlier build, use **Copy URL** to update the server address in your AI client.
+
 ### Choose your AI client
 
 ::: details Codex (ChatGPT desktop app, CLI or IDE)

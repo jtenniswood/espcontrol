@@ -5,7 +5,7 @@ import { cardSizeDefinition } from "../model/grid";
 import { inspectLayoutForGrid, planLayoutForGrid, type LayoutChange } from "../features/ai_layout_plan";
 import type { ApplicationContext } from "./application_context";
 
-export async function reviewEspDesktopDraft(context: ApplicationContext, id: string): Promise<void> {
+export async function reviewEspControlDraft(context: ApplicationContext, id: string): Promise<void> {
   const { document, window, fetch } = context.dom;
   const native: NativePanelConfigController = context.configuration.native;
   const dialog = document.createElement("dialog");
@@ -25,12 +25,12 @@ export async function reviewEspDesktopDraft(context: ApplicationContext, id: str
   document.body.append(dialog);
   dialog.showModal();
   const url = new URL(window.location.href);
-  url.searchParams.delete("espdesktop");
+  url.searchParams.delete("espcontrol");
   window.history.replaceState(null, "", url);
 
   try {
-    const fetchDraft = () => fetch("/api/v1/espdesktop/draft", {
-      headers: { "X-EspDesktop-Draft": id }, cache: "no-store", credentials: "include",
+    const fetchDraft = () => fetch("/api/v1/espcontrol/draft", {
+      headers: { "X-EspControl-Draft": id }, cache: "no-store", credentials: "include",
     });
     const response = await fetchDraft();
     if (!response.ok) throw new Error("This draft expired or AI layout access was turned off. Ask for a new draft.");
@@ -75,7 +75,7 @@ export async function reviewEspDesktopDraft(context: ApplicationContext, id: str
         if (result === "saved" || result === "mirror-failed") {
           details.textContent = "Layout saved. Reloading the editor…";
           const latest = new URL(window.location.href);
-          latest.searchParams.delete("espdesktop");
+          latest.searchParams.delete("espcontrol");
           window.location.replace(latest);
         } else {
           details.textContent = "The layout could not be saved. Make sure AI layout access is enabled and request a new draft.";

@@ -1,4 +1,4 @@
-import { reviewEspDesktopDraft } from "./application/espdesktop_review";
+import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
 import * as DeviceConfig from "./device_config";
@@ -1052,8 +1052,8 @@ function startEspControl(): void {
       if (result === true) {
         void context.configuration.codec.refreshNativePages();
         context.controllers.buttonSettings.render();
-        const draftId = new URL(context.dom.window.location.href).searchParams.get("espdesktop");
-        if (draftId && /^[a-f0-9]{32}$/.test(draftId)) void reviewEspDesktopDraft(context, draftId);
+        const draftId = new URL(context.dom.window.location.href).searchParams.get("espcontrol");
+        if (draftId && /^[a-f0-9]{32}$/.test(draftId)) void reviewEspControlDraft(context, draftId);
       }
     });
   };

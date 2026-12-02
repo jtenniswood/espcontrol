@@ -117,7 +117,7 @@ export function createSettingsSystemSectionFeature(
         const connection = document.createElement("div");
         connection.className = "sp-mcp-setup";
 
-        const address = new URL("/api/v1/espdesktop/mcp", window.location.href).href;
+        const address = new URL("/api/v1/espcontrol/mcp", window.location.href).href;
         const url = document.createElement("input");
         url.id = "sp-mcp-url";
         url.className = "sp-input";

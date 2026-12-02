@@ -20,12 +20,12 @@
 #include "panel_config_http_context.h"
 #include "panel_config_projection.h"
 
-namespace espcontrol::espdesktop {
+namespace espcontrol::mcp {
 using namespace espcontrol::configuration;
 using Request = esphome::web_server_idf::AsyncWebServerRequest;
 using View = std::string_view;
-constexpr View MCP_PATH = "/api/v1/espdesktop/mcp";
-constexpr View DRAFT_PATH = "/api/v1/espdesktop/draft";
+constexpr View MCP_PATH = "/api/v1/espcontrol/mcp";
+constexpr View DRAFT_PATH = "/api/v1/espcontrol/draft";
 constexpr size_t DRAFT_ID_LENGTH = 32;
 constexpr size_t MAX_BODY = 2048;
 constexpr size_t MAX_CHANGES = 16;
@@ -192,7 +192,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     if (!layout.enabled) { draft_ = {}; respond(request, "403 Forbidden", "{\"error\":\"AI layout access is off\"}"); return; }
 
     if (url == DRAFT_PATH.data() && request->method() == HTTP_GET) {
-      const auto id = request->get_header("X-EspDesktop-Draft");
+      const auto id = request->get_header("X-EspControl-Draft");
       if (!id || !draft_.count || !draft_id_matches(*id, draft_.id) || draft_.epoch != reset::epoch() ||
           draft_.generation != layout.generation || uint32_t(esphome::millis() - draft_.created) >= 900000) {
         respond(request, "404 Not Found");
@@ -272,7 +272,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
       const char *version = params["protocolVersion"];
       result["protocolVersion"] = version && supported_version(version) ? version : "2025-11-25";
       JsonObject info = result["serverInfo"].to<JsonObject>();
-      info["name"] = "espdesktop"; info["version"] = "0.1.0";
+      info["name"] = "espcontrol"; info["version"] = "0.1.0";
       result["capabilities"].to<JsonObject>()["tools"].to<JsonObject>();
       return true;
     }
@@ -280,12 +280,12 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     if (method == "tools/list") {
       JsonArray tools = response["result"].to<JsonObject>()["tools"].to<JsonArray>();
       JsonObject read = tools.add<JsonObject>();
-      read["name"] = "espdesktop_read_layout";
+      read["name"] = "espcontrol_read_layout";
       read["description"] = "Read named home-screen cards, their saved slots, and one-based cell positions.";
       read["inputSchema"].to<JsonObject>()["type"] = "object";
       read["annotations"].to<JsonObject>()["readOnlyHint"] = true;
       JsonObject draft = tools.add<JsonObject>();
-      draft["name"] = "espdesktop_draft_layout";
+      draft["name"] = "espcontrol_draft_layout";
       draft["description"] = "Propose moves or resizes. Return the review URL to the user to validate and apply in the display editor.";
       JsonObject schema = draft["inputSchema"].to<JsonObject>();
       schema["type"] = "object";
@@ -310,7 +310,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     JsonObject content = result["content"].to<JsonArray>().add<JsonObject>();
     content["type"] = "text";
     const char *name = params["name"];
-    if (name && View(name) == "espdesktop_read_layout") {
+    if (name && View(name) == "espcontrol_read_layout") {
       content["text"] = "See structuredContent for the saved home-screen layout.";
       JsonObject data = result["structuredContent"].to<JsonObject>();
       data["profile"] = std::string(layout.profile);
@@ -336,10 +336,10 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
         card["label"] = label.empty() ? "Card " + std::to_string(slot) : std::string(label);
         card["type"] = std::string(type.empty() ? "switch" : type);
       });
-    } else if (name && View(name) == "espdesktop_draft_layout" && stage(layout, params["arguments"]["changes"].as<JsonArrayConst>())) {
+    } else if (name && View(name) == "espcontrol_draft_layout" && stage(layout, params["arguments"]["changes"].as<JsonArrayConst>())) {
       char address[esphome::network::IP_ADDRESS_BUFFER_SIZE];
       const auto ip = esphome::network::get_ip_addresses()[0].str_to(address);
-      const std::string link = std::string("http://") + ip + "/?espdesktop=" + draft_.id;
+      const std::string link = std::string("http://") + ip + "/?espcontrol=" + draft_.id;
       result["structuredContent"].to<JsonObject>()["reviewUrl"] = link;
       content["text"] = "Review and apply on the display: " + link;
     } else {
@@ -377,5 +377,5 @@ inline void register_endpoint(esphome::web_server_idf::AsyncWebServer &server) {
   static bool registered = false;
   if (!registered) { server.addHandler(new Handler()); registered = true; }
 }
-}  // namespace espcontrol::espdesktop
+}  // namespace espcontrol::mcp
 #endif
