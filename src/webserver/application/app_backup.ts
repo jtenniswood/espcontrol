@@ -866,14 +866,9 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     postScreenScheduleClockBrightness(state.scheduleClockBrightness);
                     postText(entityName("screen_schedule_clock_text_color"), state.scheduleClockTextColor);
                     postScreenScheduleEnabled(state.scheduleEnabled);
-                    if (els.setDayBrightness) {
-                        els.setDayBrightness.value = state.brightnessDayVal;
-                        els.setDayBrightnessVal.textContent = Math.round(state.brightnessDayVal) + "%";
-                    }
-                    if (els.setNightBrightness) {
-                        els.setNightBrightness.value = state.brightnessNightVal;
-                        els.setNightBrightnessVal.textContent = Math.round(state.brightnessNightVal) + "%";
-                    }
+                    els.setManualBrightness?.(state.manualBrightnessVal);
+                    els.setDayBrightness?.(state.brightnessDayVal);
+                    els.setNightBrightness?.(state.brightnessNightVal);
                     syncScreenScheduleUi();
                     syncThemeSettingsUi(state, controllers.runtime);
                 }
