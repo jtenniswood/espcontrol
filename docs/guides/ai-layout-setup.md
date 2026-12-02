@@ -91,14 +91,30 @@ The **Setup prompt** in the display’s **MCP Server** panel includes the displa
 
 When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
 
+## Connect Home Assistant for room and entity information
+
+Connect Home Assistant as a second MCP server in the same AI client. Home Assistant gives the assistant room names and information about devices and entities. **espdesktop** gives it the display’s saved cards and lets it draft moves or resizes.
+
+1. In Home Assistant, open **Settings > System > AI**. Enable **Model Context Protocol** if prompted. You can also add the integration from **Settings > Devices & services > Add Integration**. [Home Assistant MCP setup](https://www.home-assistant.io/integrations/mcp_server/#configuration)
+2. On the **AI** page, select **Configure** next to **Main URL**. Turn off **Expose all AI tools**, select **Device control** only, and enable **Read-only**. Copy the **Main URL** after saving. It ends in `/api/mcp`. The read-only setting applies to this URL. [Home Assistant MCP options](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+3. Assign devices or individual entities to the [Home Assistant areas](https://www.home-assistant.io/docs/organizing/areas/) you want to use, such as **Living Room** or **Office**. Under **Settings > Voice assistants > Expose**, make the relevant entities available to **Assist**. [Expose entities to Assist](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/#exposing-entities-from-the-expose-tab)
+4. In the AI client that already has **espdesktop**, add another **Streamable HTTP** server named **homeassistant**. Paste Home Assistant’s **Main URL** and sign in to Home Assistant when the client opens its browser authorization flow. For Codex, you can also run the command below with your own URL. [Home Assistant client examples](https://www.home-assistant.io/integrations/mcp_server/#client-configuration)
+
+   ```sh
+   codex mcp add homeassistant --url http://homeassistant.local:8123/api/mcp
+   ```
+
+Use a local AI session that can reach both addresses. Ask it to list the available entities in a room you recognize to verify the connection. If a device is missing, check its area assignment and Assist exposure. If the assistant can see a friendly name but can’t verify its entity ID, look up the ID in **Settings > Devices & services > Entities** before adding the card.
+
 ## Build a room dashboard
 
-1. Decide which controls deserve space. For a living room, try lights, a media player, heating, and a temperature reading. Ask the assistant to suggest which should be easiest to reach.
-2. In EspControl's **Layout** tab, open an empty slot and add the [card type](/card-types/) you need. Find the entity ID in Home Assistant under **Settings > Devices & services > Entities**. Confirm the entity belongs to the room and is available.
-3. To keep another room's home screen, add a **Subpage** card named **Living Room** and choose **Edit Subpage** to populate it. You can also [copy existing cards](/features/subpages#copying-cards-between-controllers) from another panel.
-4. Follow the editor's [apply steps](/features/setup#apply-configuration). Have the assistant read the newly saved home screen before asking it to rearrange any cards.
+Ask your assistant to look up a room in Home Assistant and compare it with what’s already on the display.
 
-Espdesktop uses the panel’s saved cards and needs no Home Assistant token. If you use a separate Home Assistant integration to look up entities, keep its credentials in that integration's secure storage or your operating system's keychain.
+> Use Home Assistant to find the lights, media player, heating, and temperature sensor in the Living Room area. List the matching entities and any IDs you can verify. Use espdesktop to read my display’s saved home screen. Suggest which existing cards to move or resize, draft those changes, and give me the review link. List any missing cards separately so I can add them in the editor.
+
+1. For any missing card, open an empty slot in EspControl’s **Layout** tab, select the [card type](/card-types/), and enter the verified entity ID.
+2. To keep another room’s home screen, add a **Subpage** card named **Living Room** and choose **Edit Subpage** to populate it. You can also [copy existing cards](/features/subpages#copying-cards-between-controllers) from another panel.
+3. Follow the editor’s [apply steps](/features/setup#apply-configuration). Have the assistant read the newly saved home screen before asking it for another draft.
 
 ## Draft and apply an edit
 
@@ -115,6 +131,7 @@ Describe the card and the outcome you want.
 | What you see | What to check |
 | --- | --- |
 | The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **Allow AI layout access** is on in the display’s web settings, that the session is local, and that the firmware includes the on-device MCP server. |
+| The assistant can’t find a room’s devices | Check the devices’ Home Assistant area assignments and expose the relevant entities to Assist. |
 | A move or resize does not fit | Ask for a smaller size or a free cell. The editor checks that the proposal fits around neighbouring cards. |
 | The review page is unavailable | Open the newest link from a browser that can reach the display. Drafts expire after 15 minutes. |
 | The display changed after the draft | Read the layout again and create a fresh draft. The editor checks that the configuration still matches what you reviewed. |
