@@ -699,6 +699,7 @@ void ArtworkImage::draw(int x, int y, display::Display *display, Color color_on,
 }
 
 void ArtworkImage::release() {
+  forget_next_cover_match_();
   this->stop_animation_();
   this->update_pending_ = false;
   this->pending_url_.clear();
@@ -865,6 +866,7 @@ void ArtworkImage::release_owner(ImageResultObserver& observer) {
 
 std::string ArtworkImage::request_update_url(const std::string& url, int max_source_dim) {
   this->result_channel_.clear();
+  yield_next_cover_();
   int max_dim = max_source_dim > 0 ? max_source_dim : (this->fixed_width_ > 0 ? this->fixed_width_ : 600);
   std::string effective_url = cap_artwork_url(url, max_dim);
   if (effective_url != url) {
@@ -899,6 +901,7 @@ std::string ArtworkImage::request_update_url(const std::string& url, int max_sou
 }
 
 void ArtworkImage::cancel_update() {
+  forget_next_cover_match_();
   this->result_channel_.clear();
   this->update_pending_ = false;
   this->pending_url_.clear();
@@ -929,7 +932,18 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
   if (!this->service_pending_ || generation != this->service_generation_) return false;
   this->service_pending_ = false;
   this->service_active_ = true;
-  this->start_update_();
+  if (!admit_next_cover_()) {
+    ESP_LOGD(TAG, "Skipping queued next cover: insufficient memory");
+    complete_service_request_();
+  } else if (use_next_cover_()) {
+    // No HTTP transfer was started. Complete the existing generation through
+    // the same owned/legacy callbacks as any other successful request.
+    transfer_stamp_ = {};
+    last_http_status_ = 0;
+    notify_result_(true, true);
+  } else {
+    this->start_update_();
+  }
   return true;
 }
 
@@ -1893,6 +1907,7 @@ bool ArtworkImage::create_decoder_(ImageFormat format, size_t total_size) {
   this->gif_decoding_ = false;
 #ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
   if (format == ImageFormat::GIF) {
+    if (is_next_cover_loader_()) return false;
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
     this->max_download_buffer_size_ = image_pipeline_transfer_limit(true, true);
     if (total_size == 0 && this->downloader_) total_size = this->get_sane_content_length_();

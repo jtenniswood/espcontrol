@@ -98,6 +98,7 @@ class ImageService {
   void process_pending();
 
   bool is_active(const ArtworkImage *owner) const { return this->active_ == owner; }
+  bool idle() const { return this->active_ == nullptr && this->queue_.size() == 0; }
   size_t queued_requests() const { return this->queue_.size(); }
 
  private:

@@ -90,6 +90,7 @@ struct ArtworkImage {
   void fill_fit_background_() {}
   void suspend_hidden_animations_() {}
   size_t resize_(int, int);
+  bool is_next_cover_loader_() const { return false; }
   bool create_decoder_(ImageFormat, size_t);
   bool decode_buffered_data_();
 };

@@ -55,6 +55,44 @@ If the main player becomes unavailable, you can still open the popup to use the 
 
 Cover Art is available in square **1×1**, **2×2**, and **3×3** card sizes. It uses one of the panel's shared image slots. ESP32-P4 screens have six slots shared between Camera and Cover Art cards across all pages. If the card shows **Too many**, remove one of those image cards.
 
+### Preload the next cover with Music Assistant
+
+The Cover Art card and screensaver can each prepare the next still image while you listen. The panel keeps one extra cover, sized for the visible view. It checks available PSRAM and internal memory before downloading. If memory is low, the queue changes, or a track starts before its cover is ready, the panel uses its usual artwork refresh.
+
+In Home Assistant, create an automation and paste the YAML below into its YAML editor. Replace `media_player.office_music_assistant` with the Music Assistant speaker, `media_player.office` with the player displayed on the panel, and the ESPHome action name with your panel's **Preload cover art** action from **Developer tools → Actions**. Both player IDs can refer to the same speaker. A universal player must expose the same `media_content_id` as the queue item's `media_item.uri`.
+
+```yaml
+alias: Preload the next office cover
+mode: restart
+triggers:
+  - trigger: state
+    entity_id: media_player.office
+    attribute: media_content_id
+  - trigger: time_pattern
+    seconds: "/30"
+conditions:
+  - condition: state
+    entity_id: media_player.office
+    state: playing
+actions:
+  - action: music_assistant.get_queue
+    target:
+      entity_id: media_player.office_music_assistant
+    response_variable: queue
+  - variables:
+      details: "{{ queue.get('media_player.office_music_assistant', {}) }}"
+      playing: "{{ (details.get('current_item') or {}).get('media_item') or {} }}"
+      upcoming: "{{ (details.get('next_item') or {}).get('media_item') or {} }}"
+  - action: esphome.office_panel_preload_cover_art
+    data:
+      player: media_player.office
+      current_track: "{{ playing.get('uri') or '' }}"
+      next_track: "{{ upcoming.get('uri') or '' }}"
+      artwork_url: "{{ upcoming.get('image') or '' }}"
+```
+
+The periodic check picks up queue edits during a track. You can also call the same panel action from another integration. Supply the current and next `media_content_id` values and an HTTP or HTTPS image URL for that specific next track that the panel can reach. An empty next track clears the prediction for the current track. A successful switch logs `Applied preloaded cover`.
+
 ## Speaker Groups
 
 Use **Speaker Group** to open the speaker controls directly, or access them from **All Controls**. Follow the [Speaker Groups setup guide](/features/speaker-groups) for the Home Assistant discovery sensor templates, Music Assistant options, card setup, group volume, and troubleshooting.
