@@ -107,10 +107,11 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
         const { selected } = agendaDetails(type, button.options);
         const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
         const showDetail = selected !== "off";
+        const single = rowSpan === 1 && colSpan === 1;
         const caption = '<span class="sp-btn-label">' + title + '</span>';
         const detail = '<span class="sp-card-sublabel">' + (selected === "time_range" ? range : timing) + '</span>';
         return {
-          buttonClass: showDetail && rowSpan === 1 && colSpan === 1 ? "sp-calendar-single-detail" : "",
+          buttonClass: single ? (showDetail ? "sp-calendar-single sp-calendar-single-detail" : "sp-calendar-single") : "",
           iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
           labelHtml: showDetail
             ? '<span class="sp-btn-label-row sp-card-label-stack sp-calendar-event-label">' + caption + detail + '</span>'

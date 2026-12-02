@@ -66,6 +66,22 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
     const { renderSelectionBar, updatePreviewHint } = dependencies.selection;
     const weatherLayout = createWeatherDailyPreviewLayout(document, dependencies.layout.config,
         () => state.screenRotation === "90" || state.screenRotation === "270");
+    function sizeCalendarTitle(card: HTMLElement) {
+        const title = card.querySelector<HTMLElement>(".sp-btn-label");
+        const icon = card.querySelector<HTMLElement>(".sp-btn-icon");
+        const view = document.defaultView;
+        if (!title || !icon || !view) return;
+        const style = view.getComputedStyle(card);
+        const line = parseFloat(view.getComputedStyle(title).lineHeight);
+        const detail = card.querySelector<HTMLElement>(".sp-card-sublabel");
+        const available = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) -
+            icon.getBoundingClientRect().height - (detail?.getBoundingClientRect().height ?? 0) - line / 3;
+        card.classList.toggle("sp-calendar-two-line", available >= 2 * line);
+    }
+    const ResizeObserver = document.defaultView?.ResizeObserver;
+    const calendarLayout = ResizeObserver ? new ResizeObserver(entries => {
+        for (const { target } of entries) sizeCalendarTitle(target as HTMLElement);
+    }) : null;
     // ── Preview rendering (unified) ────────────────────────────────────────
     function previewHtmlValue(this: any, typePreview?: any, key?: any, fallback?: any) {
         return previewValue(typePreview, key, fallback);
@@ -129,6 +145,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
         weatherLayout.disconnect();
+        calendarLayout?.disconnect();
         // Keep the active editor and its selection through device state refreshes.
         const editor = main.querySelector(".sp-card-name-input") as HTMLInputElement | null;
         const focused = editor && document.activeElement === editor;
@@ -269,6 +286,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                     applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
                 }
                 if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
+                if (btn.classList.contains("sp-calendar-single")) {
+                    sizeCalendarTitle(btn);
+                    calendarLayout?.observe(btn);
+                }
             }
             else {
                 var empty: any = document.createElement("div");

@@ -945,6 +945,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(index>=Slots||!active_.arena||(!cell.back&&cell.card>=active_.cards))return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     restore_label(w.icon,s.icon_layout);restore_label(w.label,s.label_layout);
+    for (auto* text : {w.label, w.value})
+      if (lv_label_get_max_lines(text)) lv_label_set_max_lines(text, 0);
     lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
     lv_obj_set_style_pad_column(w.sensor_container, s.sensor_column_gap, LV_PART_MAIN);
@@ -1293,7 +1295,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
     const auto* weather_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     const bool agenda_reading = agenda_detail[0] != '\0';
-    if (appointment_card && s.cell.row_span == 1 && s.cell.column_span == 1) {
+    if (single_appointment(s)) {
       const int32_t percent = agenda_reading ? 85 : 100;
       const auto x = theme_.device_width_profile ? theme_.icon_scale_x : s.icon_layout.scale_x;
       const auto y = theme_.device_width_profile ? theme_.icon_scale_y : s.icon_layout.scale_y;
@@ -1523,7 +1525,8 @@ class PageBasicLvglPort final:public PageRendererPort {
   void finish_update() override {
     bool any = false;
     for (const auto& shell : shells_)
-      any |= shell.definition && media_text(shell.definition->definition.kind);
+      any |= single_appointment(shell) ||
+             (shell.definition && media_text(shell.definition->definition.kind));
     if (!any) {
       media_layout_dirty_ = false;
       return;
@@ -1531,11 +1534,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (media_finishing_) return;
     media_finishing_ = true;
     media_layout_dirty_ = false;
-    // Resolve the grid once, then arrange all media labels and resolve their
-    // measured text boxes together. No shell forces a full-tree layout pass.
+    // Resolve the grid once, then size and fit the affected labels together.
     lv_obj_update_layout(widgets_[0].button);
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (single_appointment(shell)) {
+        size_appointment_labels(shell);
+      } else if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto value =
             read_basic_card(shell.definition->definition, {shell.token.configuration, shell.token.card},
                             state_, 2, theme_.temperature_unit, theme_.translate, media_);
@@ -1543,7 +1547,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     lv_obj_update_layout(widgets_[0].button);
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (single_appointment(shell)) {
+        const auto& w = widgets_[shell.index];
+        write_media_label(w.label, shell.label, active_.label_capacity, shell.label,
+                          lv_label_get_max_lines(w.label), true);
+        if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container))
+          write_media_label(w.value, shell.number, active_.number_capacity, shell.number, 1, true);
+      } else if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto& w = widgets_[shell.index];
         if (shell.media_idle) continue;
         // Native DOTS retains the full text's measured height after truncation.
@@ -1794,6 +1804,28 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
+  static bool single_appointment(const Shell& shell) {
+    return shell.cell.row_span == 1 && shell.cell.column_span == 1 &&
+           shell.definition && shell.definition->definition.kind == BasicCardKind::AGENDA &&
+           shell.definition->definition.agenda.view != AgendaView::TODAY;
+  }
+
+  void size_appointment_labels(Shell& shell) {
+    const auto& w = widgets_[shell.index];
+    const auto* title_font = lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
+    const int32_t line = title_font->line_height;
+    const int32_t spacing = lv_obj_get_style_text_line_space(w.label, LV_PART_MAIN);
+    const bool has_detail = !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container);
+    const int32_t icon_height = lv_obj_get_height(w.icon) *
+        lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) / LV_SCALE_NONE;
+    const int32_t detail_height = has_detail
+        ? lv_obj_get_style_text_font(w.value, LV_PART_MAIN)->line_height : 0;
+    const int32_t available = lv_obj_get_content_height(w.button) - icon_height - detail_height - line / 3;
+    const int32_t lines = available >= 2 * line + spacing ? 2 : 1;
+    if (lv_label_get_max_lines(w.label) != lines) lv_label_set_max_lines(w.label, lines);
+    if (lv_label_get_max_lines(w.value) != 1) lv_label_set_max_lines(w.value, 1);
+  }
+
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}
