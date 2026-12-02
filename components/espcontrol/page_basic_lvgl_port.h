@@ -2943,10 +2943,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     const int32_t icon_scale = theme_.device_width_profile ? theme_.icon_scale_y : LV_SCALE_NONE;
     const int32_t top = bottom ? (icon_font->line_height * icon_scale + LV_SCALE_NONE - 1) /
                                      LV_SCALE_NONE + gap : 0;
-    const int32_t row_height = line + gap;
-    const int32_t available_rows = std::max<int32_t>(0, (height - top + gap) / row_height);
+    const int32_t row_gap = gap + 3;
+    const int32_t row_height = line + row_gap;
+    const int32_t available_rows = std::max<int32_t>(0, (height - top + row_gap) / row_height);
     const auto content_top = [&](int32_t rows) {
-      return bottom ? std::max(top, height - rows * row_height + gap) : 0;
+      return bottom ? std::max(top, height - rows * row_height + row_gap) : 0;
     };
     if (!current || !current->count) {
       const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";

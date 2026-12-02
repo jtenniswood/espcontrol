@@ -124,7 +124,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-weather-daily-card{font-size:var(--btn-label)}" +
         ".sp-agenda-card>.sp-btn-icon{position:static;flex:none;margin-bottom:.3em}.sp-agenda-card>.sp-btn-icon+.sp-agenda{margin-top:auto}" +
         ".sp-agenda{display:grid;min-width:0;width:100%;font-size:var(--btn-label);font-weight:var(--btn-label-weight,400);text-align:left;line-height:1.2;overflow:hidden}" +
-        ".sp-agenda-events{grid-template-columns:fit-content(50%) minmax(0,1fr);gap:.2em .7em}" +
+        ".sp-agenda-events{grid-template-columns:fit-content(50%) minmax(0,1fr);gap:.32em .7em}" +
         ".sp-agenda-events span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-time{opacity:.7}" +
         ".sp-weather-days{display:grid;width:100%;height:100%;min-height:0;align-items:stretch;overflow:hidden;gap:1.25em}" +
         ".sp-weather-day,.sp-flights-reading{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.2em;font-size:var(--btn-label);white-space:nowrap}" +
