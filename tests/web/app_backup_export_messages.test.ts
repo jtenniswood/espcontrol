@@ -18,6 +18,10 @@ export async function runAppBackupExportMessageTest(outcome: "success" | "cancel
   const controllers: any = new Proxy({
     layout: { config: { screenSize: "4inch" }, deviceId: "test", numSlots: 9 },
     runtime: { els: {} },
+    waitForInitialState: async () => {},
+    grid: { flushMainGridSave: noop, serializeGrid: () => "" },
+    requestApi: { postQueue: Promise.resolve(), postQueueError: false },
+    nativePanelConfig: { readForBackup: async () => undefined },
     identity: { load: async () => { throw new Error("Identity unavailable"); } },
     backupContract: { createBackupConfig: (value: unknown) => value },
     backupExport: { addNativeConfig: (value: unknown) => value, fileName: () => "backup.json" },
