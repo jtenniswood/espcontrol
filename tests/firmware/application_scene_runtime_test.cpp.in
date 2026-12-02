@@ -47,6 +47,7 @@ struct TransferObserver {
 };
 }  // namespace esphome::artwork_image
 namespace espcontrol {
+void wallpaper_tick() {}
 namespace reset {
 static bool initialized=true, resetting=false, lease_held=false, other_busy=false;
 static size_t acquired=0,released=0;
