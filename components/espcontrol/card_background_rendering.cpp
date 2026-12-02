@@ -505,6 +505,8 @@ void card_background_deactivate_if_unused(CardBackgroundImageCtx *ctx) {
 }
 
 void refresh_due() {
+  auto *assets = card_asset_service();
+  if (!assets || !assets->card_background_runtime_if_present<CardBackgroundRuntimeState>()) return;
   CardBackgroundImageCtx *contexts = card_background_image_contexts();
   uint32_t now = esphome::millis();
   for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
@@ -746,6 +748,10 @@ void activate_page(const GridConfig &cfg, lv_obj_t *page) {
   ESP_LOGD("card_background", "Activated page=%p refs=%d matched=%d active=%d",
            page, total_refs, matched_refs, activated_refs);
   card_background_reveal_ready_widgets();
+}
+
+void activate_native_page(const GridConfig &cfg, lv_obj_t *page) {
+  if (card_background_active_page() != page) activate_page(cfg, page);
 }
 
 void apply_image(BtnSlot &s, const ParsedCfg &p,

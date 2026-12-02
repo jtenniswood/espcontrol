@@ -66,6 +66,7 @@ export function createButtonSettingsFeature(
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
 ): ButtonSettingsFeature {
+    const pendingBackgroundUploads = new WeakMap<object, Promise<boolean>>();
     const { entityName, entityInput } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
     const els = runtime.els;
@@ -1171,6 +1172,12 @@ export function createButtonSettingsFeature(
             }
             var imageControls = renderCardBackgroundControl(backgroundColour.section, b, {
                 ...typeHelpers,
+                trackUpload(upload: Promise<boolean>) {
+                    pendingBackgroundUploads.set(b, upload);
+                    void upload.finally(() => {
+                        if (pendingBackgroundUploads.get(b) === upload) pendingBackgroundUploads.delete(b);
+                    });
+                },
                 onBackgroundChange() {
                     showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
                 },
@@ -1234,6 +1241,13 @@ export function createButtonSettingsFeature(
         saveBtn.addEventListener("click", async function (this: any) {
             if (saveBtn.disabled)
                 return;
+            const upload = pendingBackgroundUploads.get(b);
+            if (upload) {
+                saveBtn.disabled = true;
+                const uploaded = await upload;
+                saveBtn.disabled = false;
+                if (!uploaded || state.settingsDraft?.button !== b || !saveBtn.isConnected) return;
+            }
             if (!validateSettingsDraft())
                 return;
             if (!validateImageCardLimit())

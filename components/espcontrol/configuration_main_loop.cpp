@@ -71,6 +71,8 @@ bool ConfigurationMainLoop::process(ConfigurationService &service) {
   // process(), stop() or an additional worker request must not deadlock it.
   if (request.operation == Operation::LOAD)
     request.loaded = service.load(request.output, request.size);
+  else if (request.operation == Operation::CALLBACK)
+    request.callback(request.context);
   else
     request.saved = service.save_if_generation(request.generation, request.version,
                                                request.document, request.size, request.source);

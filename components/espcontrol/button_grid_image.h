@@ -3154,10 +3154,10 @@ inline void image_card_begin_refresh_schedule(ImageCardCtx *ctx) {
 }
 
 inline void image_card_refresh_due(std::function<bool()> page_visible = nullptr) {
+  card_background_refresh_due();
   // The selected scene pumps its own bounded visible-image policies.
   if (espcontrol::pooled_application_selected()) return;
   if (page_visible) image_card_page_visible() = page_visible;
-  card_background_refresh_due();
   ImageCardCtx *contexts = image_card_contexts();
   uint32_t now = esphome::millis();
   for (int i = 0; i < IMAGE_CARD_MAX_CONTEXTS; i++) {

@@ -34,15 +34,26 @@ inline bool clear_graph(uint8_t *document, size_t &size, size_t capacity, const 
   PanelConfigV2Reader reader(document, size);
   if (!read_graph(reader, scratch)) return false;
   bool changed = false;
+  uint16_t max_string = 0;
   for (size_t i = 0; i < reader.record_count(); ++i) {
     PanelConfigV2Record row;
     if (!reader.record(i, &row)) return false;
-    if (row.kind == Kind::CARD) {
+    if (row.kind == Kind::STRING) max_string = std::max(max_string, row.id);
+    if (row.kind == Kind::CARD && !changed) {
       std::string options(reader.string(row.fields[OPTIONS]));
-      if (clear_card_background_option(options, id)) { changed = true; break; }
+      if (clear_card_background_option(options, id)) changed = true;
     }
   }
   if (!changed) return true;
+
+  ConfigurationBuffer references(allocate, release);
+  const size_t bitmap_bytes = size_t(max_string) / 8 + 1;
+  auto *used = references.allocate(bitmap_bytes);
+  if (!used) return false;
+  std::memset(used, 0, bitmap_bytes);
+  auto keep = [&](uint16_t key) {
+    if (key <= max_string) used[key / 8] |= 1u << (key % 8);
+  };
 
   ConfigurationBuffer rewritten(allocate, release);
   auto *output = rewritten.allocate(capacity);
@@ -58,6 +69,14 @@ inline bool clear_graph(uint8_t *document, size_t &size, size_t capacity, const 
     const auto existing = additions.find(text);
     if (existing != additions.end()) { identity = existing->second; return true; }
     PanelConfigV2Record row;
+    for (size_t i = 0; i < reader.record_count(); ++i) {
+      if (!reader.record(i, &row)) return false;
+      if (row.kind == Kind::STRING && row.text == text) {
+        identity = row.id;
+        additions.emplace(text, identity);
+        return true;
+      }
+    }
     while (next_id != PANEL_CONFIG_V2_NO_ID && reader.record(Kind::STRING, next_id, &row))
       ++next_id;
     if (next_id == PANEL_CONFIG_V2_NO_ID) return false;
@@ -94,7 +113,23 @@ inline bool clear_graph(uint8_t *document, size_t &size, size_t capacity, const 
         }
       }
     }
+    if (row.kind == Kind::STRING) continue;
+    if (row.kind == Kind::ENTITY) keep(row.first);
+    if (row.kind == Kind::PAGE) keep(row.third);
+    if (row.kind == Kind::SETTING) { keep(row.id); keep(row.first); }
+    if (row.kind == Kind::CARD) {
+      keep(row.raw_source);
+      for (size_t field = 0; field < row.fields.size(); ++field)
+        if (field != size_t(PanelConfigV2Field::ENTITY) && field != size_t(PanelConfigV2Field::SENSOR))
+          keep(row.fields[field]);
+    }
     if (writer.append(row) != PanelConfigStatus::OK) return false;
+  }
+  for (size_t i = 0; i < reader.record_count(); ++i) {
+    PanelConfigV2Record row;
+    if (!reader.record(i, &row)) return false;
+    if (row.kind == Kind::STRING && (used[row.id / 8] & (1u << (row.id % 8))) &&
+        writer.append(row) != PanelConfigStatus::OK) return false;
   }
   const size_t work_bytes = writer.workspace_bytes();
   if (work_bytes > PANEL_CONFIG_CONVERSION_MAX_WORKSPACE) return false;

@@ -637,16 +637,18 @@ export function createControlsFieldsFeature(
             if (!file) return;
             uploading = true;
             syncActions();
-            cardImages.upload(file).then((item) => {
+            const pending = cardImages.upload(file).then((item) => {
                 setBackground(item.id);
                 return cardImages.list(true);
-            }).then(fillSelect).catch((error) => {
+            }).then(items => { fillSelect(items); return true; }).catch((error) => {
                 showBanner(error?.message || "Could not upload image.", "error");
+                return false;
             }).finally(() => {
                 upload.value = "";
                 uploading = false;
                 syncActions();
             });
+            helpers.trackUpload?.(pending);
         });
         deleteBtn.addEventListener("click", () => {
             if (!cardImages.info().available || deleting) return;
