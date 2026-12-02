@@ -85,7 +85,7 @@ export function createSettingsSystemSectionFeature(
         const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
         const description = infoPanel(
             "sp-ai-layout-access-description",
-            "Allow the EspControl connector to read this layout and draft changes for you to review. Use your own AI assistant to rearrange or resize cards on this display.",
+            "Allow the EspControl connector to read this layout and draft changes for you to review. Use your own AI assistant to rearrange or resize cards on this display. To connect, turn on AI layout access, then select Copy prompt and paste it into your AI assistant.",
         );
         input.setAttribute("aria-describedby", description.id);
         input.disabled = true;
@@ -110,21 +110,20 @@ export function createSettingsSystemSectionFeature(
         url.className = "sp-input";
         url.readOnly = true;
         url.value = address;
-        const urlLabel = document.createElement("label");
-        urlLabel.htmlFor = url.id;
-        urlLabel.textContent = "Server URL";
+        const urlLabel = fieldLabel("Server URL", url.id);
         const urlRow = document.createElement("div");
         urlRow.className = "sp-mcp-field";
-        const copyUrl = createActionButton("sp-fw-btn", "Copy URL");
+        const copyUrl = createActionButton("sp-action-btn sp-cancel-btn", "Copy URL");
         urlRow.append(url, copyUrl);
 
         const prompt = document.createElement("textarea");
+        prompt.id = "sp-mcp-prompt";
         prompt.className = "sp-input sp-textarea";
         prompt.readOnly = true;
-        prompt.hidden = true;
-        prompt.setAttribute("aria-label", "Setup prompt");
+        prompt.rows = 7;
+        const promptLabel = fieldLabel("Setup prompt", prompt.id);
         prompt.value = `Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.`;
-        const copyPrompt = createActionButton("sp-fw-btn", "Copy setup prompt");
+        const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
 
         async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
             const value = field.value;
@@ -132,7 +131,6 @@ export function createSettingsSystemSectionFeature(
             if (await copyText(document, value)) {
                 status.textContent = `${label} copied.`;
             } else if (input.checked && field.value === value) {
-                field.hidden = false;
                 field.focus();
                 field.select();
                 status.textContent = `Use your browser’s Copy command to copy the selected ${label.toLowerCase()}.`;
@@ -141,7 +139,7 @@ export function createSettingsSystemSectionFeature(
         copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
         copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
 
-        connection.append(urlLabel, urlRow, copyPrompt, prompt);
+        connection.append(urlLabel, urlRow, promptLabel, prompt, copyPrompt);
         body.append(row, description, guide, connection, status);
 
         let refreshing = false;
@@ -159,7 +157,6 @@ export function createSettingsSystemSectionFeature(
                 }
                 input.checked = aiLayoutAccessEnabled(snapshot.document);
                 connection.hidden = !input.checked;
-                if (!input.checked) prompt.hidden = true;
                 input.disabled = false;
             } catch {
                 status.textContent = "Could not read this setting. Close and reopen it to try again.";

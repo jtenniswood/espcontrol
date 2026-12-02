@@ -6493,11 +6493,12 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     const banner = page.locator(".sp-info-panel#sp-ai-layout-access-description");
     assert(await banner.isVisible(), "MCP Server shows its description in the info banner");
     assert.match(await banner.innerText(), /Use your own AI assistant to rearrange or resize cards/);
+    assert.match(await banner.innerText(), /select Copy prompt and paste it into your AI assistant/);
     assert.equal(await toggle.getAttribute("aria-describedby"), "sp-ai-layout-access-description");
     assert.equal(await toggle.isChecked(), false, "AI layout access defaults to off");
     assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
     assert(await page.getByRole("link", { name: "Setup guide for your AI client" }).isVisible());
-    assert(await page.getByRole("button", { name: "Copy setup prompt" }).isHidden());
+    assert(await page.getByRole("button", { name: "Copy prompt" }).isHidden());
     const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
     await track.click();
     await waitForNativeState(nativeState, () => nativeState.document.settings.ai_layout_access === "1",
@@ -6513,17 +6514,21 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await page.getByRole("button", { name: "Copy URL" }).click();
     assert.equal(await page.evaluate(() => window.copiedText), serverUrl);
 
-    const copyPrompt = page.getByRole("button", { name: "Copy setup prompt" });
+    const promptField = page.getByRole("textbox", { name: "Setup prompt" });
+    assert(await promptField.isVisible(), "the setup prompt is visible before copying");
+    const visiblePrompt = await promptField.inputValue();
+    assert(visiblePrompt.includes(serverUrl) && visiblePrompt.includes("ai-layout-setup"));
+    assert(!/key|token/i.test(visiblePrompt), "the setup prompt has no pairing-key step");
+
+    const copyPrompt = page.getByRole("button", { name: "Copy prompt" });
     await copyPrompt.click();
-    const copiedPrompt = await page.evaluate(() => window.copiedText);
-    assert(copiedPrompt.includes(serverUrl) && copiedPrompt.includes("ai-layout-setup"));
-    assert(!/key|token/i.test(copiedPrompt), "the setup prompt has no pairing-key step");
+    assert.equal(await page.evaluate(() => window.copiedText), visiblePrompt);
 
     await page.evaluate(() => { window.allowCopy = false; });
     await copyPrompt.click();
-    const promptField = page.getByRole("textbox", { name: "Setup prompt" });
-    assert(await promptField.isVisible(), "the prompt remains selectable when clipboard access is blocked");
-    assert.equal(await promptField.inputValue(), copiedPrompt);
+    assert(await promptField.evaluate(el => document.activeElement === el &&
+      el.selectionStart === 0 && el.selectionEnd === el.value.length),
+      "the prompt is selected when clipboard access is blocked");
 
     await page.setViewportSize({ width: 360, height: 740 });
     assert(await page.locator(".sp-mcp-setup").evaluate(el => el.scrollWidth <= el.clientWidth + 1),

@@ -31,7 +31,7 @@ If you previously added a pairing key for this server, remove it from the client
 
 ### Give your AI assistant a setup prompt
 
-Select **Copy setup prompt** in the display’s **MCP Server** panel. It fills in the display’s URL. You can also paste the prompt below and replace the placeholder yourself.
+The **Setup prompt** in the display’s **MCP Server** panel includes the display’s URL. Select **Copy prompt** to paste it into your AI assistant. You can also paste the prompt below and replace the placeholder yourself.
 
 > Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is [paste the Server URL]. Follow the EspControl AI layout setup guide to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.
 
