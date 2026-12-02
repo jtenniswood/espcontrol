@@ -68,21 +68,35 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         () => state.screenRotation === "90" || state.screenRotation === "270");
     const { displayWidth = 0, displayHeight = 0 } = dependencies.layout.config;
     const allowTwoCalendarLines = Math.max(displayWidth, displayHeight) > 720;
-    function sizeCalendarTitle(card: HTMLElement) {
-        const title = card.querySelector<HTMLElement>(".sp-btn-label");
-        const icon = card.querySelector<HTMLElement>(".sp-btn-icon");
+    function sizeCalendarPreview(card: HTMLElement) {
         const view = document.defaultView;
-        if (!title || !icon || !view) return;
+        if (!view) return;
+        const icon = card.querySelector<HTMLElement>(".sp-btn-icon");
         const style = view.getComputedStyle(card);
+        const height = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const iconHeight = icon?.getBoundingClientRect().height ?? 0;
+        const agenda = card.querySelector<HTMLElement>(".sp-agenda-events");
+        if (agenda) {
+            const listStyle = view.getComputedStyle(agenda);
+            const line = parseFloat(listStyle.lineHeight);
+            const gap = parseFloat(listStyle.rowGap);
+            const iconGap = icon ? parseFloat(view.getComputedStyle(icon).marginBottom) : 0;
+            const rows = Math.floor((height - iconHeight - iconGap + gap + .5) / (line + gap));
+            agenda.querySelectorAll<HTMLElement>(".sp-agenda-row").forEach((row, index) => {
+                row.hidden = index >= rows;
+            });
+            return;
+        }
+        const title = card.querySelector<HTMLElement>(".sp-btn-label");
+        if (!title) return;
         const line = parseFloat(view.getComputedStyle(title).lineHeight);
         const detail = card.querySelector<HTMLElement>(".sp-card-sublabel");
-        const available = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom) -
-            icon.getBoundingClientRect().height - (detail?.getBoundingClientRect().height ?? 0) - line / 3;
+        const available = height - iconHeight - (detail?.getBoundingClientRect().height ?? 0) - line / 3;
         card.classList.toggle("sp-calendar-two-line", available >= 2 * line);
     }
     const ResizeObserver = document.defaultView?.ResizeObserver;
-    const calendarLayout = allowTwoCalendarLines && ResizeObserver ? new ResizeObserver(entries => {
-        for (const { target } of entries) sizeCalendarTitle(target as HTMLElement);
+    const calendarLayout = ResizeObserver ? new ResizeObserver(entries => {
+        for (const { target } of entries) sizeCalendarPreview(target as HTMLElement);
     }) : null;
     // ── Preview rendering (unified) ────────────────────────────────────────
     function previewHtmlValue(this: any, typePreview?: any, key?: any, fallback?: any) {
@@ -288,8 +302,9 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                     applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
                 }
                 if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
-                if (allowTwoCalendarLines && btn.classList.contains("sp-calendar-single")) {
-                    sizeCalendarTitle(btn);
+                if (btn.classList.contains("sp-agenda-card") ||
+                    (allowTwoCalendarLines && btn.classList.contains("sp-calendar-single"))) {
+                    sizeCalendarPreview(btn);
                     calendarLayout?.observe(btn);
                 }
             }
