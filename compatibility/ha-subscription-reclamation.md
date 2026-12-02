@@ -34,8 +34,11 @@ bridge mutates its public subscription-record view from the main loop. It
 identifies EspControl entries by their exact owned name-buffer addresses,
 preserving foreign registrations even when their entity/attribute text matches.
 Host transport tests derive their version header from `.github/esphome.env`.
-The guard accepts the audited 2026.10.1, 2026.10.2 and 2026.11.1 APIs. The 2026.11.1 source comparison confirmed unchanged subscription records, enumeration, disconnect marking and authenticated state dispatch. The guard rejects unaudited builds;
-an old hard-coded host version cannot conceal a repository pin mismatch.
+The guard accepts the audited 2026.10.1, 2026.10.2, 2026.11.1 and 2026.11.2 APIs.
+The 2026.11.1 audit confirmed unchanged subscription records, enumeration,
+disconnect marking and authenticated state dispatch. The official 2026.11.2 and
+2026.11.1 Docker images contain byte-identical API component sources. The guard
+rejects unaudited builds.
 When the persistent list changes, it marks only authenticated Home Assistant
 sessions for disconnection. The API server closes them before another positional
 cursor step; their peers clean up connection-owned listeners, then enumerate
