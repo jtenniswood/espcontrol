@@ -83,6 +83,24 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
   };
+  const auto prepare_color_rules = [&](const SensorColorRules &rules) {
+    if (rules.rules.empty()) return true;
+    sensor_color_fallback = rules.fallback;
+    auto &source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
+    if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
+    std::string packed;
+    for (const auto &rule : rules.rules) {
+      PreparedSensorColorRule record{};
+      record.color = rule.color;
+      record.value = rule.value;
+      record.upper = rule.upper;
+      record.state_size = static_cast<uint16_t>(rule.state.size());
+      record.condition = rule.condition;
+      packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
+      packed.append(rule.state);
+    }
+    return strings->copy_metadata(packed, out.color_rules);
+  };
   if (const auto slider = PagePercentSliderRuntime::classify(store, id);
       slider != PagePercentSliderKind::NONE) {
     out.kind = BasicCardKind::PERCENT_SLIDER;
@@ -210,21 +228,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
         const auto rules = sensor_color_rules(options);
         if (!rules.rules.empty()) {
           out.active_color = false;
-          sensor_color_fallback = rules.fallback;
-          auto& source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
-          if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
-          std::string packed;
-          for (const auto &rule : rules.rules) {
-            PreparedSensorColorRule record{};
-            record.color = rule.color;
-            record.value = rule.value;
-            record.upper = rule.upper;
-            record.state_size = static_cast<uint16_t>(rule.state.size());
-            record.condition = rule.condition;
-            packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
-            packed.append(rule.state);
-          }
-          if (!strings->copy_metadata(packed, out.color_rules)) return false;
+          if (!prepare_color_rules(rules)) return false;
         }
       }
     }
@@ -264,8 +268,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
     const auto state=action_card_state_entity(config);
     out.active_color=!state.empty();
-    // ACTION declares exactly one primary state dependency. Read that channel
-    // by ordinal instead of retaining another decoded entity-name copy here.
+    // The Show State channel is first when present. A separate colour source
+    // is looked up by entity so it cannot replace the displayed state.
+    auto colors = action_card_color_rules(config, state);
+    if (colors.entity == state) colors.entity.clear();
+    if (!prepare_color_rules(colors)) return false;
     out.sensor={};
     if(action_card_state_display_enabled(config)) {
       const auto format=action_card_state_precision(config);

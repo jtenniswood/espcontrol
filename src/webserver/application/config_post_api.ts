@@ -17,6 +17,7 @@ export interface ConfigPersistenceFeature {
     buttonConfigByteLimit(): number;
     supportsSensorColorRules(): boolean;
     supportsExtendedSensorColorRules(): boolean;
+    supportsActionColorRules(): boolean;
     writableNavigationDepth(): number;
     subpageConfigFits(value: string): boolean;
     saveButtonConfig(slot: number): Promise<any>;
@@ -209,6 +210,7 @@ export function createConfigPersistenceFeature(
         buttonConfigByteLimit,
         supportsSensorColorRules: () => nativePanelConfig?.supportsSensorColorRules() ?? false,
         supportsExtendedSensorColorRules: () => nativePanelConfig?.supportsExtendedSensorColorRules() ?? false,
+        supportsActionColorRules: () => nativePanelConfig?.supportsActionColorRules() ?? false,
         writableNavigationDepth: () => nativePanelConfig?.writableNavigationDepth() ?? 1,
         subpageConfigFits,
         saveButtonConfig: (slot) => saveButtonConfig(slot),
