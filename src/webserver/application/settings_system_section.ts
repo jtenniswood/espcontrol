@@ -1,3 +1,4 @@
+import { copyText } from "./clipboard_text";
 import { resetAwareFetch } from "../api/reset_session";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
@@ -22,6 +23,8 @@ import type { ArtworkPostApiFeature } from "./artwork_post_api";
 import type { PublicFirmwareInstallFeature } from "./public_firmware_install";
 import type { ControlsFieldsFeature } from "./controls_fields";
 import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeature } from "./settings_page_helpers";
+
+const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
     buildIdentityCard?(): HTMLElement;
@@ -88,21 +91,93 @@ export function createSettingsSystemSectionFeature(
         input.setAttribute("aria-describedby", description.id);
         input.disabled = true;
         const status = document.createElement("p");
+        status.className = "sp-mcp-status";
         status.setAttribute("role", "status");
+
+        const guide = document.createElement("a");
+        guide.id = "sp-mcp-guide";
+        guide.href = MCP_SETUP_GUIDE;
+        guide.target = "_blank";
+        guide.rel = "noopener noreferrer";
+        guide.textContent = "Setup guide for your AI client";
+
         const connection = document.createElement("div");
+        connection.className = "sp-mcp-setup";
         connection.hidden = true;
-        const url = document.createElement("p");
-        url.textContent = new URL("/api/v1/espdesktop/mcp", window.location.href).href;
+
+        const address = new URL("/api/v1/espdesktop/mcp", window.location.href).href;
+        const url = document.createElement("input");
+        url.id = "sp-mcp-url";
+        url.className = "sp-input";
+        url.readOnly = true;
+        url.value = address;
+        const urlLabel = document.createElement("label");
+        urlLabel.htmlFor = url.id;
+        urlLabel.textContent = "Server URL";
+        const urlRow = document.createElement("div");
+        urlRow.className = "sp-mcp-field";
+        const copyUrl = createActionButton("sp-fw-btn", "Copy URL");
+        urlRow.append(url, copyUrl);
+
         const key = document.createElement("input");
-        key.type = "text";
+        key.id = "sp-mcp-key";
+        key.className = "sp-input";
+        key.type = "password";
         key.readOnly = true;
+        key.autocomplete = "off";
+        key.addEventListener("blur", () => { key.type = "password"; });
         key.hidden = true;
-        key.setAttribute("aria-label", "Espdesktop connection key");
-        const generate = createActionButton("sp-fw-btn", "Generate connection key");
-        generate.addEventListener("click", async () => {
-            generate.disabled = true;
+        const keyLabel = document.createElement("span");
+        keyLabel.id = "sp-mcp-key-label";
+        keyLabel.textContent = "Connection key";
+        key.setAttribute("aria-labelledby", keyLabel.id);
+        const keyRow = document.createElement("div");
+        keyRow.className = "sp-mcp-field";
+        const copyKey = createActionButton("sp-fw-btn", "Copy key");
+        copyKey.hidden = true;
+        const generate = createActionButton("sp-fw-btn", "Generate key");
+        keyRow.append(key, copyKey, generate);
+
+        const prompt = document.createElement("textarea");
+        prompt.className = "sp-input sp-textarea";
+        prompt.readOnly = true;
+        prompt.hidden = true;
+        prompt.setAttribute("aria-label", "Setup prompt");
+        prompt.value = `Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} for my AI client, and tell me where to enter the connection key as a bearer token. I will enter the key myself in the client settings. Once connected, read the home-screen layout and summarize the cards.`;
+        const copyPrompt = createActionButton("sp-fw-btn", "Copy setup prompt");
+
+        async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
+            const value = field.value;
+            if (!value) return;
+            if (await copyText(document, value)) {
+                status.textContent = `${label} copied.`;
+            } else if (input.checked && field.value === value) {
+                field.hidden = false;
+                if (field === key) key.type = "text";
+                field.focus();
+                field.select();
+                status.textContent = `Use your browser’s Copy command to copy the selected ${label.toLowerCase()}.`;
+            }
+        }
+        copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
+        copyKey.addEventListener("click", () => void copyField(key, "Connection key"));
+        copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
+
+        function clearKey() {
             key.value = "";
+            key.type = "password";
             key.hidden = true;
+            copyKey.hidden = true;
+            generate.textContent = "Generate key";
+        }
+
+        let pairing = false;
+        generate.addEventListener("click", async () => {
+            if (pairing || !input.checked || input.disabled) return;
+            pairing = true;
+            input.disabled = true;
+            generate.disabled = true;
+            status.textContent = "Generating connection key…";
             try {
                 const response = await resetAwareFetch("/api/v1/espdesktop/key", {
                     method: "POST", credentials: "include", headers: { "X-EspControl-Request": "espdesktop-key" },
@@ -112,33 +187,37 @@ export function createSettingsSystemSectionFeature(
                 if (typeof value !== "string" || !/^[a-f0-9]{32}$/.test(value)) throw new Error("Invalid connection key.");
                 key.value = value;
                 key.hidden = false;
-                key.focus();
-                key.select();
-                status.textContent = "Use this key as the MCP bearer token. Generating another key replaces the previous one.";
+                copyKey.hidden = false;
+                generate.textContent = "Generate new key";
+                status.textContent = "Enter the key in your AI client’s settings. A new key replaces the previous one.";
             } catch {
-                status.textContent = "On-device pairing is unavailable. Check the display firmware and make sure AI layout access is enabled.";
+                status.textContent = "Could not generate a key. Check that your display firmware supports the on-device server.";
             } finally {
+                pairing = false;
+                input.disabled = false;
                 generate.disabled = false;
             }
         });
-        connection.append(url, generate, key);
-        body.append(row, description, connection, status);
+        connection.append(urlLabel, urlRow, keyLabel, keyRow, copyPrompt, prompt);
+        body.append(row, description, guide, connection, status);
 
         let refreshing = false;
         let saving = false;
         async function refresh(): Promise<void> {
-            if (refreshing || saving) return;
+            if (refreshing || saving || pairing) return;
             refreshing = true;
             input.disabled = true;
             try {
                 const snapshot = await actions.nativePanelConfig.readSnapshot();
                 if (!snapshot) {
+                    connection.hidden = true;
+                    clearKey();
                     status.textContent = "This firmware does not support AI layout access.";
                     return;
                 }
                 input.checked = aiLayoutAccessEnabled(snapshot.document);
                 connection.hidden = !input.checked;
-                if (!input.checked) { key.value = ""; key.hidden = true; }
+                if (!input.checked) { clearKey(); prompt.hidden = true; }
                 input.disabled = false;
             } catch {
                 status.textContent = "Could not read this setting. Close and reopen it to try again.";

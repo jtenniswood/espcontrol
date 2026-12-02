@@ -5,31 +5,117 @@ description: Connect a local AI assistant to an EspControl panel, plan a room da
 
 # Arrange an EspControl Dashboard with AI
 
-Use your existing AI account to help arrange the home screen on an EspControl panel. The local layout connector reads the saved layout and drafts moves or resizes for existing cards. You review a side-by-side preview in your browser and choose when to apply it.
+Use your existing AI account to help arrange the home screen on an EspControl panel. Espdesktop reads the saved layout and drafts moves or resizes for existing cards. You review the draft in your browser and choose when to apply it.
 
 AI layout access is off by default. You can run **espdesktop** on the display or use the local connector on your computer. Both use your existing AI service. Adding cards, choosing Home Assistant entities, and editing subpages are done in the EspControl editor.
 
-## Connect directly to the display
+## Connect your AI assistant
 
-With firmware that includes the on-device server, setup works from a browser on Windows or macOS and requires no Node.js installation.
+1. Open your display’s web settings and go to **System > MCP Server**. Turn on **Allow AI layout access**.
+2. Follow the steps for your client below. For a direct connection, select **Copy URL**, then **Generate key** and **Copy key** as you need each value.
+3. Use **espdesktop** as the server name and **Streamable HTTP** if asked for the connection type. Enter the key as the bearer token, or as the value after `Bearer ` in an `Authorization` header. On the S3, close the display’s setup tab before testing the connection.
 
-1. On your display’s setup page, open **System > MCP Server** and switch on **Allow AI layout access**.
-2. Select **Generate connection key**, then copy the MCP URL and key shown on the page. On the S3, close this tab after copying to free a connection for your AI client.
-3. Add a server named **espdesktop** to a local AI client that supports **Streamable HTTP** and a configurable bearer token. Use the displayed URL and key. For Codex, add the following entry in your local MCP configuration and supply the key through the named environment variable.
+Use a client running on a computer that can open the display’s setup page over your LAN or private VPN. Keep the key out of chat and shared configuration files. Generating a new key replaces the previous one. Turn off **Allow AI layout access** to block reads and pending review links.
 
-   ```toml
-   [mcp_servers.espdesktop]
-   url = "http://panel.local/api/v1/espdesktop/mcp"
-   bearer_token_env_var = "ESPDESKTOP_TOKEN"
-   ```
+| AI client | Setup |
+| --- | --- |
+| Codex in the ChatGPT desktop app, CLI or IDE | [Connect directly](#codex) |
+| Claude Code | [Connect directly](#claude-code) |
+| Claude Desktop | [Use the computer-based connector](#claude-desktop) |
+| GitHub Copilot in VS Code | [Connect directly](#github-copilot-in-vs-code) |
+| Cursor | [Connect directly](#cursor) |
+| Google Antigravity | [Connect directly](#google-antigravity) |
+| ChatGPT on the web or claude.ai | [Use a local client for a private display](#chatgpt-and-claude-on-the-web) |
 
-4. Ask the assistant to read the home-screen layout. When it drafts a change, open the review link in your browser. The display’s editor checks the proposed positions and sizes and applies the layout when you confirm.
+### Give your AI assistant a setup prompt
 
-The AI client and browser need a route to the display. Keep the connection on your trusted local network or private VPN and keep the key out of chat. Generating a new key replaces the old one. Switch off **Allow AI layout access** to stop reads and review links.
+Select **Copy setup prompt** in the display’s **MCP Server** panel. It fills in the display’s URL. You can also paste the prompt below and replace the placeholder yourself.
+
+> Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is [paste the Server URL]. Follow the EspControl AI layout setup guide for my AI client and tell me where to enter the connection key as a bearer token. I will enter the key myself in the client settings. Once connected, read the home-screen layout and summarize the cards.
+
+When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
+
+### Codex
+
+Open your personal Codex configuration file, `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Add or update this entry. Replace the example URL and token placeholder in your local file, then restart Codex and use a local session.
+
+```toml
+[mcp_servers.espdesktop]
+url = "http://panel.local/api/v1/espdesktop/mcp"
+http_headers = { Authorization = "Bearer YOUR_CONNECTION_KEY" }
+```
+
+If Codex already receives a private `ESPDESKTOP_TOKEN` environment variable, you can use `bearer_token_env_var = "ESPDESKTOP_TOKEN"` in place of `http_headers`. Check the connection with `/mcp`. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
+
+### Claude Code
+
+In the folder where you use Claude Code, merge the entry below into `.mcp.json`. Put your connection key in the `ESPDESKTOP_TOKEN` environment variable of the process that launches Claude Code. Open Claude Code, approve the project server when prompted, and check it with `/mcp`. [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+
+```json
+{
+  "mcpServers": {
+    "espdesktop": {
+      "type": "http",
+      "url": "http://panel.local/api/v1/espdesktop/mcp",
+      "headers": { "Authorization": "Bearer ${ESPDESKTOP_TOKEN}" }
+    }
+  }
+}
+```
+
+### Claude Desktop
+
+Build the [computer-based connector](#use-the-local-connector) with Node.js. In Claude Desktop, go to **Settings > Developer > Edit Config**, then add the entry below to `claude_desktop_config.json`. Use the full paths to Node.js and to the connector’s `build/main.mjs`, and use the display’s setup address without `/api/v1/espdesktop/mcp`. Use forward slashes in Windows file paths or escape each backslash. Restart Claude Desktop and check **Connectors** in the composer. This connection uses the local connector and needs no MCP connection key. [Claude Desktop local MCP settings](https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop)
+
+```json
+{
+  "mcpServers": {
+    "espdesktop": {
+      "command": "/path/to/node",
+      "args": ["/path/to/espcontrol/tools/layout-connector/build/main.mjs", "http://panel.local"]
+    }
+  }
+}
+```
+
+### GitHub Copilot in VS Code
+
+From the Command Palette, open **Chat: Open Customizations > MCP Servers**. Add an **HTTP** server named **espdesktop** using the display’s URL. Choose **Global > Copilot Global** and add the `Authorization` header in that server’s settings. Use `Bearer ${ESPDESKTOP_TOKEN}` as its value and set `ESPDESKTOP_TOKEN` in the environment that launches local VS Code. Start a Copilot session and look for the server in its tools. [VS Code setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers) · [Copilot authentication](https://code.visualstudio.com/docs/agents/reference/mcp-configuration#authentication-and-secrets)
+
+### Cursor
+
+In your personal `~/.cursor/mcp.json`, add an `espdesktop` entry under `mcpServers`. Set `url` to the display’s Server URL and `headers` to `{ "Authorization": "Bearer ${env:ESPDESKTOP_TOKEN}" }`. Set `ESPDESKTOP_TOKEN` in the environment that launches local Cursor, then check the server in **Customize**. [Cursor MCP configuration](https://cursor.com/docs/mcp)
+
+### Google Antigravity
+
+Open the [MCP configuration for your Antigravity client](https://antigravity.google/docs/mcp). In your personal `mcp_config.json`, add an `espdesktop` entry under `mcpServers`. Set `serverUrl` to the display’s Server URL and `headers` to `{ "Authorization": "Bearer YOUR_CONNECTION_KEY" }`. Replace the key placeholder in your personal file and reload the client.
+
+### Supply an environment variable
+
+Use this step if your client’s configuration references `ESPDESKTOP_TOKEN`. Copy the key from the display and enter it at the hidden prompt in your own terminal.
+
+**macOS**
+
+```sh
+read -rs ESPDESKTOP_TOKEN
+export ESPDESKTOP_TOKEN
+```
+
+**Windows PowerShell**
+
+```powershell
+$env:ESPDESKTOP_TOKEN = [System.Net.NetworkCredential]::new("", (Read-Host "EspControl connection key" -AsSecureString)).Password
+```
+
+Then start the local client from that terminal. For example, use `claude`, `code .`, or `cursor .` if your client’s terminal launcher is installed. Quit an existing instance first so the new process receives the variable. A fresh terminal needs the key again.
+
+### ChatGPT and Claude on the web
+
+ChatGPT web custom MCP connections and claude.ai remote connectors run through the provider’s infrastructure. Your display’s private URL works with local clients such as [Codex](#codex), [Claude Code](#claude-code), or the [local Claude Desktop connector](#claude-desktop). [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
 ## Use the local connector
 
-Use the local connector if your AI client supports only STDIO or your display firmware predates the direct connection.
+Use this option for Claude Desktop, other clients that need a local STDIO server, or firmware that predates the direct connection.
 
 ### Before you start
 
@@ -52,9 +138,16 @@ Use the local connector if your AI client supports only STDIO or your display fi
 
 Each entry pairs with one panel. To add another, run the command with its address and a different name, such as `--name espdesktop-office`. To turn AI layout access off, switch it off in the display’s web settings. Open drafts can no longer be reviewed or applied.
 
-### Connect another local MCP client
+### Build and configure the connector manually
 
-Build the connector with `npm ci` and `npm run build` in `tools/layout-connector`. Add a local **STDIO** server named **espdesktop**. Set its command to the full path to your Node executable and give it two separate arguments. The first is the full path to `tools/layout-connector/build/main.mjs` in the checkout. The second is the display’s web address.
+In the EspControl source folder, run these commands to build the connector on Windows or macOS.
+
+```sh
+npm --prefix tools/layout-connector ci
+npm --prefix tools/layout-connector run build
+```
+
+Add a local **STDIO** server named **espdesktop**. Set its command to the full path to your Node executable and give it two separate arguments. The first is the full path to `tools/layout-connector/build/main.mjs` in the checkout. The second is the display’s web address.
 
 If your panel uses HTTP basic authentication, give the local server the `ESPCONTROL_HTTP_USERNAME` and `ESPCONTROL_HTTP_PASSWORD` environment variables. Keep these credentials out of chat. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli#stdio-servers)
 

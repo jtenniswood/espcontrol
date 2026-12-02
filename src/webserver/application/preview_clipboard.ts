@@ -1,3 +1,4 @@
+import { copyText } from "./clipboard_text";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { sizeFromToken } from "../model/grid";
@@ -610,39 +611,7 @@ export function createPreviewClipboardFeature(
             showBanner(error.cardTransferMessage || error.message || "Could not create card code.", "error");
             return;
         }
-        var copied = false;
-        try {
-            var clipboard = document.defaultView?.navigator.clipboard;
-            if (clipboard) {
-                await clipboard.writeText(code);
-                copied = true;
-            }
-        }
-        catch (_) {
-            // Local HTTP pages and browser permissions may require selection-based copying.
-        }
-        if (!copied) {
-            var previousFocus = document.activeElement as HTMLElement | null;
-            var textarea = document.createElement("textarea");
-            textarea.value = code;
-            textarea.readOnly = true;
-            textarea.style.position = "fixed";
-            textarea.style.opacity = "0";
-            textarea.style.pointerEvents = "none";
-            document.body.appendChild(textarea);
-            try {
-                textarea.focus({ preventScroll: true });
-                textarea.select();
-                copied = document.execCommand("copy");
-            }
-            catch (_) {
-                // Report blocked copying without claiming the clipboard was updated.
-            }
-            finally {
-                textarea.remove();
-                previousFocus?.focus({ preventScroll: true });
-            }
-        }
+        const copied = await copyText(document, code);
         showBanner(copied ? "Card code copied to clipboard." : "Could not copy card code. Check your browser clipboard permissions and try again.",
             copied ? "success" : "error");
     }

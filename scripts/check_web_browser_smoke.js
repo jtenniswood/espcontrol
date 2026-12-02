@@ -6468,7 +6468,22 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug, { nativeState });
+  const connectionKey = "a".repeat(32);
+  await context.route("**/api/v1/espdesktop/key", route => {
+    assert.equal(route.request().method(), "POST");
+    assert.equal(route.request().headers()["x-espcontrol-request"], "espdesktop-key");
+    return route.fulfill({ json: { key: connectionKey } });
+  });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = (command) => {
+      if (command !== "copy" || !window.allowCopy) return false;
+      window.copiedText = document.activeElement.value;
+      return true;
+    };
+    window.allowCopy = true;
+  });
   await installFakeEventSource(page);
   try {
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
@@ -6487,6 +6502,8 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     assert.equal(await toggle.getAttribute("aria-describedby"), "sp-ai-layout-access-description");
     assert.equal(await toggle.isChecked(), false, "AI layout access defaults to off");
     assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
+    assert(await page.getByRole("link", { name: "Setup guide for your AI client" }).isVisible());
+    assert(await page.getByRole("button", { name: "Copy setup prompt" }).isHidden());
     const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
     await track.click();
     await waitForNativeState(nativeState, () => nativeState.document.settings.ai_layout_access === "1",
@@ -6495,9 +6512,39 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     const savedToggle = await openToggle();
     assert.equal(await savedToggle.isChecked(), true, "AI layout access remains on after reload");
+
+    const serverUrl = "http://espcontrol.test/api/v1/espdesktop/mcp";
+    assert.equal(await page.getByLabel("Server URL").inputValue(), serverUrl);
+    await page.getByRole("button", { name: "Copy URL" }).click();
+    assert.equal(await page.evaluate(() => window.copiedText), serverUrl);
+
+    assert(await page.getByRole("button", { name: "Copy key", exact: true }).isHidden());
+    await page.getByRole("button", { name: "Generate key", exact: true }).click();
+    const copyKey = page.getByRole("button", { name: "Copy key", exact: true });
+    await copyKey.click();
+    assert.equal(await page.locator("#sp-mcp-key").getAttribute("type"), "password");
+    assert.equal(await page.evaluate(() => window.copiedText), connectionKey);
+
+    const copyPrompt = page.getByRole("button", { name: "Copy setup prompt" });
+    await copyPrompt.click();
+    const copiedPrompt = await page.evaluate(() => window.copiedText);
+    assert(copiedPrompt.includes(serverUrl) && copiedPrompt.includes("ai-layout-setup"));
+    assert(!copiedPrompt.includes(connectionKey), "the setup prompt excludes the connection key");
+
+    await page.evaluate(() => { window.allowCopy = false; });
+    await copyPrompt.click();
+    const promptField = page.getByRole("textbox", { name: "Setup prompt" });
+    assert(await promptField.isVisible(), "the prompt remains selectable when clipboard access is blocked");
+    assert.equal(await promptField.inputValue(), copiedPrompt);
+
+    await page.setViewportSize({ width: 360, height: 740 });
+    assert(await page.locator(".sp-mcp-setup").evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+      "MCP setup fits a narrow viewport");
     await track.click();
     await waitForNativeState(nativeState, () => !("ai_layout_access" in nativeState.document.settings),
       "turning AI layout access off removes the opt-in");
+    await copyPrompt.waitFor({ state: "hidden" });
+    assert.equal(await page.locator("#sp-mcp-key").inputValue(), "");
   } finally {
     await context.close();
   }
