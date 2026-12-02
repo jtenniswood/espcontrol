@@ -9,6 +9,8 @@
 #include <vector>
 
 #include "card_asset_service.h"
+#include "configuration_main_loop.h"
+#include "panel_config_http_context.h"
 #include "../web_server_idf/utils.h"
 #include "../web_server_idf/request_uri.h"
 #include "../web_server_idf/web_server_idf.h"
@@ -183,7 +185,9 @@ bool handle_delete(AsyncWebServerRequest *request) {
                   "Card image storage is unavailable. Reflash this device over USB once to install it.");
     return true;
   }
-  const CardAssetDeleteResult result = assets->delete_with_references(id);
+  CardAssetDeleteResult result = CardAssetDeleteResult::BUSY;
+  if (configuration::panel_config_http_context_ready())
+    configuration::panel_config_http_context().transactions->run([&] { result = assets->delete_with_references(id); });
   switch (result) {
     case CardAssetDeleteResult::SUCCESS:
       request->send(200, "application/json", "{\"ok\":true}");
@@ -314,11 +318,13 @@ esp_err_t handle_restore(httpd_req_t *request) {
   if (slash == std::string::npos) return ESP_ERR_NOT_FOUND;
   const std::string session = rest.substr(0, slash);
   const std::string action = rest.substr(slash + 1);
-  const CardAssetRestoreResult result = action == "commit"
-      ? assets->commit_restore_session(session)
-      : action == "rollback"
-          ? assets->rollback_restore_session(session)
-          : CardAssetRestoreResult::INVALID_SESSION;
+  CardAssetRestoreResult result = CardAssetRestoreResult::INVALID_SESSION;
+  if (action == "commit") result = assets->commit_restore_session(session);
+  else if (action == "rollback") {
+    result = CardAssetRestoreResult::ROLLBACK_FAILED;
+    if (configuration::panel_config_http_context_ready())
+      configuration::panel_config_http_context().transactions->run([&] { result = assets->rollback_restore_session(session); });
+  }
   if (result == CardAssetRestoreResult::SUCCESS) {
     httpd_resp_set_type(request, "application/json");
     httpd_resp_sendstr(request, "{\"ok\":true}");

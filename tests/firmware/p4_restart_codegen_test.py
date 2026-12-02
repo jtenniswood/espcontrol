@@ -29,7 +29,7 @@ external_components:
   - source:
       type: local
       path: {ROOT / "components"}
-    components: [espcontrol, web_server_idf]
+    components: [espcontrol, web_server_idf, card_image_store]
 {hosted}
 ''')
         result = subprocess.run([sys.executable, "-m", "esphome", "compile", str(config), "--only-generate"], capture_output=True, text=True)

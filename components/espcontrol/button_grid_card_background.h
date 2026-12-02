@@ -12,6 +12,7 @@ void apply_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid)
 void sync_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid);
 void clear_image(BtnSlot &slot);
 void activate_page(const GridConfig &grid, lv_obj_t *page);
+void activate_native_page(const GridConfig &grid, lv_obj_t *page);
 bool configured_for_card(const ParsedCfg &config);
 void move_content_foreground(const BtnSlot &slot);
 void refresh_due();
