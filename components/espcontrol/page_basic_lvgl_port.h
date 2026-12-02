@@ -2908,15 +2908,14 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (available <= 0 || y + font->line_height > height) return;
       char shortened[101]{};
       if (measure(text) > available) {
-        const auto ellipsis_width = measure("…");
-        if (ellipsis_width > available) return;
-        std::snprintf(shortened, sizeof(shortened), "%s", text);
-        size_t length = std::strlen(shortened);
-        while (length && (measure(shortened) + ellipsis_width > available || length > 97)) {
+        constexpr char dots[] = "...";
+        if (measure(dots) > available) return;
+        size_t length = copy_display_text(shortened, sizeof(shortened) - sizeof(dots) + 1, text).bytes;
+        std::memcpy(shortened + length, dots, sizeof(dots));
+        while (length && measure(shortened) > available) {
           do { --length; } while (length && (static_cast<uint8_t>(shortened[length]) & 0xc0) == 0x80);
-          shortened[length] = 0;
+          std::memcpy(shortened + length, dots, sizeof(dots));
         }
-        std::memcpy(shortened + length, "…", sizeof("…"));
         text = shortened;
       }
       lv_draw_label_dsc_t label;
