@@ -6492,13 +6492,13 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     const toggle = await openToggle();
     const banner = page.locator(".sp-info-panel#sp-ai-layout-access-description");
     assert(await banner.isVisible(), "MCP Server shows its description in the info banner");
-    assert.match(await banner.innerText(), /Use your own AI assistant to rearrange or resize cards/);
-    assert.match(await banner.innerText(), /select Copy prompt and paste it into your AI assistant/);
+    assert.equal(await banner.innerText(), "Turn on access to arrange your display with your AI assistant.");
     assert.equal(await toggle.getAttribute("aria-describedby"), "sp-ai-layout-access-description");
     assert.equal(await toggle.isChecked(), false, "AI layout access defaults to off");
     assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
-    assert(await page.getByRole("link", { name: "Setup guide for your AI client" }).isVisible());
+    assert(await page.getByRole("link", { name: "Setup guide" }).isVisible());
     assert(await page.getByRole("button", { name: "Copy prompt" }).isHidden());
+    assert(await page.getByRole("button", { name: "Manual setup" }).isHidden());
     const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
     await track.click();
     await waitForNativeState(nativeState, () => nativeState.document.settings.ai_layout_access === "1",
@@ -6509,17 +6509,15 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     assert.equal(await savedToggle.isChecked(), true, "AI layout access remains on after reload");
 
     const serverUrl = "http://espcontrol.test/api/v1/espdesktop/mcp";
-    assert.equal(await page.getByLabel("Server URL").inputValue(), serverUrl);
-    assert.equal(await page.getByRole("button", { name: /generate.*key|copy key/i }).count(), 0);
-    await page.getByRole("button", { name: "Copy URL" }).click();
-    assert.equal(await page.evaluate(() => window.copiedText), serverUrl);
+    assert.equal(await banner.innerText(), "Paste the setup prompt into your AI assistant to connect.");
+    const manual = page.getByRole("button", { name: "Manual setup" });
+    assert.equal(await manual.getAttribute("aria-expanded"), "false");
+    assert(await page.getByLabel("Server URL").isHidden());
 
     const promptField = page.getByRole("textbox", { name: "Setup prompt" });
     assert(await promptField.isVisible(), "the setup prompt is visible before copying");
     const visiblePrompt = await promptField.inputValue();
-    assert(visiblePrompt.includes(serverUrl) && visiblePrompt.includes("ai-layout-setup"));
-    assert(visiblePrompt.startsWith("Help me connect my EspControl display using MCP."));
-    assert(!/key|token/i.test(visiblePrompt), "the setup prompt has no pairing-key step");
+    assert.equal(visiblePrompt, `Help me connect my EspControl display using MCP at ${serverUrl}.`);
 
     const copyPrompt = page.getByRole("button", { name: "Copy prompt" });
     await copyPrompt.click();
@@ -6534,6 +6532,15 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await page.setViewportSize({ width: 360, height: 740 });
     assert(await page.locator(".sp-mcp-setup").evaluate(el => el.scrollWidth <= el.clientWidth + 1),
       "MCP setup fits a narrow viewport");
+    await manual.click();
+    assert.equal(await manual.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.getByLabel("Server URL").inputValue(), serverUrl);
+    assert(await page.locator(".sp-mcp-setup").evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+      "expanded manual setup fits a narrow viewport");
+    await page.evaluate(() => { window.allowCopy = true; });
+    await page.getByRole("button", { name: "Copy URL" }).click();
+    assert.equal(await page.evaluate(() => window.copiedText), serverUrl);
+
     await track.click();
     await waitForNativeState(nativeState, () => !("ai_layout_access" in nativeState.document.settings),
       "turning AI layout access off removes the opt-in");

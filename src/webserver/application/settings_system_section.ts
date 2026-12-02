@@ -85,8 +85,9 @@ export function createSettingsSystemSectionFeature(
         const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
         const description = infoPanel(
             "sp-ai-layout-access-description",
-            "Allow the EspControl connector to read this layout and draft changes for you to review. Use your own AI assistant to rearrange or resize cards on this display. To connect, turn on AI layout access, then select Copy prompt and paste it into your AI assistant.",
+            "Turn on access to arrange your display with your AI assistant.",
         );
+        const instruction: HTMLElement = description.lastElementChild;
         input.setAttribute("aria-describedby", description.id);
         input.disabled = true;
         const status = document.createElement("p");
@@ -98,11 +99,10 @@ export function createSettingsSystemSectionFeature(
         guide.href = MCP_SETUP_GUIDE;
         guide.target = "_blank";
         guide.rel = "noopener noreferrer";
-        guide.textContent = "Setup guide for your AI client";
+        guide.textContent = "Setup guide";
 
         const connection = document.createElement("div");
         connection.className = "sp-mcp-setup";
-        connection.hidden = true;
 
         const address = new URL("/api/v1/espdesktop/mcp", window.location.href).href;
         const url = document.createElement("input");
@@ -115,15 +115,29 @@ export function createSettingsSystemSectionFeature(
         urlRow.className = "sp-mcp-field";
         const copyUrl = createActionButton("sp-action-btn sp-cancel-btn", "Copy URL");
         urlRow.append(url, copyUrl);
+        const manualFields = document.createElement("div");
+        manualFields.append(urlLabel, urlRow);
+        const manual = inlineDisclosure("Manual setup", manualFields, false);
+        manual.hidden = true;
 
         const prompt = document.createElement("textarea");
         prompt.id = "sp-mcp-prompt";
         prompt.className = "sp-input sp-textarea";
         prompt.readOnly = true;
-        prompt.rows = 7;
+        prompt.spellcheck = false;
+        prompt.rows = 3;
         const promptLabel = fieldLabel("Setup prompt", prompt.id);
-        prompt.value = `Help me connect my EspControl display using MCP. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.`;
+        prompt.value = `Help me connect my EspControl display using MCP at ${address}.`;
+        const promptField = document.createElement("div");
+        promptField.className = "sp-mcp-prompt";
+        promptField.hidden = true;
+        promptField.append(promptLabel, prompt);
+
         const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
+        copyPrompt.hidden = true;
+        const setupActions = document.createElement("div");
+        setupActions.className = "sp-mcp-actions";
+        setupActions.append(copyPrompt, guide);
 
         async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
             const value = field.value;
@@ -139,8 +153,17 @@ export function createSettingsSystemSectionFeature(
         copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
         copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
 
-        connection.append(urlLabel, urlRow, promptLabel, prompt, copyPrompt);
-        body.append(row, description, guide, connection, status);
+        connection.append(promptField, setupActions, manual, status);
+        body.append(row, description, connection);
+
+        function showConnection(enabled: boolean) {
+            promptField.hidden = !enabled;
+            copyPrompt.hidden = !enabled;
+            manual.hidden = !enabled;
+            instruction.textContent = enabled
+                ? "Paste the setup prompt into your AI assistant to connect."
+                : "Turn on access to arrange your display with your AI assistant.";
+        }
 
         let refreshing = false;
         let saving = false;
@@ -151,12 +174,12 @@ export function createSettingsSystemSectionFeature(
             try {
                 const snapshot = await actions.nativePanelConfig.readSnapshot();
                 if (!snapshot) {
-                    connection.hidden = true;
+                    showConnection(false);
                     status.textContent = "This firmware does not support AI layout access.";
                     return;
                 }
                 input.checked = aiLayoutAccessEnabled(snapshot.document);
-                connection.hidden = !input.checked;
+                showConnection(input.checked);
                 input.disabled = false;
             } catch {
                 status.textContent = "Could not read this setting. Close and reopen it to try again.";

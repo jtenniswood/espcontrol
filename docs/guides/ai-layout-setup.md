@@ -10,8 +10,8 @@ Use your AI assistant to arrange cards on your EspControl display. Connect **Hom
 ## Connect your AI assistant
 
 1. On your display, open **System > MCP Server** and turn on **Allow AI layout access**. It’s off by default.
-2. Select **Copy URL** and add it to your AI client as **espcontrol** using **Streamable HTTP**. On the S3, close the display’s settings tab before testing the connection.
-3. Ask your assistant what’s on the display. You can also use **Copy prompt** in the display’s settings for help connecting.
+2. Select **Copy prompt** and paste it into your AI assistant. For manual setup, open **Manual setup**, select **Copy URL**, and add it to your AI client as **espcontrol** using **Streamable HTTP**.
+3. Ask your assistant what’s on the display. On the S3, close the display’s settings tab before testing the connection.
 
 ### Choose your AI client
 
