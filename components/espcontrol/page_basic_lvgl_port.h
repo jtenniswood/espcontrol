@@ -2889,30 +2889,30 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_get_coords(w.forecast, &area);
     const int32_t width = lv_area_get_width(&area);
     const int32_t height = lv_area_get_height(&area);
-    const auto* heading = theme_.label_font ? theme_.label_font
-                                          : lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
-    const auto* body = theme_.forecast_small_font ? theme_.forecast_small_font : heading;
+    const bool has_room = agenda_has_room(shell);
+    const auto* font = !has_room && theme_.forecast_small_font ? theme_.forecast_small_font
+                                                               : lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
     const auto translate = [this](const char* text) {
       const auto* value = theme_.translate ? theme_.translate(text) : nullptr;
       return value ? value : text;
     };
     auto* layer = lv_event_get_layer(event);
     const auto color = lv_obj_get_style_text_color(w.button, LV_PART_MAIN);
-    const auto measure = [](const char* text, const lv_font_t* font) {
+    const auto measure = [&](const char* text) {
       lv_point_t size;
       lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
       return size.x;
     };
-    const auto draw = [&](const char* text, const lv_font_t* font, int32_t x, int32_t y,
+    const auto draw = [&](const char* text, int32_t x, int32_t y,
                           int32_t available, lv_opa_t opacity = LV_OPA_COVER) {
       if (available <= 0 || y + font->line_height > height) return;
       char shortened[101]{};
-      if (measure(text, font) > available) {
-        const auto ellipsis_width = measure("…", font);
+      if (measure(text) > available) {
+        const auto ellipsis_width = measure("…");
         if (ellipsis_width > available) return;
         std::snprintf(shortened, sizeof(shortened), "%s", text);
         size_t length = std::strlen(shortened);
-        while (length && (measure(shortened, font) + ellipsis_width > available || length > 97)) {
+        while (length && (measure(shortened) + ellipsis_width > available || length > 97)) {
           do { --length; } while (length && (static_cast<uint8_t>(shortened[length]) & 0xc0) == 0x80);
           shortened[length] = 0;
         }
@@ -2931,13 +2931,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_draw_label(layer, &label, &bounds);
     };
     const auto& definition = shell.definition->definition;
-    if (!agenda_has_room(shell)) {
-      draw(translate("Resize to Large"), body, 0, 0, width);
+    if (!has_room) {
+      draw(translate("Resize to Large"), 0, 0, width);
       return;
     }
     bool loading = false;
     const auto* current = actions_.agenda(actions_.owner, definition.entity, false, loading);
-    const int32_t line = body->line_height;
+    const int32_t line = font->line_height;
     const int32_t gap = std::max<int32_t>(2, line / 6);
     const bool bottom = shell.cell.row_span > 1;
     const auto* icon_font = lv_obj_get_style_text_font(w.icon, LV_PART_MAIN);
@@ -2945,37 +2945,25 @@ class PageBasicLvglPort final:public PageRendererPort {
     const int32_t top = bottom ? (icon_font->line_height * icon_scale + LV_SCALE_NONE - 1) /
                                      LV_SCALE_NONE + gap : 0;
     const int32_t row_height = line + gap;
-    const int32_t available_rows = std::max<int32_t>(0, (height - top - heading->line_height) / row_height);
+    const int32_t available_rows = std::max<int32_t>(0, (height - top + gap) / row_height);
     const auto content_top = [&](int32_t rows) {
-      return bottom ? std::max(top, height - heading->line_height - rows * row_height) : 0;
+      return bottom ? std::max(top, height - rows * row_height + gap) : 0;
     };
     if (!current || !current->count) {
       const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";
-      const auto y = content_top(std::min<int32_t>(1, available_rows));
-      draw(translate("Today"), heading, 0, y, width);
-      draw(translate(text), body, 0, y + heading->line_height + gap, width);
+      draw(translate(text), 0, content_top(1), width);
       return;
     }
     const auto snapshot = *current;
     const auto* all_day = translate("All day");
-    const auto time_width = std::min(width / 2, std::max(measure(all_day, body), measure("00:00", body)));
+    const auto time_width = std::min(width / 2, std::max(measure(all_day), measure("00:00")));
     const int32_t title_x = time_width + 2 * gap;
-    // On compact profiles leave room for the overflow count and use the rows that fit.
-    const auto visible = std::min<int32_t>(snapshot.count,
-      std::max<int32_t>(0, available_rows - ((snapshot.more || available_rows < snapshot.count) ? 1 : 0)));
-    const auto more = snapshot.more + (snapshot.count - visible);
-    int32_t y = content_top(visible + (more && available_rows > 0 ? 1 : 0));
-    draw(translate("Today"), heading, 0, y, width);
-    y += heading->line_height + gap;
+    const auto visible = std::min<int32_t>(snapshot.count, available_rows);
+    int32_t y = content_top(visible);
     for (int32_t n = 0; n < visible; ++n, y += row_height) {
       const auto& row = snapshot.rows[n];
-      draw(row.time[0] ? row.time : all_day, body, 0, y, time_width, LV_OPA_70);
-      draw(row.title[0] ? row.title : translate("Untitled event"), body, title_x, y, width - title_x);
-    }
-    if (more) {
-      char text[80];
-      std::snprintf(text, sizeof(text), "+%lu %s", static_cast<unsigned long>(more), translate("more"));
-      draw(text, body, 0, y, width, LV_OPA_70);
+      draw(row.time[0] ? row.time : all_day, 0, y, time_width, LV_OPA_70);
+      draw(row.title[0] ? row.title : translate("Untitled event"), title_x, y, width - title_x);
     }
   }
   static void forecast_event(lv_event_t* event) {
