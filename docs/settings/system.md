@@ -70,7 +70,7 @@ Home Assistant entity IDs stay unchanged, and a name set manually in Home Assist
 
 ## MCP Server
 
-Open **System > MCP Server** and turn on **Allow AI layout access** to let the local EspControl connector read the layout and draft changes for this display. The switch is off by default and saves immediately. Turning it off also blocks review and approval of pending drafts. Use **Setup guide for your AI client** for connection instructions or **Copy setup prompt** for help from your assistant. Enter the connection key in your client’s settings.
+Open **System > MCP Server** and turn on **Allow AI layout access** to let the local EspControl connector read the layout and draft changes for this display. The switch is off by default and saves immediately. Turning it off also blocks review and approval of pending drafts. Use **Setup guide for your AI client** for connection instructions or **Copy setup prompt** for help from your assistant. Use **Copy URL** to get the address for your client’s MCP settings.
 
 ## Backup
 

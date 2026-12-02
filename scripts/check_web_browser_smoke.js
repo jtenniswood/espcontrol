@@ -6468,12 +6468,6 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug, { nativeState });
-  const connectionKey = "a".repeat(32);
-  await context.route("**/api/v1/espdesktop/key", route => {
-    assert.equal(route.request().method(), "POST");
-    assert.equal(route.request().headers()["x-espcontrol-request"], "espdesktop-key");
-    return route.fulfill({ json: { key: connectionKey } });
-  });
   const page = await context.newPage();
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "clipboard", { value: undefined });
@@ -6515,21 +6509,15 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
 
     const serverUrl = "http://espcontrol.test/api/v1/espdesktop/mcp";
     assert.equal(await page.getByLabel("Server URL").inputValue(), serverUrl);
+    assert.equal(await page.getByRole("button", { name: /generate.*key|copy key/i }).count(), 0);
     await page.getByRole("button", { name: "Copy URL" }).click();
     assert.equal(await page.evaluate(() => window.copiedText), serverUrl);
-
-    assert(await page.getByRole("button", { name: "Copy key", exact: true }).isHidden());
-    await page.getByRole("button", { name: "Generate key", exact: true }).click();
-    const copyKey = page.getByRole("button", { name: "Copy key", exact: true });
-    await copyKey.click();
-    assert.equal(await page.locator("#sp-mcp-key").getAttribute("type"), "password");
-    assert.equal(await page.evaluate(() => window.copiedText), connectionKey);
 
     const copyPrompt = page.getByRole("button", { name: "Copy setup prompt" });
     await copyPrompt.click();
     const copiedPrompt = await page.evaluate(() => window.copiedText);
     assert(copiedPrompt.includes(serverUrl) && copiedPrompt.includes("ai-layout-setup"));
-    assert(!copiedPrompt.includes(connectionKey), "the setup prompt excludes the connection key");
+    assert(!/key|token/i.test(copiedPrompt), "the setup prompt has no pairing-key step");
 
     await page.evaluate(() => { window.allowCopy = false; });
     await copyPrompt.click();
@@ -6544,7 +6532,6 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await waitForNativeState(nativeState, () => !("ai_layout_access" in nativeState.document.settings),
       "turning AI layout access off removes the opt-in");
     await copyPrompt.waitFor({ state: "hidden" });
-    assert.equal(await page.locator("#sp-mcp-key").inputValue(), "");
   } finally {
     await context.close();
   }

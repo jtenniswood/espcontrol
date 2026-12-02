@@ -1,5 +1,4 @@
 import { copyText } from "./clipboard_text";
-import { resetAwareFetch } from "../api/reset_session";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
@@ -119,31 +118,12 @@ export function createSettingsSystemSectionFeature(
         const copyUrl = createActionButton("sp-fw-btn", "Copy URL");
         urlRow.append(url, copyUrl);
 
-        const key = document.createElement("input");
-        key.id = "sp-mcp-key";
-        key.className = "sp-input";
-        key.type = "password";
-        key.readOnly = true;
-        key.autocomplete = "off";
-        key.addEventListener("blur", () => { key.type = "password"; });
-        key.hidden = true;
-        const keyLabel = document.createElement("span");
-        keyLabel.id = "sp-mcp-key-label";
-        keyLabel.textContent = "Connection key";
-        key.setAttribute("aria-labelledby", keyLabel.id);
-        const keyRow = document.createElement("div");
-        keyRow.className = "sp-mcp-field";
-        const copyKey = createActionButton("sp-fw-btn", "Copy key");
-        copyKey.hidden = true;
-        const generate = createActionButton("sp-fw-btn", "Generate key");
-        keyRow.append(key, copyKey, generate);
-
         const prompt = document.createElement("textarea");
         prompt.className = "sp-input sp-textarea";
         prompt.readOnly = true;
         prompt.hidden = true;
         prompt.setAttribute("aria-label", "Setup prompt");
-        prompt.value = `Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} for my AI client, and tell me where to enter the connection key as a bearer token. I will enter the key myself in the client settings. Once connected, read the home-screen layout and summarize the cards.`;
+        prompt.value = `Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.`;
         const copyPrompt = createActionButton("sp-fw-btn", "Copy setup prompt");
 
         async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
@@ -153,71 +133,33 @@ export function createSettingsSystemSectionFeature(
                 status.textContent = `${label} copied.`;
             } else if (input.checked && field.value === value) {
                 field.hidden = false;
-                if (field === key) key.type = "text";
                 field.focus();
                 field.select();
                 status.textContent = `Use your browser’s Copy command to copy the selected ${label.toLowerCase()}.`;
             }
         }
         copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
-        copyKey.addEventListener("click", () => void copyField(key, "Connection key"));
         copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
 
-        function clearKey() {
-            key.value = "";
-            key.type = "password";
-            key.hidden = true;
-            copyKey.hidden = true;
-            generate.textContent = "Generate key";
-        }
-
-        let pairing = false;
-        generate.addEventListener("click", async () => {
-            if (pairing || !input.checked || input.disabled) return;
-            pairing = true;
-            input.disabled = true;
-            generate.disabled = true;
-            status.textContent = "Generating connection key…";
-            try {
-                const response = await resetAwareFetch("/api/v1/espdesktop/key", {
-                    method: "POST", credentials: "include", headers: { "X-EspControl-Request": "espdesktop-key" },
-                });
-                if (!response.ok) throw new Error("Could not generate a connection key.");
-                const value: unknown = (await response.json()).key;
-                if (typeof value !== "string" || !/^[a-f0-9]{32}$/.test(value)) throw new Error("Invalid connection key.");
-                key.value = value;
-                key.hidden = false;
-                copyKey.hidden = false;
-                generate.textContent = "Generate new key";
-                status.textContent = "Enter the key in your AI client’s settings. A new key replaces the previous one.";
-            } catch {
-                status.textContent = "Could not generate a key. Check that your display firmware supports the on-device server.";
-            } finally {
-                pairing = false;
-                input.disabled = false;
-                generate.disabled = false;
-            }
-        });
-        connection.append(urlLabel, urlRow, keyLabel, keyRow, copyPrompt, prompt);
+        connection.append(urlLabel, urlRow, copyPrompt, prompt);
         body.append(row, description, guide, connection, status);
 
         let refreshing = false;
         let saving = false;
         async function refresh(): Promise<void> {
-            if (refreshing || saving || pairing) return;
+            if (refreshing || saving) return;
             refreshing = true;
             input.disabled = true;
             try {
                 const snapshot = await actions.nativePanelConfig.readSnapshot();
                 if (!snapshot) {
                     connection.hidden = true;
-                    clearKey();
                     status.textContent = "This firmware does not support AI layout access.";
                     return;
                 }
                 input.checked = aiLayoutAccessEnabled(snapshot.document);
                 connection.hidden = !input.checked;
-                if (!input.checked) { clearKey(); prompt.hidden = true; }
+                if (!input.checked) prompt.hidden = true;
                 input.disabled = false;
             } catch {
                 status.textContent = "Could not read this setting. Close and reopen it to try again.";

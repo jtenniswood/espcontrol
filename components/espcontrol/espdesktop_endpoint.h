@@ -9,7 +9,6 @@
 #include <string_view>
 
 #include <esp_random.h>
-#include <nvs.h>
 
 #include "configuration_main_loop.h"
 #include "device_reset.h"
@@ -26,27 +25,26 @@ using namespace espcontrol::configuration;
 using Request = esphome::web_server_idf::AsyncWebServerRequest;
 using View = std::string_view;
 constexpr View MCP_PATH = "/api/v1/espdesktop/mcp";
-constexpr View KEY_PATH = "/api/v1/espdesktop/key";
 constexpr View DRAFT_PATH = "/api/v1/espdesktop/draft";
-constexpr size_t KEY_LENGTH = 32;
+constexpr size_t DRAFT_ID_LENGTH = 32;
 constexpr size_t MAX_BODY = 2048;
 constexpr size_t MAX_CHANGES = 16;
 
-inline void random_hex(char (&output)[KEY_LENGTH + 1]) {
-  uint8_t bytes[KEY_LENGTH / 2];
+inline void random_hex(char (&output)[DRAFT_ID_LENGTH + 1]) {
+  uint8_t bytes[DRAFT_ID_LENGTH / 2];
   esp_fill_random(bytes, sizeof(bytes));
   constexpr char HEX[] = "0123456789abcdef";
   for (size_t i = 0; i < sizeof(bytes); ++i) {
     output[i * 2] = HEX[bytes[i] >> 4];
     output[i * 2 + 1] = HEX[bytes[i] & 15];
   }
-  output[KEY_LENGTH] = 0;
+  output[DRAFT_ID_LENGTH] = 0;
 }
 
-inline bool key_matches(View left, View right) {
-  if (left.size() != KEY_LENGTH || right.size() != KEY_LENGTH) return false;
+inline bool draft_id_matches(View left, View right) {
+  if (left.size() != DRAFT_ID_LENGTH || right.size() != DRAFT_ID_LENGTH) return false;
   unsigned difference = 0;
-  for (size_t i = 0; i < KEY_LENGTH; ++i) difference |= uint8_t(left[i] ^ right[i]);
+  for (size_t i = 0; i < DRAFT_ID_LENGTH; ++i) difference |= uint8_t(left[i] ^ right[i]);
   return difference == 0;
 }
 
@@ -122,7 +120,7 @@ struct Layout {
 
 struct Change { uint8_t slot, position, size; };
 struct Draft {
-  char id[KEY_LENGTH + 1]{};
+  char id[DRAFT_ID_LENGTH + 1]{};
   uint32_t generation{0}, epoch{0}, created{0};
   uint8_t count{0};
   std::array<Change, MAX_CHANGES> changes{};
@@ -139,11 +137,11 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
   bool canHandle(Request *request) const override {
     char path[Request::URL_BUF_SIZE];
     const auto url = request->url_to(path);
-    return url == MCP_PATH.data() || url == KEY_PATH.data() || url == DRAFT_PATH.data();
+    return url == MCP_PATH.data() || url == DRAFT_PATH.data();
   }
   size_t maximumBodySize() const override { return MAX_BODY; }
   bool canReceiveBody(Request *request) override {
-    if (!valid_origin(request, false)) {
+    if (!valid_origin(request)) {
       respond(request, "403 Forbidden");
       return false;
     }
@@ -152,7 +150,6 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
       respond(request, "405 Method Not Allowed");
       return false;
     }
-    if (!authenticate(request)) return false;
     if (request->get_header("Content-Type").value_or("") != "application/json" ||
         request->contentLength() == 0 || request->contentLength() > MAX_BODY) {
       respond(request, "400 Bad Request");
@@ -174,12 +171,11 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     char path[Request::URL_BUF_SIZE];
     const auto url = request->url_to(path);
     const bool mcp = url == MCP_PATH.data();
-    if (!valid_origin(request, !mcp && url == KEY_PATH.data())) { respond(request, "403 Forbidden"); return; }
-    if (mcp && !request->body_context() && !authenticate(request)) return;
+    if (!valid_origin(request)) { respond(request, "403 Forbidden"); return; }
     auto &context = panel_config_http_context();
     if (!panel_config_http_context_ready() || reset::pending()) { respond(request, "503 Service Unavailable"); return; }
 #ifdef USE_WEBSERVER_AUTH
-    if (!mcp && context.username && context.username[0] &&
+    if (context.username && context.username[0] &&
         !request->authenticate(context.username, context.password)) {
       request->requestAuthentication();
       return;
@@ -195,26 +191,9 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     layout.generation = loaded.result.generation;
     if (!layout.enabled) { draft_ = {}; respond(request, "403 Forbidden", "{\"error\":\"AI layout access is off\"}"); return; }
 
-    if (url == KEY_PATH.data() && request->method() == HTTP_POST) {
-      if (request->get_header("X-EspControl-Request").value_or("") != "espdesktop-key") {
-        respond(request, "403 Forbidden");
-        return;
-      }
-      char key[KEY_LENGTH + 1]{};
-      random_hex(key);
-      nvs_handle_t handle;
-      if (nvs_open("espdesktop", NVS_READWRITE, &handle) != ESP_OK) { respond(request, "503 Service Unavailable"); return; }
-      const bool stored = nvs_set_str(handle, "key", key) == ESP_OK &&
-                          nvs_set_u32(handle, "epoch", reset::epoch()) == ESP_OK && nvs_commit(handle) == ESP_OK;
-      nvs_close(handle);
-      if (!stored) { respond(request, "503 Service Unavailable"); return; }
-      draft_ = {};
-      respond(request, "200 OK", esphome::json::build_json([&](JsonObject root) { root["key"] = key; }));
-      return;
-    }
     if (url == DRAFT_PATH.data() && request->method() == HTTP_GET) {
       const auto id = request->get_header("X-EspDesktop-Draft");
-      if (!id || !draft_.count || !key_matches(*id, draft_.id) || draft_.epoch != reset::epoch() ||
+      if (!id || !draft_.count || !draft_id_matches(*id, draft_.id) || draft_.epoch != reset::epoch() ||
           draft_.generation != layout.generation || uint32_t(esphome::millis() - draft_.created) >= 900000) {
         respond(request, "404 Not Found");
         return;
@@ -270,10 +249,10 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     return version == "2025-11-25" || version == "2025-06-18" || version == "2025-03-26";
   }
 
-  static bool valid_origin(Request *request, bool required) {
+  static bool valid_origin(Request *request) {
     if (request->get_header("Sec-Fetch-Site").value_or("") == "cross-site") return false;
     const auto origin = request->get_header("Origin");
-    if (!origin) return !required;
+    if (!origin) return true;
     const auto host = request->get_header("Host");
     return host && !host->empty() && (*origin == "http://" + *host || *origin == "https://" + *host);
   }
@@ -285,26 +264,6 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     httpd_resp_set_status(raw, status);
     if (View(status).substr(0, 3) == "405") httpd_resp_set_hdr(raw, "Allow", "POST");
     httpd_resp_send(raw, body.data(), body.size());
-  }
-
-  static bool authenticate(Request *request) {
-    const auto authorization = request->get_header("Authorization");
-    char key[KEY_LENGTH + 1]{};
-    size_t length = sizeof(key);
-    nvs_handle_t handle;
-    if (authorization && authorization->size() == 7 + KEY_LENGTH &&
-        View(*authorization).substr(0, 7) == "Bearer " &&
-        nvs_open("espdesktop", NVS_READONLY, &handle) == ESP_OK) {
-      uint32_t key_epoch = 0;
-      const bool found = nvs_get_str(handle, "key", key, &length) == ESP_OK &&
-                         nvs_get_u32(handle, "epoch", &key_epoch) == ESP_OK && key_epoch == reset::epoch();
-      nvs_close(handle);
-      if (found && key_matches(View(*authorization).substr(7), key)) return true;
-    }
-    httpd_req_t *raw = *request;
-    httpd_resp_set_hdr(raw, "WWW-Authenticate", "Bearer");
-    respond(request, "401 Unauthorized");
-    return false;
   }
 
   bool dispatch(JsonObject response, View method, JsonVariantConst params, const Layout &layout) {

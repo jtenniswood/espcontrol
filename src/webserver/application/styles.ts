@@ -528,7 +528,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "color:var(--text2);font-size:.82rem;line-height:1.35}" +
         "#sp-ai-layout-access-description{margin:0 0 12px;color:var(--text)}" +
         ".sp-mcp-setup{display:grid;gap:8px;margin-top:16px;justify-items:start}" +
-        ".sp-mcp-setup>label,.sp-mcp-setup>span{font-size:var(--text-sm);font-weight:600;color:var(--text)}" +
+        ".sp-mcp-setup>label{font-size:var(--text-sm);font-weight:600;color:var(--text)}" +
         ".sp-mcp-field{display:flex;flex-wrap:wrap;align-items:center;gap:8px;width:100%;margin-bottom:6px}" +
         ".sp-mcp-field .sp-input{flex:1 1 13rem;min-width:0;margin:0;font-family:ui-monospace,monospace}" +
         ".sp-mcp-setup>.sp-textarea{width:100%;margin:0}" +
