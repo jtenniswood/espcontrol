@@ -18,6 +18,7 @@ A Presence card is a read-only card for showing whether someone or something is 
 
 ## How It Works on the Panel
 
+- Enable **Show Status** for **Detected** or **Clear** below the card name. The default is icon-only.
 - The card is read-only, so tapping it does nothing.
 - The card uses the clear icon when the entity is off, away, not detected, unknown, or unavailable.
 - The card uses the detected icon when Home Assistant reports an active state such as `on`, `detected`, `home`, `open`, or `playing`.

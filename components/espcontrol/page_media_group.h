@@ -1,5 +1,7 @@
 #pragma once
 
+#include <array>
+
 #include <cctype>
 #include <string_view>
 
@@ -135,22 +137,11 @@ struct Entity {
     return !right.next(b);
   }
 };
-}  // namespace group_card_detail
-// Checked state needs only the second distinct valid player. Keep legacy list
-// parsing/primary trimming semantics without materializing all group members.
-inline bool media_group_has_multiple(std::string_view primary, std::string_view members) {
-  using group_card_detail::Entity;
-  Entity first = Entity::literal(primary);
-  bool found = first.valid();
+template<typename Visit>
+bool visit_members(std::string_view members, Visit visit) {
   const auto other = [&](std::string_view raw) {
     const auto value = Entity::token(raw);
-    if (!value.valid()) return false;
-    if (!found) {
-      first = value;
-      found = true;
-      return false;
-    }
-    return !first.same(value);
+    return value.valid() && visit(value);
   };
   size_t start = 0;
   char quote = 0;
@@ -178,5 +169,32 @@ inline bool media_group_has_multiple(std::string_view primary, std::string_view 
     }
   }
   return other(members.substr(start));
+}
+}  // namespace group_card_detail
+
+inline bool media_group_has_multiple(std::string_view primary, std::string_view members) {
+  using group_card_detail::Entity;
+  Entity first = Entity::literal(primary);
+  return group_card_detail::visit_members(members, [&](const Entity& value) {
+    if (first.valid()) return !first.same(value);
+    first = value;
+    return false;
+  });
+}
+
+inline size_t media_group_member_count(std::string_view primary, std::string_view members) {
+  using group_card_detail::Entity;
+  std::array<Entity, 16> seen{};
+  const auto anchor = Entity::literal(primary);
+  size_t count = anchor.valid() ? 1 : 0;
+  if (count) seen[0] = anchor;
+  const bool overflow = group_card_detail::visit_members(members, [&](const Entity& value) {
+    for (size_t i = 0; i < count; ++i)
+      if (seen[i].same(value)) return false;
+    if (count == seen.size()) return true;
+    seen[count++] = value;
+    return false;
+  });
+  return count + overflow;
 }
 }  // namespace espcontrol::pages

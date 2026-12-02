@@ -25,7 +25,7 @@ A Lock card controls a Home Assistant `lock` entity. It can work as a state-awar
 - In **Toggle** mode, tapping an unlocked, open, or jammed Lock card sends `lock.lock`.
 - If the panel does not know the current state yet, Toggle mode sends `lock.lock` rather than unlocking.
 - Toggle cards light up while the lock is unlocked, unlocking, open, opening, or jammed.
-- When the lock state changes, Toggle cards temporarily show the Home Assistant state, such as **Locked**, **Unlocked**, **Unlocking**, **Open**, or **Jammed**.
+- When the lock state changes, Toggle cards show the Home Assistant state below the card name, such as **Locked**, **Unlocked**, **Unlocking**, **Open**, or **Jammed**.
 - In **Lock** or **Unlock** mode, tapping the card sends only that exact command. The card does not stay highlighted based on the live lock state.
 
 ## Opening or Unlatching

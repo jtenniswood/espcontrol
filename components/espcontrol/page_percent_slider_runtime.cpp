@@ -21,7 +21,9 @@ bool on(std::string_view value) {
     if (fan_mode_equal(value, state)) return true;
   return false;
 }
-bool parse_level(PagePercentSliderKind kind, std::string_view value, uint8_t& percent) {
+}  // namespace
+
+bool parse_percent_slider_level(PagePercentSliderKind kind, std::string_view value, uint8_t& percent) {
   if (kind != PagePercentSliderKind::LIGHT) return parse_bounded_percent(value, percent);
   char text[65];
   if (value.empty() || value.size() >= sizeof(text)) return false;
@@ -36,6 +38,7 @@ bool parse_level(PagePercentSliderKind kind, std::string_view value, uint8_t& pe
     percent = static_cast<uint8_t>(std::max(1.0f, (std::min(255.0f, brightness) * 100.0f + 127.0f) / 255.0f));
   return true;
 }
+namespace {
 template <typename Emit>
 bool cards(const PageStore& store, Emit emit) {
   for (PageId p = 0; p < store.page_count(); ++p) {
@@ -216,7 +219,7 @@ void PagePercentSliderRuntime::observed(uint32_t generation, std::string_view en
         }
       } else {
         uint8_t percent = 0;
-        if (!parse_level(source.kind, value, percent)) continue;
+        if (!parse_percent_slider_level(source.kind, value, percent)) continue;
         const bool cover = source.kind == PagePercentSliderKind::COVER_POSITION ||
                            source.kind == PagePercentSliderKind::COVER_TILT;
         if (copied) {

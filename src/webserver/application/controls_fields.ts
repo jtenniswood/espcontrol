@@ -561,7 +561,7 @@ export function createControlsFieldsFeature(
         options = options || {};
         return {
             iconHtml: cardIconHtml(cardIconSlug(b, helpers, options.iconFallback, options.iconField), options.iconExtraHtml || ""),
-            labelHtml: cardBadgeLabelHtml(helpers, options.label || "Configure", options.badge),
+            labelHtml: cardBadgeLabelHtml(helpers, options.label || "Configure", options.badge, options.sublabel),
             labelEditable: options.labelEditable !== false,
         };
     }

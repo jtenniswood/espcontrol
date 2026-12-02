@@ -11,6 +11,7 @@
 #include "page_image_source_url.h"
 #include "page_image_tile_policy.h"
 #include "page_modal_image_runtime.h"
+#include "timer_state_policy.h"
 
 namespace espcontrol::pages {
 struct PageImageTileSource {
@@ -18,7 +19,7 @@ struct PageImageTileSource {
   std::string_view entity, trigger;
   camera::RefreshMode refresh{camera::RefreshMode::OFF};
   uint32_t interval_ms{10000};
-  bool fit{false};
+  bool fit{false}, show_age{false}, show_image_age{false};
 };
 class PageImageTileEnvironment : public PageImageEnvironment {
  public:
@@ -37,6 +38,7 @@ struct PageImageTileSnapshot {
   bool bound{false}, pending{false}, can_open{false};
   PageImageTileStatus status{PageImageTileStatus::UNAVAILABLE};
   uint64_t asset{0};
+  uint32_t age_seconds{UINT32_MAX};
 };
 // A fixed policy record per leased downloader, sharing the pool with cover art.
 // Bind/unbind/observer work never allocates or starts I/O. Pump image maintenance,
@@ -45,12 +47,14 @@ template <size_t Slots>
 class PageImageTileRuntime final : public PageEntityObserver {
  public:
   using Now = uint32_t (*)();
+  using Epoch = int64_t (*)();
   PageImageTileRuntime(PageEntityStateRuntime& state, PageImageRuntime<Slots>& images,
-                       PageImageTileEnvironment& environment, Now now, uint64_t first_transfer = 1)
+                       PageImageTileEnvironment& environment, Now now, uint64_t first_transfer = 1, Epoch epoch = nullptr)
       : state_(state),
         images_(images),
         environment_(environment),
         now_(now),
+        epoch_(epoch),
         next_transfer_(first_transfer) {}
   ~PageImageTileRuntime() override {
     retire();
@@ -235,6 +239,14 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
       result.status = PageImageTileStatus::READY;
       result.asset = image.asset;
+      if (r.source.show_age && r.policy.last_tile_completed) {
+        const auto elapsed = (now_() - r.policy.last_tile_completed) / 1000;
+        result.age_seconds = elapsed < 60 ? elapsed : elapsed - elapsed % 60;
+      } else if (r.source.show_image_age && epoch_ && r.applied_image_epoch > 0) {
+        const auto elapsed = epoch_() - r.applied_image_epoch;
+        if (elapsed >= 0 && elapsed < UINT32_MAX)
+          result.age_seconds = static_cast<uint32_t>(elapsed < 60 ? elapsed : elapsed - elapsed % 60);
+      }
       return result;
     }
     if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
@@ -289,9 +301,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
       maintain(slot);
       auto& r = records_[slot];
       if (!r.token.binding) continue;
-      const auto status = snapshot(r.token).status;
-      if (status != r.status) {
-        r.status = status;
+      const auto surface = snapshot(r.token);
+      if (surface.status != r.status || surface.age_seconds != r.age_seconds) {
+        r.status = surface.status;
+        r.age_seconds = surface.age_seconds;
         ++revision_;
       }
     }
@@ -306,7 +319,8 @@ class PageImageTileRuntime final : public PageEntityObserver {
     PageImageRefreshState policy;
     std::string selected;
     uint64_t serial{0}, handled_asset{0};
-    uint32_t started{0}, deadline{0}, endpoint{0};
+    int64_t image_epoch{0}, requested_image_epoch{0}, applied_image_epoch{0};
+    uint32_t started{0}, deadline{0}, endpoint{0}, age_seconds{UINT32_MAX};
     PageImageTileStatus status{PageImageTileStatus::LOADING};
     bool dirty{false}, forced{false}, stale_unavailable{false}, cancelled_unavailable{false};
     bool request_scheduled{false}, deferred_scheduled{false}, failure_seen{false}, waiting{false},
@@ -382,6 +396,8 @@ class PageImageTileRuntime final : public PageEntityObserver {
     r.policy.schedule.in_flight = false;
   }
   void observe_primary(Record& r, std::string_view value) {
+    if (r.source.show_image_age && r.kind == PageImageEntityKind::IMAGE)
+      r.image_epoch = timer_state::parse_finish(value);
     const auto update = r.policy.primary(r.kind, value, now_());
     if (update == PageImagePrimaryUpdate::IGNORED) return;
     const bool unavailable = update == PageImagePrimaryUpdate::UNAVAILABLE;
@@ -468,6 +484,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (image.ready && !image.pending && !image.failed && image.asset != r.handled_asset) {
       r.handled_asset = image.asset;
       r.policy.picture.tile_applied = r.policy.picture.tile_requested;
+      r.applied_image_epoch = r.requested_image_epoch;
       r.policy.tile_succeeded(now);
       r.stale_unavailable = r.admission_failed = r.failure_seen = r.retry = false;
       if (r.request_scheduled && r.policy.schedule.open) r.policy.schedule.finished(now, true);
@@ -546,6 +563,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     r.options.max_source_dimension =
         page_image_size_source(url, r.options.width, r.options.height, environment_.maximum_source_side());
     r.policy.picture.tile_requested = r.policy.picture.latest;
+    r.requested_image_epoch = r.image_epoch;
     r.failure_seen = r.dirty = r.forced = r.admission_failed = false;
     r.request_scheduled = scheduled;
     r.deferred_scheduled = false;
@@ -558,6 +576,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
   PageImageRuntime<Slots>& images_;
   PageImageTileEnvironment& environment_;
   Now now_;
+  Epoch epoch_;
   std::array<Record, Slots> records_{};
   uint64_t revision_{0}, serial_{0}, next_transfer_{1};
   Expanded expanded_;

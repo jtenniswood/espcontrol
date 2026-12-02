@@ -20,7 +20,7 @@ export function registerAlarmCardTypes(
     cardUi: CardUiServices,
 ): void {
     const { renderButtonSettings } = cardUi;
-    const { condField } = fields;
+    const { cardBadgeLabelHtml, condField } = fields;
     const {
         alarmBehaviorSpec,
         alarmActionSpecs,
@@ -35,8 +35,6 @@ export function registerAlarmCardTypes(
         setAlarmVisibleActions,
         alarmIconDisplayMode,
         setAlarmIconDisplayMode,
-        alarmLabelDisplayMode,
-        setAlarmLabelDisplayMode,
         normalizeAlarmOptions,
     } = accessOptions;
     // Alarm cards: one-tap alarm_control_panel actions.
@@ -149,13 +147,6 @@ export function registerAlarmCardTypes(
             bindName: "entity",
             rerender: true,
             requiredMessage: "Add an alarm_control_panel entity before saving.",
-        },
-        labelDisplay: {
-            label: "Label Display",
-            options: [
-                ["name", "Name"],
-                ["status", "Status"],
-            ],
         },
         iconDisplay: {
             label: "Icon Display",
@@ -290,9 +281,7 @@ export function registerAlarmCardTypes(
                 placeholder: "e.g. House Alarm",
                 rerender: true,
             });
-            function setLabelVisible(this: any, value?: any) {
-                labelHost.classList.toggle("sp-visible", value === "name");
-            }
+            labelHost.classList.add("sp-visible");
             var iconHost: any = condField();
             helpers.renderCardIconPicker(iconHost, b, helpers, {
                 pickerIdSuffix: "alarm-icon-picker",
@@ -317,18 +306,6 @@ export function registerAlarmCardTypes(
             });
             setIconVisible(alarmIconDisplayMode(b));
             cardSettings.appendChild(iconHost);
-            helpers.renderCardSegmentControl(cardSettings, b, helpers, {
-                segment: Object.assign({}, ALARM_CARD_METADATA.labelDisplay, {
-                    value: function (this: any) { return alarmLabelDisplayMode(b); },
-                    onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                        setAlarmLabelDisplayMode(button, value);
-                        cardHelpers.saveField("options", button.options);
-                        setLabelVisible(value);
-                        renderQueue.schedule();
-                    },
-                }),
-            });
-            setLabelVisible(alarmLabelDisplayMode(b));
             cardSettings.appendChild(labelHost);
             panel.appendChild(cardSettingsDisclosure.panel);
             renderAlarmVisibleActionsField(modalSettings, b, helpers);
@@ -342,15 +319,12 @@ export function registerAlarmCardTypes(
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = (b.label && b.label.trim()) || (b.entity && b.entity.trim()) || "Alarm";
-            if (alarmLabelDisplayMode(b) === "status")
-                label = "Disarmed";
             var iconName: any = iconSlug(b.icon && b.icon !== "Auto" ? b.icon : "Security");
             if (alarmIconDisplayMode(b) === "status")
                 iconName = iconSlug("Shield Off");
             return {
                 iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>',
-                labelHtml: '<span class="sp-btn-label">' + helpers.escHtml(label) + '</span>',
-                labelEditable: alarmLabelDisplayMode(b) === "name",
+                labelHtml: cardBadgeLabelHtml(helpers, label, undefined, "Disarmed"),
             };
         },
     });

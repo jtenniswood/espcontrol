@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": [],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "reading"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "subpage_kind", "label": "Subpage Type", "kind": "choice",
       "values": ["", "switch", "lights", "climate", "presence", "media", "alarm", "cover", "garage", "gate", "lock", "vacuum", "lawn_mower", "weather", "sensor", "image"],
@@ -23,7 +24,7 @@
       "options": { "policy": "hook", "hook": "normalize_subpage_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["subpage_kind", "large_numbers"],
+    "canonicalOptionOrder": ["supporting_information", "subpage_kind", "large_numbers"],
     "optionHook": "normalize_subpage_options"
   },
   "default": {

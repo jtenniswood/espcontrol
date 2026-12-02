@@ -4136,49 +4136,20 @@ async function assertAlarmSettingsPanels(page, label) {
   );
 
   await cardSettings.locator("> .sp-disclosure-button").click();
-  assert(await cardSettings.getByText("Label Display", { exact: true }).isVisible(), `${label}: alarm card settings panel should contain label display controls`);
-  assert(await cardSettings.getByText("Icon Display", { exact: true }).isVisible(), `${label}: alarm card settings panel should contain icon display controls`);
-  const labelInput = page.locator("#sp-inp-alarm-label");
-  await labelInput.waitFor({ state: "attached" });
-  assert.strictEqual(
-    await labelInput.isVisible(),
-    false,
-    `${label}: alarm label input starts hidden when status label display is selected`,
-  );
-
-  await cardSettings
-    .locator(".sp-field")
-    .filter({ hasText: "Label Display" })
-    .getByRole("button", { name: "Name", exact: true })
-    .click();
-  assert(
-    await labelInput.isVisible(),
-    `${label}: alarm label input appears when name label display is selected`,
-  );
-  assert(
-    await labelInput.evaluate((el) => {
-      var field = el.closest(".sp-cond-field");
-      var displayField = field && field.previousElementSibling;
-      return !!(
-        field &&
-        field.classList.contains("sp-visible") &&
-        displayField &&
-        displayField.textContent.indexOf("Label Display") !== -1
-      );
-    }),
-    `${label}: alarm label input is shown directly below label display controls`,
-  );
-
-  await cardSettings
-    .locator(".sp-field")
-    .filter({ hasText: "Label Display" })
-    .getByRole("button", { name: "Status", exact: true })
-    .click();
-  assert.strictEqual(
-    await labelInput.isVisible(),
-    false,
-    `${label}: alarm label input hides again when status label display is selected`,
-  );
+  assert(await cardSettings.getByText("Icon Display", { exact: true }).isVisible());
+  await page.locator("#sp-inp-alarm-label").waitFor({ state: "visible" });
+  const alarmCard = page.locator('.sp-main [data-slot="6"]');
+  const layout = await alarmCard.evaluate(card => {
+    const name = card.querySelector(".sp-btn-label");
+    const status = card.querySelector(".sp-card-sublabel");
+    return {
+      name: name.textContent,
+      status: status.textContent,
+      above: name.getBoundingClientRect().bottom <= status.getBoundingClientRect().top,
+    };
+  });
+  assert(layout.name && layout.name !== layout.status && layout.above, `${label}: alarm keeps its name above the status`);
+  assert.strictEqual(layout.status, "Disarmed");
 
   await modalSettings.locator("> .sp-disclosure-button").click();
   assert(await modalSettings.getByText("Visible Actions", { exact: true }).isVisible(), `${label}: alarm modal settings panel should contain visible actions controls`);
@@ -6361,21 +6332,13 @@ async function assertInlineCardNames(page, nativeState, label) {
   await waitForNativeState(nativeState, () => fields(nativeState.document.buttons[1])[1] === "Garden camera", `${label}: image title saves`);
   assert.strictEqual(await title.locator(".sp-image-label-main").textContent(), "Garden camera");
   for (const [type, config] of [
-    ["climate status", "climate.hall;Hidden name;Thermostat;Auto;;;climate;;label_display=status"],
-    ["climate actual", "climate.hall;Hidden name;Thermostat;Auto;;;climate;;label_display=actual"],
-    ["climate target", "climate.hall;Hidden name;Thermostat;Auto;;;climate;;label_display=target"],
-    ["climate status with icon", "climate.hall;Hidden name;Thermostat;Auto;;;climate;;label_display=status,number_display=icon"],
     ["sensor text", ";Hidden name;Cog;Auto;sensor.machine;;sensor;text"],
     ["local sensor text", "room_temp;Hidden name;Cog;Auto;local;;sensor;text"],
     ["subpage text", ";Hidden name;Home;Auto;sensor.machine;;subpage;text"],
     ["media play status", "media_player.living;Hidden name;Auto;Auto;play_pause;;media;state"],
     ["media position status", "media_player.living;Hidden name;Auto;Auto;position;;media;state"],
-    ["media controls status", "media_player.living;Hidden name;Auto;Auto;control_modal;;media;;label_display=status"],
-    ["media controls default status", "media_player.living;Hidden name;Auto;Auto;control_modal;;media"],
+    ["media controls legacy state", "media_player.living;Hidden name;Auto;Auto;control_modal;;media;;supporting_information=off"],
     ["media track details", "media_player.living;Hidden name;Auto;Auto;now_playing;;media"],
-    ["alarm status", "alarm_control_panel.home;Hidden name;Security;Auto;;;alarm;;label_display=status"],
-    ["garage status", "cover.garage;Hidden name;Garage;Auto;;;garage;;label_display=status"],
-    ["gate status", "cover.gate;Hidden name;Gate;Auto;;;gate;;label_display=status"],
     ["weather condition", "weather.home;Hidden name;Auto;Auto;;;weather"],
     ["legacy weather forecast", "weather.home;Hidden name;Auto;Auto;;;weather_forecast"],
     ["calendar", "sensor.date;;Auto;Auto;;;calendar"],
@@ -6401,15 +6364,35 @@ async function assertInlineCardNames(page, nativeState, label) {
     }
   }
   // The same families must still rename and persist when they display the name.
-  for (const [type, config] of [
+  for (const [type, config, expectedDetail] of [
+    ["climate status", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=status"],
+    ["climate actual", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=actual"],
+    ["climate target", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=target"],
+    ["climate status with icon", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=status,number_display=icon"],
+    ["alarm status", "alarm_control_panel.home;Custom name;Security;Auto;;;alarm;;label_display=status"],
+    ["garage status", "cover.garage;Custom name;Garage;Auto;;;garage;;label_display=status"],
+    ["gate status", "cover.gate;Custom name;Gate;Auto;;;gate;;label_display=status"],
     ["climate", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=label"],
     ["climate icon", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=label,number_display=icon"],
+    ["climate off", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=off"],
+    ["cover off", "cover.blind;Custom name;Blinds;Auto;;;cover;;label_display=off"],
     ["sensor", ";Custom name;Cog;Auto;sensor.machine;;sensor;0"],
     ["local sensor", "room_temp;Custom name;Cog;Auto;local;;sensor;0"],
     ["subpage", ";Custom name;Home;Auto;;;subpage"],
-    ["media controls", "media_player.living;Custom name;Auto;Auto;control_modal;;media;;label_display=label"],
+    ["media controls status", "media_player.living;Custom name;Auto;Auto;control_modal;;media"],
+    ["media controls off", "media_player.living;Custom name;Auto;Auto;control_modal;;media;;supporting_information=off,label_display=label"],
     ["media playback", "media_player.living;Custom name;Auto;Auto;play_pause;;media"],
     ["media position", "media_player.living;Custom name;Auto;Auto;position;;media"],
+    ["switch reading status", "switch.plug;Custom name;Power Plug;Auto;sensor.power;W;;;supporting_information=reading"],
+    ["sensor reading status", ";Custom name;Cog;Auto;sensor.machine;;sensor;text;supporting_information=reading"],
+    ["cover position status", "cover.blind;Custom name;Blinds;Auto;toggle;;cover;;supporting_information=position"],
+    ["speaker group status", "media_player.living;Custom name;Auto;Auto;speaker_group;;media;;supporting_information=group"],
+    ["track position status", "media_player.living;Custom name;Auto;Auto;position;;media;;supporting_information=state"],
+    ["media source status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Spotify"],
+    ["media player status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=player,playlist_content_id=test", "Office Sonos"],
+    ["media type status", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;supporting_information=media_type,playlist_content_id=test,playlist_content_type=album", "Album"],
+    ["media playlist off", "media_player.office_sonos;Custom name;Music;Auto;playlist;;media;;playlist_content_id=test"],
+    ["slider off", "number.volume;Custom name;Auto;Auto;;;slider;;supporting_information=off"],
     ["alarm", "alarm_control_panel.home;Custom name;Security;Auto;;;alarm;;label_display=name"],
     ["garage", "cover.garage;Custom name;Garage;Auto;;;garage;;label_display=label"],
     ["gate", "cover.gate;Custom name;Gate;Auto;;;gate;;label_display=label"],
@@ -6417,6 +6400,16 @@ async function assertInlineCardNames(page, nativeState, label) {
     nativeState.document.buttons[1] = config;
     await seedNativeDocument(page, nativeState);
     await page.waitForFunction(() => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === "Custom name");
+    if (type.includes("status") || type === "climate actual" || type === "climate target") {
+      const detail = page.locator('.sp-main [data-slot="1"] .sp-card-sublabel');
+      if (expectedDetail) assert.strictEqual(await detail.textContent(), expectedDetail);
+      assert(await detail.isVisible() && await detail.textContent(), `${label}: ${type} retains supporting text`);
+      assert.strictEqual(await title.evaluate(el => getComputedStyle(el).whiteSpace), "nowrap");
+    }
+    if (type.endsWith(" off")) {
+      assert.strictEqual(await page.locator('.sp-main [data-slot="1"] .sp-card-sublabel').count(), 0);
+      assert.strictEqual(await title.evaluate(el => getComputedStyle(el).whiteSpace), "normal");
+    }
     await title.click();
     const renamed = "Renamed " + type;
     await input.fill(renamed);
@@ -6425,6 +6418,38 @@ async function assertInlineCardNames(page, nativeState, label) {
       `${label}: ${type} name mode persists the rename`);
     await seedNativeDocument(page, nativeState);
     await page.waitForFunction(value => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === value, renamed);
+  }
+  for (const [config, selected] of [
+    ["climate.hall;Hall Climate;Auto;Auto;;;climate", "Auto (Status)"],
+    ["climate.hall;Hall Actual;Auto;Auto;;;climate;;number_display=actual", "Auto (Target temperature)"],
+    ["light.hall;Hall Brightness;Auto;Auto;;;light_brightness", "Brightness"],
+    ["media_player.office;Office Playlist;Auto;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Source"],
+  ]) {
+    nativeState.document.buttons[1] = config;
+    await seedNativeDocument(page, nativeState);
+    await page.waitForFunction(name => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === name, fields(config)[1]);
+    const card = page.locator('.sp-main [data-slot="1"]');
+    if (!(await card.evaluate(el => el.classList.contains("sp-selected"))))
+      await card.click({ position: { x: 12, y: 12 } });
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    if (selected.startsWith("Auto ("))
+      await page.locator(".sp-settings-modal").getByRole("button", { name: "Card Settings", exact: true }).click();
+    const select = page.locator(".sp-settings-modal").getByLabel("Supporting Information", { exact: true });
+    assert.strictEqual(await select.locator("option").first().textContent(), "Off", `${label}: Off is the first dropdown option`);
+    assert.strictEqual(await select.locator("option:checked").textContent(), selected,
+      `${label}: the selected value is preserved`);
+    if (selected === "Auto (Target temperature)") {
+      assert.strictEqual(await select.locator('option[value="actual"]').count(), 0, "A temperature already shown above is excluded");
+    }
+    if (selected === "Auto (Status)") {
+      await select.selectOption("off");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await waitForNativeState(nativeState, () => fields(nativeState.document.buttons[1])[8]?.includes("label_display=off"),
+        `${label}: selecting Off saves the climate option`);
+    } else {
+      await page.locator(".sp-settings-close").click();
+    }
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
   }
   nativeState.document.buttons[1] = original;
   await seedNativeDocument(page, nativeState);

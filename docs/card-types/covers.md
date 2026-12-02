@@ -23,7 +23,8 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 3. Your Home Assistant cover entity needs to support tilt for **Slider: Tilt** mode to work.
 4. Enter an **Entity** — the Home Assistant cover entity you want to control (for example, `cover.office_blind`).
 5. Set a **Label** (optional) — shown at the bottom of the card. If left blank, the entity's friendly name from Home Assistant is used.
-6. Choose icons:
+6. For **All Controls** and position or tilt sliders, set **Supporting Information** to **Off** to hide the percentage and give a long card name more room.
+7. Choose icons:
    - Slider and Toggle modes use **Closed Icon** and **Open Icon**.
    - Open, Close, Stop, and Set Position use one **Icon**.
 
@@ -32,7 +33,7 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 ### All Controls Interaction
 
 - **Tap** the card to open the full-screen cover controls.
-- The card fill shows the current cover position, using the same closed-amount fill as the position slider.
+- The card fill shows how far the cover is closed. With **Supporting Information** on, the line below the card name shows the open percentage from Home Assistant. It shows **--** while the position is unavailable.
 - The **Simple Controls** tab shows the supported actions: **Up**, **Stop**, and **Down**. For tilt-only covers, these use Home Assistant's tilt commands.
 - The **Position** tab lets you drag the cover position from 0 to 100 percent, and is hidden when the entity does not support position control.
 - The **Tilt** tab appears only when the Home Assistant cover entity supports tilt, and lets you drag the cover tilt from 0 to 100 percent.
@@ -41,6 +42,7 @@ A cover card lets you control a Home Assistant cover entity — blinds, shutters
 
 ### Slider Interaction
 
+- With **Supporting Information** on, the open or tilt percentage follows your finger below the card name while dragging.
 - **Drag** the slider to set the selected cover value from 0 to 100.
 - In **Position** mode, releasing the slider sends the new position to Home Assistant via `cover.set_cover_position`.
 - In **Tilt** mode, releasing the slider sends the new tilt value to Home Assistant via `cover.set_cover_tilt_position`.

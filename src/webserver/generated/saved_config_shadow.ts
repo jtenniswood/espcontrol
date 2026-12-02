@@ -47,6 +47,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "state_entity",
       "state_unit",
       "state_precision",
@@ -103,6 +104,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "large_numbers",
       "time_unit",
       "active_color",
@@ -160,6 +162,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "label_display",
       "number_display",
       "cover_art_details",
@@ -171,6 +174,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "playlist_content_id",
       "playlist_content_type",
       "playlist_player_source",
+      "playlist_player_label",
       "large_numbers"
     ],
     "optionHook": "normalize_media_options"
@@ -225,7 +229,10 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": [],
+    "canonicalOptionOrder": [
+      "supporting_information",
+      "battery_entity"
+    ],
     "migrationActions": [
       "legacy_vacuum_start",
       "legacy_vacuum_dock"

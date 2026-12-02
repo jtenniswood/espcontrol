@@ -26,6 +26,7 @@ You can change the closed or open icon if your sensor needs a different look.
 
 ## How It Works on the Panel
 
+- Enable **Show Status** to display **Open**, **Closed**, or **Unavailable** below the card name. The default is icon-only.
 - The card is read-only, so tapping it does nothing.
 - The icon changes when Home Assistant reports an active state such as `on`, `open`, `opening`, `closing`, or `unlocked`.
 - By default, **Lit When Open** is on, so the card uses the normal active/on colour when open. Turn it off if you only want the icon to change.

@@ -91,6 +91,7 @@ class CardEmitter {
         in_subpage ? cards::Surface::SUBPAGE : cards::Surface::MAIN_GRID);
     if (!context.known || (in_subpage && !context.allow_in_subpage)) return false;
     if (context.family == cards::Family::MEDIA && config.entity.empty()) return true;
+    const auto detail = additional_card_supporting_information(config.type, config.sensor, config.precision, config.options);
     if (action_card_option_select(config) || context.runtime.driver == Driver::OPTION_SELECT)
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
     switch (context.runtime.driver) {
@@ -100,9 +101,7 @@ class CardEmitter {
         return pair(action_card_state_entity(config));
       case Driver::ALARM:
         return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
-               (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==
-                    "status" ||
-                friendly(config, config.entity));
+               friendly(config, config.entity);
       case Driver::ALARM_ACTION:
         return pair(config.entity) && attributes(config.entity,{"arm_mode","delay"});
       case Driver::DATE_TIME:
@@ -122,9 +121,12 @@ class CardEmitter {
       case Driver::COVER:
         return slider(config,context.runtime.driver == Driver::COVER_TILT);
       case Driver::COVER_TOGGLE:
-        return pair(config.entity) && friendly(config,config.entity);
+        return pair(config.entity) && friendly(config,config.entity) &&
+               (detail != "position" || pair(config.entity, "current_position"));
       case Driver::COVER_COMMAND:
-        return pair(config.entity,"supported_features") && friendly(config,config.entity);
+        return pair(config.entity,"supported_features") && friendly(config,config.entity) &&
+               (detail.empty() || pair(config.entity)) &&
+               (detail != "position" || pair(config.entity, "current_position"));
       case Driver::STATUS_ENTITY:
         return pair(config.sensor) && friendly(config,config.sensor);
       case Driver::FAN:
@@ -135,14 +137,14 @@ class CardEmitter {
         if (context.runtime.type == Type::GARAGE) {
           const bool status = normalize_garage_label_display(cfg_option_value(config.options,"label_display")) == "status";
           if (card_runtime_garage_command_mode(config.sensor) && !status) return true;
-          return pair(config.entity) && (status || friendly(config,config.entity));
+          return pair(config.entity) && (card_runtime_garage_command_mode(config.sensor) || friendly(config,config.entity));
         }
         if (context.runtime.type == Type::GATE) {
-          const bool status = normalize_gate_label_display(cfg_option_value(config.options,"label_display")) == "status";
           const bool command = card_runtime_gate_command_mode(config.sensor);
-          return pair(config.entity) && (status || command || friendly(config,config.entity));
+          return pair(config.entity) && (command || friendly(config,config.entity));
         }
-        return card_runtime_lock_command_mode(config.sensor) || (pair(config.entity) && friendly(config,config.entity));
+        if (card_runtime_lock_command_mode(config.sensor)) return detail.empty() || pair(config.entity);
+        return pair(config.entity) && friendly(config,config.entity);
       }
       case Driver::NUMERIC:
         return slider(config,false);
@@ -150,7 +152,8 @@ class CardEmitter {
         return pair(config.entity) && pair(config.entity,"color_temp_kelvin") && friendly(config,config.entity);
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
-            {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
+            {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"}) &&
+               (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));
@@ -160,15 +163,20 @@ class CardEmitter {
         const auto colors = sensor_color_rules(config.options);
         if (!colors.rules.empty() && !pair(colors.entity)) return false;
         if (!pair(config.sensor)) return false;
-        if (config.precision == "text") return true;
+        if (config.precision == "text" && detail != "reading") return true;
         if (config.precision == "time" && cfg_option_value(config.options,SENSOR_TIME_UNIT_OPTION).empty() &&
             !pair(config.sensor,"unit_of_measurement")) return false;
         return friendly(config,config.sensor);
       }
       case Driver::VACUUM:
-        return (!card_runtime_vacuum_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
-      case Driver::LAWN_MOWER:
-        return (!card_runtime_lawn_mower_state_mode(config.sensor) && !(in_subpage && aggregate_parent)) || pair(config.entity);
+      case Driver::LAWN_MOWER: {
+        const bool needs_state = context.runtime.driver == Driver::VACUUM
+                                     ? card_runtime_vacuum_state_mode(config.sensor)
+                                     : card_runtime_lawn_mower_state_mode(config.sensor);
+        if ((needs_state || !detail.empty() || (in_subpage && aggregate_parent)) && !pair(config.entity)) return false;
+        return (config.sensor != "status" || friendly(config, config.entity)) &&
+               (detail != "battery" || (pair(config.entity, "battery_level") && pair(robot_battery_entity(config.options))));
+      }
       case Driver::WEATHER:
         if (card_runtime_weather_forecast_supported() &&
             admission::daily_forecast(config.type, config.precision, config.options)) return true;
@@ -186,6 +194,9 @@ class CardEmitter {
         if (weather_metric_mode(config.precision) || config.precision == "rainfall")
           return (config.precision == "rainfall" && !config.unit.empty()) ||
                  pair(config.entity, "unit_of_measurement");
+        if (detail == "temperature" || detail == "apparent_temperature")
+          return pair(config.entity, detail.c_str()) && pair(config.entity, "temperature_unit");
+        if (detail == "humidity") return pair(config.entity, "humidity");
         return true;
       case Driver::IMAGE: {
         if (!starts(config.entity,"camera.") && !starts(config.entity,"image.")) return true;
@@ -205,7 +216,7 @@ class CardEmitter {
             attributes(config.entity,{"duration","remaining","finishes_at"}) && friendly(config,config.entity));
       case Driver::SUBPAGE:
         if (!config.sensor.empty() && config.sensor != "indicator")
-          return pair(config.sensor) && (config.precision == "text" || friendly(config,config.sensor));
+          return pair(config.sensor) && ((config.precision == "text" && detail != "reading") || friendly(config,config.sensor));
         if (config.sensor == "indicator" && !config.entity.empty())
           return friendly(config,config.entity) && pair(config.entity) &&
               (normalize_subpage_kind(cfg_option_value(config.options,"subpage_kind")) != "climate" ||
@@ -218,9 +229,11 @@ class CardEmitter {
       case Driver::MEDIA_VOLUME:
         return pair(config.entity) && attributes(config.entity,{"volume_level","supported_features"}) && friendly(config,config.entity);
       case Driver::MEDIA_POSITION:
-        return pair(config.entity) && progress(config.entity);
+        return pair(config.entity) && progress(config.entity) &&
+               (detail != "track_title" || pair(config.entity, "media_title"));
       case Driver::MEDIA_PLAYLIST:
-        return pair(config.entity) && content(config.entity);
+        return pair(config.entity) && content(config.entity) &&
+               (detail != "player" || pair(config.entity, "friendly_name"));
       case Driver::MEDIA_NOW_PLAYING:
         if (cfg_option_token_present(config.options, MEDIA_COVER_ART_OPTION)) return cover_art(config);
         return content(config.entity) && pair(config.entity,"source") && metadata(config.entity) &&

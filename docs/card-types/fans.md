@@ -38,11 +38,12 @@ Use Fan cards when you want fan-specific controls. Use [Slider](/card-types/slid
 ## How It Works on the Panel
 
 - **All Controls** keeps the configured label on the tile, or the Home Assistant friendly name when the label is blank. Tapping it opens a full-screen fan view with Power, Speed, Preset, Oscillation, Direction, and an optional Light tab. The panel hides tabs that the selected fan or configured light do not support.
+- In **All Controls**, choose **Supporting Information → Speed**, **Preset**, or **Power state** below the card name. **Speed** is the default. Choose **Off** to hide the line.
 - **Switch** behaves like a fan-specific Switch card with separate off and on icons.
-- **Speed** behaves like a vertical slider and follows fan speed changes made elsewhere in Home Assistant.
+- **Speed** shows the current percentage below the card name. The value follows the slider as you drag and updates when Home Assistant reports a change.
 - **Oscillation** shows and toggles the current oscillation state.
 - **Direction** sends the supported direction change for the fan integration.
-- **Preset** opens a picker using the preset modes Home Assistant reports for the entity.
+- **Preset** shows the current preset below the card name and opens a picker with the modes Home Assistant reports.
 
 Not every Home Assistant fan integration supports every feature. If a control does not appear to do anything, check the fan entity in Home Assistant and confirm the integration exposes that capability.
 

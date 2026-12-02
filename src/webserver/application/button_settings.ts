@@ -1,3 +1,4 @@
+import { additionalSupportingMode, additionalSupportingModes, preserveAdditionalSupportingInformation, renderAdditionalSupportingInformation } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
@@ -238,12 +239,21 @@ export function createButtonSettingsFeature(
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
         let syncThresholdVisibility: (() => void) | undefined;
+        let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
+        const supportingType = b.type;
+        let addedInformation = additionalSupportingMode(b);
+        function retainSupportingInformation() {
+            if (b.type === supportingType && addedInformation)
+                b.options = preserveAdditionalSupportingInformation(b, "supporting_information=" + addedInformation);
+        }
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
         }
         function saveField(this: any, field?: any, val?: any) {
+            retainSupportingInformation();
             markDraftDirty();
+            syncSupportingInformation?.();
             if (field === "precision") syncConditionalPrecision?.();
         }
         function fieldContainer(this: any, input?: any) {
@@ -878,6 +888,22 @@ export function createButtonSettingsFeature(
             });
             panel.appendChild(patternField.field);
         }
+        retainSupportingInformation();
+        const supportingInformationPanel = document.createElement("div");
+        panel.appendChild(supportingInformationPanel);
+        let supportingModes = "";
+        syncSupportingInformation = () => {
+            const modes = additionalSupportingModes(b).join(",");
+            if (supportingModes === modes) return;
+            supportingModes = modes;
+            supportingInformationPanel.replaceChildren();
+            renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, mode => {
+                addedInformation = mode;
+                retainSupportingInformation();
+                markDraftDirty();
+            });
+        };
+        syncSupportingInformation();
         const hasConditionalColourSettings = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
         let resetConditionalColours: (() => void) | undefined;

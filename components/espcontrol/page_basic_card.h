@@ -82,6 +82,10 @@ struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
 };
+enum class BasicSupportingInformation : uint8_t {
+  OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE, MEDIA_SOURCE, MEDIA_PLAYER, MEDIA_TYPE, POWER, FINISHES_AT, TRACK_TITLE,
+  APPARENT_TEMPERATURE, HUMIDITY, IMAGE_AGE
+};
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
@@ -98,6 +102,7 @@ struct BasicCardDefinition {
     AlarmCardOptions alarm;
     BasicImageOptions image;
     bool qr_tile;
+    bool show_status;
     bool screensaver_on_lock;
   };
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
@@ -105,7 +110,7 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload or colour rule source.
+  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
@@ -115,7 +120,9 @@ struct BasicCardDefinition {
   std::string_view qr_payload() const {
     return time_unit;
   }
-  bool text_overlay{false};
+  std::string_view media_shortcut_caption() const { return time_unit; }
+  bool text_overlay{false}, hide_sublabel{false};
+  BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};
@@ -163,7 +170,8 @@ struct PageAlarmCardSnapshot {
 };
 struct BasicCardState {
   bool on{false}, numeric{false}, formatted_label{false}, climate_icon_on{false}, cover_icon_open{false};
-  std::string_view label,unit,media_title,media_artist;
+  std::string_view label,unit,media_title,media_artist,sublabel;
+  bool formatted_sublabel{false};
   bool media_external_input{false}, media_idle{false}, media_source_title{false};
   PageMediaVolumeSnapshot media_volume;
   PagePercentSliderSnapshot percent_slider;
@@ -184,6 +192,7 @@ struct BasicCardState {
 // nor owns a copy of HA state. The result's views last until the next delivery.
 std::string_view basic_folder_child_indicator(const PageStore &,CardId);
 const char *basic_card_default_label(const BasicCardDefinition &,PageCardTranslate translate=nullptr);
+void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool tilt, PageCardTranslate translate);
 bool read_basic_indicator(ConfigurationHandle,std::string_view,PageEntityStateRuntime &,BasicFolderMode=BasicFolderMode::ENTITY);
 PagePercentSliderSnapshot read_basic_percent_slider(const BasicCardDefinition&, ConfigurationHandle,
                                                     PageEntityStateRuntime&, PagePercentSliderRuntime*);
