@@ -21,9 +21,9 @@ Long readings are truncated. When the bar is full, middle elements are omitted f
 ## Available elements
 
 - **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose **Home Assistant** and a `sensor` entity, or **Local sensor** and a numeric sensor on the panel. Local readings continue working without Home Assistant. The local picker includes internal diagnostics; you can also enter the sensor's ESPHome `object_id` manually.
-- **Clock:** follows the device's [time format and timezone](/features/clock).
+- **Clock:** follows the device's [time format and timezone](/settings/system#time).
 - **Connectivity / settings:** shows network status. Tap it on the panel to open Settings.
-- **Night mode:** shows a moon while the [Night Schedule](/features/screen-schedule) is in its night period. Its space closes up when inactive.
+- **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.
 - **Device battery status:** available on battery-capable hardware.
 
 Sensor elements support an optional icon, short label, unit suffix and decimal places. Choose an icon using the same searchable picker as cards; it appears to the left of the label and reading. Choose **None** to remove it. Set the unit to match the sensor's reading; changing the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
