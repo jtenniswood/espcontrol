@@ -122,7 +122,7 @@ export function createSettingsSystemSectionFeature(
         prompt.readOnly = true;
         prompt.rows = 7;
         const promptLabel = fieldLabel("Setup prompt", prompt.id);
-        prompt.value = `Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.`;
+        prompt.value = `Help me connect my EspControl display using MCP. The Streamable HTTP URL is ${address}. Follow the setup guide at ${MCP_SETUP_GUIDE} to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.`;
         const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
 
         async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {

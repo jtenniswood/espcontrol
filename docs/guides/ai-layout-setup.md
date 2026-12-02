@@ -5,12 +5,12 @@ description: Connect a local AI assistant to your EspControl display and arrange
 
 # Arrange an EspControl Dashboard with AI
 
-Use **espdesktop** to arrange cards on your display and **Home Assistant** to find the right devices for a room. Use a local AI session that can reach both over your home network or private VPN.
+Use your AI assistant to arrange cards on your EspControl display. Connect **Home Assistant** to find the right devices for each room. Start a local AI session that can reach both over your home network or private VPN.
 
 ## Connect your AI assistant
 
 1. On your display, open **System > MCP Server** and turn on **Allow AI layout access**. It’s off by default.
-2. Select **Copy URL** and add it to your AI client as **espdesktop** using **Streamable HTTP**. On the S3, close the display’s settings tab before testing the connection.
+2. Select **Copy URL** and add it to your AI client as **espcontrol** using **Streamable HTTP**. On the S3, close the display’s settings tab before testing the connection.
 3. Ask your assistant what’s on the display. You can also use **Copy prompt** in the display’s settings for help connecting.
 
 ### Choose your AI client
@@ -22,8 +22,8 @@ In the ChatGPT desktop app, go to **Settings > MCP servers > Add server**. Choos
 For the CLI or IDE, add this entry to `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Use your display’s URL.
 
 ```toml
-[mcp_servers.espdesktop]
-url = "http://panel.local/api/v1/espdesktop/mcp"
+[mcp_servers.espcontrol]
+url = "PASTE_DISPLAY_URL_HERE"
 ```
 
 Check the connection with `/mcp`. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
@@ -37,9 +37,9 @@ Add this entry to your project’s `.mcp.json` using your display’s URL. Appro
 ```json
 {
   "mcpServers": {
-    "espdesktop": {
+    "espcontrol": {
       "type": "http",
-      "url": "http://panel.local/api/v1/espdesktop/mcp"
+      "url": "PASTE_DISPLAY_URL_HERE"
     }
   }
 }
@@ -55,13 +55,13 @@ Open **Chat: Open Customizations > MCP Servers** from the Command Palette. Add a
 
 ::: details Cursor
 
-In your personal `~/.cursor/mcp.json`, add an `espdesktop` entry under `mcpServers`. Set `url` to the display’s Server URL, then check the server in **Customize**. [Cursor MCP configuration](https://cursor.com/docs/mcp)
+In your personal `~/.cursor/mcp.json`, add an `espcontrol` entry under `mcpServers`. Set `url` to the display’s Server URL, then check the server in **Customize**. [Cursor MCP configuration](https://cursor.com/docs/mcp)
 
 :::
 
 ::: details Google Antigravity
 
-Open the [MCP configuration for your Antigravity client](https://antigravity.google/docs/mcp). In your personal `mcp_config.json`, add an `espdesktop` entry under `mcpServers`. Set `serverUrl` to the display’s Server URL and reload the client.
+Open the [MCP configuration for your Antigravity client](https://antigravity.google/docs/mcp). In your personal `mcp_config.json`, add an `espcontrol` entry under `mcpServers`. Set `serverUrl` to the display’s Server URL and reload the client.
 
 :::
 

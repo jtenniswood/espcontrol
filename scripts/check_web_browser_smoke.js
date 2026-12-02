@@ -6518,6 +6518,7 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     assert(await promptField.isVisible(), "the setup prompt is visible before copying");
     const visiblePrompt = await promptField.inputValue();
     assert(visiblePrompt.includes(serverUrl) && visiblePrompt.includes("ai-layout-setup"));
+    assert(visiblePrompt.startsWith("Help me connect my EspControl display using MCP."));
     assert(!/key|token/i.test(visiblePrompt), "the setup prompt has no pairing-key step");
 
     const copyPrompt = page.getByRole("button", { name: "Copy prompt" });
