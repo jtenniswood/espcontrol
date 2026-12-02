@@ -70,14 +70,15 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
     ...agendaSettings("agenda"),
     renderPreview(_button, helpers) {
       const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
-      const large = rowSpan >= 2 && colSpan >= 2;
+      const tall = rowSpan > 1;
       return {
         buttonClass: "sp-agenda-card",
-        iconHtml: large ? '<span class="sp-agenda"><strong>Today</strong>' +
+        iconHtml: (tall ? '<span class="sp-btn-icon mdi mdi-calendar" aria-hidden="true"></span>' : "") +
+          (tall || colSpan > 1 ? '<span class="sp-agenda"><strong>Today</strong>' +
           '<span class="sp-agenda-events"><span>All day</span><span>School holidays</span>' +
           '<span>09:30</span><span>Dentist</span><span>16:00</span><span>Football practice</span></span>' +
           '<span class="sp-agenda-overflow">+2 more</span></span>' :
-          '<span class="sp-agenda">Resize to Large</span>',
+          '<span class="sp-agenda">Resize to Large</span>'),
         labelHtml: "",
         labelEditable: false,
       };

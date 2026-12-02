@@ -1008,7 +1008,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     else
       lv_obj_clear_state(w.button, LV_STATE_USER_2);
     if (timer_card(s)) s.pending_target = -1;
-    if (percent_card(s) || number_card(s) || temperature_card(s)) {
+    if (percent_card(s) || number_card(s) || temperature_card(s) ||
+        (s.definition && s.definition->definition.kind == BasicCardKind::AGENDA &&
+         s.definition->definition.agenda.view == AgendaView::TODAY)) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       if (temperature_card(s)) {
@@ -2866,16 +2868,17 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_invalidate(w.forecast);
     }
   }
-  static bool agenda_large(const Shell& shell) {
-    return shell.cell.row_span >= 2 && shell.cell.column_span >= 2;
+  static bool agenda_has_room(const Shell& shell) {
+    return shell.cell.row_span > 1 || shell.cell.column_span > 1;
   }
   void update_agenda(Shell& shell) {
     const auto& w = widgets_[shell.index];
-    if (agenda_large(shell)) {
+    if (agenda_has_room(shell)) {
       bool loading;
       actions_.agenda(actions_.owner, shell.definition->definition.entity, true, loading);
     }
-    for (auto* object : {w.icon, w.label, w.sensor_container})
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, shell.cell.row_span == 1);
+    for (auto* object : {w.label, w.sensor_container})
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_invalidate(w.forecast);
@@ -2885,6 +2888,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_area_t area;
     lv_obj_get_coords(w.forecast, &area);
     const int32_t width = lv_area_get_width(&area);
+    const int32_t height = lv_area_get_height(&area);
     const auto* heading = theme_.label_font ? theme_.label_font
                                           : lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
     const auto* body = theme_.forecast_small_font ? theme_.forecast_small_font : heading;
@@ -2901,7 +2905,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     };
     const auto draw = [&](const char* text, const lv_font_t* font, int32_t x, int32_t y,
                           int32_t available, lv_opa_t opacity = LV_OPA_COVER) {
-      if (available <= 0 || y + font->line_height > lv_area_get_height(&area)) return;
+      if (available <= 0 || y + font->line_height > height) return;
       char shortened[101]{};
       if (measure(text, font) > available) {
         const auto ellipsis_width = measure("…", font);
@@ -2927,7 +2931,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_draw_label(layer, &label, &bounds);
     };
     const auto& definition = shell.definition->definition;
-    if (!agenda_large(shell)) {
+    if (!agenda_has_room(shell)) {
       draw(translate("Resize to Large"), body, 0, 0, width);
       return;
     }
@@ -2935,11 +2939,21 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto* current = actions_.agenda(actions_.owner, definition.entity, false, loading);
     const int32_t line = body->line_height;
     const int32_t gap = std::max<int32_t>(2, line / 6);
-    draw(translate("Today"), heading, 0, 0, width);
-    int32_t y = heading->line_height + gap;
+    const bool bottom = shell.cell.row_span > 1;
+    const auto* icon_font = lv_obj_get_style_text_font(w.icon, LV_PART_MAIN);
+    const int32_t icon_scale = theme_.device_width_profile ? theme_.icon_scale_y : LV_SCALE_NONE;
+    const int32_t top = bottom ? (icon_font->line_height * icon_scale + LV_SCALE_NONE - 1) /
+                                     LV_SCALE_NONE + gap : 0;
+    const int32_t row_height = line + gap;
+    const int32_t available_rows = std::max<int32_t>(0, (height - top - heading->line_height) / row_height);
+    const auto content_top = [&](int32_t rows) {
+      return bottom ? std::max(top, height - heading->line_height - rows * row_height) : 0;
+    };
     if (!current || !current->count) {
       const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";
-      draw(translate(text), body, 0, y, width);
+      const auto y = content_top(std::min<int32_t>(1, available_rows));
+      draw(translate("Today"), heading, 0, y, width);
+      draw(translate(text), body, 0, y + heading->line_height + gap, width);
       return;
     }
     const auto snapshot = *current;
@@ -2947,15 +2961,17 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto time_width = std::min(width / 2, std::max(measure(all_day, body), measure("00:00", body)));
     const int32_t title_x = time_width + 2 * gap;
     // On compact profiles leave room for the overflow count and use the rows that fit.
-    const auto available_rows = std::max<int32_t>(0, (lv_area_get_height(&area) - y + gap) / (line + gap));
     const auto visible = std::min<int32_t>(snapshot.count,
       std::max<int32_t>(0, available_rows - ((snapshot.more || available_rows < snapshot.count) ? 1 : 0)));
-    for (int32_t n = 0; n < visible; ++n, y += line + gap) {
+    const auto more = snapshot.more + (snapshot.count - visible);
+    int32_t y = content_top(visible + (more && available_rows > 0 ? 1 : 0));
+    draw(translate("Today"), heading, 0, y, width);
+    y += heading->line_height + gap;
+    for (int32_t n = 0; n < visible; ++n, y += row_height) {
       const auto& row = snapshot.rows[n];
       draw(row.time[0] ? row.time : all_day, body, 0, y, time_width, LV_OPA_70);
       draw(row.title[0] ? row.title : translate("Untitled event"), body, title_x, y, width - title_x);
     }
-    const auto more = snapshot.more + (snapshot.count - visible);
     if (more) {
       char text[80];
       std::snprintf(text, sizeof(text), "+%lu %s", static_cast<unsigned long>(more), translate("more"));

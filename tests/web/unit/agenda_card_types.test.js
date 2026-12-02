@@ -10,6 +10,7 @@ const { createCardRegistry } = loadTypeScriptModule(path.join(web, "application/
 const { registerAgendaCardType } = loadTypeScriptModule(path.join(web, "cards/agenda.ts"));
 const { registerCalendarCardTypes } = loadTypeScriptModule(path.join(web, "cards/calendar.ts"));
 const { cardTypePickerOptions, registryValue } = loadTypeScriptModule(path.join(web, "features/preview.ts"));
+const { CARD_SIZE_DEFINITIONS } = loadTypeScriptModule(path.join(web, "model/grid.ts"));
 
 test("the card picker groups Agenda, Now, and Next under Calendar", () => {
   const registry = createCardRegistry();
@@ -66,4 +67,14 @@ test("switching Calendar subtypes keeps the selected entity and supporting infor
   assert.equal(button.entity, "calendar.family");
   assert.equal(button.options, "supporting_information=time_range");
   assert.deepEqual(redraws, ["settings", "preview", "settings", "preview", "settings", "preview"]);
+});
+
+test("Agenda shows events for every expanded size and adds an icon on taller cards", () => {
+  const registry = createCardRegistry();
+  registerAgendaCardType(registry, {});
+  for (const { size, rowSpan, colSpan } of CARD_SIZE_DEFINITIONS) {
+    const preview = registry.definitions.agenda.renderPreview({}, { cardSize: size });
+    assert.equal(preview.iconHtml.includes("School holidays"), rowSpan > 1 || colSpan > 1);
+    assert.equal(preview.iconHtml.includes("mdi-calendar"), rowSpan > 1);
+  }
 });

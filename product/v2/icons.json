@@ -6,6 +6,12 @@
   },
   "structural": [
     {
+      "name": "Calendar",
+      "codepoint": "F00ED",
+      "mdi": "calendar",
+      "comment": "Agenda card icon"
+    },
+    {
       "name": "Wifi Off",
       "codepoint": "F05AA",
       "mdi": "wifi-off",

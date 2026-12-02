@@ -13,7 +13,7 @@
     "cardTypes": 48,
     "entityNames": 118,
     "icons": 505,
-    "structuralIcons": 28,
+    "structuralIcons": 29,
     "compatibilityFixtureGroups": 2
   },
   "deviceProfiles": {
@@ -8589,6 +8589,12 @@
       "mdi": "cog"
     },
     "structural": [
+      {
+        "name": "Calendar",
+        "codepoint": "F00ED",
+        "mdi": "calendar",
+        "comment": "Agenda card icon"
+      },
       {
         "name": "Wifi Off",
         "codepoint": "F05AA",

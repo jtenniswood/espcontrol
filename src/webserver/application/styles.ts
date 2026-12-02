@@ -122,6 +122,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-forecast-preview{white-space:nowrap;gap:0}" +
         ".sp-btn.sp-rainfall-card>.sp-btn-label{max-height:none}" +
         ".sp-weather-daily-card{font-size:var(--btn-label)}" +
+        ".sp-agenda-card>.sp-btn-icon{position:static;flex:none;margin-bottom:.3em}.sp-agenda-card>.sp-btn-icon+.sp-agenda{margin-top:auto}" +
         ".sp-agenda{display:grid;gap:.35em;min-width:0;width:100%;font-size:var(--btn-label);text-align:left;line-height:1.2;overflow:hidden}" +
         ".sp-agenda-events{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3em .7em;font-size:.86em}" +
         ".sp-agenda-events span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-events span:nth-child(odd),.sp-agenda-overflow{opacity:.7}" +
