@@ -42,6 +42,9 @@ void dispatch() {
 void lv_obj_add_event_cb(lv_obj_t *, Callback callback, int, void *) { callbacks.push_back(callback); }
 void *lv_event_get_target(lv_event_t *event) { return event->target; }
 bool lv_obj_has_flag(lv_obj_t *object, int) { return object->hidden; }
+namespace espcontrol::lvgl_flags {
+template<int Flag> bool is_set(lv_obj_t *object) { return lv_obj_has_flag(object, Flag); }
+}
 void lv_obj_move_foreground(lv_obj_t *object) {
   assert(object);
   if (!children.empty() && children.back() == object) return;

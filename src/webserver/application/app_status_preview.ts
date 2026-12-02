@@ -262,7 +262,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         if (state.editingSubpage != null) {
             title = document.createElement("span");
             title.className = "sp-clockbar-subpage-title";
-            title.textContent = String(state.buttons[state.editingSubpage - 1]?.label || "Subpage");
+            const owner = editorPageOwner(state.editingSubpage, state.buttons, state.subpages);
+            title.textContent = String(owner?.label || "").trim() || "Subpage";
             els.clockBarSections.left.appendChild(title);
         }
         for (const item of items) {
