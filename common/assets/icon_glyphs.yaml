@@ -28,6 +28,7 @@
 - "\U000F0042"  # mdi-arrow-bottom-left
 - "\U000F004D"  # mdi-arrow-left
 - "\U000F005B"  # mdi-arrow-top-left
+- "\U000F05FC"  # mdi-login-variant (Media Source tab (matches Home Assistant's source icon))
 - "\U000F0141"  # mdi-chevron-left
 - "\U000F0142"  # mdi-chevron-right
 - "\U000F0004"  # mdi-account

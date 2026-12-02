@@ -242,6 +242,17 @@ struct PageMediaControlModalFamily {
     // Known media capabilities occupy the low 32 bits. Avoid narrowing an
     // overflowing signed parse before applying the shared capability policies.
     snapshot.supported_features = static_cast<int>(mask & 0x7fffffffU);
+    const auto sources = read("source_list");
+    std::vector<std::string> source_list;
+    if (sources.status == PageEntityStatus::AVAILABLE)
+      source_list = option_select_parse_options(std::string(sources.value.substr(0, OPTION_SELECT_OPTIONS_TEXT_MAX_LEN)));
+    if (source_list.size() > state.rows) source_list.resize(state.rows);
+    snapshot.source_list = &source_list;
+    const auto selected = read("source");
+    snapshot.selected_source = selected.value.substr(0, OPTION_SELECT_OPTIONS_TEXT_MAX_LEN);
+    snapshot.selected_source_known = selected.status == PageEntityStatus::AVAILABLE &&
+        !snapshot.selected_source.empty() && snapshot.selected_source != "unknown" &&
+        snapshot.selected_source != "unavailable";
     const auto shuffle = read("shuffle"), repeat = read("repeat");
     snapshot.shuffle_known =
         shuffle.status == PageEntityStatus::AVAILABLE &&

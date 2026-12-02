@@ -13,7 +13,7 @@
     "cardTypes": 45,
     "entityNames": 118,
     "icons": 503,
-    "structuralIcons": 28,
+    "structuralIcons": 29,
     "compatibilityFixtureGroups": 2
   },
   "deviceProfiles": {
@@ -5122,9 +5122,10 @@
               "progress",
               "volume",
               "speakers",
+              "source",
               "power"
             ],
-            "defaultValue": "controls|progress|volume|speakers",
+            "defaultValue": "controls|progress|volume|speakers|source",
             "omitDefault": true,
             "applicability": [
               {
@@ -8513,6 +8514,12 @@
         "name": "Wind arrow-top-left",
         "codepoint": "F005B",
         "mdi": "arrow-top-left"
+      },
+      {
+        "name": "Login Variant",
+        "codepoint": "F05FC",
+        "mdi": "login-variant",
+        "comment": "Media Source tab (matches Home Assistant's source icon)"
       }
     ],
     "icons": [
