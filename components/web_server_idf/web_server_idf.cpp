@@ -127,6 +127,25 @@ std::string firmware_version_json() {
   return out;
 }
 
+// Factory builds load the editor through this local script. The hosted
+// loader can still negotiate compatible updates, and the embedded editor
+// takes over when the browser is offline.
+bool handle_editor_loader_request(AsyncWebServerRequest *request) {
+  if (request->method() != HTTP_GET) return false;
+  char url_buf[AsyncWebServerRequest::URL_BUF_SIZE];
+  if (request->url_to(url_buf) != "/espcontrol/editor.js") return false;
+  request->send(200, "text/javascript", R"js(
+(() => {
+  const target = new URL("https://jtenniswood.github.io/espcontrol/webserver/www.js");
+  target.search = new URL(document.currentScript.src).search;
+  const script = document.createElement("script");
+  script.src = target.href;
+  document.head.appendChild(script);
+})();
+)js");
+  return true;
+}
+
 bool handle_firmware_version_request(AsyncWebServerRequest *request) {
   if (request->method() != HTTP_GET) {
     return false;
@@ -406,7 +425,7 @@ esp_err_t AsyncWebServer::request_handler(httpd_req_t *r) {
 }
 
 esp_err_t AsyncWebServer::request_handler_(AsyncWebServerRequest *request) const {
-  if (handle_firmware_version_request(request)) {
+  if (handle_firmware_version_request(request) || handle_editor_loader_request(request)) {
     return ESP_OK;
   }
   for (auto *handler : this->handlers_) {

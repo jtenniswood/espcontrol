@@ -691,7 +691,7 @@ cover_details = media[cover_details_start:cover_details_end]
 for required in (
     "lv_obj_t *artist_lbl = lv_label_create(s.btn);",
     "ctx->artist_lbl = artist_lbl;",
-    "lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);",
+    "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);",
     "media_cover_art_title_line_limit(row_span, col_span)",
 ):
     if required not in cover_details:
@@ -875,7 +875,7 @@ screen = (ROOT / "common/device/screen_cover_art.yaml").read_text()
 touch = yaml_script_body(screen, "cover_art_handle_touch") or ""
 for required in (
     "!id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::COVER_ART)",
-    "lv_obj_has_flag(id(cover_art_screensaver), LV_OBJ_FLAG_HIDDEN)",
+    "espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver))",
     "script.execute: cover_art_pause_after_touch",
     "script.wait: cover_art_pause_after_touch",
     "script.execute: screensaver_wake",
@@ -891,8 +891,8 @@ assert "update_connection(ha_api_state_connected())" in connection
 assert "script.execute: cover_art_return_home_after_playback" in connection
 
 progress = yaml_script_body(screen, "cover_art_refresh_progress") or ""
-assert "const bool time_was_hidden = lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);" in progress
-assert "if (time_was_hidden != lv_obj_has_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN))" in progress
+assert "const bool time_was_hidden = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label));" in progress
+assert "if (time_was_hidden != espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label)))" in progress
 assert "id(cover_art_fit_artist_text).execute();" in progress
 # Both early exits (external input and missing duration) and normal playback
 # must refit after visibility changes, while steady per-second updates skip it.
@@ -940,7 +940,7 @@ assert "script.execute: cover_art_update_playback_control" in layout_script
 playback_update = yaml_script_body(screen, "cover_art_update_playback_control") or ""
 assert "espcontrol::screensaver_pin().cover_art_playback_allowed()" in playback_update
 assert "!${cover_art_square_overlay} || id(cover_art_playback_control_enabled).state" in playback_update
-assert "lv_obj_add_flag(id(cover_art_playback_button), LV_OBJ_FLAG_HIDDEN)" in playback_update
+assert "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_playback_button), true)" in playback_update
 pin_refresh = yaml_script_body((ROOT / "common/addon/backlight.yaml").read_text(), "screensaver_pin_refresh_ui") or ""
 assert "script.execute: cover_art_update_playback_control" in pin_refresh
 print("Cover art policy, layout, and state contract checks passed.")

@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 #include <algorithm>
 #include <array>
 #include <cassert>

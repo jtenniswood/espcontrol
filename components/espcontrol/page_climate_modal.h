@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Include after the legacy climate UI and driver definitions (button_grid.h).
 #include "page_entity_modal_replay.h"
 #include "page_modal_gestures.h"
@@ -95,7 +97,7 @@ class PageClimateModalPort final:public PageModalPort {
     prime(record);
     const auto &ui=climate_control_modal_ui();
     if(record.retired||!runtime_->valid(record.token)||ui.active!=record.context||
-        !ui.unit_lbl||lv_obj_has_flag(ui.unit_lbl,LV_OBJ_FLAG_HIDDEN))return;
+        !ui.unit_lbl||espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ui.unit_lbl))return;
     // Shared panel callbacks may already have painted a transient policy.
     // Compare the actual rendered unit, so the final policy wins without a
     // second retained policy stamp or replay/reset of a pending edit.
@@ -118,8 +120,8 @@ class PageClimateModalPort final:public PageModalPort {
         // Keep label/widget teardown out of durable activation. All UI text is
         // owned by this context/LVGL, so it can outlive the retired PageStore.
         auto &ui=climate_control_modal_ui();
-        if(ui.overlay)lv_obj_add_flag(ui.overlay,LV_OBJ_FLAG_HIDDEN);
-        if(ui.menu_overlay)lv_obj_add_flag(ui.menu_overlay,LV_OBJ_FLAG_HIDDEN);
+        if(ui.overlay)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.overlay, true);
+        if(ui.menu_overlay)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.menu_overlay, true);
         if(control_modal_active().overlay==ui.overlay)control_modal_service().reset_active();
         if(control_modal_nested_active().overlay==ui.menu_overlay)control_modal_service().reset_nested_menu();
       } else climate_control_hide_modal();

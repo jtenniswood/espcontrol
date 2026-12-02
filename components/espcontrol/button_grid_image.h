@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "page_scene_selection.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -419,7 +421,7 @@ inline void image_card_set_widget_source(lv_obj_t *widget,
 #else
   lv_img_set_src(widget, image->get_lv_img_dsc());
 #endif
-  lv_obj_clear_flag(widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, false);
   lv_obj_invalidate(widget);
 }
 
@@ -430,7 +432,7 @@ inline void image_card_clear_widget_source(lv_obj_t *widget) {
 #else
   lv_img_set_src(widget, nullptr);
 #endif
-  lv_obj_add_flag(widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, true);
   lv_obj_invalidate(widget);
 }
 
@@ -583,7 +585,7 @@ inline void image_card_set_loading_state(lv_obj_t *loading_widget, const char *t
   if (label) lv_label_set_display_text(label, espcontrol_i18n(text));
   image_card_set_configured_label_visible(loading_widget, false);
   image_card_refresh_loading_layout(loading_widget);
-  lv_obj_clear_flag(loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(loading_widget, false);
   lv_obj_move_foreground(loading_widget);
   image_card_move_label_foreground(loading_widget);
   lv_obj_invalidate(loading_widget);
@@ -592,43 +594,43 @@ inline void image_card_set_loading_state(lv_obj_t *loading_widget, const char *t
 inline void image_card_set_loading_state(ImageCardCtx *ctx, const char *text,
                                          bool force = false) {
   if (!ctx || !ctx->loading_widget) return;
-  bool image_visible = ctx->widget && !lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+  bool image_visible = ctx->widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget);
   if (image_visible && !force) return;
   image_card_set_loading_state(ctx->loading_widget, text);
 }
 
 inline void image_card_hide_loading(ImageCardCtx *ctx) {
   if (!ctx || !ctx->loading_widget) return;
-  lv_obj_add_flag(ctx->loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->loading_widget, true);
   image_card_set_configured_label_visible(
     ctx->loading_widget, ctx->image_ready && ctx->show_label);
 }
 
 inline void image_card_hide(ImageCardCtx *ctx) {
   if (!ctx) return;
-  if (ctx->widget) lv_obj_add_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+  if (ctx->widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, true);
 }
 
 inline void image_card_apply_media_overlay_tint(ImageCardCtx *ctx);
 
 inline bool image_card_media_artwork_visible(const ImageCardCtx *ctx) {
-  return ctx && ctx->widget && !lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+  return ctx && ctx->widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget);
 }
 
 inline void image_card_sync_media_artwork_visibility(ImageCardCtx *ctx) {
   if (!ctx || !ctx->media_artwork || !ctx->widget) return;
   if (ctx->media_artwork_suppressed || !ctx->image_ready || !ctx->image) {
-    lv_obj_add_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, true);
     if (ctx->media_overlay) {
-      lv_obj_add_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, true);
     }
   } else {
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
     if (ctx->media_overlay) {
       image_card_apply_media_overlay_tint(ctx);
-      lv_obj_clear_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, false);
       lv_obj_move_foreground(ctx->media_overlay);
     }
   }
@@ -675,7 +677,7 @@ inline void image_card_clear_media_artwork(ImageCardCtx *ctx) {
   ctx->next_download_retry_ms = 0;
   ctx->last_download_completed_ms = 0;
   image_card_hide(ctx);
-  if (ctx->media_overlay) lv_obj_add_flag(ctx->media_overlay, LV_OBJ_FLAG_HIDDEN);
+  if (ctx->media_overlay) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->media_overlay, true);
   if (ctx->media_artwork_applied) ctx->media_artwork_applied();
 }
 
@@ -711,7 +713,7 @@ inline void image_card_show_modal_loading(ImageCardCtx *ctx, const char *text) {
     lv_label_set_display_text(icon, IMAGE_CARD_LOADING_ICON);
     lv_label_set_display_text(label, espcontrol_i18n(text));
   }
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, false);
   lv_obj_move_foreground(ui.loading_widget);
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
   lv_obj_invalidate(ui.loading_widget);
@@ -720,7 +722,7 @@ inline void image_card_show_modal_loading(ImageCardCtx *ctx, const char *text) {
 inline void image_card_hide_modal_loading(ImageCardCtx *ctx) {
   ImageCardModalUi &ui = image_card_modal_ui();
   if (!ctx || ui.active != ctx || !ui.loading_widget) return;
-  lv_obj_add_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, true);
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
 }
 
@@ -881,7 +883,7 @@ inline void image_card_apply_downloaded(ImageCardCtx *ctx) {
     image_card_sync_media_artwork_visibility(ctx);
   } else {
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
     lv_obj_invalidate(ctx->widget);
     if (ctx->btn) lv_obj_invalidate(ctx->btn);
@@ -981,7 +983,7 @@ inline void image_card_apply_modal_downloaded(ImageCardCtx *ctx) {
   cache.ready = true;
   // A successful expanded image must also recover the hidden tile after close.
   if (!ctx->media_artwork && (ctx->camera_download_errors != 0 ||
-      (ctx->widget && lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN)))) {
+      (ctx->widget && espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget)))) {
     ctx->next_download_retry_ms = esphome::millis() + IMAGE_CARD_MODAL_REFRESH_DELAY_MS;
   }
   ctx->camera_download_errors = 0;
@@ -1043,7 +1045,7 @@ inline void image_card_bind_callbacks(ImageCardCtx *ctx) {
   bound_image->set_animation_callbacks([ctx, bound_image]() {
     return ctx->image == bound_image && ctx->active && !image_card_pipeline_suspended() &&
            !image_card_modal_ui().active && ctx->widget &&
-           !lv_obj_has_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN) &&
+           !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->widget) &&
            image_card_context_visible_on_active_screen(ctx);
   }, [ctx, bound_image]() {
     if (ctx->image == bound_image && ctx->widget) lv_obj_invalidate(ctx->widget);
@@ -1051,7 +1053,7 @@ inline void image_card_bind_callbacks(ImageCardCtx *ctx) {
     // Covering a card with a modal does not move it to another page. Also
     // admit newly loaded cards before their image widget is made visible.
     if (ctx->image != bound_image || !ctx->active || !ctx->btn ||
-        lv_obj_has_flag(ctx->btn, LV_OBJ_FLAG_HIDDEN)) return false;
+        espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->btn)) return false;
     auto *screen = ctx->btn;
     while (lv_obj_get_parent(screen)) screen = lv_obj_get_parent(screen);
     return screen == lv_scr_act();
@@ -1068,7 +1070,7 @@ inline void image_card_bind_modal_callbacks(
     return ctx && ctx->modal_image == modal_image && !image_card_pipeline_suspended() &&
            control_modal_active().kind == ControlModalKind::IMAGE_CARD &&
            image_card_modal_ui().image_widget &&
-           !lv_obj_has_flag(image_card_modal_ui().image_widget, LV_OBJ_FLAG_HIDDEN);
+           !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(image_card_modal_ui().image_widget);
   }, []() {
     auto *widget = image_card_modal_ui().image_widget;
     if (widget) lv_obj_invalidate(widget);
@@ -1410,7 +1412,7 @@ inline void image_card_show_modal_image(ImageCardCtx *ctx,
   if (!image_card_apply_modal_geometry(ctx, image)) return;
   image_card_set_widget_source(ui.image_widget, image);
   lv_obj_move_background(ui.image_widget);
-  if (ui.loading_widget && !lv_obj_has_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN)) {
+  if (ui.loading_widget && !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget)) {
     lv_obj_move_foreground(ui.loading_widget);
   }
   if (ui.back_btn) lv_obj_move_foreground(ui.back_btn);
@@ -1448,21 +1450,21 @@ inline void image_card_apply_active_geometry(ImageCardCtx *ctx) {
 }
 
 inline void setup_image_card(BtnSlot &s, const CardPalette &palette) {
-  lv_obj_clear_flag(s.btn, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.btn, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, false);
   clear_push_button_transition(s.btn);
-  if (s.icon_lbl) lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  if (s.sensor_container) lv_obj_add_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
-  if (s.text_lbl) lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
-  if (s.subpage_lbl) lv_obj_add_flag(s.subpage_lbl, LV_OBJ_FLAG_HIDDEN);
+  if (s.icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+  if (s.sensor_container) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, true);
+  if (s.text_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);
+  if (s.subpage_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.subpage_lbl, true);
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
   lv_obj_t *img = lv_image_create(s.btn);
 #else
   lv_obj_t *img = lv_img_create(s.btn);
 #endif
-  lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(img, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(img, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(img, false);
   lv_obj_set_style_pad_all(img, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(img, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(img, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -1481,8 +1483,8 @@ inline void setup_image_card(BtnSlot &s, const CardPalette &palette) {
   lv_obj_set_style_shadow_width(loading, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(loading, 0, LV_PART_MAIN);
   lv_obj_set_layout(loading, 0);
-  lv_obj_clear_flag(loading, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(loading, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(loading, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(loading, false);
 
   lv_obj_t *loading_icon = lv_label_create(loading);
   const lv_font_t *loading_icon_font = image_card_icon_font_for_slot(s);
@@ -1588,13 +1590,13 @@ inline void image_card_set_configured_label_visible(lv_obj_t *loading_widget,
   if (!label || !btn) return;
   lv_obj_t *shadow = image_card_label_shadow(label, btn);
   if (visible) {
-    if (shadow) lv_obj_clear_flag(shadow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(label, LV_OBJ_FLAG_HIDDEN);
+    if (shadow) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(shadow, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(label, false);
     image_card_align_label_stack(label, btn,
       static_cast<lv_obj_t *>(lv_obj_get_user_data(label)));
   } else {
-    if (shadow) lv_obj_add_flag(shadow, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(label, LV_OBJ_FLAG_HIDDEN);
+    if (shadow) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(shadow, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(label, true);
   }
 }
 
@@ -1602,7 +1604,7 @@ inline void image_card_move_label_foreground(lv_obj_t *loading_widget) {
   if (!loading_widget) return;
   lv_obj_t *label = static_cast<lv_obj_t *>(lv_obj_get_user_data(loading_widget));
   lv_obj_t *btn = lv_obj_get_parent(loading_widget);
-  if (!label || !btn || lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN)) return;
+  if (!label || !btn || espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(label)) return;
   lv_obj_t *shadow = image_card_label_shadow(label, btn);
   if (shadow) lv_obj_move_foreground(shadow);
   lv_obj_move_foreground(label);
@@ -1657,10 +1659,10 @@ inline void image_card_configure_label(BtnSlot &s, const ParsedCfg &p) {
   if (!s.text_lbl) return;
   if (!image_card_label_enabled(p)) {
     image_card_delete_label_shadow(s.text_lbl, s.btn);
-    lv_obj_add_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, true);
     return;
   }
-  lv_obj_clear_flag(s.text_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.text_lbl, false);
   lv_obj_set_style_bg_opa(s.text_lbl, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_radius(s.text_lbl, 0, LV_PART_MAIN);
   lv_label_set_long_mode(s.text_lbl, LV_LABEL_LONG_WRAP);
@@ -1688,7 +1690,7 @@ inline void image_card_configure_label(BtnSlot &s, const ParsedCfg &p) {
 inline void image_card_configure_icon(BtnSlot &s, const ParsedCfg &p) {
   if (!s.icon_lbl) return;
   if (!image_card_icon_enabled(p)) {
-    lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
     return;
   }
   const char *glyph = find_icon(
@@ -1699,7 +1701,7 @@ inline void image_card_configure_icon(BtnSlot &s, const ParsedCfg &p) {
     : nullptr;
   lv_obj_t *loading_icon = image_card_loading_icon(image_card_loading_widget(widget));
   if (loading_icon) lv_label_set_display_text(loading_icon, glyph);
-  lv_obj_clear_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, false);
   image_card_align_icon(s.icon_lbl, s.btn);
 }
 
@@ -2507,8 +2509,8 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
     image_card_abort_modal_open(ctx, "image widget setup failed");
     return;
   }
-  lv_obj_clear_flag(ui.image_widget, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.image_widget, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.image_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.image_widget, false);
   lv_obj_set_style_pad_all(ui.image_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(ui.image_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(ui.image_widget, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -2524,9 +2526,9 @@ inline void image_card_open_modal(ImageCardCtx *ctx) {
   lv_obj_set_style_border_width(ui.loading_widget, 1, LV_PART_MAIN);
   lv_obj_set_style_shadow_width(ui.loading_widget, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.loading_widget, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(ui.loading_widget, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(ui.loading_widget, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.loading_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.loading_widget, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.loading_widget, true);
 
   lv_obj_t *loading_icon = lv_label_create(ui.loading_widget);
   if (!loading_icon) {
@@ -2990,7 +2992,7 @@ inline std::function<bool()> &image_card_page_visible() {
 
 inline bool image_card_context_visible_on_active_screen(ImageCardCtx *ctx) {
   if (!ctx || !ctx->active || !ctx->btn ||
-      lv_obj_has_flag(ctx->btn, LV_OBJ_FLAG_HIDDEN)) {
+      espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ctx->btn)) {
     return false;
   }
   if (image_card_page_visible() && !image_card_page_visible()()) return false;
@@ -3419,13 +3421,13 @@ inline bool image_card_bind_runtime(BtnSlot &s, const ParsedCfg &p,
   if (ctx->image_ready) {
     image_card_hide_loading(ctx);
     image_card_set_widget_source(ctx->widget, ctx->image);
-    lv_obj_clear_flag(ctx->widget, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->widget, false);
     lv_obj_move_background(ctx->widget);
   } else {
     image_card_set_loading_state(ctx, "Loading", true);
   }
   lv_obj_set_user_data(s.btn, ctx);
-  lv_obj_add_flag(s.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(s.btn, true);
   if (bind_click_handler) {
     bind_navigation_button_action(s.btn, [](lv_event_t *e) {
       ImageCardCtx *ctx = static_cast<ImageCardCtx *>(lv_event_get_user_data(e));

@@ -378,14 +378,23 @@ void MipiRgb::update() {
   this->y_high_ = 0;
 }
 
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+void MipiRgb::draw_pixels_internal(int x_start, int y_start, int w, int h, const uint8_t *ptr,
+                                   display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) {
+#else
 void MipiRgb::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8_t *ptr, display::ColorOrder order,
                              display::ColorBitness bitness, bool big_endian, int x_offset, int y_offset, int x_pad) {
+#endif
   if (w <= 0 || h <= 0 || this->is_failed())
     return;
   // if color mapping is required, pass the buck.
   // note that endianness is not considered here - it is assumed to match!
   if (bitness != display::COLOR_BITNESS_565) {
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+    Display::draw_pixels_internal(x_start, y_start, w, h, ptr, bitness, big_endian, x_offset, y_offset, x_pad);
+#else
     Display::draw_pixels_at(x_start, y_start, w, h, ptr, order, bitness, big_endian, x_offset, y_offset, x_pad);
+#endif
     this->write_to_display_(x_start, y_start, w, h, reinterpret_cast<const uint8_t *>(this->buffer_), x_start, y_start,
                             this->width_ - w - x_start, true);
   } else {

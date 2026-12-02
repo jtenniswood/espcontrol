@@ -1,3 +1,5 @@
+#include "lvgl_flag_stubs.h"
+
 // Compiled by cover_art_activation_test.py with production YAML action bodies.
 #include <algorithm>
 #include <cassert>
@@ -172,9 +174,11 @@ struct Heap { bool available(const char*, size_t, size_t) { return true; } };
 HaReadCoordinator<Transport, Heap> coordinator;
 void ha_release_callbacks_for_owner(void *owner) { coordinator.release_owner(owner); }
 void ha_log_subscription_diagnostics(const char*) {}
-int cover_art_image_widget = 0;
+struct CoverArtImageWidget {} cover_art_image;
+auto *cover_art_image_widget = &cover_art_image;
 constexpr int LV_OBJ_FLAG_HIDDEN = 1;
-void lv_obj_add_flag(int, int) {}
+void lv_obj_add_flag(CoverArtImageWidget *, int) {}
+void lv_obj_clear_flag(CoverArtImageWidget *, int) {}
 #define id(x) x
 #define ESP_LOGD(...) ((void)0)
 #define ESP_LOGI(...) ((void)0)

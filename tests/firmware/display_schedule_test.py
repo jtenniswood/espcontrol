@@ -91,7 +91,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
         cpp.write_text(source)
-        subprocess.run([args.compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"), str(cpp), "-o", str(binary)], check=True)
+        subprocess.run([args.compiler, "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"), str(cpp), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
 
 if __name__ == "__main__":

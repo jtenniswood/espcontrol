@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "button_grid_order_parser.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -199,7 +201,7 @@ inline void apply_card_descendant_text_color(lv_obj_t *obj, lv_color_t color) {
     if (!child) continue;
     // A component-owned foreground (such as forecast temperatures) keeps its
     // colour while ordinary labels follow the card's pressed/checked contrast.
-    if (!lv_obj_has_flag(child, LV_OBJ_FLAG_USER_2))
+    if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_2>(child))
       lv_obj_set_style_text_color(child, color, LV_PART_MAIN);
     apply_card_descendant_text_color(child, color);
   }
@@ -254,6 +256,6 @@ inline void set_subpage_chevron_visible(BtnSlot &s, bool visible,
   (void) x_offset;
   (void) y_offset;
   (void) text_width_percent;
-  lv_obj_add_flag(s.subpage_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.subpage_lbl, true);
   if (s.text_lbl) configure_button_label_wrap(s.text_lbl);
 }

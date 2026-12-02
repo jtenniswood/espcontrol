@@ -420,7 +420,7 @@ with tempfile.TemporaryDirectory(prefix="media-speaker-volume-") as directory:
     path = Path(directory)
     (path / "test.cpp").write_text(source)
     subprocess.run([
-        os.environ.get("CXX", "c++"), "-std=c++17", "-Wall", "-Wextra", "-Werror",
+        os.environ.get("CXX", "c++"), "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror",
         "-I" + str(root / "components/espcontrol"),
         str(path / "test.cpp"), "-o", str(path / "test"),
     ], check=True)

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include <cstdint>
 #include "button_grid_card_sublabel.h"
 #include "rainfall_display.h"
@@ -57,7 +59,7 @@ inline lv_obj_t *weather_daily_label(lv_obj_t *parent, const lv_font_t *font) {
   lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
-  lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
   apply_text_width_compensation(label);
   return label;
 }
@@ -104,16 +106,16 @@ inline void weather_daily_render_card(WeatherDailyCard *card) {
       lv_obj_clean(card->root);
       card->columns.clear();
     }
-    lv_obj_add_flag(card->root, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card->root, true);
     lv_label_set_display_text(card->placeholder_icon, card->source->loading
       ? find_icon("Weather Cloudy Clock") : weather_icon_for_state("unavailable"));
-    lv_obj_clear_flag(card->placeholder_icon, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card->placeholder_icon, false);
     const char *status_key = card->source->loading ? "Loading" : "Forecast unavailable";
     lv_label_set_display_text(card->caption, espcontrol_i18n(std::string(status_key)).c_str());
     return;
   }
-  lv_obj_add_flag(card->placeholder_icon, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(card->root, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card->placeholder_icon, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(card->root, false);
   const int font_height = lv_font_get_line_height(card->font);
   const int temperature_height = lv_font_get_line_height(card->temperature_font);
   const int icon_height = lv_font_get_line_height(card->icon_font);
@@ -224,10 +226,10 @@ inline void weather_daily_reset_cards() {
 }
 inline void weather_daily_unavailable_slot(BtnSlot &slot) {
   lv_label_set_display_text(slot.text_lbl, espcontrol_i18n(std::string("Forecast unavailable")).c_str());
-  lv_obj_clear_flag(slot.text_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.text_lbl, false);
   lv_label_set_display_text(slot.icon_lbl, weather_icon_for_state("unavailable"));
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
 }
 inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
                                 const DisplayProfile &display) {
@@ -260,8 +262,8 @@ inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
   lv_obj_set_style_bg_opa(card->root, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(card->root, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(card->root, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(card->root, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(card->root, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(card->root, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(card->root, false);
   weather_daily_cards().push_back(card);
   lv_obj_add_event_cb(card->root, [](lv_event_t *event) {
     auto *card = static_cast<WeatherDailyCard *>(lv_event_get_user_data(event));

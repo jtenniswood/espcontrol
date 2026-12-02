@@ -78,7 +78,7 @@ with tempfile.TemporaryDirectory(prefix='remote-modal-test-') as directory:
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(source)
-    subprocess.run([os.environ.get('CXX', 'g++'), '-std=c++17', '-Wall', '-Wextra',
+    subprocess.run([os.environ.get('CXX', 'g++'), '-std=c++17', "-I", str(Path(__file__).parent), '-Wall', '-Wextra',
                     '-Werror', '-UNDEBUG', '-I', str(HEADERS), str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Remote modal lookup, driver dispatch, and lifecycle tests passed.')

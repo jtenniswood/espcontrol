@@ -1950,7 +1950,7 @@ def firmware_cover_art_low_heap_progress_errors(
         "#ifdef ESPCONTROL_LOW_HEAP_COVER_ART" not in refresh_body
         or "media_playback_prepare_cover_art_progress" not in refresh_body
         or "media_playback_state_snapshot" not in refresh_body
-        or "lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)" not in refresh_body
+        or "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false)" not in refresh_body
     ):
         errors.append(f"{rel}: let S3 cover art initialise and consume shared progress")
 
@@ -2034,8 +2034,8 @@ def firmware_cover_art_progress_visibility_errors(path: Path, root: Path) -> lis
         token not in sync_body
         for token in (
             "espcontrol::cover_art::progress_available(id(cover_art_media_duration))",
-            "lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true)",
         )
     ):
         errors.append(f"{rel}: hide cover art playback time when duration is unavailable")
@@ -2047,10 +2047,10 @@ def firmware_cover_art_progress_visibility_errors(path: Path, root: Path) -> lis
             "espcontrol::cover_art::progress_available(duration)",
             "lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF)",
             'lv_label_set_text(id(cover_art_time_label), "0:00  /  0:00")',
-            "lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN)",
-            "lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false)",
+            "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false)",
         )
     ):
         errors.append(f"{rel}: hide and reset unavailable cover art progress")
@@ -2562,7 +2562,7 @@ def firmware_screensaver_wake_guard_errors(
                 "script.stop: display_mode_effect_setup_dimmed",
                 "script.stop: display_mode_effect_off",
                 "script.stop: display_mode_effect_cover_art",
-                "lv_obj_has_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN)",
+                "espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver))",
             )
             if any(token not in body for token in interrupted_transition_tokens):
                 errors.append(
@@ -3015,7 +3015,7 @@ def firmware_clock_screensaver_overlay_errors(backlight_path: Path, root: Path) 
         errors.append(f"{rel}: missing show_clock_view script")
     elif (
         "hide_clock_bar_top_layer_widgets(" not in show_body
-        or "lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);" not in show_body
+        or "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);" not in show_body
         or "lv_obj_move_foreground(id(clock_screensaver));" not in show_body
     ):
         errors.append(f"{rel}: raise the clock screensaver above existing top-layer UI")
@@ -3031,7 +3031,7 @@ def firmware_clock_screensaver_overlay_errors(backlight_path: Path, root: Path) 
         )
         if any(token not in keep_on_top_body for token in required_keep_on_top_tokens):
             errors.append(f"{rel}: keep hiding clock-bar widgets and re-raising the active clock screensaver above overlays")
-        if "lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN)" in keep_on_top_body:
+        if "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false)" in keep_on_top_body:
             errors.append(
                 f"{rel}: do not un-hide the clock screensaver in keep-on-top; "
                 "show_clock_view owns widget visibility to avoid premature display during the fade"
@@ -6882,7 +6882,7 @@ def run_self_test() -> int:
         "          #ifdef ESPCONTROL_LOW_HEAP_COVER_ART\n"
         "          media_playback_prepare_cover_art_progress(id(cover_art_media_player_entity).state, id(cover_art_media_playing));\n"
         "          media_playback_state_snapshot(id(cover_art_media_player_entity).state, playing, duration, position);\n"
-        "          lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);\n"
         "          #endif\n"
         "          media_playback_prepare_cover_art_progress(id(cover_art_media_player_entity).state, id(cover_art_media_playing));\n"
         "          return media_playback_state_has_progress(id(cover_art_media_player_entity).state);\n"
@@ -6953,18 +6953,18 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          bool available = espcontrol::cover_art::progress_available(id(cover_art_media_duration));\n"
-        "          lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);\n"
         "  - id: cover_art_refresh_progress\n"
         "    then:\n"
         "      - lambda: |-\n"
         "          bool available = espcontrol::cover_art::progress_available(duration);\n"
         "          lv_bar_set_value(id(cover_art_progress_bar), 0, LV_ANIM_OFF);\n"
         "          lv_label_set_text(id(cover_art_time_label), \"0:00  /  0:00\");\n"
-        "          lv_obj_add_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_add_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_clear_flag(id(cover_art_time_label), LV_OBJ_FLAG_HIDDEN);\n"
-        "          lv_obj_clear_flag(id(cover_art_progress_bar), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), true);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_time_label), false);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_progress_bar), false);\n"
         "  - id: cover_art_show_black_screen\n"
         "    then:\n"
         "      - lambda: |-\n"
@@ -7502,7 +7502,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          auto &controller = id(espcontrol_app).display();\n"
-        "          bool clock_visible = !lv_obj_has_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          bool clock_visible = !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver));\n"
         "          if (controller.has_transition_in_progress()) controller.cancel_transition();\n"
         "          controller.require_presentation_cleanup();\n"
         "          id(screensaver_wake_restore_pending) =\n"
@@ -7762,7 +7762,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          hide_clock_bar_top_layer_widgets(nullptr, 0, nullptr, nullptr);\n"
-        "          lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);\n"
         "          lv_obj_move_foreground(id(clock_screensaver));\n"
         "  - id: clock_screensaver_keep_on_top\n"
         "    then:\n"
@@ -7803,7 +7803,7 @@ def run_self_test() -> int:
         "    then:\n"
         "      - lambda: |-\n"
         "          hide_clock_bar_top_layer_widgets(nullptr, 0, nullptr, nullptr);\n"
-        "          lv_obj_clear_flag(id(clock_screensaver), LV_OBJ_FLAG_HIDDEN);\n"
+        "          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);\n"
         "          lv_obj_move_foreground(id(clock_screensaver));\n"
         "  - id: clock_screensaver_keep_on_top\n"
         "    then:\n"

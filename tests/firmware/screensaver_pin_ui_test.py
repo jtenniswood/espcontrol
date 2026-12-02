@@ -345,7 +345,7 @@ with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     source.write_text(stubs + lock + ui + navigation + settings + checks)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'c++', '-std=c++17', '-pthread',
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else 'c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-pthread',
                     '-Wall', '-Wextra', '-Werror', '-I', str(ROOT / 'components/espcontrol'),
                     '-I', str(ROOT / 'tests/firmware/screensaver_pin_stubs'), str(source),
                     str(ROOT / 'components/espcontrol/screensaver_pin.cpp'), '-o', str(binary)], check=True)

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(prefix='timer-subpage-test-') as directory:
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(source)
-    subprocess.run(['g++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['g++', '-std=c++17', "-I", str(Path(__file__).parent), '-Wall', '-Wextra', '-Werror',
                     '-I', str(ROOT / 'components/espcontrol'), str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Timer subpage cleanup regression passed.')

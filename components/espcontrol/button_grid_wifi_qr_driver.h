@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "card_modal_target.h"
 
 #include <src/libs/qrcode/qrcodegen.h>
@@ -87,10 +89,10 @@ inline lv_coord_t wifi_qr_driver_tile_side(
 inline bool wifi_qr_driver_render_tile(
     BtnSlot &slot, const ParsedCfg &config, int row_span, int col_span) {
   if (!slot.btn || !wifi_qr_driver_uses_tile_qr(config)) return false;
-  if (slot.icon_lbl) lv_obj_add_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  if (slot.text_lbl) lv_obj_add_flag(slot.text_lbl, LV_OBJ_FLAG_HIDDEN);
+  if (slot.icon_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+  if (slot.text_lbl) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.text_lbl, true);
   if (slot.sensor_container)
-    lv_obj_add_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true);
   lv_obj_set_style_bg_color(slot.btn, lv_color_white(), LV_PART_MAIN);
   lv_obj_set_style_bg_color(
     slot.btn, lv_color_white(),
@@ -107,7 +109,7 @@ inline bool wifi_qr_driver_render_tile(
   if (!qr) {
     qr = lv_qrcode_create(slot.btn);
     if (!qr) return true;
-    lv_obj_clear_flag(qr, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(qr, false);
     lv_qrcode_set_dark_color(qr, lv_color_black());
     lv_qrcode_set_light_color(qr, lv_color_white());
     // The QR standard requires four blank modules outside the encoded matrix.
@@ -146,7 +148,7 @@ inline bool wifi_qr_driver_setup_visual(
     set_wifi_qr_label_font(lv_obj_get_style_text_font(slot.text_lbl, LV_PART_MAIN));
   }
   if (slot.icon_lbl) {
-    lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false);
     const char *icon = (config.icon.empty() || config.icon == "Auto")
       ? find_icon("Wifi") : find_icon(config.icon.c_str());
     lv_label_set_display_text(slot.icon_lbl, icon);
