@@ -5,27 +5,21 @@ description: Connect a local AI assistant to your EspControl display and arrange
 
 # Arrange an EspControl Dashboard with AI
 
-Use your existing AI account to help arrange the home screen on an EspControl panel. Espdesktop reads the saved layout and helps you move or resize existing cards.
-
-AI layout access is off by default.
+Use **espdesktop** to arrange cards on your display and **Home Assistant** to find the right devices for a room. Use a local AI session that can reach both over your home network or private VPN.
 
 ## Connect your AI assistant
 
-1. Open your display’s web settings and go to **System > MCP Server**. Turn on **Allow AI layout access**.
-2. Follow the steps for your client below. Select **Copy URL** and paste it into your client’s MCP settings.
-3. Use **espdesktop** as the server name and **Streamable HTTP** if asked for the connection type. On the S3, close the display’s setup tab before testing the connection.
-
-Use a client running on a computer that can open the display’s setup page over your LAN or private VPN. While access is on, any client that can reach an unprotected display can read the layout and propose changes. You approve changes in the browser. Turn off **Allow AI layout access** to block reads and pending review links.
-
-If you previously added a pairing key for this server, remove it from the client’s settings. A display configured with web sign-in still uses its existing username and password.
+1. On your display, open **System > MCP Server** and turn on **Allow AI layout access**. It’s off by default.
+2. Select **Copy URL** and add it to your AI client as **espdesktop** using **Streamable HTTP**. On the S3, close the display’s settings tab before testing the connection.
+3. Ask your assistant what’s on the display. You can also use **Copy prompt** in the display’s settings for help connecting.
 
 ### Choose your AI client
 
 ::: details Codex (ChatGPT desktop app, CLI or IDE)
 
-In the ChatGPT desktop app, open **Settings > MCP servers > Add server**. Choose **Streamable HTTP**, name the server **espdesktop**, paste the display’s Server URL, then save and restart.
+In the ChatGPT desktop app, go to **Settings > MCP servers > Add server**. Choose **Streamable HTTP**, enter the name and URL, then save and restart.
 
-You can also open your personal Codex configuration file, `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Add or update this entry. Replace the example URL, then restart Codex and use a local session.
+For the CLI or IDE, add this entry to `~/.codex/config.toml` (`%USERPROFILE%\.codex\config.toml` on Windows). Use your display’s URL.
 
 ```toml
 [mcp_servers.espdesktop]
@@ -38,7 +32,7 @@ Check the connection with `/mcp`. [Codex MCP configuration](https://learn.chatgp
 
 ::: details Claude Code
 
-In the folder where you use Claude Code, merge the entry below into `.mcp.json`. Open Claude Code, approve the project server when prompted, and check it with `/mcp`. [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
+Add this entry to your project’s `.mcp.json` using your display’s URL. Approve the server when prompted, then check it with `/mcp`. [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
 ```json
 {
@@ -55,7 +49,7 @@ In the folder where you use Claude Code, merge the entry below into `.mcp.json`.
 
 ::: details GitHub Copilot in VS Code
 
-From the Command Palette, open **Chat: Open Customizations > MCP Servers**. Add an **HTTP** server named **espdesktop** using the display’s URL. Choose **Global > Copilot Global**. Start a local Copilot session and look for the server in its tools. [VS Code setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
+Open **Chat: Open Customizations > MCP Servers** from the Command Palette. Add an **HTTP** server and save it under **Global > Copilot Global**. [VS Code setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 
 :::
 
@@ -73,61 +67,33 @@ Open the [MCP configuration for your Antigravity client](https://antigravity.goo
 
 ::: details ChatGPT on the web
 
-ChatGPT web custom MCP connections run through OpenAI’s infrastructure. Use Codex in a local session to connect to a display on a private network. [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+For a display on your local network, use a local Codex session. [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
 
 :::
 
 ::: details Claude on the web
 
-Claude web connectors run through Anthropic’s infrastructure. Use Claude Code in a local session to connect to a display on a private network. [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+For a display on your local network, use a local Claude Code session. [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
 
 :::
 
-### Give your AI assistant a setup prompt
-
-The **Setup prompt** in the display’s **MCP Server** panel includes the display’s URL. Select **Copy prompt** to paste it into your AI assistant. You can also paste the prompt below and replace the placeholder yourself.
-
-> Help me connect my EspControl display at [paste the Server URL].
-
-When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
-
 ## Connect Home Assistant for room and entity information
 
-Connect Home Assistant as a second MCP server in the same AI client. Home Assistant gives the assistant room names and information about devices and entities. **espdesktop** gives it the display’s saved cards and lets it suggest moves or resizes.
-
-1. In Home Assistant, open **Settings > System > AI**. Enable **Model Context Protocol** if prompted. You can also add the integration from **Settings > Devices & services > Add Integration**. [Home Assistant MCP setup](https://www.home-assistant.io/integrations/mcp_server/#configuration)
-2. On the **AI** page, select **Configure** next to **Main URL**. Turn off **Expose all AI tools**, select **Device control** only, and enable **Read-only**. Copy the **Main URL** after saving. It ends in `/api/mcp`. The read-only setting applies to this URL. [Home Assistant MCP options](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
-3. Assign devices or individual entities to the [Home Assistant areas](https://www.home-assistant.io/docs/organizing/areas/) you want to use, such as **Living Room** or **Office**. Under **Settings > Voice assistants > Expose**, make the relevant entities available to **Assist**. [Expose entities to Assist](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/#exposing-entities-from-the-expose-tab)
-4. In the AI client that already has **espdesktop**, add another **Streamable HTTP** server named **homeassistant**. Paste Home Assistant’s **Main URL** and sign in to Home Assistant when the client opens its browser authorization flow. For Codex, you can also run the command below with your own URL. [Home Assistant client examples](https://www.home-assistant.io/integrations/mcp_server/#client-configuration)
-
-   ```sh
-   codex mcp add homeassistant --url http://homeassistant.local:8123/api/mcp
-   ```
-
-Use a local AI session that can reach both addresses. Ask it to list the available entities in a room you recognize to verify the connection. If a device is missing, check its area assignment and Assist exposure. If the assistant can see a friendly name but can’t verify its entity ID, look up the ID in **Settings > Devices & services > Entities** before adding the card.
+1. In Home Assistant, go to **Settings > System > AI** and enable **Model Context Protocol**. If it’s missing, add the integration under **Settings > Devices & services**. [Home Assistant MCP setup](https://www.home-assistant.io/integrations/mcp_server/#configuration)
+2. Select **Configure** next to **Main URL**. Turn off **Expose all AI tools**, choose **Device control**, and turn on **Read-only**. Save and copy the **Main URL**, which ends in `/api/mcp`. [MCP options](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
+3. In the same AI client, add the URL as a second **Streamable HTTP** server named **homeassistant**. Sign in when prompted. [Home Assistant client examples](https://www.home-assistant.io/integrations/mcp_server/#client-configuration)
+4. Assign your devices to [areas](https://www.home-assistant.io/docs/organizing/areas/) such as Living Room, and make the relevant entities available to **Assist** under **Settings > Voice assistants > Expose**. [Entity exposure](https://www.home-assistant.io/voice_control/voice_remote_expose_devices/#exposing-entities-from-the-expose-tab)
 
 ## Build a room dashboard
-
-Ask for the room or change you want in your own words.
 
 > Set up this display to show controls for the living room.
 
 > Make the Lights card wider.
 
-The assistant can use Home Assistant to find the right entities and espdesktop to check which cards are already on the display.
+If your assistant gives you a review link, open it and select **Apply layout** when you’re ready. For a missing card, use the display’s **Layout** tab to add it with the verified Home Assistant entity ID. [Card types](/card-types/)
 
-- If the assistant provides a review link for changes to existing cards, open it in the display’s web editor and select **Apply layout** when you’re ready.
-- To add a missing card, open an empty slot in EspControl’s **Layout** tab, select the [card type](/card-types/), and enter the verified entity ID.
-- To keep another room’s home screen, [add a subpage](/features/subpages) for the Living Room controls.
+## Troubleshooting
 
-## If a change does not apply
-
-| What you see | What to check |
-| --- | --- |
-| The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **Allow AI layout access** is on in the display’s web settings, that the session is local, and that the firmware includes the on-device MCP server. |
-| The assistant can’t find a room’s devices | Check the devices’ Home Assistant area assignments and expose the relevant entities to Assist. |
-| A move or resize does not fit | Ask for a smaller size or a free cell. The editor checks that the proposal fits around neighbouring cards. |
-| The review link is unavailable | Open the newest link from a browser that can reach the display. Links expire after 15 minutes. |
-| The layout changed meanwhile | Ask the assistant to read the current layout again before suggesting changes. |
-| The panel could not save the layout | Check which layout is active in the panel editor. If needed, try a smaller change and add cards in batches. |
-| A saved card does not control the device | Check the entity in Home Assistant and verify that [Home Assistant actions](/getting-started/home-assistant-actions) are enabled for the panel. |
+- **Display connection fails.** Check **Allow AI layout access**, confirm the display’s web page opens from your computer, and use a local AI session. If you saved a pairing key on an older build, remove it from your client’s settings.
+- **A device is missing.** Check its Home Assistant area and Assist exposure. Find its exact entity ID under **Settings > Devices & services > Entities**.
+- **A review link expired or the layout changed.** Ask the assistant to read the layout and suggest the changes again.
