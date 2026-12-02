@@ -505,7 +505,10 @@ export function createCardImageBackupAssetProvider(
 
     return {
       async stage() { references = await restoreArchiveEntries(entries); },
-      remapImportedReferences(plan) { remapImportedReferences(plan, references); },
+      remapImportedReferences(plan) {
+        remapImportedReferences(plan, references);
+        return references;
+      },
       commit: commitRestore,
       rollback: rollbackRestore,
     };
