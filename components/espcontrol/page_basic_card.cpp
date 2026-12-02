@@ -1891,6 +1891,10 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
     const auto reading = find(state, handle, card.entity, detail == Detail::FAN_MODE ? "fan_mode" : "preset_mode");
     const auto primary = find(state, handle, card.entity);
     format_reading(available(primary) && available(reading) ? reading.value : std::string_view{});
+    if (result.formatted_sublabel) {
+      const char* caption = translated(result.text);
+      if (caption != result.text) std::snprintf(result.text, sizeof(result.text), "%s", caption);
+    }
   } else if (kind == BasicCardKind::WEATHER &&
              (detail == Detail::TEMPERATURE || detail == Detail::APPARENT_TEMPERATURE || detail == Detail::HUMIDITY)) {
     const auto primary = find(state, handle, card.entity);
