@@ -1,121 +1,145 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue'
+import { withBase } from 'vitepress'
+import { ref } from 'vue'
 
-const initialMessage = 'Try the lights, thermostat or Evening scene.'
-const lightsOn = ref(true)
-const blindsOpen = ref(true)
-const playing = ref(false)
-const temperature = ref(21)
-const thermostatOpen = ref(false)
-const message = ref(initialMessage)
-const thermostatButton = ref<HTMLButtonElement>()
-const backButton = ref<HTMLButtonElement>()
+const offPhoto = withBase('/images/homepage-panel-off.webp')
+const activePhoto = withBase('/images/homepage-panel-active.webp')
 
-function toggleLights() {
-  lightsOn.value = !lightsOn.value
-  message.value = lightsOn.value ? 'Living room lights turned on.' : 'Living room lights turned off.'
+// Bounds and corners are percentages projected from the editor capture onto the cropped photo.
+const hotspots = [
+  { name: 'Lights', bounds: [56.3746, 24.888, 25.152, 24.1886], corners: '15.6287% 0%, 100% 17.1793%, 81.5537% 100%, 0% 80.0022%' },
+  { name: 'Blinds', bounds: [52.3716, 45.597, 24.1904, 23.8376], corners: '15.4082% 0%, 100% 20.4863%, 81.8535% 100%, 0% 76.9745%' },
+  { name: 'Music', bounds: [29.6696, 59.7815, 21.1758, 22.4859], corners: '13.9893% 0%, 100% 22.674%, 83.469% 100%, 0% 75.0733%' },
+  { name: 'Evening', bounds: [48.5709, 65.2339, 23.2935, 23.4899], corners: '15.1933% 0%, 100% 23.5414%, 82.1432% 100%, 0% 74.1693%' },
+] as const
+
+type Hotspot = typeof hotspots[number]
+type Toggle = Exclude<Hotspot['name'], 'Evening'>
+
+const initialState = { Lights: true, Blinds: true, Music: false }
+const state = ref({ ...initialState })
+const hint = 'Try Lights, Blinds, Music or Evening on the screen.'
+const message = ref(hint)
+
+const responses: Record<Toggle, [off: string, on: string]> = {
+  Lights: ['Lights off.', 'Lights on.'],
+  Blinds: ['Blinds closed.', 'Blinds open.'],
+  Music: ['Music paused.', 'Music playing.'],
 }
 
-function toggleBlinds() {
-  blindsOpen.value = !blindsOpen.value
-  message.value = blindsOpen.value ? 'Living room blinds opened.' : 'Living room blinds closed.'
-}
+function press(name: Hotspot['name']) {
+  if (name === 'Evening') {
+    state.value = { Lights: false, Blinds: false, Music: false }
+    message.value = 'Evening scene. Lights off, blinds closed, music paused.'
+    return
+  }
 
-function toggleMusic() {
-  playing.value = !playing.value
-  message.value = playing.value ? 'Kitchen speaker playing.' : 'Kitchen speaker paused.'
-}
-
-async function showThermostat(open: boolean) {
-  thermostatOpen.value = open
-  message.value = open ? 'Adjust the thermostat with the plus and minus buttons.' : 'Back to the room controls.'
-  await nextTick()
-  const focusTarget = open ? backButton.value : thermostatButton.value
-  focusTarget?.focus()
-}
-
-function adjustTemperature(step: number) {
-  temperature.value += step
-  message.value = `Thermostat set to ${temperature.value}°C.`
-}
-
-function runEvening() {
-  lightsOn.value = false
-  blindsOpen.value = false
-  playing.value = false
-  message.value = 'Evening scene activated. Lights off, blinds closed, music paused.'
+  state.value[name] = !state.value[name]
+  message.value = responses[name][state.value[name] ? 1 : 0]
 }
 
 function reset() {
-  lightsOn.value = true
-  blindsOpen.value = true
-  playing.value = false
-  temperature.value = 21
-  thermostatOpen.value = false
-  message.value = 'Demo reset. ' + initialMessage
+  state.value = { ...initialState }
+  message.value = hint
+}
+
+function hotspotStyle({ bounds: [left, top, width, height], corners }: Hotspot) {
+  return {
+    left: left + '%',
+    top: top + '%',
+    width: width + '%',
+    height: height + '%',
+    clipPath: 'polygon(' + corners + ')',
+    // Align the active-state photo with the underlying photo inside this card.
+    backgroundSize: (10000 / width) + '% ' + (10000 / height) + '%',
+    backgroundPosition: (100 * left / (100 - width)) + '% ' + (100 * top / (100 - height)) + '%',
+  }
 }
 </script>
 
 <template>
-  <section class="demo-stage" id="demo" aria-labelledby="demo-title">
-    <div class="demo-header">
-      <h2 id="demo-title"><span aria-hidden="true" class="demo-status"></span> Interactive demo</h2>
-      <button type="button" class="demo-reset" @click="reset">Reset demo</button>
+  <figure id="demo" class="device-demo" aria-label="Interactive EspControl demo">
+    <div class="device-photo" :style="{ '--active-photo': 'url(' + activePhoto + ')' }">
+      <img
+        :src="offPhoto" width="1156" height="1122" fetchpriority="high"
+        alt="A 4-inch P4-86 panel showing EspControl’s 3-by-3 grid, with room temperature and a weather forecast"
+      >
+      <button
+        v-for="hotspot in hotspots" :key="hotspot.name" type="button" class="device-hotspot"
+        :style="hotspotStyle(hotspot)" :aria-label="hotspot.name === 'Evening' ? 'Evening scene' : hotspot.name"
+        :aria-pressed="hotspot.name === 'Evening' ? undefined : state[hotspot.name]"
+        @click="press(hotspot.name)"
+      ></button>
     </div>
-
-    <div class="device-bezel">
-      <div class="device-screen">
-        <div class="device-statusbar" aria-hidden="true">
-          <span>Living room</span>
-          <span>18:42</span>
-          <span class="demo-icon">&#xF0928;</span>
-        </div>
-
-        <div v-if="!thermostatOpen" class="device-grid">
-          <button type="button" class="device-card lights" aria-label="Living room lights" :aria-pressed="lightsOn" @click="toggleLights">
-            <span class="demo-icon" aria-hidden="true">&#xF0335;</span>
-            <span>Lights <small>{{ lightsOn ? 'On' : 'Off' }}</small></span>
-          </button>
-          <button ref="thermostatButton" type="button" class="device-card thermostat" :aria-label="`Thermostat, target ${temperature} degrees Celsius`" @click="showThermostat(true)">
-            <span class="card-reading">{{ temperature }}<small>°C</small></span>
-            <span>Heating <small>Target</small></span>
-          </button>
-          <div class="device-card weather">
-            <span class="demo-icon" aria-hidden="true">&#xF0595;</span>
-            <span>Outside <small>14°C</small></span>
-          </div>
-          <button type="button" class="device-card blinds" aria-label="Living room blinds" :aria-pressed="blindsOpen" @click="toggleBlinds">
-            <span class="demo-icon" aria-hidden="true">&#xF00AC;</span>
-            <span>Blinds <small>{{ blindsOpen ? 'Open' : 'Closed' }}</small></span>
-          </button>
-          <button type="button" class="device-card music" aria-label="Kitchen speaker" :aria-pressed="playing" @click="toggleMusic">
-            <span class="demo-icon" aria-hidden="true">&#xF075A;</span>
-            <span>Music <small>{{ playing ? 'Playing' : 'Paused' }}</small></span>
-          </button>
-          <button type="button" class="device-card evening" @click="runEvening">
-            <span class="demo-icon" aria-hidden="true">&#xF1A4C;</span>
-            <span>Evening <small>Scene</small></span>
-          </button>
-        </div>
-
-        <div v-else class="thermostat-panel" @keydown.esc="showThermostat(false)">
-          <button ref="backButton" type="button" class="demo-back" @click="showThermostat(false)">
-            <span class="demo-icon" aria-hidden="true">&#xF0141;</span> Back
-          </button>
-          <div class="temperature-controls">
-            <button type="button" aria-label="Lower temperature" :disabled="temperature <= 16" @click="adjustTemperature(-1)">−</button>
-            <p><strong>{{ temperature }}°C</strong><span>Target temperature</span></p>
-            <button type="button" aria-label="Raise temperature" :disabled="temperature >= 28" @click="adjustTemperature(1)">+</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="demo-footer">
+    <figcaption class="device-caption">
       <p role="status">{{ message }}</p>
-      <span>Simulated home</span>
-    </div>
-  </section>
+      <button type="button" class="demo-reset" @click="reset">Reset demo</button>
+    </figcaption>
+  </figure>
 </template>
 
-<style scoped src="./espcontrol-demo.css"></style>
+<style scoped>
+.device-demo {
+  min-width: 0;
+  scroll-margin-top: 5rem;
+}
+
+.device-photo {
+  position: relative;
+  background: #20232a;
+}
+
+.device-photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.device-hotspot {
+  position: absolute;
+  background-repeat: no-repeat;
+  forced-color-adjust: none;
+}
+
+.device-hotspot[aria-pressed='true'] {
+  background-image: var(--active-photo);
+}
+
+.device-hotspot::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background: transparent;
+}
+
+.device-hotspot:hover::after {
+  background: #fff2;
+}
+
+.device-hotspot:focus-visible::after {
+  background: #fff6;
+}
+
+.device-caption {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  margin-top: 0.45rem;
+  color: var(--vp-c-text-2);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.demo-reset {
+  min-height: 2.75rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  white-space: nowrap;
+}
+
+.demo-reset:hover {
+  color: var(--vp-c-text-1);
+}
+</style>

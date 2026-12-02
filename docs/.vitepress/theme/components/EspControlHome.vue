@@ -5,25 +5,22 @@ import { homeFeedback, supportUrl } from './home-feedback'
 
 const features = [
   {
-    icon: '\u{F0335}',
-    title: 'Control the whole room',
-    description: 'Dim the lights, close the blinds, adjust the heating or start a Home Assistant scene with a tap.',
+    title: 'Control a room',
+    description: 'Switch lights, move blinds, adjust the thermostat or run a Home Assistant scene from a single screen.',
     link: '/card-types/',
-    label: 'Explore card types',
+    label: 'Browse the controls',
   },
   {
-    icon: '\u{F0595}',
-    title: 'See what’s happening',
-    description: 'Check the weather, room temperature, camera images and what’s playing on your speakers.',
+    title: 'Check your home at a glance',
+    description: 'Put temperatures, door and window sensors, weather forecasts and camera images where you can see them.',
     link: '/guides/',
-    label: 'See practical examples',
+    label: 'See example setups',
   },
   {
-    icon: '\u{F024B}',
-    title: 'Make it yours',
-    description: 'Arrange and resize cards, choose their colours and icons, and put extra controls on subpages.',
+    title: 'Build your own layout',
+    description: 'Drag and resize cards, choose icons and colours, and group your controls into pages for different rooms.',
     link: '/features/setup',
-    label: 'Explore the browser editor',
+    label: 'Explore the layout editor',
   },
 ]
 </script>
@@ -32,64 +29,50 @@ const features = [
   <main class="esp-home">
     <section class="home-hero home-wrap" aria-labelledby="home-title">
       <div class="hero-copy">
-        <p class="eyebrow">A touchscreen for Home Assistant</p>
-        <h1 id="home-title">Your smart home.<br><span>One touch away.</span></h1>
-        <p class="hero-description">Turn a small ESP32 screen into a dedicated panel for the lights, heating, music and routines you use every day. Set it up in your browser, no YAML needed.</p>
+        <h1 id="home-title">A touchscreen for Home Assistant</h1>
+        <p class="hero-description">Put the controls you use every day on a small, dedicated screen. EspControl runs on supported ESP32 panels and connects to Home Assistant over your local network. Set it up in a browser, no YAML needed.</p>
         <div class="home-actions">
-          <a class="home-button primary" :href="withBase('/screens/')">Choose a screen</a>
-          <a class="home-button secondary" :href="withBase('/getting-started/install')">Install EspControl</a>
+          <a class="home-button" :href="withBase('/screens/')">Choose a screen</a>
+          <a class="text-link" :href="withBase('/getting-started/install')">Installation guide</a>
         </div>
-        <p class="hero-detail">Connects to Home Assistant on your local network.</p>
       </div>
       <EspControlDemo />
     </section>
 
     <section class="home-section home-wrap" id="features" aria-labelledby="features-title">
-      <h2 id="features-title">The controls you reach for every day</h2>
+      <h2 id="features-title">What you can do with EspControl</h2>
       <div class="feature-grid">
         <article v-for="feature in features" :key="feature.link" class="home-feature">
-          <span class="feature-icon" aria-hidden="true">{{ feature.icon }}</span>
           <h3>{{ feature.title }}</h3>
           <p>{{ feature.description }}</p>
-          <a :href="withBase(feature.link)">{{ feature.label }}</a>
+          <a class="text-link" :href="withBase(feature.link)">{{ feature.label }}</a>
         </article>
       </div>
     </section>
 
     <section class="home-section home-wrap setup-section" aria-labelledby="setup-title">
-      <figure class="setup-photo">
-        <img
-          :src="withBase('/images/home_screen_hero.jpg')"
-          alt="EspControl running on a compact ESP32 touchscreen with temperature, weather and lighting cards"
-          width="1600" height="1288" loading="lazy" decoding="async"
-        >
-      </figure>
-      <div class="setup-copy">
-        <h2 id="setup-title">From bare screen to your own control panel</h2>
-        <ol class="setup-steps">
-          <li><a :href="withBase('/screens/')">Pick a supported ESP32 touchscreen.</a> Options range from compact 4-inch panels to 10.1-inch displays.</li>
-          <li><a :href="withBase('/getting-started/install')">Install EspControl over USB.</a> Use Chrome or Edge, then connect the panel to your Wi-Fi.</li>
-          <li><a :href="withBase('/getting-started/home-assistant-actions')">Connect to Home Assistant.</a> Enable actions and open the panel’s built-in editor to add your controls.</li>
-        </ol>
-      </div>
+      <h2 id="setup-title">Get started</h2>
+      <ol class="setup-steps">
+        <li><a class="text-link" :href="withBase('/screens/')">Pick a supported touchscreen.</a> Choose from 4-inch to 10.1-inch panels.</li>
+        <li><a class="text-link" :href="withBase('/getting-started/install')">Install EspControl over USB.</a> Use Chrome or Edge, then connect the panel to Wi-Fi.</li>
+        <li><a class="text-link" :href="withBase('/getting-started/home-assistant-actions')">Connect to Home Assistant.</a> Enable actions and open the panel’s web editor to add your controls.</li>
+      </ol>
     </section>
 
-    <section class="home-feedback" id="community" aria-labelledby="feedback-title">
-      <div class="home-wrap feedback-inner">
-        <div class="feedback-heading">
-          <h2 id="feedback-title">What people say about EspControl</h2>
-          <a :href="supportUrl">Read more on Buy Me a Coffee</a>
-        </div>
-        <div class="feedback-grid">
-          <figure v-for="feedback in homeFeedback" :key="feedback.name + feedback.excerpt" class="feedback-card">
-            <figcaption>
-              <span class="feedback-avatar" aria-hidden="true">{{ feedback.name[0].toUpperCase() }}</span>
-              <strong>{{ feedback.name }}</strong>
-              <a :href="feedback.url" :aria-label="'Feedback from ' + feedback.name + ' on ' + feedback.source">{{ feedback.source }}</a>
-            </figcaption>
-            <blockquote><p>“{{ feedback.excerpt }}”</p></blockquote>
-          </figure>
-        </div>
+    <section class="home-section home-wrap" id="community" aria-labelledby="feedback-title">
+      <div class="feedback-heading">
+        <h2 id="feedback-title">What people say about EspControl</h2>
+        <a class="text-link" :href="supportUrl">More on Buy Me a Coffee</a>
+      </div>
+      <div class="feedback-grid">
+        <figure v-for="feedback in homeFeedback" :key="feedback.name + feedback.excerpt" class="feedback-card">
+          <figcaption>
+            <span class="feedback-avatar" aria-hidden="true">{{ feedback.name[0].toUpperCase() }}</span>
+            <strong>{{ feedback.name }}</strong>
+            <a :href="feedback.url" :aria-label="'Feedback from ' + feedback.name + ' on ' + feedback.source">{{ feedback.source }}</a>
+          </figcaption>
+          <blockquote><p>“{{ feedback.excerpt }}”</p></blockquote>
+        </figure>
       </div>
     </section>
 
