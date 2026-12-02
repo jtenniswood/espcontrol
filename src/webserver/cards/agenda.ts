@@ -71,15 +71,13 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
     renderPreview(_button, helpers) {
       const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
       const tall = rowSpan > 1;
-      const wide = !tall && colSpan > 1;
       return {
-        buttonClass: "sp-agenda-card" + (wide ? " sp-agenda-wide" : ""),
+        buttonClass: "sp-agenda-card",
         iconHtml: (tall ? '<span class="sp-btn-icon mdi mdi-calendar" aria-hidden="true"></span>' : "") +
-          (tall || wide ? '<span class="sp-agenda"><strong>Today</strong>' +
-          '<span class="sp-agenda-events"><span>All day</span><span>School holidays</span>' +
-          '<span>09:30</span><span>Dentist</span>' +
-          (tall ? '<span>16:00</span><span>Football practice</span>' : "") + '</span>' +
-          '<span class="sp-agenda-overflow">' + (tall ? "+2 more" : "+3 more") + '</span></span>' :
+          (tall || colSpan > 1 ? '<span class="sp-agenda sp-agenda-events">' +
+          '<span class="sp-agenda-time">All day</span><span>School holidays</span>' +
+          '<span class="sp-agenda-time">09:30</span><span>Dentist</span>' +
+          '<span class="sp-agenda-time">16:00</span><span>Football practice</span></span>' :
           '<span class="sp-agenda">Resize to Large</span>'),
         labelHtml: "",
         labelEditable: false,
