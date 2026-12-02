@@ -9,7 +9,7 @@
 
 namespace espcontrol::pages {
 namespace {
-constexpr uint8_t REQUIRE_METADATA = 1, REQUIRE_PROGRESS = 2, REQUIRE_DETAILS = 4, REQUIRE_PRIMARY_COVER = 8;
+constexpr uint8_t REQUIRE_METADATA = 1, REQUIRE_PROGRESS = 2, REQUIRE_DETAILS = 4, REQUIRE_PRIMARY_COVER = 8, REQUIRE_TITLE = 16;
 constexpr uint16_t TITLE_BIT = 1u << 2, ARTIST_BIT = 1u << 3;
 constexpr uint16_t CONTENT_BITS = (1u << 0) | TITLE_BIT | ARTIST_BIT;
 std::string_view configured_entity(const PageStore& store, CardId card) {
@@ -31,7 +31,7 @@ uint8_t requirements(const PageStore& store, CardId card) {
                       cfg_option_token_present(options, MEDIA_COVER_ART_OPTION));
   uint8_t result = (mode == "playlist" || mode == "now_playing" || cover) ? REQUIRE_METADATA : 0;
   if (mode == "position" && cfg_option_value(options, "supporting_information") == "track_title")
-    result |= REQUIRE_METADATA;
+    result |= REQUIRE_METADATA | REQUIRE_TITLE;
   if (cover) result |= REQUIRE_PRIMARY_COVER;
   if (mode == "now_playing" || cover || mode == "control_modal" || mode == "speaker_group")
     result |= REQUIRE_METADATA | REQUIRE_DETAILS;
@@ -192,7 +192,7 @@ bool PageMediaStateRuntime::prepare(const PageStore& store) {
         const auto& previous = slots_[active_].sources[old];
         if (previous.entity != source->entity) continue;
         const auto gained = source->requirements & ~previous.requirements;
-        source->role_refresh |= (gained & (REQUIRE_DETAILS | REQUIRE_PROGRESS)) != 0;
+        source->role_refresh |= (gained & (REQUIRE_DETAILS | REQUIRE_PROGRESS | REQUIRE_TITLE)) != 0;
         if (gained & REQUIRE_PROGRESS) {
           const bool playing = source->clock.playing, known = source->clock.state_known;
           source->clock = {};
@@ -209,8 +209,9 @@ bool PageMediaStateRuntime::prepare(const PageStore& store) {
     } else if (source->state_known && usable(source->state) && !content_present(*source))
       source->resync = true;
     if (!(source->requirements & REQUIRE_DETAILS)) {
-      source->fresh &= ~(TITLE_BIT | ARTIST_BIT);
-      source->present &= ~(TITLE_BIT | ARTIST_BIT);
+      const uint16_t discard = (source->requirements & REQUIRE_TITLE) ? ARTIST_BIT : TITLE_BIT | ARTIST_BIT;
+      source->fresh &= ~discard;
+      source->present &= ~discard;
       source->input = {};
       source->content_fingerprint = 0;
       source->content_kind = source->type_kind = media::MediaItemKind::UNKNOWN;

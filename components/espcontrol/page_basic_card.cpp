@@ -1850,7 +1850,7 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
         kind == BasicCardKind::LOCAL_NUMBER || card.folder_mode == BasicFolderMode::NUMBER ||
         card.action_display == BasicActionDisplay::NUMBER || (kind == BasicCardKind::TOGGLE && !card.text_overlay);
     if (raw_reading) {
-      const auto value = find(state, handle, card.sensor);
+      const auto value = kind == BasicCardKind::ACTION ? state.dependency(handle, 0) : find(state, handle, card.sensor);
       format_reading(available(value) ? value.value : std::string_view{});
     } else if (numeric_reading) {
       if (result.numeric && *result.number) {
@@ -1904,7 +1904,8 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       if (!available(reading) || reading.value.empty()) {
         result.sublabel = translated("Unsupported");
       } else if (kind == BasicCardKind::FAN_DIRECTION) {
-        format_reading(reading.value);
+        result.formatted_sublabel = result.formatted_label;
+        if (!result.formatted_sublabel) result.sublabel = result.label;
       } else {
         result.sublabel = translated(on(reading.value) ? "Oscillating" : "Still");
       }
