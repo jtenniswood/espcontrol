@@ -182,6 +182,7 @@ export const CARD_CONFIG_FIELDS = ["entity", "label", "icon", "icon_on", "sensor
 export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
   "agenda_next": {
     "label": "Next",
+    "pickerKey": "agenda",
     "allowInSubpage": true,
     "domains": [
       "calendar"
@@ -252,6 +253,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
   },
   "agenda_now": {
     "label": "Now",
+    "pickerKey": "agenda",
     "allowInSubpage": true,
     "domains": [
       "calendar"
@@ -321,7 +323,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     }
   },
   "agenda": {
-    "label": "Agenda",
+    "label": "Calendar",
     "allowInSubpage": true,
     "domains": [
       "calendar"

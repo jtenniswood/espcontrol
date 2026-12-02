@@ -1,7 +1,9 @@
 import { cardSizeDefinition } from "../model/grid";
 import type { CardDefinition, CardRegistry, CardUiServices } from "../application/card_registry";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
-import { cardContractDefaultConfig, cardContractDomains, cardContractOptions } from "../generated/card_contract";
+import {
+  cardContractCardLabel, cardContractDefaultConfig, cardContractDomains, cardContractOptions, cardContractPickerKey,
+} from "../generated/card_contract";
 
 const AGENDA_METADATA = {
   entity: {
@@ -15,6 +17,13 @@ const AGENDA_METADATA = {
 
 const SUPPORTING_INFORMATION = "supporting_information";
 type CompactAgendaType = "agenda_now" | "agenda_next";
+type AgendaType = "agenda" | CompactAgendaType;
+
+const AGENDA_TYPES: [AgendaType, string][] = [
+  ["agenda", "Agenda"],
+  ["agenda_now", "Now"],
+  ["agenda_next", "Next"],
+];
 
 function agendaDetails(type: CompactAgendaType, options: string) {
   const spec = cardContractOptions(type).find(option => option.name === SUPPORTING_INFORMATION);
@@ -28,20 +37,37 @@ function agendaDetails(type: CompactAgendaType, options: string) {
 }
 
 export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiServices): void {
-  const agendaSettings = (type: "agenda" | "agenda_now" | "agenda_next", label: string): CardDefinition => ({
-    label,
+  const agendaSettings = (type: AgendaType): CardDefinition => ({
+    label: cardContractCardLabel(type),
+    pickerKey: cardContractPickerKey(type),
     allowInSubpage: true,
     hideLabel: true,
     cardMetadata: AGENDA_METADATA,
     defaultConfig: () => cardContractDefaultConfig(type),
     onSelect: (button: object) => { Object.assign(button, cardContractDefaultConfig(type)); },
     renderSettings(panel, button, _slot, helpers) {
+      helpers.renderCardModeSelector(panel, button, helpers, {
+        mode: {
+          idSuffix: "calendar-type",
+          options: AGENDA_TYPES,
+          value: type,
+          onChange(this: HTMLSelectElement) {
+            const nextType = this.value;
+            button.type = nextType;
+            button.icon = cardContractDefaultConfig(nextType).icon;
+            helpers.saveField("type", nextType);
+            helpers.saveField("icon", button.icon);
+            cardUi.renderButtonSettings();
+            cardUi.renderPreview();
+          },
+        },
+      });
       const { input } = helpers.renderCardEntityField(panel, button, helpers, AGENDA_METADATA);
       helpers.requireEntityDomain(input, ["calendar"], "Choose a calendar entity (calendar.*).");
     },
   });
   registry.register("agenda", {
-    ...agendaSettings("agenda", "Agenda"),
+    ...agendaSettings("agenda"),
     renderPreview(_button, helpers) {
       const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
       const large = rowSpan >= 2 && colSpan >= 2;
@@ -58,9 +84,9 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
     },
   });
 
-  const compact = (type: CompactAgendaType, label: string, icon: string,
+  const compact = (type: CompactAgendaType, icon: string,
                    title: string, range: string, timing: string): CardDefinition => {
-    const settings = agendaSettings(type, label);
+    const settings = agendaSettings(type);
     return {
       ...settings,
       renderSettings(panel, button, slot, helpers) {
@@ -91,6 +117,6 @@ export function registerAgendaCardType(registry: CardRegistry, cardUi: CardUiSer
       },
     };
   };
-  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-calendar-check", "Dentist", "09:30 - 10:30", "32 min left"));
-  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice", "16:00 - 17:00", "In 23 min"));
+  registry.register("agenda_now", compact("agenda_now", "material-symbol-calendar-check", "Dentist", "09:30 - 10:30", "32 min left"));
+  registry.register("agenda_next", compact("agenda_next", "material-symbol-event-upcoming", "Football practice", "16:00 - 17:00", "In 23 min"));
 }

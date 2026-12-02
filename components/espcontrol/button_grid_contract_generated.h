@@ -602,7 +602,7 @@ inline bool card_contract_alarm_action_legacy_icon_name(const std::string &mode,
 inline const char *card_contract_card_label(const std::string &type) {
   if (type == "agenda_next") return "Next";
   if (type == "agenda_now") return "Now";
-  if (type == "agenda") return "Agenda";
+  if (type == "agenda") return "Calendar";
   if (type == "timer") return "Timer";
   if (type == "") return "Switch";
   if (type == "action") return "Action";
