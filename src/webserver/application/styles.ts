@@ -125,6 +125,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-agenda-card>.sp-btn-icon{position:static;flex:none;margin-bottom:.3em}.sp-agenda-card>.sp-btn-icon+.sp-agenda{margin-top:auto}" +
         ".sp-agenda{display:grid;gap:.35em;min-width:0;width:100%;font-size:var(--btn-label);text-align:left;line-height:1.2;overflow:hidden}" +
         ".sp-agenda-events{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:.3em .7em;font-size:.86em}" +
+        ".sp-agenda-wide>.sp-agenda{gap:.2em}.sp-agenda-wide .sp-agenda-events{row-gap:.2em}" +
         ".sp-agenda-events span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-events span:nth-child(odd),.sp-agenda-overflow{opacity:.7}" +
         ".sp-agenda-overflow{font-size:.86em}" +
         ".sp-weather-days{display:grid;width:100%;height:100%;min-height:0;align-items:stretch;overflow:hidden;gap:1.25em}" +
