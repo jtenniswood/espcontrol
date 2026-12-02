@@ -1067,6 +1067,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(clickable)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     // Do not read the new state graph here: its activation may follow ours.
   }
+  void redraw_frame(PageBindingToken token) {
+    if (token.shell >= Slots) return;
+    const auto& shell = shells_[token.shell];
+    if (same(shell.token, token) && shell.cover_asset && widgets_[token.shell].forecast)
+      lv_obj_invalidate(widgets_[token.shell].forecast);
+  }
   void update(size_t index, PageBindingToken token) override {
     paint(index, token, true);
   }
