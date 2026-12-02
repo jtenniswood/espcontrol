@@ -139,18 +139,14 @@ export function createSettingsSystemSectionFeature(
         prompt.readOnly = true;
         prompt.spellcheck = false;
         prompt.rows = 3;
-        const promptLabel = fieldLabel("Setup prompt", prompt.id);
+        prompt.setAttribute("aria-label", "Setup prompt");
         prompt.value = `Help me connect my EspControl display using MCP at ${address}.`;
+        const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
         const promptField = document.createElement("div");
         promptField.className = "sp-mcp-prompt";
-        promptField.hidden = true;
-        promptField.append(promptLabel, prompt);
-
-        const copyPrompt = createActionButton("sp-action-btn sp-save-btn", "Copy prompt");
-        copyPrompt.hidden = true;
-        const setupActions = document.createElement("div");
-        setupActions.className = "sp-mcp-actions";
-        setupActions.append(copyPrompt, guide);
+        promptField.append(prompt, copyPrompt);
+        const promptPanel = inlineDisclosure("Setup prompt", promptField, false);
+        promptPanel.hidden = true;
 
         async function copyField(field: HTMLInputElement | HTMLTextAreaElement, label: string) {
             const value = field.value;
@@ -166,15 +162,14 @@ export function createSettingsSystemSectionFeature(
         copyUrl.addEventListener("click", () => void copyField(url, "Server URL"));
         copyPrompt.addEventListener("click", () => void copyField(prompt, "Setup prompt"));
 
-        connection.append(promptField, setupActions, manual, status);
+        connection.append(promptPanel, manual, guide, status);
         body.append(row, description, connection);
 
         function showConnection(enabled: boolean) {
-            promptField.hidden = !enabled;
-            copyPrompt.hidden = !enabled;
+            promptPanel.hidden = !enabled;
             manual.hidden = !enabled;
             instruction.textContent = enabled
-                ? "Paste the setup prompt into your AI assistant to connect."
+                ? "Open Setup prompt, then copy and paste it into your AI assistant."
                 : "Turn on access to arrange your display with your AI assistant.";
         }
 

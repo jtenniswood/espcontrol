@@ -6503,6 +6503,7 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
     assert(await page.getByRole("link", { name: "Setup guide" }).isVisible());
     assert(await page.getByRole("button", { name: "Copy prompt" }).isHidden());
+    assert(await page.getByRole("button", { name: "Setup prompt", exact: true }).isHidden());
     assert(await page.getByRole("button", { name: "Manual setup" }).isHidden());
     const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
     await track.click();
@@ -6522,13 +6523,18 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     assert(await badge.isHidden(), "the toggle shows the state while the MCP card is open");
 
     const serverUrl = "http://espcontrol.test/api/v1/espcontrol/mcp";
-    assert.equal(await banner.innerText(), "Paste the setup prompt into your AI assistant to connect.");
+    assert.equal(await banner.innerText(), "Open Setup prompt, then copy and paste it into your AI assistant.");
     const manual = page.getByRole("button", { name: "Manual setup" });
     assert.equal(await manual.getAttribute("aria-expanded"), "false");
     assert(await page.getByLabel("Server URL").isHidden());
 
+    const setup = page.getByRole("button", { name: "Setup prompt", exact: true });
     const promptField = page.getByRole("textbox", { name: "Setup prompt" });
-    assert(await promptField.isVisible(), "the setup prompt is visible before copying");
+    assert.equal(await setup.getAttribute("aria-expanded"), "false");
+    assert(await promptField.isHidden(), "the prompt panel starts collapsed");
+    await setup.press("Space");
+    assert.equal(await setup.getAttribute("aria-expanded"), "true");
+    assert(await promptField.isVisible(), "opening Setup prompt shows the prompt");
     const visiblePrompt = await promptField.inputValue();
     assert.equal(visiblePrompt, `Help me connect my EspControl display using MCP at ${serverUrl}.`);
 

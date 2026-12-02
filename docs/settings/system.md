@@ -70,7 +70,7 @@ Home Assistant entity IDs stay unchanged, and a name set manually in Home Assist
 
 ## MCP Server
 
-Open **System > MCP Server** and turn on **Allow AI layout access** to let your AI assistant read the layout and draft changes for this display. The switch is off by default and saves immediately. Turning it off also blocks review and approval of pending drafts. Paste the **Setup prompt** into your AI assistant using **Copy prompt**. Open **Manual setup** for the server URL or use the **Setup guide** for client-specific steps.
+Open **System > MCP Server** and turn on **Allow AI layout access** to let your AI assistant read the layout and draft changes for this display. The switch is off by default and saves immediately. Turning it off also blocks review and approval of pending drafts. Open **Setup prompt** and select **Copy prompt** to paste it into your AI assistant. Open **Manual setup** for the server URL or use the **Setup guide** for client-specific steps.
 
 ## Backup
 
