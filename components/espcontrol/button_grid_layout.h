@@ -6,6 +6,8 @@
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
+constexpr auto CARD_TEXT_COLOR_PROTECTED_FLAG = LV_OBJ_FLAG_USER_1;
+
 // Parse a 6-char hex color string (no # prefix) into a uint32_t RGB value
 inline uint32_t parse_hex_color(const std::string &hex, bool &valid) {
   valid = hex.length() == 6;
@@ -199,6 +201,7 @@ inline void apply_card_descendant_text_color(lv_obj_t *obj, lv_color_t color) {
   for (int32_t i = 0; i < count; i++) {
     lv_obj_t *child = lv_obj_get_child(obj, i);
     if (!child) continue;
+    if (espcontrol::lvgl_flags::is_set<CARD_TEXT_COLOR_PROTECTED_FLAG>(child)) continue;
     // A component-owned foreground (such as forecast temperatures) keeps its
     // colour while ordinary labels follow the card's pressed/checked contrast.
     if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_USER_2>(child))

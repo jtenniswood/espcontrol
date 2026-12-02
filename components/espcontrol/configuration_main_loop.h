@@ -40,15 +40,24 @@ class ConfigurationMainLoop {
 
   // At most one transaction per iteration. Service preparation, durable commit,
   // runtime activation and compatibility mirroring all execute on this caller.
+  template<typename Work> ConfigurationDispatchStatus run(Work work) {
+    Request request;
+    request.operation = Operation::CALLBACK;
+    request.context = &work;
+    request.callback = [](void *context) { (*static_cast<Work *>(context))(); };
+    return submit(request, std::chrono::seconds(5)).dispatch;
+  }
   bool process(ConfigurationService &service);
   void stop();
   bool pending() const;
 
  private:
   enum class State : uint8_t { IDLE, QUEUED, RUNNING, DONE };
-  enum class Operation : uint8_t { LOAD, SAVE };
+  enum class Operation : uint8_t { LOAD, SAVE, CALLBACK };
   struct Request {
     Operation operation{Operation::LOAD};
+    void *context{nullptr};
+    void (*callback)(void *){nullptr};
     uint8_t *output{nullptr};
     const uint8_t *document{nullptr};
     size_t size{0};

@@ -128,7 +128,7 @@ page_device_theme(const PageNativeDeviceStyleProfile &profile,
   return t;
 }
 
-template <size_t Slots, size_t ImageSlots> class PageNativeDevice {
+template <size_t Slots, size_t ImageSlots> class PageNativeDevice : public PageCardBackgroundPort {
 public:
   using Scene = PageNativeScene<Slots, ImageSlots>;
   // The application keeps the returned owner for its whole lifetime. Failed
@@ -169,6 +169,11 @@ public:
             config.image_card_modal_image, legacy_renderer_retired)) {
       destroy(result);
       return nullptr;
+    }
+    if (config.card_background_images && config.card_background_image_count > 0) {
+      result->background_images_ = config.card_background_images;
+      result->background_count_ = config.card_background_image_count;
+      result->scene_.set_card_background_port(result);
     }
     return result;
   }
@@ -238,6 +243,33 @@ public:
   }
 
 private:
+  static BtnSlot background_slot(const PageBasicWidgets &w) {
+    return {nullptr, w.button, w.icon, w.label, w.sensor_container, w.value, w.unit};
+  }
+  bool bind_card_background(const PageBasicWidgets &widgets, const PageStore &store,
+                            const CardDefinition &definition) override {
+    const auto options = store.field(definition, CardField::OPTIONS);
+    if (options.find(CARD_BACKGROUND_IMAGE_OPTION) == std::string_view::npos) return false;
+    ParsedCfg card{};
+    card.type = store.field(definition, CardField::TYPE);
+    card.sensor = store.field(definition, CardField::SENSOR);
+    card.options = options;
+    if (!card_background_configured_for_card(card) || !card_asset_service()) return false;
+    GridConfig config{};
+    config.card_background_images = background_images_;
+    config.card_background_image_count = background_count_;
+    auto slot = background_slot(widgets);
+    lv_obj_update_layout(slot.btn);
+    card_background::activate_native_page(config, styles_.profile().grid);
+    apply_card_background_image(slot, card, config);
+    return true;
+  }
+  void clear_card_background(const PageBasicWidgets &widgets) override {
+    auto slot = background_slot(widgets);
+    if (card_asset_service()) clear_card_background_image(slot);
+  }
+  esphome::artwork_image::ArtworkImage **background_images_{nullptr};
+  int background_count_{0};
   static bool valid_source(const std::array<BtnSlot, Slots> &source) {
     for (const auto &s : source)
       if (!s.btn || !s.icon_lbl || !s.text_lbl || !s.sensor_container ||

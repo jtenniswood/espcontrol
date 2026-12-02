@@ -10,6 +10,7 @@ import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
 import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
+import { cardBackgroundImage } from "./config_option_core";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
 import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
@@ -65,6 +66,7 @@ export function createButtonSettingsFeature(
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
 ): ButtonSettingsFeature {
+    const pendingBackgroundUploads = new WeakMap<object, Promise<boolean>>();
     const { entityName, entityInput } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
     const els = runtime.els;
@@ -78,13 +80,16 @@ export function createButtonSettingsFeature(
         renderCardActiveColorToggle, renderCardEntityField, renderCardIconPair,
         renderCardIconPicker, renderCardLargeNumbersToggle, renderCardModeSelector,
         renderCardNumberField, renderCardOptionToggle, renderCardSegmentControl,
-        renderCardTextField, segmentControl, selectField, syncCardLargeNumbersToggle,
+        renderCardTextField, renderCardBackgroundControl, segmentControl, selectField, syncCardLargeNumbersToggle,
         textInput, toggleRow,
     } = fields;
     const {
         imageSlotCapacity,
         imageCardCountWithCandidate,
         showImageCardLimitBanner,
+        cardBackgroundImageLimit,
+        cardBackgroundImageCountWithCandidate,
+        showCardBackgroundImageLimitBanner,
     } = imageOptions;
     const { cardOnPattern, setCardOnPattern } = confirmationOptions;
     const {
@@ -133,7 +138,9 @@ export function createButtonSettingsFeature(
         cardColorHeader.appendChild(resetCardColors);
         cardAppearance.section.appendChild(cardColorEditor);
         panel.appendChild(cardAppearance.panel);
-        return { editor: cardColorEditor, section: cardAppearance.section, reset: resetCardColors };
+        return { panel: cardAppearance.panel, section: cardAppearance.section,
+            button: cardAppearance.button, reset: resetCardColors,
+            editor: cardColorEditor, presets: presetGrid };
     }
     function renderBackButtonSettings(this: any, container?: any, c?: any) {
         if (!c.isSub || c.selected[0] !== -2)
@@ -407,6 +414,18 @@ export function createButtonSettingsFeature(
             if (validation.reason !== "image-limit")
                 return true;
             showImageCardLimitBanner();
+            return false;
+        }
+        function validateCardBackgroundImageLimit(this: any) {
+            var count: any = cardBackgroundImageCountWithCandidate({
+                isSub: c.isSub,
+                homeSlot: state.editingSubpage,
+                slot: slot,
+                button: b,
+            });
+            if (count <= cardBackgroundImageLimit())
+                return true;
+            showCardBackgroundImageLimitBanner();
             return false;
         }
         function validateSaveLimits(this: any) {
@@ -824,6 +843,7 @@ export function createButtonSettingsFeature(
             renderCardActiveColorToggle: renderCardActiveColorToggle,
             renderBasicCardFields: renderBasicCardFields,
             renderCardSegmentControl: renderCardSegmentControl,
+            renderCardBackgroundControl: renderCardBackgroundControl,
             requireField: requireField,
             requireEntityDomain: requireEntityDomain,
             clearFieldError: clearFieldError,
@@ -1135,6 +1155,68 @@ export function createButtonSettingsFeature(
             };
         }
         groupCardSettingsFields(panel, idPrefix);
+        if (colourControls) {
+            const backgroundColour = colourControls;
+            var backgroundTabs: ReturnType<typeof segmentControl>;
+            const colourPanel = document.createElement("div");
+            function showBackgroundMode(mode: string) {
+                colourPanel.hidden = mode !== "colour";
+                backgroundColour.reset.hidden = mode !== "colour";
+                imageControls.field.hidden = mode !== "image";
+                for (const key of ["colour", "image"]) {
+                    const tab = backgroundTabs.buttons[key];
+                    tab.classList.toggle("active", key === mode);
+                    tab.setAttribute("aria-selected", String(key === mode));
+                    tab.tabIndex = key === mode ? 0 : -1;
+                }
+            }
+            var imageControls = renderCardBackgroundControl(backgroundColour.section, b, {
+                ...typeHelpers,
+                trackUpload(upload: Promise<boolean>) {
+                    pendingBackgroundUploads.set(b, upload);
+                    void upload.finally(() => {
+                        if (pendingBackgroundUploads.get(b) === upload) pendingBackgroundUploads.delete(b);
+                    });
+                },
+                onBackgroundChange() {
+                    showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
+                },
+            });
+            if (imageControls) {
+                for (const child of Array.from(backgroundColour.section.children)) {
+                    if (child !== imageControls.field) colourPanel.appendChild(child as Element);
+                }
+                backgroundColour.section.insertBefore(colourPanel, imageControls.field);
+                backgroundColour.button.querySelector("span").textContent = "Background";
+                backgroundTabs = segmentControl([["colour", "Colour"], ["image", "Image"]], "colour", (mode: string) => {
+                    if (mode === "colour" && cardBackgroundImage(b)) imageControls.clear();
+                    showBackgroundMode(mode);
+                });
+                backgroundTabs.segment.setAttribute("role", "tablist");
+                backgroundTabs.segment.setAttribute("aria-label", "Card background");
+                for (const key of ["colour", "image"]) {
+                    const tab = backgroundTabs.buttons[key];
+                    const content = key === "colour" ? colourPanel : imageControls.field;
+                    tab.id = idPrefix + "background-" + key + "-tab";
+                    tab.setAttribute("role", "tab");
+                    content.id = idPrefix + "background-" + key + "-panel";
+                    content.setAttribute("role", "tabpanel");
+                    content.setAttribute("aria-labelledby", tab.id);
+                    tab.setAttribute("aria-controls", content.id);
+                }
+                backgroundTabs.segment.addEventListener("keydown", (event: KeyboardEvent) => {
+                    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                    if (!Object.values(backgroundTabs.buttons).includes(event.target)) return;
+                    event.preventDefault();
+                    const key = event.key === "Home" ? "colour" : event.key === "End" ? "image"
+                        : event.target === backgroundTabs.buttons.colour ? "image" : "colour";
+                    backgroundTabs.buttons[key].click();
+                    backgroundTabs.buttons[key].focus();
+                });
+                backgroundColour.section.insertBefore(backgroundTabs.segment, colourPanel);
+                showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
+            }
+        }
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
@@ -1159,9 +1241,18 @@ export function createButtonSettingsFeature(
         saveBtn.addEventListener("click", async function (this: any) {
             if (saveBtn.disabled)
                 return;
+            const upload = pendingBackgroundUploads.get(b);
+            if (upload) {
+                saveBtn.disabled = true;
+                const uploaded = await upload;
+                saveBtn.disabled = false;
+                if (!uploaded || state.settingsDraft?.button !== b || !saveBtn.isConnected) return;
+            }
             if (!validateSettingsDraft())
                 return;
             if (!validateImageCardLimit())
+                return;
+            if (!validateCardBackgroundImageLimit())
                 return;
             if (!validateConfigSize())
                 return;

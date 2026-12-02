@@ -307,6 +307,7 @@ public:
   PageNativeScene(const PageNativeScene &) = delete;
   PageNativeScene &operator=(const PageNativeScene &) = delete;
 
+  void set_card_background_port(PageCardBackgroundPort *port) { view_.set_card_background_port(port); }
   bool initialize(esphome::artwork_image::ArtworkImage *const *images,
                   size_t image_count,
                   esphome::artwork_image::ArtworkImage *expanded,

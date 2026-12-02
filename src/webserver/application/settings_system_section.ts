@@ -3,6 +3,8 @@ import type { PanelConfigDocument } from "../model/panel_config";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
+import { createCardImageStorageBanner, syncCardImageStorageBanner } from "./card_image_storage_banner";
+import type { CardImageService } from "./card_image_service";
 import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
@@ -27,6 +29,7 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
+    cardImages: Pick<CardImageService, "list" | "info">;
     buildIdentityCard?(): HTMLElement;
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
@@ -226,6 +229,11 @@ export function createSettingsSystemSectionFeature(
     // ── Settings System Section ────────────────────────────────────────
     function buildSystemSettingsCards(this: any) {
         var backupBody: any = document.createElement("div");
+        const imageStorageBanner = createCardImageStorageBanner();
+        backupBody.appendChild(imageStorageBanner);
+        const syncImageStorage = () => syncCardImageStorageBanner(imageStorageBanner, actions.cardImages.info());
+        syncImageStorage();
+        void actions.cardImages.list().then(syncImageStorage).catch(syncImageStorage);
         var backupRow: any = document.createElement("div");
         backupRow.className = "sp-backup-btns";
         var exportBtn: any = createActionButton("sp-backup-btn", "Export", "download");

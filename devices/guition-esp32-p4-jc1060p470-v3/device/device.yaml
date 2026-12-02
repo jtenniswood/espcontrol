@@ -77,6 +77,7 @@ espcontrol:
   # The legacy entities remain live during the compatibility releases.
   panel_config:
     device_profile: ${device_slug}
+    storage: card_images
     button_order: button_order
     button_on_color: button_on_color
     buttons:

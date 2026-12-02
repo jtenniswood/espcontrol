@@ -33,6 +33,21 @@ The documentation follows the tabs on your device:
 
 Use the [card guide](/card-types/) to choose other controls, or [Subpages](/features/subpages) to group them into rooms and pages.
 
+### Card Background Images
+
+Useful button-style cards, including Switch, Action, Trigger, Media, Internal Switch, Subpage, and Garage Door cards, can use a custom background image. In the card settings, open **Background > Image** and use **Upload** to add a picture, choose one already stored on the panel, select **No image** to remove it from that card, or delete it from the panel's small image library.
+
+Every supported card position can have its own background image. The maximum therefore follows the size of the display grid: 6 on the 4.3-inch panel, 9 on the 4-inch and P4-86 panels, 15 on the 7-inch panel, and 20 on either 10.1-inch panel.
+
+Displays with an older partition layout need one full USB reinstall to enable image storage. The setup page disables the affected image controls and links to the [Enable Image Storage guide](/features/image-storage), which explains how to export a backup, reinstall and restore it. Other cards and settings continue working. OTA updates can be used again afterwards.
+
+Manage uploaded images in [Screen > Appearance > Image Library](/features/appearance#image-library), directly below Clock Bar. It provides thumbnails, usage counts, rename and safe deletion.
+
+The **Background** group shows **Colour** first and **Image** second. Only the selected controls are shown. Choosing **Colour** clears the card’s image assignment when you save, keeping the uploaded image in the library. Cards using an image hide **Change Colour** from their right-click menu.
+
+The setup page resizes uploads in the browser before sending them to the panel, and each card only stores a compact image reference. The preview shows the selected image before you apply the configuration.
+
+### Active Switch Display
 <span id="add-or-edit-a-card"></span>
 
 ## Edit a Card
@@ -54,7 +69,7 @@ To choose another type for a new card, close its settings and start again from t
 | Select several cards | On Home or a subpage, drag a box from the page margin on either side of the preview or a gap between cards. Cards touched by the box highlight as you drag. Hold **Shift** to add cards, **Command** or **Ctrl** to toggle cards, or press **Escape** to cancel. Release, then right-click a selected card for group actions. |
 | Delete cards | Select one or more cards and press **Delete** (**Backspace** also works). |
 | Duplicate cards | Right-click a selected card and choose **Duplicate** or **Duplicate N Cards**. The copies appear in available spaces on the same page. |
-| Change its colour | Right-click the card and open **Change Colour**, or edit **Custom Colours**. |
+| Change its colour | Right-click the card and open **Change Colour**, or edit **Background > Colour**. |
 | Copy between pages | Right-click and choose **Cut** or **Copy**, then **Paste** in an empty slot on the destination page. |
 | Copy to another panel | Use **Copy Code** and **Paste Code**; follow the [transfer steps](/features/subpages#copying-cards-between-controllers). |
 
