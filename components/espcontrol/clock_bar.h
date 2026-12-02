@@ -546,10 +546,16 @@ inline std::string clock_bar_current_temperature_text(bool indoor_enabled,
   return buf;
 }
 
+inline bool &clock_bar_editable_layout_active() {
+  static bool active = false;
+  return active;
+}
+
 inline void refresh_clock_bar_temperature_label_values(
     lv_obj_t *main_page_obj, bool clock_bar_visible,
     bool indoor_enabled, bool outdoor_enabled,
     float indoor, float outdoor) {
+  if (clock_bar_editable_layout_active()) return;
   const bool show_on_screen =
       clock_bar_visible && clock_bar_active_on_button_grid_page(main_page_obj);
   clock_bar_left_text_state().bar_visible = show_on_screen;

@@ -19,7 +19,7 @@ struct Runtime {
   lv_obj_t *title = nullptr;
   lv_obj_t *temperature = nullptr, *clock = nullptr, *network = nullptr, *night = nullptr, *settings = nullptr, *battery = nullptr;
   int height = 40;
-  bool active = false, night_active = false;
+  bool night_active = false;
   bool rebuilding = false, raising_settings = false;
   lv_obj_t *settings_layer = nullptr;
   uint32_t generation = 0;
@@ -34,7 +34,7 @@ inline void hide() {
 // CHILD_CHANGED event, so suppress re-entry while restoring their shared foreground order.
 inline void raise_settings() {
   auto &state = runtime();
-  if (!state.active || state.rebuilding || state.raising_settings) return;
+  if (!clock_bar_editable_layout_active() || state.rebuilding || state.raising_settings) return;
   state.raising_settings = true;
   for (auto &widget : state.widgets) {
     if (widget.config.type == "network") clock_bar_raise_settings_button(widget.box);
@@ -74,8 +74,8 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
   for (auto &widget : state.widgets) if (widget.box) lv_obj_del(widget.box);
   state.widgets.clear();
   state.serialized = serialized;
-  state.active = !serialized.empty();
-  if (!state.active) { hide(); state.rebuilding = false; return; }
+  clock_bar_editable_layout_active() = !serialized.empty();
+  if (!clock_bar_editable_layout_active()) { hide(); state.rebuilding = false; return; }
   lv_obj_t *layer = lv_obj_get_parent(state.settings);
   if (!state.title) {
     state.title = lv_label_create(layer);
@@ -136,7 +136,7 @@ inline void size_content(Widget &widget, int width) {
 }
 inline void refresh(bool visible) {
   auto &state = runtime();
-  if (!state.active) return;
+  if (!clock_bar_editable_layout_active()) return;
   // The existing widgets remain data/theme sources; only the configurable widgets are shown.
   for (lv_obj_t *legacy : {state.temperature, state.clock, state.settings, state.night ? lv_obj_get_parent(state.night) : nullptr, state.battery ? lv_obj_get_parent(state.battery) : nullptr})
     clock_bar_set_widget_hidden(legacy, true);
@@ -222,10 +222,10 @@ inline bool apply(const std::string &serialized, bool visible, int height, lv_ob
   if (!serialized.empty()) register_settings_access(lv_obj_get_parent(settings));
   if (state.serialized != serialized) {
     std::vector<Element> items;
-    if (!parse(serialized, items)) return state.active;
+    if (!parse(serialized, items)) return clock_bar_editable_layout_active();
     rebuild(serialized, items);
   }
   refresh(visible);
-  return state.active;
+  return clock_bar_editable_layout_active();
 }
 }  // namespace espcontrol::clockbar

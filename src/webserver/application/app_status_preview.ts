@@ -345,8 +345,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         refitClockBar = fit;
         fit();
         resizeObserver?.disconnect();
-        resizeObserver = new ResizeObserver(fit);
-        resizeObserver.observe(els.topbar);
+        resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+        resizeObserver?.observe(els.topbar);
         void document.fonts?.ready.then(fit);
     }
     function renderClockBarLayout(this: any) {

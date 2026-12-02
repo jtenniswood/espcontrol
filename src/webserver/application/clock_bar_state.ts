@@ -71,7 +71,7 @@ export function createClockBarFeature(
             const item = createClockBarElement("temperature", "left", items);
             item.entity = primaryClockBarTemperatureEntity();
             item.unit = clockBarTemperatureUnitSymbol();
-            item.precision = 0;
+            item.precision = normalizeClockBarTemperaturePrecision(state.clockBarTemperaturePrecision);
             items.push(item);
         }
         if (state.clockBarTimeOn) items.push(createClockBarElement("time", "middle", items));
