@@ -1,0 +1,10 @@
+# Issue #2569: production ESP32-P4 silicon with either Waveshare 4B LCD.
+packages:
+  auto_detect: !include esp32-p4-86-auto-test.factory.yaml
+
+substitutions:
+  firmware_version: "dev-p4-86-rev3-auto"
+  firmware_manifest_slug: "esp32-p4-86-rev3-auto-test"
+
+esp32:
+  engineering_sample: false
