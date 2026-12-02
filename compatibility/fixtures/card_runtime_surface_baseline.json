@@ -2,6 +2,37 @@
   "baselineVersion": 1,
   "cases": [
     {
+      "name": "agenda: today",
+      "sourceKind": "contract",
+      "sourceType": "agenda",
+      "mode": "today",
+      "canonicalType": "agenda",
+      "web": {
+        "registration": "agenda",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "d5a92b8c821bc361"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
       "name": "flights: current in area",
       "sourceKind": "contract",
       "sourceType": "flights",

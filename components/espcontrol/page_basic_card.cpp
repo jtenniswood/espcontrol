@@ -400,6 +400,9 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if (supporting == "source" && !copy(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION), out.time_unit))
         return false;
     }
+  } else if (type == "agenda") {
+    out.kind = BasicCardKind::AGENDA;
+    out.label = out.sensor = out.unit = {};
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;
     out.unit = {};
@@ -902,7 +905,7 @@ static BasicCardState read_basic_card_base(
     PageCoverToggleRuntime* cover_toggle, PageAccessStateRuntime* access, PageCalendarRuntime* calendar,
     PageTimezoneRuntime* timezone, PageAlarmStateRuntime* alarm_owner, bool screen_locked) {
   BasicCardState result;
-  if(card.kind==BasicCardKind::FORECAST)return result;
+  if(card.kind==BasicCardKind::FORECAST || card.kind==BasicCardKind::AGENDA)return result;
   if (card.kind == BasicCardKind::SCREEN_LOCK) {
     result.on = screen_locked;
     const auto* key = screen_locked ? "Screen Locked" : "Screen Unlocked";

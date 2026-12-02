@@ -5,6 +5,7 @@
 namespace espcontrol {
 
 inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
+    {"agenda", true},
     {"timer", true},
     {"", true},
     {"action", true},

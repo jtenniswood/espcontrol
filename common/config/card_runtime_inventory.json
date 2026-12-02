@@ -6,6 +6,14 @@
     "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather"]
   },
   "types": {
+    "agenda": {
+      "classification": "canonical",
+      "canonicalType": "agenda",
+      "webRegistration": "agenda",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": { "subscriptions": ["action_response"], "actions": ["none"], "modalOwner": "none" },
+      "modes": [{ "name": "today", "config": { "entity": "calendar.family" } }]
+    },
     "flights": {
       "classification": "canonical",
       "canonicalType": "flights",
