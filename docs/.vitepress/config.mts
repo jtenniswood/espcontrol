@@ -413,7 +413,7 @@ export default defineConfig({
           { text: 'Doors & Windows', link: '/card-types/doors-windows' },
           { text: 'Fans', link: '/card-types/fans' },
           { text: 'Flights', link: '/card-types/flights' },
-          { text: 'Agenda', link: '/card-types/agenda' },
+          { text: 'Calendar', link: '/card-types/agenda' },
           { text: 'Garage Door', link: '/card-types/garage-doors' },
           { text: 'Gate', link: '/card-types/gates' },
           { text: 'Internal', link: '/card-types/internal-relays' },
