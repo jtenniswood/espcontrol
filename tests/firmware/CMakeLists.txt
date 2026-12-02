@@ -1070,6 +1070,12 @@ target_compile_options(number_slider_policy_test PRIVATE -Wall -Wextra -Werror)
 target_include_directories(number_slider_policy_test PRIVATE ../../components/espcontrol)
 add_test(NAME number_slider_policy_test COMMAND number_slider_policy_test)
 
+add_executable(notification_popup_test notification_popup_test.cpp)
+target_compile_features(notification_popup_test PRIVATE cxx_std_17)
+target_compile_options(notification_popup_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(notification_popup_test PRIVATE ../../components/espcontrol)
+add_test(NAME notification_popup_test COMMAND notification_popup_test)
+
 add_executable(display_mode_controller_test display_mode_controller_test.cpp)
 target_compile_features(display_mode_controller_test PRIVATE cxx_std_17)
 target_compile_options(display_mode_controller_test PRIVATE -Wall -Wextra -Werror)
