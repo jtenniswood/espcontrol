@@ -6489,7 +6489,12 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
       return toggle;
     }
 
+    const heading = page.getByRole("heading", { name: "MCP Server", exact: true });
+    const badge = page.locator('.card-header [aria-label="MCP server on"]');
     const toggle = await openToggle();
+    await heading.click();
+    assert(await badge.isHidden(), "the collapsed MCP header has no On badge while disabled");
+    await heading.click();
     const banner = page.locator(".sp-info-panel#sp-ai-layout-access-description");
     assert(await banner.isVisible(), "MCP Server shows its description in the info banner");
     assert.equal(await banner.innerText(), "Turn on access to arrange your display with your AI assistant.");
@@ -6503,8 +6508,15 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await track.click();
     await waitForNativeState(nativeState, () => nativeState.document.settings.ai_layout_access === "1",
       "enabling AI layout access persists the setting");
+    await heading.click();
+    await badge.waitFor({ state: "visible" });
+    assert.equal(await badge.innerText(), "ON");
 
     await page.reload({ waitUntil: "domcontentloaded" });
+    await page.getByRole("tab", { name: "System", exact: true }).click();
+    await badge.waitFor({ state: "visible" });
+    assert(await page.locator("#sp-set-ai-layout-access").isHidden(),
+      "the saved On badge appears before expanding the MCP card");
     const savedToggle = await openToggle();
     assert.equal(await savedToggle.isChecked(), true, "AI layout access remains on after reload");
 
@@ -6545,6 +6557,8 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await waitForNativeState(nativeState, () => !("ai_layout_access" in nativeState.document.settings),
       "turning AI layout access off removes the opt-in");
     await copyPrompt.waitFor({ state: "hidden" });
+    await heading.click();
+    await badge.waitFor({ state: "hidden" });
   } finally {
     await context.close();
   }

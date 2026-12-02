@@ -540,7 +540,10 @@ function composeApplicationContext(): ApplicationContext {
       subpageEntityKeys: configurationPersistence.subpageEntityKeys,
       connectEvents: () => appEvents.connect(),
       readNativeLayout: () => nativePanelConfig.client?.readDocument() ?? Promise.resolve("legacy"),
-      applyNativeLayout: (document) => configEvents.applyNativeLayout(document),
+      applyNativeLayout: (document) => {
+        configEvents.applyNativeLayout(document);
+        systemSection.syncAiLayoutAccessBadge(document);
+      },
     },
   );
   const clockBar = createClockBarController();

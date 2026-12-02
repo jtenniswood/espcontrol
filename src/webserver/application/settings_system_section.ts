@@ -1,4 +1,5 @@
 import { copyText } from "./clipboard_text";
+import type { PanelConfigDocument } from "../model/panel_config";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
@@ -33,6 +34,7 @@ export interface SettingsSystemSectionActions {
 }
 
 export interface SettingsSystemSectionFeature {
+    syncAiLayoutAccessBadge(document: PanelConfigDocument | null): void;
     buildSystemSettingsCards(...args: any[]): any;
 }
 
@@ -80,7 +82,14 @@ export function createSettingsSystemSectionFeature(
     } = firmwarePostApi;
     const { postHomeAssistantArtworkPort, postHomeAssistantArtworkProtocol, postHomeAssistantArtworkHost, postHomeAssistantArtworkEndpointMode } = artworkPostApi;
     const { installPublicFirmwareViaWebOta } = publicFirmwareInstall;
+    let aiLayoutAccessBadge: HTMLElement;
+    function syncAiLayoutAccessBadge(document: PanelConfigDocument | null): void {
+        aiLayoutAccessBadge.classList.toggle("sp-hidden", !document || !aiLayoutAccessEnabled(document));
+    }
+
     function buildAiLayoutAccessCard(): HTMLElement {
+        aiLayoutAccessBadge = statusBadge("MCP server on");
+        aiLayoutAccessBadge.className = "sp-card-badge sp-hidden";
         const body = document.createElement("div");
         const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
         const description = infoPanel(
@@ -173,6 +182,7 @@ export function createSettingsSystemSectionFeature(
             input.disabled = true;
             try {
                 const snapshot = await actions.nativePanelConfig.readSnapshot();
+                syncAiLayoutAccessBadge(snapshot?.document ?? null);
                 if (!snapshot) {
                     showConnection(false);
                     status.textContent = "This firmware does not support AI layout access.";
@@ -203,7 +213,7 @@ export function createSettingsSystemSectionFeature(
             }
             await refresh();
         });
-        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true);
+        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true, aiLayoutAccessBadge);
         // Collapsible cards update their class before this click listener runs.
         card.querySelector(".card-header")?.addEventListener("click", () => {
             if (!card.classList.contains("collapsed")) {
@@ -607,5 +617,6 @@ export function createSettingsSystemSectionFeature(
     }
     return {
         buildSystemSettingsCards,
+        syncAiLayoutAccessBadge,
     };
 }
