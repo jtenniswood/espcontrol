@@ -134,6 +134,7 @@ export interface AppState {
   _clockBarTemperatureEntitiesReceived: boolean;
   _clockBarTemperatureVisibilityReceived: boolean;
   temperatureUnit: string;
+  forecastOrder: string;
   clockBarOn: boolean;
   _clockBarStateValues: Record<string, boolean>;
   clockBarTimeOn: boolean;

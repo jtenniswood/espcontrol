@@ -71,6 +71,17 @@ inline bool &display_temperature_degree_symbol_enabled() {
   return enabled;
 }
 
+inline bool &display_forecast_low_first_flag() {
+  static bool low_first = false;
+  return low_first;
+}
+
+inline bool display_forecast_low_first() { return display_forecast_low_first_flag(); }
+
+inline void set_display_forecast_low_first(bool low_first) {
+  display_forecast_low_first_flag() = low_first;
+}
+
 inline void set_display_temperature_unit(const std::string &unit_option,
                                          const std::string &timezone_option) {
   display_temperature_unit_option() = normalize_temperature_unit_option(unit_option);

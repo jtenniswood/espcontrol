@@ -88,6 +88,15 @@ inline void refresh_temperature_unit_labels() {
   if (climate_count > 0) notify_dashboard_content_changed();
 }
 
+inline void refresh_forecast_order_labels() {
+  if (espcontrol::pooled_application_selected()) {
+    auto *scene = espcontrol::application_scene_navigation();
+    if (scene) scene->refresh_forecast_order();
+    return;
+  }
+  refresh_weather_forecast_card_visuals();
+}
+
 #include "button_grid_access_cards.h"
 
 #include "button_grid_local_controls.h"

@@ -8,6 +8,7 @@ import {
     normalizeBrightnessMode,
     normalizeLanguage,
     normalizeTemperatureUnit,
+    normalizeForecastOrder,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -427,6 +428,30 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         unitField.appendChild(unitSelect);
         tempBody.appendChild(unitField);
         els.setTemperatureUnit = unitSelect;
+        var orderField: any = document.createElement("div");
+        orderField.className = "sp-field";
+        orderField.appendChild(fieldLabel("Forecast Order", "sp-set-forecast-order"));
+        var orderSelect: any = document.createElement("select");
+        orderSelect.className = "sp-select";
+        orderSelect.id = "sp-set-forecast-order";
+        [
+            ["High/Low", "High/Low"],
+            ["Low/High", "Low/High"],
+        ].forEach(function (this: any, opt?: any) {
+            var o: any = document.createElement("option");
+            o.value = opt[0];
+            o.textContent = opt[1];
+            orderSelect.appendChild(o);
+        });
+        orderSelect.value = normalizeForecastOrder(state.forecastOrder);
+        orderSelect.addEventListener("change", function (this: any) {
+            state.forecastOrder = normalizeForecastOrder(this.value);
+            postSelect(entityName("screen_forecast_order"), state.forecastOrder);
+            renderPreview();
+        });
+        orderField.appendChild(orderSelect);
+        tempBody.appendChild(orderField);
+        els.setForecastOrder = orderSelect;
         syncTemperatureUi();
         var temperatureCard: any = makeCollapsibleCard("Temperature", tempBody, true);
         var ssBody: any = document.createElement("div");

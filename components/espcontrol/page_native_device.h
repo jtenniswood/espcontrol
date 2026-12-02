@@ -96,6 +96,7 @@ page_device_theme(const PageNativeDeviceStyleProfile &profile,
   t.forecast_temperature = [](float value, const char *unit) {
     return convert_temperature_value_for_display_float(value, unit ? unit : "");
   };
+  t.forecast_low_first = []() { return display_forecast_low_first(); };
   t.forecast_scale_x =
       d.width.vertical_axis ? 256 : 256 * display_main_width_percent(d) / 100;
   t.forecast_scale_y =

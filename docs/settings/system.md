@@ -48,6 +48,8 @@ To show or hide the time on the panel, edit the Clock item in **Layout**, or con
 
 Open **System > Preferences > Temperature** on your [device setup page](/features/setup). Set **Temperature Unit** to **Auto**, **°C**, or **°F**. Auto selects °F for US and US-territory timezones, otherwise °C.
 
+Set **Forecast Order** to **High/Low** (default, such as **19°/10°**) or **Low/High** (such as **10°/19°**, the Australian convention). It applies to every weather forecast temperature range: Today, Tomorrow and Week cards, and the forecast details popup.
+
 #### Choose the Clock-Bar Sensor
 
 1. Open **Layout** and select **Temperature** in the top-bar preview.

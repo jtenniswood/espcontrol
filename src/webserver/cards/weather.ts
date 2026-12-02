@@ -7,6 +7,7 @@ import {
     cardContractHidden,
     cardContractPickerKey,
 } from "../generated/card_contract";
+import { state } from "../state/app_instance";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import type { ConfigWeatherOptionsFeature } from "../application/config_weather_options";
 import type { ClockBarFeature } from "../application/clock_bar_state";

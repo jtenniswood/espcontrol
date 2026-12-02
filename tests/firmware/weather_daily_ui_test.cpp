@@ -104,6 +104,9 @@ std::string translated_today;
 std::string espcontrol_i18n(const std::string &s){return s=="Today" && !translated_today.empty()?translated_today:s;}
 bool use_fahrenheit=false;
 const char *display_temperature_unit_symbol(){return use_fahrenheit?"°F":"°C";}
+static bool forecast_low_first=false;
+bool display_forecast_low_first(){return forecast_low_first;}
+void set_display_forecast_low_first(bool v){forecast_low_first=v;}
 float convert_temperature_value_for_display_float(float v,const char *unit){
   const bool fahrenheit=std::string(unit)=="°F";
   if(use_fahrenheit && !fahrenheit)return v*9.0f/5.0f+32.0f;
@@ -261,6 +264,12 @@ int main(){
     assert(placeholder_icon->flags & LV_OBJ_FLAG_HIDDEN);
     assert(!(card->root->flags & LV_OBJ_FLAG_HIDDEN));
     assert(card->columns.front().day->text=="Today" && card->columns.front().high->text=="19°/10°");
+    set_display_forecast_low_first(true);
+    weather_daily_render_card(card);
+    assert(card->columns.front().high->text=="10°/19°");
+    set_display_forecast_low_first(false);
+    weather_daily_render_card(card);
+    assert(card->columns.front().high->text=="19°/10°");
     card->view=WeatherForecastView::RAINFALL;
     weather_daily_render_card(card);
     assert(card->columns.size()==1 && card->columns.front().day->text=="Rainfall");

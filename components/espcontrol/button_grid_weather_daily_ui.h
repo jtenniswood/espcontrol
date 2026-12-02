@@ -31,7 +31,9 @@ inline std::string weather_daily_temperature(float value, const char *unit) {
   return text;
 }
 inline std::string weather_daily_temperature_range(const espcontrol::weather::Day &day, const char *unit) {
-  return weather_daily_temperature(day.high, unit) + "\u00B0/" + weather_daily_temperature(day.low, unit) + "\u00B0";
+  const auto high = weather_daily_temperature(day.high, unit) + "\u00B0";
+  const auto low = weather_daily_temperature(day.low, unit) + "\u00B0";
+  return display_forecast_low_first() ? low + "/" + high : high + "/" + low;
 }
 inline std::string weather_daily_weekday_label(const espcontrol::weather::Day &day) {
   static const char *const weekdays[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};

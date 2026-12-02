@@ -49,7 +49,7 @@
       "alarmDelayExitAnnouncement": "Alarm arming, please leave the house",
       "alarmDelayBeepVolume": 0.45, "alarmDelayFinalCountdown": 10,
       "temperatureDegreeSymbol": true, "subpageChevron": true,
-      "timezone": "Europe/London (GMT+0)", "temperatureUnit": "°F", "language": "en", "clockFormat": "12h",
+      "timezone": "Europe/London (GMT+0)", "temperatureUnit": "°F", "forecastOrder": "High/Low", "language": "en", "clockFormat": "12h",
       "hasNtpServer1": false, "hasNtpServer2": false, "hasNtpServer3": false,
       "ntpServer1": "pool.ntp.org", "ntpServer2": "time.nist.gov", "ntpServer3": "time.google.com",
       "screensaverMode": "disabled", "presenceSensorEntity": "", "screensaverCameraEntity": "", "screensaverMetadataEntity": "", "metadataOverlay": false, "screensaverCameraImageMode": "Fit", "screensaverCameraDimming": 0, "mediaPlayerSleepPrevention": true,

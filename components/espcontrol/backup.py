@@ -17,6 +17,7 @@ BACKUP_FIELDS = (
     ('settings', 'temperature_degree_symbol', 'screen_temperature_degree_symbol', 'switch', 'Screen: Temperature Degree Symbol'),
     ('settings', 'subpage_chevron', 'screen_subpage_chevron', 'switch', 'Screen: Subpage Chevron'),
     ('settings', 'temperature_unit', 'screen_temperature_unit', 'select', 'Screen: Temperature Unit'),
+    ('settings', 'forecast_order', 'screen_forecast_order', 'select', 'Screen: Forecast Order'),
     ('settings', 'indoor_temp_entity', 'indoor_temp_entity', 'text', 'Indoor Temp Entity'),
     ('settings', 'outdoor_temp_entity', 'outdoor_temp_entity', 'text', 'Outdoor Temp Entity'),
     ('settings', 'screensaver_mode', 'screensaver_mode', 'text', 'Screensaver Mode'),

@@ -36,6 +36,8 @@ public:
   // Temperature policy can change through units, timezone or time sync.
   // Only repaint the retained bank; this is not a configuration replacement.
   virtual void refresh_temperature_unit(bool) {}
+  // Forecast high/low order changed; re-render forecast text.
+  virtual void refresh_forecast_order() {}
 };
 inline ApplicationSceneNavigation *&application_scene_navigation() {
   static ApplicationSceneNavigation *navigation = nullptr;
