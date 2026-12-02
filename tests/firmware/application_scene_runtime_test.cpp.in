@@ -206,6 +206,21 @@ class EspControlApp {
 // @production-app-method retry_configuration_compatibility
 // @production-app-method apply_configuration_text_refresh
 // @production-app-method apply_boot_configuration
+struct GpioRelaysStub {
+  struct Control { char name[1]{}; };
+  struct Settings { Control controls[3]{}; };
+  void loop(uint32_t, void (*)(size_t, bool)) {}
+  void shutdown() {}
+  Settings settings() const { return {}; }
+};
+GpioRelaysStub& gpio_relays() {
+  static GpioRelaysStub relays;
+  return relays;
+}
+struct InternalRelayStub { std::string label; };
+InternalRelayStub* find_internal_relay(const std::string&) { return nullptr; }
+void notify_internal_relay_changed(const std::string&, bool) {}
+
 // @production-app-method loop
 // @production-app-method on_shutdown
 }  // namespace espcontrol
