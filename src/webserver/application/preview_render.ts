@@ -69,6 +69,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
     const { renderSelectionBar, updatePreviewHint } = dependencies.selection;
     const weatherLayout = createWeatherDailyPreviewLayout(document, dependencies.layout.config,
         () => state.screenRotation === "90" || state.screenRotation === "270");
+    const { displayWidth = 0, displayHeight = 0 } = dependencies.layout.config;
+    const allowTwoCalendarLines = Math.max(displayWidth, displayHeight) > 720;
     function sizeCalendarTitle(card: HTMLElement) {
         const title = card.querySelector<HTMLElement>(".sp-btn-label");
         const icon = card.querySelector<HTMLElement>(".sp-btn-icon");
@@ -82,7 +84,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         card.classList.toggle("sp-calendar-two-line", available >= 2 * line);
     }
     const ResizeObserver = document.defaultView?.ResizeObserver;
-    const calendarLayout = ResizeObserver ? new ResizeObserver(entries => {
+    const calendarLayout = allowTwoCalendarLines && ResizeObserver ? new ResizeObserver(entries => {
         for (const { target } of entries) sizeCalendarTitle(target as HTMLElement);
     }) : null;
     // ── Preview rendering (unified) ────────────────────────────────────────
