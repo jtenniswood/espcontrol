@@ -205,6 +205,7 @@ artwork_image:
     byte_order: LITTLE_ENDIAN
     resize: 1x1
     priority: BACKGROUND
+    p4_pipeline: TILE
     buffer_size: 8192
     allow_insecure_local_urls: true
 
