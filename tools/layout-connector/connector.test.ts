@@ -23,6 +23,31 @@ test("planning uses the panel grid and preserves inactive cells", () => {
   assert.throws(() => planLayout(original, [{ slot: 2, position: 4, size: 3 }]), /Wi-Fi/);
 });
 
+test("MCP layout access is off by default and makes no panel requests", async () => {
+  let requests = 0;
+  const fixture = createServer((_request, response) => {
+    requests++;
+    response.writeHead(403).end();
+  });
+  await new Promise<void>(resolve => fixture.listen(0, "127.0.0.1", resolve));
+  const port = (fixture.address() as AddressInfo).port;
+  const transport = new StdioClientTransport({ command: process.execPath,
+    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`] });
+  const client = new Client({ name: "layout-default-test", version: "1" });
+  try {
+    await client.connect(transport);
+    assert.match(client.getInstructions() ?? "", /AI layout access is off/);
+    assert.equal(client.getServerCapabilities()?.tools, undefined);
+    await assert.rejects(client.callTool({ name: "read_layout" }));
+    await assert.rejects(client.callTool({ name: "draft_layout", arguments: { changes } }));
+    assert.equal(requests, 0);
+  } finally {
+    await client.close();
+    fixture.closeAllConnections();
+    await new Promise<void>(resolve => fixture.close(() => resolve()));
+  }
+});
+
 test("MCP previews locally, requires human approval, and rejects stale edits", async () => {
   let document = original;
   let version = 1;
@@ -59,7 +84,7 @@ test("MCP previews locally, requires human approval, and rejects stale edits", a
   await new Promise<void>(resolve => fixture.listen(0, "127.0.0.1", resolve));
   const port = (fixture.address() as AddressInfo).port;
   const transport = new StdioClientTransport({ command: process.execPath,
-    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`] });
+    args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), `http://127.0.0.1:${port}`, "--enable-layout"] });
   const client = new Client({ name: "layout-test", version: "1" });
   try {
     await client.connect(transport);

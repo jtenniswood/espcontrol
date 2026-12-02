@@ -2,7 +2,8 @@
 
 Pair an existing AI client with one EspControl panel on your local network. The
 connector uses the panel's native configuration API. The AI account you already
-use handles the model calls, and the connector runs on your computer.
+use handles the model calls, and the connector runs on your computer. AI layout
+access is off by default for each panel.
 
 This prototype reads the home screen and moves or resizes existing cards.
 It shows a side-by-side wireframe on a local review page. Review the draft in
@@ -15,15 +16,18 @@ the panel's current configuration generation and reset session.
    `npm run build`.
 2. In your client, add a local MCP server using the **STDIO** transport. Set the
    command to the absolute path to your Node executable. Supply these arguments
-   separately: the absolute path to `tools/layout-connector/build/main.mjs` and the
-   HTTP or HTTPS address of your panel.
+   separately, in this order.
+   - The absolute path to `tools/layout-connector/build/main.mjs`.
+   - Your panel HTTP or HTTPS address.
+   - `--enable-layout` to opt in for this panel.
 3. If the panel uses basic authentication, set `ESPCONTROL_HTTP_USERNAME` and
    `ESPCONTROL_HTTP_PASSWORD` in the local server's environment.
 4. Ask the assistant to move a visible card into a free cell or resize it.
    Follow the review link on the same computer and apply the draft if it fits.
 
 Codex can use a local MCP server. Use a locally running session and a panel
-with native configuration read/write support. The display address and shared
+with native configuration read/write support. To turn the feature off, remove
+`--enable-layout` from the panel's entry and restart the MCP client. The display address and shared
 card names may appear in your assistant's conversation.
 
 ## Test

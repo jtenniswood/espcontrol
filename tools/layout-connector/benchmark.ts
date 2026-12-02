@@ -51,7 +51,7 @@ function rss(pid: number | null) {
   return pid === null ? null : Number(execFileSync("ps", ["-o", "rss=", "-p", String(pid)], { encoding: "utf8" }).trim());
 }
 
-const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), address] });
+const transport = new StdioClientTransport({ command: process.execPath, args: [fileURLToPath(new URL("./main.mjs", import.meta.url)), address, "--enable-layout"] });
 const mcp = new Client({ name: "espcontrol-layout-benchmark", version: "1.0.0" });
 const interrupted = new AbortController();
 const stop = () => interrupted.abort();
