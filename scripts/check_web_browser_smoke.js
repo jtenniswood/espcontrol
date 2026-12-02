@@ -31,6 +31,11 @@ const MANIFEST_PATH = path.join(ROOT, "devices", "manifest.json");
 const WEB_OUTPUT_DIR = freshWebOutputDir();
 const FAILURE_DIR = path.join(ROOT, ".cache", "web-browser-smoke");
 
+function readDownloadedBackup(filePath) {
+  const entries = readStoredZip(new Uint8Array(fs.readFileSync(filePath)));
+  return JSON.parse(Buffer.from(entries["backup.json"]).toString("utf8"));
+}
+
 function readManifest() {
   return JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
 }
@@ -6776,7 +6781,7 @@ async function assertNativeBackupPreservation(browser, testCase, documentVersion
     await openBackupControls(page);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const backup = JSON.parse(fs.readFileSync(await (await downloadPromise).path(), "utf8"));
+    const backup = readDownloadedBackup(await (await downloadPromise).path());
     assert.deepStrictEqual(Array.from(decodePanelConfigBackupPayload(backup.native_config)), Array.from(expectedBytes),
       `${testCase.name}: exported native bytes include unknown settings and inactive records`);
     assert.strictEqual(backup.buttons[0].label, "Saved elsewhere", "portable cards project the same saved document");
@@ -8452,7 +8457,7 @@ async function assertSensorValueScreensaver(browser, testCase) {
     await openBackupControls(page);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const backup = JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
+    const backup = readDownloadedBackup(await (await download).path());
     assert.strictEqual(backup.settings.screensaver_action, "sensor_value");
     assert.strictEqual(backup.settings.screensaver_sensor_entity, "sensor.ev_battery");
     assert.strictEqual(backup.settings.screensaver_sensor_label, "Car charge");
@@ -8499,7 +8504,7 @@ async function assertCameraScreensaverDimming(browser, testCase) {
       await openBackupControls(page);
       const downloadPromise = page.waitForEvent("download");
       await page.getByRole("button", { name: "Export", exact: true }).click();
-      return JSON.parse(fs.readFileSync(await (await downloadPromise).path(), "utf8"));
+      return readDownloadedBackup(await (await downloadPromise).path());
     };
     if (!await action.locator('option[value="camera"]').count()) {
       assert.strictEqual(await timer.isVisible(), false, "unsupported displays hide camera dimming");
@@ -9592,7 +9597,7 @@ async function assertNestedBackup(browser,testCase) {
     await page.evaluate(events=>window.__seedEspState(events),seededEvents());
     await openBackupControls(page);
     const downloadPromise=page.waitForEvent("download");await page.getByRole("button",{name:"Export",exact:true}).click();
-    exported=JSON.parse(fs.readFileSync(await (await downloadPromise).path(),"utf8"));
+    exported=readDownloadedBackup(await (await downloadPromise).path());
     assert.strictEqual(exported.version,3,"graph exports use an outer version older editors reject");
     assert.strictEqual(exported.native_config.document_version,2);
     assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(original)),"backup retains exact graph bytes and inactive descendants");
@@ -9628,7 +9633,7 @@ async function assertNestedBackup(browser,testCase) {
     nativeState.document.subpages[33]="~B,1|,light.changed,Changed";
     nativeState.document.settings.future="changed";
     await importBackup(page,exported,`graph-restore-${slug}`);
-    await page.waitForSelector(".sp-banner.sp-success",{timeout:15000});
+    await page.locator(".sp-banner.sp-success").getByText("Configuration imported successfully", { exact: true }).waitFor({timeout:15000});
     assert.strictEqual(nativeState.puts.length,pendingMove?2:1,"pending edits finish first, then restore commits the full graph once");
     if(pendingMove)assert.strictEqual(nativeState.releasedGridTimers,0,"a delayed old grid save cannot run while restore publishes");
     assert.deepStrictEqual(JSON.parse(JSON.stringify(nativeState.document)),original,"restore preserves every saved page, raw Back value and unknown setting without adding defaults");
@@ -9664,7 +9669,7 @@ async function assertNestedBackup(browser,testCase) {
       await restrictedPage.waitForFunction(()=>window.__eventSources?.length>0);
       const initialEvents=target==="older-editor"?nativeDocumentEvents(stateForTarget.document).filter(event=>
         !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
-        seededEvents().map(event=>{
+        seededEvents().filter(event => target !== "flat-native" || event.id !== "text-button_3_config").map(event=>{
           if (event.id==="text-button_order") return {...event,state:"1"};
           // Keep startup's legacy climate migration out of the import write log.
           if (target==="legacy" && event.id==="text-button_3_config")
@@ -9676,7 +9681,7 @@ async function assertNestedBackup(browser,testCase) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
         await openBackupControls(restrictedPage);
         const download=restrictedPage.waitForEvent("download");await restrictedPage.getByRole("button",{name:"Export",exact:true}).click();
-        const readonlyBackup=JSON.parse(fs.readFileSync(await (await download).path(),"utf8"));
+        const readonlyBackup=readDownloadedBackup(await (await download).path());
         assert.deepStrictEqual(readonlyBackup.native_config,exported.native_config,"reader-only firmware exports the complete graph after explicit v1 projection rejection");
       }
       if (target === "older-editor") {

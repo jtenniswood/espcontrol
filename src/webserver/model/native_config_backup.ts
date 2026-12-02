@@ -60,12 +60,10 @@ export function remapNativeBackupCardImages(payload: PanelConfigBackupPayload,
     fields[8] = compact ? encodeConfigField(updated) : updated;
     return prefix + fields.join(separator);
   }
-  for (const slot of Object.keys(document.buttons)) {
-    const raw = document.buttons[Number(slot)];
+  for (const [slot, raw] of Object.entries(document.buttons)) {
     document.buttons[Number(slot)] = remap(raw, false, raw.startsWith("~"));
   }
-  for (const slot of Object.keys(document.subpages)) {
-    const raw = document.subpages[Number(slot)];
+  for (const [slot, raw] of Object.entries(document.subpages)) {
     const [order, ...cards] = raw.split("|");
     document.subpages[Number(slot)] = [order, ...cards.map(card => remap(card, true, raw.startsWith("~")))].join("|");
   }

@@ -14,6 +14,7 @@
 #include "esphome/core/component.h"
 #include "home_assistant_endpoint_resolver.h"
 #include "panel_config_text_storage.h"
+#include "panel_flash_layout.h"
 #include "panel_identity.h"
 
 namespace espcontrol {
