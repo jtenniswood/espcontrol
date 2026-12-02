@@ -2990,25 +2990,38 @@ class PageBasicLvglPort final:public PageRendererPort {
                                      LV_SCALE_NONE + gap : 0;
     const int32_t row_gap = gap + 3;
     const int32_t row_height = line + row_gap;
-    const int32_t available_rows = std::max<int32_t>(0, (height - top + row_gap) / row_height);
-    const auto content_top = [&](int32_t rows) {
-      return bottom ? std::max(top, height - rows * row_height + row_gap) : 0;
-    };
-    if (!current || !current->count) {
-      const auto* text = current ? "No events left today" : loading ? "Loading" : "Calendar unavailable";
-      draw(translate(text), 0, content_top(1), width);
+    if (!current) {
+      const auto* text = loading ? "Loading" : "Calendar unavailable";
+      draw(translate(text), 0, bottom ? std::max(top, height - line) : 0, width);
       return;
     }
     const auto snapshot = *current;
     const auto* all_day = translate("All day");
-    const auto time_width = std::min(width / 2, std::max(measure(all_day), measure("00:00")));
-    const int32_t time_x = width - time_width;
-    const auto visible = std::min<int32_t>(snapshot.count, available_rows);
-    int32_t y = content_top(visible);
-    for (int32_t n = 0; n < visible; ++n, y += row_height) {
-      const auto& row = snapshot.rows[n];
-      draw(row.title[0] ? row.title : translate("Untitled event"), 0, y, time_x - 2 * gap);
-      draw(row.time[0] ? row.time : all_day, time_x, y, time_width, LV_OPA_70, LV_TEXT_ALIGN_RIGHT);
+    const int32_t available_lines = (height - top + row_gap) / row_height;
+    const auto visible = agenda_visible_rows(available_lines,
+        {std::max<int32_t>(1, snapshot.days[0].count), std::max<int32_t>(1, snapshot.days[1].count)}, !bottom);
+    const int32_t section_gap = 3 * gap;
+    const int32_t split = bottom ? 0 : (width + section_gap) / 2;
+    const int32_t time_text_width = std::max(measure(all_day), measure("00:00"));
+    int32_t y = bottom ? std::max(top, height - (2 + visible[0] + visible[1]) * row_height + row_gap) : 0;
+    for (size_t day_index = 0; day_index < snapshot.days.size(); ++day_index) {
+      const auto& day = snapshot.days[day_index];
+      const int32_t x = day_index == 0 ? 0 : split;
+      const int32_t section_width = !bottom && day_index == 0 ? split - section_gap : width - x;
+      const int32_t time_width = std::min(section_width / 2, time_text_width);
+      const int32_t time_x = x + section_width - time_width;
+      if (!bottom) y = 0;
+      draw(translate(day_index == 0 ? "Today" : "Tomorrow"), x, y, section_width, LV_OPA_70);
+      y += row_height;
+      for (int32_t n = 0; n < visible[day_index]; ++n, y += row_height) {
+        if (!day.count) {
+          draw(translate("None"), x, y, section_width);
+          continue;
+        }
+        const auto& row = day.rows[n];
+        draw(row.title[0] ? row.title : translate("Untitled event"), x, y, time_x - x - 2 * gap);
+        draw(row.time[0] ? row.time : all_day, time_x, y, time_width, LV_OPA_70, LV_TEXT_ALIGN_RIGHT);
+      }
     }
   }
   static void forecast_event(lv_event_t* event) {

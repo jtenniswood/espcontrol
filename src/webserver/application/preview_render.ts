@@ -81,10 +81,19 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             const line = parseFloat(listStyle.lineHeight);
             const gap = parseFloat(listStyle.rowGap);
             const iconGap = icon ? parseFloat(view.getComputedStyle(icon).marginBottom) : 0;
-            const rows = Math.floor((height - iconHeight - iconGap + gap + .5) / (line + gap));
-            agenda.querySelectorAll<HTMLElement>(".sp-agenda-row").forEach((row, index) => {
-                row.hidden = index >= rows;
-            });
+            const [today = [], tomorrow = []] = Array.from(agenda.querySelectorAll(".sp-agenda-day"),
+                group => Array.from(group.querySelectorAll<HTMLElement>(".sp-agenda-row")));
+            const horizontal = agenda.classList.contains("sp-agenda-horizontal");
+            const lines = Math.floor((height - iconHeight - iconGap + gap + .5) / (line + gap));
+            const available = Math.max(0, lines - (horizontal ? 1 : 2));
+            const todayShare = Math.min(today.length, Math.ceil(available / 2));
+            const tomorrowShare = Math.min(tomorrow.length, available - todayShare);
+            for (const [rows, limit] of [
+                [today, horizontal ? available : available - tomorrowShare],
+                [tomorrow, horizontal ? available : tomorrowShare],
+            ] as const) {
+                rows.forEach((row, index) => { row.hidden = index >= limit; });
+            }
             return;
         }
         const title = card.querySelector<HTMLElement>(".sp-btn-label");

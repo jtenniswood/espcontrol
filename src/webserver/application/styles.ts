@@ -124,10 +124,13 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-weather-daily-card{font-size:var(--btn-label)}" +
         ".sp-agenda-card>.sp-btn-icon{position:static;flex:none;margin-bottom:calc(var(--btn-label)*.2)}.sp-agenda-card>.sp-btn-icon+.sp-agenda{margin-top:auto}" +
         ".sp-agenda{display:grid;min-width:0;width:100%;font-size:var(--btn-label);font-weight:var(--btn-label-weight,400);text-align:left;line-height:1.2;overflow:hidden}" +
-        ".sp-agenda-events{grid-template-columns:minmax(0,1fr) fit-content(50%);gap:.32em .4em}" +
+        ".sp-agenda-events,.sp-agenda-day{display:grid;gap:.32em .6em;min-width:0}" +
+        ".sp-agenda-horizontal{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}" +
+        ".sp-agenda-day{grid-template-columns:minmax(0,1fr) fit-content(50%);column-gap:.4em}" +
+        ".sp-agenda-heading{grid-column:1/-1;opacity:.7}" +
         ".sp-agenda-placeholder{font-size:var(--btn-small-text)}" +
         ".sp-agenda-row{display:contents}.sp-agenda-row[hidden]{display:none}" +
-        ".sp-agenda-row>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-time{opacity:.7;text-align:right}" +
+        ".sp-agenda-row>span,.sp-agenda-heading{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-agenda-time{opacity:.7;text-align:right}" +
         ".sp-weather-days{display:grid;width:100%;height:100%;min-height:0;align-items:stretch;overflow:hidden;gap:1.25em}" +
         ".sp-weather-day,.sp-flights-reading{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.2em;font-size:var(--btn-label);white-space:nowrap}" +
         ".sp-weather-day[hidden]{display:none}.sp-weather-day .mdi,.sp-flights-reading .mdi{font-size:var(--btn-icon);line-height:1;margin-bottom:auto}" +
