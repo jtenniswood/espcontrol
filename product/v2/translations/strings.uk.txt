@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant відключено
 ha_disconnected_instructions=Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання
 ha_disconnected_path=Налаштування > Пристрої та служби\n> ESPHome
 temperature=Зараз
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=No measurement
+power_readings_only=Readings only
+power_stale=Stale

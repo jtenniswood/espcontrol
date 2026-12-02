@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant odpojený
 ha_disconnected_instructions=Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie
 ha_disconnected_path=Nastavenia > Zariadenia a služby\n> ESPHome
 temperature=Aktuálne
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=No measurement
+power_readings_only=Readings only
+power_stale=Stale

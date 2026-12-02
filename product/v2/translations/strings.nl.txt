@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant niet verbonden
 ha_disconnected_instructions=Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding
 ha_disconnected_path=Instellingen > Apparaten & diensten\n> ESPHome
 temperature=Momenteel
+power_dashboard=Vermogensdashboard
+charging=Laden
+discharging=Ontladen
+importing=Importeren
+exporting=Exporteren
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Niet gemeten
+power_readings_only=Alleen waarden
+power_stale=Verouderd

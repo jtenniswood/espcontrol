@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistantin yhteys katkennut
 ha_disconnected_instructions=Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta
 ha_disconnected_path=Asetukset > Laitteet ja palvelut\n> ESPHome
 temperature=Nyt
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Ei mittausta
+power_readings_only=Vain lukemat
+power_stale=Vanhentunut

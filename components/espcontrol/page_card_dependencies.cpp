@@ -7,6 +7,7 @@
 #include "guest_wifi_state.h"
 #include "media_group_discovery.h"
 #include "page_modal_admission.h"
+#include "power_card_config.h"
 #include "wifi_qr_codec.h"
 
 namespace espcontrol::pages {
@@ -151,6 +152,19 @@ class CardEmitter {
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
+      case Driver::POWER: {
+        const auto power = espcontrol::power::decode_config_v1(config);
+        const std::string *entities[] = {
+            &power.solar_entity, &power.home_entity, &power.grid_entity,
+            &power.battery_entity, &power.battery_soc_entity};
+        for (size_t i = 0; i < 5; ++i) {
+          const size_t component = i < 4 ? i : 3;
+          if ((power.installed_components & (1u << component)) &&
+              (!pair(*entities[i]) || !pair(*entities[i], "unit_of_measurement")))
+            return false;
+        }
+        return true;
+      }
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));

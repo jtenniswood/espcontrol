@@ -2,6 +2,7 @@ import { createColorSwatches } from "../components/color_swatches";
 import { configOptionValue, setCardColor } from "../model/config_primitives";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import type { ConfigPersistenceFeature } from "./config_post_api";
+import { powerPlacementError } from "../model/power_card";
 import { state } from "../state/app_instance";
 import {
     CARD_SIZE_EXTRA_LARGE,
@@ -131,6 +132,9 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             return;
         var button: any = slot === -2 ? null : c.buttons[slot - 1];
         targetSz = normalizeCardSizeForConfig(button, targetSz);
+        const placementError = powerPlacementError(button || { type: "" }, targetSz,
+            slotPos, c.grid, c.sizes, slot, c.maxSlots, dependencies.layout.gridCols);
+        if (placementError) { showBanner(placementError, "error"); return; }
         var curSz: any = c.sizes[slot] || 1;
         if (curSz === targetSz)
             return;
@@ -314,7 +318,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             options.push({ size: CARD_SIZE_LANDSCAPE_LARGE, label: "Massive Wide (3x4)" });
         if (cardSupportsPortraitLargeSize(b))
             options.push({ size: CARD_SIZE_PORTRAIT_LARGE, label: "Massive (4x3)" });
-        return options;
+        return b && b.type === "power" ? options.filter((option: any) => sizeColSpan(option.size) >= 2) : options;
     }
     function addSingleCardMenuItems(this: any, slot?: any) {
         if (slot === -2) {

@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant deconectat
 ha_disconnected_instructions=Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune
 ha_disconnected_path=Setări > Dispozitive și servicii\n> ESPHome
 temperature=Acum
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=No measurement
+power_readings_only=Readings only
+power_stale=Stale

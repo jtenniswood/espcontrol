@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant leválasztva
 ha_disconnected_instructions=Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés
 ha_disconnected_path=Beállítások > Eszközök és szolgáltatások\n> ESPHome
 temperature=Jelenleg
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=No measurement
+power_readings_only=Readings only
+power_stale=Stale

@@ -317,3 +317,18 @@ ha_disconnected_title=Home Assistant getrennt
 ha_disconnected_instructions=Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen
 ha_disconnected_path=Einstellungen > Geräte & Dienste\n> ESPHome
 temperature=Aktuell
+power_dashboard=Leistungsübersicht
+charging=Lädt
+discharging=Entlädt
+importing=Importiert
+exporting=Exportiert
+
+solar=Solar
+grid=Netz
+battery=Batterie
+inferred_flows=Geschätzte Flüsse
+inconsistent_readings=Inkonsistente Messwerte
+
+power_no_measurement=Nicht gemessen
+power_readings_only=Nur Messwerte
+power_stale=Veraltet

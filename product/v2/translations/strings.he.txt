@@ -318,3 +318,18 @@ ha_disconnected_title=החיבור ל-Home Assistant נותק
 ha_disconnected_instructions=בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור
 ha_disconnected_path=הגדרות > מכשירים ושירותים\n> ESPHome
 temperature=כעת
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=No measurement
+power_readings_only=Readings only
+power_stale=Stale
