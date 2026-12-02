@@ -128,16 +128,25 @@ export function decodeSensorColorRules(payload: string): SensorColorRules | null
     return { entity: decodeConfigField(entity), rules, fallback };
 }
 
-export function sensorColorFallback(options: unknown): string {
-    const rules = decodeSensorColorRules(configOptionValue(options, SENSOR_COLOR_RULES_OPTION));
+function validCardColorRules(payload: string): SensorColorRules | null {
+    const rules = decodeSensorColorRules(payload);
     return rules?.rules.length && rules.rules.every(validSensorColorRule) && validSensorColorEntity(rules.entity)
-        ? rules.fallback || "" : "";
+        ? rules : null;
+}
+
+export function sensorColorFallback(options: unknown): string {
+    return validCardColorRules(configOptionValue(options, SENSOR_COLOR_RULES_OPTION))?.fallback || "";
+}
+
+export function normalizeCardColorRulesOption(options: unknown, output: string): string {
+    const payload = configOptionValue(options, SENSOR_COLOR_RULES_OPTION);
+    return setConfigOptionValue(output, SENSOR_COLOR_RULES_OPTION, validCardColorRules(payload) ? payload : "");
 }
 
 export function normalizeSensorColorOptions(options: unknown, precision: string, output: string): string {
     const payload = configOptionValue(options, SENSOR_COLOR_RULES_OPTION);
-    const advanced = decodeSensorColorRules(payload);
-    if (advanced?.rules.length && validSensorColorEntity(advanced.entity) && advanced.rules.every(validSensorColorRule)) {
+    const advanced = validCardColorRules(payload);
+    if (advanced) {
         const needsExtendedMode = !sensorColorRulesSupported(precision);
         return setConfigOptionValue(output, SENSOR_COLOR_RULES_OPTION,
             needsExtendedMode && payload.startsWith("1/") ? encodeSensorColorRules(advanced, true) : payload);

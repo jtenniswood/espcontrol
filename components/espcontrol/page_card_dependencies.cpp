@@ -96,8 +96,11 @@ class CardEmitter {
     switch (context.runtime.driver) {
       case Driver::TOGGLE:
         return config.entity.empty() || (pair(config.entity) && friendly(config,config.entity) && pair(config.sensor));
-      case Driver::ACTION:
-        return pair(action_card_state_entity(config));
+      case Driver::ACTION: {
+        const auto state = action_card_state_entity(config);
+        const auto colors = action_card_color_rules(config, state);
+        return pair(state) && (colors.entity == state || pair(colors.entity));
+      }
       case Driver::ALARM:
         return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
                (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==

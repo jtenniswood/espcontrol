@@ -1139,7 +1139,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
       if(definition.kind==BasicCardKind::FOLDER&&definition.folder_mode==BasicFolderMode::NUMBER&&value.label.empty())value.label=theme_.folder_label;
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
-      checked=value.on&&(definition.kind==BasicCardKind::TOGGLE||definition.active_color);
+      checked = definition.color_rules.empty() && value.on &&
+                (definition.kind == BasicCardKind::TOGGLE || definition.active_color);
       number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
                definition.kind == BasicCardKind::TIMER ||
                (definition.kind == BasicCardKind::CLIMATE &&
