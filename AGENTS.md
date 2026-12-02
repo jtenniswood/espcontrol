@@ -27,6 +27,23 @@
 - Only work directly on `main` when the user explicitly asks for it, or for a tiny emergency/documentation-only change where a PR would add no value.
 - After a pull request is merged, clean up its local worktree and branch when practical.
 
+## Device bring-up notes
+
+- For RGB (MIPI parallel) panels, declare `byte_order` on the `display` platform to
+  match how the panel latches RGB565 words. ESPHome's big-endian default arrives
+  byte-swapped on some panels: white and black still look correct, but greys and
+  antialiased text edges take on a green/cyan cast. LVGL follows the display setting
+  automatically, so never set the byte order on the `lvgl` block instead.
+- ESP32-S31 devices need `framework: type: esp-idf, version: "6.1"`; earlier framework
+  versions do not know the `esp32s31` target.
+- Do not set `CONFIG_LCD_RGB_ISR_IRAM_SAFE` for ESP32-S31 panel builds: with the
+  IDF 6.1 preview support the IRAM-safe path faults on PSRAM cache accesses. The
+  ESP32-S3 devices need the opposite, so keep the two device families separate here.
+- Vendor panel pixel clocks can be marginal on real wiring. If the screen flashes at
+  intervals, lower `pclk_frequency` until it is stable before changing anything else.
+- Guition board definitions (https://github.com/Guition-JC/Guition) are the reference
+  for Guition panel timings, touch and backlight pins.
+
 ## Pull requests
 
 - PR descriptions should explain the purpose of the change, the practical impact, and how it was checked.

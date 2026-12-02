@@ -218,6 +218,30 @@
       "subpages": true
     },
     {
+      "slug": "guition-esp32-s31-jc8048f550",
+      "installSlug": "guition-esp32-s31-jc8048f550",
+      "name": "Guition JC8048F550",
+      "docsPath": "/screens/jc8048f550",
+      "screenSize": "5 inches",
+      "resolution": "800 x 480",
+      "orientation": "Landscape",
+      "slots": 15,
+      "imageSlots": 6,
+      "imageCardTypes": [
+        "image",
+        "media_cover_art"
+      ],
+      "grid": {
+        "rows": 3,
+        "cols": 5
+      },
+      "chipFamily": "ESP32-S31",
+      "relays": 0,
+      "rotation": true,
+      "ethernetManualInstall": false,
+      "subpages": true
+    },
+    {
       "slug": "guition-esp32-p4-jc1060p470-v3",
       "installSlug": "guition-esp32-p4-jc1060p470-v3",
       "name": "Guition JC1060P470 V3 (production silicon)",

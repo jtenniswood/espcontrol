@@ -17,7 +17,7 @@ DEVICE_CATALOG = source_path("deviceCatalog")
 COMMON_ASSETS = ROOT / "common" / "assets"
 DEVICES_DIR = ROOT / "devices"
 
-VALID_CHIP_FAMILIES = {"ESP32-P4", "ESP32-S3"}
+VALID_CHIP_FAMILIES = {"ESP32-P4", "ESP32-S3", "ESP32-S31"}
 VALID_DRAG_MODES = {"swap", "displace"}
 VALID_ROTATIONS = {"0", "90", "180", "270"}
 VALID_DISPLAY_MODES = {"color"}
@@ -31,7 +31,7 @@ VALID_MODAL_LAYOUT_FAMILIES = {
 VALID_MODAL_DENSITIES = {"compact", "comfortable", "spacious"}
 VALID_MODAL_MEMORY_TIERS = {"standard", "constrained"}
 IMAGE_CARD_PICKER_TYPES = ("image", "media_cover_art")
-CAMERA_SCREENSAVER_DEVICE_SLUGS = {"guition-esp32-s3-4848s040"}
+CAMERA_SCREENSAVER_DEVICE_SLUGS = {"guition-esp32-s3-4848s040", "guition-esp32-s31-jc8048f550"}
 REQUIRED_FONT_ROLES = (
     "icon",
     "sensor",

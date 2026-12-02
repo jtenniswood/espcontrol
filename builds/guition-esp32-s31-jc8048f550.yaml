@@ -1,0 +1,38 @@
+# =============================================================================
+# BUILD PROFILE - Guition ESP32-S31-JC8048F550 (5" landscape)
+# =============================================================================
+# CI/local build entry point for the 800x480 landscape ESP32-S31 panel.
+# Bundles the matching web UI so branch/release builds do not load the shared
+# GitHub Pages copy from main.
+# =============================================================================
+
+substitutions:
+  cover_art_placeholder_file: "../common/assets/cover_art_placeholder.svg"
+  name: "espcontrol-jc8048f550"
+  friendly_name: "Guition ESP32-S31-JC8048F550"
+  espcontrol_component_url: "file:///config"
+  icon_font_file: "/config/common/assets/fonts/espcontrol-icons.ttf"
+  espcontrol_component_ref: "HEAD"
+
+esp32:
+  partitions: "../common/device/partitions_16mb_card_images.csv"
+
+esphome:
+  name_add_mac_suffix: true
+
+packages:
+  espcontrol: !include ../devices/guition-esp32-s31-jc8048f550/packages.yaml
+
+wifi:
+  # Compile-only station credentials for CI/local builds. User-imported
+  # deployed configs supply their real WiFi credentials in device YAML.
+  ssid: "ESPControl"
+  password: "espcontrol"
+  ap:
+    ssid: "${friendly_name}"
+
+captive_portal:
+
+web_server:
+  js_url: ""
+  js_include: "../docs/public/webserver/embedded/www.js"
