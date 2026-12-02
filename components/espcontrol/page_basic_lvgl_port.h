@@ -1141,7 +1141,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         expanded_appointment = s.cell.column_span > 1 || s.cell.row_span > 1;
         if (expanded_appointment && appointment && appointment->present)
           agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, current,
-                               s.cell.row_span > 1, agenda->received_ms, agenda->sampled_ms, theme_.translate);
+                               agenda->received_ms, agenda->sampled_ms, theme_.translate);
         if (appointment && appointment->present && appointment->title[0]) {
           std::snprintf(value.text, sizeof(value.text), "%s", appointment->title);
           value.formatted_label = true;
