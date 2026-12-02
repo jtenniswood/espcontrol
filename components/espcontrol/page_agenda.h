@@ -19,9 +19,9 @@ struct AgendaRow {
 };
 struct AgendaAppointment {
   char title[97]{};
-  char start[6]{}, end[6]{}, day[6]{};
+  char day[6]{};
   uint32_t seconds_remaining{0};
-  bool present{false};
+  bool present{false}, timed{false};
 };
 struct AgendaSnapshot {
   AgendaAppointment now, next;
@@ -40,7 +40,7 @@ inline bool agenda_entity_valid(std::string_view value) {
 }
 
 inline constexpr size_t AGENDA_MAX_PAYLOAD_BYTES = 2200;
-inline constexpr size_t AGENDA_DETAIL_CAPACITY = 128;
+inline constexpr size_t AGENDA_DETAIL_CAPACITY = 64;
 inline constexpr uint32_t AGENDA_MAX_COUNTDOWN_SECONDS = 2800000;
 
 inline uint32_t agenda_remaining_ms(const AgendaAppointment& event, uint32_t received, uint32_t now) {
@@ -50,39 +50,33 @@ inline uint32_t agenda_remaining_ms(const AgendaAppointment& event, uint32_t rec
 }
 
 inline uint32_t agenda_next_minute(const AgendaAppointment& event, uint32_t received, uint32_t now) {
-  if (!event.present || !event.start[0] || event.day[0]) return 0;
+  if (!event.present || !event.timed || event.day[0]) return 0;
   const uint32_t remaining = agenda_remaining_ms(event, received, now);
   return remaining ? (remaining - 1) % 60000 + 1 : 0;
 }
 
 using AgendaTranslate = const char* (*)(const char*);
 inline void agenda_format_detail(char* out, size_t capacity, const AgendaAppointment& event,
-                                 bool current, bool stacked, uint32_t received, uint32_t now,
+                                 bool current, uint32_t received, uint32_t now,
                                  AgendaTranslate translate) {
   const auto localized = [translate](const char* text) {
     const auto* result = translate ? translate(text) : nullptr;
     return result ? result : text;
   };
-  char range[48];
-  if (!event.start[0]) std::snprintf(range, sizeof(range), "%s", localized("All day"));
-  else std::snprintf(range, sizeof(range), "%s - %s", event.start, event.end);
-  const char* separator = stacked ? "\n" : " · ";
   if (event.day[0]) {
     const auto* day = std::string_view(event.day) == "T" ? localized("Tomorrow") : event.day;
-    std::snprintf(out, capacity, "%s%s%s", day, separator, range);
-  } else if (event.start[0]) {
+    std::snprintf(out, capacity, "%s", day);
+  } else if (event.timed) {
     const uint32_t remaining = agenda_remaining_ms(event, received, now);
     const auto minutes = static_cast<unsigned long>((remaining + 59999) / 60000);
-    char countdown[64];
-    std::snprintf(countdown, sizeof(countdown), localized(current ? "%lu min left" : "In %lu min"), minutes);
-    std::snprintf(out, capacity, "%s%s%s", range, separator, countdown);
+    std::snprintf(out, capacity, localized(current ? "%lu min left" : "In %lu min"), minutes);
   } else {
-    std::snprintf(out, capacity, "%s", range);
+    std::snprintf(out, capacity, "%s", localized("All day"));
   }
 }
 
 inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
-  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG4\n") return false;
+  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG5\n") return false;
   payload.remove_prefix(4);
   const auto line = [&]() {
     const auto end = payload.find('\n');
@@ -130,19 +124,15 @@ inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
     if (!number(field(), dest.seconds_remaining) || dest.seconds_remaining > AGENDA_MAX_COUNTDOWN_SECONDS)
       return false;
     const auto day = field();
-    const auto start = field();
-    const auto end = field();
+    const auto timed = field();
     const auto digit = [](char value) { return value >= '0' && value <= '9'; };
     if (!complete) return false;
     if (!day.empty() && day != "T" &&
         (day.size() != 5 || !digit(day[0]) || !digit(day[1]) || day[2] != '/' ||
          !digit(day[3]) || !digit(day[4]))) return false;
     std::memcpy(dest.day, day.data(), day.size());
-    if (start != "A" || !end.empty()) {
-      if (!valid_time(start) || !valid_time(end)) return false;
-      std::memcpy(dest.start, start.data(), start.size());
-      std::memcpy(dest.end, end.data(), end.size());
-    }
+    if (timed != "0" && timed != "1") return false;
+    dest.timed = timed == "1";
     copy_title(entry, dest.title, sizeof(dest.title));
     dest.present = true;
     return true;
