@@ -57,10 +57,11 @@ def render_header() -> str:
         budgets = [128 * 1024 if constrained else 256 * 1024,
                    512 * 1024 if constrained else 2 * 1024 * 1024,
                    128 * 1024 if constrained else 512 * 1024]
+        portrait = [layout.get("portraitCols", layout["cols"]), layout.get("portraitSlots", slots)]
         lines.append(f"    {{{json.dumps(profile['slug'])}, " + ", ".join(map(str, values)) +
                      f", DEVICE_UI_CARD_TYPES_{table}, " +
                      f"sizeof(DEVICE_UI_CARD_TYPES_{table}) / sizeof(DeviceCardTypeSupport), " +
-                     ", ".join(map(str, budgets)) + "},")
+                     ", ".join(map(str, budgets + portrait)) + "},")
     lines.extend(["};", "", "}  // namespace espcontrol", ""])
 
     flags = [profile_flag(profile["slug"]) for profile in profiles]

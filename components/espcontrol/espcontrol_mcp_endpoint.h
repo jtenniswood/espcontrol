@@ -7,6 +7,7 @@
 #include <new>
 #include <string>
 #include <string_view>
+#include <strings.h>
 
 #include <esp_random.h>
 
@@ -17,6 +18,7 @@
 #include "esphome/components/network/util.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
 #include "esphome/core/hal.h"
+#include "mcp_screen_rotation.h"
 #include "panel_config_http_context.h"
 #include "panel_config_projection.h"
 
@@ -29,6 +31,29 @@ constexpr View DRAFT_PATH = "/api/v1/espcontrol/draft";
 constexpr size_t DRAFT_ID_LENGTH = 32;
 constexpr size_t MAX_BODY = 2048;
 constexpr size_t MAX_CHANGES = 16;
+
+inline bool has_json_media_type(View content_type) {
+  auto type = content_type.substr(0, content_type.find(';'));
+  constexpr View whitespace = " \t";
+  const auto first = type.find_first_not_of(whitespace);
+  if (first == View::npos) return false;
+  type = type.substr(first, type.find_last_not_of(whitespace) - first + 1);
+  constexpr View json = "application/json";
+  return type.size() == json.size() && strncasecmp(type.data(), json.data(), json.size()) == 0;
+}
+
+struct Grid {
+  uint16_t rotation;
+  uint8_t columns, cells;
+};
+
+inline Grid current_grid() {
+  const uint16_t rotation = screen_rotation.load(std::memory_order_relaxed);
+  const bool portrait = rotation == 90 || rotation == 270;
+  return {rotation,
+          portrait ? DEVICE_UI_LIMITS.portrait_columns : DEVICE_UI_LIMITS.grid_columns,
+          portrait ? DEVICE_UI_LIMITS.portrait_slots : DEVICE_UI_LIMITS.slot_count};
+}
 
 inline void random_hex(char (&output)[DRAFT_ID_LENGTH + 1]) {
   uint8_t bytes[DRAFT_ID_LENGTH / 2];
@@ -101,9 +126,9 @@ struct Layout {
     return true;
   }
 
-  template<typename Visit> void visit(Visit visit) const {
+  template<typename Visit> void visit(unsigned cells, Visit visit) const {
     View remaining = order;
-    for (unsigned position = 1; position <= cards.size() && !remaining.empty(); ++position) {
+    for (unsigned position = 1; position <= cells && !remaining.empty(); ++position) {
       const auto comma = remaining.find(',');
       auto token = remaining.substr(0, comma);
       unsigned slot = 0;
@@ -122,6 +147,7 @@ struct Change { uint8_t slot, position, size; };
 struct Draft {
   char id[DRAFT_ID_LENGTH + 1]{};
   uint32_t generation{0}, epoch{0}, created{0};
+  uint16_t rotation{0};
   uint8_t count{0};
   std::array<Change, MAX_CHANGES> changes{};
 };
@@ -150,7 +176,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
       respond(request, "405 Method Not Allowed");
       return false;
     }
-    if (request->get_header("Content-Type").value_or("") != "application/json" ||
+    if (!has_json_media_type(request->get_header("Content-Type").value_or("")) ||
         request->contentLength() == 0 || request->contentLength() > MAX_BODY) {
       respond(request, "400 Bad Request");
       return false;
@@ -190,16 +216,19 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
         !layout.load(bytes, loaded.result.document_size, loaded.result.document_version, context)) { respond(request, "503 Service Unavailable"); return; }
     layout.generation = loaded.result.generation;
     if (!layout.enabled) { draft_ = {}; respond(request, "403 Forbidden", "{\"error\":\"AI layout access is off\"}"); return; }
+    const auto grid = current_grid();
 
     if (url == DRAFT_PATH.data() && request->method() == HTTP_GET) {
       const auto id = request->get_header("X-EspControl-Draft");
       if (!id || !draft_.count || !draft_id_matches(*id, draft_.id) || draft_.epoch != reset::epoch() ||
-          draft_.generation != layout.generation || uint32_t(esphome::millis() - draft_.created) >= 900000) {
+          draft_.generation != layout.generation || draft_.rotation != grid.rotation ||
+          uint32_t(esphome::millis() - draft_.created) >= 900000) {
         respond(request, "404 Not Found");
         return;
       }
       respond(request, "200 OK", esphome::json::build_json([&](JsonObject root) {
         root["generation"] = draft_.generation;
+        root["rotation"] = draft_.rotation;
         JsonArray rows = root["changes"].to<JsonArray>();
         for (size_t i = 0; i < draft_.count; ++i) {
           const auto &change = draft_.changes[i];
@@ -230,7 +259,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
       reply = esphome::json::build_json([&](JsonObject root) {
         root["jsonrpc"] = "2.0";
         root["id"].set(id);
-        if (!dispatch(root, method, message["params"], layout)) {
+        if (!dispatch(root, method, message["params"], layout, grid)) {
           JsonObject error = root["error"].to<JsonObject>();
           error["code"] = -32601;
           error["message"] = "Method not found";
@@ -266,7 +295,7 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     httpd_resp_send(raw, body.data(), body.size());
   }
 
-  bool dispatch(JsonObject response, View method, JsonVariantConst params, const Layout &layout) {
+  bool dispatch(JsonObject response, View method, JsonVariantConst params, const Layout &layout, Grid grid) {
     if (method == "initialize") {
       JsonObject result = response["result"].to<JsonObject>();
       const char *version = params["protocolVersion"];
@@ -316,8 +345,11 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
       data["profile"] = std::string(layout.profile);
       data["defaultColumns"] = DEVICE_UI_LIMITS.grid_columns;
       data["configuredSlots"] = DEVICE_UI_LIMITS.slot_count;
+      data["rotation"] = grid.rotation;
+      data["columns"] = grid.columns;
+      data["cells"] = grid.cells;
       JsonArray cards = data["cards"].to<JsonArray>();
-      layout.visit([&](unsigned slot, unsigned position, View size, const Layout::Card &source) {
+      layout.visit(grid.cells, [&](unsigned slot, unsigned position, View size, const Layout::Card &source) {
         // Decode only bounded records and never export entity URLs, options or secrets.
         std::array<char, 256> scratch{};
         View label = source.value, type = source.type;
@@ -336,7 +368,8 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
         card["label"] = label.empty() ? "Card " + std::to_string(slot) : std::string(label);
         card["type"] = std::string(type.empty() ? "switch" : type);
       });
-    } else if (name && View(name) == "espcontrol_draft_layout" && stage(layout, params["arguments"]["changes"].as<JsonArrayConst>())) {
+    } else if (name && View(name) == "espcontrol_draft_layout" &&
+               stage(layout, grid, params["arguments"]["changes"].as<JsonArrayConst>())) {
       char address[esphome::network::IP_ADDRESS_BUFFER_SIZE];
       const auto ip = esphome::network::get_ip_addresses()[0].str_to(address);
       const std::string link = std::string("http://") + ip + "/?espcontrol=" + draft_.id;
@@ -349,20 +382,23 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     return true;
   }
 
-  bool stage(const Layout &layout, JsonArrayConst changes) {
+  bool stage(const Layout &layout, Grid grid, JsonArrayConst changes) {
     if (!changes.size() || changes.size() > MAX_CHANGES) return false;
     Draft pending;
     pending.generation = layout.generation;
     pending.epoch = reset::epoch();
     pending.created = esphome::millis();
+    pending.rotation = grid.rotation;
     uint32_t slots = 0;
-    layout.visit([&](unsigned slot, unsigned, View, const Layout::Card &) { slots |= uint32_t{1} << (slot - 1); });
+    layout.visit(grid.cells, [&](unsigned slot, unsigned, View, const Layout::Card &) {
+      slots |= uint32_t{1} << (slot - 1);
+    });
     for (JsonVariantConst row : changes) {
       if (!row["slot"].is<unsigned>() || !row["position"].is<unsigned>() ||
           (!row["size"].isNull() && !row["size"].is<unsigned>())) return false;
       const unsigned slot = row["slot"], position = row["position"], size = row["size"] | 0u;
       if (!slot || slot > 32 || !(slots & (uint32_t{1} << (slot - 1))) ||
-          !position || position > 32 || size > 7 || (size == 0 && !row["size"].isNull())) return false;
+          !position || position > grid.cells || size > 7 || (size == 0 && !row["size"].isNull())) return false;
       pending.changes[pending.count++] = {uint8_t(slot), uint8_t(position), uint8_t(size)};
     }
     random_hex(pending.id);

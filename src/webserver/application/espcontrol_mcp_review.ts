@@ -33,8 +33,8 @@ export async function reviewEspControlDraft(context: ApplicationContext, id: str
       headers: { "X-EspControl-Draft": id }, cache: "no-store", credentials: "include",
     });
     const response = await fetchDraft();
-    if (!response.ok) throw new Error("This draft expired or AI layout access was turned off. Ask for a new draft.");
-    const draft = await response.json() as { generation: number; changes: LayoutChange[] };
+    if (!response.ok) throw new Error("This draft is no longer valid. Ask for a new draft.");
+    const draft = await response.json() as { generation: number; rotation: number; changes: LayoutChange[] };
     const snapshot = await native.readSnapshot();
     if (!snapshot || !aiLayoutAccessEnabled(snapshot.document) ||
         !/^"(?:v2-)?\d+"$/.test(snapshot.etag) ||
@@ -42,8 +42,7 @@ export async function reviewEspControlDraft(context: ApplicationContext, id: str
       throw new Error("The saved layout changed. Ask for a new draft.");
     }
     const { config, totalSlots } = context.layout;
-    const rotation = snapshot.document.settings.screen_rotation;
-    const portrait = context.core.isPortraitRotation(rotation) ? config.portrait : undefined;
+    const portrait = context.core.isPortraitRotation(draft.rotation) ? config.portrait : undefined;
     const gridCols = portrait?.cols ?? config.cols;
     const cells = portrait?.slots ?? totalSlots;
     const proposed = planLayoutForGrid(snapshot.document, draft.changes, gridCols, cells);
@@ -64,9 +63,8 @@ export async function reviewEspControlDraft(context: ApplicationContext, id: str
     apply.addEventListener("click", async () => {
       apply.disabled = true;
       try {
-        const approved = await fetchDraft();
-        if (!approved.ok || (await native.readSnapshot())?.etag !== snapshot.etag)
-          throw new PageTransferConflict("The draft expired or the layout changed after review.");
+        if ((await native.readSnapshot())?.etag !== snapshot.etag || !(await fetchDraft()).ok)
+          throw new PageTransferConflict("The draft expired or the layout or rotation changed after review.");
         const result = await native.schedule(current => {
           if (!aiLayoutAccessEnabled(current) || JSON.stringify(current) !== JSON.stringify(snapshot.document))
             throw new PageTransferConflict("The layout changed after review.");
