@@ -1,18 +1,19 @@
 # Next-track covers on the native 10-inch V3 pilot
 
-The optional Home Assistant action `esphome.<node>_prefetch_next_cover` downloads one JPEG for the next track. A Cover Art card or the cover-art screensaver must have requested artwork for that player to establish the target size. The device uses the prepared pixels when that player reports the matching `media_content_id` and the view still needs the same dimensions and crop mode. A miss follows the usual artwork path.
+The optional Home Assistant action `esphome.<node>_preload_cover_art` downloads one JPEG for the next track. A Cover Art card or the cover-art screensaver must have requested artwork for that player to establish the target size. The device uses the prepared pixels when that player reports the matching `media_content_id` and the view still needs the same dimensions and crop mode. A miss follows the usual artwork path.
 
 ## Supply the prediction
 
-Use a Home Assistant automation or script with three string fields:
+Use a Home Assistant automation or script with four string fields:
 
 | Field | Value |
 | --- | --- |
 | `player` | Exact media player entity used by the display, including the domain. For a universal player this may differ from the queue provider. |
-| `track_id` | The value the display's player will publish as `media_content_id` when the predicted item starts. |
+| `current_track` | The currently playing `media_content_id` on the displayed entity. |
+| `next_track` | The value the display's player will publish as `media_content_id` when the predicted item starts. |
 | `artwork_url` | Absolute URL for the predicted item's JPEG, reachable by verified HTTPS or local HTTP. It must identify that item's artwork. |
 
-For Music Assistant, call `music_assistant.get_queue` on its speaker entity, inspect the response in the automation trace, and map the next item's identity and artwork to those three fields. Confirm the ID against the displayed player's state in Developer Tools. A provider URI, a queue entry ID and a universal player's media content ID can differ. A local image proxy must serve the specific predicted item. An endpoint that always serves the currently playing track cannot supply a prediction.
+For Music Assistant, call `music_assistant.get_queue` on its speaker entity, inspect the response in the automation trace, and map the next item's identity and artwork to those fields. Confirm the ID against the displayed player's state in Developer Tools. A provider URI, a queue entry ID and a universal player's media content ID can differ. A local image proxy must serve the specific predicted item. An endpoint that always serves the currently playing track cannot supply a prediction.
 
 For example, this automation reads the active Music Assistant queue when its track changes. It gives the panel a few seconds to consume the previous prediction before announcing the next. Replace both player names if your queue provider and displayed player differ. Music Assistant returns the artwork and URI under `next_item.media_item`. Use the final image URL. A public CDN must present a trusted HTTPS certificate.
 
@@ -30,10 +31,11 @@ actions:
     response_variable: queue_info
   - variables:
       item: "{{ ((queue_info.get('media_player.living_room_ma', {}).get('next_item') or {}).get('media_item') or {}) }}"
-  - action: esphome.my_v3_prefetch_next_cover
+  - action: esphome.my_v3_preload_cover_art
     data:
       player: media_player.living_room_ma
-      track_id: "{{ item.get('uri') or '' }}"
+      current_track: "{{ state_attr('media_player.living_room_ma', 'media_content_id') or '' }}"
+      next_track: "{{ item.get('uri') or '' }}"
       artwork_url: "{{ item.get('image') or '' }}"
 ```
 
@@ -44,14 +46,15 @@ triggers:
   - trigger: state
     entity_id: sensor.living_room_next_cover
 actions:
-  - action: esphome.my_v3_prefetch_next_cover
+  - action: esphome.my_v3_preload_cover_art
     data:
       player: media_player.living_room
-      track_id: "{{ states('sensor.living_room_next_cover') if has_value('sensor.living_room_next_cover') else '' }}"
+      current_track: "{{ state_attr('media_player.living_room', 'media_content_id') or '' }}"
+      next_track: "{{ states('sensor.living_room_next_cover') if has_value('sensor.living_room_next_cover') else '' }}"
       artwork_url: "{{ state_attr('sensor.living_room_next_cover', 'artwork_url') or '' }}"
 ```
 
-Send empty strings for the track and URL when the queue clears. New predictions replace old ones. A ready prediction has a brief grace period so a track-change automation can announce the following item while the panel processes the current one. Predictions expire after 15 minutes. Memory checks account for the JPEG source surface as well as the displayed size. A foreground image request can interrupt speculative work. Redirects, certificate failures and unsupported JPEGs use the ordinary display path when the real request arrives.
+Send empty next-track and URL fields when the queue clears. Clear the current track too when playback stops. New predictions replace old ones. A ready prediction has a brief grace period so a track-change automation can announce the following item while the panel processes the current one. Predictions expire after 15 minutes. Memory checks account for the JPEG source surface as well as the displayed size. A foreground image request can interrupt speculative work. Redirects, certificate failures and unsupported JPEGs use the ordinary display path when the real request arrives.
 
 ## Test on a panel
 

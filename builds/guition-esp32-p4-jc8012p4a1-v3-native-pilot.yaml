@@ -22,15 +22,17 @@ artwork_image:
 
 api:
   actions:
-    - action: prefetch_next_cover
+    - action: preload_cover_art
       variables:
         player: string
-        track_id: string
+        current_track: string
+        next_track: string
         artwork_url: string
       then:
         - lambda: |-
             id(next_cover_image)->prefetch_cover(player,
-                espcontrol::media::media_content_identity_fingerprint(track_id), artwork_url);
+                espcontrol::media::media_content_identity_fingerprint(current_track),
+                espcontrol::media::media_content_identity_fingerprint(next_track), artwork_url);
 
 interval:
   - interval: 1s

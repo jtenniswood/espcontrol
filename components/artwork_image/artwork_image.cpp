@@ -1000,7 +1000,7 @@ struct CoverPrediction {
   bool cover{false};
   std::string visible_player;
   std::string hint_player, hint_url;
-  uint64_t hint_track{0};
+  uint64_t hint_track{0}, hint_current{0}, visible_track{0};
   uint32_t hint_at{0}, staged_at{0};
 };
 static CoverPrediction next_cover;
@@ -1008,6 +1008,7 @@ static CoverPrediction next_cover;
 uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover) {
   auto &p = next_cover;
   p.visible_player.assign(player);
+  p.visible_track = track;
   p.width = width;
   p.height = height;
   p.cover = cover;
@@ -1017,21 +1018,26 @@ uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int
   return p.generation;
 }
 
-void ArtworkImage::prefetch_cover(const std::string &player, uint64_t track, const std::string &url) {
+void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url) {
   auto &p = next_cover;
   if (player.size() > 255 || url.size() > 4096) return;
-  if (!track || url.empty()) {
-    p.hint_track = p.track = 0;
-    p.hint_url.clear();
+  // Keep B for the A -> B transition even if the queue is already offering
+  // C. A shuffle while still playing A invalidates the old prediction.
+  if (p.track && (p.player != player || (p.track != current && p.track != track))) {
     this->release();
+    p.track = 0;
+  }
+  if (!current || !track || current == track || url.empty() ||
+      (!this->can_use_p4_pipeline(url) && url.rfind("https://", 0) != 0)) {
+    if (p.track != current || p.player != player) {
+      this->release();
+      p.track = 0;
+    }
+    p.hint_track = 0;
+    p.hint_url.clear();
     return;
   }
-  if (!this->can_use_p4_pipeline(url) && url.rfind("https://", 0) != 0) {
-    p.track = p.hint_track = 0;
-    p.hint_url.clear();
-    this->release();
-    return;
-  }
+  p.hint_current = current;
   p.hint_at = millis();
   p.hint_track = track;
   p.hint_player = player;
@@ -1052,7 +1058,7 @@ void ArtworkImage::service_cover_hint() {
     p.hint_url.clear();
     return;
   }
-  if (p.visible_player != p.hint_player || p.width <= 0 || p.height <= 0 ||
+  if (p.visible_player != p.hint_player || p.visible_track != p.hint_current || p.width <= 0 || p.height <= 0 ||
       p.width > 1280 || p.height > 1280) return;
   // HA may announce the following item before the display handles the track
   // transition. Allow the currently prepared cover to be consumed first.

@@ -53,7 +53,7 @@ struct ArtworkImage {
    buffer_=pixels;service_pending_=false;
  }
  void service_cover_hint();
- void prefetch_cover(const std::string &,uint64_t,const std::string &);
+ void prefetch_cover(const std::string &,uint64_t,uint64_t,const std::string &);
  static uint32_t cover_ticket(std::string_view,uint64_t,int,int,bool);
  void arm_cover_ticket(uint32_t);
  bool take_prefetched_cover_();
@@ -64,14 +64,14 @@ int main() {
  ArtworkImage donor,display;
  const std::string player="media_player.test",url="http://local/track2.jpg";
  auto ticket=[&](int track){return display.cover_ticket(player,track,320,320,false);};
- donor.prefetch_cover(player,2,url);donor.service_cover_hint();assert(!donor.requests);
+ donor.prefetch_cover(player,1,2,url);donor.service_cover_hint();assert(!donor.requests);
  assert(!ticket(1)); donor.service_cover_hint();assert(donor.requests==1);
  char pixels=0;donor.complete(&pixels);
  assert(!display.cover_ticket("media_player.other",2,320,320,false));
  assert(!display.cover_ticket(player,2,800,800,false));
  assert(!ticket(3));
  const auto ready=ticket(2);assert(ready);
- donor.prefetch_cover(player,3,"http://local/track3.jpg");donor.service_cover_hint();
+ donor.prefetch_cover(player,2,3,"http://local/track3.jpg");donor.service_cover_hint();
  assert(ticket(2)==ready && donor.requests==1);
  display.set_target_size(320,320);display.service_pending_=true;
  display.arm_cover_ticket(ready);++display.service_generation_;assert(!display.take_prefetched_cover_());
@@ -80,9 +80,9 @@ int main() {
  assert(!display.take_prefetched_cover_());
  donor.service_cover_hint();assert(donor.requests==2);
  donor.complete(&pixels);assert(ticket(3));
- donor.prefetch_cover(player,0,"");assert(!ticket(3) && !donor.buffer_);
- available=1024;donor.prefetch_cover(player,4,url);donor.service_cover_hint();assert(donor.requests==2);
- available=16<<20;donor.prefetch_cover(player,4,url);donor.service_cover_hint();donor.complete(&pixels);
+ donor.prefetch_cover(player,0,0,"");assert(!ticket(3) && !donor.buffer_);
+ available=1024;donor.prefetch_cover(player,3,4,url);donor.service_cover_hint();assert(donor.requests==2);
+ available=16<<20;donor.prefetch_cover(player,3,4,url);donor.service_cover_hint();donor.complete(&pixels);
  now+=15*60*1000;donor.service_cover_hint();assert(!ticket(4) && !donor.buffer_);
 }
 '''
