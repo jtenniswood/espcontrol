@@ -23,7 +23,7 @@ const reply = (value: Record<string, unknown>) => ({
 async function readEnabledSnapshot() {
   const snapshot = await panel.snapshot();
   if (!aiLayoutAccessEnabled(snapshot.document)) {
-    throw new Error("AI layout access is off. Enable it in the display’s System > AI Layout Access web settings.");
+    throw new Error("AI layout access is off. Enable it in the display’s System > MCP Server web settings.");
   }
   return snapshot;
 }

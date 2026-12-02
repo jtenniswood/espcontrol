@@ -81,9 +81,10 @@ export function createSettingsSystemSectionFeature(
     function buildAiLayoutAccessCard(): HTMLElement {
         const body = document.createElement("div");
         const { row, input } = toggleRow("Allow AI layout access", "sp-set-ai-layout-access", false);
-        const description = document.createElement("p");
-        description.id = "sp-ai-layout-access-description";
-        description.textContent = "Allow the EspControl connector to read this layout and draft changes for you to review.";
+        const description = infoPanel(
+            "sp-ai-layout-access-description",
+            "Allow the EspControl connector to read this layout and draft changes for you to review. Use your own AI assistant to rearrange or resize cards on this display.",
+        );
         input.setAttribute("aria-describedby", description.id);
         input.disabled = true;
         const status = document.createElement("p");
@@ -115,7 +116,7 @@ export function createSettingsSystemSectionFeature(
                 key.select();
                 status.textContent = "Use this key as the MCP bearer token. Generating another key replaces the previous one.";
             } catch {
-                status.textContent = "On-device pairing is unavailable. Check the display firmware and AI Layout Access.";
+                status.textContent = "On-device pairing is unavailable. Check the display firmware and make sure AI layout access is enabled.";
             } finally {
                 generate.disabled = false;
             }
@@ -161,7 +162,7 @@ export function createSettingsSystemSectionFeature(
             }
             await refresh();
         });
-        const card: HTMLElement = makeCollapsibleCard("AI Layout Access", body, true);
+        const card: HTMLElement = makeCollapsibleCard("MCP Server", body, true);
         // Collapsible cards update their class before this click listener runs.
         card.querySelector(".card-header")?.addEventListener("click", () => {
             if (!card.classList.contains("collapsed")) {

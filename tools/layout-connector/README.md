@@ -23,7 +23,7 @@ Setup installs and builds the connector, then registers **espdesktop** in
 Codex. It uses your installed Codex CLI or fetches the official CLI through
 npm. For another display, add `--name espdesktop-office` or another unique name.
 
-Open **System > AI Layout Access** in the display’s web settings and turn on
+Open **System > MCP Server** in the display’s web settings and turn on
 **Allow AI layout access**. Start a new local Codex session, or restart the client
 if the server is missing. Ask the assistant to move or resize an existing
 home-screen card, then open the review link to apply it.
@@ -50,7 +50,7 @@ From `tools/layout-connector`, run `npm test` for the loopback integration tests
 exercise the actual MCP transport, grid placement, browser approval, and
 generation and reset-session conflict handling, and the display’s opt-in toggle.
 
-Run the paired resource comparison only on a test panel with **AI Layout Access** enabled. It temporarily
+Run the paired resource comparison only on a test panel with **Allow AI layout access** enabled. It temporarily
 changes an existing card, applies the same draft through both paths, and
 restores the original configuration with a generation check. Use an edit
 that fits without displacing another card. Avoid editing the panel during

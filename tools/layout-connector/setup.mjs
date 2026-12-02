@@ -51,7 +51,7 @@ function setup() {
     throw new Error("The connector was built, but Codex could not register it.");
   }
   console.log(`Ready in Codex as ${name}. Start a new local session or restart your client if it is open.`);
-  console.log("Enable Allow AI layout access under System > AI Layout Access on the display when you’re ready.");
+  console.log("Enable Allow AI layout access under System > MCP Server on the display when you’re ready.");
 }
 
 try {

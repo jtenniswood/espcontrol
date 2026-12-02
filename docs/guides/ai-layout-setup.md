@@ -7,13 +7,13 @@ description: Connect a local AI assistant to an EspControl panel, plan a room da
 
 Use your existing AI account to help arrange the home screen on an EspControl panel. The local layout connector reads the saved layout and drafts moves or resizes for existing cards. You review a side-by-side preview in your browser and choose when to apply it.
 
-AI Layout Access is off by default. You can run **espdesktop** on the display or use the local connector on your computer. Both use your existing AI service. Adding cards, choosing Home Assistant entities, and editing subpages are done in the EspControl editor.
+AI layout access is off by default. You can run **espdesktop** on the display or use the local connector on your computer. Both use your existing AI service. Adding cards, choosing Home Assistant entities, and editing subpages are done in the EspControl editor.
 
 ## Connect directly to the display
 
 With firmware that includes the on-device server, setup works from a browser on Windows or macOS and requires no Node.js installation.
 
-1. On your display’s setup page, open **System > AI Layout Access** and switch on **Allow AI layout access**.
+1. On your display’s setup page, open **System > MCP Server** and switch on **Allow AI layout access**.
 2. Select **Generate connection key**, then copy the MCP URL and key shown on the page. On the S3, close this tab after copying to free a connection for your AI client.
 3. Add a server named **espdesktop** to a local AI client that supports **Streamable HTTP** and a configurable bearer token. Use the displayed URL and key. For Codex, add the following entry in your local MCP configuration and supply the key through the named environment variable.
 
@@ -40,7 +40,7 @@ Use the local connector if your AI client supports only STDIO or your display fi
 
 ### Connect your panel to Codex
 
-1. In the display’s web settings, open **System > AI Layout Access** and switch on **Allow AI layout access**.
+1. In the display’s web settings, open **System > MCP Server** and switch on **Allow AI layout access**.
 2. Open a terminal in the EspControl source folder. Run this command with your display’s web address or IP.
 
    ```sh
@@ -81,7 +81,7 @@ Describe the card and the outcome you want.
 
 | What you see | What to check |
 | --- | --- |
-| The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **AI Layout Access** is on in the display’s web settings, that the session is local, and that the firmware supports native configuration. If you upgraded from the command-line preview, remove its old enable argument. |
+| The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **Allow AI layout access** is on in the display’s web settings, that the session is local, and that the firmware supports native configuration. If you upgraded from the command-line preview, remove its old enable argument. |
 | A move or resize does not fit | Ask for a smaller size or a free cell. The connector keeps neighbouring cards in place. |
 | The review page is unavailable | Open the newest link while connected to the display or to the computer running the connector. Drafts expire after 15 minutes. |
 | The display changed after the draft | Read the layout again and create a fresh draft. The connector checks that the configuration still matches what you reviewed. |

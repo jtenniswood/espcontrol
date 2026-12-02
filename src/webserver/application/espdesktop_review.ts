@@ -33,7 +33,7 @@ export async function reviewEspDesktopDraft(context: ApplicationContext, id: str
       headers: { "X-EspDesktop-Draft": id }, cache: "no-store", credentials: "include",
     });
     const response = await fetchDraft();
-    if (!response.ok) throw new Error("This draft expired or AI Layout Access was turned off. Ask for a new draft.");
+    if (!response.ok) throw new Error("This draft expired or AI layout access was turned off. Ask for a new draft.");
     const draft = await response.json() as { generation: number; changes: LayoutChange[] };
     const snapshot = await native.readSnapshot();
     if (!snapshot || !aiLayoutAccessEnabled(snapshot.document) ||
@@ -78,7 +78,7 @@ export async function reviewEspDesktopDraft(context: ApplicationContext, id: str
           latest.searchParams.delete("espdesktop");
           window.location.replace(latest);
         } else {
-          details.textContent = "The layout could not be saved. Check AI Layout Access and request a new draft.";
+          details.textContent = "The layout could not be saved. Make sure AI layout access is enabled and request a new draft.";
         }
       } catch {
         details.textContent = "The layout could not be saved. Ask for a new draft.";

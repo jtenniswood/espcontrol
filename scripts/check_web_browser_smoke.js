@@ -6474,13 +6474,17 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
     async function openToggle() {
       await page.getByRole("tab", { name: "System", exact: true }).click();
-      await page.getByRole("heading", { name: "AI Layout Access", exact: true }).click();
+      await page.getByRole("heading", { name: "MCP Server", exact: true }).click();
       const toggle = page.getByRole("checkbox", { name: "Allow AI layout access" });
       await page.waitForFunction(() => document.querySelector("#sp-set-ai-layout-access")?.disabled === false);
       return toggle;
     }
 
     const toggle = await openToggle();
+    const banner = page.locator(".sp-info-panel#sp-ai-layout-access-description");
+    assert(await banner.isVisible(), "MCP Server shows its description in the info banner");
+    assert.match(await banner.innerText(), /Use your own AI assistant to rearrange or resize cards/);
+    assert.equal(await toggle.getAttribute("aria-describedby"), "sp-ai-layout-access-description");
     assert.equal(await toggle.isChecked(), false, "AI layout access defaults to off");
     assert.equal(nativeState.puts.length, 0, "Viewing the toggle never opts the panel in");
     const track = page.locator("#sp-set-ai-layout-access + .sp-toggle-track");
