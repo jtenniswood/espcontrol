@@ -51,7 +51,7 @@ void lv_text_get_size(lv_point_t *p,const char *s,const lv_font_t *f,int,int,int
   const int natural=std::string(s).size()*f->line_height/2;
   p->x=std::min(natural,width);p->y=std::max(1,(natural+width-1)/width)*f->line_height;
 }
-constexpr int LV_ALIGN_TOP_LEFT=0, LV_ALIGN_BOTTOM_LEFT=1, LV_ALIGN_RIGHT_MID=2, LV_ALIGN_BOTTOM_RIGHT=3, LV_TEXT_ALIGN_CENTER=0;
+constexpr int LV_ALIGN_TOP_LEFT=0, LV_ALIGN_BOTTOM_LEFT=1, LV_ALIGN_BOTTOM_RIGHT=3, LV_TEXT_ALIGN_CENTER=0;
 constexpr int LV_OPA_TRANSP=0, LV_LAYOUT_NONE=0, LV_LAYOUT_FLEX=1, LV_LAYOUT_GRID=2, LV_FLEX_ALIGN_END=2;
 constexpr int LV_OPA_COVER=255, LV_FLEX_FLOW_COLUMN=1, LV_FLEX_FLOW_ROW=2, LV_FLEX_ALIGN_CENTER=0;
 constexpr int LV_EVENT_ALL=-1, LV_STYLE_BG_COLOR=1, LV_STYLE_RES_FOUND=1;
@@ -135,6 +135,16 @@ bool lv_obj_has_state(lv_obj_t *o,int s){return o->state&s;}
 bool lv_obj_has_flag(lv_obj_t *o,int f){return o->flags&f;}
 void lv_obj_add_flag(lv_obj_t *o,int f){o->flags|=f;}
 void lv_obj_clear_flag(lv_obj_t *o,int f){o->flags&=~f;}
+namespace espcontrol::lvgl_flags {
+template<uint32_t Flags> inline void set(lv_obj_t *obj, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, Flags);
+  else lv_obj_clear_flag(obj, Flags);
+}
+template<uint32_t Flag> inline bool is_set(lv_obj_t *obj) {
+  return lv_obj_has_flag(obj, Flag);
+}
+}
+
 void lv_obj_set_width(lv_obj_t *o,int w){o->w=w;}
 void lv_obj_set_height(lv_obj_t *o,int h){o->h=h;}
 void lv_obj_set_size(lv_obj_t *o,int w,int h){o->w=w;o->h=h;}
@@ -281,7 +291,7 @@ void apply_current_theme(){++theme_refresh_applies;for(auto entry:refreshes)entr
 
 struct CardPalette{bool has_sensor_color=false;uint32_t surface_sensor_val=0;};
 // @production_helpers
-bool apply_subpage_back_colors(lv_obj_t *o,const std::string&,const DisplayProfile&){apply_button_colors(o,true,theme.surface_card,true,theme.surface_card);return true;}
+inline bool apply_subpage_back_colors(lv_obj_t *o,const std::string&,const DisplayProfile&){apply_button_colors(o,true,theme.surface_card,true,theme.surface_card);return true;}
 
 void ha_release_callbacks_for_owner(void *owner);
 #include "button_grid_power.h"

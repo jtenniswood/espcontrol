@@ -64,11 +64,16 @@ export function powerCardConfigError(card: CardConfig): string | null {
   return null;
 }
 
+export function powerConfigSizeError(byteLimit: number): string {
+  const limit = byteLimit === 255 ? "the 255-byte main-grid limit" : "this panel's " + byteLimit + "-byte card limit";
+  return "Power settings exceed " + limit + ". Shorten entity IDs or the label, omit optional SOC, or use a subpage.";
+}
+
 export function powerStoredConfigError(value: string, isSubpage = false, byteLimit = 255): string | null {
   const card = parseRawButtonConfig(value);
   if (card.type !== "power") return null;
   if (!isSubpage && utf8ByteLength(value) > byteLimit)
-    return "Power settings exceed this panel's " + byteLimit + "-byte card limit. Shorten entity IDs or the label, omit optional SOC, or use a subpage.";
+    return powerConfigSizeError(byteLimit);
   return powerCardConfigError(card);
 }
 

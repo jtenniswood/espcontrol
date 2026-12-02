@@ -81,7 +81,7 @@ export interface AppBackupControllers {
     readonly gridColsForImportedSettings: (settings: any) => number;
     readonly nativePanelConfig?: NativePanelConfigController;
     readonly codec: ConfigCodecFeature;
-    readonly configPersistence: Pick<ConfigPersistenceFeature, "subpageEntityKeys">;
+    readonly configPersistence: Pick<ConfigPersistenceFeature, "subpageEntityKeys" | "buttonConfigByteLimit">;
     readonly backupContract: Pick<BackupContractFeature, "createBackupConfig" | "normalizeButtonConfig">;
     readonly runtime: UiRuntimeState;
     readonly core: Pick<CoreFeature, "syncPreviewOrientation">;
@@ -447,31 +447,29 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 }
                 // Validate the authoritative restore payload before any layout writes.
                 for (const value of Object.values(nativeDocument.buttons)) {
-                    const error = powerStoredConfigError(value);
-                    if (error) throw new Error(error);
+                    const error = powerStoredConfigError(value, false, controllers.configPersistence.buttonConfigByteLimit());
+                    if (error) rejectBackup(error);
                 }
                 for (const value of Object.values(nativeDocument.subpages)) {
                     for (const card of parseSubpageConfig(value).buttons) {
                         const error = powerCardConfigError(card);
-                        if (error) throw new Error(error);
+                        if (error) rejectBackup(error);
                     }
                 }
-                nativeDocument.settings.button_order = String(nativeDocument.settings.button_order || backupPlan.button_order || "");
-                nativeDocument.settings.button_on_color = String(nativeDocument.settings.button_on_color || backupPlan.config.button_on_color || "");
-                var parsedButtonOrder: any = EspControlModel.parseGridOrder(
-                    nativeDocument.settings.button_order,
+                const powerOrder = EspControlModel.parseGridOrder(
+                    nativeDocument.settings.button_order || backupPlan.button_order || "",
                     controllers.layout.numSlots,
                     importedGridCols,
                     {});
                 const powerMainError = powerGridLayoutError(
                     Array.from({ length: controllers.layout.numSlots }, (_, i) => parseButtonConfig(nativeDocument.buttons[i + 1] || "")),
-                    parsedButtonOrder.grid, parsedButtonOrder.sizes, controllers.layout.numSlots, importedGridCols);
-                if (powerMainError) throw new Error(powerMainError);
+                    powerOrder.grid, powerOrder.sizes, controllers.layout.numSlots, importedGridCols);
+                if (powerMainError) rejectBackup(powerMainError);
                 for (const value of Object.values(nativeDocument.subpages)) {
                     const sub = parseSubpageConfig(value);
                     const geometry = EspControlModel.buildSubpageGrid(sub, controllers.layout.totalSlots, importedGridCols);
                     const error = powerGridLayoutError(sub.buttons, geometry.grid, geometry.sizes, controllers.layout.totalSlots, importedGridCols);
-                    if (error) throw new Error(error);
+                    if (error) rejectBackup(error);
                 }
                 nativeDocument.settings.button_order = EspControlModel.serializeGridOrder(
                     parsedButtonOrder.grid,

@@ -1,4 +1,4 @@
-import { powerMinimumSize, powerPlacementError } from "../model/power_card";
+import { powerConfigSizeError, powerMinimumSize, powerPlacementError } from "../model/power_card";
 import { coveredCells, markSpannedCells } from "../model/grid";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
@@ -419,7 +419,7 @@ export function createButtonSettingsFeature(
             });
             if (validation.reason === "config-size") {
                 showBanner(b.type === "power"
-                    ? "Power settings exceed the 255-byte main-grid limit. Shorten entity IDs or the label, omit optional SOC, or use a subpage. No settings were saved."
+                    ? powerConfigSizeError(configPersistence.buttonConfigByteLimit()) + " No settings were saved."
                     : "Card settings are too large to save. Shorten confirmation text, labels, or entity IDs.", "error");
             }
             return validation;
