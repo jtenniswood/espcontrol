@@ -63,7 +63,7 @@ data:
 
 Supply every field listed for the action. Use `""` for an unused title, message, or ID. For images, `fit` shows the whole picture and `cover` (or `""`) fills the frame. Use a panel-accessible HTTP(S) URL or a path on the configured Home Assistant artwork server. For a protected camera snapshot, pass the camera's current `entity_picture` attribute including its token. If the image fails, the panel displays the text instead.
 
-Tapping the popup sends `esphome.notification_acknowledged`. Expiry sends `esphome.notification_expired`. Both Home Assistant events carry `device_name` and `message_id` and require the permission enabled above. A popup arriving during an active alarm waits for the alarm controls to close before its timeout starts. Sending a new notification replaces the previous one silently, including any pending image download.
+Tap the popup or its top-right close button to send `esphome.notification_acknowledged`. Expiry sends `esphome.notification_expired`. Both Home Assistant events carry `device_name` and `message_id` and require the permission enabled above. A popup arriving during an active alarm waits for the alarm controls to close before its timeout starts. Sending a new notification replaces the previous one silently, including any pending image download.
 
 ## Device Not Showing Up?
 
