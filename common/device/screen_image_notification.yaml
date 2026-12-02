@@ -219,6 +219,8 @@ script:
 
   - id: image_notif_show
     then:
+      - wait_until:
+          lambda: return !alarm_display_takeover_active();
       - lambda: |-
           const auto &popup = notification_popup();
           const bool has_title = !popup.title.empty();
