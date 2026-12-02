@@ -1,3 +1,4 @@
+import { resetAwareFetch } from "../api/reset_session";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
@@ -87,7 +88,40 @@ export function createSettingsSystemSectionFeature(
         input.disabled = true;
         const status = document.createElement("p");
         status.setAttribute("role", "status");
-        body.append(row, description, status);
+        const connection = document.createElement("div");
+        connection.hidden = true;
+        const url = document.createElement("p");
+        url.textContent = new URL("/api/v1/espdesktop/mcp", window.location.href).href;
+        const key = document.createElement("input");
+        key.type = "text";
+        key.readOnly = true;
+        key.hidden = true;
+        key.setAttribute("aria-label", "Espdesktop connection key");
+        const generate = createActionButton("sp-fw-btn", "Generate connection key");
+        generate.addEventListener("click", async () => {
+            generate.disabled = true;
+            key.value = "";
+            key.hidden = true;
+            try {
+                const response = await resetAwareFetch("/api/v1/espdesktop/key", {
+                    method: "POST", credentials: "include", headers: { "X-EspControl-Request": "espdesktop-key" },
+                });
+                if (!response.ok) throw new Error("Could not generate a connection key.");
+                const value: unknown = (await response.json()).key;
+                if (typeof value !== "string" || !/^[a-f0-9]{32}$/.test(value)) throw new Error("Invalid connection key.");
+                key.value = value;
+                key.hidden = false;
+                key.focus();
+                key.select();
+                status.textContent = "Use this key as the MCP bearer token. Generating another key replaces the previous one.";
+            } catch {
+                status.textContent = "On-device pairing is unavailable. Check the display firmware and AI Layout Access.";
+            } finally {
+                generate.disabled = false;
+            }
+        });
+        connection.append(url, generate, key);
+        body.append(row, description, connection, status);
 
         let refreshing = false;
         let saving = false;
@@ -102,6 +136,8 @@ export function createSettingsSystemSectionFeature(
                     return;
                 }
                 input.checked = aiLayoutAccessEnabled(snapshot.document);
+                connection.hidden = !input.checked;
+                if (!input.checked) { key.value = ""; key.hidden = true; }
                 input.disabled = false;
             } catch {
                 status.textContent = "Could not read this setting. Close and reopen it to try again.";
