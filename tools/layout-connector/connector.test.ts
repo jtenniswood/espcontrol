@@ -73,7 +73,9 @@ test("MCP previews locally, requires human approval, and rejects stale edits", a
       const data = result.structuredContent;
       assert.ok(data && typeof data === "object" && "reviewUrl" in data && typeof data.reviewUrl === "string");
       const url = new URL(data.reviewUrl);
-      const review = await (await fetch(url)).text();
+      const response = await fetch(url);
+      assert.equal(response.headers.get("Referrer-Policy"), "same-origin");
+      const review = await response.text();
       assert.match(review, /&lt;Kitchen&gt;/);
       assert.doesNotMatch(review, /private-ssid|private-password|private-hook-token/);
       const match = review.match(/<form method="post" action="([^"]+)"/);
