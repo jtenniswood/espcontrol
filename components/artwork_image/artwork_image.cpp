@@ -825,8 +825,34 @@ bool ArtworkImage::fill_fit_background_(uint8_t *buffer, int width, int height,
       static_cast<uint8_t>((this->fit_background_color_ >> 16) & 0xFF),
       static_cast<uint8_t>((this->fit_background_color_ >> 8) & 0xFF),
       static_cast<uint8_t>(this->fit_background_color_ & 0xFF), 0xFF);
-  auto fill_row = [this, buffer, width, &background](int y, int start_x, int end_x) {
-    for (int x = start_x; x < end_x; x++) this->draw_pixel_to_buffer_(buffer, width, x, y, background);
+  // Encode once so each margin uses the same byte order, alpha and chroma key
+  // as image pixels. Packed binary rows still need individual bit updates.
+  const int pixel_bytes = this->get_bpp() / 8;
+  uint8_t pixel[4]{};
+  if (pixel_bytes) this->draw_pixel_to_buffer_(pixel, 1, 0, 0, background);
+  const bool uniform = pixel_bytes && std::all_of(pixel, pixel + pixel_bytes,
+      [&](uint8_t value) { return value == pixel[0]; });
+  auto fill_row = [&](int y, int start_x, int end_x) {
+    if (start_x >= end_x) return;
+    if (!pixel_bytes) {
+      for (int x = start_x; x < end_x; ++x) this->draw_pixel_to_buffer_(buffer, width, x, y, background);
+      return;
+    }
+    auto *row = buffer + (static_cast<size_t>(y) * width + start_x) * pixel_bytes;
+    const size_t bytes = static_cast<size_t>(end_x - start_x) * pixel_bytes;
+    if (uniform) {
+      memset(row, pixel[0], bytes);
+      return;
+    }
+    // Rows within each band have identical margins. Reuse the preceding
+    // row once the first row of that band has been painted.
+    if (y > 0 && y != top && y != bottom) {
+      memcpy(row, row - static_cast<size_t>(width) * pixel_bytes, bytes);
+      return;
+    }
+    memcpy(row, pixel, pixel_bytes);
+    for (size_t filled = pixel_bytes; filled < bytes; filled *= 2)
+      memcpy(row + filled, row, std::min(filled, bytes - filled));
   };
   for (int y = 0; y < height; y++) {
     if (y < top || y >= bottom) {
