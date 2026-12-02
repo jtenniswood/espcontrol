@@ -459,6 +459,10 @@ export function createConfigCodecFeature(
     function normalizeSavedConfigSubpageOptions(this: any, options?: any, b?: any) {
         return normalizeSubpageOptions(options || "", b && b.sensor, b && b.precision);
     }
+    function normalizeAgendaOptions(options: string): string {
+        const detail = configOptionValue(options, "supporting_information");
+        return detail === "off" || detail === "time_range" ? "supporting_information=" + detail : "";
+    }
     function normalizeFlightsOptions(options: string): string {
         const area = configOptionValue(options, "area");
         return [area === "entered" || area === "exited" ? "area=" + area : "",
@@ -508,7 +512,10 @@ export function createConfigCodecFeature(
         var normalizedSavedSensor: any = !!(b && normalizeSavedConfigSensor(b, wasLegacyTextSensor, normalizeSavedConfigSensorFields, normalizeSensorOptions));
         var normalizedSavedOccupancy: any = !!(b && normalizeSavedConfigOccupancy(b, normalizeSavedConfigOccupancyFields, normalizeSavedConfigOccupancyOptions));
         var normalizedSavedSwitch: any = !!(b && !normalizedSavedSensor && normalizeSavedConfigSwitch(b, normalizeSwitchConfirmationOptions));
-        if (b?.type === "flights") {
+        if (b?.type === "agenda_now" || b?.type === "agenda_next") {
+            b.options = normalizeAgendaOptions(b.options);
+        }
+        else if (b?.type === "flights") {
             b.options = normalizeFlightsOptions(b.options);
         }
         else if (b?.type === "timer") {
@@ -675,6 +682,9 @@ export function createConfigCodecFeature(
         }
         else if (type === "weather") {
             options = normalizeWeatherOptions(options, { precision });
+        }
+        else if (type === "agenda_now" || type === "agenda_next") {
+            options = normalizeAgendaOptions(options);
         }
         else if (type === "flights") {
             options = normalizeFlightsOptions(options);
