@@ -1,11 +1,11 @@
 ---
 title: Arrange an EspControl Dashboard with AI
-description: Connect a local AI assistant to an EspControl panel, plan a room dashboard, and preview layout changes before saving them.
+description: Connect a local AI assistant to your EspControl display and arrange controls for a room.
 ---
 
 # Arrange an EspControl Dashboard with AI
 
-Use your existing AI account to help arrange the home screen on an EspControl panel. Espdesktop reads the saved layout and drafts moves or resizes for existing cards. You review the draft in your browser and choose when to apply it.
+Use your existing AI account to help arrange the home screen on an EspControl panel. Espdesktop reads the saved layout and helps you move or resize existing cards.
 
 AI layout access is off by default.
 
@@ -87,13 +87,13 @@ Claude web connectors run through Anthropic’s infrastructure. Use Claude Code 
 
 The **Setup prompt** in the display’s **MCP Server** panel includes the display’s URL. Select **Copy prompt** to paste it into your AI assistant. You can also paste the prompt below and replace the placeholder yourself.
 
-> Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is [paste the Server URL]. Follow the EspControl AI layout setup guide to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.
+> Help me connect my EspControl display at [paste the Server URL].
 
 When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
 
 ## Connect Home Assistant for room and entity information
 
-Connect Home Assistant as a second MCP server in the same AI client. Home Assistant gives the assistant room names and information about devices and entities. **espdesktop** gives it the display’s saved cards and lets it draft moves or resizes.
+Connect Home Assistant as a second MCP server in the same AI client. Home Assistant gives the assistant room names and information about devices and entities. **espdesktop** gives it the display’s saved cards and lets it suggest moves or resizes.
 
 1. In Home Assistant, open **Settings > System > AI**. Enable **Model Context Protocol** if prompted. You can also add the integration from **Settings > Devices & services > Add Integration**. [Home Assistant MCP setup](https://www.home-assistant.io/integrations/mcp_server/#configuration)
 2. On the **AI** page, select **Configure** next to **Main URL**. Turn off **Expose all AI tools**, select **Device control** only, and enable **Read-only**. Copy the **Main URL** after saving. It ends in `/api/mcp`. The read-only setting applies to this URL. [Home Assistant MCP options](https://www.home-assistant.io/integrations/mcp_server/#configuration-options)
@@ -108,23 +108,17 @@ Use a local AI session that can reach both addresses. Ask it to list the availab
 
 ## Build a room dashboard
 
-Ask your assistant to look up a room in Home Assistant and compare it with what’s already on the display.
+Ask for the room or change you want in your own words.
 
-> Use Home Assistant to find the lights, media player, heating, and temperature sensor in the Living Room area. List the matching entities and any IDs you can verify. Use espdesktop to read my display’s saved home screen. Suggest which existing cards to move or resize, draft those changes, and give me the review link. List any missing cards separately so I can add them in the editor.
+> Set up this display to show controls for the living room.
 
-1. For any missing card, open an empty slot in EspControl’s **Layout** tab, select the [card type](/card-types/), and enter the verified entity ID.
-2. To keep another room’s home screen, add a **Subpage** card named **Living Room** and choose **Edit Subpage** to populate it. You can also [copy existing cards](/features/subpages#copying-cards-between-controllers) from another panel.
-3. Follow the editor’s [apply steps](/features/setup#apply-configuration). Have the assistant read the newly saved home screen before asking it for another draft.
+> Make the Lights card wider.
 
-## Draft and apply an edit
+The assistant can use Home Assistant to find the right entities and espdesktop to check which cards are already on the display.
 
-Describe the card and the outcome you want.
-
-> Read the current home screen. Make the Lights card two cells wide if it fits, and move the Living Room shortcut into a free cell near the top. Keep the other cards in place. Give me a review link.
-
-1. Open the review link in your browser. The display’s editor lists the proposed changes.
-2. If the draft fits, select **Apply layout**. To try a different arrangement, ask for a new draft. Each draft starts from the saved layout and replaces the previous review link.
-3. Check the physical display. Tap the room shortcut, check that readings load, and try a control you can safely operate to confirm it reaches the intended Home Assistant device.
+- If the assistant provides a review link for changes to existing cards, open it in the display’s web editor and select **Apply layout** when you’re ready.
+- To add a missing card, open an empty slot in EspControl’s **Layout** tab, select the [card type](/card-types/), and enter the verified entity ID.
+- To keep another room’s home screen, [add a subpage](/features/subpages) for the Living Room controls.
 
 ## If a change does not apply
 
@@ -133,7 +127,7 @@ Describe the card and the outcome you want.
 | The assistant cannot read the layout | Open the panel's setup address from the same computer. Check that **Allow AI layout access** is on in the display’s web settings, that the session is local, and that the firmware includes the on-device MCP server. |
 | The assistant can’t find a room’s devices | Check the devices’ Home Assistant area assignments and expose the relevant entities to Assist. |
 | A move or resize does not fit | Ask for a smaller size or a free cell. The editor checks that the proposal fits around neighbouring cards. |
-| The review page is unavailable | Open the newest link from a browser that can reach the display. Drafts expire after 15 minutes. |
-| The display changed after the draft | Read the layout again and create a fresh draft. The editor checks that the configuration still matches what you reviewed. |
+| The review link is unavailable | Open the newest link from a browser that can reach the display. Links expire after 15 minutes. |
+| The layout changed meanwhile | Ask the assistant to read the current layout again before suggesting changes. |
 | The panel could not save the layout | Check which layout is active in the panel editor. If needed, try a smaller change and add cards in batches. |
 | A saved card does not control the device | Check the entity in Home Assistant and verify that [Home Assistant actions](/getting-started/home-assistant-actions) are enabled for the panel. |
