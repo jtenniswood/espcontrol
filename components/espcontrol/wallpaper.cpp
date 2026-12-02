@@ -13,12 +13,12 @@ namespace {
 // Configuration occupies two 44 KiB slots at the front; identity uses the
 // final 16 KiB. Reserve one 512 KiB wallpaper slot. The former second slot is only
 // inspected once during migration, then released for other storage.
+#ifdef USE_ESP32
 constexpr size_t OFFSET = WALLPAPER_STORAGE_OFFSET;
 constexpr size_t STRIDE = WALLPAPER_STORAGE_SLOT_BYTES;
 constexpr uint32_t MARKER = 0x31535057;
 struct Record { uint32_t marker, revision, size, crc; };
 static_assert(sizeof(Record) + WALLPAPER_MAX_BYTES <= STRIDE);
-#ifdef USE_ESP32
 uint8_t *allocate(size_t size) {
   return static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
 }

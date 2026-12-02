@@ -25,14 +25,14 @@ class WallpaperStore {
   bool preferences_locked();
   bool write_primary_locked(const uint8_t *data, size_t size);
   std::mutex mutex_;
-  const void *partition_{nullptr};
-  int slot_{-1};
+  [[maybe_unused]] const void *partition_{nullptr};
+  [[maybe_unused]] int slot_{-1};
   uint32_t revision_{0};
-  size_t size_{0};
+  [[maybe_unused]] size_t size_{0};
   WallpaperOpacity opacities_;
   WallpaperBackgroundSetting background_;
-  bool preferences_initialized_{false};
-  bool initialized_{false};
+  [[maybe_unused]] bool preferences_initialized_{false};
+  [[maybe_unused]] bool initialized_{false};
 };
 WallpaperStore &wallpaper_store();
 }  // namespace espcontrol
