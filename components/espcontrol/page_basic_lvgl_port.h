@@ -508,7 +508,15 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (view.confirmation && !actions_.confirmation) return false;
         if (view.kind == BasicCardKind::AGENDA) {
           if (!actions_.agenda || !actions_.agenda_revision) return false;
-          for (const auto& w : widgets_) if (!w.forecast) return false;
+          if (view.agenda_view == AgendaView::TODAY) {
+            for (const auto& w : widgets_) if (!w.forecast) return false;
+          } else {
+            label_capacity = std::max(label_capacity, sizeof(AgendaAppointment::title));
+            for (const auto* key : {"None", "Loading", "Calendar unavailable", "Untitled event"}) {
+              const auto* caption = theme_.translate ? theme_.translate(key) : nullptr;
+              label_capacity = std::max(label_capacity, std::strlen(caption ? caption : key) + 1);
+            }
+          }
         }
         if (view.kind == BasicCardKind::WIFI_QR) {
           if (!actions_.wifi_qr || !actions_.bound) return false;
@@ -1122,6 +1130,21 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
+      if (definition.kind == BasicCardKind::AGENDA && definition.agenda_view != AgendaView::TODAY) {
+        bool loading = false;
+        const auto* agenda = actions_.agenda(actions_.owner, definition.entity, true, loading);
+        const auto* appointment = !agenda ? nullptr
+            : definition.agenda_view == AgendaView::NOW ? &agenda->now : &agenda->next;
+        if (appointment && appointment->present && appointment->title[0]) {
+          std::snprintf(value.text, sizeof(value.text), "%s", appointment->title);
+          value.formatted_label = true;
+        } else {
+          const auto* text = appointment && appointment->present ? "Untitled event"
+              : agenda ? "None" : loading ? "Loading" : "Calendar unavailable";
+          const auto* translated = theme_.translate ? theme_.translate(text) : nullptr;
+          value.label = translated ? translated : text;
+        }
+      }
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
       if(definition.folder_mode==BasicFolderMode::CHILDREN) {
@@ -1433,7 +1456,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     if(now_playing)media_layout_dirty_=true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
-    else if (definition.kind == BasicCardKind::AGENDA)
+    else if (definition.kind == BasicCardKind::AGENDA && definition.agenda_view == AgendaView::TODAY)
       update_agenda(s);
     else if (definition.kind == BasicCardKind::IMAGE)
       update_image(s, value);
@@ -2826,13 +2849,11 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void update_agenda(Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const bool compact = shell.definition->definition.agenda_view != AgendaView::TODAY;
-    if (compact || agenda_large(shell)) {
+    if (agenda_large(shell)) {
       bool loading;
       actions_.agenda(actions_.owner, shell.definition->definition.entity, true, loading);
     }
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !compact);
-    for (auto* object : {w.label, w.sensor_container})
+    for (auto* object : {w.icon, w.label, w.sensor_container})
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_invalidate(w.forecast);
@@ -2884,7 +2905,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_draw_label(layer, &label, &bounds);
     };
     const auto& definition = shell.definition->definition;
-    if (definition.agenda_view == AgendaView::TODAY && !agenda_large(shell)) {
+    if (!agenda_large(shell)) {
       draw(translate("Resize to Large"), body, 0, 0, width);
       return;
     }
@@ -2892,31 +2913,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto* current = actions_.agenda(actions_.owner, definition.entity, false, loading);
     const int32_t line = body->line_height;
     const int32_t gap = std::max<int32_t>(2, line / 6);
-    if (definition.agenda_view != AgendaView::TODAY) {
-      const bool now = definition.agenda_view == AgendaView::NOW;
-      const AgendaAppointment appointment = current ? (now ? current->now : current->next) : AgendaAppointment{};
-      const bool show_time = appointment.present;
-      const int32_t height = lv_area_get_height(&area);
-      const int32_t title_y = std::max<int32_t>(0, height - heading->line_height - line - gap
-                                                 - (show_time ? line + gap : 0));
-      draw(translate(now ? "Now" : "Next"), heading, 0, title_y, width);
-      const char* title = appointment.present ? (appointment.title[0] ? appointment.title : translate("Untitled event"))
-                         : translate(current ? "None" : loading ? "Loading" : "Calendar unavailable");
-      const int32_t subtitle_y = title_y + heading->line_height + gap;
-      draw(title, body, 0, subtitle_y, width, LV_OPA_70);
-      if (show_time) {
-        const auto span = std::string_view(appointment.time);
-        const char* time = appointment.time;
-        char dated_all_day[80];
-        if (span.empty()) time = translate("All day");
-        else if (span.back() == 'A') {
-          std::snprintf(dated_all_day, sizeof(dated_all_day), "%.6s%s", time, translate("All day"));
-          time = dated_all_day;
-        }
-        draw(time, body, 0, subtitle_y + line + gap, width, LV_OPA_70);
-      }
-      return;
-    }
     draw(translate("Today"), heading, 0, 0, width);
     int32_t y = heading->line_height + gap;
     if (!current || !current->count) {
@@ -2948,7 +2944,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     if (!port->active_.arena || !shell->token.binding) return;
-    if (shell->definition && shell->definition->definition.kind == BasicCardKind::AGENDA) {
+    if (shell->definition && shell->definition->definition.kind == BasicCardKind::AGENDA &&
+        shell->definition->definition.agenda_view == AgendaView::TODAY) {
       if (lv_event_get_code(event) == LV_EVENT_DRAW_MAIN) port->draw_agenda(*shell, event);
       return;
     }

@@ -25,8 +25,6 @@ inline std::string agenda_response_template(const std::string& entity) {
         "{% if to_ts > now_ts %}"
           "{% set row = {'rank': 0 if all_day else 1, 'start': from_ts, 'end': to_ts, "
             "'time': 'A' if all_day else start.strftime('%H:%M'), "
-            "'range': (start.strftime('%d/%m ') if start.date() > local_now.date() else '') "
-              "~ ('A' if all_day else start.strftime('%H:%M') ~ '-' ~ end.strftime('%H:%M')), "
             "'title': (event.summary or '')[:96] | replace('\\n', ' ') | replace('\\r', ' ') } %}"
           "{% if from_ts < midnight %}{% set ns.rows = ns.rows + [row] %}{% endif %}"
           "{% if from_ts <= now_ts %}"
@@ -43,9 +41,9 @@ inline std::string agenda_response_template(const std::string& entity) {
     "{% set boundary = [midnight, ns.current.end if ns.current else midnight, "
                          "ns.upcoming.start if ns.upcoming else midnight] | min %}"
     "{% set ordered = ns.rows | sort(attribute='start') | sort(attribute='rank') %}"
-    "{{ 'AG2\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
+    "{{ 'AG3\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
     "{% for event in [ns.current, ns.upcoming] %}"
-      "{{ (event.range ~ '|' ~ event.title if event else '-') ~ '\\n' }}"
+      "{{ ('|' ~ event.title if event else '-') ~ '\\n' }}"
     "{% endfor %}"
     "{% for row in ordered[:3] %}{{ row.time ~ '|' ~ row.title ~ '\\n' }}{% endfor %}";
 }

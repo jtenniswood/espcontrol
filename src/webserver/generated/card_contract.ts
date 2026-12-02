@@ -264,7 +264,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         },
         "icon": {
           "policy": "default",
-          "value": "Clock"
+          "value": "Timer Running"
         },
         "icon_on": {
           "policy": "default",
@@ -281,7 +281,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
     "default": {
       "entity": "",
       "label": "",
-      "icon": "Clock",
+      "icon": "Timer Running",
       "icon_on": "Auto",
       "sensor": "",
       "unit": "",

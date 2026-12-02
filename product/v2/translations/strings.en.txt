@@ -326,4 +326,3 @@ agenda_empty=No events left today
 agenda_unavailable=Calendar unavailable
 agenda_untitled=Untitled event
 agenda_resize=Resize to Large
-agenda_now=Now

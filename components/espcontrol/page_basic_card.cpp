@@ -343,7 +343,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.agenda_view = type == "agenda_now" ? AgendaView::NOW
                     : type == "agenda_next" ? AgendaView::NEXT : AgendaView::TODAY;
     if (out.agenda_view != AgendaView::TODAY)
-      out.icon = out.icon_on = out.agenda_view == AgendaView::NOW ? "Clock" : "Progress Clock";
+      out.icon = out.icon_on = out.agenda_view == AgendaView::NOW ? "Timer Running" : "Progress Clock";
     out.label = out.sensor = out.unit = {};
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;

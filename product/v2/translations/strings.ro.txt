@@ -324,4 +324,3 @@ agenda_empty=Niciun alt eveniment azi
 agenda_unavailable=Calendar indisponibil
 agenda_untitled=Eveniment fără titlu
 agenda_resize=Mărește cardul
-agenda_now=Acum

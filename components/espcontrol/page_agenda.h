@@ -16,7 +16,6 @@ struct AgendaRow {
   char title[97]{};
 };
 struct AgendaAppointment {
-  char time[19]{};
   char title[97]{};
   bool present{false};
 };
@@ -38,7 +37,7 @@ inline bool agenda_entity_valid(std::string_view value) {
 inline constexpr size_t AGENDA_MAX_PAYLOAD_BYTES = 2100;
 
 inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
-  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG2\n") return false;
+  if (payload.size() > AGENDA_MAX_PAYLOAD_BYTES || payload.substr(0, 4) != "AG3\n") return false;
   payload.remove_prefix(4);
   const auto line = [&]() {
     const auto end = payload.find('\n');
@@ -72,23 +71,8 @@ inline bool agenda_parse(std::string_view payload, AgendaSnapshot& out) {
   const auto appointment = [&](AgendaAppointment& dest) {
     const auto entry = line();
     if (entry == "-") return true;
-    const auto separator = entry.find('|');
-    if (separator == entry.npos) return false;
-    const auto time = entry.substr(0, separator);
-    if (time != "A") {
-      // The optional DD/MM prefix identifies a day beyond today.
-      auto range = time;
-      if (time.size() == 17 || time.size() == 7) {
-        const auto digit = [](char ch) { return ch >= '0' && ch <= '9'; };
-        if (!digit(time[0]) || !digit(time[1]) || time[2] != '/' ||
-            !digit(time[3]) || !digit(time[4]) || time[5] != ' ') return false;
-        range.remove_prefix(6);
-      }
-      if (range != "A" && (range.size() != 11 || range[5] != '-' ||
-          !valid_time(range.substr(0, 5)) || !valid_time(range.substr(6)))) return false;
-      std::memcpy(dest.time, time.data(), time.size());
-    }
-    copy_title(entry.substr(separator + 1), dest.title, sizeof(dest.title));
+    if (entry.empty() || entry.front() != '|') return false;
+    copy_title(entry.substr(1), dest.title, sizeof(dest.title));
     dest.present = true;
     return true;
   };

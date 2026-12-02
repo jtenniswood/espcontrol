@@ -325,4 +325,3 @@ agenda_empty=אין עוד אירועים היום
 agenda_unavailable=לוח השנה אינו זמין
 agenda_untitled=אירוע ללא שם
 agenda_resize=הגדלה לגודל גדול
-agenda_now=עכשיו

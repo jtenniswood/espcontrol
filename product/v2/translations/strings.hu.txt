@@ -324,4 +324,3 @@ agenda_empty=Ma már nincs több esemény
 agenda_unavailable=A naptár nem érhető el
 agenda_untitled=Névtelen esemény
 agenda_resize=Nagy méretre állítás
-agenda_now=Most
