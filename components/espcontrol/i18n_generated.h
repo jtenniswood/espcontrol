@@ -320,6 +320,9 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendář není dostupný";
   if (std::strcmp(text, "Untitled event") == 0) return "Událost bez názvu";
   if (std::strcmp(text, "Resize to Large") == 0) return "Zvětšete kartu";
+  if (std::strcmp(text, "Free") == 0) return "Volno";
+  if (std::strcmp(text, "%lu min left") == 0) return "Zbývá %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Za %lu min";
   return text;
 }
 
@@ -621,6 +624,9 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender utilgængelig";
   if (std::strcmp(text, "Untitled event") == 0) return "Begivenhed uden titel";
   if (std::strcmp(text, "Resize to Large") == 0) return "Skift til Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledig";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min tilbage";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -917,6 +923,9 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender nicht verfügbar";
   if (std::strcmp(text, "Untitled event") == 0) return "Termin ohne Titel";
   if (std::strcmp(text, "Resize to Large") == 0) return "Auf Groß vergrößern";
+  if (std::strcmp(text, "Free") == 0) return "Frei";
+  if (std::strcmp(text, "%lu min left") == 0) return "Noch %lu Min.";
+  if (std::strcmp(text, "In %lu min") == 0) return "In %lu Min.";
   return text;
 }
 
@@ -1223,6 +1232,9 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendario no disponible";
   if (std::strcmp(text, "Untitled event") == 0) return "Evento sin título";
   if (std::strcmp(text, "Resize to Large") == 0) return "Cambia a Grande";
+  if (std::strcmp(text, "Free") == 0) return "Libre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Quedan %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "En %lu min";
   return text;
 }
 
@@ -1533,6 +1545,9 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalenteri ei ole saatavilla";
   if (std::strcmp(text, "Untitled event") == 0) return "Nimetön tapahtuma";
   if (std::strcmp(text, "Resize to Large") == 0) return "Muuta suureksi";
+  if (std::strcmp(text, "Free") == 0) return "Vapaa";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min jäljellä";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu min kuluttua";
   return text;
 }
 
@@ -1832,6 +1847,9 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendrier indisponible";
   if (std::strcmp(text, "Untitled event") == 0) return "Événement sans titre";
   if (std::strcmp(text, "Resize to Large") == 0) return "Agrandir la carte";
+  if (std::strcmp(text, "Free") == 0) return "Libre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Encore %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Dans %lu min";
   return text;
 }
 
@@ -2144,6 +2162,9 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "לוח השנה אינו זמין";
   if (std::strcmp(text, "Untitled event") == 0) return "אירוע ללא שם";
   if (std::strcmp(text, "Resize to Large") == 0) return "הגדלה לגודל גדול";
+  if (std::strcmp(text, "Free") == 0) return "פנוי";
+  if (std::strcmp(text, "%lu min left") == 0) return "נותרו %lu דק׳";
+  if (std::strcmp(text, "In %lu min") == 0) return "בעוד %lu דק׳";
   return text;
 }
 
@@ -2454,6 +2475,9 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "A naptár nem érhető el";
   if (std::strcmp(text, "Untitled event") == 0) return "Névtelen esemény";
   if (std::strcmp(text, "Resize to Large") == 0) return "Nagy méretre állítás";
+  if (std::strcmp(text, "Free") == 0) return "Szabad";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu perc van hátra";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu perc múlva";
   return text;
 }
 
@@ -2756,6 +2780,9 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendario non disponibile";
   if (std::strcmp(text, "Untitled event") == 0) return "Evento senza titolo";
   if (std::strcmp(text, "Resize to Large") == 0) return "Passa a Grande";
+  if (std::strcmp(text, "Free") == 0) return "Libero";
+  if (std::strcmp(text, "%lu min left") == 0) return "Restano %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Tra %lu min";
   return text;
 }
 
@@ -3060,6 +3087,9 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender utilgjengelig";
   if (std::strcmp(text, "Untitled event") == 0) return "Hendelse uten tittel";
   if (std::strcmp(text, "Resize to Large") == 0) return "Endre til Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledig";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min igjen";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -3362,6 +3392,9 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Agenda niet beschikbaar";
   if (std::strcmp(text, "Untitled event") == 0) return "Afspraak zonder titel";
   if (std::strcmp(text, "Resize to Large") == 0) return "Vergroot naar Groot";
+  if (std::strcmp(text, "Free") == 0) return "Vrij";
+  if (std::strcmp(text, "%lu min left") == 0) return "Nog %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Over %lu min";
   return text;
 }
 
@@ -3667,6 +3700,9 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendarz niedostępny";
   if (std::strcmp(text, "Untitled event") == 0) return "Wydarzenie bez tytułu";
   if (std::strcmp(text, "Resize to Large") == 0) return "Zmień rozmiar na Duży";
+  if (std::strcmp(text, "Free") == 0) return "Wolne";
+  if (std::strcmp(text, "%lu min left") == 0) return "Pozostało %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Za %lu min";
   return text;
 }
 
@@ -3973,6 +4009,9 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendário indisponível";
   if (std::strcmp(text, "Untitled event") == 0) return "Evento sem título";
   if (std::strcmp(text, "Resize to Large") == 0) return "Mude para Grande";
+  if (std::strcmp(text, "Free") == 0) return "Livre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Faltam %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Em %lu min";
   return text;
 }
 
@@ -4280,6 +4319,9 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendário indisponível";
   if (std::strcmp(text, "Untitled event") == 0) return "Evento sem título";
   if (std::strcmp(text, "Resize to Large") == 0) return "Mudar para Grande";
+  if (std::strcmp(text, "Free") == 0) return "Livre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Faltam %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Em %lu min";
   return text;
 }
 
@@ -4589,6 +4631,9 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendar indisponibil";
   if (std::strcmp(text, "Untitled event") == 0) return "Eveniment fără titlu";
   if (std::strcmp(text, "Resize to Large") == 0) return "Mărește cardul";
+  if (std::strcmp(text, "Free") == 0) return "Liber";
+  if (std::strcmp(text, "%lu min left") == 0) return "Mai sunt %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "În %lu min";
   return text;
 }
 
@@ -4900,6 +4945,9 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Календарь недоступен";
   if (std::strcmp(text, "Untitled event") == 0) return "Событие без названия";
   if (std::strcmp(text, "Resize to Large") == 0) return "Увеличьте карточку";
+  if (std::strcmp(text, "Free") == 0) return "Свободно";
+  if (std::strcmp(text, "%lu min left") == 0) return "Осталось %lu мин";
+  if (std::strcmp(text, "In %lu min") == 0) return "Через %lu мин";
   return text;
 }
 
@@ -5209,6 +5257,9 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendár nie je dostupný";
   if (std::strcmp(text, "Untitled event") == 0) return "Udalosť bez názvu";
   if (std::strcmp(text, "Resize to Large") == 0) return "Zväčšite kartu";
+  if (std::strcmp(text, "Free") == 0) return "Voľno";
+  if (std::strcmp(text, "%lu min left") == 0) return "Zostáva %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "O %lu min";
   return text;
 }
 
@@ -5514,6 +5565,9 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Koledar ni na voljo";
   if (std::strcmp(text, "Untitled event") == 0) return "Dogodek brez naslova";
   if (std::strcmp(text, "Resize to Large") == 0) return "Povečajte kartico";
+  if (std::strcmp(text, "Free") == 0) return "Prosto";
+  if (std::strcmp(text, "%lu min left") == 0) return "Še %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Čez %lu min";
   return text;
 }
 
@@ -5818,6 +5872,9 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendern är inte tillgänglig";
   if (std::strcmp(text, "Untitled event") == 0) return "Händelse utan titel";
   if (std::strcmp(text, "Resize to Large") == 0) return "Ändra till Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledigt";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min kvar";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -6128,6 +6185,9 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Takvim kullanılamıyor";
   if (std::strcmp(text, "Untitled event") == 0) return "Başlıksız etkinlik";
   if (std::strcmp(text, "Resize to Large") == 0) return "Boyutu Büyük yap";
+  if (std::strcmp(text, "Free") == 0) return "Boş";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu dk kaldı";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu dk sonra";
   return text;
 }
 
@@ -6440,6 +6500,9 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Calendar unavailable") == 0) return "Календар недоступний";
   if (std::strcmp(text, "Untitled event") == 0) return "Подія без назви";
   if (std::strcmp(text, "Resize to Large") == 0) return "Збільште картку";
+  if (std::strcmp(text, "Free") == 0) return "Вільно";
+  if (std::strcmp(text, "%lu min left") == 0) return "Залишилося %lu хв";
+  if (std::strcmp(text, "In %lu min") == 0) return "Через %lu хв";
   return text;
 }
 
@@ -6761,6 +6824,9 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendar unavailable";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Untitled event";
   if (std::strcmp(key, "agenda_resize") == 0) return "Resize to Large";
+  if (std::strcmp(key, "agenda_free") == 0) return "Free";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min left";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "In %lu min";
   return key;
 }
 
@@ -7077,6 +7143,9 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendář není dostupný";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Událost bez názvu";
   if (std::strcmp(key, "agenda_resize") == 0) return "Zvětšete kartu";
+  if (std::strcmp(key, "agenda_free") == 0) return "Volno";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Zbývá %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Za %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7384,6 +7453,9 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender utilgængelig";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Begivenhed uden titel";
   if (std::strcmp(key, "agenda_resize") == 0) return "Skift til Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledig";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min tilbage";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7686,6 +7758,9 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender nicht verfügbar";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Termin ohne Titel";
   if (std::strcmp(key, "agenda_resize") == 0) return "Auf Groß vergrößern";
+  if (std::strcmp(key, "agenda_free") == 0) return "Frei";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Noch %lu Min.";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "In %lu Min.";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7999,6 +8074,9 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendario no disponible";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sin título";
   if (std::strcmp(key, "agenda_resize") == 0) return "Cambia a Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Quedan %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "En %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8317,6 +8395,9 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalenteri ei ole saatavilla";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Nimetön tapahtuma";
   if (std::strcmp(key, "agenda_resize") == 0) return "Muuta suureksi";
+  if (std::strcmp(key, "agenda_free") == 0) return "Vapaa";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min jäljellä";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu min kuluttua";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8623,6 +8704,9 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendrier indisponible";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Événement sans titre";
   if (std::strcmp(key, "agenda_resize") == 0) return "Agrandir la carte";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Encore %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Dans %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8943,6 +9027,9 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "לוח השנה אינו זמין";
   if (std::strcmp(key, "agenda_untitled") == 0) return "אירוע ללא שם";
   if (std::strcmp(key, "agenda_resize") == 0) return "הגדלה לגודל גדול";
+  if (std::strcmp(key, "agenda_free") == 0) return "פנוי";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "נותרו %lu דק׳";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "בעוד %lu דק׳";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9261,6 +9348,9 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "A naptár nem érhető el";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Névtelen esemény";
   if (std::strcmp(key, "agenda_resize") == 0) return "Nagy méretre állítás";
+  if (std::strcmp(key, "agenda_free") == 0) return "Szabad";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu perc van hátra";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu perc múlva";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9570,6 +9660,9 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendario non disponibile";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Evento senza titolo";
   if (std::strcmp(key, "agenda_resize") == 0) return "Passa a Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libero";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Restano %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Tra %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9881,6 +9974,9 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender utilgjengelig";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Hendelse uten tittel";
   if (std::strcmp(key, "agenda_resize") == 0) return "Endre til Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledig";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min igjen";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10187,6 +10283,9 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Agenda niet beschikbaar";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Afspraak zonder titel";
   if (std::strcmp(key, "agenda_resize") == 0) return "Vergroot naar Groot";
+  if (std::strcmp(key, "agenda_free") == 0) return "Vrij";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Nog %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Over %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10500,6 +10599,9 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendarz niedostępny";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Wydarzenie bez tytułu";
   if (std::strcmp(key, "agenda_resize") == 0) return "Zmień rozmiar na Duży";
+  if (std::strcmp(key, "agenda_free") == 0) return "Wolne";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Pozostało %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Za %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10813,6 +10915,9 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendário indisponível";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sem título";
   if (std::strcmp(key, "agenda_resize") == 0) return "Mude para Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Livre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Faltam %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Em %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11127,6 +11232,9 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendário indisponível";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sem título";
   if (std::strcmp(key, "agenda_resize") == 0) return "Mudar para Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Livre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Faltam %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Em %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11444,6 +11552,9 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendar indisponibil";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Eveniment fără titlu";
   if (std::strcmp(key, "agenda_resize") == 0) return "Mărește cardul";
+  if (std::strcmp(key, "agenda_free") == 0) return "Liber";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Mai sunt %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "În %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11763,6 +11874,9 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Календарь недоступен";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Событие без названия";
   if (std::strcmp(key, "agenda_resize") == 0) return "Увеличьте карточку";
+  if (std::strcmp(key, "agenda_free") == 0) return "Свободно";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Осталось %lu мин";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Через %lu мин";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12080,6 +12194,9 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendár nie je dostupný";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Udalosť bez názvu";
   if (std::strcmp(key, "agenda_resize") == 0) return "Zväčšite kartu";
+  if (std::strcmp(key, "agenda_free") == 0) return "Voľno";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Zostáva %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "O %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12393,6 +12510,9 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Koledar ni na voljo";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Dogodek brez naslova";
   if (std::strcmp(key, "agenda_resize") == 0) return "Povečajte kartico";
+  if (std::strcmp(key, "agenda_free") == 0) return "Prosto";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Še %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Čez %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12703,6 +12823,9 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendern är inte tillgänglig";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Händelse utan titel";
   if (std::strcmp(key, "agenda_resize") == 0) return "Ändra till Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledigt";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min kvar";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13021,6 +13144,9 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Takvim kullanılamıyor";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Başlıksız etkinlik";
   if (std::strcmp(key, "agenda_resize") == 0) return "Boyutu Büyük yap";
+  if (std::strcmp(key, "agenda_free") == 0) return "Boş";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu dk kaldı";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu dk sonra";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13341,6 +13467,9 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "agenda_unavailable") == 0) return "Календар недоступний";
   if (std::strcmp(key, "agenda_untitled") == 0) return "Подія без назви";
   if (std::strcmp(key, "agenda_resize") == 0) return "Збільште картку";
+  if (std::strcmp(key, "agenda_free") == 0) return "Вільно";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Залишилося %lu хв";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Через %lu хв";
   return espcontrol_i18n_key_en(key);
 }
 

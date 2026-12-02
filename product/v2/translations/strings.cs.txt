@@ -324,3 +324,6 @@ agenda_empty=Dnes už žádné události
 agenda_unavailable=Kalendář není dostupný
 agenda_untitled=Událost bez názvu
 agenda_resize=Zvětšete kartu
+agenda_free=Volno
+agenda_minutes_left=Zbývá %lu min
+agenda_starts_in=Za %lu min

@@ -44,16 +44,23 @@ export function registerAgendaCardType(registry: CardRegistry): void {
   });
 
   const compact = (type: "agenda_now" | "agenda_next", label: string, icon: string,
-                   title: string): CardDefinition => ({
+                   title: string, range: string, timing: string): CardDefinition => ({
     ...agendaSettings(type, label),
-    renderPreview() {
+    renderPreview(_button, helpers) {
+      const { rowSpan, colSpan } = cardSizeDefinition(helpers.cardSize);
+      const caption = '<span class="sp-btn-label">' + title + '</span>';
+      const detail = rowSpan > 1
+        ? '<span class="sp-card-sublabel">' + range + '</span><span class="sp-card-sublabel">' + timing + '</span>'
+        : '<span class="sp-card-sublabel">' + range + ' · ' + timing + '</span>';
       return {
         iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
-        labelHtml: '<span class="sp-btn-label">' + title + '</span>',
+        labelHtml: rowSpan > 1 || colSpan > 1
+          ? '<span class="sp-btn-label-row sp-card-label-stack">' + caption + detail + '</span>'
+          : caption,
         labelEditable: false,
       };
     },
   });
-  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-calendar-check", "Dentist"));
-  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice"));
+  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-calendar-check", "Dentist", "09:30 - 10:30", "32 min left"));
+  registry.register("agenda_next", compact("agenda_next", "Next", "material-symbol-event-upcoming", "Football practice", "16:00 - 17:00", "In 23 min"));
 }

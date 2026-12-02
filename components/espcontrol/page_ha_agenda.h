@@ -13,6 +13,7 @@ inline std::string agenda_response_template(const std::string& entity) {
     "{% set ns = namespace(rows=[], current=none, upcoming=none) %}"
     "{% set local_now = now() %}"
     "{% set now_ts = as_timestamp(local_now) %}"
+    "{% set tomorrow = local_now.date() + timedelta(days=1) %}"
     "{% set midnight = as_timestamp(today_at() + timedelta(days=1)) %}"
     "{% for event in items %}"
       "{% set all_day = event.start | length == 10 %}"
@@ -25,6 +26,8 @@ inline std::string agenda_response_template(const std::string& entity) {
         "{% if to_ts > now_ts %}"
           "{% set row = {'rank': 0 if all_day else 1, 'start': from_ts, 'end': to_ts, "
             "'time': 'A' if all_day else start.strftime('%H:%M'), "
+            "'end_time': '' if all_day else end.strftime('%H:%M'), "
+            "'day': 'T' if start.date() == tomorrow else start.strftime('%d/%m') if start.date() > tomorrow else '', "
             "'title': (event.summary or '')[:96] | replace('\\n', ' ') | replace('\\r', ' ') } %}"
           "{% if from_ts < midnight %}{% set ns.rows = ns.rows + [row] %}{% endif %}"
           "{% if from_ts <= now_ts %}"
@@ -41,9 +44,13 @@ inline std::string agenda_response_template(const std::string& entity) {
     "{% set boundary = [midnight, ns.current.end if ns.current else midnight, "
                          "ns.upcoming.start if ns.upcoming else midnight] | min %}"
     "{% set ordered = ns.rows | sort(attribute='start') | sort(attribute='rank') %}"
-    "{{ 'AG3\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
+    "{{ 'AG4\\n' ~ ((boundary - now_ts) | round(0,'ceil') | int) ~ '\\n' ~ ([ordered | length - 3, 0] | max) ~ '\\n' }}"
     "{% for event in [ns.current, ns.upcoming] %}"
-      "{{ ('|' ~ event.title if event else '-') ~ '\\n' }}"
+      "{% if event %}"
+        "{% set deadline = event.end if loop.first else event.start %}"
+        "{% set seconds = [(deadline - now_ts) | round(0,'ceil') | int, 2800000] | min %}"
+        "{{ seconds ~ '|' ~ event.day ~ '|' ~ event.time ~ '|' ~ event.end_time ~ '|' ~ event.title ~ '\\n' }}"
+      "{% else %}{{ '-\\n' }}{% endif %}"
     "{% endfor %}"
     "{% for row in ordered[:3] %}{{ row.time ~ '|' ~ row.title ~ '\\n' }}{% endfor %}";
 }
@@ -78,7 +85,9 @@ class PageHaAgenda {
       if (entry->due) entry->queued = true;
     }
     loading = !entry->valid && (entry->queued || entry == pending_);
-    return entry->valid ? &entry->data : nullptr;
+    if (!entry->valid) return nullptr;
+    entry->data.sampled_ms = esphome::millis();
+    return &entry->data;
   }
 
   void clear() {
@@ -104,6 +113,10 @@ class PageHaAgenda {
         entry.valid = false;
         ++revision_;
       }
+      if (entry.valid && entry.repaint_pending && reached(now, entry.repaint)) {
+        schedule_repaint(entry, now);
+        ++revision_;
+      }
       if (&entry != pending_ && !entry.due && reached(now, entry.refresh)) {
         entry.due = true;
         ++revision_;
@@ -124,8 +137,8 @@ class PageHaAgenda {
     std::string entity;
     AgendaSnapshot data;
     uint64_t used{0};
-    uint32_t refresh{0}, expires{0};
-    bool due{false}, queued{false}, valid{false};
+    uint32_t refresh{0}, expires{0}, repaint{0};
+    bool due{false}, queued{false}, valid{false}, repaint_pending{false};
   };
   static bool reached(uint32_t now, uint32_t due) {
     return static_cast<int32_t>(now - due) >= 0;
@@ -134,10 +147,20 @@ class PageHaAgenda {
     for (auto& entry : entries_) if (entry.entity == entity) return &entry;
     return nullptr;
   }
+  static void schedule_repaint(Entry& entry, uint32_t now) {
+    const auto& data = entry.data;
+    const auto current = agenda_next_minute(data.now, data.received_ms, now);
+    const auto upcoming = agenda_next_minute(data.next, data.received_ms, now);
+    const auto delay = !current || !upcoming ? current + upcoming : std::min(current, upcoming);
+    entry.repaint_pending = entry.valid && delay != 0;
+    entry.repaint = now + delay;
+  }
   void finish(Entry& entry, const char* payload) {
     const auto length = payload ? strnlen(payload, AGENDA_MAX_PAYLOAD_BYTES + 1) : 0;
     entry.valid = length && agenda_parse({payload, length}, entry.data);
     const uint32_t now = esphome::millis();
+    entry.data.received_ms = now;
+    schedule_repaint(entry, now);
     entry.expires = now + (entry.valid ? entry.data.seconds_to_boundary * 1000 : 0);
     entry.refresh = now + (entry.valid ? std::min<uint32_t>(900000, entry.expires - now) : 60000);
     entry.due = false;

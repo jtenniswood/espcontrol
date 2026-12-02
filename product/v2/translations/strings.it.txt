@@ -324,3 +324,6 @@ agenda_empty=Nessun altro evento oggi
 agenda_unavailable=Calendario non disponibile
 agenda_untitled=Evento senza titolo
 agenda_resize=Passa a Grande
+agenda_free=Libero
+agenda_minutes_left=Restano %lu min
+agenda_starts_in=Tra %lu min

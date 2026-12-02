@@ -324,3 +324,6 @@ agenda_empty=Ei enää tapahtumia tänään
 agenda_unavailable=Kalenteri ei ole saatavilla
 agenda_untitled=Nimetön tapahtuma
 agenda_resize=Muuta suureksi
+agenda_free=Vapaa
+agenda_minutes_left=%lu min jäljellä
+agenda_starts_in=%lu min kuluttua

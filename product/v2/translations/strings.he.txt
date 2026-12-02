@@ -325,3 +325,6 @@ agenda_empty=אין עוד אירועים היום
 agenda_unavailable=לוח השנה אינו זמין
 agenda_untitled=אירוע ללא שם
 agenda_resize=הגדלה לגודל גדול
+agenda_free=פנוי
+agenda_minutes_left=נותרו %lu דק׳
+agenda_starts_in=בעוד %lu דק׳

@@ -324,3 +324,6 @@ agenda_empty=Sem mais eventos hoje
 agenda_unavailable=Calendário indisponível
 agenda_untitled=Evento sem título
 agenda_resize=Mudar para Grande
+agenda_free=Livre
+agenda_minutes_left=Faltam %lu min
+agenda_starts_in=Em %lu min

@@ -324,3 +324,6 @@ agenda_empty=Bugün başka etkinlik yok
 agenda_unavailable=Takvim kullanılamıyor
 agenda_untitled=Başlıksız etkinlik
 agenda_resize=Boyutu Büyük yap
+agenda_free=Boş
+agenda_minutes_left=%lu dk kaldı
+agenda_starts_in=%lu dk sonra

@@ -324,3 +324,6 @@ agenda_empty=Danes ni več dogodkov
 agenda_unavailable=Koledar ni na voljo
 agenda_untitled=Dogodek brez naslova
 agenda_resize=Povečajte kartico
+agenda_free=Prosto
+agenda_minutes_left=Še %lu min
+agenda_starts_in=Čez %lu min
