@@ -19,24 +19,9 @@ Use a client running on a computer that can open the display’s setup page over
 
 If you previously added a pairing key for this server, remove it from the client’s settings. A display configured with web sign-in still uses its existing username and password.
 
-| AI client | Setup |
-| --- | --- |
-| Codex in the ChatGPT desktop app, CLI or IDE | [Connect directly](#codex) |
-| Claude Code | [Connect directly](#claude-code) |
-| GitHub Copilot in VS Code | [Connect directly](#github-copilot-in-vs-code) |
-| Cursor | [Connect directly](#cursor) |
-| Google Antigravity | [Connect directly](#google-antigravity) |
-| ChatGPT on the web or claude.ai | [Use a local client for a private display](#chatgpt-and-claude-on-the-web) |
+### Choose your AI client
 
-### Give your AI assistant a setup prompt
-
-The **Setup prompt** in the display’s **MCP Server** panel includes the display’s URL. Select **Copy prompt** to paste it into your AI assistant. You can also paste the prompt below and replace the placeholder yourself.
-
-> Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is [paste the Server URL]. Follow the EspControl AI layout setup guide to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.
-
-When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
-
-### Codex
+::: details Codex (ChatGPT desktop app, CLI or IDE)
 
 In the ChatGPT desktop app, open **Settings > MCP servers > Add server**. Choose **Streamable HTTP**, name the server **espdesktop**, paste the display’s Server URL, then save and restart.
 
@@ -49,7 +34,9 @@ url = "http://panel.local/api/v1/espdesktop/mcp"
 
 Check the connection with `/mcp`. [Codex MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 
-### Claude Code
+:::
+
+::: details Claude Code
 
 In the folder where you use Claude Code, merge the entry below into `.mcp.json`. Open Claude Code, approve the project server when prompted, and check it with `/mcp`. [Claude Code MCP configuration](https://code.claude.com/docs/en/mcp)
 
@@ -64,21 +51,45 @@ In the folder where you use Claude Code, merge the entry below into `.mcp.json`.
 }
 ```
 
-### GitHub Copilot in VS Code
+:::
+
+::: details GitHub Copilot in VS Code
 
 From the Command Palette, open **Chat: Open Customizations > MCP Servers**. Add an **HTTP** server named **espdesktop** using the display’s URL. Choose **Global > Copilot Global**. Start a local Copilot session and look for the server in its tools. [VS Code setup](https://code.visualstudio.com/docs/agent-customization/mcp-servers)
 
-### Cursor
+:::
+
+::: details Cursor
 
 In your personal `~/.cursor/mcp.json`, add an `espdesktop` entry under `mcpServers`. Set `url` to the display’s Server URL, then check the server in **Customize**. [Cursor MCP configuration](https://cursor.com/docs/mcp)
 
-### Google Antigravity
+:::
+
+::: details Google Antigravity
 
 Open the [MCP configuration for your Antigravity client](https://antigravity.google/docs/mcp). In your personal `mcp_config.json`, add an `espdesktop` entry under `mcpServers`. Set `serverUrl` to the display’s Server URL and reload the client.
 
-### ChatGPT and Claude on the web
+:::
 
-ChatGPT web custom MCP connections and claude.ai remote connectors run through the provider’s infrastructure. Your display’s private URL works with local clients such as [Codex](#codex) and [Claude Code](#claude-code). [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt) · [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+::: details ChatGPT on the web
+
+ChatGPT web custom MCP connections run through OpenAI’s infrastructure. Use Codex in a local session to connect to a display on a private network. [ChatGPT custom MCP requirements](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt)
+
+:::
+
+::: details Claude on the web
+
+Claude web connectors run through Anthropic’s infrastructure. Use Claude Code in a local session to connect to a display on a private network. [Claude remote connector requirements](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+
+:::
+
+### Give your AI assistant a setup prompt
+
+The **Setup prompt** in the display’s **MCP Server** panel includes the display’s URL. Select **Copy prompt** to paste it into your AI assistant. You can also paste the prompt below and replace the placeholder yourself.
+
+> Help me connect my EspControl display as an MCP server named espdesktop. The Streamable HTTP URL is [paste the Server URL]. Follow the EspControl AI layout setup guide to add this URL to my AI client’s MCP settings. Once connected, read the home-screen layout and summarize the cards.
+
+When your client connects, look for `espdesktop_read_layout` in its tools or ask it to read the layout and check that it lists cards from your display.
 
 ## Build a room dashboard
 
