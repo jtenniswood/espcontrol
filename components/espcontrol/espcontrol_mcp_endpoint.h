@@ -160,6 +160,8 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
   };
 
  public:
+  explicit Handler(uint16_t port) : port_(port) {}
+
   bool canHandle(Request *request) const override {
     char path[Request::URL_BUF_SIZE];
     const auto url = request->url_to(path);
@@ -372,7 +374,9 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
                stage(layout, grid, params["arguments"]["changes"].as<JsonArrayConst>())) {
       char address[esphome::network::IP_ADDRESS_BUFFER_SIZE];
       const auto ip = esphome::network::get_ip_addresses()[0].str_to(address);
-      const std::string link = std::string("http://") + ip + "/?espcontrol=" + draft_.id;
+      std::string link = std::string("http://") + ip;
+      if (port_ != 80) link += ":" + std::to_string(port_);
+      link += std::string("/?espcontrol=") + draft_.id;
       result["structuredContent"].to<JsonObject>()["reviewUrl"] = link;
       content["text"] = "Review and apply on the display: " + link;
     } else {
@@ -406,12 +410,13 @@ class Handler final : public esphome::web_server_idf::AsyncWebHandler {
     return true;
   }
 
+  const uint16_t port_;
   Draft draft_;
 };
 
 inline void register_endpoint(esphome::web_server_idf::AsyncWebServer &server) {
   static bool registered = false;
-  if (!registered) { server.addHandler(new Handler()); registered = true; }
+  if (!registered) { server.addHandler(new Handler(server.get_port())); registered = true; }
 }
 }  // namespace espcontrol::mcp
 #endif

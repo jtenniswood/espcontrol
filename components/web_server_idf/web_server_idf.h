@@ -259,6 +259,7 @@ class AsyncWebServer {
   }
 
   httpd_handle_t get_server() { return this->server_; }
+  uint16_t get_port() const { return this->port_; }
 
  protected:
   uint16_t port_{};
