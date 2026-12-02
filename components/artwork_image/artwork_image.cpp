@@ -22,6 +22,9 @@
 
 #ifdef USE_ESP_IDF
 #include "esp_http_client.h"
+#ifdef USE_ESPCONTROL_NEXT_COVER
+#include "esp_crt_bundle.h"
+#endif
 #endif
 
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -167,6 +170,9 @@ static P4JpegTarget p4_jpeg_target(const ArtworkImage &image, ImageFormat format
 #endif
 
 struct P4PipelineJob {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  bool prefetch{false};
+#endif
   ArtworkImage *owner{nullptr};
   uint32_t generation{0};
   uint8_t priority{0};
@@ -255,6 +261,9 @@ class P4ImagePipeline {
     }
     memcpy(job->url, url.c_str(), url.size() + 1);
     job->owner = owner;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    job->prefetch = owner == prefetch_worker_owner;
+#endif
     job->generation = generation;
     job->priority = priority;
 #if (defined(USE_ESPCONTROL_P4_BACKGROUND_JPEG) || defined(USE_ESPCONTROL_NEXT_COVER)) && defined(USE_ARTWORK_IMAGE_JPEG_SUPPORT)
@@ -449,6 +458,13 @@ class P4ImagePipeline {
     transfer->signature_size += signature_bytes;
     transfer->gif_response = transfer->gif_response ||
         image_pipeline_gif_signature(transfer->signature, transfer->signature_size);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    if (transfer->job->prefetch && transfer->signature_size >= 2 &&
+        (transfer->signature[0] != 0xff || transfer->signature[1] != 0xd8)) {
+      transfer->size_limit_exceeded = true;
+      return ESP_FAIL;
+    }
+#endif
     const size_t maximum = image_pipeline_transfer_limit(true, transfer->gif_response);
     if (incoming > maximum - transfer->size) {
       transfer->size_limit_exceeded = true;
@@ -516,6 +532,9 @@ class P4ImagePipeline {
       if (transfer.job->cancelled.load()) return ESP_FAIL;
       const int status = esp_http_client_get_status_code(this->client_);
       if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+        if (transfer.job->prefetch) return ESP_ERR_HTTP_MAX_REDIRECT;
+#endif
         if (redirects == 3) return ESP_ERR_HTTP_MAX_REDIRECT;
         error = esp_http_client_set_redirection(this->client_);
         esp_http_client_clear_response_buffer(this->client_);
@@ -561,9 +580,17 @@ class P4ImagePipeline {
     result->request_started_ms = transfer.request_started_ms;
 
     esp_err_t setup_error = ESP_OK;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    // Never reuse a foreground client's TLS settings for a predicted URL.
+    if (job->prefetch) this->reset_client_();
+#endif
     if (!this->client_) {
       esp_http_client_config_t config{};
       config.url = job->url;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+      if (job->prefetch && strncmp(job->url, "https://", 8) == 0)
+        config.crt_bundle_attach = esp_crt_bundle_attach;
+#endif
       config.method = HTTP_METHOD_GET;
       config.timeout_ms = LOCAL_ARTWORK_HTTP_TIMEOUT_MS;
       config.disable_auto_redirect = true;
@@ -632,6 +659,9 @@ class P4ImagePipeline {
     result->transfer_complete_ms = completed_at;
     // A persistent client must never retain a pointer into this stack frame.
     esp_http_client_set_user_data(this->client_, nullptr);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    if (job->prefetch) this->reset_client_();
+#endif
     if (result->error != ESP_OK) this->reset_client_();
     return result;
   }
@@ -996,7 +1026,12 @@ void ArtworkImage::prefetch_cover(const std::string &player, uint64_t track, con
     this->release();
     return;
   }
-  if (!this->can_use_p4_pipeline(url)) return;
+  if (!this->can_use_p4_pipeline(url) && url.rfind("https://", 0) != 0) {
+    p.track = p.hint_track = 0;
+    p.hint_url.clear();
+    this->release();
+    return;
+  }
   p.hint_at = millis();
   p.hint_track = track;
   p.hint_player = player;
@@ -1265,6 +1300,9 @@ void ArtworkImage::start_update_() {
 
 bool ArtworkImage::can_use_p4_pipeline(const std::string &url) const {
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (this == prefetch_worker_owner && url.rfind("https://", 0) == 0) return true;
+#endif
   return this->p4_pipeline_priority_ != P4_PIPELINE_DISABLED &&
          this->should_use_local_idf_url_(url);
 #else

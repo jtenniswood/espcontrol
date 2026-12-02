@@ -1,6 +1,6 @@
 # Next-track covers on the native 10-inch V3 pilot
 
-The optional Home Assistant action `esphome.<node>_prefetch_next_cover` downloads one local JPEG for the next track. A Cover Art card or the cover-art screensaver must have requested artwork for that player to establish the target size. The device uses the prepared pixels when that player reports the matching `media_content_id` and the view still needs the same dimensions and crop mode. A miss follows the usual artwork path.
+The optional Home Assistant action `esphome.<node>_prefetch_next_cover` downloads one JPEG for the next track. A Cover Art card or the cover-art screensaver must have requested artwork for that player to establish the target size. The device uses the prepared pixels when that player reports the matching `media_content_id` and the view still needs the same dimensions and crop mode. A miss follows the usual artwork path.
 
 ## Supply the prediction
 
@@ -10,11 +10,11 @@ Use a Home Assistant automation or script with three string fields:
 | --- | --- |
 | `player` | Exact media player entity used by the display, including the domain. For a universal player this may differ from the queue provider. |
 | `track_id` | The value the display's player will publish as `media_content_id` when the predicted item starts. |
-| `artwork_url` | Absolute URL for the predicted item's JPEG, reachable from the panel on the local network. It must identify that item's artwork. |
+| `artwork_url` | Absolute URL for the predicted item's JPEG, reachable by verified HTTPS or local HTTP. It must identify that item's artwork. |
 
 For Music Assistant, call `music_assistant.get_queue` on its speaker entity, inspect the response in the automation trace, and map the next item's identity and artwork to those three fields. Confirm the ID against the displayed player's state in Developer Tools. A provider URI, a queue entry ID and a universal player's media content ID can differ. A local image proxy must serve the specific predicted item. An endpoint that always serves the currently playing track cannot supply a prediction.
 
-For example, this automation reads the active Music Assistant queue when its track changes. It gives the panel a few seconds to consume the previous prediction before announcing the next. Replace both player names if your queue provider and displayed player differ. Music Assistant returns the artwork and URI under `next_item.media_item`. If the image URL points to a public CDN, supply a local, item-specific JPEG endpoint for it.
+For example, this automation reads the active Music Assistant queue when its track changes. It gives the panel a few seconds to consume the previous prediction before announcing the next. Replace both player names if your queue provider and displayed player differ. Music Assistant returns the artwork and URI under `next_item.media_item`. Use the final image URL. A public CDN must present a trusted HTTPS certificate.
 
 ```yaml
 mode: restart
@@ -51,7 +51,7 @@ actions:
       artwork_url: "{{ state_attr('sensor.living_room_next_cover', 'artwork_url') or '' }}"
 ```
 
-Send empty strings for the track and URL when the queue clears. New predictions replace old ones. A ready prediction has a brief grace period so a track-change automation can announce the following item while the panel processes the current one. Predictions expire after 15 minutes. Memory checks account for the JPEG source surface as well as the displayed size. A foreground image request can interrupt speculative work. Public URLs and unsupported JPEGs use the ordinary display path when the real request arrives.
+Send empty strings for the track and URL when the queue clears. New predictions replace old ones. A ready prediction has a brief grace period so a track-change automation can announce the following item while the panel processes the current one. Predictions expire after 15 minutes. Memory checks account for the JPEG source surface as well as the displayed size. A foreground image request can interrupt speculative work. Redirects, certificate failures and unsupported JPEGs use the ordinary display path when the real request arrives.
 
 ## Test on a panel
 
