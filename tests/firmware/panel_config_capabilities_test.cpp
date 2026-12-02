@@ -19,8 +19,8 @@ int main() {
                           capabilities.data(), capabilities.size(),
                           &capabilities_size) &&
                       capabilities_size > 0 &&
-                      std::strstr(capabilities.data(), "\"max_record_body_bytes\":4096") != nullptr &&
-                      std::strstr(capabilities.data(), "\"max_durable_document_bytes\":0") != nullptr &&
+                      std::strstr(capabilities.data(), "\"background\":{\"version\":1,\"wallpaper_dimming\":true}") != nullptr &&
+                      std::strstr(capabilities.data(), "\"wallpaper\":{\"version\":1,\"available\":false,\"opacity\":true,\"state_opacity\":true,\"jpeg\":false,\"max_side\":480,\"max_pixels\":230400,\"max_bytes\":524272}") != nullptr &&
                       std::strstr(capabilities.data(), "\"screensaver_pin\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"identity\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"reset\":{\"modes\":[\"customization\",\"factory\"]") != nullptr &&
@@ -43,7 +43,7 @@ int main() {
   const bool read_capability_is_advertised =
       write_panel_config_capabilities_json(capabilities.data(),
                                            capabilities.size(),
-                                           &capabilities_size) &&
+                                           &capabilities_size, 0, true) &&
       std::strstr(capabilities.data(), "\"document_versions\":[1,2]") != nullptr &&
       std::strstr(capabilities.data(), "\"default_document_version\":1") != nullptr &&
       std::strstr(capabilities.data(), "\"durable_document_version\":1") != nullptr &&
@@ -51,6 +51,7 @@ int main() {
       std::strstr(capabilities.data(), "\"writable_navigation_depth\":1") != nullptr &&
       std::strstr(capabilities.data(), "\"max_v2_document_bytes\":524288") != nullptr &&
       std::strstr(capabilities.data(), "\"preserves_inactive_records\":true") != nullptr &&
+      std::strstr(capabilities.data(), "\"wallpaper\":{\"version\":1,\"available\":true,\"opacity\":true,\"state_opacity\":true,\"jpeg\":false,\"max_side\":480,\"max_pixels\":230400,\"max_bytes\":524272}") != nullptr &&
       std::strstr(capabilities.data(), "\"read\":true") != nullptr &&
       std::strstr(capabilities.data(), "\"write\":true") != nullptr;
   // Firmware compiled with extra icons lists each one for the web picker,

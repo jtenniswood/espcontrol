@@ -158,6 +158,10 @@ export interface AppState {
   screensaverSensor: { entity: string; label: string; unit: string };
   screensaverCameraEntity: string;
   screensaverCameraSupported: boolean;
+  clockWallpaperSupported: boolean;
+  clockWallpaperOn: boolean;
+  clockWallpaperDimmingSupported: boolean;
+  clockWallpaperDimming: number;
   clockDateSupported: boolean;
   clockDateOn: boolean;
   clockOverlaySupported: boolean;

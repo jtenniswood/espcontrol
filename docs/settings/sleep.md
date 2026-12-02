@@ -62,6 +62,10 @@ If only one music source fails, collect [USB logs](/reference/collect-usb-logs) 
 
 ## Screensaver
 
+The screensaver clock and enabled date use the same crisp dark offset shadow as the clock bar and image-card labels, helping them stay readable over wallpaper.
+
+**Show Wallpaper** appears below **Show date** when Clock is selected. It is on by default and uses your selected Appearance background, including Colour mode. Turn it off for a solid black Clock screensaver. The setting is shared by Timer and Sensor modes, applies immediately and survives restarts. **Wallpaper Dimming** appears below it when enabled: 0% keeps the background unchanged; 100% makes it black. The slider dims only the background, including Colour mode, and leaves clock/date text bright. Dimming defaults to 25%, applies immediately, survives restarts and is included in backups. It does not change the background on other screens. Update the panel firmware if the toggle is not shown.
+
 Open **Screen > Sleep & Schedule > Screensaver** on your [device setup page](/features/setup). Touch the sleeping panel to wake it.
 
 ### Choose When It Starts
