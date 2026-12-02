@@ -85,4 +85,4 @@ Older configurations may also show **Weather Forecast**. It is kept for compatib
 
 Cards that control Home Assistant need the panel to be allowed to perform Home Assistant actions. If a control card displays correctly but tapping it does nothing, check [Enable Actions](/getting-started/home-assistant-actions).
 
-Read-only display cards such as Sensor, Presence, Date & Time, and current Weather state can still show information without sending control actions. Weather forecast modes also need Home Assistant actions permission because the panel asks Home Assistant for forecast data.
+Read-only display cards such as Sensor, Presence, Date & Time, and current Weather state can still show information without sending control actions. Calendar and Weather forecast cards need Home Assistant actions permission to request their data.
