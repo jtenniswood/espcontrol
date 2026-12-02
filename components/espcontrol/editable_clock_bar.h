@@ -6,7 +6,7 @@
 
 // Included after button_grid.h: uses its shared HA binding and numeric parsing helpers.
 namespace espcontrol::clockbar {
-constexpr uint32_t SUBSCRIPTION_SCOPE = 1u << 4;
+constexpr uint32_t SUBSCRIPTION_SCOPE = 1u << 5;
 struct Widget {
   Element config;
   lv_obj_t *box = nullptr, *label = nullptr, *sensor_icon = nullptr;
