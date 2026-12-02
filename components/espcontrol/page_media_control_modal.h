@@ -242,6 +242,9 @@ struct PageMediaControlModalFamily {
     // Known media capabilities occupy the low 32 bits. Avoid narrowing an
     // overflowing signed parse before applying the shared capability policies.
     snapshot.supported_features = static_cast<int>(mask & 0x7fffffffU);
+    const auto mute = read("is_volume_muted");
+    snapshot.mute_known = mute.status == PageEntityStatus::AVAILABLE &&
+        media::parse_volume_mute_state(std::string(mute.value.substr(0, HA_SHORT_STATE_MAX_LEN)), snapshot.muted);
     const auto shuffle = read("shuffle"), repeat = read("repeat");
     snapshot.shuffle_known =
         shuffle.status == PageEntityStatus::AVAILABLE &&
@@ -304,6 +307,8 @@ struct PageMediaControlModalFamily {
   static void cancel(Context* ctx) {
     ctx->pending_pct = -1;
     ctx->pending_until_ms = 0;
+    ctx->mute_pending = false;
+    ctx->mute_pending_until_ms = 0;
     ctx->seek_pending = false;
     ctx->track_position_reset_until_ms = 0;
     ctx->dragging_progress = ctx->dragging_volume = false;
