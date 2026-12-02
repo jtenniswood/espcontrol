@@ -48,6 +48,7 @@ inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
     {"image", true},
     {"wifi_qr", true},
     {"wifi_qr_card", true},
+    {"notification", true},
     {"weather_forecast", true},
     {"flights", true},
 };
