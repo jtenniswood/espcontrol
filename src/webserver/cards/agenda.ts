@@ -44,18 +44,16 @@ export function registerAgendaCardType(registry: CardRegistry): void {
   });
 
   const compact = (type: "agenda_now" | "agenda_next", label: string, icon: string,
-                   title: string, time: string): CardDefinition => ({
+                   title: string): CardDefinition => ({
     ...agendaSettings(type, label),
     renderPreview() {
       return {
         iconHtml: '<span class="sp-btn-icon mdi mdi-' + icon + '" aria-hidden="true"></span>',
-        labelHtml: '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' + label +
-          '</span><span class="sp-card-sublabel">' + title +
-          '</span><span class="sp-card-sublabel">' + time + '</span></span>',
+        labelHtml: '<span class="sp-btn-label">' + title + '</span>',
         labelEditable: false,
       };
     },
   });
-  registry.register("agenda_now", compact("agenda_now", "Now", "clock-outline", "Dentist", "09:30-10:00"));
-  registry.register("agenda_next", compact("agenda_next", "Next", "progress-clock", "Football practice", "16:00-17:00"));
+  registry.register("agenda_now", compact("agenda_now", "Now", "material-symbol-timer-play", "Dentist"));
+  registry.register("agenda_next", compact("agenda_next", "Next", "progress-clock", "Football practice"));
 }

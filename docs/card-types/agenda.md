@@ -15,6 +15,6 @@ The panel needs [permission to perform Home Assistant actions](/getting-started/
 
 ## Now and Next
 
-Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon, the event title, and its start and end times. They fit in a single slot. Use a **Wide** card to give longer titles more room.
+Choose **Now** or **Next** in the card picker and select a **Calendar**. These compact cards show an icon and the event title. They fit in a single slot. Use a **Wide** card to give longer titles more room.
 
-**Now** shows an event already in progress, with timed events taking priority over all-day events. **Next** shows the first event that has yet to start and looks up to 30 days ahead. If it starts on a later day, its date appears before the time. Both cards update when an event starts or ends.
+**Now** shows an event already in progress, with timed events taking priority over all-day events. **Next** shows the first event that has yet to start and looks up to 30 days ahead. Both cards update when an event starts or ends.
