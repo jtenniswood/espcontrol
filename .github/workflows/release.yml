@@ -236,43 +236,16 @@ jobs:
         working-directory: espcontrol-${{ matrix.slug }}
         run: bash scripts/reclaim_actions_disk.sh
 
-      - name: Prepare isolated ESPHome cache
+      - name: Prepare firmware inputs and output directories
         working-directory: espcontrol-${{ matrix.slug }}
         run: |
-          RUN_CACHE_ROOT="${RUNNER_TEMP}/espcontrol-esphome/${{ github.run_id }}-${{ github.run_attempt }}/${{ matrix.slug }}"
-          PLATFORMIO_CACHE="${RUN_CACHE_ROOT}/platformio-${ESPHOME_VERSION}"
-          NORMAL_BUILD_CACHE="${RUN_CACHE_ROOT}/build-normal"
-          RECOVERY_BUILD_CACHE="${RUN_CACHE_ROOT}/build-recovery"
+          BUILD_OUTPUT_ROOT=$(mktemp -d /tmp/espcontrol-release.XXXXXX)
+          NORMAL_BUILD_CACHE="${BUILD_OUTPUT_ROOT}/build-normal"
+          RECOVERY_BUILD_CACHE="${BUILD_OUTPUT_ROOT}/build-recovery"
           BUILD_INPUT_DIR=".firmware-builds"
-          rm -rf "${RUN_CACHE_ROOT}"
-          mkdir -p "${PLATFORMIO_CACHE}" "${NORMAL_BUILD_CACHE}" "${RECOVERY_BUILD_CACHE}"
-          export PLATFORMIO_CACHE
-          python3 - <<'PY'
-          import json
-          import os
-          import shutil
-          from pathlib import Path
-
-          cache_root = Path(os.environ["PLATFORMIO_CACHE"])
-          package_roots = [cache_root / "platformio" / "packages", cache_root / "packages"]
-          for packages in package_roots:
-              if not packages.is_dir():
-                  continue
-              for metadata in packages.glob("*/.piopm"):
-                  try:
-                      with metadata.open(encoding="utf-8") as handle:
-                          json.load(handle)
-                  except Exception as exc:
-                      package_dir = metadata.parent
-                      print(f"Removing corrupted PlatformIO package cache: {package_dir} ({exc})")
-                      shutil.rmtree(package_dir, ignore_errors=True)
-          PY
-          rm -rf .esphome
-          rm -rf "${BUILD_INPUT_DIR}"
-          mkdir -p "${BUILD_INPUT_DIR}"
+          mkdir -p "${NORMAL_BUILD_CACHE}" "${RECOVERY_BUILD_CACHE}" "${BUILD_INPUT_DIR}"
           cp builds/*.yaml "${BUILD_INPUT_DIR}/"
-          echo "RUN_CACHE_ROOT=${RUN_CACHE_ROOT}" >> "$GITHUB_ENV"
-          echo "PLATFORMIO_CACHE=${PLATFORMIO_CACHE}" >> "$GITHUB_ENV"
+          echo "BUILD_OUTPUT_ROOT=${BUILD_OUTPUT_ROOT}" >> "$GITHUB_ENV"
           echo "NORMAL_BUILD_CACHE=${NORMAL_BUILD_CACHE}" >> "$GITHUB_ENV"
           echo "RECOVERY_BUILD_CACHE=${RECOVERY_BUILD_CACHE}" >> "$GITHUB_ENV"
           echo "BUILD_INPUT_DIR=${BUILD_INPUT_DIR}" >> "$GITHUB_ENV"
@@ -313,14 +286,13 @@ jobs:
           compile_config() {
             config_file="$1"
             build_cache="$2"
+            # Keep the toolchain and build directory inside the container during compilation.
             container=$(${DOCKER} create \
               --user "$(id -u):$(id -g)" \
               -e HOME=/config \
               -e "IDF_CCACHE_ENABLE=${IDF_CCACHE_ENABLE}" \
               -e PLATFORMIO_CORE_DIR=/config/.esphome/platformio \
               -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
-              -v "${PLATFORMIO_CACHE}:/config/.esphome" \
-              -v "${build_cache}:/config/${BUILD_INPUT_DIR}/.esphome" \
               "${ESPHOME_IMAGE}" \
               -s firmware_version "${VERSION}" \
               compile "/config/${BUILD_INPUT_DIR}/${config_file}")
@@ -339,7 +311,7 @@ jobs:
             set -e
             ${DOCKER} cp \
               "${container}:/config/${BUILD_INPUT_DIR}/.esphome/build" \
-              "${build_cache}/" 2>/dev/null || true
+              "${build_cache}/" || status=1
             python3 scripts/report_firmware_size.py \
               --target "${config_file}" --build-root "${build_cache}" \
               --compile-status "${status}" || status=1
@@ -410,15 +382,13 @@ jobs:
           name: firmware-${{ matrix.slug }}
           path: dist/firmware/
 
-      - name: Clean firmware caches
+      - name: Clean downloaded firmware outputs
         if: always()
         working-directory: espcontrol-${{ matrix.slug }}
         run: |
-          if [ -z "${RUN_CACHE_ROOT:-}" ] || [ -z "${NORMAL_BUILD_CACHE:-}" ] || [ -z "${PLATFORMIO_CACHE:-}" ]; then
-            echo "No firmware cache paths were prepared."
-            exit 0
+          if [ -n "${BUILD_OUTPUT_ROOT:-}" ]; then
+            rm -rf "${BUILD_OUTPUT_ROOT}"
           fi
-          rm -rf "${RUN_CACHE_ROOT}"
           bash scripts/reclaim_actions_disk.sh
 
   assemble-release:
