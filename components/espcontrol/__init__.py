@@ -178,8 +178,16 @@ async def to_code(config):
             cg.add(var.set_panel_config_button(slot, button, *subpages))
 
     if panel_config is not None and "web_server" in CORE.config:
-        from .backup import register_backup
+        from .backup import configured_backup_fields, register_backup
         await register_backup(panel_config, cg, CORE.config)
+        for section, field, domain, entity_id in configured_backup_fields(CORE.config):
+            if (section, field, domain) == ("settings", "screen_rotation", "select"):
+                cg.add_global(cg.RawStatement(
+                    '#include "esphome/components/espcontrol/mcp_screen_rotation.h"'
+                ), prepend=True)
+                rotation = await cg.get_variable(entity_id)
+                cg.add(espcontrol_ns.namespace("mcp").track_screen_rotation(rotation))
+                break
 
     for update_config in CORE.config.get("update", []):
         update_entity = await cg.get_variable(update_config[CONF_ID])

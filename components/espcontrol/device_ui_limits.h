@@ -32,6 +32,8 @@ struct DeviceUiLimits {
   size_t page_store_bytes;
   size_t state_metadata_bytes;
   size_t ha_state_bytes;
+  uint8_t portrait_columns;
+  uint8_t portrait_slots;
 
   constexpr size_t max_child_cards() const {
     return max_first_level_subpages * cards_per_subpage;

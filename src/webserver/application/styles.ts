@@ -526,6 +526,15 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-info-panel{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;margin-bottom:16px;" +
         "background:var(--accent-soft);border:1px solid rgba(92,115,231,.22);border-radius:10px;" +
         "color:var(--text2);font-size:.82rem;line-height:1.35}" +
+        "#sp-ai-layout-access-description{margin:0 0 12px;color:var(--text)}" +
+        ".sp-mcp-setup,.sp-mcp-prompt{display:grid;min-width:0;gap:10px}" +
+        ".sp-mcp-setup>.sp-disclosure{margin-top:0}.sp-mcp-prompt>.sp-save-btn{justify-self:start}" +
+        ".sp-mcp-prompt>.sp-textarea{margin:0;min-height:0;field-sizing:content;resize:none}" +
+        ".sp-mcp-field{display:flex;flex-wrap:wrap;align-items:center;gap:12px}" +
+        ".sp-mcp-field .sp-input{flex:1 1 13rem;min-width:0;margin:0;font-family:ui-monospace,monospace}" +
+        ".sp-mcp-status{margin:0;color:var(--text2);font-size:var(--text-sm);line-height:1.4}" +
+        ".sp-mcp-status:empty{display:none}" +
+        "#sp-mcp-guide{justify-self:start;color:var(--accent-hover);font-size:var(--text-sm);font-weight:600;text-underline-offset:3px}" +
         ".sp-info-panel .mdi{font-size:18px;color:var(--accent);line-height:1.1;flex:0 0 auto;margin-top:1px}" +
         ".sp-info-panel a{color:var(--accent);font-weight:600;text-decoration:none}" +
         ".sp-info-panel a:hover{text-decoration:underline}" +
