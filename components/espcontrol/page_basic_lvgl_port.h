@@ -9,6 +9,8 @@
 #include <limits>
 #include <new>
 
+#include "lvgl.h"
+
 #include "../artwork_image/image_pipeline_policy.h"
 #include "basic_number_layout.h"
 #include "bounded_display_text.h"
@@ -21,7 +23,6 @@
 #include "cover_art.h"
 #include "display_color.h"
 #include "light_temperature_color.h"
-#include "lvgl.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
 #include "page_cover_art_view.h"
