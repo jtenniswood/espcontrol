@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Shared lifecycle driver for Calendar, Clock, and World Clock runtime types.
 // Calendar binds to Home Assistant's date source; the local-time variants use
 // the central timezone update registry.
@@ -25,8 +27,8 @@ inline bool date_time_driver_setup_visual(
       static_cast<lv_style_selector_t>(LV_PART_MAIN) |
         static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
   }
-  lv_obj_add_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
   const bool calendar =
     context.runtime.type == card_runtime::CardTypeId::CALENDAR;
   lv_label_set_display_text(slot.sensor_lbl, calendar ? "--" : "--:--");
@@ -57,7 +59,7 @@ inline bool date_time_driver_setup_visual(
 inline bool date_time_driver_attach_interaction(
     BtnSlot &slot, const ParsedCfg &, const Context &context) {
   if (!date_time_driver_matches(context)) return false;
-  lv_obj_clear_flag(slot.btn, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
   return true;
 }
 

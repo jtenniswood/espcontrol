@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_flag_stubs.h"
+
 #include <cassert>
 #include <functional>
 #include <map>

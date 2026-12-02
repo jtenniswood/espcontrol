@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Include after button_grid.h's legacy context, HA and UI helpers.
 #include "page_entity_modal_replay.h"
 #include "page_modal_gestures.h"
@@ -117,7 +119,7 @@ template<typename Family> class PageLegacyModalPort final:public PageModalPort {
       // Widget/clock teardown is maintenance after dispatch, never part of the
       // durable activation. Context strings own their bytes until then.
       auto *overlay=Family::overlay();
-      if(overlay)lv_obj_add_flag(overlay,LV_OBJ_FLAG_HIDDEN);
+      if(overlay)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, true);
       if(control_modal_active().overlay==overlay)control_modal_service().reset_active();
     } else Family::hide();
   }

@@ -76,6 +76,8 @@ void lv_label_set_long_mode(lv_obj_t*,int){}
 int lv_pct(int v){return v;}
 void *lv_event_get_user_data(lv_event_t*e){return e->data;}
 void lv_obj_add_event_cb(lv_obj_t*,void(*)(lv_event_t*),int,void*){}
+void lv_obj_add_flag(lv_obj_t*,int){}
+void lv_obj_clear_flag(lv_obj_t*,int){}
 const char *climate_option_icon(const std::string&,const std::string&){return "icon";}
 '''
 # These are render-only LVGL calls. Keep the actual option iteration and data
@@ -117,6 +119,6 @@ source += r'''int main(){
 }'''
 with tempfile.TemporaryDirectory() as temp:
     cpp=Path(temp)/"test.cpp";exe=Path(temp)/"test";cpp.write_text(source)
-    subprocess.run([os.environ.get("CXX","c++"),"-std=c++17","-Wall","-Wextra","-Werror","-I",str(ROOT/"components/espcontrol"),str(cpp),"-o",str(exe)],check=True)
+    subprocess.run([os.environ.get("CXX","c++"),"-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")),"-Wall","-Wextra","-Werror","-I",str(ROOT/"components/espcontrol"),str(cpp),"-o",str(exe)],check=True)
     subprocess.run([str(exe)],check=True)
 print("climate_option_values regression passed.")

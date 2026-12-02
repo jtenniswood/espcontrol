@@ -1,3 +1,5 @@
+#include "entity_display_name.h"
+
 #include "device_reset.h"
 #include "reset_interlock.h"
 #include "esphome/core/defines.h"
@@ -353,12 +355,13 @@ bool operational_switch_request(httpd_req_t *raw) {
   // Match ESPHome's decoded display-name routes, including sub-devices.
   path.resize(esphome::web_server_idf::url_decode(path.data()));
   if (path.compare(0, 8, "/switch/") != 0) return false;
+  espcontrol::EntityDisplayName display_name;
   for (auto *entity : esphome::App.get_switches()) {
     std::string device;
 #ifdef USE_DEVICES
     if (entity->get_device() != nullptr) device = entity->get_device()->get_name().c_str();
 #endif
-    if (espcontrol::reset::switch_action_matches(path, entity->get_name().c_str(), device)) {
+    if (espcontrol::reset::switch_action_matches(path, display_name.read(*entity).c_str(), device)) {
       return entity->get_entity_category() == esphome::ENTITY_CATEGORY_NONE;
     }
   }

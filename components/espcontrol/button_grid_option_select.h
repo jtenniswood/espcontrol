@@ -1,4 +1,6 @@
 #pragma once
+
+#include "lvgl_object_flags.h"
 #include "option_select_modal_lifetime.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
@@ -97,8 +99,8 @@ inline void setup_option_select_card(BtnSlot &s, const ParsedCfg &p,
     lv_obj_set_style_bg_color(s.btn, lv_color_hex(sensor_val),
       static_cast<lv_style_selector_t>(LV_PART_MAIN) | static_cast<lv_style_selector_t>(LV_STATE_DEFAULT));
   }
-  lv_obj_add_flag(s.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(s.sensor_container, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.icon_lbl, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(s.sensor_container, false);
   lv_obj_set_width(s.sensor_container, lv_pct(100));
   lv_label_set_long_mode(s.sensor_lbl, LV_LABEL_LONG_DOT);
   lv_obj_set_width(s.sensor_lbl, lv_pct(100));

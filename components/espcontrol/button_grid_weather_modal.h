@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Six visible day panels share the card's bounded eight-day forecast snapshot.
 // Each panel reuses one evenly spaced two-line label for wind and rain data.
 struct WeatherDailyModalColumn { lv_obj_t *button, *day, *icon, *temperature, *conditions; };
@@ -31,8 +33,8 @@ inline lv_obj_t *weather_daily_modal_container(lv_obj_t *parent, int width, int 
   lv_obj_set_style_bg_opa(container, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(container, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(container, 0, LV_PART_MAIN);
-  lv_obj_clear_flag(container, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(container, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(container, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(container, false);
   return container;
 }
 inline void weather_daily_refresh_modal();
@@ -83,8 +85,8 @@ inline void weather_daily_modal_refresh_status(WeatherDailyModal &ui) {
     lv_obj_set_width(ui.status, status_width);
     lv_obj_set_pos(ui.status, ui.row_width - status_width, ui.forecast_height + ui.gap);
     lv_label_set_display_text(ui.status, text.c_str());
-    lv_obj_clear_flag(ui.status, LV_OBJ_FLAG_HIDDEN);
-  } else lv_obj_add_flag(ui.status, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.status, false);
+  } else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.status, true);
 }
 inline void weather_daily_modal_reserve_columns(WeatherDailyModal &ui, size_t count) {
   if (ui.columns.size() == count) return;
@@ -138,23 +140,23 @@ inline void weather_daily_refresh_modal() {
     lv_label_set_display_text(ui.message, espcontrol_i18n(std::string(status_key)).c_str());
     lv_label_set_display_text(ui.placeholder_icon, ui.source->loading
       ? find_icon("Weather Cloudy Clock") : weather_icon_for_state("unavailable"));
-    lv_obj_clear_flag(ui.message, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_clear_flag(ui.placeholder_icon, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.message, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.placeholder_icon, false);
     if (!weather_modal_managed(ui.source) && !ui.columns.empty()) { lv_obj_clean(ui.days); ui.columns.clear(); }
-    lv_obj_add_flag(ui.days, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(ui.status, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.days, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.status, true);
     return;
   }
-  lv_obj_add_flag(ui.message, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(ui.placeholder_icon, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.message, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.placeholder_icon, true);
   const size_t count = std::min(ui.day_limit, forecast.count);
-  lv_obj_clear_flag(ui.days, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.days, false);
   const int available = ui.row_width - ui.day_gap * 2;
   const int width = available / 3, remainder = available % 3;
   weather_daily_modal_reserve_columns(ui, weather_modal_managed(ui.source) ? ui.day_limit : count);
   for (size_t i = 0; i < ui.columns.size(); ++i) {
-    if (i < count) lv_obj_clear_flag(ui.columns[i].button, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_add_flag(ui.columns[i].button, LV_OBJ_FLAG_HIDDEN);
+    if (i < count) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.columns[i].button, false);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.columns[i].button, true);
   }
   for (size_t i = 0; i < count; ++i) {
     const auto &day = forecast.days[i];
@@ -174,8 +176,8 @@ inline void weather_daily_refresh_modal() {
     lv_label_set_display_text(col.temperature, weather_daily_temperature_range(day, forecast.temperature_unit).c_str());
     const auto info = weather_daily_modal_conditions(ui, day, column_width - ui.day_padding * 2);
     lv_label_set_display_text(col.conditions, info.c_str());
-    if (info.empty()) lv_obj_add_flag(col.conditions, LV_OBJ_FLAG_HIDDEN);
-    else lv_obj_clear_flag(col.conditions, LV_OBJ_FLAG_HIDDEN);
+    if (info.empty()) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(col.conditions, true);
+    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(col.conditions, false);
   }
   lv_obj_set_style_text_color(ui.status, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
   weather_daily_modal_refresh_status(ui);
@@ -218,7 +220,7 @@ inline void weather_daily_open_modal(WeatherDailyCard *card) {
   ui.day_vertical_padding = std::max(4, std::min(8, (ui.row_height - content_height) / 2));
   ui.body = weather_daily_modal_container(shell.panel, ui.row_width, height);
   lv_obj_align(ui.body, LV_ALIGN_TOP_MID, 0, top);
-  lv_obj_clear_flag(shell.panel, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(shell.panel, false);
   ui.days = weather_daily_modal_container(ui.body, ui.row_width, ui.forecast_height);
   lv_obj_set_pos(ui.days, 0, 0);
   ui.status = weather_daily_label(ui.body, ui.temperature_font);

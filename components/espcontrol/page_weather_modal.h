@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include "page_modal_admission.h"
 // Include after the existing weather modal/HA/shell helpers.
 #include <cassert>
@@ -123,7 +125,7 @@ class PageWeatherModalPort final : public PageModalPort {
     // Radius comes from the profile, not from a pointer into a reusable grid.
     record.card.owner = lv_obj_create(lv_layer_top());
     if (!record.card.owner) return false;
-    lv_obj_add_flag(record.card.owner, LV_OBJ_FLAG_HIDDEN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(record.card.owner, true);
     lv_obj_set_size(record.card.owner, 1, 1);
     lv_obj_set_style_radius(record.card.owner, record.radius, LV_PART_MAIN);
     weather_daily_open_modal(&record.card);
@@ -159,7 +161,7 @@ class PageWeatherModalPort final : public PageModalPort {
     if (weather_daily_modal().source != &record.source) return;
     if (reason == PageModalClose::REPLACED || reason == PageModalClose::SHUTDOWN) {
       auto* overlay = weather_daily_modal().overlay;
-      if (overlay) lv_obj_add_flag(overlay, LV_OBJ_FLAG_HIDDEN);
+      if (overlay) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, true);
       if (control_modal_active().overlay == overlay) control_modal_service().reset_active();
     } else
       weather_daily_hide_modal();

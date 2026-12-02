@@ -1,4 +1,6 @@
 #pragma once
+
+#include "entity_display_name.h"
 #include "page_local_sensor_feed.h"
 #include "page_local_relay_runtime.h"
 
@@ -251,17 +253,18 @@ class LocalSensorHandler : public esphome::web_server_idf::AsyncWebHandler {
       json += "}";
     };
     char oid_buf[128];
+    [[maybe_unused]] espcontrol::EntityDisplayName display_name;
 #ifdef USE_SENSOR
     for (auto *s : esphome::App.get_sensors()) {
       bool internal = (int) s->get_entity_category() != 0;
-      append(std::string(s->get_object_id_to(oid_buf).c_str()), std::string(s->get_name()),
+      append(std::string(s->get_object_id_to(oid_buf).c_str()), std::string(display_name.read(*s)),
              std::string(s->get_unit_of_measurement_ref()), "numeric", internal);
     }
 #endif
 #ifdef USE_TEXT_SENSOR
     for (auto *ts : esphome::App.get_text_sensors()) {
       bool internal = (int) ts->get_entity_category() != 0;
-      append(std::string(ts->get_object_id_to(oid_buf).c_str()), std::string(ts->get_name()),
+      append(std::string(ts->get_object_id_to(oid_buf).c_str()), std::string(display_name.read(*ts)),
              "", "text", internal);
     }
 #endif

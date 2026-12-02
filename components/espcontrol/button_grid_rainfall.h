@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 #include <memory>
 #include "rainfall_display.h"
 
@@ -9,9 +11,9 @@ inline void rainfall_layout(BtnSlot &slot, const DisplayProfile &display) {
   weather_reading_layout(slot, display);
 }
 inline void rainfall_setup(BtnSlot &slot, const DisplayProfile &display) {
-  lv_obj_clear_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
-  lv_obj_add_flag(slot.unit_lbl, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.unit_lbl, true);
   lv_label_set_display_text(slot.icon_lbl, find_icon("Weather Rainy"));
   lv_label_set_display_text(slot.text_lbl, espcontrol_i18n("Rainfall"));
   lv_label_set_display_text(slot.sensor_lbl, "--");

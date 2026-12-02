@@ -143,7 +143,7 @@ def main():
         source = Path(temp) / "activation.cpp"
         binary = Path(temp) / "activation"
         source.write_text(harness)
-        subprocess.run([args.compiler, "-std=c++17", "-O0", "-g", "-Wall", "-Wextra", "-Werror",
+        subprocess.run([args.compiler, "-std=c++17", "-I", str(Path(__file__).parent), "-O0", "-g", "-Wall", "-Wextra", "-Werror",
                         "-I", str(ROOT / "tests/firmware/stubs"), "-I", str(args.root / "components/espcontrol"),
                         "-I", str(args.root / "components/artwork_image"), str(source), "-o", str(binary)], check=True)
         subprocess.run([str(binary), "baseline" if args.baseline else "fixed"], check=True)

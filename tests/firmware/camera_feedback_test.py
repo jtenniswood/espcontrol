@@ -546,7 +546,7 @@ with tempfile.TemporaryDirectory(prefix='camera-feedback-') as temp:
                           (root / 'components/espcontrol/device_ui_limits_generated.h').read_text(), re.M)
     assert profiles
     for profile in [None, *profiles]:
-        subprocess.run([*shlex.split(os.environ.get('CXX', sys.argv[1] if len(sys.argv) > 1 else 'c++')), '-std=c++17',
+        subprocess.run([*shlex.split(os.environ.get('CXX', sys.argv[1] if len(sys.argv) > 1 else 'c++')), '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")),
                         '-Wall', '-Wextra', '-Werror', '-I', str(root / 'components/artwork_image'),
                         '-I', str(root / 'components/espcontrol'),
                         *(['-D' + profile] if profile else []), str(cpp), '-o', str(binary)], check=True)

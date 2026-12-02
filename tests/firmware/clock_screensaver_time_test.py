@@ -142,7 +142,7 @@ with tempfile.TemporaryDirectory(prefix='clock-screensaver-time-') as directory:
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(source)
-    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-Wall', '-Wextra', '-Werror',
                     '-I', str(root / 'components/espcontrol'), str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Screensaver minute-boundary refresh, entry, format, fallback and visibility checks passed.')
@@ -195,7 +195,7 @@ with tempfile.TemporaryDirectory(prefix='clock-screensaver-layout-') as director
     cpp = Path(directory) / 'test.cpp'
     binary = Path(directory) / 'test'
     cpp.write_text(layout_source)
-    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',
+    subprocess.run(['c++', '-std=c++17', "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), '-Wall', '-Wextra', '-Werror',
                     str(cpp), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Clock/date alignment, spacing, drift and screen bounds checks passed.')
