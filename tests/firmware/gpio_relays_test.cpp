@@ -47,6 +47,7 @@ int main() {
   assert(service.save(disabled));
   service.loop(102, notify);
   assert(!service.state(0) && levels[1] == 0 && directions[1] == 0 && directions[2] == 0);
+  assert(pulls[1] == GPIO_PULLDOWN_ONLY && pulls[2] == GPIO_PULLUP_ONLY);
   service.set(0, true); assert(!service.state(0));
   assert(service.save(settings)); service.loop(103, notify); service.set(0, true);
   GpioRelays rebooted;

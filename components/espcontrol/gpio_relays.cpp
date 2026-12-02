@@ -49,11 +49,16 @@ bool GpioRelays::save(const GpioRelaySettings &settings) {
   pending_ = true; // GPIO and LVGL work must run on the application loop.
   return true;
 }
+static void release_pin(gpio_num_t pin, bool inverted) {
+  gpio_set_level(pin, inverted ? 1 : 0);
+  if (gpio_set_pull_mode(pin, inverted ? GPIO_PULLUP_ONLY : GPIO_PULLDOWN_ONLY) == ESP_OK)
+    gpio_set_direction(pin, GPIO_MODE_INPUT);
+}
+
 void GpioRelays::release_() {
   for (size_t i = 0; i < pins_.size(); ++i) {
     if (pins_[i] >= 0) {
-      gpio_set_level(static_cast<gpio_num_t>(pins_[i]), inverted_[i] ? 1 : 0);
-      gpio_reset_pin(static_cast<gpio_num_t>(pins_[i]));
+      release_pin(static_cast<gpio_num_t>(pins_[i]), inverted_[i]);
     }
     pins_[i] = -1;
     states_[i] = pulsing_[i] = false;
@@ -91,7 +96,7 @@ void GpioRelays::loop(uint32_t now, const std::function<void(size_t, bool)> &not
               gpio_set_direction(pin, GPIO_MODE_OUTPUT) == ESP_OK) {
             pins_[i] = control.pin;
             inverted_[i] = control.inverted;
-          } else { gpio_reset_pin(pin); }
+          } else { release_pin(pin, control.inverted); }
         }
       }
       pending_ = false;
