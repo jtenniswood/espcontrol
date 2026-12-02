@@ -618,6 +618,11 @@ class PageBasicLvglPort final:public PageRendererPort {
           if (!actions_.climate) return false;
           if (view.climate.number != ClimateCardNumber::ICON) numeric_sublabel_capacity = 97;
         }
+        if (view.supporting_information == BasicSupportingInformation::READING ||
+            view.supporting_information == BasicSupportingInformation::MEDIA_PLAYER ||
+            view.supporting_information == BasicSupportingInformation::MEDIA_SOURCE ||
+            view.supporting_information == BasicSupportingInformation::MEDIA_TYPE)
+          number_capacity = std::max(number_capacity, sizeof(BasicCardState::text));
         if (view.supporting_information == BasicSupportingInformation::STATUS ||
             view.supporting_information == BasicSupportingInformation::FINISHES_AT ||
             view.supporting_information == BasicSupportingInformation::TRACK_TITLE ||

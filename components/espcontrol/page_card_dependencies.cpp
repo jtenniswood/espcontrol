@@ -163,7 +163,7 @@ class CardEmitter {
         const auto colors = sensor_color_rules(config.options);
         if (!colors.rules.empty() && !pair(colors.entity)) return false;
         if (!pair(config.sensor)) return false;
-        if (config.precision == "text") return true;
+        if (config.precision == "text" && detail != "reading") return true;
         if (config.precision == "time" && cfg_option_value(config.options,SENSOR_TIME_UNIT_OPTION).empty() &&
             !pair(config.sensor,"unit_of_measurement")) return false;
         return friendly(config,config.sensor);
@@ -216,7 +216,7 @@ class CardEmitter {
             attributes(config.entity,{"duration","remaining","finishes_at"}) && friendly(config,config.entity));
       case Driver::SUBPAGE:
         if (!config.sensor.empty() && config.sensor != "indicator")
-          return pair(config.sensor) && (config.precision == "text" || friendly(config,config.sensor));
+          return pair(config.sensor) && ((config.precision == "text" && detail != "reading") || friendly(config,config.sensor));
         if (config.sensor == "indicator" && !config.entity.empty())
           return friendly(config,config.entity) && pair(config.entity) &&
               (normalize_subpage_kind(cfg_option_value(config.options,"subpage_kind")) != "climate" ||
