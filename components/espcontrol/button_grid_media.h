@@ -3672,6 +3672,16 @@ inline lv_coord_t media_control_speaker_row_height(MediaControlCtx *ctx,
   return text_height > height ? text_height : height;
 }
 
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+inline void media_control_layout_compact_speaker_text(MediaSpeakerRowState *row, bool show_volume) {
+  if (!row->name_label || !row->volume_label) return;
+  // The configured height is available before LVGL lays out a new row.
+  const lv_coord_t line_height = lv_obj_get_style_height(row->name_label, LV_PART_MAIN);
+  lv_obj_set_style_translate_y(row->name_label, show_volume ? -(line_height / 2) : 0, LV_PART_MAIN);
+  lv_obj_set_style_translate_y(row->volume_label, (line_height + 1) / 2, LV_PART_MAIN);
+}
+#endif
+
 inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
                                               MediaSpeakerRowState *row) {
   if (!ctx || !row) return;
@@ -3704,12 +3714,6 @@ inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
       ? media_control_speaker_fallback_name(row->entity_id) : row->friendly_name;
     lv_label_set_display_text(row->name_label, name.c_str());
     lv_obj_set_style_text_color(row->name_label, lv_color_hex(text_color), LV_PART_MAIN);
-#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
-    lv_obj_set_style_translate_y(
-      row->name_label,
-      show_volume ? -(lv_obj_get_height(row->name_label) / 2) : 0,
-      LV_PART_MAIN);
-#endif
   }
   if (row->speaker_icon) {
     lv_label_set_display_text(
@@ -3750,11 +3754,10 @@ inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
     else std::strncpy(value, "--", sizeof(value));
     value[sizeof(value) - 1] = '\0';
     lv_label_set_display_text(row->volume_label, value);
-#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
-    lv_obj_set_style_translate_y(
-      row->volume_label, lv_obj_get_height(row->volume_label) / 2, LV_PART_MAIN);
-#endif
   }
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+  media_control_layout_compact_speaker_text(row, show_volume);
+#endif
 }
 
 inline void media_control_speaker_action_timer_cb(lv_timer_t *) {

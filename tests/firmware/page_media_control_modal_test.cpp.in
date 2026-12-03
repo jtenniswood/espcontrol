@@ -1150,6 +1150,41 @@ void test_page_cover(lv_display_t* display) {
   lv_obj_delete(card);
 }
 
+// @production-function media_control_layout_compact_speaker_text
+
+void test_compact_speaker_text() {
+  auto* card = lv_obj_create(lv_screen_active());
+  lv_obj_set_size(card, 300, 120);
+  MediaSpeakerRowState row;
+  row.name_label = lv_label_create(card);
+  row.volume_label = lv_label_create(card);
+  for (auto* label : {row.name_label, row.volume_label}) {
+    lv_obj_set_height(label, 25);
+    lv_obj_align(label, LV_ALIGN_LEFT_MID, 0, 0);
+  }
+
+  // A new row can receive its initial state before a layout pass.
+  media_control_layout_compact_speaker_text(&row, true);
+  lv_obj_update_layout(card);
+  lv_area_t name, volume;
+  lv_obj_get_coords(row.name_label, &name);
+  lv_obj_get_coords(row.volume_label, &volume);
+  assert(name.y2 + 1 == volume.y1);
+
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row.volume_label, true);
+  media_control_layout_compact_speaker_text(&row, false);
+  lv_obj_update_layout(card);
+  assert(lv_obj_get_y_aligned(row.name_label) == 0);
+  assert(lv_obj_get_style_translate_y(row.name_label, LV_PART_MAIN) == 0);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row.volume_label, false);
+  media_control_layout_compact_speaker_text(&row, true);
+  lv_obj_update_layout(card);
+  lv_obj_get_coords(row.name_label, &name);
+  lv_obj_get_coords(row.volume_label, &volume);
+  assert(name.y2 + 1 == volume.y1);
+  lv_obj_delete(card);
+}
+
 int main() {
   test_numeric_inputs();
   lv_init();
@@ -1157,6 +1192,7 @@ int main() {
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_panels();
   test_page_cover(display);
+  test_compact_speaker_text();
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);
