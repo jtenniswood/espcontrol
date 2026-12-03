@@ -106,7 +106,9 @@ struct ArtworkImage {
     animation_ = gif_decoding_ && animation_visible_ && claimable &&
                  static_cast<GifDecoder*>(decoder_.get())->is_animated();
   }
-  void end_connection_() {
+  size_t retained_jpeg_bytes_ = 0;
+  void end_connection_(bool retain_jpeg = false) {
+    assert(!retain_jpeg);
     discard(); decoder_.reset(); gif_decoding_ = false;
     if (rebind_during_cleanup) ++service_generation_;
   }

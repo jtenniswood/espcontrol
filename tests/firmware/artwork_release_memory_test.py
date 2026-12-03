@@ -72,6 +72,9 @@ struct ArtworkImage {
   int decode_offset_x_ = 0, decode_offset_y_ = 0;
   bool update_pending_ = false, service_pending_ = false, cache_invalidated = false;
   bool gif_decoding_ = false, buffer_is_animated_ = false;
+  enum class JpegRefinement { DISABLED, READY };
+  JpegRefinement jpeg_refinement_ = JpegRefinement::DISABLED;
+  size_t retained_jpeg_bytes_ = 0;
   std::string pending_url_;
   std::vector<RetiredBuffer> retired_buffers_;
   std::unique_ptr<Decoder> decoder_;
@@ -86,7 +89,7 @@ struct ArtworkImage {
   size_t get_buffer_size_() const { return buffer_width_ * buffer_height_ * 2; }
   size_t get_decode_buffer_size_() const { return decode_buffer_width_ * decode_buffer_height_ * 2; }
   void release();
-  void end_connection_();
+  void end_connection_(bool retain_jpeg = false);
   void discard_decode_buffer_();
   void retire_active_buffer_();
   void cleanup_retired_buffers_(bool);
@@ -124,6 +127,17 @@ int main() {
     image.release();  // Repeated stop/disable must not double-free anything.
     assert(live.empty());
   }
+
+  ArtworkImage preview;
+  preview.download_buffer_.data = allocate(128);
+  preview.download_buffer_.capacity = 128;
+  preview.retained_jpeg_bytes_ = 96;
+  preview.end_connection_(true);
+  assert(preview.jpeg_refinement_ == ArtworkImage::JpegRefinement::READY);
+  assert(preview.retained_jpeg_bytes_ == 96 && live.size() == 1);
+  preview.release();
+  assert(preview.jpeg_refinement_ == ArtworkImage::JpegRefinement::DISABLED);
+  assert(preview.retained_jpeg_bytes_ == 0 && live.empty());
 }
 '''
 with tempfile.TemporaryDirectory(prefix="artwork-release-") as temp:

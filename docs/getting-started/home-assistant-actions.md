@@ -45,9 +45,11 @@ On the panel's ESPHome device page in Home Assistant, set **Notification timeout
 
 Set **Notification image fit** on the same device page. **Fit** (the default) shows the whole image. **Fill** crops the image to cover the panel. The choice is saved across reboots and applies to new image notifications sent with the entity actions or `send_image_url_notification`.
 
-In **Developer Tools > Actions**, choose the ESPHome action for your panel. To show an image from Home Assistant, choose `send_image_entity_notification` and enter an `image.*` or `camera.*` entity ID, such as `image.front_door`. To include text with the image, choose `send_image_entity_notification_with_caption` and fill in **title** and **message**.
+In **Developer Tools > Actions**, choose the ESPHome action for your panel. To show an image from Home Assistant, choose `send_image_entity_notification` and enter an `image.*` or `camera.*` entity ID, such as `image.front_door`. Choose `send_image_entity_notification_with_title` for an image and title, or `send_image_entity_notification_with_caption` to add a message.
 
-For a direct image URL, choose `send_image_url_notification` and fill in **image_url**, **title**, and **message**. The panel prepares images within 640 × 360 pixels in landscape or 360 × 640 in portrait, then scales them to the panel. For a shorter download, use a URL that serves a smaller JPEG.
+JPEGs from an image or camera entity appear as a smaller preview first. When the panel has enough memory and room for more detail, it uses the same download to replace the preview with a sharper image. The notification timeout starts when the preview appears.
+
+For a direct image URL, choose `send_image_url_notification` and fill in **image_url**, **title**, and **message**. The panel prepares URL images and entity previews within 640 × 360 pixels in landscape or 360 × 640 in portrait, then scales them to the panel. For a shorter download, use a URL that serves a smaller JPEG.
 
 The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
 
@@ -67,6 +69,7 @@ data:
 | `send_notification` | `title`, `message`, `message_id` |
 | `send_expiring_notification` | Same text fields plus `timeout` in seconds |
 | `send_image_entity_notification` | `entity_id` |
+| `send_image_entity_notification_with_title` | `entity_id`, `title` |
 | `send_image_entity_notification_with_caption` | `entity_id`, `title`, `message` |
 | `send_image_url_notification` | `image_url`, `title`, `message` |
 | `send_image_notification` | Same text fields plus `image_url` and `image_sizing` |

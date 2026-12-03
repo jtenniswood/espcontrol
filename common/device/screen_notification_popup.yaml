@@ -200,6 +200,7 @@ script:
       - script.stop: notification_autodismiss
       - script.stop: notification_present
       - script.stop: image_notif_entity_timeout
+      - script.stop: image_notif_refine
       - script.execute: notification_hide
       - lambda: |-
           auto &popup = notification_popup();
@@ -222,7 +223,7 @@ script:
           if (image_entity) {
             id(image_notif_request_entity).execute(image_source);
           } else if (image) {
-            id(image_notif_request).execute(image_source);
+            id(image_notif_request).execute(image_source, false);
           }
 
   - id: notification_present
@@ -329,6 +330,9 @@ script:
             lv_obj_update_layout(text);
           }
           lv_obj_scroll_to_y(showing_image ? caption : text, 0, LV_ANIM_OFF);
+          if (showing_image && id(image_notification_image)->has_refinable_jpeg()) {
+            id(image_notif_refine).execute();
+          }
       - if:
           condition:
             lambda: return !notification_popup().loading_image();
@@ -363,6 +367,7 @@ script:
           if (!popup.dismiss()) return;
           if (tapped) id(notification_autodismiss).stop();
           id(image_notif_entity_timeout).stop();
+          id(image_notif_refine).stop();
           espcontrol::ha::cancel_state_read(&popup);
           id(notification_hide).execute();
           if (release_image) id(image_notification_image)->release();

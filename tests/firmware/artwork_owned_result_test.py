@@ -65,6 +65,7 @@ struct ArtworkImage {
   bool validate_url_(const std::string& url) const { return url.rfind("https://",0)==0; }
   bool is_busy_() const { return service_pending_||service_active_; }
   void end_connection_() { ++connections_ended; }
+  void discard_refinable_jpeg() {}
   void queue_pending_update_(const std::string& url) { pending_url_=url; update_pending_=true; }
   void log_state_(const char*) {}
   void begin() { assert(service_pending_);service_pending_=false;service_active_=true; }
