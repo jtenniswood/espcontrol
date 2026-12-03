@@ -23,6 +23,7 @@
 #include "calendar_card_text.h"
 #include "cover_art.h"
 #include "display_color.h"
+#include "display_utf8_case.h"
 #include "light_temperature_color.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
@@ -1229,8 +1230,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
                                                                                              : value.number)
                           : std::string_view{});
-      if(std::strcmp(lv_label_get_text(w.icon),glyph)!=0)lv_label_set_text_static(w.icon,glyph);
       if(theme_.icon_font)lv_obj_set_style_text_font(w.icon,theme_.icon_font,LV_PART_MAIN);
+      set_card_icon(w.icon, glyph, s.icon_layout.left);
       const auto *label_font = s.token.page != 0 && theme_.child_label_font
                                    ? theme_.child_label_font
                                    : theme_.label_font;
@@ -1723,6 +1724,23 @@ class PageBasicLvglPort final:public PageRendererPort {
     memory_.text_truncations += result.truncated;
     memory_.invalid_text += result.invalid;
     if(changed||lv_label_get_text(label)!=buffer)lv_label_set_text_static(label,buffer);
+  }
+  static void set_card_icon(lv_obj_t* label, const char* glyph, lv_coord_t base_padding) {
+    const std::string_view text(glyph);
+    uint32_t codepoint = 0;
+    size_t length = 0;
+    lv_font_glyph_dsc_t metrics{};
+    const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    // Cancel the glyph's left bearing inside the label so width compensation
+    // scales the correction and the artwork together.
+    auto padding = base_padding;
+    if (font && decode_utf8_codepoint(text, 0, codepoint, length) == Utf8DecodeStatus::VALID &&
+        length == text.size() && lv_font_get_glyph_dsc(font, &metrics, codepoint, 0) &&
+        metrics.box_w > 0)
+      padding -= metrics.ofs_x;
+    if (lv_obj_get_style_pad_left(label, LV_PART_MAIN) != padding)
+      lv_obj_set_style_pad_left(label, padding, LV_PART_MAIN);
+    if (std::strcmp(lv_label_get_text(label), glyph) != 0) lv_label_set_text_static(label, glyph);
   }
   static void contrast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
@@ -2578,8 +2596,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       write(w.label, shell.label, active_.label_capacity, caption ? caption : key);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
-      if (std::strcmp(lv_label_get_text(w.icon), shell.definition->on) != 0)
-        lv_label_set_text_static(w.icon, shell.definition->on);
+      set_card_icon(w.icon, shell.definition->on, shell.icon_layout.left);
       const auto color = d.custom_off ? display_text_color_for_bg(shell.background) : theme_.text;
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
@@ -2646,7 +2663,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                                    : theme_.label_font;
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
-      lv_label_set_text_static(w.icon, shell.definition->off);
+      set_card_icon(w.icon, shell.definition->off, shell.icon_layout.left);
       const auto* idle = theme_.translate ? theme_.translate("Idle") : nullptr;
       write(w.label, shell.label, active_.label_capacity, idle ? idle : "Idle");
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -2768,8 +2785,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                        active_.weather->loading);
     write(w.label, shell.label, active_.label_capacity, shell.frame->caption);
     if (shell.frame->placeholder) {
-      if (std::strcmp(lv_label_get_text(w.icon), shell.frame->placeholder) != 0)
-        lv_label_set_text_static(w.icon, shell.frame->placeholder);
+      set_card_icon(w.icon, shell.frame->placeholder, shell.icon_layout.left);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     } else {
