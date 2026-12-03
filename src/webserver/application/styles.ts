@@ -9,7 +9,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "--screen-primary:#" + WEB_UI_COLORS.primary + ";--screen-secondary:#" + WEB_UI_COLORS.secondary + ";" +
         "--screen-tertiary:#" + WEB_UI_COLORS.tertiary + ";" +
         "--accent-soft:rgba(100,108,255,.16);--success:#30a46c;--danger:#f14158;" +
-        "--radius:12px;--action-r:9999px;--gap:16px;" +
+        "--radius:12px;--action-r:9999px;--gap:16px;--preview-selection-width:2px;" +
         "--text-xs:.75rem;--text-sm:.8rem;--text-md:.875rem;--text-lg:1rem;--text-xl:1.2rem;" +
         "--shadow-1:0 1px 2px rgba(0,0,0,.2),0 1px 2px rgba(0,0,0,.24);" +
         "--shadow-2:0 3px 12px rgba(0,0,0,.28),0 1px 4px rgba(0,0,0,.2);" +
@@ -65,7 +65,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-subpage-title,.sp-clockbar-value,.sp-clockbar-clock,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
         ".sp-btn-label{font-size:var(--btn-label);line-height:1.2;color:var(--card-text-color,var(--preview-text-primary));font-weight:var(--btn-label-weight,400)}" +
         ".sp-clockbar-subpage-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
-        ".sp-clockbar-item{height:min(36px,calc(100% - .45cqw));min-height:0;min-width:28px;border:1px solid transparent;border-radius:calc(var(--topbar-fs)*.3);" +
+        ".sp-clockbar-item{height:min(36px,calc(100% - .45cqw));min-height:0;min-width:28px;border:var(--preview-selection-width) solid transparent;border-radius:calc(var(--topbar-fs)*.3);" +
         "background:transparent;color:var(--preview-clockbar-text);display:flex;align-items:center;justify-content:center;padding:0 calc(var(--topbar-fs)*.28);" +
         "box-sizing:border-box;cursor:pointer;line-height:1;font:inherit;pointer-events:auto;transition:background .2s,border-color .2s,opacity .2s}" +
         ".sp-clockbar-item:hover{background:color-mix(in srgb,var(--preview-clockbar-text) 10%,transparent);border-color:var(--preview-border)}" +
@@ -100,7 +100,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn.sp-selected:hover{filter:none}" +
         ".sp-drag-active .sp-btn:hover{filter:none}" +
         ".sp-card-outline{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;" +
-        "fill:none;stroke:var(--card-outline-color,var(--accent));stroke-width:4}" +
+        "fill:none;stroke:var(--card-outline-color,var(--accent));stroke-width:calc(2 * var(--preview-selection-width))}" +
         ".sp-btn.sp-selected>.sp-card-outline,.sp-empty-cell>.sp-card-outline{display:block}" +
         ".sp-empty-cell>.sp-card-outline{stroke-dasharray:8 6}" +
         ".sp-wifi-qr-card{padding:0;background:#fff!important;align-items:center;justify-content:center}" +

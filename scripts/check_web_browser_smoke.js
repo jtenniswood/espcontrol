@@ -10135,6 +10135,10 @@ async function assertEditableClockBar(browser, testCase) {
     const placement = item => [item.offsetLeft, item.offsetWidth];
     const beforeSelection = await connectivityItem.evaluate(placement);
     await connectivityItem.click();
+    const cardStroke = await page.locator(".sp-btn > .sp-card-outline").first().evaluate(outline =>
+      parseFloat(getComputedStyle(outline).strokeWidth));
+    const clockBarStroke = await connectivityItem.evaluate(item => parseFloat(getComputedStyle(item).borderLeftWidth));
+    assert.equal(clockBarStroke * 2, cardStroke, "the border matches the visible half of the card's clipped stroke");
     assert(await connectivityItem.evaluate(item => {
       const box = item.getBoundingClientRect();
       const icon = item.querySelector("[data-clockbar-network]").getBoundingClientRect();
