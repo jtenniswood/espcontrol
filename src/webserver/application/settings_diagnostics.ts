@@ -93,8 +93,11 @@ export function buildDiagnosticsCard(
     actions.append(capture, download, logs);
 
     const hint = document.createElement("p");
-    hint.className = "sp-diagnostics-note";
-    hint.textContent = "Wake the panel and open the view you want to capture.";
+    hint.className = "sp-diagnostics-hint";
+    const infoIcon = document.createElement("span");
+    infoIcon.className = "mdi mdi-information-outline";
+    infoIcon.setAttribute("aria-hidden", "true");
+    hint.append(infoIcon, "Wake the panel and open the view you want to capture.");
     hint.hidden = true;
     const status = document.createElement("p");
     status.className = "sp-diagnostics-status";

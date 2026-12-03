@@ -344,6 +344,10 @@ export function createWebStyles(dragAnimation: boolean): string {
         "margin:-24px -24px 0 -24px;padding:24px 24px 0 24px}" +
         ".card-header h3{margin:0}" +
         ".card-body{padding-top:20px}" +
+        ".sp-diagnostics-hint{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;" +
+        "background:var(--accent-soft);color:var(--accent-hover);border:1px solid var(--accent);" +
+        "border-radius:8px;font-size:var(--text-sm);line-height:1.5}" +
+        ".sp-diagnostics-hint .mdi{flex:none;font-size:1rem;line-height:1.2}" +
         ".sp-diagnostics-actions{display:flex;flex-wrap:wrap;gap:8px}" +
         ".sp-diagnostics-actions a{text-decoration:none}" +
         ".sp-diagnostics-note,.sp-diagnostics-status{color:var(--text2);font-size:var(--text-sm);margin:0 0 12px}" +
