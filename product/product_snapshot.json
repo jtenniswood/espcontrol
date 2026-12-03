@@ -10,10 +10,10 @@
   },
   "summary": {
     "deviceProfiles": 10,
-    "cardTypes": 45,
+    "cardTypes": 48,
     "entityNames": 118,
-    "icons": 503,
-    "structuralIcons": 28,
+    "icons": 505,
+    "structuralIcons": 29,
     "compatibilityFixtureGroups": 2
   },
   "deviceProfiles": {
@@ -1909,7 +1909,8 @@
         "image",
         "wifi_qr",
         "timer",
-        "flights"
+        "flights",
+        "agenda"
       ],
       "capabilities": [
         "informationOnly",
@@ -2475,6 +2476,42 @@
             "subpage": true
           }
         },
+        "agenda_now": {
+          "driver": "agenda",
+          "capabilities": {
+            "informationOnly": true,
+            "subscriptions": true,
+            "actions": false,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": false,
+            "subpage": true
+          }
+        },
+        "agenda_next": {
+          "driver": "agenda",
+          "capabilities": {
+            "informationOnly": true,
+            "subscriptions": true,
+            "actions": false,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": false,
+            "subpage": true
+          }
+        },
+        "agenda": {
+          "driver": "agenda",
+          "capabilities": {
+            "informationOnly": true,
+            "subscriptions": true,
+            "actions": false,
+            "numericControl": false,
+            "modal": false,
+            "runtimeAllocation": false,
+            "subpage": true
+          }
+        },
         "flights": {
           "driver": "flights",
           "capabilities": {
@@ -2495,6 +2532,203 @@
       "media_cover_art"
     ],
     "cards": {
+      "agenda_next": {
+        "label": "Next",
+        "pickerKey": "agenda",
+        "allowInSubpage": true,
+        "domains": [
+          "calendar"
+        ],
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "countdown",
+              "time_range"
+            ],
+            "defaultValue": "countdown",
+            "omitDefault": true
+          }
+        ],
+        "normalization": {
+          "fields": {
+            "label": {
+              "policy": "clear"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "keep"
+            },
+            "entity": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "default",
+              "value": "Event Upcoming"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "type": {
+              "policy": "default",
+              "value": "agenda_next"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Event Upcoming",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "agenda_next",
+          "precision": "",
+          "options": ""
+        }
+      },
+      "agenda_now": {
+        "label": "Now",
+        "pickerKey": "agenda",
+        "allowInSubpage": true,
+        "domains": [
+          "calendar"
+        ],
+        "options": [
+          {
+            "name": "supporting_information",
+            "label": "Supporting Information",
+            "kind": "choice",
+            "values": [
+              "off",
+              "countdown",
+              "time_range"
+            ],
+            "defaultValue": "countdown",
+            "omitDefault": true
+          }
+        ],
+        "normalization": {
+          "fields": {
+            "label": {
+              "policy": "clear"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "keep"
+            },
+            "entity": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "default",
+              "value": "Calendar Check"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "type": {
+              "policy": "default",
+              "value": "agenda_now"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": [
+            "supporting_information"
+          ]
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Calendar Check",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "agenda_now",
+          "precision": "",
+          "options": ""
+        }
+      },
+      "agenda": {
+        "label": "Calendar",
+        "allowInSubpage": true,
+        "domains": [
+          "calendar"
+        ],
+        "options": [],
+        "normalization": {
+          "fields": {
+            "label": {
+              "policy": "clear"
+            },
+            "sensor": {
+              "policy": "clear"
+            },
+            "unit": {
+              "policy": "clear"
+            },
+            "precision": {
+              "policy": "clear"
+            },
+            "options": {
+              "policy": "clear"
+            },
+            "entity": {
+              "policy": "keep"
+            },
+            "icon": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "icon_on": {
+              "policy": "default",
+              "value": "Auto"
+            },
+            "type": {
+              "policy": "default",
+              "value": "agenda"
+            }
+          },
+          "unknownOptions": "drop",
+          "canonicalOptionOrder": []
+        },
+        "default": {
+          "entity": "",
+          "label": "",
+          "icon": "Auto",
+          "icon_on": "Auto",
+          "sensor": "",
+          "unit": "",
+          "type": "agenda",
+          "precision": "",
+          "options": ""
+        }
+      },
       "timer": {
         "label": "Timer",
         "allowInSubpage": true,
@@ -7055,7 +7289,10 @@
       "webhook": "WH",
       "internal": "I",
       "subpage": "G",
-      "flights": "FL"
+      "flights": "FL",
+      "agenda_now": "AN",
+      "agenda_next": "AX",
+      "agenda": "AG"
     }
   },
   "entityNames": {
@@ -8352,6 +8589,12 @@
       "mdi": "cog"
     },
     "structural": [
+      {
+        "name": "Calendar",
+        "codepoint": "F00ED",
+        "mdi": "calendar",
+        "comment": "Agenda card icon"
+      },
       {
         "name": "Wifi Off",
         "codepoint": "F05AA",
@@ -11030,6 +11273,16 @@
         "name": "Airplane Mode Inactive",
         "codepoint": "F4080",
         "mdi": "material-symbol-airplanemode-inactive"
+      },
+      {
+        "name": "Event Upcoming",
+        "codepoint": "F4081",
+        "mdi": "material-symbol-event-upcoming"
+      },
+      {
+        "name": "Calendar Check",
+        "codepoint": "F4082",
+        "mdi": "material-symbol-calendar-check"
       }
     ],
     "domain_defaults": {

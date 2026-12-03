@@ -61,7 +61,7 @@ bool ha_internal_heap_available(const char*, size_t free, size_t largest) {
   assert(free == HA_ACTION_INTERNAL_FREE_MIN_BYTES && largest == HA_ACTION_INTERNAL_LARGEST_MIN_BYTES);
   return heap;
 }
-uint32_t next_weather_forecast_call_id() {
+uint32_t next_ha_read_action_call_id() {
   return next_id++;
 }
 bool ha_action_begin(Request& request, const char* service, bool event, size_t count, uint32_t id) {

@@ -66,6 +66,47 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
     const { renderSelectionBar, updatePreviewHint } = dependencies.selection;
     const weatherLayout = createWeatherDailyPreviewLayout(document, dependencies.layout.config,
         () => state.screenRotation === "90" || state.screenRotation === "270");
+    const { displayWidth = 0, displayHeight = 0 } = dependencies.layout.config;
+    const allowTwoCalendarLines = Math.max(displayWidth, displayHeight) > 720;
+    function sizeCalendarPreview(card: HTMLElement) {
+        const view = document.defaultView;
+        if (!view) return;
+        const icon = card.querySelector<HTMLElement>(".sp-btn-icon");
+        const style = view.getComputedStyle(card);
+        const height = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+        const iconHeight = icon?.getBoundingClientRect().height ?? 0;
+        const agenda = card.querySelector<HTMLElement>(".sp-agenda-events");
+        if (agenda) {
+            const listStyle = view.getComputedStyle(agenda);
+            const line = parseFloat(listStyle.lineHeight);
+            const gap = parseFloat(listStyle.rowGap);
+            const iconGap = icon ? parseFloat(view.getComputedStyle(icon).marginBottom) : 0;
+            const [today = [], tomorrow = []] = Array.from(agenda.querySelectorAll(".sp-agenda-day"),
+                group => Array.from(group.querySelectorAll<HTMLElement>(".sp-agenda-row")));
+            const horizontal = agenda.classList.contains("sp-agenda-horizontal");
+            const lines = Math.floor((height - iconHeight - iconGap + gap + .5) / (line + gap));
+            const available = Math.max(0, lines - (horizontal ? 1 : 2));
+            const todayShare = Math.min(today.length, Math.ceil(available / 2));
+            const tomorrowShare = Math.min(tomorrow.length, available - todayShare);
+            for (const [rows, limit] of [
+                [today, horizontal ? available : available - tomorrowShare],
+                [tomorrow, horizontal ? available : tomorrowShare],
+            ] as const) {
+                rows.forEach((row, index) => { row.hidden = index >= limit; });
+            }
+            return;
+        }
+        const title = card.querySelector<HTMLElement>(".sp-btn-label");
+        if (!title) return;
+        const line = parseFloat(view.getComputedStyle(title).lineHeight);
+        const detail = card.querySelector<HTMLElement>(".sp-card-sublabel");
+        const available = height - iconHeight - (detail?.getBoundingClientRect().height ?? 0) - line / 3;
+        card.classList.toggle("sp-calendar-two-line", available >= 2 * line);
+    }
+    const ResizeObserver = document.defaultView?.ResizeObserver;
+    const calendarLayout = ResizeObserver ? new ResizeObserver(entries => {
+        for (const { target } of entries) sizeCalendarPreview(target as HTMLElement);
+    }) : null;
     // ── Preview rendering (unified) ────────────────────────────────────────
     function previewHtmlValue(this: any, typePreview?: any, key?: any, fallback?: any) {
         return previewValue(typePreview, key, fallback);
@@ -129,6 +170,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
         weatherLayout.disconnect();
+        calendarLayout?.disconnect();
         // Keep the active editor and its selection through device state refreshes.
         const editor = main.querySelector(".sp-card-name-input") as HTMLInputElement | null;
         const focused = editor && document.activeElement === editor;
@@ -269,6 +311,11 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                     applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
                 }
                 if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
+                if (btn.classList.contains("sp-agenda-card") ||
+                    (allowTwoCalendarLines && btn.classList.contains("sp-calendar-single"))) {
+                    sizeCalendarPreview(btn);
+                    calendarLayout?.observe(btn);
+                }
             }
             else {
                 var empty: any = document.createElement("div");

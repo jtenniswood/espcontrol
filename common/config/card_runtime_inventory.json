@@ -6,6 +6,60 @@
     "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather"]
   },
   "types": {
+    "agenda_now": {
+      "classification": "canonical",
+      "canonicalType": "agenda_now",
+      "webRegistration": "agenda_now",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      },
+      "modes": [
+        {
+          "name": "now",
+          "config": {
+            "entity": "calendar.family"
+          }
+        }
+      ]
+    },
+    "agenda_next": {
+      "classification": "canonical",
+      "canonicalType": "agenda_next",
+      "webRegistration": "agenda_next",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      },
+      "modes": [
+        {
+          "name": "next",
+          "config": {
+            "entity": "calendar.family"
+          }
+        }
+      ]
+    },
+    "agenda": {
+      "classification": "canonical",
+      "canonicalType": "agenda",
+      "webRegistration": "agenda",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": { "subscriptions": ["action_response"], "actions": ["none"], "modalOwner": "none" },
+      "modes": [{ "name": "today", "config": { "entity": "calendar.family" } }]
+    },
     "flights": {
       "classification": "canonical",
       "canonicalType": "flights",

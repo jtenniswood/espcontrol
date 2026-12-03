@@ -1735,6 +1735,12 @@ target_compile_features(weather_metric_test PRIVATE cxx_std_17)
 target_compile_options(weather_metric_test PRIVATE -Wall -Wextra -Werror)
 target_include_directories(weather_metric_test PRIVATE ../../components/espcontrol)
 add_test(NAME weather_metric_test COMMAND weather_metric_test)
+add_executable(page_agenda_test page_agenda_test.cpp)
+target_compile_features(page_agenda_test PRIVATE cxx_std_17)
+target_compile_options(page_agenda_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(page_agenda_test PRIVATE ../../components/espcontrol)
+add_test(NAME page_agenda_test COMMAND page_agenda_test)
+
 add_executable(page_forecast_runtime_test page_forecast_runtime_test.cpp
   ../../components/espcontrol/page_forecast_runtime.cpp ../../components/espcontrol/page_store.cpp)
 target_compile_features(page_forecast_runtime_test PRIVATE cxx_std_17)

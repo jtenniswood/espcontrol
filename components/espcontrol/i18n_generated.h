@@ -315,6 +315,14 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálně";
+  if (std::strcmp(text, "All day") == 0) return "Celý den";
+  if (std::strcmp(text, "No events left today") == 0) return "Dnes už žádné události";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendář není dostupný";
+  if (std::strcmp(text, "Untitled event") == 0) return "Událost bez názvu";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Zvětšete kartu";
+  if (std::strcmp(text, "Free") == 0) return "Volno";
+  if (std::strcmp(text, "%lu min left") == 0) return "Zbývá %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Za %lu min";
   return text;
 }
 
@@ -611,6 +619,14 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Lige nu";
+  if (std::strcmp(text, "All day") == 0) return "Hele dagen";
+  if (std::strcmp(text, "No events left today") == 0) return "Ingen flere begivenheder i dag";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender utilgængelig";
+  if (std::strcmp(text, "Untitled event") == 0) return "Begivenhed uden titel";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Skift til Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledig";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min tilbage";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -902,6 +918,14 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuell";
+  if (std::strcmp(text, "All day") == 0) return "Ganztägig";
+  if (std::strcmp(text, "No events left today") == 0) return "Heute keine weiteren Termine";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender nicht verfügbar";
+  if (std::strcmp(text, "Untitled event") == 0) return "Termin ohne Titel";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Auf Groß vergrößern";
+  if (std::strcmp(text, "Free") == 0) return "Frei";
+  if (std::strcmp(text, "%lu min left") == 0) return "Noch %lu Min.";
+  if (std::strcmp(text, "In %lu min") == 0) return "In %lu Min.";
   return text;
 }
 
@@ -1203,6 +1227,14 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Ahora";
+  if (std::strcmp(text, "All day") == 0) return "Todo el día";
+  if (std::strcmp(text, "No events left today") == 0) return "No quedan eventos hoy";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendario no disponible";
+  if (std::strcmp(text, "Untitled event") == 0) return "Evento sin título";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Cambia a Grande";
+  if (std::strcmp(text, "Free") == 0) return "Libre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Quedan %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "En %lu min";
   return text;
 }
 
@@ -1508,6 +1540,14 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nyt";
+  if (std::strcmp(text, "All day") == 0) return "Koko päivä";
+  if (std::strcmp(text, "No events left today") == 0) return "Ei enää tapahtumia tänään";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalenteri ei ole saatavilla";
+  if (std::strcmp(text, "Untitled event") == 0) return "Nimetön tapahtuma";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Muuta suureksi";
+  if (std::strcmp(text, "Free") == 0) return "Vapaa";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min jäljellä";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu min kuluttua";
   return text;
 }
 
@@ -1802,6 +1842,14 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Actuellement";
+  if (std::strcmp(text, "All day") == 0) return "Toute la journée";
+  if (std::strcmp(text, "No events left today") == 0) return "Plus d'événement aujourd'hui";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendrier indisponible";
+  if (std::strcmp(text, "Untitled event") == 0) return "Événement sans titre";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Agrandir la carte";
+  if (std::strcmp(text, "Free") == 0) return "Libre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Encore %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Dans %lu min";
   return text;
 }
 
@@ -2109,6 +2157,14 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "כעת";
+  if (std::strcmp(text, "All day") == 0) return "כל היום";
+  if (std::strcmp(text, "No events left today") == 0) return "אין עוד אירועים היום";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "לוח השנה אינו זמין";
+  if (std::strcmp(text, "Untitled event") == 0) return "אירוע ללא שם";
+  if (std::strcmp(text, "Resize to Large") == 0) return "הגדלה לגודל גדול";
+  if (std::strcmp(text, "Free") == 0) return "פנוי";
+  if (std::strcmp(text, "%lu min left") == 0) return "נותרו %lu דק׳";
+  if (std::strcmp(text, "In %lu min") == 0) return "בעוד %lu דק׳";
   return text;
 }
 
@@ -2414,6 +2470,14 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Jelenleg";
+  if (std::strcmp(text, "All day") == 0) return "Egész nap";
+  if (std::strcmp(text, "No events left today") == 0) return "Ma már nincs több esemény";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "A naptár nem érhető el";
+  if (std::strcmp(text, "Untitled event") == 0) return "Névtelen esemény";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Nagy méretre állítás";
+  if (std::strcmp(text, "Free") == 0) return "Szabad";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu perc van hátra";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu perc múlva";
   return text;
 }
 
@@ -2711,6 +2775,14 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Attualmente";
+  if (std::strcmp(text, "All day") == 0) return "Tutto il giorno";
+  if (std::strcmp(text, "No events left today") == 0) return "Nessun altro evento oggi";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendario non disponibile";
+  if (std::strcmp(text, "Untitled event") == 0) return "Evento senza titolo";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Passa a Grande";
+  if (std::strcmp(text, "Free") == 0) return "Libero";
+  if (std::strcmp(text, "%lu min left") == 0) return "Restano %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Tra %lu min";
   return text;
 }
 
@@ -3010,6 +3082,14 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nå";
+  if (std::strcmp(text, "All day") == 0) return "Hele dagen";
+  if (std::strcmp(text, "No events left today") == 0) return "Ingen flere hendelser i dag";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalender utilgjengelig";
+  if (std::strcmp(text, "Untitled event") == 0) return "Hendelse uten tittel";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Endre til Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledig";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min igjen";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -3307,6 +3387,14 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Momenteel";
+  if (std::strcmp(text, "All day") == 0) return "Hele dag";
+  if (std::strcmp(text, "No events left today") == 0) return "Geen afspraken meer vandaag";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Agenda niet beschikbaar";
+  if (std::strcmp(text, "Untitled event") == 0) return "Afspraak zonder titel";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Vergroot naar Groot";
+  if (std::strcmp(text, "Free") == 0) return "Vrij";
+  if (std::strcmp(text, "%lu min left") == 0) return "Nog %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Over %lu min";
   return text;
 }
 
@@ -3607,6 +3695,14 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Obecnie";
+  if (std::strcmp(text, "All day") == 0) return "Cały dzień";
+  if (std::strcmp(text, "No events left today") == 0) return "Brak dalszych wydarzeń dzisiaj";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendarz niedostępny";
+  if (std::strcmp(text, "Untitled event") == 0) return "Wydarzenie bez tytułu";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Zmień rozmiar na Duży";
+  if (std::strcmp(text, "Free") == 0) return "Wolne";
+  if (std::strcmp(text, "%lu min left") == 0) return "Pozostało %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Za %lu min";
   return text;
 }
 
@@ -3908,6 +4004,14 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Agora";
+  if (std::strcmp(text, "All day") == 0) return "Dia inteiro";
+  if (std::strcmp(text, "No events left today") == 0) return "Sem mais eventos hoje";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendário indisponível";
+  if (std::strcmp(text, "Untitled event") == 0) return "Evento sem título";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Mude para Grande";
+  if (std::strcmp(text, "Free") == 0) return "Livre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Faltam %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Em %lu min";
   return text;
 }
 
@@ -4210,6 +4314,14 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Atualmente";
+  if (std::strcmp(text, "All day") == 0) return "Dia inteiro";
+  if (std::strcmp(text, "No events left today") == 0) return "Sem mais eventos hoje";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendário indisponível";
+  if (std::strcmp(text, "Untitled event") == 0) return "Evento sem título";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Mudar para Grande";
+  if (std::strcmp(text, "Free") == 0) return "Livre";
+  if (std::strcmp(text, "%lu min left") == 0) return "Faltam %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Em %lu min";
   return text;
 }
 
@@ -4514,6 +4626,14 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Acum";
+  if (std::strcmp(text, "All day") == 0) return "Toată ziua";
+  if (std::strcmp(text, "No events left today") == 0) return "Niciun alt eveniment azi";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Calendar indisponibil";
+  if (std::strcmp(text, "Untitled event") == 0) return "Eveniment fără titlu";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Mărește cardul";
+  if (std::strcmp(text, "Free") == 0) return "Liber";
+  if (std::strcmp(text, "%lu min left") == 0) return "Mai sunt %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "În %lu min";
   return text;
 }
 
@@ -4820,6 +4940,14 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Сейчас";
+  if (std::strcmp(text, "All day") == 0) return "Весь день";
+  if (std::strcmp(text, "No events left today") == 0) return "Сегодня больше нет событий";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Календарь недоступен";
+  if (std::strcmp(text, "Untitled event") == 0) return "Событие без названия";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Увеличьте карточку";
+  if (std::strcmp(text, "Free") == 0) return "Свободно";
+  if (std::strcmp(text, "%lu min left") == 0) return "Осталось %lu мин";
+  if (std::strcmp(text, "In %lu min") == 0) return "Через %lu мин";
   return text;
 }
 
@@ -5124,6 +5252,14 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálne";
+  if (std::strcmp(text, "All day") == 0) return "Celý deň";
+  if (std::strcmp(text, "No events left today") == 0) return "Dnes už žiadne udalosti";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendár nie je dostupný";
+  if (std::strcmp(text, "Untitled event") == 0) return "Udalosť bez názvu";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Zväčšite kartu";
+  if (std::strcmp(text, "Free") == 0) return "Voľno";
+  if (std::strcmp(text, "%lu min left") == 0) return "Zostáva %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "O %lu min";
   return text;
 }
 
@@ -5424,6 +5560,14 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Trenutno";
+  if (std::strcmp(text, "All day") == 0) return "Ves dan";
+  if (std::strcmp(text, "No events left today") == 0) return "Danes ni več dogodkov";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Koledar ni na voljo";
+  if (std::strcmp(text, "Untitled event") == 0) return "Dogodek brez naslova";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Povečajte kartico";
+  if (std::strcmp(text, "Free") == 0) return "Prosto";
+  if (std::strcmp(text, "%lu min left") == 0) return "Še %lu min";
+  if (std::strcmp(text, "In %lu min") == 0) return "Čez %lu min";
   return text;
 }
 
@@ -5723,6 +5867,14 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Just nu";
+  if (std::strcmp(text, "All day") == 0) return "Hela dagen";
+  if (std::strcmp(text, "No events left today") == 0) return "Inga fler händelser i dag";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Kalendern är inte tillgänglig";
+  if (std::strcmp(text, "Untitled event") == 0) return "Händelse utan titel";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Ändra till Stor";
+  if (std::strcmp(text, "Free") == 0) return "Ledigt";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu min kvar";
+  if (std::strcmp(text, "In %lu min") == 0) return "Om %lu min";
   return text;
 }
 
@@ -6028,6 +6180,14 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Şu anda";
+  if (std::strcmp(text, "All day") == 0) return "Tüm gün";
+  if (std::strcmp(text, "No events left today") == 0) return "Bugün başka etkinlik yok";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Takvim kullanılamıyor";
+  if (std::strcmp(text, "Untitled event") == 0) return "Başlıksız etkinlik";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Boyutu Büyük yap";
+  if (std::strcmp(text, "Free") == 0) return "Boş";
+  if (std::strcmp(text, "%lu min left") == 0) return "%lu dk kaldı";
+  if (std::strcmp(text, "In %lu min") == 0) return "%lu dk sonra";
   return text;
 }
 
@@ -6335,6 +6495,14 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Зараз";
+  if (std::strcmp(text, "All day") == 0) return "Увесь день";
+  if (std::strcmp(text, "No events left today") == 0) return "Сьогодні більше немає подій";
+  if (std::strcmp(text, "Calendar unavailable") == 0) return "Календар недоступний";
+  if (std::strcmp(text, "Untitled event") == 0) return "Подія без назви";
+  if (std::strcmp(text, "Resize to Large") == 0) return "Збільште картку";
+  if (std::strcmp(text, "Free") == 0) return "Вільно";
+  if (std::strcmp(text, "%lu min left") == 0) return "Залишилося %lu хв";
+  if (std::strcmp(text, "In %lu min") == 0) return "Через %lu хв";
   return text;
 }
 
@@ -6651,6 +6819,14 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Check this device in Home Assistant\nfor an encryption key or connection alert";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Settings > Devices & Services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Currently";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "All day";
+  if (std::strcmp(key, "agenda_empty") == 0) return "No events left today";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendar unavailable";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Untitled event";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Resize to Large";
+  if (std::strcmp(key, "agenda_free") == 0) return "Free";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min left";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "In %lu min";
   return key;
 }
 
@@ -6962,6 +7138,14 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálně";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Celý den";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Dnes už žádné události";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendář není dostupný";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Událost bez názvu";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Zvětšete kartu";
+  if (std::strcmp(key, "agenda_free") == 0) return "Volno";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Zbývá %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Za %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7264,6 +7448,14 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Lige nu";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Hele dagen";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Ingen flere begivenheder i dag";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender utilgængelig";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Begivenhed uden titel";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Skift til Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledig";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min tilbage";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7561,6 +7753,14 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuell";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Ganztägig";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Heute keine weiteren Termine";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender nicht verfügbar";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Termin ohne Titel";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Auf Groß vergrößern";
+  if (std::strcmp(key, "agenda_free") == 0) return "Frei";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Noch %lu Min.";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "In %lu Min.";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7869,6 +8069,14 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Ahora";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Todo el día";
+  if (std::strcmp(key, "agenda_empty") == 0) return "No quedan eventos hoy";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendario no disponible";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sin título";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Cambia a Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Quedan %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "En %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8182,6 +8390,14 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nyt";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Koko päivä";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Ei enää tapahtumia tänään";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalenteri ei ole saatavilla";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Nimetön tapahtuma";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Muuta suureksi";
+  if (std::strcmp(key, "agenda_free") == 0) return "Vapaa";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min jäljellä";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu min kuluttua";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8483,6 +8699,14 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Actuellement";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Toute la journée";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Plus d'événement aujourd'hui";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendrier indisponible";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Événement sans titre";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Agrandir la carte";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Encore %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Dans %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8798,6 +9022,14 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "כעת";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "כל היום";
+  if (std::strcmp(key, "agenda_empty") == 0) return "אין עוד אירועים היום";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "לוח השנה אינו זמין";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "אירוע ללא שם";
+  if (std::strcmp(key, "agenda_resize") == 0) return "הגדלה לגודל גדול";
+  if (std::strcmp(key, "agenda_free") == 0) return "פנוי";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "נותרו %lu דק׳";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "בעוד %lu דק׳";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9111,6 +9343,14 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Jelenleg";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Egész nap";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Ma már nincs több esemény";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "A naptár nem érhető el";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Névtelen esemény";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Nagy méretre állítás";
+  if (std::strcmp(key, "agenda_free") == 0) return "Szabad";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu perc van hátra";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu perc múlva";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9415,6 +9655,14 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Attualmente";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Tutto il giorno";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Nessun altro evento oggi";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendario non disponibile";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Evento senza titolo";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Passa a Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Libero";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Restano %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Tra %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9721,6 +9969,14 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nå";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Hele dagen";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Ingen flere hendelser i dag";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalender utilgjengelig";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Hendelse uten tittel";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Endre til Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledig";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min igjen";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10022,6 +10278,14 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Momenteel";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Hele dag";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Geen afspraken meer vandaag";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Agenda niet beschikbaar";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Afspraak zonder titel";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Vergroot naar Groot";
+  if (std::strcmp(key, "agenda_free") == 0) return "Vrij";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Nog %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Over %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10330,6 +10594,14 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Obecnie";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Cały dzień";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Brak dalszych wydarzeń dzisiaj";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendarz niedostępny";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Wydarzenie bez tytułu";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Zmień rozmiar na Duży";
+  if (std::strcmp(key, "agenda_free") == 0) return "Wolne";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Pozostało %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Za %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10638,6 +10910,14 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Agora";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Dia inteiro";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Sem mais eventos hoje";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendário indisponível";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sem título";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Mude para Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Livre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Faltam %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Em %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10947,6 +11227,14 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Atualmente";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Dia inteiro";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Sem mais eventos hoje";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendário indisponível";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Evento sem título";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Mudar para Grande";
+  if (std::strcmp(key, "agenda_free") == 0) return "Livre";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Faltam %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Em %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11259,6 +11547,14 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Acum";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Toată ziua";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Niciun alt eveniment azi";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Calendar indisponibil";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Eveniment fără titlu";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Mărește cardul";
+  if (std::strcmp(key, "agenda_free") == 0) return "Liber";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Mai sunt %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "În %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11573,6 +11869,14 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Сейчас";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Весь день";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Сегодня больше нет событий";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Календарь недоступен";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Событие без названия";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Увеличьте карточку";
+  if (std::strcmp(key, "agenda_free") == 0) return "Свободно";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Осталось %lu мин";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Через %lu мин";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11885,6 +12189,14 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálne";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Celý deň";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Dnes už žiadne udalosti";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendár nie je dostupný";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Udalosť bez názvu";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Zväčšite kartu";
+  if (std::strcmp(key, "agenda_free") == 0) return "Voľno";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Zostáva %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "O %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12193,6 +12505,14 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Trenutno";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Ves dan";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Danes ni več dogodkov";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Koledar ni na voljo";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Dogodek brez naslova";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Povečajte kartico";
+  if (std::strcmp(key, "agenda_free") == 0) return "Prosto";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Še %lu min";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Čez %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12498,6 +12818,14 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Just nu";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Hela dagen";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Inga fler händelser i dag";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Kalendern är inte tillgänglig";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Händelse utan titel";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Ändra till Stor";
+  if (std::strcmp(key, "agenda_free") == 0) return "Ledigt";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu min kvar";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Om %lu min";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12811,6 +13139,14 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Şu anda";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Tüm gün";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Bugün başka etkinlik yok";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Takvim kullanılamıyor";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Başlıksız etkinlik";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Boyutu Büyük yap";
+  if (std::strcmp(key, "agenda_free") == 0) return "Boş";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "%lu dk kaldı";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "%lu dk sonra";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13126,6 +13462,14 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Зараз";
+  if (std::strcmp(key, "agenda_all_day") == 0) return "Увесь день";
+  if (std::strcmp(key, "agenda_empty") == 0) return "Сьогодні більше немає подій";
+  if (std::strcmp(key, "agenda_unavailable") == 0) return "Календар недоступний";
+  if (std::strcmp(key, "agenda_untitled") == 0) return "Подія без назви";
+  if (std::strcmp(key, "agenda_resize") == 0) return "Збільште картку";
+  if (std::strcmp(key, "agenda_free") == 0) return "Вільно";
+  if (std::strcmp(key, "agenda_minutes_left") == 0) return "Залишилося %lu хв";
+  if (std::strcmp(key, "agenda_starts_in") == 0) return "Через %lu хв";
   return espcontrol_i18n_key_en(key);
 }
 

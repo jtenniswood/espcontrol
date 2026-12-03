@@ -151,6 +151,8 @@ class CardEmitter {
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
+      case Driver::AGENDA:
+        return true;
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));

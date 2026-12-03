@@ -1086,6 +1086,10 @@ private:
       self(o).open(t, ControlModalKind::CLIMATE);
     };
     a.control = [](void *o, PageBindingToken t) { self(o).open(t); };
+    a.agenda = [](void *o, std::string_view entity, bool request, bool& loading) {
+      return self(o).state_.agenda.view(entity, request, loading);
+    };
+    a.agenda_revision = [](void *o) { return self(o).state_.agenda.revision(); };
     a.forecast = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::WEATHER_FORECAST);
     };

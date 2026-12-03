@@ -1627,7 +1627,10 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const bool normalized_saved_occupancy = normalize_saved_config_occupancy(
       p, normalize_saved_config_occupancy_fields,
       normalize_saved_config_occupancy_options);
-  if (p.type == "flights") {
+  if (p.type == "agenda_now" || p.type == "agenda_next") {
+    const auto detail = cfg_option_value(p.options, "supporting_information");
+    p.options = detail == "off" || detail == "time_range" ? "supporting_information=" + detail : "";
+  } else if (p.type == "flights") {
     const auto area = cfg_option_value(p.options, "area");
     const bool sensor_title = cfg_option_value(p.options, "title_source") == "sensor";
     const bool custom_icon = cfg_option_value(p.options, "icon_source") == "custom";

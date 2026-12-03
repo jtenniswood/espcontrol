@@ -180,6 +180,203 @@ export const CARD_CONTRACT_MIGRATION_ACTIONS: Readonly<Record<string, MigrationA
 export const CARD_CONTRACT_RETIRED_SUBPAGE_TYPE_CODES = [] as const;
 export const CARD_CONFIG_FIELDS = ["entity", "label", "icon", "icon_on", "sensor", "unit", "type", "precision", "options"] as const satisfies readonly SavedConfigField[];
 export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
+  "agenda_next": {
+    "label": "Next",
+    "pickerKey": "agenda",
+    "allowInSubpage": true,
+    "domains": [
+      "calendar"
+    ],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "countdown",
+          "time_range"
+        ],
+        "defaultValue": "countdown",
+        "omitDefault": true
+      }
+    ],
+    "normalization": {
+      "fields": {
+        "label": {
+          "policy": "clear"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "keep"
+        },
+        "entity": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "default",
+          "value": "Event Upcoming"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "type": {
+          "policy": "default",
+          "value": "agenda_next"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Event Upcoming",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_next",
+      "precision": "",
+      "options": ""
+    }
+  },
+  "agenda_now": {
+    "label": "Now",
+    "pickerKey": "agenda",
+    "allowInSubpage": true,
+    "domains": [
+      "calendar"
+    ],
+    "options": [
+      {
+        "name": "supporting_information",
+        "label": "Supporting Information",
+        "kind": "choice",
+        "values": [
+          "off",
+          "countdown",
+          "time_range"
+        ],
+        "defaultValue": "countdown",
+        "omitDefault": true
+      }
+    ],
+    "normalization": {
+      "fields": {
+        "label": {
+          "policy": "clear"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "keep"
+        },
+        "entity": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "default",
+          "value": "Calendar Check"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "type": {
+          "policy": "default",
+          "value": "agenda_now"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": [
+        "supporting_information"
+      ]
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Calendar Check",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_now",
+      "precision": "",
+      "options": ""
+    }
+  },
+  "agenda": {
+    "label": "Calendar",
+    "allowInSubpage": true,
+    "domains": [
+      "calendar"
+    ],
+    "options": [],
+    "normalization": {
+      "fields": {
+        "label": {
+          "policy": "clear"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "clear"
+        },
+        "entity": {
+          "policy": "keep"
+        },
+        "icon": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "type": {
+          "policy": "default",
+          "value": "agenda"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": []
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda",
+      "precision": "",
+      "options": ""
+    }
+  },
   "timer": {
     "label": "Timer",
     "allowInSubpage": true,
@@ -5003,6 +5200,42 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
       "subpage": true
     }
   },
+  "agenda_now": {
+    "driver": "agenda",
+    "capabilities": {
+      "informationOnly": true,
+      "subscriptions": true,
+      "actions": false,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": false,
+      "subpage": true
+    }
+  },
+  "agenda_next": {
+    "driver": "agenda",
+    "capabilities": {
+      "informationOnly": true,
+      "subscriptions": true,
+      "actions": false,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": false,
+      "subpage": true
+    }
+  },
+  "agenda": {
+    "driver": "agenda",
+    "capabilities": {
+      "informationOnly": true,
+      "subscriptions": true,
+      "actions": false,
+      "numericControl": false,
+      "modal": false,
+      "runtimeAllocation": false,
+      "subpage": true
+    }
+  },
   "flights": {
     "driver": "flights",
     "capabilities": {
@@ -5089,7 +5322,10 @@ export const CARD_CONTRACT_SUBPAGE_TYPE_CODES: Readonly<Record<string, string>> 
   "webhook": "WH",
   "internal": "I",
   "subpage": "G",
-  "flights": "FL"
+  "flights": "FL",
+  "agenda_now": "AN",
+  "agenda_next": "AX",
+  "agenda": "AG"
 };
 export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string>> = {
   "TM": "timer",
@@ -5132,7 +5368,10 @@ export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string
   "WH": "webhook",
   "I": "internal",
   "G": "subpage",
-  "FL": "flights"
+  "FL": "flights",
+  "AN": "agenda_now",
+  "AX": "agenda_next",
+  "AG": "agenda"
 };
 export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRule>> = {
   "": true,
@@ -5225,6 +5464,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "supporting_information": "supporting_information",
   "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",
   "threshold_colors": "threshold_colors",

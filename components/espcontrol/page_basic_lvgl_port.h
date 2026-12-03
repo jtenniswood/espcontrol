@@ -29,6 +29,7 @@
 #include "page_cover_art_frame.h"
 #include "page_cover_art_view.h"
 #include "page_forecast_frame.h"
+#include "page_agenda.h"
 #include "page_image_tile_view.h"
 #include "page_lvgl_dispatch.h"
 #include "page_media_group.h"
@@ -114,6 +115,8 @@ struct PageBasicActions {
   // Optional pooled device route. Admission only; never send from this callback.
   void (*device)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
   void (*slider_toggle)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
+  const AgendaSnapshot* (*agenda)(void*, std::string_view, bool, bool&){nullptr};
+  uint32_t (*agenda_revision)(void*){nullptr};
 };
 inline const lv_style_transition_dsc_t *page_basic_push_transition() {
   static const lv_style_prop_t properties[]={LV_STYLE_BG_COLOR,LV_STYLE_PROP_INV};
@@ -503,6 +506,19 @@ class PageBasicLvglPort final:public PageRendererPort {
         BasicCardDefinition view;
         if (!prepare_basic_card(store, card, view, &strings, relay_)) return false;
         if (view.confirmation && !actions_.confirmation) return false;
+        if (view.kind == BasicCardKind::AGENDA) {
+          if (!actions_.agenda || !actions_.agenda_revision) return false;
+          if (view.agenda.view == AgendaView::TODAY) {
+            for (const auto& w : widgets_) if (!w.forecast) return false;
+          } else {
+            label_capacity = std::max(label_capacity, sizeof(AgendaAppointment::title));
+            number_capacity = std::max(number_capacity, AGENDA_DETAIL_CAPACITY);
+            for (const auto* key : {"Free", "None", "Loading", "Calendar unavailable", "Untitled event"}) {
+              const auto* caption = theme_.translate ? theme_.translate(key) : nullptr;
+              label_capacity = std::max(label_capacity, std::strlen(caption ? caption : key) + 1);
+            }
+          }
+        }
         if (view.kind == BasicCardKind::WIFI_QR) {
           if (!actions_.wifi_qr || !actions_.bound) return false;
           if (view.qr_tile) {
@@ -929,6 +945,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(index>=Slots||!active_.arena||(!cell.back&&cell.card>=active_.cards))return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     restore_label(w.icon,s.icon_layout);restore_label(w.label,s.label_layout);
+    for (auto* text : {w.label, w.value})
+      if (lv_label_get_max_lines(text)) lv_label_set_max_lines(text, 0);
     lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
     lv_obj_set_style_pad_column(w.sensor_container, s.sensor_column_gap, LV_PART_MAIN);
@@ -992,7 +1010,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     else
       lv_obj_clear_state(w.button, LV_STATE_USER_2);
     if (timer_card(s)) s.pending_target = -1;
-    if (percent_card(s) || number_card(s) || temperature_card(s)) {
+    if (percent_card(s) || number_card(s) || temperature_card(s) ||
+        (s.definition && s.definition->definition.kind == BasicCardKind::AGENDA &&
+         s.definition->definition.agenda.view == AgendaView::TODAY)) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       if (temperature_card(s)) {
@@ -1105,6 +1125,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(index>=Slots||!same(shells_[index].token,token)||!active_.arena)return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     BasicCardState value;BasicCardDefinition definition;
+    char agenda_detail[AGENDA_DETAIL_CAPACITY]{};
+    bool appointment_card = false;
     const char *glyph="\xF3\xB0\x85\x81"; // MDI arrow-left, U+F0141
     bool number=false,checked=false;
     if(s.cell.back){value.label=s.back.custom_label.empty()?theme_.back_label:s.back.custom_label;definition.custom_off=s.back.custom_color;definition.off_color=s.back.background_color;}
@@ -1115,6 +1137,25 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
+      if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY) {
+        appointment_card = true;
+        bool loading = false;
+        const auto* agenda = actions_.agenda(actions_.owner, definition.entity, true, loading);
+        const bool current = definition.agenda.view == AgendaView::NOW;
+        const auto* appointment = !agenda ? nullptr : current ? &agenda->now : &agenda->next;
+        if (appointment && appointment->present)
+          agenda_format_detail(agenda_detail, sizeof(agenda_detail), *appointment, definition.agenda.detail, current,
+                               agenda->received_ms, agenda->sampled_ms, theme_.translate);
+        if (appointment && appointment->present && appointment->title[0]) {
+          std::snprintf(value.text, sizeof(value.text), "%s", appointment->title);
+          value.formatted_label = true;
+        } else {
+          const auto* text = appointment && appointment->present ? "Untitled event"
+              : agenda ? (current ? "Free" : "None") : loading ? "Loading" : "Calendar unavailable";
+          const auto* translated = theme_.translate ? theme_.translate(text) : nullptr;
+          value.label = translated ? translated : text;
+        }
+      }
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
       if(definition.folder_mode==BasicFolderMode::CHILDREN) {
@@ -1232,9 +1273,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     else {
       if (percent_value) write_percent_sublabel(s, value.percent_slider);
       else write(w.value, s.number, active_.number_capacity,
-            value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
-                                                                                             : value.number)
-                          : std::string_view{});
+            appointment_card ? std::string_view(agenda_detail)
+            : value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
+                                                                                               : value.number)
+                            : std::string_view{});
       if(theme_.icon_font)lv_obj_set_style_text_font(w.icon,theme_.icon_font,LV_PART_MAIN);
       set_card_icon(w.icon, glyph, s.icon_layout.left);
       if (definition.kind == BasicCardKind::TEXT) {
@@ -1252,7 +1294,28 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
     const auto* weather_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
-    if (definition.kind == BasicCardKind::FLIGHTS || slider_value || weather_reading) {
+    const bool agenda_reading = agenda_detail[0] != '\0';
+    if (single_appointment(s)) {
+      const int32_t percent = agenda_reading ? 85 : 100;
+      const auto x = theme_.device_width_profile ? theme_.icon_scale_x : s.icon_layout.scale_x;
+      const auto y = theme_.device_width_profile ? theme_.icon_scale_y : s.icon_layout.scale_y;
+      lv_obj_set_style_transform_scale_x(w.icon, x * percent / 100, LV_PART_MAIN);
+      lv_obj_set_style_transform_scale_y(w.icon, y * percent / 100, LV_PART_MAIN);
+    }
+    if (appointment_card && !agenda_reading) lv_obj_set_y(w.label, 0);
+    if (agenda_reading) {
+      lv_obj_set_width(w.sensor_container, lv_pct(100));
+      lv_obj_set_width(w.value, lv_pct(100));
+      if (lv_label_get_long_mode(w.value) != LV_LABEL_LONG_WRAP)
+        lv_label_set_long_mode(w.value, LV_LABEL_LONG_WRAP);
+      lv_obj_set_style_pad_bottom(w.unit, 0, LV_PART_MAIN);
+      lv_obj_set_style_pad_column(w.sensor_container, 0, LV_PART_MAIN);
+      lv_obj_set_style_text_opa(w.value, LV_OPA_70, LV_PART_MAIN);
+      lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
+      position_reading_title(w, 0);
+    } else if (definition.kind == BasicCardKind::FLIGHTS || slider_value || weather_reading) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
@@ -1304,7 +1367,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       }
     }
-    const auto font = weather_reading ? weather_font
+    const auto font = weather_reading || agenda_reading ? weather_font
                       : slider_value && s.unit_font ? s.unit_font
                       : option ? (theme_.option_select_font ? theme_.option_select_font
                                 : theme_.media_title_font ? theme_.media_title_font
@@ -1326,6 +1389,7 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
            definition.kind == BasicCardKind::STATUS || definition.kind == BasicCardKind::WEATHER ||
            definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::FLIGHTS ||
+           definition.kind == BasicCardKind::AGENDA ||
            definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
@@ -1425,6 +1489,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     if(now_playing)media_layout_dirty_=true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
+    else if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view == AgendaView::TODAY)
+      update_agenda(s);
     else if (definition.kind == BasicCardKind::IMAGE)
       update_image(s, value);
     else if (inline_qr)
@@ -1450,6 +1516,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     seen_screen_locked_ = actions_.screen_locked && actions_.screen_locked(actions_.owner);
     seen_theme_ = theme_.revision;
     seen_forecast_ = forecasts_ ? forecasts_->revision() : 0;
+    if (actions_.agenda_revision) seen_agenda_ = actions_.agenda_revision(actions_.owner);
     seen_media_ = media_ ? media_->revision() : 0;
     seen_artwork_ = artwork_ ? artwork_->revision() : 0;
   }
@@ -1458,7 +1525,8 @@ class PageBasicLvglPort final:public PageRendererPort {
   void finish_update() override {
     bool any = false;
     for (const auto& shell : shells_)
-      any |= shell.definition && media_text(shell.definition->definition.kind);
+      any |= single_appointment(shell) ||
+             (shell.definition && media_text(shell.definition->definition.kind));
     if (!any) {
       media_layout_dirty_ = false;
       return;
@@ -1466,11 +1534,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (media_finishing_) return;
     media_finishing_ = true;
     media_layout_dirty_ = false;
-    // Resolve the grid once, then arrange all media labels and resolve their
-    // measured text boxes together. No shell forces a full-tree layout pass.
+    // Resolve the grid once, then size and fit the affected labels together.
     lv_obj_update_layout(widgets_[0].button);
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (single_appointment(shell)) {
+        size_appointment_labels(shell);
+      } else if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto value =
             read_basic_card(shell.definition->definition, {shell.token.configuration, shell.token.card},
                             state_, 2, theme_.temperature_unit, theme_.translate, media_);
@@ -1478,7 +1547,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     lv_obj_update_layout(widgets_[0].button);
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (single_appointment(shell)) {
+        const auto& w = widgets_[shell.index];
+        write_media_label(w.label, shell.label, active_.label_capacity, shell.label,
+                          lv_label_get_max_lines(w.label), true);
+        if (!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container))
+          write_media_label(w.value, shell.number, active_.number_capacity, shell.number, 1, true);
+      } else if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto& w = widgets_[shell.index];
         if (shell.media_idle) continue;
         // Native DOTS retains the full text's measured height after truncation.
@@ -1534,6 +1609,7 @@ class PageBasicLvglPort final:public PageRendererPort {
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
            theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
+           (actions_.agenda_revision && actions_.agenda_revision(actions_.owner) != seen_agenda_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
     if (global_change) return true;
@@ -1728,6 +1804,33 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
+  static bool single_appointment(const Shell& shell) {
+    return shell.cell.row_span == 1 && shell.cell.column_span == 1 &&
+           shell.definition && shell.definition->definition.kind == BasicCardKind::AGENDA &&
+           shell.definition->definition.agenda.view != AgendaView::TODAY;
+  }
+
+  void size_appointment_labels(Shell& shell) {
+    const auto& w = widgets_[shell.index];
+    auto* display = lv_obj_get_display(w.button);
+    // The 4-inch panels are 480×480 and 720×720. Keep their single-slot titles
+    // under the icon even when the label boxes suggest another line could fit.
+    const bool large_display = std::max(lv_display_get_horizontal_resolution(display),
+                                        lv_display_get_vertical_resolution(display)) > 720;
+    const auto* title_font = lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
+    const int32_t line = title_font->line_height;
+    const int32_t spacing = lv_obj_get_style_text_line_space(w.label, LV_PART_MAIN);
+    const bool has_detail = !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container);
+    const int32_t icon_height = lv_obj_get_height(w.icon) *
+        lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) / LV_SCALE_NONE;
+    const int32_t detail_height = has_detail
+        ? lv_obj_get_style_text_font(w.value, LV_PART_MAIN)->line_height : 0;
+    const int32_t available = lv_obj_get_content_height(w.button) - icon_height - detail_height - line / 3;
+    const int32_t lines = large_display && available >= 2 * line + spacing ? 2 : 1;
+    if (lv_label_get_max_lines(w.label) != lines) lv_label_set_max_lines(w.label, lines);
+    if (lv_label_get_max_lines(w.value) != 1) lv_label_set_max_lines(w.value, 1);
+  }
+
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}
@@ -2809,10 +2912,127 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_invalidate(w.forecast);
     }
   }
+  static bool agenda_has_room(const Shell& shell) {
+    return shell.cell.row_span > 1 || shell.cell.column_span > 1;
+  }
+  void update_agenda(Shell& shell) {
+    const auto& w = widgets_[shell.index];
+    if (agenda_has_room(shell)) {
+      bool loading;
+      actions_.agenda(actions_.owner, shell.definition->definition.entity, true, loading);
+    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, shell.cell.row_span == 1);
+    for (auto* object : {w.label, w.sensor_container})
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(object, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
+    lv_obj_invalidate(w.forecast);
+  }
+  void draw_agenda(const Shell& shell, lv_event_t* event) const {
+    const auto& w = widgets_[shell.index];
+    lv_area_t area;
+    lv_obj_get_coords(w.forecast, &area);
+    const int32_t width = lv_area_get_width(&area);
+    const int32_t height = lv_area_get_height(&area);
+    const bool has_room = agenda_has_room(shell);
+    const auto* font = !has_room && theme_.forecast_small_font ? theme_.forecast_small_font
+                                                               : lv_obj_get_style_text_font(w.label, LV_PART_MAIN);
+    const auto translate = [this](const char* text) {
+      const auto* value = theme_.translate ? theme_.translate(text) : nullptr;
+      return value ? value : text;
+    };
+    auto* layer = lv_event_get_layer(event);
+    const auto color = lv_obj_get_style_text_color(w.button, LV_PART_MAIN);
+    const auto measure = [&](const char* text) {
+      lv_point_t size;
+      lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+      return size.x;
+    };
+    const auto draw = [&](const char* text, int32_t x, int32_t y, int32_t available,
+                          lv_opa_t opacity = LV_OPA_COVER, lv_text_align_t align = LV_TEXT_ALIGN_LEFT) {
+      if (available <= 0 || y + font->line_height > height) return;
+      char shortened[101]{};
+      if (measure(text) > available) {
+        constexpr char dots[] = "...";
+        if (measure(dots) > available) return;
+        size_t length = copy_display_text(shortened, sizeof(shortened) - sizeof(dots) + 1, text).bytes;
+        std::memcpy(shortened + length, dots, sizeof(dots));
+        while (length && measure(shortened) > available) {
+          do { --length; } while (length && (static_cast<uint8_t>(shortened[length]) & 0xc0) == 0x80);
+          std::memcpy(shortened + length, dots, sizeof(dots));
+        }
+        text = shortened;
+      }
+      lv_draw_label_dsc_t label;
+      lv_draw_label_dsc_init(&label);
+      label.font = font;
+      label.text = text;
+      label.text_local = 1;
+      label.color = color;
+      label.opa = opacity;
+      label.align = align;
+      const lv_area_t bounds{area.x1 + x, area.y1 + y, area.x1 + x + available - 1,
+                             area.y1 + y + font->line_height - 1};
+      lv_draw_label(layer, &label, &bounds);
+    };
+    const auto& definition = shell.definition->definition;
+    if (!has_room) {
+      draw(translate("Resize to Large"), 0, 0, width);
+      return;
+    }
+    bool loading = false;
+    const auto* current = actions_.agenda(actions_.owner, definition.entity, false, loading);
+    const int32_t line = font->line_height;
+    const int32_t gap = std::max<int32_t>(2, line / 6);
+    const bool bottom = shell.cell.row_span > 1;
+    const auto* icon_font = lv_obj_get_style_text_font(w.icon, LV_PART_MAIN);
+    const int32_t icon_scale = theme_.device_width_profile ? theme_.icon_scale_y : LV_SCALE_NONE;
+    const int32_t top = bottom ? (icon_font->line_height * icon_scale + LV_SCALE_NONE - 1) /
+                                     LV_SCALE_NONE + gap : 0;
+    const int32_t row_gap = gap + 3;
+    const int32_t row_height = line + row_gap;
+    if (!current) {
+      const auto* text = loading ? "Loading" : "Calendar unavailable";
+      draw(translate(text), 0, bottom ? std::max(top, height - line) : 0, width);
+      return;
+    }
+    const auto snapshot = *current;
+    const auto* all_day = translate("All day");
+    const int32_t available_lines = (height - top + row_gap) / row_height;
+    const auto visible = agenda_visible_rows(available_lines,
+        {std::max<int32_t>(1, snapshot.days[0].count), std::max<int32_t>(1, snapshot.days[1].count)}, !bottom);
+    const int32_t section_gap = 3 * gap;
+    const int32_t split = bottom ? 0 : (width + section_gap) / 2;
+    const int32_t time_text_width = std::max(measure(all_day), measure("00:00"));
+    int32_t y = bottom ? std::max(top, height - (2 + visible[0] + visible[1]) * row_height + row_gap) : 0;
+    for (size_t day_index = 0; day_index < snapshot.days.size(); ++day_index) {
+      const auto& day = snapshot.days[day_index];
+      const int32_t x = day_index == 0 ? 0 : split;
+      const int32_t section_width = !bottom && day_index == 0 ? split - section_gap : width - x;
+      const int32_t time_width = std::min(section_width / 2, time_text_width);
+      const int32_t time_x = x + section_width - time_width;
+      if (!bottom) y = 0;
+      draw(translate(day_index == 0 ? "Today" : "Tomorrow"), x, y, section_width, LV_OPA_70);
+      y += row_height;
+      for (int32_t n = 0; n < visible[day_index]; ++n, y += row_height) {
+        if (!day.count) {
+          draw(translate("None"), x, y, section_width);
+          continue;
+        }
+        const auto& row = day.rows[n];
+        draw(row.title[0] ? row.title : translate("Untitled event"), x, y, time_x - x - 2 * gap);
+        draw(row.time[0] ? row.time : all_day, time_x, y, time_width, LV_OPA_70, LV_TEXT_ALIGN_RIGHT);
+      }
+    }
+  }
   static void forecast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     if (!port->active_.arena || !shell->token.binding) return;
+    if (shell->definition && shell->definition->definition.kind == BasicCardKind::AGENDA &&
+        shell->definition->definition.agenda.view == AgendaView::TODAY) {
+      if (lv_event_get_code(event) == LV_EVENT_DRAW_MAIN) port->draw_agenda(*shell, event);
+      return;
+    }
     if (shell->definition && shell->definition->definition.kind == BasicCardKind::WIFI_QR &&
         shell->definition->definition.qr_tile) {
       port->qr_event(*shell, event);
@@ -2842,14 +3062,19 @@ class PageBasicLvglPort final:public PageRendererPort {
                          opacity, antialias);
     }
   }
-  static void position_reading_title(const PageBasicWidgets& widgets) {
-    lv_obj_set_y(widgets.label, -lv_obj_get_height(widgets.sensor_container) - CARD_SUBLABEL_GAP);
+  static void position_reading_title(const PageBasicWidgets& widgets, int32_t gap = CARD_SUBLABEL_GAP) {
+    lv_obj_set_y(widgets.label, -lv_obj_get_height(widgets.sensor_container) - gap);
   }
   static void reading_layout_event(lv_event_t* event) {
     const auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
-    if (shell->definition && shell->definition->definition.kind == BasicCardKind::WEATHER &&
-        shell->definition->definition.weather.mode != BasicWeatherMode::CURRENT)
-      position_reading_title(shell->port->widgets_[shell->index]);
+    if (!shell->definition) return;
+    const auto& definition = shell->definition->definition;
+    const auto& widgets = shell->port->widgets_[shell->index];
+    if (definition.kind == BasicCardKind::WEATHER && definition.weather.mode != BasicWeatherMode::CURRENT)
+      position_reading_title(widgets);
+    else if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view != AgendaView::TODAY &&
+             !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(widgets.sensor_container))
+      position_reading_title(widgets, 0);
   }
   static void event(lv_event_t *event) {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
@@ -3132,7 +3357,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   size_t callbacks_{0};
   uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
       seen_timer_{0}, seen_temperature_{0}, seen_number_slider_{0}, seen_percent_slider_{0},
-      seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
+      seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0}, seen_agenda_{0},
       seen_media_{0}, seen_artwork_{0};
   mutable uint64_t seen_state_{0};
   mutable std::optional<uint64_t> entity_update_since_;

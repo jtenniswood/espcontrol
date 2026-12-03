@@ -2,6 +2,99 @@
   "baselineVersion": 1,
   "cases": [
     {
+      "name": "agenda_now: now",
+      "sourceKind": "contract",
+      "sourceType": "agenda_now",
+      "mode": "now",
+      "canonicalType": "agenda_now",
+      "web": {
+        "registration": "agenda_now",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "9cd87c269213eb18"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "agenda_next: next",
+      "sourceKind": "contract",
+      "sourceType": "agenda_next",
+      "mode": "next",
+      "canonicalType": "agenda_next",
+      "web": {
+        "registration": "agenda_next",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "4643d17eff9dc6d3"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "agenda: today",
+      "sourceKind": "contract",
+      "sourceType": "agenda",
+      "mode": "today",
+      "canonicalType": "agenda",
+      "web": {
+        "registration": "agenda",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "3412415220f869cf"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
       "name": "flights: current in area",
       "sourceKind": "contract",
       "sourceType": "flights",

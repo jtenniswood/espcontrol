@@ -34,6 +34,7 @@ Use this page when you know what you want the panel to do but are not sure which
 | Arm, disarm, or show an alarm panel | [Alarm](/card-types/alarms) | `alarm_control_panel` |
 | Start, cancel, or resume a countdown | [Timer](/card-types/timers) | `timer` |
 | Show local date, time, or date and time | [Date & Time](/card-types/calendar) | No entity required for clock modes |
+| Show today and tomorrow’s agenda, the current event, or the next event | [Calendar](/card-types/agenda) | `calendar` |
 | Show another city or timezone | [World Clock](/card-types/timezones) | No entity required |
 | Show current weather or daily high/low temperatures | [Weather](/card-types/weather) | `weather` |
 | Count aircraft flying near your home | [Flights](/card-types/flights) | Flightradar24 `sensor` |
@@ -73,6 +74,7 @@ Some names in the setup page group several related modes:
 | **Lawn Mower** | Status, Start Mowing, Dock, Pause / Resume |
 | **Alarm** | All Controls, Arm Away, Arm Home, Arm Night, Arm Vacation, Disarm |
 | **Date & Time** | Clock, Date, Time & Date, World Clock |
+| **Calendar** | Agenda, Now, Next |
 | **Media** | All Controls, Speaker Group, Play/Pause, Previous, Next, Volume, Track Position, Now Playing, Cover Art, Media Content |
 | **Cover** | All Controls, Position, Tilt, Toggle, Open, Close, Stop, Set Position |
 | **Subpage** | Generic, Switch, Lights, Climate, Presence, Media, Alarm, Cover, Garage Door, Gate, Lock, Vacuum, Lawn Mower, Weather, Sensor, Camera / Image |
@@ -83,4 +85,4 @@ Older configurations may also show **Weather Forecast**. It is kept for compatib
 
 Cards that control Home Assistant need the panel to be allowed to perform Home Assistant actions. If a control card displays correctly but tapping it does nothing, check [Enable Actions](/getting-started/home-assistant-actions).
 
-Read-only display cards such as Sensor, Presence, Date & Time, and current Weather state can still show information without sending control actions. Weather forecast modes also need Home Assistant actions permission because the panel asks Home Assistant for forecast data.
+Read-only display cards such as Sensor, Presence, Date & Time, and current Weather state can still show information without sending control actions. Calendar and Weather forecast cards need Home Assistant actions permission to request their data.

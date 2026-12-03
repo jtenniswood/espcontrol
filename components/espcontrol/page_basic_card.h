@@ -6,6 +6,7 @@
 #include "cover_command_policy.h"
 #include "image_card_view.h"
 #include "page_access_state_runtime.h"
+#include "page_agenda.h"
 #include "page_calendar_runtime.h"
 #include "page_climate_card.h"
 #include "page_confirmation_policy.h"
@@ -41,6 +42,7 @@ enum class BasicCardKind : uint8_t {
   WEATHER,
   FORECAST,
   FLIGHTS,
+  AGENDA,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,
@@ -89,6 +91,7 @@ struct BasicCardDefinition {
   MediaActionOptions media;
   union {
     weather::View forecast_view{weather::View::DAILY};
+    AgendaCardOptions agenda;
     BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
