@@ -22,7 +22,7 @@ async function requestDiagnostic(path: string, type: string, failure: string): P
     return response;
 }
 
-async function captureFrame(canvas: HTMLCanvasElement): Promise<Blob> {
+async function captureFrame(): Promise<{ png: Blob; width: number; height: number }> {
     const failure = "The panel returned an invalid frame. Try capturing again.";
     const response = await requestDiagnostic("/display-test/frame", "application/octet-stream", failure);
     const geometry = response.headers.get("X-Frame-Geometry")?.split(",").map(Number);
@@ -44,6 +44,7 @@ async function captureFrame(canvas: HTMLCanvasElement): Promise<Blob> {
     // Undo the panel's rotation and expand RGB565 without resampling.
     const [first, across, down] = pixelOrder;
     const swap = rotation === 90 || rotation === 270;
+    const canvas = document.createElement("canvas");
     canvas.width = swap ? height : width;
     canvas.height = swap ? width : height;
     const context = canvas.getContext("2d");
@@ -63,7 +64,7 @@ async function captureFrame(canvas: HTMLCanvasElement): Promise<Blob> {
     context.putImageData(image, 0, 0);
     const png = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"));
     if (!png) throw new Error("The browser could not create a PNG. Try capturing again.");
-    return png;
+    return { png, width: canvas.width, height: canvas.height };
 }
 
 export function buildDiagnosticsCard(
@@ -101,13 +102,12 @@ export function buildDiagnosticsCard(
     const preview = document.createElement("div");
     preview.className = "sp-diagnostics-preview";
     preview.hidden = true;
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", "Captured panel screen");
+    const image = document.createElement("img");
+    image.alt = "Captured panel screen";
     const dimensions = document.createElement("p");
     dimensions.className = "sp-diagnostics-note sp-diagnostics-dimensions";
     dimensions.setAttribute("role", "status");
-    preview.append(canvas, dimensions);
+    preview.append(image, dimensions);
     body.append(row, hint, actions, status, preview);
 
     function clearPreview(): void {
@@ -116,7 +116,7 @@ export function buildDiagnosticsCard(
         download.hidden = true;
         preview.hidden = true;
         dimensions.textContent = "";
-        canvas.width = canvas.height = 0;
+        image.removeAttribute("src");
     }
 
     async function getCapabilities(): Promise<DiagnosticsCapabilities> {
@@ -204,10 +204,13 @@ export function buildDiagnosticsCard(
     capture.addEventListener("click", () => {
         void run("Capturing…", async () => {
             clearPreview();
-            download.href = URL.createObjectURL(await captureFrame(canvas));
+            const { png, width, height } = await captureFrame();
+            const url = URL.createObjectURL(png);
+            image.src = url;
+            download.href = url;
             download.hidden = false;
             preview.hidden = false;
-            dimensions.textContent = `${canvas.width} × ${canvas.height} pixels`;
+            dimensions.textContent = `${width} × ${height} pixels`;
         }, "Could not capture the screen. Try again.");
     });
     logs.addEventListener("click", () => {

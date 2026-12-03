@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "lvgl.h"
+#include "lvgl_object_flags.h"
 #include "modal_draw_retirement_probe.h"
 #include "modal_test_router.h"
 #define ESPCONTROL_HA_GENERATION_HELPERS_DEFINED
@@ -243,7 +244,7 @@ struct ControlModalShell {
 ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int, const lv_font_t*,
                                            void (*hide)()) {
   auto* overlay = lv_obj_create(lv_layer_top());
-  auto* panel = lv_obj_create(overlay);
+  auto* panel = modal_test_create_panel(overlay);
   auto* close = lv_button_create(panel);
   lv_label_create(close);
   lv_obj_add_event_cb(
@@ -377,7 +378,7 @@ bool media_playback_state_has_progress(const std::string&) {
   assert(false && "managed panel must use the shared graph clock");
   return false;
 }
-void media_control_layout_modal(MediaControlCtx*);
+void media_control_layout_modal(MediaControlCtx*, const MediaControlTab* = nullptr);
 void media_control_refresh_modal(MediaControlCtx*);
 void media_control_hide_modal();
 void media_control_destroy_modal();
@@ -459,6 +460,7 @@ void media_control_clear_tab_content();
 // @production-function media_control_copy_current_speaker_state
 // @production-function media_control_find_speaker_row
 // @production-function media_control_cancel_speaker_action
+void media_control_set_volume_value(MediaControlCtx*, int);
 // @production-function media_control_speaker_action_timer_cb
 // @production-function media_control_apply_group_volume_percent
 // @production-function media_control_set_volume_value
@@ -511,11 +513,13 @@ void media_control_create_speakers_tab_content(MediaControlCtx* ctx) {
   }
   ui.speaker_action_timer = lv_timer_create(media_control_speaker_action_timer_cb, 500, nullptr);
 }
+int speaker_refreshes = 0;
 void media_control_refresh_speakers(MediaControlCtx* ctx) {
+  ++speaker_refreshes;
   for (auto* row : media_control_modal_ui().speaker_rows) media_control_copy_group_volume_to_row(ctx, row);
 }
 // @production-function media_control_ensure_tab_content
-void media_control_layout_modal(MediaControlCtx* ctx) {
+void media_control_layout_modal(MediaControlCtx* ctx, const MediaControlTab*) {
   auto& ui = media_control_modal_ui();
   if (!ctx || ui.active != ctx) return;
   if (!media_control_ensure_progress_tab_button(ctx) || !media_control_ensure_speakers_tab_button(ctx) ||
@@ -838,10 +842,12 @@ void test_panels() {
     assert(confirmations == before_confirmation + 1 && group_confirmed &&
            runtime.valid(confirmation_token));
     for (int n = 0; n < 5; ++n) {
+      const int before_tick = speaker_refreshes;
       test_now += 1000;
       media.loop();
       runtime.loop();
       assert(media_control_group_contains(ui.active, "media_player.other"));
+      if (n > 0) assert(speaker_refreshes == before_tick);
       t.send("media_player.room", "shuffle", n % 2 ? "off" : "on");
       runtime.loop();
       assert(media_control_group_contains(ui.active, "media_player.other") && confirmed->selected);
@@ -1063,12 +1069,130 @@ void test_numeric_inputs() {
   media_format_time(1e38f, time, sizeof(time));
   assert(std::strcmp(time, "--:--") == 0);
 }
+void test_page_cover(lv_display_t* display) {
+  alignas(64) static std::array<uint8_t, 480 * 8 * 4> buffer{};
+  lv_display_set_buffers(display, buffer.data(), nullptr, buffer.size(), LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t*, uint8_t*) {
+    lv_display_flush_ready(d);
+  });
+  auto* screen = lv_screen_active();
+  auto* card = lv_obj_create(screen);
+  lv_obj_set_size(card, 300, 300);
+  lv_obj_set_pos(card, 0, 0);
+  int draws = 0;
+  lv_obj_add_event_cb(card, [](lv_event_t* e) {
+    ++*static_cast<int*>(lv_event_get_user_data(e));
+  }, LV_EVENT_DRAW_MAIN, &draws);
+  auto* overlay = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(overlay);
+  lv_obj_set_size(overlay, 300, 300);
+  auto* panel = lv_obj_create(overlay);
+  lv_obj_remove_style_all(panel);
+  lv_obj_set_pos(panel, 40, 40);
+  lv_obj_set_size(panel, 200, 200);
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(panel, 24, 0);
+
+  espcontrol::modal_page_cover::attach(panel);
+  auto* cover = lv_obj_get_child(screen, -1);
+  assert(cover && !lv_obj_has_flag(cover, LV_OBJ_FLAG_CLICKABLE));
+  auto draws_card = [&](lv_area_t area) {
+    lv_refr_now(display);  // Flush pending geometry/style changes first.
+    draws = 0;
+    lv_obj_invalidate_area(screen, &area);
+    lv_refr_now(display);
+    return draws != 0;
+  };
+  const lv_area_t inside{80, 80, 95, 95};
+  assert(!draws_card(inside));
+  assert(draws_card({40, 40, 42, 42}));  // Rounded corner
+  assert(draws_card({20, 70, 50, 80}));  // Partly outside the panel
+  lv_obj_set_style_bg_opa(panel, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+  lv_obj_set_style_opa(overlay, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_opa(overlay, LV_OPA_COVER, 0);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, true);
+  assert(draws_card(inside));
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, false);
+  assert(!draws_card(inside));
+  // Expanded camera/image panels clip children to the rounded corners.
+  lv_obj_set_style_clip_corner(panel, true, 0);
+  assert(!draws_card(inside) && draws_card({40, 40, 42, 42}));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+
+  // Nested menus and the system-layer PIN keypad can outlive the panel below.
+  auto* nested = lv_obj_create(lv_layer_sys());
+  lv_obj_set_pos(nested, 70, 70);
+  lv_obj_set_size(nested, 100, 100);
+  lv_obj_set_style_bg_opa(nested, LV_OPA_COVER, 0);
+  auto child_count = lv_obj_get_child_count(screen);
+  espcontrol::modal_page_cover::attach(nested);
+  assert(lv_obj_get_child_count(screen) == child_count + 1);
+  lv_obj_delete(overlay);
+  assert(lv_obj_get_child_count(screen) == child_count && !draws_card(inside));
+  lv_obj_delete(nested);
+  assert(lv_obj_get_child_count(screen) == child_count - 1 && draws_card(inside));
+
+  // Screen first, panel second (e.g. navigation while the PIN stays up).
+  auto* temporary_screen = lv_obj_create(nullptr);
+  lv_screen_load(temporary_screen);
+  auto* persistent_panel = lv_obj_create(lv_layer_sys());
+  espcontrol::modal_page_cover::attach(persistent_panel);
+  lv_screen_load(screen);
+  assert(lv_obj_get_child_count(temporary_screen) == 0);
+  assert(lv_obj_get_child_count(screen) == child_count);
+  lv_obj_delete(temporary_screen);
+  lv_obj_delete(persistent_panel);
+  lv_obj_delete(card);
+}
+
+// @production-function media_control_layout_compact_speaker_text
+
+void test_compact_speaker_text() {
+  auto* card = lv_obj_create(lv_screen_active());
+  lv_obj_set_size(card, 300, 120);
+  MediaSpeakerRowState row;
+  row.name_label = lv_label_create(card);
+  row.volume_label = lv_label_create(card);
+  for (auto* label : {row.name_label, row.volume_label}) {
+    lv_obj_set_height(label, 25);
+    lv_obj_align(label, LV_ALIGN_LEFT_MID, 0, 0);
+  }
+
+  // A new row can receive its initial state before a layout pass.
+  media_control_layout_compact_speaker_text(&row, true);
+  lv_obj_update_layout(card);
+  lv_area_t name, volume;
+  lv_obj_get_coords(row.name_label, &name);
+  lv_obj_get_coords(row.volume_label, &volume);
+  assert(name.y2 + 1 == volume.y1);
+
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row.volume_label, true);
+  media_control_layout_compact_speaker_text(&row, false);
+  lv_obj_update_layout(card);
+  assert(lv_obj_get_y_aligned(row.name_label) == 0);
+  assert(lv_obj_get_style_translate_y(row.name_label, LV_PART_MAIN) == 0);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(row.volume_label, false);
+  media_control_layout_compact_speaker_text(&row, true);
+  lv_obj_update_layout(card);
+  lv_obj_get_coords(row.name_label, &name);
+  lv_obj_get_coords(row.volume_label, &volume);
+  assert(name.y2 + 1 == volume.y1);
+  lv_obj_delete(card);
+}
+
 int main() {
   test_numeric_inputs();
   lv_init();
   auto* display = lv_display_create(480, 480);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_panels();
+  test_page_cover(display);
+  test_compact_speaker_text();
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);
