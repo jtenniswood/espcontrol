@@ -182,14 +182,17 @@ script:
       timeout_sec: int
       use_default_timeout: bool
       image: bool
-      image_url: string
+      image_source: string
       image_sizing: string
+      image_entity: bool
     then:
       - script.stop: notification_autodismiss
       - script.stop: notification_present
+      - script.stop: image_notif_entity_timeout
       - script.execute: notification_hide
       - lambda: |-
           auto &popup = notification_popup();
+          espcontrol::ha::cancel_state_read(&popup);
           // release() invalidates the artwork service generation, even for a
           // replacement download of the same URL with a different sizing mode.
           if (popup.has_image()) id(image_notification_image)->release();
@@ -204,8 +207,10 @@ script:
           }
       - script.wait: screensaver_wake
       - lambda: |-
-          if (image) {
-            id(image_notif_request).execute(image_url, image_sizing);
+          if (image_entity) {
+            id(image_notif_request_entity).execute(image_source);
+          } else if (image) {
+            id(image_notif_request).execute(image_source, image_sizing);
           } else {
             id(notification_present).execute(false);
           }
@@ -356,7 +361,7 @@ api:
         title: string
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", "");
+        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", "", false);
     - action: send_expiring_notification
       description: Show a text notification with a timeout for this message.
       variables:
@@ -368,4 +373,4 @@ api:
           example: "5"
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", "");
+        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", "", false);
