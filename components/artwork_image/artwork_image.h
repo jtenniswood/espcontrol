@@ -241,6 +241,7 @@ class ArtworkImage : public PollingComponent,
    */
   size_t resize_(int width, int height);
   size_t get_decode_buffer_size_() const { return get_buffer_size_(this->decode_buffer_width_, this->decode_buffer_height_); }
+  void initialize_decode_buffer_();
   void fill_fit_background_();
   bool fill_fit_background_(uint8_t *buffer, int width, int height,
                             int content_width, int content_height,
