@@ -41,9 +41,11 @@ You won't be able to control any devices, it will be in a read-only state, and e
 
 ## Send a notification to the panel
 
-On the panel's ESPHome device page in Home Assistant, set **Notification timeout** to `0` to keep notifications visible until someone dismisses them, or enter a duration in seconds, such as `5`. The setting applies to new notifications sent with `send_notification` or `send_image_notification`.
+On the panel's ESPHome device page in Home Assistant, set **Notification timeout** to `0` to keep notifications visible until someone dismisses them, or enter a duration in seconds, such as `5`. The setting applies to new notifications sent with `send_notification`, `send_image_notification`, or `send_image_entity_notification`.
 
-In **Developer Tools > Actions**, choose the ESPHome action for your panel. The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
+In **Developer Tools > Actions**, choose the ESPHome action for your panel. To show an image from Home Assistant, choose `send_image_entity_notification` and enter an `image.*` or `camera.*` entity ID, such as `image.front_door`. The panel fits the whole image automatically.
+
+For a custom URL or caption, choose one of the URL actions below. The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
 
 ```yaml
 action: esphome.hall_panel_send_expiring_image_notification
@@ -60,10 +62,11 @@ data:
 | --- | --- |
 | `send_notification` | `title`, `message`, `message_id` |
 | `send_expiring_notification` | Same text fields plus `timeout` in seconds |
+| `send_image_entity_notification` | `entity_id` |
 | `send_image_notification` | Same text fields plus `image_url` and `image_sizing` |
 | `send_expiring_image_notification` | Same image fields plus `timeout` in seconds |
 
-Supply every field listed for the action. Use `""` for an unused title, message, or ID. For images, `fit` shows the whole picture and `cover` (or `""`) fills the frame. Use a panel-accessible HTTP(S) URL or a path on the configured Home Assistant artwork server. For a protected camera snapshot, pass the camera's current `entity_picture` attribute including its token. If the image fails, the panel displays the text instead.
+Supply every field listed for the action. Use `""` for an unused title, message, or ID. For the URL actions, `fit` shows the whole picture and `cover` (or `""`) fills the frame. Use a panel-accessible HTTP(S) URL or a path on the configured Home Assistant artwork server. For a protected camera snapshot, pass the camera's current `entity_picture` attribute including its token. If the image fails, the panel displays the text instead.
 
 Tap the popup or the back button in the top-left corner to send `esphome.notification_acknowledged`. Expiry sends `esphome.notification_expired`. Both Home Assistant events carry `device_name` and `message_id` and require the permission enabled above. A popup arriving during an active alarm waits for the alarm controls to close before its timeout starts. Sending a new notification replaces the previous one silently, including any pending image download.
 

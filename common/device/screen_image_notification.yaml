@@ -17,6 +17,42 @@ artwork_image:
           if (notification_popup().fallback()) id(notification_present).execute(false);
 
 script:
+  - id: image_notif_request_entity
+    parameters:
+      entity_id: string
+    then:
+      - lambda: |-
+          const auto entity = navigation_trim(entity_id);
+          auto proxy = image_card_entity_proxy_path(entity);
+          const auto object_start = entity.find('.') + 1;
+          if (proxy.empty() || object_start == entity.size() ||
+              entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", object_start) != std::string::npos ||
+              id(cover_art_home_assistant_base_url).empty() ||
+              !ha_internal_heap_available("notification image lookup")) {
+            id(image_notif_request).execute("", "fit");
+            return;
+          }
+
+          const bool requested = espcontrol::ha::read_state_once(
+              &notification_popup(), entity, "access_token",
+              [proxy = std::move(proxy)](esphome::StringRef token_ref) {
+                id(image_notif_entity_timeout).stop();
+                const auto token = string_ref_limited(token_ref, 64);
+                const bool valid = !token.empty() && token.size() == token_ref.size() &&
+                    token.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "", "fit");
+              });
+          if (requested) id(image_notif_entity_timeout).execute();
+          else id(image_notif_request).execute("", "fit");
+
+  - id: image_notif_entity_timeout
+    mode: restart
+    then:
+      - delay: 5s
+      - lambda: |-
+          espcontrol::ha::cancel_state_read(&notification_popup());
+          id(image_notif_request).execute("", "fit");
+
   - id: image_notif_request
     parameters:
       image_url: string
@@ -85,6 +121,16 @@ script:
 
 api:
   actions:
+    - action: send_image_entity_notification
+      description: Show the whole image from a Home Assistant image or camera entity.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+      then:
+        - lambda: |-
+            id(notification_receive).execute("", "", "", 0, true, true, entity_id, "", true);
     - action: send_image_notification
       description: Show an image notification using the panel's Notification timeout setting.
       variables:
@@ -95,7 +141,7 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing);
+            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing, false);
     - action: send_expiring_image_notification
       description: Show an image notification with a timeout for this message.
       variables:
@@ -110,4 +156,4 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing);
+            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing, false);
