@@ -29,7 +29,7 @@ extern "C" const Subscription *__real__ZNK7esphome3api9APIServer13get_state_subE
 
 namespace espcontrol::ha::native_lookup {
 RuntimeSubscriptions &runtime_subscriptions() {
-  static RuntimeSubscriptions entries(esphome::RAMAllocator<Subscription>(esphome::RAMAllocator<Subscription>::ALLOC_EXTERNAL));
+  static RuntimeSubscriptions entries;
   return entries;
 }
 

@@ -6,6 +6,7 @@
 // Main-loop native API lookup. No SDK class layout or protected parent access.
 #include "prepared_native_ha_subscription_index.h"
 #include "device_ui_limits.h"
+#include "external_memory_allocator.h"
 #include "esphome/components/api/api_server.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/version.h"
@@ -28,7 +29,7 @@ inline Owner &owner() {
 }
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
 using Subscription = esphome::api::APIServer::HomeAssistantStateSubscription;
-using RuntimeSubscriptions = std::vector<Subscription, esphome::RAMAllocator<Subscription>>;
+using RuntimeSubscriptions = std::vector<Subscription, EspControlExternalAllocator<Subscription>>;
 RuntimeSubscriptions &runtime_subscriptions();
 size_t stock_subscription_count(const esphome::api::APIServer &server);
 #else
