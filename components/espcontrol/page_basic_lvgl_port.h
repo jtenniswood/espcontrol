@@ -954,7 +954,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_text_font(w.unit, theme_.child_unit_font,
                                    LV_PART_MAIN);
     }
-    if (theme_.label_lines > 0) {
+    s.definition=cell.back?nullptr:prepared(active_)+cell.card;
+    if (s.definition && s.definition->definition.kind == BasicCardKind::TEXT) {
+      lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
+      lv_obj_set_size(w.label, lv_pct(100), LV_SIZE_CONTENT);
+      lv_obj_set_style_max_height(w.label, lv_pct(100), LV_PART_MAIN);
+      lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    } else if (theme_.label_lines > 0) {
       const int lines = cell.row_span > 1 && theme_.label_lines_tall > 0
                             ? theme_.label_lines_tall
                             : theme_.label_lines;
@@ -975,7 +981,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(w.value) != s.value_mode) lv_label_set_long_mode(w.value, s.value_mode);
     if (w.slider) lv_slider_set_range(w.slider, 0, 100);
     s.token=token;s.pressed={};s.cell=cell;s.back=back;
-    s.definition=cell.back?nullptr:prepared(active_)+cell.card;
     // USER_1 selects alarm-only pressed colors without masking another family's existing press style.
     if (s.definition && s.definition->definition.kind == BasicCardKind::ALARM)
       lv_obj_add_state(w.button, LV_STATE_USER_1);
@@ -1232,6 +1237,13 @@ class PageBasicLvglPort final:public PageRendererPort {
                           : std::string_view{});
       if(theme_.icon_font)lv_obj_set_style_text_font(w.icon,theme_.icon_font,LV_PART_MAIN);
       set_card_icon(w.icon, glyph, s.icon_layout.left);
+      if (definition.kind == BasicCardKind::TEXT) {
+        const auto* icon_font = glyph[0] ? lv_obj_get_style_text_font(w.icon, LV_PART_MAIN) : nullptr;
+        // LVGL subtracts the margin from the parent height when resolving the percentage limit.
+        const lv_coord_t margin = icon_font ? icon_font->line_height : s.label_layout.margin_top;
+        if (lv_obj_get_style_margin_top(w.label, LV_PART_MAIN) != margin)
+          lv_obj_set_style_margin_top(w.label, margin, LV_PART_MAIN);
+      }
       const auto *label_font = s.token.page != 0 && theme_.child_label_font
                                    ? theme_.child_label_font
                                    : theme_.label_font;
@@ -1627,7 +1639,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const lv_font_t* font{nullptr};
     lv_coord_t x{0}, y{0}, width{0}, height{0}, maximum{0}, line_space{0}, letter_space{0}, scale_x{256},
         scale_y{256};
-    lv_coord_t left{0}, top{0}, right{0}, bottom{0};
+    lv_coord_t left{0}, top{0}, right{0}, bottom{0}, margin_top{0};
     lv_align_t align{LV_ALIGN_DEFAULT};
     lv_text_align_t text_align{LV_TEXT_ALIGN_AUTO};
     lv_label_long_mode_t mode{LV_LABEL_LONG_WRAP};
@@ -1647,6 +1659,7 @@ class PageBasicLvglPort final:public PageRendererPort {
             lv_obj_get_style_pad_top(label, LV_PART_MAIN),
             lv_obj_get_style_pad_right(label, LV_PART_MAIN),
             lv_obj_get_style_pad_bottom(label, LV_PART_MAIN),
+            lv_obj_get_style_margin_top(label, LV_PART_MAIN),
             lv_obj_get_style_align(label, LV_PART_MAIN),
             lv_obj_get_style_text_align(label, LV_PART_MAIN),
             lv_label_get_long_mode(label)};
@@ -1666,6 +1679,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_pad_top(label, layout.top, LV_PART_MAIN);
     lv_obj_set_style_pad_right(label, layout.right, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(label, layout.bottom, LV_PART_MAIN);
+    if (lv_obj_get_style_margin_top(label, LV_PART_MAIN) != layout.margin_top)
+      lv_obj_set_style_margin_top(label, layout.margin_top, LV_PART_MAIN);
     if (lv_label_get_long_mode(label) != layout.mode) lv_label_set_long_mode(label, layout.mode);
   }
   struct Shell {
