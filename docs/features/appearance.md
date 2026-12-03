@@ -79,7 +79,7 @@ Ctrl-click or Command-click to toggle individual elements, or Shift-click to sel
 
 The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 
-Long readings are truncated. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Choose element** lists them even when they are hidden in the preview. The preview uses example sensor values; check the physical panel with your actual readings.
+The editor shows each reading at its full width when it fits. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Choose element** lists them even when they are hidden in the preview. The physical panel may shorten long readings, so check it with your actual sensor values.
 
 ### Available elements
 

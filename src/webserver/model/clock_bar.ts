@@ -7,7 +7,7 @@ export const CLOCK_BAR_CATALOG = {
   battery: { label: "Battery level", unit: "%", sample: "85", precision: 0 },
   power: { label: "Power", unit: "W", sample: "320", precision: 0 },
   energy: { label: "Energy", unit: "kWh", sample: "4.2", precision: 1 },
-  illuminance: { label: "Illuminance", unit: "lx", sample: "250", precision: 0 },
+  illuminance: { label: "Illuminance", unit: "lx", sample: "1721", precision: 0 },
   pressure: { label: "Pressure", unit: "hPa", sample: "1013", precision: 0 },
   co2: { label: "CO₂", unit: "ppm", sample: "650", precision: 0 },
   time: { label: "Clock", unit: "", sample: "12:34", precision: 0 },

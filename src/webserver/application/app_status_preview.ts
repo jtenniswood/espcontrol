@@ -303,21 +303,12 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             const gap = Math.max(4, width * .006);
             for (const element of Object.values(elements)) {
                 element.style.display = "";
-                element.style.width = "";
+                element.style.width = "max-content";
             }
             if (title) { title.style.width = ""; title.style.display = ""; }
-            const first = items[0];
-            const style = first ? getComputedStyle(elements[first.id]!) : null;
-            const horizontalInset = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
-                parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) : 0;
-            const contentGap = style ? parseFloat(style.columnGap) : 0;
-            const measured = items.map(item => {
-                const element = elements[item.id]!;
-                const children = Array.from(element.children) as HTMLElement[];
-                const contentWidth = children.reduce((sum, child) => sum + child.scrollWidth, 0);
-                const desired = Math.min(width * .35, Math.max(28, contentWidth + (children.length - 1) * contentGap + horizontalInset));
-                return { id: item.id, group: item.group, width: desired };
-            });
+            const measured = items.map(({ id, group }) => ({
+                id, group, width: Math.ceil(elements[id]!.getBoundingClientRect().width),
+            })).filter(item => item.width <= width);
             let titleWidth = 0;
             if (title) {
                 const range = document.createRange();

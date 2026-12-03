@@ -10247,10 +10247,28 @@ async function assertEditableClockBar(browser, testCase) {
     await topbar.click();
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
     await command("Add element");
-    await page.locator("#sp-clockbar-add-type").selectOption("network");
+    await page.locator("#sp-clockbar-add-type").selectOption("illuminance");
+    await page.locator("#sp-clockbar-entity").fill("sensor.room_illuminance");
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     assert.equal(clockBar.layout.items.length, 1, "the toolbar can populate an empty bar");
+    const lux = topbar.locator(".sp-clockbar-value");
+    assert.equal(await lux.innerText(), "1721lx");
+    await lux.evaluate(async reading => {
+      const item = reading.parentElement;
+      const bar = item.closest(".sp-topbar");
+      // The full reading fits in this bar but exceeds the former 35% item cap.
+      bar.style.width = Math.ceil(item.getBoundingClientRect().width * 2 + 12) + "px";
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    assert(await lux.evaluate(reading => {
+      const range = document.createRange();
+      range.selectNodeContents(reading);
+      const text = range.getBoundingClientRect();
+      const bounds = reading.getBoundingClientRect();
+      return text.right <= bounds.right + 0.5 && text.left >= bounds.left - 0.5 &&
+        reading.parentElement.getBoundingClientRect().width > (reading.closest(".sp-topbar").clientWidth - 12) * 0.35;
+    }), "the preview shows the full illuminance reading in a narrow bar");
     await page.setViewportSize({ width: 320, height: 740 });
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({
       ...humidity, id: "full" + index, label: "Room humidity " + (index + 1), group: "right",
