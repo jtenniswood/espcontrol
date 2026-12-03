@@ -10,6 +10,7 @@ struct Element {
   std::string id, type, group, source, entity, label, unit;
   int precision = 0;
   std::string icon;
+  bool subtle = false;
 };
 inline bool sensor_type(const std::string &type) {
   for (const char *name : {"temperature", "humidity", "battery", "power", "energy", "illuminance", "pressure", "co2"})

@@ -27,6 +27,7 @@ export interface ClockBarElement {
   unit: string;
   precision: number;
   icon?: string;
+  prominence?: "normal" | "subtle";
 }
 export interface ClockBarLayout { version: 1; items: ClockBarElement[] }
 export const CLOCK_BAR_MAX_ITEMS = 12;
@@ -53,13 +54,16 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
         !["ha", "local"].includes(item.source) || typeof item.entity !== "string" || item.entity.length > 120 ||
         typeof item.label !== "string" || item.label.length > 32 || typeof item.unit !== "string" || item.unit.length > 12 ||
         !Number.isInteger(item.precision) || item.precision < 0 || item.precision > 3 ||
+        (item.prominence !== undefined && (item.type !== "battery" ||
+          (item.prominence !== "normal" && item.prominence !== "subtle"))) ||
         (item.icon !== undefined && (typeof item.icon !== "string" || item.icon.length > 48 ||
           (item.icon !== "" && !GENERATED_ICON_NAMES.includes(item.icon)))))
       throw new Error("Invalid clock bar element");
     ids.add(item.id);
     return { id: item.id, type: item.type, group: item.group, source: item.source, entity: item.entity,
       label: item.label, unit: item.unit, precision: item.precision,
-      ...(item.icon === undefined ? {} : { icon: item.icon }) };
+      ...(item.icon === undefined ? {} : { icon: item.icon }),
+      ...(item.prominence === undefined ? {} : { prominence: item.prominence }) };
   });
   const result: ClockBarLayout = { version: 1, items };
   if (new TextEncoder().encode(JSON.stringify(result)).length > CLOCK_BAR_MAX_BYTES)

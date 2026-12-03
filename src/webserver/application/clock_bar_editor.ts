@@ -47,10 +47,14 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const unitField = fieldWithControl("Unit", unit.id, unit);
     const precision = selectField("Unit Precision", "sp-clockbar-precision",
       [["0", "10"], ["1", "10.2"]], String(Math.min(draft.precision, 1)));
-    panel.append(type.field, entityField, unitField, precision.field, error);
+    const prominence = selectField("Prominence", "sp-clockbar-prominence",
+      [["normal", "Normal"], ["subtle", "Subtle"]], draft.prominence ?? "normal");
+    panel.append(type.field, entityField, unitField, precision.field, prominence.field, error);
     function updateFields() {
       const sensor = isClockBarSensor(type.select.value);
-      const displaysNumber = sensor && type.select.value !== "battery";
+      const battery = type.select.value === "battery";
+      const displaysNumber = sensor && !battery;
+      prominence.field.hidden = !battery;
       entityField.hidden = !sensor;
       unitField.hidden = !displaysNumber;
       precision.field.hidden = !displaysNumber;
@@ -90,6 +94,8 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
         return;
       }
       if (!isClockBarSensor(next.type)) { next.entity = ""; next.label = ""; next.unit = ""; next.source = "ha"; next.precision = 0; delete next.icon; }
+      if (next.type === "battery" && prominence.select.value === "subtle") next.prominence = "subtle";
+      else delete next.prominence;
       save.disabled = true;
       try {
         const current = clockBar.layout();

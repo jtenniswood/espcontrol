@@ -92,6 +92,7 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
     lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_CLICKABLE);
     widget.label = lv_label_create(widget.box);
+    if (item.subtle) lv_obj_set_style_text_opa(widget.label, LV_OPA_80, LV_PART_MAIN);
     lv_label_set_long_mode(widget.label, LV_LABEL_LONG_DOT);
     lv_obj_clear_flag(widget.label, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_width(widget.label, lv_pct(100));

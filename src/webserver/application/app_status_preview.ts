@@ -281,6 +281,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             const content = document.createElement("span");
             if (item.type === "battery") {
                 content.className = item.entity ? "mdi mdi-battery-90" : "mdi mdi-battery-unknown";
+                if (item.prominence === "subtle") content.style.opacity = "0.8";
                 content.setAttribute("aria-hidden", "true");
             } else if (isClockBarSensor(item.type)) {
                 if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));
