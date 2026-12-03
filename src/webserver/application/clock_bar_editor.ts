@@ -16,6 +16,7 @@ const clockBarTypeTiles: Record<ClockBarType, { icon: string; description: strin
   illuminance: { icon: "weather-sunny", description: "Show the light level in lux." },
   pressure: { icon: "gauge", description: "Show a pressure sensor reading." },
   co2: { icon: "leaf", description: "Show the carbon dioxide level." },
+  weather: { icon: "weather-partly-cloudy", description: "Show the current weather as an icon." },
   time: { icon: "clock-outline", description: "Show the current time." },
   network: { icon: "cog", description: "Show connection status and open panel settings." },
   night: { icon: "weather-night", description: "Show when night mode is active." },
@@ -75,14 +76,16 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
   function showForm(draft: ClockBarElement, editing: boolean) {
     const panel = showPanel(CLOCK_BAR_CATALOG[draft.type].label);
     const sensor = isClockBarSensor(draft.type);
+    const weather = draft.type === "weather";
     const displaysNumber = sensor && draft.type !== "battery";
     const error = document.createElement("p"); error.className = "sp-banner sp-error"; error.hidden = true;
     error.setAttribute("role", "alert");
     const showError = (message: string) => { error.textContent = message; error.hidden = false; };
     const { selectField, fieldWithControl, textInput } = dependencies.fields;
-    const entity = dependencies.entityInput("sp-clockbar-entity", draft.entity, "sensor.room_temperature", ["sensor"]);
+    const entity = dependencies.entityInput("sp-clockbar-entity", draft.entity,
+      weather ? "weather.home" : "sensor.room_temperature", [weather ? "weather" : "sensor"]);
     entity.maxLength = 120;
-    const entityField = fieldWithControl("Home Assistant sensor", entity.id, entity);
+    const entityField = fieldWithControl(weather ? "Home Assistant weather entity" : "Home Assistant sensor", entity.id, entity);
     const unit = textInput("sp-clockbar-unit", draft.unit, "e.g. °C");
     unit.maxLength = 12;
     const unitField = fieldWithControl("Unit", unit.id, unit);
@@ -90,7 +93,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
       [["0", "10"], ["1", "10.2"]], String(Math.min(draft.precision, 1)));
     const prominence = selectField("Prominence", "sp-clockbar-prominence",
       [["normal", "Normal"], ["subtle", "Subtle"]], draft.prominence ?? "normal");
-    entityField.hidden = !sensor;
+    entityField.hidden = !sensor && !weather;
     unitField.hidden = !displaysNumber;
     precision.field.hidden = !displaysNumber;
     panel.append(entityField, unitField, precision.field, prominence.field, error);
@@ -128,7 +131,14 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
         showError("Choose a Home Assistant sensor before saving.");
         return;
       }
-      if (!isClockBarSensor(next.type)) { next.entity = ""; next.label = ""; next.unit = ""; next.source = "ha"; next.precision = 0; delete next.icon; }
+      if (weather && !/^weather\.[a-z0-9_]+$/.test(next.entity)) {
+        showError("Choose a Home Assistant weather entity before saving.");
+        return;
+      }
+      if (!sensor) {
+        if (!weather) next.entity = "";
+        next.label = ""; next.unit = ""; next.source = "ha"; next.precision = 0; delete next.icon;
+      }
       if (prominence.select.value === "subtle") next.prominence = "subtle";
       else delete next.prominence;
       save.disabled = true;
@@ -145,7 +155,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     });
     rightGroup.appendChild(save);
     actions.appendChild(rightGroup);
-    (sensor ? entity : prominence.select).focus();
+    (sensor || weather ? entity : prominence.select).focus();
   }
   async function remove(ids: readonly string[]): Promise<boolean> {
     return clockBar.saveLayout({ version: 1, items: clockBar.layout().items.filter(item => !ids.includes(item.id)) });

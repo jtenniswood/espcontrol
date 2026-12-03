@@ -86,6 +86,7 @@ The editor shows each reading at its full width when it fits. When the bar is fu
 ### Available elements
 
 - **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose a numeric Home Assistant `sensor` entity. New elements start on the left.
+- **Current Weather:** shows a condition icon from a Home Assistant `weather` entity.
 - **Clock:** follows the device's [time format and timezone](/settings/system#time).
 - **Settings:** shows network status. Tap it on the panel to open Settings.
 - **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.

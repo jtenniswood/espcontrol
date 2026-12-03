@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 header = (root / 'components/espcontrol/editable_clock_bar.h').read_text()
-start = header.index('inline bool uses_ha_sensor(')
+start = header.index('inline bool uses_ha_entity(')
 end = header.index('inline void rebuild(', start)
 program = r'''
 #include <cassert>
@@ -17,10 +17,12 @@ program = r'''
 #include <string>
 #include <vector>
 #include "clock_bar_layout.h"
+#include "weather_condition.h"
 using namespace espcontrol::clockbar;
+namespace weather = espcontrol::weather;
 namespace esphome { using StringRef = std::string; }
 constexpr unsigned SUBSCRIPTION_SCOPE = 1u << 4;
-struct Widget { Element config; float value = NAN; };
+struct Widget { Element config; float value = NAN; uint8_t weather_condition = espcontrol::weather::condition_index({}); };
 struct Runtime { unsigned generation = 0; std::vector<Widget> widgets; std::vector<std::string> subscribed_entities; };
 Runtime &runtime() { static Runtime state; return state; }
 struct Subscription { std::string entity; std::function<void(esphome::StringRef)> callback; };
@@ -67,6 +69,14 @@ int main() {
  assert(state.widgets[1].value == 63 && state.widgets[0].value == 42);
  subscriptions[1].callback("unavailable"); assert(std::isnan(state.widgets[1].value));
  state.widgets.clear(); bind(); assert(announces == 2 && subscriptions.empty() && resets == 4);
+ Element current_weather; current_weather.type = "weather"; current_weather.source = "ha"; current_weather.entity = "weather.home";
+ state.widgets = {{current_weather}};
+ bind();
+ assert(announces == 3 && subscriptions.size() == 1);
+ subscriptions.front().callback("sunny");
+ assert(espcontrol::weather::CONDITION_ROWS[state.widgets.front().weather_condition].state == "sunny");
+ subscriptions.front().callback("rainy");
+ assert(espcontrol::weather::CONDITION_ROWS[state.widgets.front().weather_condition].state == "rainy");
 }
 '''
 with tempfile.TemporaryDirectory(prefix='clock-bar-subscriptions-') as directory:

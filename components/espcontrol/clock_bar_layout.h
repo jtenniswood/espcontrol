@@ -18,7 +18,7 @@ inline bool sensor_type(const std::string &type) {
   return false;
 }
 inline bool valid_type(const std::string &type) {
-  return sensor_type(type) || type == "time" || type == "network" || type == "night" || type == "device_battery";
+  return sensor_type(type) || type == "weather" || type == "time" || type == "network" || type == "night" || type == "device_battery";
 }
 struct MeasuredItem { size_t index; std::string group; int width; };
 struct Placement { size_t index; int x, width; };

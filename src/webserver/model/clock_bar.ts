@@ -10,6 +10,7 @@ export const CLOCK_BAR_CATALOG = {
   illuminance: { label: "Illuminance", unit: "lx", precision: 0 },
   pressure: { label: "Pressure", unit: "hPa", precision: 0 },
   co2: { label: "CO₂", unit: "ppm", precision: 0 },
+  weather: { label: "Current Weather", unit: "", precision: 0 },
   time: { label: "Clock", unit: "", precision: 0 },
   network: { label: "Settings", unit: "", precision: 0 },
   night: { label: "Night mode", unit: "", precision: 0 },
@@ -33,7 +34,7 @@ export interface ClockBarLayout { version: 1; items: ClockBarElement[] }
 export const CLOCK_BAR_MAX_ITEMS = 12;
 export const CLOCK_BAR_MAX_BYTES = 4096;
 export function isClockBarSensor(type: ClockBarType): boolean {
-  return !["time", "network", "night", "device_battery"].includes(type);
+  return !["weather", "time", "network", "night", "device_battery"].includes(type);
 }
 export function createClockBarElement(type: ClockBarType, group: ClockBarGroup, existing: readonly ClockBarElement[]): ClockBarElement {
   let index = 1;
@@ -52,6 +53,7 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
     if (!item || typeof item.id !== "string" || !/^[a-zA-Z0-9_-]{1,24}$/.test(item.id) || ids.has(item.id) ||
         !Object.prototype.hasOwnProperty.call(CLOCK_BAR_CATALOG, item.type) || !["left", "middle", "right"].includes(item.group) ||
         !["ha", "local"].includes(item.source) || typeof item.entity !== "string" || item.entity.length > 120 ||
+        (item.type === "weather" && (item.source !== "ha" || (item.entity !== "" && !/^weather\.[a-z0-9_]+$/.test(item.entity)))) ||
         typeof item.label !== "string" || item.label.length > 32 || typeof item.unit !== "string" || item.unit.length > 12 ||
         !Number.isInteger(item.precision) || item.precision < 0 || item.precision > 3 ||
         (item.prominence !== undefined && item.prominence !== "normal" && item.prominence !== "subtle") ||

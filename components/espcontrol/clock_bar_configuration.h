@@ -33,6 +33,9 @@ inline bool parse(const std::string &value, std::vector<Element> &output) {
           (item.source != "ha" && item.source != "local") || item.entity.size() > 120 ||
           item.label.size() > 128 || item.unit.size() > 48 || !raw["precision"].is<int>()) return false;
       for (char c : item.id) if (!std::isalnum(static_cast<unsigned char>(c)) && c != '_' && c != '-') return false;
+      if (item.type == "weather" && (item.source != "ha" ||
+          (!item.entity.empty() && (item.entity.compare(0, 8, "weather.") != 0 || item.entity.size() == 8 ||
+            item.entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", 8) != std::string::npos)))) return false;
       item.precision = raw["precision"].as<int>();
       if (item.precision < 0 || item.precision > 3) return false;
       if (!raw["icon"].isUnbound()) {

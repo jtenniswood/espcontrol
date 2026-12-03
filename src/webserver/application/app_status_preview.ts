@@ -328,7 +328,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 content.className = "sp-clockbar-clock";
                 if (!els.clock) els.clock = content;
             } else {
-                const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) : "weather-night";
+                const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) :
+                    item.type === "weather" ? "weather-sunny-off" : "weather-night";
                 content.className = "mdi mdi-" + icon;
                 if (item.type === "network") content.setAttribute("data-clockbar-network", "");
             }

@@ -9937,13 +9937,13 @@ async function assertClockBarLivePreview(browser, testCase) {
     ["pressure", "pressure", "middle", "hPa"],
     ["centre-lux", "illuminance", "middle", "lx"],
     ["battery", "battery", "right", "%"],
-    ["network", "network", "right", ""],
+    ["weather", "weather", "right", ""],
   ].map(([id, type, group, unit]) => ({
-    id, type, group, unit, source: "ha", entity: "sensor." + (type === "illuminance" ? "lux" : type), label: "", precision: 0,
+    id, type, group, unit, source: "ha", entity: type === "weather" ? "weather.home" : "sensor." + (type === "illuminance" ? "lux" : type), label: "", precision: 0,
   }));
   const layout = { version: 1, items };
   const readings = [
-    [64, "10°"], [110, "577lx"], [96, "15:28"], [144, "1034hPa"], [95, "577lx"], [49, "\u{F007B}"], [64, "\u{F0928}"],
+    [64, "10°"], [110, "577lx"], [96, "15:28"], [144, "1034hPa"], [95, "577lx"], [49, "\u{F007B}"], [64, "\u{F0599}"],
   ].map(([width, text]) => ({ width, text }));
   const clockBar = { layout, posts: [], preview: null };
   const nativeState = nativeConfigState(testCase.slug);
@@ -9964,6 +9964,8 @@ async function assertClockBarLivePreview(browser, testCase) {
     const bar = page.locator(".sp-topbar.sp-clockbar-live");
     await bar.waitFor({ timeout: 10000 });
     assert.equal(await bar.locator('[data-clockbar-item="battery"]').innerText(), readings[5].text);
+    const weatherIcon = bar.locator('[data-clockbar-item="weather"] .mdi');
+    assert.equal(await weatherIcon.innerText(), "\u{F0599}", "current weather displays only the sunny glyph");
     const centreLux = bar.locator('[data-clockbar-item="centre-lux"]');
     const liveLeftLux = bar.locator('[data-clockbar-item="left-lux"]');
     const pressure = bar.locator('[data-clockbar-item="pressure"]');
@@ -9994,9 +9996,11 @@ async function assertClockBarLivePreview(browser, testCase) {
     assert.equal(await pressure.innerText(), "1034hPa", "an empty poll during the save keeps the existing reading");
     assert.equal(await pressure.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.6");
     readings[1] = { width: 140, text: "17210lx" };
+    readings[6] = { width: 64, text: "\u{F0597}" };
     clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 720, readings };
     await centreLux.waitFor({ state: "hidden", timeout: 10000 });
     assert.equal(await liveLeftLux.innerText(), "17210lx");
+    assert.equal(await weatherIcon.innerText(), "\u{F0597}", "the icon follows the live condition");
     assert.equal(await pressure.innerText(), "1034hPa");
     console.log("Live clock bar matches the device’s readings, widths and overflow.");
   } finally { await context.close(); }
@@ -10395,11 +10399,18 @@ async function assertEditableClockBar(browser, testCase) {
     await topbar.evaluate(bar => { bar.style.width = ""; });
     await topbar.locator(".sp-clockbar-right").hover();
     await topbar.getByRole("button", {name: "Add clock bar element to Right"}).click();
-    await typePicker.getByRole("button", { name: "Night mode", exact: true }).click();
+    await typePicker.getByRole("button", { name: "Current Weather", exact: true }).click();
+    const weatherEntity = overlay.getByLabel("Home Assistant weather entity");
+    assert.equal(await overlay.getByLabel("Unit", { exact: true }).isVisible(), false);
+    await weatherEntity.fill("sensor.temperature");
+    await overlay.getByRole("button", {name: "Add element", exact: true}).click();
+    await overlay.getByRole("alert").getByText("Choose a Home Assistant weather entity before saving.").waitFor();
+    await weatherEntity.fill("weather.home");
     await overlay.getByRole("button", {name: "Add element", exact: true}).click();
     await overlay.waitFor({state: "hidden"});
-    assert.equal(clockBar.layout.items.find(item => item.type === "night")?.group, "right",
-      "the right group shortcut adds directly to that group");
+    const weather = clockBar.layout.items.find(item => item.type === "weather");
+    assert.equal(weather?.group, "right", "the right group shortcut adds directly to that group");
+    assert.equal(weather?.entity, "weather.home");
     const barBounds = await topbar.boundingBox();
     const visible = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items =>
       items.map(item => ({ id: item.dataset.clockbarItem, left: item.getBoundingClientRect().left }))

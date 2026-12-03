@@ -4,6 +4,7 @@
 #include "clock_bar.h"
 #include "clock_bar_layout.h"
 #include "clock_bar_configuration.h"
+#include "weather_condition.h"
 
 // Included after button_grid.h: uses its shared HA binding and numeric parsing helpers.
 namespace espcontrol::clockbar {
@@ -13,6 +14,7 @@ struct Widget {
   lv_obj_t *box = nullptr, *label = nullptr, *sensor_icon = nullptr;
   int sensor_icon_width = 0;
   float value = NAN;
+  uint8_t weather_condition = weather::condition_index({});
 };
 struct Runtime {
   std::string serialized;
@@ -52,14 +54,14 @@ inline void register_settings_access(lv_obj_t *layer) {
     if (lv_event_get_target(event) == runtime().settings_layer) raise_settings();
   }, LV_EVENT_CHILD_CHANGED, nullptr);
 }
-inline bool uses_ha_sensor(const Element &item) {
-  return sensor_type(item.type) && item.source == "ha" && !item.entity.empty();
+inline bool uses_ha_entity(const Element &item) {
+  return (sensor_type(item.type) || item.type == "weather") && item.source == "ha" && !item.entity.empty();
 }
 inline void bind() {
   auto &state = runtime();
   std::vector<std::string> entities;
   for (const auto &widget : state.widgets)
-    if (uses_ha_sensor(widget.config)) entities.push_back(widget.config.entity);
+    if (uses_ha_entity(widget.config)) entities.push_back(widget.config.entity);
   std::sort(entities.begin(), entities.end());
   entities.erase(std::unique(entities.begin(), entities.end()), entities.end());
   const auto generation = ha_subscription_generation();
@@ -72,8 +74,13 @@ inline void bind() {
     subscribed = ha_subscribe_state(entity, [entity](esphome::StringRef value) {
       float number = NAN;
       if (!parse_float_ref(value, number) || !std::isfinite(number)) number = NAN;
-      for (auto &widget : runtime().widgets)
-        if (uses_ha_sensor(widget.config) && widget.config.entity == entity) widget.value = number;
+      for (auto &widget : runtime().widgets) {
+        if (!uses_ha_entity(widget.config) || widget.config.entity != entity) continue;
+        if (widget.config.type == "weather")
+          widget.weather_condition = weather::condition_index({value.c_str(), value.size()});
+        else
+          widget.value = number;
+      }
     }, SUBSCRIPTION_SCOPE, true) || subscribed;
   }
   if (subscribed) ha_reannounce_state_subscriptions();
@@ -97,11 +104,14 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
   state.widgets.reserve(items.size());
   for (const auto &item : items) {
     Widget widget; widget.config = item;
-    if (uses_ha_sensor(item)) {
+    if (uses_ha_entity(item)) {
       const auto retained = std::find_if(previous.begin(), previous.end(), [&](const Widget &old) {
-        return uses_ha_sensor(old.config) && old.config.entity == item.entity;
+        return uses_ha_entity(old.config) && old.config.entity == item.entity;
       });
-      if (retained != previous.end()) widget.value = retained->value;
+      if (retained != previous.end()) {
+        widget.value = retained->value;
+        widget.weather_condition = retained->weather_condition;
+      }
     }
     widget.box = lv_obj_create(layer);
     lv_obj_remove_style_all(widget.box);
@@ -198,6 +208,10 @@ inline void refresh(bool visible) {
         else snprintf(number, sizeof(number), "--");
         text = (item.label.empty() ? "" : item.label + " ") + number + item.unit;
       }
+    } else if (item.type == "weather") {
+      prototype = state.network;
+      text = find_icon(weather::CONDITION_ROWS[widget.weather_condition].icon);
+      icon = true;
     } else if (item.type == "time") text = lv_label_get_text(state.clock);
     else if (item.type == "network") { prototype = state.network; text = lv_label_get_text(prototype); icon = true; }
     else if (item.type == "night") {
