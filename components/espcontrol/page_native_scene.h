@@ -65,7 +65,7 @@ public:
   virtual uint16_t maximum_source_side(bool modal) const = 0;
   virtual bool retain_cache(uint16_t width, uint16_t height) const = 0;
   virtual uint32_t cache_ttl_ms() const = 0;
-  virtual bool cache_skips_open_refresh() const = 0;
+  virtual PageImageTargetSize image_modal_size(int) const { return {}; }
   virtual void critical(bool active) = 0;
   virtual void alarm_failure(PageAlarmFailure) = 0;
   // Called from safe maintenance only, after the current view/panel settles.
@@ -104,10 +104,18 @@ class PageNativeScene final : public ApplicationSceneRuntime,
   public:
     explicit ModalOrigin(PageNativeScene &scene) : scene_(scene) {}
     bool valid(PageModalToken t) const override {
+      if (t.preload) {
+        for (size_t i = 0; i < Slots; ++i) {
+          const auto tile = scene_.renderer_.binding(i);
+          if (tile.binding == t.opening && tile.configuration == t.configuration && tile.card == t.card)
+            return scene_.visible(tile);
+        }
+        return false;
+      }
       return !scene_.stopped_ && scene_.modals_.runtime().valid(t);
     }
     bool visible(PageModalToken t) const override {
-      return valid(t) && scene_.platform_.grid_active() &&
+      return !t.preload && valid(t) && scene_.platform_.grid_active() &&
              scene_.modals_.runtime().interactive(t);
     }
     bool connected() const override { return scene_.connected(); }
@@ -173,8 +181,11 @@ class PageNativeScene final : public ApplicationSceneRuntime,
     uint32_t cache_ttl_ms() const override {
       return scene_.platform_.cache_ttl_ms();
     }
-    bool cache_skips_open_refresh() const override {
-      return scene_.platform_.cache_skips_open_refresh();
+    PageImageTargetSize preload_size(PageModalToken token, uint32_t& background) const override {
+      PageExpandedImageModalEnvironment style;
+      if (!scene_.styles_.resolve(scene_.active(), scene_.renderer_.active_page(), token, {}, style)) return {};
+      background = style.background;
+      return scene_.platform_.image_modal_size(style.width_compensation_percent);
     }
 
   private:

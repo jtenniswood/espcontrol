@@ -68,7 +68,8 @@ If your Home Assistant instance uses a custom port, open **System > Home Assista
 
 - The card asks Home Assistant for the entity picture and downloads it through Home Assistant.
 - The small card requests a snapshot sized for its grid tile, which avoids downloading and processing more pixels than the tile can show.
-- Tapping the card opens the larger view immediately. A recent tile is shown while the larger image loads, when one is available.
+- Once the visible camera tiles have loaded, the panel can use spare memory to prepare one larger image. It favours the last camera you opened if that card is on the current page.
+- Tapping the prepared card opens its larger image. If the download is still running, the tile appears while it finishes. Reopening a card reuses its larger image while it is current.
 - On the 4-inch S3, closing the larger view keeps its image for up to 15 seconds when memory permits. Reopening within that window reuses it if the source has not changed.
 - Recently loaded images are kept for reuse when you move between pages, so returning to a camera page does not normally start from a blank tile.
 - Camera entities refresh in response to Home Assistant picture or state updates. Image entities refresh when their image-update timestamp changes, even if their URL stays the same; credential changes alone do not reload a current image.
@@ -82,7 +83,7 @@ For a `camera.*` entity, open **Refresh Settings > Camera refresh**:
 
 | Mode | Behaviour |
 |---|---|
-| **Off** (default) | Keeps the existing updates from Home Assistant and the image request when opening the camera. |
+| **Off** (default) | Responds to Home Assistant updates. Opening the camera reuses a matching expanded snapshot for up to 30 seconds, or refreshes it sooner if the tile has a newer snapshot. |
 | **Periodic** | Refreshes the visible card and expanded image. Choose **5**, **10** (default), or **30 seconds** between completed downloads and the next request. |
 | **On activity** | A trigger refreshes the visible card or expanded image for **30 seconds**, with **5 seconds** between a completed download and the next request. Another activation restarts that period. |
 

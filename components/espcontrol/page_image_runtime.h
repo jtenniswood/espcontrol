@@ -135,6 +135,17 @@ class PageImageRuntime final : public PageImageFrames {
     return Slots;
   }
 
+  // A tap can claim the same background transfer before it has finished.
+  // Keep its request ID so late completions still go through the normal fence.
+  bool claim_preload(size_t slot, Token previous, Token opening) {
+    if (!bound_to(slot, previous) || !origin_.valid(opening) || !origin_.connected() ||
+        slots_[slot].connection != origin_.connection_generation()) return false;
+    auto& s = slots_[slot];
+    if (!s.state.pending && !s.state.ready) return false;
+    ++s.change;
+    s.binding = opening;
+    return true;
+  }
   bool bind(size_t slot, Token binding) {
     if (!observing_ || stopping_ || retiring_ || slot >= Slots || !origin_.valid(binding) ||
         !Identity::eligible(binding))
