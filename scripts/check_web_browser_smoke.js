@@ -9952,6 +9952,32 @@ async function assertEditableClockBar(browser, testCase) {
       await command("Choose element");
       await menu.locator(`[data-clockbar-choice="${id}"]`).press("Enter");
     }
+    async function assertRejectedDrop(source, blocked, valid) {
+      const before = clockBar.posts.length;
+      const result = await topbar.evaluate((bar, {source, blocked, valid}) => {
+        const item = id => bar.querySelector(`[data-clockbar-item="${id}"]`);
+        const dataTransfer = new DataTransfer();
+        const dispatch = (target, type, fraction = 0.5) => {
+          const bounds = target.getBoundingClientRect();
+          const event = new DragEvent(type, {
+            bubbles: true, cancelable: true, dataTransfer,
+            clientX: bounds.left + bounds.width * fraction,
+          });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        dispatch(item(source), "dragstart");
+        const validMarked = valid ? dispatch(item(valid), "dragover") && !!item(valid).dataset.clockbarDrop : true;
+        const leftAccepted = dispatch(item(blocked), "dragover", 0.25);
+        const rightAccepted = dispatch(item(blocked), "dragover", 0.75);
+        const markerCleared = !bar.querySelector("[data-clockbar-drop]");
+        dispatch(item(blocked), "drop");
+        dispatch(item(source), "dragend");
+        return { validMarked, leftAccepted, rightAccepted, markerCleared };
+      }, { source, blocked, valid });
+      assert.deepEqual(result, {validMarked: true, leftAccepted: false, rightAccepted: false, markerCleared: true});
+      assert.equal(clockBar.posts.length, before, "a drop on a dragged element writes no layout");
+    }
     await topbar.waitFor();
     assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
     await topbar.press("Enter");
@@ -9987,6 +10013,7 @@ async function assertEditableClockBar(browser, testCase) {
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
     await overlay.waitFor({state:"hidden"});
+    await assertRejectedDrop(duplicate.id, duplicate.id, humidity.id);
     const middleSection = page.locator(".sp-clockbar-section.sp-clockbar-middle");
     // Outer items can extend into a third of the preview. Drop on an exposed part
     // of the middle section or on one of its own items.
@@ -10132,6 +10159,7 @@ async function assertEditableClockBar(browser, testCase) {
     await second.click();
     assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
     const movingIds = visibleIds.slice(0, 2);
+    await assertRejectedDrop(movingIds[0], movingIds[1]);
     const alignGroup = clockBar.layout.items.find(item => item.id === movingIds[0]).group === "right" ? "left" : "right";
     const beforeMove = clockBar.posts.length;
     await move(alignGroup === "right" ? "Right" : "Left");
