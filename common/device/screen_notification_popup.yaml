@@ -194,7 +194,7 @@ script:
       use_default_timeout: bool
       image: bool
       image_source: string
-      image_sizing: string
+      image_fit: bool
       image_entity: bool
     then:
       - script.stop: notification_autodismiss
@@ -212,6 +212,7 @@ script:
             timeout_sec = seconds > 0 && seconds <= 3600 ? static_cast<int>(seconds) : 0;
           }
           const bool acquire = popup.begin(title, message, message_id, timeout_sec, image);
+          popup.fit = image_fit;
           if (acquire) {
             if (!alarm_display_takeover_active()) id(screensaver_wake).execute();
             id(display_takeover_begin).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
@@ -221,7 +222,7 @@ script:
           if (image_entity) {
             id(image_notif_request_entity).execute(image_source);
           } else if (image) {
-            id(image_notif_request).execute(image_source, image_sizing);
+            id(image_notif_request).execute(image_source);
           }
 
   - id: notification_present
@@ -276,7 +277,7 @@ script:
             lv_obj_set_width(caption, content_width);
             lv_obj_set_style_max_height(caption, std::max(1, content_bottom - content_top), LV_PART_MAIN);
             lv_obj_align(caption, LV_ALIGN_BOTTOM_LEFT, layout.inset, -layout.inset);
-            image_card_apply_tile_image_align(id(image_notif_modal_image), true);
+            image_card_apply_tile_image_align(id(image_notif_modal_image), popup.fit);
             image_card_set_widget_source(id(image_notif_modal_image), id(image_notification_image));
           } else {
             lv_obj_set_width(text, content_width);
@@ -383,7 +384,7 @@ api:
         title: string
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", "", false);
+        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", false, false);
     - action: send_expiring_notification
       description: Show a text notification with a timeout for this message.
       variables:
@@ -395,4 +396,4 @@ api:
           example: "5"
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", "", false);
+        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", false, false);

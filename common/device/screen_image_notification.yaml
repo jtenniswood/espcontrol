@@ -1,4 +1,16 @@
 # Home Assistant image popups share the text notification's display hold and timer.
+select:
+  - platform: template
+    id: notification_image_fit
+    name: "Notification image fit"
+    entity_category: config
+    options:
+      - "Fit"
+      - "Fill"
+    initial_option: "Fit"
+    optimistic: true
+    restore_value: true
+
 artwork_image:
   - url: "http://127.0.0.1/none.jpg"
     id: image_notification_image
@@ -29,7 +41,7 @@ script:
               entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", object_start) != std::string::npos ||
               id(cover_art_home_assistant_base_url).empty() ||
               !ha_internal_heap_available("notification image lookup")) {
-            id(image_notif_request).execute("", "fit");
+            id(image_notif_request).execute("");
             return;
           }
 
@@ -40,10 +52,10 @@ script:
                 const auto token = string_ref_limited(token_ref, 64);
                 const bool valid = !token.empty() && token.size() == token_ref.size() &&
                     token.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
-                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "", "fit");
+                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "");
               });
           if (requested) id(image_notif_entity_timeout).execute();
-          else id(image_notif_request).execute("", "fit");
+          else id(image_notif_request).execute("");
 
   - id: image_notif_entity_timeout
     mode: restart
@@ -51,12 +63,11 @@ script:
       - delay: 5s
       - lambda: |-
           espcontrol::ha::cancel_state_read(&notification_popup());
-          id(image_notif_request).execute("", "fit");
+          id(image_notif_request).execute("");
 
   - id: image_notif_request
     parameters:
       image_url: string
-      image_sizing: string
     then:
       - lambda: |-
           auto &popup = notification_popup();
@@ -76,7 +87,6 @@ script:
             return;
           }
           url = image_card_sized_url(url, request_w, request_h);
-          popup.fit = image_sizing == "fit";
           img->set_target_size(target_w, target_h);
           img->set_fit_background_color(current_theme().overlay);
           img->set_resize_mode(popup.fit ? esphome::artwork_image::ImageResizeMode::FIT
@@ -126,7 +136,7 @@ script:
 api:
   actions:
     - action: send_image_entity_notification
-      description: Show the whole image from a Home Assistant image or camera entity.
+      description: Show a Home Assistant image or camera entity using the panel's Notification image fit setting.
       variables:
         entity_id:
           type: string
@@ -134,9 +144,10 @@ api:
           example: "image.front_door"
       then:
         - lambda: |-
-            id(notification_receive).execute("", "", "", 0, true, true, entity_id, "", true);
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute("", "", "", 0, true, true, entity_id, fit, true);
     - action: send_image_entity_notification_with_caption
-      description: Show a Home Assistant image or camera snapshot with a title and message.
+      description: Show a Home Assistant image or camera snapshot with a title and message, using the panel's Notification image fit setting.
       variables:
         entity_id:
           type: string
@@ -150,9 +161,10 @@ api:
           description: Message to display with the image. Use an empty string to omit it.
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, "", true);
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, fit, true);
     - action: send_image_url_notification
-      description: Show the whole image from a URL with a title and message, using the panel's Notification timeout setting.
+      description: Show an image from a URL with a title and message, using the panel's Notification image fit and timeout settings.
       variables:
         image_url:
           type: string
@@ -162,25 +174,32 @@ api:
         message: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, "", 0, true, true, image_url, "fit", false);
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, message, "", 0, true, true, image_url, fit, false);
     - action: send_image_notification
       description: Show an image notification with a sizing mode and message ID, using the panel's Notification timeout setting.
       variables:
         image_url: string
         title: string
         message: string
-        image_sizing: string
+        image_sizing:
+          type: string
+          description: Use fit to show the whole image or fill to crop it to the panel. Cover also fills the panel.
+          example: "fit"
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing, false);
+            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing == "fit", false);
     - action: send_expiring_image_notification
       description: Show an image notification with a timeout for this message.
       variables:
         image_url: string
         title: string
         message: string
-        image_sizing: string
+        image_sizing:
+          type: string
+          description: Use fit to show the whole image or fill to crop it to the panel. Cover also fills the panel.
+          example: "fit"
         timeout:
           type: int
           description: Seconds to show this notification. Use 0 to keep it visible until dismissed.
@@ -188,4 +207,4 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing, false);
+            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing == "fit", false);
