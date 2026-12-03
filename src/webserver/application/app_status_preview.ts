@@ -50,7 +50,6 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         clockBarTemperatureUnitSymbol,
         temperatureVisible: clockBarTemperatureVisible,
         visibleInPreview: clockBarVisibleInPreview,
-        primaryTemperatureEntity: primaryClockBarTemperatureEntity,
     } = clockBar;
     // ── Clock (minute-aligned) ─────────────────────────────────────────────
     function getTzId(this: any, tz?: any) {
@@ -293,7 +292,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         for (const group of ["left", "middle", "right"] as const) els.clockBarSections[group].innerHTML = "";
         const items = clockBar.layout().items;
         const layoutKey = state.clockBarLayout && JSON.stringify(state.clockBarLayout);
-        const samples = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
+        const placeholders = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
         let title: HTMLElement | null = null;
         if (state.editingSubpage != null) {
             title = document.createElement("span");
@@ -312,13 +311,14 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             element.draggable = !state.configLocked && !state.clockBarLayoutSaving;
             element.setAttribute("aria-label", clockBarItemLabel(item.id));
             const content = document.createElement("span");
-            if (item.type === "battery") {
-                content.className = item.entity ? "mdi mdi-battery-90" : "mdi mdi-battery-unknown";
+            if (item.type === "battery" || item.type === "device_battery") {
+                content.className = "mdi mdi-battery-unknown";
+                element.classList.add("sp-clockbar-battery");
                 if (item.prominence === "subtle") content.style.opacity = "0.8";
                 content.setAttribute("aria-hidden", "true");
             } else if (isClockBarSensor(item.type)) {
                 if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));
-                content.textContent = (item.label ? item.label + " " : "") + (item.entity ? Number(CLOCK_BAR_CATALOG[item.type].sample).toFixed(item.precision) : "--") + item.unit;
+                content.textContent = (item.label ? item.label + " " : "") + "--" + item.unit;
                 content.className = "sp-clockbar-value";
                 element.classList.add("sp-clockbar-reading");
             } else if (item.type === "time") {
@@ -326,14 +326,11 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 content.className = "sp-clockbar-clock";
                 if (!els.clock) els.clock = content;
             } else {
-                const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) : item.type === "night" ? "weather-night" : "battery";
+                const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) : "weather-night";
                 content.className = "mdi mdi-" + icon;
                 if (item.type === "network") content.setAttribute("data-clockbar-network", "");
             }
-            if (item.type === "battery" || item.type === "device_battery") {
-                element.classList.add("sp-clockbar-battery");
-            }
-            samples.set(item.id, { element: content, text: content.textContent || "", className: content.className });
+            placeholders.set(item.id, { element: content, text: content.textContent || "", className: content.className });
             element.appendChild(content);
             els.clockBarSections[item.group].appendChild(element);
             elements[item.id] = element;
@@ -354,15 +351,15 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 els.topbar.style.setProperty("--clockbar-live-icon-gap", 4 * scale + "px");
             }
             for (const [index, item] of items.entries()) {
-                const sample = samples.get(item.id)!;
+                const placeholder = placeholders.get(item.id)!;
                 const reading = frame?.readings[index];
                 const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time";
                 const className = icon && reading ? "mdi" : item.type === "network"
                     ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
-                    : sample.className;
-                const text = reading?.text ?? (item.type === "time" ? previewClockText : sample.text);
-                if (sample.element.className !== className) sample.element.className = className;
-                if (sample.element.textContent !== text) sample.element.textContent = text;
+                    : placeholder.className;
+                const text = reading?.text ?? (item.type === "time" ? previewClockText : placeholder.text);
+                if (placeholder.element.className !== className) placeholder.element.className = className;
+                if (placeholder.element.textContent !== text) placeholder.element.textContent = text;
             }
             for (const element of Object.values(elements)) {
                 element.style.display = "";
@@ -520,20 +517,15 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             return;
         var show: any = clockBarVisibleInPreview();
         var unit: any = clockBarTemperatureUnitSymbol();
-        var sampleValues: any = ["17", "24", "21", "19", "22", "18"];
         clockBarTemperatureItemIds().forEach(function (this: any, item?: any, index?: any) {
             var el: any = els.temps[item];
             if (!el)
                 return;
-            var configured: any = primaryClockBarTemperatureEntity();
-            var value: any = configured ? (sampleValues[index] || "--") : "--";
-            if (index === 0 && state._outdoorVal != null)
-                value = state._outdoorVal;
+            const value = index === 0 ? state._outdoorVal : null;
             el.className = "sp-temp" + (show ? " sp-visible" : "");
-            var numericValue = Number(value);
-            el.textContent = (Number.isFinite(numericValue)
-                ? numericValue.toFixed(state.clockBarTemperaturePrecision)
-                : value) + unit;
+            el.textContent = (value != null && Number.isFinite(value)
+                ? value.toFixed(state.clockBarTemperaturePrecision)
+                : "--") + unit;
         });
     }
     function normalizeNetworkTransport(this: any, value?: any) {

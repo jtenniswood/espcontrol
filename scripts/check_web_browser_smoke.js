@@ -319,7 +319,7 @@ async function installRoutes(context, slug, options = {}) {
       const preview = options.clockBarState?.preview;
       await route.fulfill(preview
         ? { status: 200, contentType: "application/json", body: JSON.stringify(preview) }
-        : { status: 404, body: "Not found" });
+        : { status: preview === null ? 204 : 404 });
       return;
     }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/clock-bar") {
@@ -5850,17 +5850,17 @@ async function assertClockBarEditorSmoke(page, posts, label) {
   assert.strictEqual(await precision.inputValue(), "2", label + ": precision selection is retained");
   assert.strictEqual(
     await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(),
-    "17.00",
-    label + ": preview uses two decimal places",
+    "--",
+    label + ": preview stays blank without a reading",
   );
   await waitForAnyPost(posts, [
     { domain: "number", name: "Clock Bar: Temperature Precision", action: "set", value: "2" },
     { domain: "number", name: "clock_bar__temperature_precision", action: "set", value: "2" },
   ], label + ": saving posts precision", before);
-  for (const [option, expected] of [["1", "17.0"], ["0", "17"]]) {
+  for (const option of ["1", "0"]) {
     await precision.selectOption(option);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    assert.strictEqual(await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(), expected);
+    assert.strictEqual(await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(), "--");
     await page.locator('[data-clockbar-item="temperature"]').click({ force: true });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.waitForSelector(".sp-settings-overlay.sp-visible");
@@ -9944,7 +9944,7 @@ async function assertClockBarLivePreview(browser, testCase) {
   const readings = [
     [64, "10°"], [110, "577lx"], [96, "15:28"], [144, "1034hPa"], [95, "577lx"], [49, "\u{F007B}"], [64, "\u{F0928}"],
   ].map(([width, text]) => ({ width, text }));
-  const clockBar = { layout, posts: [], preview: { layout: JSON.stringify(layout), screen_width: 720, readings } };
+  const clockBar = { layout, posts: [], preview: null };
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
@@ -9954,8 +9954,15 @@ async function assertClockBarLivePreview(browser, testCase) {
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
+    const pending = page.locator(".sp-topbar.sp-clockbar-editable");
+    await pending.waitFor();
+    assert.equal(await pending.locator('[data-clockbar-item="left-lux"]').innerText(), "--lx");
+    assert.equal(await pending.locator('[data-clockbar-item="pressure"]').innerText(), "--hPa");
+    assert.equal(await pending.locator('[data-clockbar-item="battery"] .mdi-battery-unknown').count(), 1);
+    clockBar.preview = { layout: JSON.stringify(layout), screen_width: 720, readings };
     const bar = page.locator(".sp-topbar.sp-clockbar-live");
-    await bar.waitFor();
+    await bar.waitFor({ timeout: 10000 });
+    assert.equal(await bar.locator('[data-clockbar-item="battery"]').innerText(), readings[5].text);
     const centreLux = bar.locator('[data-clockbar-item="centre-lux"]');
     const liveLeftLux = bar.locator('[data-clockbar-item="left-lux"]');
     const pressure = bar.locator('[data-clockbar-item="pressure"]');
@@ -10129,7 +10136,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(humidity.group, "left");
     assert.equal(humidity.source, "ha");
     assert.equal(humidity.precision, 1);
-    assert.equal(await humidityItem.innerText(), "48.0%");
+    assert.equal(await humidityItem.innerText(), "--%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await humidityItem.click({ button: "right" });
     await menu.waitFor();
@@ -10201,7 +10208,7 @@ async function assertEditableClockBar(browser, testCase) {
     await seedNativeDocument(page, nativeState);
     await page.waitForSelector(`[data-clockbar-item="${humidity.id}"]`);
     assert.equal(await page.locator("[data-clockbar-item]").count(), clockBar.layout.items.length, "reload restores saved elements");
-    assert.equal(await humidityItem.innerText(), "48.000%");
+    assert.equal(await humidityItem.innerText(), "--%");
     // A failed save must leave the existing preview and configuration intact.
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -10216,7 +10223,7 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.getByRole("button", { name: "Save", exact: true }).click();
     await overlay.waitFor({state:"hidden"});
     assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).precision, 1);
-    assert.equal(await humidityItem.innerText(), "48.0 RH");
+    assert.equal(await humidityItem.innerText(), "-- RH");
     await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
     await page.waitForSelector(".sp-clockbar-subpage-title");
     assert.equal(await page.locator('.sp-clockbar-left [data-clockbar-item]:visible').count(), 0, "subpage title replaces left elements");
@@ -10337,7 +10344,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     assert.equal(clockBar.layout.items.length, 1, "the toolbar can populate an empty bar");
     const lux = topbar.locator(".sp-clockbar-value");
-    assert.equal(await lux.innerText(), "1721lx");
+    assert.equal(await lux.innerText(), "--lx");
     await lux.evaluate(async reading => {
       const item = reading.parentElement;
       const bar = item.closest(".sp-topbar");
