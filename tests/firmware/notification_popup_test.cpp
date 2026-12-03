@@ -9,7 +9,7 @@ int main() {
   assert(popup.begin("", "A", "a", 3, false));
   assert(popup.timeout_ms == 3000);
   assert(!popup.begin("", "B", "b", 0, true));
-  assert(popup.has_image() && !popup.dismiss());
+  assert(popup.has_image() && popup.loading_image() && !popup.image_ready());
   assert(popup.timeout_ms == 0);
   assert(!popup.begin("", "C", "c", INT_MAX, false));
   assert(!popup.show_image() && !popup.fallback());
@@ -18,7 +18,12 @@ int main() {
   assert(!popup.dismiss());
 
   assert(popup.begin("", "", "d", 3, true));
+  assert(popup.dismiss());
+  assert(!popup.has_image() && !popup.show_image() && !popup.fallback());
+
+  assert(popup.begin("", "", "d", 3, true));
   assert(popup.show_image() && !popup.show_image());
+  assert(popup.has_image() && popup.image_ready() && !popup.loading_image());
   assert(!popup.begin("Door", "Visitor", "e", 4, true));
   assert(popup.fallback() && popup.image_failed());
   assert(!popup.has_image() && !popup.show_image());

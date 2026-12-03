@@ -171,6 +171,15 @@ lvgl:
                                   transform_pivot_x: 50%
                                   long_mode: wrap
                                   width: 100%
+                              - label:
+                                  id: notification_loading_lbl
+                                  text: ""
+                                  text_font: ${label_font}
+                                  text_align: CENTER
+                                  transform_pivot_x: 50%
+                                  long_mode: wrap
+                                  width: 100%
+                                  hidden: true
 
 script:
   - id: notification_receive
@@ -205,25 +214,23 @@ script:
             if (!alarm_display_takeover_active()) id(screensaver_wake).execute();
             id(display_takeover_begin).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
           }
-      - script.wait: screensaver_wake
+      - script.execute: notification_present
       - lambda: |-
           if (image_entity) {
             id(image_notif_request_entity).execute(image_source);
           } else if (image) {
             id(image_notif_request).execute(image_source, image_sizing);
-          } else {
-            id(notification_present).execute(false);
           }
 
   - id: notification_present
     mode: restart
-    parameters:
-      showing_image: bool
     then:
+      - script.wait: screensaver_wake
       - wait_until:
           lambda: return !alarm_display_takeover_active();
       - lambda: |-
           const auto &popup = notification_popup();
+          const bool showing_image = popup.image_ready();
           auto *overlay = id(notification_overlay);
           auto *panel = id(notification_panel);
           auto *text = id(notification_text);
@@ -263,6 +270,7 @@ script:
             lv_obj_set_width(caption, content_width);
             lv_obj_set_style_max_height(caption, content_height, LV_PART_MAIN);
             lv_obj_align(caption, LV_ALIGN_BOTTOM_LEFT, layout.inset, -layout.inset);
+            image_card_apply_tile_image_align(id(image_notif_modal_image), true);
             image_card_set_widget_source(id(image_notif_modal_image), id(image_notification_image));
           } else {
             lv_obj_set_size(text, content_width, content_height);
@@ -275,8 +283,12 @@ script:
                 empty_fallback ? espcontrol_i18n("Unavailable") : popup.message.c_str());
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(
                 id(notification_body_lbl), !empty_fallback && popup.message.empty());
+            auto *loading = id(notification_loading_lbl);
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(loading, !popup.loading_image());
+            if (popup.loading_image()) lv_label_set_display_text(loading, espcontrol_i18n("Loading"));
             apply_text_width_compensation(id(notification_title_lbl));
             apply_text_width_compensation(id(notification_body_lbl));
+            apply_text_width_compensation(loading);
           }
 
           static bool image_surface;
@@ -287,6 +299,7 @@ script:
                 LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_title_lbl), lv_color_hex(theme.text_primary), LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_body_lbl), lv_color_hex(theme.text_muted), LV_PART_MAIN);
+            lv_obj_set_style_text_color(id(notification_loading_lbl), lv_color_hex(theme.text_muted), LV_PART_MAIN);
             if (auto *button = static_cast<lv_obj_t *>(context)) {
               theme_restyle_pressed_fill(button, theme);
               lv_obj_set_style_text_color(lv_obj_get_child(button, 0),
@@ -312,7 +325,11 @@ script:
             lv_obj_update_layout(text);
             lv_obj_scroll_to_y(text, 0, LV_ANIM_OFF);
           }
-      - script.execute: notification_autodismiss
+      - if:
+          condition:
+            lambda: return !notification_popup().loading_image();
+          then:
+            - script.execute: notification_autodismiss
 
   - id: notification_hide
     then:
@@ -341,6 +358,8 @@ script:
           const bool release_image = popup.has_image();
           if (!popup.dismiss()) return;
           if (tapped) id(notification_autodismiss).stop();
+          id(image_notif_entity_timeout).stop();
+          espcontrol::ha::cancel_state_read(&popup);
           id(notification_hide).execute();
           if (release_image) id(image_notification_image)->release();
           esphome::api::HomeassistantActionRequest request;
