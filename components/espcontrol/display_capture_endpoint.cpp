@@ -28,34 +28,152 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EspControl screen capture</title>
 <style>
-  :root { color-scheme: light dark; font: 16px system-ui, sans-serif; }
-  main { max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
-  button { font: inherit; padding: .5rem .75rem; margin-right: .75rem; }
+  /* Match the dashboard palette in src/webserver/application/styles.ts. */
+  :root {
+    color-scheme: dark;
+    --bg: #1b1b1f;
+    --surface: #202127;
+    --surface2: #2e2e32;
+    --border: #3c3f44;
+    --text: #dfdfd6;
+    --text2: #98989f;
+    --accent: #5c73e7;
+    --accent-hover: #a8b1ff;
+    --radius: 12px;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  .header { border-bottom: 1px solid var(--border); }
+  .header-inner {
+    max-width: 1080px;
+    height: 56px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand { font-weight: 600; letter-spacing: -.01em; }
+  .dashboard-link { color: var(--text2); font-size: .875rem; font-weight: 500; text-decoration: none; }
+  .dashboard-link:hover { color: var(--text); }
+  main {
+    max-width: 992px;
+    margin: 0 auto;
+    padding: 32px 20px;
+    display: grid;
+    grid-template-columns: minmax(270px, 1fr) minmax(0, 530px);
+    align-items: start;
+    gap: 16px;
+  }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; }
+  h2 { font-size: .875rem; font-weight: 600; }
+  .instructions { margin-top: 8px; color: var(--text2); font-size: .875rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: 9999px;
+    background: var(--surface2);
+    color: var(--text);
+    font: inherit;
+    font-size: .875rem;
+    font-weight: 500;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .action:hover { background: var(--border); }
+  .primary { background: #4f63cc; border-color: transparent; color: #fff; }
+  .primary:not(:disabled):hover { background: var(--accent-hover); color: var(--bg); }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  .status { margin-top: 12px; color: var(--text2); font-size: .8rem; overflow-wrap: anywhere; }
+  .status:empty { margin: 0; }
+  .status[data-error] { color: #ff8b9b; }
+  .preview-header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  .dimensions { color: var(--text2); font-size: .8rem; }
+  .preview-stage {
+    display: grid;
+    place-items: center;
+    width: min(100%, 480px);
+    margin: 0 auto;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+  .preview-empty {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 16px;
+    color: var(--text2);
+    font-size: .875rem;
+    text-align: center;
+  }
   canvas { display: block; max-width: 100%; height: auto; }
-  canvas[hidden] { display: none; }
+  @media (max-width: 720px) {
+    main { grid-template-columns: minmax(0, 1fr); max-width: 570px; padding: 16px; }
+    .card { padding: 16px; }
+  }
 </style>
+<header class="header">
+  <div class="header-inner">
+    <span class="brand">EspControl</span>
+    <a class="dashboard-link" href="/">Dashboard</a>
+  </div>
+</header>
 <main>
-  <h1>EspControl screen capture</h1>
-  <p>Wake the panel and open the page or modal you want to capture.</p>
-  <button id="capture" type="button">Capture current frame</button>
-  <a id="download" download="espcontrol-screen.png" hidden>Download capture</a>
-  <p id="status" role="status"></p>
-  <canvas id="preview" aria-label="Captured panel screen" hidden></canvas>
+  <section class="card" aria-labelledby="capture-title">
+    <h1 id="capture-title">Screen capture</h1>
+    <p class="instructions">Wake the panel and open the page or modal you want to capture.</p>
+    <div class="actions">
+      <button id="capture" class="action primary" type="button">Capture current frame</button>
+      <a id="download" class="action" download="espcontrol-screen.png" hidden>Download capture</a>
+    </div>
+    <p id="status" class="status" role="status"></p>
+  </section>
+  <section class="card" aria-labelledby="preview-title">
+    <div class="preview-header">
+      <h2 id="preview-title">Preview</h2>
+      <span id="dimensions" class="dimensions"></span>
+    </div>
+    <div class="preview-stage">
+      <p id="preview-empty" class="preview-empty">Capture a frame to preview it.</p>
+      <canvas id="preview" role="img" aria-label="Captured panel screen" hidden></canvas>
+    </div>
+  </section>
 </main>
 <script>
   const capture = document.getElementById('capture');
   const download = document.getElementById('download');
   const status = document.getElementById('status');
   const canvas = document.getElementById('preview');
+  const emptyPreview = document.getElementById('preview-empty');
+  const dimensions = document.getElementById('dimensions');
 
   capture.addEventListener('click', async () => {
     capture.disabled = true;
     download.hidden = true;
     canvas.hidden = true;
+    emptyPreview.hidden = false;
+    dimensions.textContent = '';
     if (download.hasAttribute('href')) {
       URL.revokeObjectURL(download.href);
       download.removeAttribute('href');
     }
+    status.removeAttribute('data-error');
     status.textContent = 'Capturing…';
     try {
       const response = await fetch('/display-test/frame', { cache: 'no-store' });
@@ -96,9 +214,12 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
       if (!png) throw new Error('The browser could not create a PNG. Try capturing again.');
       download.href = URL.createObjectURL(png);
       download.hidden = false;
+      emptyPreview.hidden = true;
       canvas.hidden = false;
-      status.textContent = canvas.width + ' × ' + canvas.height + ' pixels';
+      dimensions.textContent = canvas.width + ' × ' + canvas.height + ' pixels';
+      status.textContent = 'Frame captured.';
     } catch (error) {
+      status.setAttribute('data-error', '');
       status.textContent = error.message || 'Capture failed. Try again.';
     } finally {
       capture.disabled = false;
