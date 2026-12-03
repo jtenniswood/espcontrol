@@ -315,6 +315,13 @@ inline bool ha_send_entity_action(const std::string &entity_id,
   return ha_action_send(req);
 }
 
+#ifdef ESPCONTROL_SDK_HA_ACTION_IDS
+inline uint32_t ha_next_sdk_action_response_call_id() {
+  auto *server = esphome::api::global_api_server;
+  return server ? server->next_action_response_call_id() : 0;
+}
+#endif
+
 inline bool ha_register_action_response_callback(uint32_t call_id,
                                                  HomeAssistantActionResponseCallback callback) {
   if (!ha_api_available() || call_id == 0) return false;

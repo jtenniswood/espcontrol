@@ -78,6 +78,10 @@ jobs:
         shell: bash
         run: |
           source .github/esphome.env
+          if [[ ! "${ESPHOME_VERSION}" =~ ^20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}$ ]]; then
+            echo "::error::Publishing requires a stable ESPHome SDK pin."
+            exit 1
+          fi
           PYTHON_VENV="${RUNNER_TEMP}/espcontrol-release-python"
           "${PYTHON_VENV}/bin/python" -m pip install \
             --disable-pip-version-check \

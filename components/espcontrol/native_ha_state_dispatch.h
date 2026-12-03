@@ -43,14 +43,17 @@ inline void maintain(uint32_t now_ms) {
   if (server) owner().maintain(server, runtime_subscriptions(), now_ms);
   else owner().reset();
 }
+inline bool owns_connection(const esphome::api::APIServer &server, esphome::api::APIConnection *connection) {
+  for (const auto &client : server.active_clients()) {
+    if (client && &*client == connection) return true;
+  }
+  return false;
+}
 template<typename Message>
 bool dispatch(esphome::api::APIConnection *connection, const Message &message) {
   auto *server = esphome::api::global_api_server;
   if (!server) return false;
-  bool member = false;
-  for (const auto &client : server->active_clients())
-    if (client && &*client == connection) { member = true; break; }
-  if (!member || !owner().current(server, runtime_subscriptions())) return false;
+  if (!owns_connection(*server, connection) || !owner().current(server, runtime_subscriptions())) return false;
   // Match the original handler's ordering: empty entity does not touch state.
   if (message.entity_id.size() == 0) { ++fast_frames; return true; }
   // Decode/authentication still run in the unchanged generated dispatcher.

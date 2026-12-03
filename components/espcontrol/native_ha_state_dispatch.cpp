@@ -49,6 +49,8 @@ size_t stock_subscription_count(const NativeServer &server) {
 }  // namespace espcontrol::ha::native_lookup
 
 extern "C" const Subscription *__wrap__ZNK7esphome3api9APIServer13get_state_subEj(const NativeServer *server, size_t index) {
+  if (server != esphome::api::global_api_server)
+    return __real__ZNK7esphome3api9APIServer13get_state_subEj(server, index);
   const size_t stock_count = espcontrol::ha::native_lookup::stock_subscription_count(*server);
   if (index < stock_count)
     return __real__ZNK7esphome3api9APIServer13get_state_subEj(server, index);
@@ -67,7 +69,8 @@ extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_r
   __real__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(self, message);
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
   using namespace espcontrol::ha::native_lookup;
-  if (dispatch(self, message) || message.entity_id.empty()) return;
+  auto *server = esphome::api::global_api_server;
+  if (dispatch(self, message) || message.entity_id.empty() || !server || !owns_connection(*server, self)) return;
   for (const auto &entry : runtime_subscriptions()) {
     if (message.entity_id == entry.entity_id &&
         (entry.attribute ? message.attribute == entry.attribute : message.attribute.empty())) {

@@ -68,7 +68,7 @@ struct NativeBackend {
     const auto removed = std::erase_if(entries, [&](const auto &entry) {
       return predicate(entry.entity_id, entry.attribute, entry.once);
     });
-    if (removed != 0 && entries.capacity() > std::max(size_t{8}, entries.size() * 2)) {
+    if (removed != 0 && (entries.empty() || entries.capacity() > std::max(size_t{8}, entries.size() * 2))) {
       entries.shrink_to_fit();
     }
     return removed != 0;

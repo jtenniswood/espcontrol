@@ -15,8 +15,8 @@ add_test(NAME navigation_touch_test COMMAND
 set(ESPCONTROL_SDK_PIN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../.github/esphome.env")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${ESPCONTROL_SDK_PIN_FILE}")
 file(STRINGS "${ESPCONTROL_SDK_PIN_FILE}" ESPCONTROL_SDK_PIN REGEX "^ESPHOME_VERSION=")
-if(NOT ESPCONTROL_SDK_PIN MATCHES "^ESPHOME_VERSION=([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
-  message(FATAL_ERROR "A stable ESPHome SDK pin is required for native bridge tests")
+if(NOT ESPCONTROL_SDK_PIN MATCHES "^ESPHOME_VERSION=([0-9]+)\\.([0-9]+)\\.([0-9]+)(b[1-9][0-9]*)?$")
+  message(FATAL_ERROR "An ESPHome release or beta pin is required for native bridge tests")
 endif()
 set(ESPCONTROL_SDK_MAJOR "${CMAKE_MATCH_1}")
 set(ESPCONTROL_SDK_MINOR "${CMAKE_MATCH_2}")
@@ -1291,6 +1291,28 @@ target_compile_options(prepared_native_ha_subscription_index_test PRIVATE -Wall 
 target_include_directories(prepared_native_ha_subscription_index_test PRIVATE stubs ../../components/espcontrol)
 add_test(NAME prepared_native_ha_subscription_index_test COMMAND prepared_native_ha_subscription_index_test)
 
+# Keep the legacy SDK simulation alongside the pinned beta transport test.
+set(ESPCONTROL_LEGACY_HA_VERSION_DIR "${CMAKE_CURRENT_BINARY_DIR}/owned_ha_version")
+if(ESPCONTROL_SDK_MAJOR GREATER 2026 OR
+   (ESPCONTROL_SDK_MAJOR EQUAL 2026 AND ESPCONTROL_SDK_MINOR GREATER_EQUAL 12))
+  set(ESPCONTROL_LEGACY_HA_VERSION_DIR "${CMAKE_CURRENT_BINARY_DIR}/owned_ha_legacy_version")
+  set(ESPCONTROL_SDK_MAJOR 2026)
+  set(ESPCONTROL_SDK_MINOR 11)
+  set(ESPCONTROL_SDK_PATCH 2)
+  configure_file(owned_ha_stubs/esphome/core/version.h.in
+    owned_ha_legacy_version/esphome/core/version.h @ONLY)
+
+  add_executable(home_assistant_transport_beta_test home_assistant_transport_beta_test.cpp
+    ../../components/espcontrol/home_assistant_transport_runtime.cpp
+    ../../components/espcontrol/native_ha_state_dispatch.cpp)
+  target_compile_features(home_assistant_transport_beta_test PRIVATE cxx_std_20)
+  target_compile_definitions(home_assistant_transport_beta_test PRIVATE USE_API_HOMEASSISTANT_STATES)
+  target_compile_options(home_assistant_transport_beta_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  target_include_directories(home_assistant_transport_beta_test PRIVATE
+    ${CMAKE_CURRENT_BINARY_DIR}/owned_ha_version owned_ha_stubs stubs ../../components/espcontrol)
+  add_test(NAME home_assistant_transport_beta_test COMMAND home_assistant_transport_beta_test)
+endif()
+
 add_executable(native_ha_index_transport_test native_ha_index_transport_test.cpp
   ../../components/espcontrol/home_assistant_transport_runtime.cpp
   ../../components/espcontrol/native_ha_state_dispatch.cpp)
@@ -1299,7 +1321,7 @@ target_compile_definitions(native_ha_index_transport_test PRIVATE USE_API_HOMEAS
   ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040)
 target_compile_options(native_ha_index_transport_test PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
 target_include_directories(native_ha_index_transport_test PRIVATE
-  ${CMAKE_CURRENT_BINARY_DIR}/owned_ha_version owned_ha_stubs stubs ../../components/espcontrol)
+  ${ESPCONTROL_LEGACY_HA_VERSION_DIR} owned_ha_stubs stubs ../../components/espcontrol)
 add_test(NAME native_ha_index_transport_test COMMAND native_ha_index_transport_test)
 
 add_executable(home_assistant_transport_runtime_test home_assistant_transport_runtime_test.cpp
@@ -1308,7 +1330,7 @@ target_compile_features(home_assistant_transport_runtime_test PRIVATE cxx_std_17
 target_compile_definitions(home_assistant_transport_runtime_test PRIVATE USE_API_HOMEASSISTANT_STATES)
 target_compile_options(home_assistant_transport_runtime_test PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
 target_include_directories(home_assistant_transport_runtime_test PRIVATE
-  ${CMAKE_CURRENT_BINARY_DIR}/owned_ha_version owned_ha_stubs stubs ../../components/espcontrol)
+  ${ESPCONTROL_LEGACY_HA_VERSION_DIR} owned_ha_stubs stubs ../../components/espcontrol)
 add_test(NAME home_assistant_transport_runtime_test COMMAND home_assistant_transport_runtime_test)
 add_test(NAME home_assistant_transport_sdk_guard_test
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/home_assistant_transport_sdk_guard_test.py
