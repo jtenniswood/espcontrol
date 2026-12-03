@@ -318,7 +318,7 @@ script:
             int text_top = content_top;
             if (loading_image) {
               const int photo_bottom = lv_obj_get_y(photo) + lv_obj_get_height(photo);
-              text_top = std::max(text_top, photo_bottom + layout.title_gap);
+              text_top = std::max<int>(text_top, photo_bottom + layout.title_gap);
             }
             const int text_view_height = std::max(1, content_bottom - text_top);
             lv_obj_set_height(text, text_view_height);
