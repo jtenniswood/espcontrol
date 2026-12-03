@@ -191,9 +191,7 @@ If the icon shows the wrong level, or your unit does not have the battery add-on
 
 ## Diagnostics
 
-Open **System > Diagnostics** and turn on **Enable Diagnostics** to capture the physical panel or export recent device logs. This setting starts off and remembers your choice across reboots. Turning it off clears the retained log history.
-
-With the panel awake, open the view you want and choose **Capture current frame**, then **Download capture**. **Export device logs** saves a text file with recent entries recorded while Diagnostics was enabled in the current boot.
+Open **System > Diagnostics** to save a screenshot of the physical display or download recent device logs. [Enable and use Diagnostics](/settings/diagnostics)
 
 ## Factory Reset {#reset-the-display}
 
