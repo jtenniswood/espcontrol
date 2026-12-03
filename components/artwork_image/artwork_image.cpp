@@ -907,7 +907,26 @@ void ArtworkImage::cancel_update() {
     ESP_LOGW(TAG, "Cancelling in-flight artwork update");
     this->end_connection_();
     this->cancel_service_request_();
+  } else {
+    this->discard_refinable_jpeg();
   }
+}
+
+bool ArtworkImage::request_jpeg_refinement(int width, int height) {
+  if (!this->has_refinable_jpeg() || this->is_busy_() || width <= 0 || height <= 0) return false;
+  this->set_target_size(width, height);
+  this->jpeg_refinement_ = JpegRefinement::QUEUED;
+  this->service_generation_++;
+  this->service_pending_ = true;
+  ImageService::instance().request(this, this->service_generation_, this->request_priority_);
+  return true;
+}
+
+void ArtworkImage::discard_refinable_jpeg() {
+  if (!this->has_refinable_jpeg()) return;
+  this->jpeg_refinement_ = JpegRefinement::DISABLED;
+  this->retained_jpeg_bytes_ = 0;
+  this->download_buffer_.shrink_to(0);
 }
 
 void ArtworkImage::update() {
@@ -930,8 +949,37 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
   if (!this->service_pending_ || generation != this->service_generation_) return false;
   this->service_pending_ = false;
   this->service_active_ = true;
-  this->start_update_();
+  if (this->jpeg_refinement_ == JpegRefinement::QUEUED) {
+    this->start_jpeg_refinement_();
+  } else {
+    this->discard_refinable_jpeg();
+    this->start_update_();
+  }
   return true;
+}
+
+void ArtworkImage::start_jpeg_refinement_() {
+  // Use the software decoder's bounded scanline slices so the preview remains
+  // interactive while the larger frame is prepared.
+  this->jpeg_refinement_ = JpegRefinement::DECODING;
+  this->completed_transfer_bytes_ = this->retained_jpeg_bytes_;
+  this->retained_jpeg_bytes_ = 0;
+  this->download_buffer_.write(this->completed_transfer_bytes_);
+  this->transfer_stamp_ = {};
+  this->transfer_failure_ = TransferFailure::CONTENT;
+  this->request_started_ms_ = millis();
+  this->response_ready_ms_ = this->request_started_ms_;
+  this->first_byte_ms_ = this->request_started_ms_;
+  this->transfer_complete_ms_ = this->request_started_ms_;
+  this->decode_started_ms_ = 0;
+  this->start_time_ = ::time(nullptr);
+  ESP_LOGD(TAG, "Refining JPEG from retained source: %zu bytes target=%dx%d",
+           this->completed_transfer_bytes_, this->fixed_width_, this->fixed_height_);
+  if (!this->create_decoder_(ImageFormat::JPEG, this->completed_transfer_bytes_) || !this->decode_buffered_data_()) {
+    this->fail_download_();
+    return;
+  }
+  if (this->decoder_->is_finished()) this->finish_download_();
 }
 
 void ArtworkImage::start_update_() {
@@ -1891,6 +1939,8 @@ bool ArtworkImage::detect_heic_() {
 }
 
 bool ArtworkImage::create_decoder_(ImageFormat format, size_t total_size) {
+  if (this->jpeg_refinement_ == JpegRefinement::RETAIN && format != ImageFormat::JPEG)
+    this->jpeg_refinement_ = JpegRefinement::DISABLED;
   this->gif_decoding_ = false;
 #ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
   if (format == ImageFormat::GIF) {
@@ -2117,6 +2167,11 @@ bool ArtworkImage::decode_buffered_data_() {
     ESP_LOGE(TAG, "Decoder consumed %d bytes, but only %zu were buffered", fed, unread);
     return false;
   }
+  if (this->jpeg_refinement_ == JpegRefinement::RETAIN &&
+      static_cast<size_t>(fed) == unread && this->decoder_->is_finished()) {
+    // Consuming the entire buffer leaves its JPEG bytes at offset zero.
+    this->retained_jpeg_bytes_ = unread;
+  }
   this->download_buffer_.read(fed);
   return true;
 }
@@ -2191,7 +2246,7 @@ void ArtworkImage::finish_download_() {
            this->max_download_buffer_size_);
   ESP_LOGD(TAG, "Total time: %" PRIu32 "s", (uint32_t) (::time(nullptr) - this->start_time_));
   this->replace_animation_();
-  this->end_connection_();
+  this->end_connection_(this->retained_jpeg_bytes_ != 0);
 #if defined(USE_ARTWORK_IMAGE_GIF_SUPPORT) && defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32S3)
   if (admission_generation != this->service_generation_) return;
   if (playback && this->animation_) {
@@ -2321,7 +2376,7 @@ void ArtworkImage::log_state_(const char *stage) {
            psram_largest, this->update_pending_ ? "yes" : "no");
 }
 
-void ArtworkImage::end_connection_() {
+void ArtworkImage::end_connection_(bool retain_jpeg) {
   this->cancel_s3_transfer_();
   this->cancel_p4_pipeline_();
   if (this->downloader_) {
@@ -2332,9 +2387,13 @@ void ArtworkImage::end_connection_() {
   this->gif_decoding_ = false;
   this->discard_decode_buffer_();
   this->download_buffer_.reset();
-  // Staging memory belongs to the active service request only. Completed image
-  // surfaces stay resident, but compressed transfer bytes are returned to PSRAM.
-  this->download_buffer_.shrink_to(0);
+  if (retain_jpeg) {
+    this->jpeg_refinement_ = JpegRefinement::READY;
+  } else {
+    this->jpeg_refinement_ = JpegRefinement::DISABLED;
+    this->retained_jpeg_bytes_ = 0;
+    this->download_buffer_.shrink_to(0);
+  }
 }
 
 void ArtworkImage::pause_animation_for_refresh_() {

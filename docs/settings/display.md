@@ -1,16 +1,17 @@
 ---
 title: "Display Settings"
-description: Configure EspControl backlight brightness and screen rotation in one guide.
+description: Configure EspControl brightness, screen rotation, and notification duration.
 ---
 
 # Display
 
-Match the physical screen to its room and mounting position. Open **Screen > Display** on your [device setup page](/features/setup).
+Match the physical screen to its room and mounting position, and set how long notifications appear. Open **Screen > Display** on your [device setup page](/features/setup).
 
 | Setting | What to do |
 |---|---|
 | [Backlight](/settings/display#backlight) | Set fixed brightness, sunrise/sunset levels, or timed day/night levels. |
 | [Rotation](/settings/display#rotation) | Turn the interface to match the panel’s mounting orientation. |
+| [Notifications](/settings/display#notifications) | Set how long notifications stay on screen and how their images fit. |
 
 Start with **Backlight > Manual** and set a comfortable level. Set Rotation if needed, then choose **Apply Configuration** and check the physical screen. Rotation appears only on supported panels.
 
@@ -53,3 +54,9 @@ You will find this control in **Screen > Display > Rotation** on the panel web p
 The available choices depend on the panel model and firmware support. Most supported panels offer 0, 90, 180, and 270 degree options. The setup preview updates when you change the value, and the setting is saved on the device.
 
 If the rotation card is not shown, update the firmware first and check that your panel model supports rotation.
+
+## Notifications
+
+Open **Screen > Display > Notifications** on the device setup page. Under **Dismiss notifications**, choose **After a delay** and enter the **Duration (seconds)**, or choose **Until dismissed** to leave notifications on screen until someone closes them. The device saves this default for new text and image notifications. A Home Assistant action with its own timeout overrides the default for that notification.
+
+Set **Image fit** to **Fit** to show the whole image or **Fill** to crop it to the panel. Both defaults are also available on the panel’s ESPHome device page in Home Assistant. [Send a notification](/getting-started/home-assistant-actions#send-a-notification-to-the-panel)
