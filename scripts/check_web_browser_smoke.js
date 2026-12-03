@@ -1735,10 +1735,26 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   const daytimeDimmedBrightness = screensaverCard.locator("#sp-set-daytime-dimmed-brightness");
   const nighttimeDimmedBrightness = screensaverCard.locator("#sp-set-nighttime-dimmed-brightness");
   await brightnessCard.getByRole("button", { name: "Manual", exact: true }).click();
+  const manualPercent = brightnessCard.getByRole("spinbutton", { name: "Brightness (%)", exact: true });
+  const manualRange = brightnessCard.getByRole("slider", { name: "Brightness", exact: true });
+  const manualStart = posts.length;
+  await manualPercent.fill("2");
+  await manualPercent.press("Enter");
+  await waitForPost(posts, { path: "/light/display_backlight/turn_on?brightness=5" }, "Manual saves 2%", manualStart);
+  assert.strictEqual(await manualRange.inputValue(), "2");
+  await manualPercent.fill("0");
+  await manualPercent.blur();
+  assert.strictEqual(await manualPercent.inputValue(), "2", "An invalid percentage restores the last value");
   assert(await manualDimmedBrightness.isVisible(), `${label}: Manual mode shows one dimmed-screen brightness`);
   assert.strictEqual(await daytimeDimmedBrightness.isVisible(), false, `${label}: Manual mode hides daytime dimmed brightness`);
   assert.strictEqual(await nighttimeDimmedBrightness.isVisible(), false, `${label}: Manual mode hides nighttime dimmed brightness`);
   await brightnessCard.getByRole("button", { name: "Automatic", exact: true }).click();
+  const dayStart = posts.length;
+  const dayRange = brightnessCard.getByRole("slider", { name: "Daytime Brightness", exact: true });
+  await dayRange.press("Home");
+  await dayRange.press("ArrowRight");
+  await waitForPost(posts, { name: "Screen: Daytime Brightness", value: "2" }, "Automatic saves 2%", dayStart);
+  assert.strictEqual(await brightnessCard.locator("#sp-set-day-brightness").inputValue(), "2");
   assert.strictEqual(await manualDimmedBrightness.isVisible(), false, `${label}: Automatic mode hides the manual dimmed brightness`);
   assert(await daytimeDimmedBrightness.isVisible(), `${label}: Automatic mode shows daytime dimmed brightness`);
   assert(await nighttimeDimmedBrightness.isVisible(), `${label}: Automatic mode shows nighttime dimmed brightness`);
@@ -1755,6 +1771,14 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     dimmedBrightnessPostStart,
   );
   await brightnessCard.getByRole("button", { name: "Timed", exact: true }).click();
+  const nightStart = posts.length;
+  const nightPercent = brightnessCard.locator("#sp-set-night-brightness");
+  await nightPercent.fill("2");
+  await nightPercent.blur();
+  await waitForPost(posts, { name: "Screen: Nighttime Brightness", value: "2" }, "Timed saves 2%", nightStart);
+  await page.evaluate(() => window.__seedEspState([{ id: "number-screen__nighttime_brightness", state: "7" }]));
+  assert.strictEqual(await nightPercent.inputValue(), "7", "Device updates sync the percentage field");
+  assert.strictEqual(await brightnessCard.getByRole("slider", { name: "Nighttime Brightness" }).inputValue(), "7");
   assert(await daytimeDimmedBrightness.isVisible(), `${label}: Timed mode keeps daytime dimmed brightness visible`);
   assert(await nighttimeDimmedBrightness.isVisible(), `${label}: Timed mode keeps nighttime dimmed brightness visible`);
   assert(

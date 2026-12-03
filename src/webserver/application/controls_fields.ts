@@ -570,33 +570,68 @@ export function createControlsFieldsFeature(
         el.className = "sp-cond-field";
         return el;
     }
-    function createRangeSlider(this: any, label?: any, initial?: any, postName?: any) {
-        var wrap: any = document.createElement("div");
+    function createRangeSlider(this: any, label?: any, initial?: any, postName?: any, percentInputId?: string) {
+        const wrap = document.createElement("div");
         wrap.className = "sp-field";
-        wrap.appendChild(fieldLabel(label));
-        var row: any = document.createElement("div");
+        wrap.appendChild(fieldLabel(label, percentInputId));
+        const row = document.createElement("div");
         row.className = "sp-range-row";
-        var range: any = document.createElement("input");
+        const range = document.createElement("input");
         range.type = "range";
         range.className = "sp-range";
-        range.min = "10";
+        range.min = percentInputId ? "1" : "10";
         range.max = "100";
-        range.step = "5";
+        range.step = percentInputId ? "1" : "5";
         range.value = String(initial);
-        var val: any = document.createElement("span");
+        range.setAttribute("aria-label", label);
+        const val = document.createElement("span");
         val.className = "sp-range-val";
-        val.textContent = initial + "%";
-        range.addEventListener("input", function (this: any) { val.textContent = this.value + "%"; });
-        range.addEventListener("change", function (this: any) {
+        function postValue() {
             if (typeof postName === "function")
-                postName(this.value);
+                postName(range.value);
             else if (postName)
-                requestApi.postNumber(postName, this.value);
-        });
-        row.appendChild(range);
-        row.appendChild(val);
+                requestApi.postNumber(postName, range.value);
+        }
+        const percent = percentInputId ? document.createElement("input") : null;
+        if (percent && percentInputId) {
+            percent.id = percentInputId;
+            percent.type = "number";
+            percent.inputMode = "numeric";
+            percent.className = "sp-input sp-percent-input";
+            percent.min = range.min;
+            percent.max = range.max;
+            percent.step = range.step;
+            percent.required = true;
+            percent.setAttribute("aria-label", label + " (%)");
+            percent.value = range.value;
+            val.append(percent, "%");
+            percent.addEventListener("change", () => {
+                if (percent.validity.valid) {
+                    range.value = percent.value;
+                    postValue();
+                }
+                percent.value = range.value;
+            });
+            percent.addEventListener("blur", () => { percent.value = range.value; });
+            percent.addEventListener("keydown", event => {
+                if (event.key === "Enter") percent.blur();
+            });
+        } else {
+            val.textContent = initial + "%";
+        }
+        function setValue(value: number | string) {
+            range.value = String(value);
+            if (percent) {
+                if (document.activeElement !== percent) percent.value = range.value;
+            } else {
+                val.textContent = range.value + "%";
+            }
+        }
+        range.addEventListener("input", () => setValue(range.value));
+        range.addEventListener("change", postValue);
+        row.append(range, val);
         wrap.appendChild(row);
-        return { wrap: wrap, range: range, val: val };
+        return { wrap, range, val, setValue };
     }
     return {
         makeCollapsibleCard, fieldLabel, textInput, fieldWithControl, optionValue, optionLabel,
