@@ -94,6 +94,7 @@ class MipiRgb : public display::Display {
                                        const esp_lcd_rgb_panel_event_data_t *event, void *context);
   struct FrameSubmission {
     MipiRgb *display;
+    const uint16_t *pixels;
     esp_err_t result{ESP_FAIL};
   };
   static void submit_frame_(void *context);

@@ -634,7 +634,7 @@ inline uint16_t control_modal_tab_icon_zoom(const ControlModalLayout &layout) {
 inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
                                             const ControlModalLayout &layout,
                                             const ControlModalTabLayout &tabs_layout,
-                                            int index, bool active) {
+                                            int index, bool active, bool position_only = false) {
   if (!tab_btn || !tabs_layout.show_tab_bar) return;
   lv_coord_t tab_btn_size = active ? tabs_layout.selected_tab_size : tabs_layout.tab_size;
   lv_obj_set_size(tab_btn, tab_btn_size, tab_btn_size);
@@ -642,6 +642,7 @@ inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
   lv_coord_t first_tab_x = (tabs_layout.tab_frame_w - tabs_layout.tabs_total_w) / 2;
   lv_coord_t tab_x = first_tab_x + index * (tabs_layout.tab_size + tabs_layout.tab_gap);
   lv_obj_align(tab_btn, LV_ALIGN_LEFT_MID, tab_x - (tab_btn_size - tabs_layout.tab_size) / 2, 0);
+  if (position_only) return;
   lv_obj_t *label = lv_obj_get_child(tab_btn, 0);
   if (label) lv_obj_set_style_transform_zoom(label, control_modal_tab_icon_zoom(layout), LV_PART_MAIN);
   control_modal_center_tab_icon(label);

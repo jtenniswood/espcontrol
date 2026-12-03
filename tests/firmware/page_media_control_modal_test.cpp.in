@@ -378,7 +378,7 @@ bool media_playback_state_has_progress(const std::string&) {
   assert(false && "managed panel must use the shared graph clock");
   return false;
 }
-void media_control_layout_modal(MediaControlCtx*);
+void media_control_layout_modal(MediaControlCtx*, const MediaControlTab* = nullptr);
 void media_control_refresh_modal(MediaControlCtx*);
 void media_control_hide_modal();
 void media_control_destroy_modal();
@@ -519,7 +519,7 @@ void media_control_refresh_speakers(MediaControlCtx* ctx) {
   for (auto* row : media_control_modal_ui().speaker_rows) media_control_copy_group_volume_to_row(ctx, row);
 }
 // @production-function media_control_ensure_tab_content
-void media_control_layout_modal(MediaControlCtx* ctx) {
+void media_control_layout_modal(MediaControlCtx* ctx, const MediaControlTab*) {
   auto& ui = media_control_modal_ui();
   if (!ctx || ui.active != ctx) return;
   if (!media_control_ensure_progress_tab_button(ctx) || !media_control_ensure_speakers_tab_button(ctx) ||

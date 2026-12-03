@@ -343,7 +343,7 @@ inline bool media_control_track_position_reset_active(MediaControlCtx *ctx);
 inline bool media_control_volume_pending_active(MediaControlCtx *ctx);
 inline void media_control_hide_modal();
 inline void media_control_destroy_modal();
-inline void media_control_layout_modal(MediaControlCtx *ctx);
+inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlTab *previous_tab = nullptr);
 inline void media_control_refresh_modal(MediaControlCtx *ctx);
 inline void media_control_refresh_progress(MediaControlCtx *ctx);
 inline void media_control_refresh_volume(MediaControlCtx *ctx);
@@ -3183,8 +3183,6 @@ inline void media_control_apply_tab_visibility() {
   }
 }
 
-inline void media_control_layout_modal(MediaControlCtx *ctx);
-
 inline lv_obj_t *media_control_create_tab_button(lv_obj_t *parent, const char *icon,
                                                  const lv_font_t *font,
                                                  MediaControlTab tab) {
@@ -3202,9 +3200,10 @@ inline lv_obj_t *media_control_create_tab_button(lv_obj_t *parent, const char *i
     if (ui.tab == MediaControlTab::SPEAKERS) {
       ui.speaker_generation++;
     }
+    const auto previous_tab = ui.tab;
     media_control_clear_tab_content();
     ui.tab = tab;
-    media_control_layout_modal(ui.active);
+    media_control_layout_modal(ui.active, &previous_tab);
   }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
@@ -4535,25 +4534,29 @@ inline void media_control_ensure_tab_content(MediaControlCtx *ctx) {
   }
 }
 
-inline void media_control_layout_modal(MediaControlCtx *ctx) {
+inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlTab *previous_tab) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || !ui.overlay || !ui.panel) return;
-  if (!media_control_ensure_progress_tab_button(ctx)) return;
-  if (!media_control_ensure_speakers_tab_button(ctx)) return;
-  if (!media_control_ensure_power_tab_button(ctx)) return;
+  const auto visible_tabs = media_control_visible_tabs(ctx);
+  const bool switching = previous_tab && ui.visible_tabs == visible_tabs;
+  if (!switching) {
+    if (!media_control_ensure_progress_tab_button(ctx)) return;
+    if (!media_control_ensure_speakers_tab_button(ctx)) return;
+    if (!media_control_ensure_power_tab_button(ctx)) return;
+  }
   media_control_ensure_tab_content(ctx);
   ControlModalLayout layout = control_modal_calc_layout(ctx->width_compensation_percent);
-  control_modal_apply_panel_layout(ui.overlay, ui.panel, layout, control_modal_card_radius(ctx->btn));
-  control_modal_apply_back_button_layout(ui.back_btn, layout);
-
-  const auto visible_tabs = media_control_visible_tabs(ctx);
+  if (!switching) {
+    control_modal_apply_panel_layout(ui.overlay, ui.panel, layout, control_modal_card_radius(ctx->btn));
+    control_modal_apply_back_button_layout(ui.back_btn, layout);
+  }
   ui.visible_tabs = visible_tabs;
   const bool show_tabs = !ctx->group_only && visible_tabs.count > 1;
   const int media_control_tab_count = show_tabs ? visible_tabs.count : 0;
   ControlModalTabLayout tabs_layout = {};
   if (show_tabs) {
     tabs_layout = control_modal_calc_tab_layout(layout, media_control_tab_count, true);
-    control_modal_apply_tab_row(
+    if (!switching) control_modal_apply_tab_row(
       ui.tab_row, layout, tabs_layout, ctx->width_compensation_percent);
   }
 
@@ -4565,6 +4568,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
   const int tab_count = visible_tabs.count;
   for (int i = 0; i < tab_count; ++i) {
     const auto tab = visible_tabs.tabs[i];
+    if (switching && tab != *previous_tab && tab != ui.tab) continue;
     lv_obj_t *btn = nullptr;
     switch (tab) {
       case MediaControlTab::CONTROLS: btn = ui.controls_tab; break;
@@ -4576,6 +4580,13 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
     tabs[i] = {btn, tab};
     if (!show_tabs || !tabs[i].btn) continue;
     bool active = tabs[i].tab == ui.tab;
+    if (switching) {
+      // Icon size and pivot are independent of selection. Recentring each
+      // icon here would force a synchronous layout of the display tree.
+      control_modal_layout_tab_button(btn, layout, tabs_layout, i, active, true);
+      media_control_style_tab(btn, active);
+      continue;
+    }
     control_modal_layout_tab_button(tabs[i].btn, layout, tabs_layout, i, active);
     if (tabs[i].tab == MediaControlTab::SPEAKERS) {
       lv_obj_t *label = control_modal_icon_label(tabs[i].btn);
@@ -4602,7 +4613,7 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
   lv_coord_t content_top = content.top;
   lv_coord_t content_w = content.width;
   lv_coord_t content_h = content.height;
-  if (ui.content_box) {
+  if (!switching && ui.content_box) {
     lv_obj_set_size(ui.content_box, content_w, content_h);
     lv_obj_align(ui.content_box, LV_ALIGN_TOP_MID, 0, content_top);
   }
@@ -4845,9 +4856,9 @@ inline void media_control_layout_modal(MediaControlCtx *ctx) {
     }
   }
 
-  media_control_apply_tab_visibility();
+  if (!switching) media_control_apply_tab_visibility();
   media_control_refresh_modal(ctx);
-  lv_obj_move_foreground(ui.back_btn);
+  if (!switching) lv_obj_move_foreground(ui.back_btn);
   if (!media_control_widgets_ready(ui.overlay)) media_control_hide_modal();
 }
 
