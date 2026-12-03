@@ -32,14 +32,14 @@ test("clock bar rejects unsupported versions, duplicate IDs, unknown types and i
     assert.throws(() => model.parseClockBarLayout(value));
   }
 });
-test("battery prominence round trips and defaults to normal for older layouts", () => {
-  const battery = item("battery");
-  for (const variant of [battery, { ...battery, prominence: "normal" }, { ...battery, prominence: "subtle" }]) {
-    const layout = { version: 1, items: [variant] };
-    assert.deepEqual(model.parseClockBarLayout(JSON.stringify(layout)), layout);
-  }
-  for (const invalid of [{ ...battery, prominence: "faint" }, { ...item(), prominence: "subtle" }]) {
-    assert.throws(() => model.parseClockBarLayout({ version: 1, items: [invalid] }));
+test("prominence round trips for every clock bar type and remains optional", () => {
+  for (const type of Object.keys(model.CLOCK_BAR_CATALOG)) {
+    const element = item(type);
+    for (const variant of [element, { ...element, prominence: "normal" }, { ...element, prominence: "subtle" }]) {
+      const layout = { version: 1, items: [variant] };
+      assert.deepEqual(model.parseClockBarLayout(JSON.stringify(layout)), layout);
+    }
+    assert.throws(() => model.parseClockBarLayout({ version: 1, items: [{ ...element, prominence: "faint" }] }));
   }
 });
 test("sensor icons are optional, survive round trips and reject malformed or unknown choices", () => {

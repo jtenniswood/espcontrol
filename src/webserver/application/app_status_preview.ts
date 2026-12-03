@@ -304,6 +304,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         for (const item of items) {
             const element = document.createElement("div");
             element.className = "sp-clockbar-item sp-clockbar-custom";
+            if (item.prominence === "subtle") element.classList.add("sp-clockbar-subtle");
             element.dataset.clockbarItem = item.id;
             element.dataset.clockbarSection = item.group;
             element.setAttribute("role", "button");
@@ -314,7 +315,6 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             if (item.type === "battery" || item.type === "device_battery") {
                 content.className = "mdi mdi-battery-unknown";
                 element.classList.add("sp-clockbar-battery");
-                if (item.prominence === "subtle") content.style.opacity = "0.8";
                 content.setAttribute("aria-hidden", "true");
             } else if (isClockBarSensor(item.type)) {
                 if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));

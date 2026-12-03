@@ -42,7 +42,7 @@ inline bool parse(const std::string &value, std::vector<Element> &output) {
         if (item.icon.size() > 48 || item.icon.find('\0') != std::string::npos) return false;
       }
       if (!raw["prominence"].isUnbound()) {
-        if (item.type != "battery" || !raw["prominence"].is<const char *>()) return false;
+        if (!raw["prominence"].is<const char *>()) return false;
         const JsonString text = raw["prominence"].as<JsonString>();
         const std::string prominence(text.c_str(), text.size());
         if (prominence != "normal" && prominence != "subtle") return false;

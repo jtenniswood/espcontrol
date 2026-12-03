@@ -101,6 +101,7 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
     lv_obj_align(widget.label, LV_ALIGN_CENTER, 0, 0);
     if (sensor_type(item.type) && item.type != "battery" && !item.icon.empty()) {
       widget.sensor_icon = lv_label_create(widget.box);
+      if (item.subtle) lv_obj_set_style_text_opa(widget.sensor_icon, LV_OPA_80, LV_PART_MAIN);
       lv_obj_clear_flag(widget.sensor_icon, LV_OBJ_FLAG_CLICKABLE);
       lv_label_set_display_text(widget.sensor_icon, find_icon(item.icon.c_str()));
     }

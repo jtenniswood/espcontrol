@@ -54,8 +54,7 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
         !["ha", "local"].includes(item.source) || typeof item.entity !== "string" || item.entity.length > 120 ||
         typeof item.label !== "string" || item.label.length > 32 || typeof item.unit !== "string" || item.unit.length > 12 ||
         !Number.isInteger(item.precision) || item.precision < 0 || item.precision > 3 ||
-        (item.prominence !== undefined && (item.type !== "battery" ||
-          (item.prominence !== "normal" && item.prominence !== "subtle"))) ||
+        (item.prominence !== undefined && item.prominence !== "normal" && item.prominence !== "subtle") ||
         (item.icon !== undefined && (typeof item.icon !== "string" || item.icon.length > 48 ||
           (item.icon !== "" && !GENERATED_ICON_NAMES.includes(item.icon)))))
       throw new Error("Invalid clock bar element");
