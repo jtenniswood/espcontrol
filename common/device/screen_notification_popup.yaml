@@ -150,6 +150,7 @@ lvgl:
                             text: ""
                             text_font: ${setup_title_font_id}
                             text_align: CENTER
+                            transform_pivot_x: 50%
                             long_mode: wrap
                             width: 100%
                         - label:
@@ -157,6 +158,7 @@ lvgl:
                             text: ""
                             text_font: ${label_font}
                             text_align: CENTER
+                            transform_pivot_x: 50%
                             long_mode: wrap
                             width: 100%
                   - label:
