@@ -31,6 +31,19 @@ int main() {
   assert(popup.message_id == "e" && popup.timeout_ms == 4000);
   assert(popup.dismiss() && !popup.dismiss());
 
+  const auto check_image_size = [](int width, int height, int expected_width, int expected_height) {
+    const auto size = notification_image_target_size(width, height);
+    assert(size.width == expected_width && size.height == expected_height);
+  };
+  check_image_size(1280, 720, 640, 360);
+  check_image_size(720, 1280, 360, 640);
+  check_image_size(790, 425, 640, 344);
+  check_image_size(425, 790, 344, 640);
+  check_image_size(800, 480, 600, 360);
+  check_image_size(480, 480, 360, 360);
+  check_image_size(320, 240, 320, 240);
+  check_image_size(0, 0, 1, 1);
+
   const std::string origin = "http://ha.local:8123";
   assert(notification_image_url(origin, "").empty());
   assert(notification_image_url("", "/local/door.jpg").empty());

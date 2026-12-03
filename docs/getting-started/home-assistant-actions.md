@@ -47,7 +47,9 @@ Set **Notification image fit** on the same device page. **Fit** (the default) sh
 
 In **Developer Tools > Actions**, choose the ESPHome action for your panel. To show an image from Home Assistant, choose `send_image_entity_notification` and enter an `image.*` or `camera.*` entity ID, such as `image.front_door`. To include text with the image, choose `send_image_entity_notification_with_caption` and fill in **title** and **message**.
 
-For a direct image URL, choose `send_image_url_notification` and fill in **image_url**, **title**, and **message**. The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
+For a direct image URL, choose `send_image_url_notification` and fill in **image_url**, **title**, and **message**. The panel prepares images within 640 × 360 pixels in landscape or 360 × 640 in portrait, then scales them to the panel. For a shorter download, use a URL that serves a smaller JPEG.
+
+The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
 
 ```yaml
 action: esphome.hall_panel_send_expiring_image_notification
