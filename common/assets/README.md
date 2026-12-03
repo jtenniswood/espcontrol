@@ -3,14 +3,12 @@
 This directory contains internal firmware assets for icons and glyph sets. It is
 repository documentation for maintainers and is not part of the public docs site.
 
-The panel and configurator use the same `fonts/espcontrol-icons.ttf` asset. It
-contains Google Material Symbols Outlined (fill 0, weight 400, grade 0, optical
-size 24) and keeps Material Design Icons glyphs for choices without an
-equivalent. `material_symbols.json` maps existing MDI slugs to Google symbol
-names. The generated font puts the new artwork at the existing codepoints so
-firmware, preview, and saved layouts can keep using the same icon identifiers.
-The original MDI font is the input for fallback artwork. Both upstream font
-licenses are in `fonts/`.
+The panel and configurator use the same `fonts/espcontrol-icons.ttf` asset,
+built from Google Material Symbols Outlined. `material_symbols.json` maps
+all built-in icon slugs to Google symbol names. The generated font places
+the artwork at existing codepoints so firmware, preview, and saved layouts
+continue to use the same icon identifiers. A saved icon can share artwork
+with another icon when Google has one symbol for both.
 
 ## Font style names
 
@@ -99,32 +97,17 @@ All button icons are defined once in [`icons.json`](../../product/v2/icons.json)
 
 ## 1. Choose a symbol
 
-For a Google-only icon, find its identifier in
-[Material Symbols Outlined](https://fonts.google.com/icons). Give it a
-user-facing name and the next unused codepoint in `F4000`–`F4FFF`.
+Find the identifier in [Material Symbols Outlined](https://fonts.google.com/icons).
+Give it a user-facing name and the next unused codepoint in `F4000`–`F4FFF`.
 Use `material-symbol-` followed by the Google identifier with hyphens in
 the catalog's `mdi` field. That field also supplies the browser's icon class.
-
-For an MDI icon, browse [Material Design Icons](https://materialdesignicons.com/)
-and record its published codepoint and class:
-
-| Field | Example | Where to find it |
-|-------|---------|-------------------|
-| **name** | `Ceiling Fan` | Choose a user-friendly display name |
-| **codepoint** | `F1797` | Shown on the icon detail page (hex, no `0x` prefix) |
-| **mdi** | `ceiling-fan` | The MDI class name (used as `mdi-ceiling-fan` in CSS) |
+Existing entries retain their original names, slugs, and codepoints.
 
 ## 2. Add the entry to `icons.json`
 
-Open `product/v2/icons.json` and add an object to the `"icons"` array:
-
-```json
-{ "name": "Ceiling Fan", "codepoint": "F1797", "mdi": "ceiling-fan" }
-```
-
-For a Google-only entry, also map its catalog slug to the Google identifier in
-`material_symbols.json`. For example, the existing `material-symbol-airwave`
-entry maps to `airwave`.
+Open `product/v2/icons.json` and add an object to the `"icons"` array.
+Map its catalog slug to the Google identifier in `material_symbols.json`.
+For example, the existing `material-symbol-airwave` entry maps to `airwave`.
 
 The array order determines display order in the LVGL font glyph list and the C++ lookup table. The YAML select options and JS picker sort alphabetically, so position doesn't matter for those.
 
@@ -140,8 +123,7 @@ This patches the generated icon sections in:
 - `components/espcontrol/icons.h` — C++ icon lookup table and domain defaults
 - `src/webserver/generated/icons.ts` — web UI icon picker names and domain defaults
 
-An MDI entry can map to a distinct Google equivalent in `material_symbols.json`.
-Then regenerate the shared font with FontTools installed and rebuild the
+Regenerate the shared font with FontTools installed and rebuild the
 configurator bundle.
 
 ```sh
@@ -159,7 +141,8 @@ python3 scripts/generate_icon_font.py --check
 
 The catalog check verifies published MDI codepoints and reserved slots for
 Google-only symbols. The font check regenerates the asset against the pinned
-upstream fonts and compares it with the bundled copy.
+upstream Material Symbols font, checks that every built-in slot has a mapping,
+and compares it with the bundled copy.
 
 ## Custom icons
 
