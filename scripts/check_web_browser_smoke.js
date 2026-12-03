@@ -10033,6 +10033,35 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
     await overlay.waitFor({state:"hidden"});
     await assertRejectedDrop(duplicate.id, duplicate.id, humidity.id);
+    const duplicateItem = page.locator(`[data-clockbar-item="${duplicate.id}"]`);
+    const rightSection = page.locator(".sp-clockbar-section.sp-clockbar-right");
+    const rightOrder = () => clockBar.layout.items.filter(item => item.group === "right").map(item => item.id);
+    const originalRight = rightOrder();
+    assert(originalRight.length > 0, "the right slot already has an element");
+    const rightDropPoint = await rightSection.evaluate((section, sourceId) => {
+      const first = [...section.querySelectorAll("[data-clockbar-item]")].find(item => item.clientWidth);
+      const bounds = section.getBoundingClientRect();
+      const edge = first.getBoundingClientRect().left;
+      for (const y of [bounds.height / 2, 1, bounds.height - 2]) {
+        for (let x = 2; x < Math.min(bounds.width, edge - bounds.left); x += 2) {
+          if (document.elementFromPoint(bounds.left + x, bounds.top + y) !== section) continue;
+          const bar = section.parentElement;
+          const source = bar.querySelector(`[data-clockbar-item="${sourceId}"]`);
+          const dataTransfer = new DataTransfer();
+          source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer }));
+          const hover = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer, clientX: bounds.left + x });
+          section.dispatchEvent(hover);
+          const line = bar.querySelector(".sp-clockbar-drop-line:not([hidden])")?.getBoundingClientRect();
+          source.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer }));
+          return { x, y, marksStart: hover.defaultPrevented && line?.right < edge };
+        }
+      }
+      throw new Error("No blank space before the right-slot items");
+    }, duplicate.id);
+    assert(rightDropPoint.marksStart, "hovering over the right slot shows the insertion line before its items");
+    await duplicateItem.dragTo(rightSection, {targetPosition: { x: rightDropPoint.x, y: rightDropPoint.y }});
+    await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "right", duplicate.id);
+    assert.deepEqual(rightOrder(), [duplicate.id, ...originalRight], "dropping on the right slot prepends the dragged element");
     const middleSection = page.locator(".sp-clockbar-section.sp-clockbar-middle");
     // Outer items can extend into a third of the preview. Drop on an exposed part
     // of the middle section or on one of its own items.
@@ -10046,7 +10075,7 @@ async function assertEditableClockBar(browser, testCase) {
       }
       throw new Error("No visible middle drop target");
     });
-    await page.locator(`[data-clockbar-item="${duplicate.id}"]`).dragTo(middleSection, {targetPosition: dropPoint});
+    await duplicateItem.dragTo(middleSection, {targetPosition: dropPoint});
     await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "middle", duplicate.id);
     const centred = await page.locator(".sp-topbar").evaluate(bar => {
       const middle = [...bar.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")].filter(el => el.clientWidth);

@@ -307,10 +307,10 @@ export function createPreviewInteractionsFeature(
             function showDropLine(target: NonNullable<ReturnType<typeof dropTarget>>) {
                 const bar = topbar.getBoundingClientRect();
                 const items = visibleClockBarItems();
-                let before = target.side === "before";
+                let before = target.side === "before" || (target.side === "group" && target.group === "right");
                 let anchor = target.item ? items.find(entry => entry.element === target.element) :
                     items.filter(({ element }) => element.dataset.clockbarSection === target.group &&
-                        !movingClockBarItems.includes(element.dataset.clockbarItem ?? "")).at(-1);
+                        !movingClockBarItems.includes(element.dataset.clockbarItem ?? "")).at(before ? 0 : -1);
                 let x = target.group === "middle" ? bar.left + bar.width / 2 :
                     target.group === "left" ? bar.left + 6 : bar.right - 6;
                 if (!anchor) {
@@ -411,6 +411,8 @@ export function createPreviewInteractionsFeature(
                     const group = layout.items.filter(entry => entry.group === target.group);
                     const index = group.findIndex(entry => entry.id === target.item);
                     before = group.slice(index + 1).find(entry => !moving.includes(entry.id))?.id;
+                } else if (target.side === "group" && target.group === "right") {
+                    before = layout.items.find(entry => entry.group === "right" && !moving.includes(entry.id))?.id;
                 }
                 const next = moveClockBarElements(layout, moving, target.group, before);
                 if (next !== layout) void dependencies.clockBar.saveLayout(next);
