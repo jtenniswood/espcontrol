@@ -79,10 +79,15 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if(value.empty()){stored={};return true;}
     return strings&&strings->copy(value,stored);
   };
+  const auto set_light_icons = [&out]() {
+    if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
+    if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
+  };
   if (const auto slider = PagePercentSliderRuntime::classify(store, id);
       slider != PagePercentSliderKind::NONE) {
     out.kind = BasicCardKind::PERCENT_SLIDER;
     out.percent_slider = slider;
+    if (slider == PagePercentSliderKind::LIGHT) set_light_icons();
     out.unit = {};
     out.sensor = {};
     if (type == "cover" && (out.icon.empty() || out.icon == "Auto")) out.icon = "Blinds";
@@ -98,8 +103,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.kind = BasicCardKind::LIGHT_TEMPERATURE;
     out.unit = {};
     out.sensor = {};
-    if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb";
-    out.icon_on = out.icon;
+    if (out.icon.empty() || out.icon == "Auto") {
+      out.icon = "Lightbulb Off";
+      out.icon_on = "Lightbulb";
+    } else {
+      out.icon_on = out.icon;
+    }
   } else if (type == "wifi_qr" || type == "wifi_qr_card") {
     out.kind = BasicCardKind::WIFI_QR;
     out.qr_tile = type == "wifi_qr_card";
@@ -178,6 +187,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     // The text value replaces the icon for both the dedicated and Action form.
     out.icon = out.icon_on = "";
   } else if (type.empty() || type == "light_switch") {
+    if (out.entity.substr(0, 6) == "light.") set_light_icons();
     out.text_overlay=!out.sensor.empty()&&precision=="text";
     out.kind=out.entity.empty()?BasicCardKind::EMPTY:BasicCardKind::TOGGLE;
   } else if (type == "sensor") {
@@ -469,8 +479,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
   } else if (type == "light_control") {
     out.unit={};out.kind=BasicCardKind::LIGHT;out.active_color=true;out.push_feedback=true;out.default_label="Light";
-    if(out.icon.empty()||out.icon=="Auto")out.icon="Lightbulb Outline";
-    if(out.icon_on.empty()||out.icon_on=="Auto")out.icon_on="Lightbulb";
+    set_light_icons();
   } else if (type == "cover") {
     if (out.sensor == "toggle") {
       out.kind = BasicCardKind::COVER_TOGGLE;
@@ -980,6 +989,8 @@ BasicCardState read_basic_card(
     return result;
   }
   if (card.kind == BasicCardKind::LIGHT_TEMPERATURE) {
+    const auto primary = find(state, handle, card.entity);
+    result.on = available(primary) && primary.value == "on";
     result.light_temperature = read_basic_light_temperature(card, handle, state, temperature);
     result.fill_percent = result.light_temperature.percent;
     result.label = card.label;
