@@ -1,4 +1,4 @@
-import { CLOCK_BAR_MAX_ITEMS, moveClockBarElements, type ClockBarGroup } from "../model/clock_bar";
+import { CLOCK_BAR_MAX_ITEMS } from "../model/clock_bar";
 import { createColorSwatches } from "../components/color_swatches";
 import { configOptionValue, setCardColor } from "../model/config_primitives";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
@@ -41,11 +41,11 @@ export interface PreviewContextMenuDependencies {
     readonly cards: CardRegistry;
     readonly codec: ConfigCodecFeature;
     readonly configPersistence: Pick<ConfigPersistenceFeature, "saveButtonConfig" | "buttonConfigByteLimit" | "subpageConfigFits">;
-    readonly clockBar: Pick<ClockBarFeature, "setItemVisible" | "layout" | "saveLayout">;
+    readonly clockBar: Pick<ClockBarFeature, "setItemVisible" | "layout">;
     readonly shell: Pick<ControlsShellFeature, "isConfigLocked" | "showBanner">;
     readonly statusPreview: Pick<AppStatusPreviewFeature, "clockBarItemActive" | "clockBarItemLabel" | "clockBarItems" | "isClockBarTemperatureItem">;
     readonly grid: Pick<GridFeature, "ctx" | "scheduleMainGridSave">;
-    readonly selection: Pick<ButtonSettingsSelectionFeature, "openClockBarTemperatureSettings" | "openClockBarEditor" | "deleteClockBarItems" | "duplicateClockBarItems" | "selectClockBarMenuItem" | "toggleClockBarMultiSelect" | "clockBarMultiSelect">;
+    readonly selection: Pick<ButtonSettingsSelectionFeature, "openClockBarTemperatureSettings" | "openClockBarEditor" | "deleteClockBarItems" | "duplicateClockBarItems" | "selectClockBarMenuItem">;
     readonly preview: Pick<PreviewRenderFeature, "registryValue">;
     readonly clipboard: Pick<PreviewClipboardFeature, "copyButtons" | "copySlot" | "cutButtons" | "cutSlot" | "pasteButton" | "pasteSubpageButton" | "showCopyCode" | "showPasteCode">;
     readonly renderPreview: () => void;
@@ -423,13 +423,6 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             catch { /* Keep the current layout and report the failed write. */ }
             showBanner("Could not save the clock bar. Try again.", "error");
         }
-        function align(group: ClockBarGroup, before?: string) {
-            void save(() => {
-                const current = dependencies.clockBar.layout();
-                const next = moveClockBarElements(current, ids, group, before);
-                return next === current ? Promise.resolve(true) : dependencies.clockBar.saveLayout(next);
-            });
-        }
         function submenu(icon: string, label: string, build: () => void) {
             const trigger = addCtxItem(icon, label, () => {
                 ctxMenu = document.createElement("div");
@@ -442,25 +435,11 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             trigger.classList.add("sp-ctx-sub-trigger");
             trigger.setAttribute("aria-haspopup", "true");
         }
-        if (ids.length === 1) addCtxItem("pencil", "Edit Element", () => selection.openClockBarEditor(ids[0]));
-        if (ids.length) {
-            submenu("arrow-up-down", "Move", () => {
-                const groups = [["left", "Left"], ["middle", "Centre"], ["right", "Right"]] as const;
-                for (const [group, label] of groups) {
-                    if (selected.some(item => item.group !== group))
-                        addCtxItem("arrow-right", label, () => align(group));
-                }
-                const [item] = selected;
-                if (ids.length === 1 && item) {
-                    const peers = layout.items.filter(entry => entry.group === item.group);
-                    const index = peers.indexOf(item);
-                    if (index > 0) addCtxItem("arrow-left", "Earlier", () => align(item.group, peers[index - 1]?.id));
-                    if (index < peers.length - 1) addCtxItem("arrow-right", "Later", () => align(item.group, peers[index + 2]?.id));
-                }
-            });
-            addCtxItem("check", selection.clockBarMultiSelect() ? "Finish selecting" : "Select multiple",
-                selection.toggleClockBarMultiSelect);
+        if (ids.length === 1) {
+            addCtxItem("pencil", "Edit Element", () => selection.openClockBarEditor(ids[0]));
             addCtxDivider();
+        }
+        if (ids.length) {
             if (ids.length <= room)
                 addCtxItem("content-copy", ids.length === 1 ? "Duplicate" : "Duplicate " + ids.length + " elements",
                     () => void save(() => selection.duplicateClockBarItems(ids)));

@@ -23,8 +23,6 @@ export interface ButtonSettingsSelectionFeature {
     openSelectedCardSettings(): void;
     selectClockBarItem(item?: string, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">): void;
     selectClockBarMenuItem(item: string): void;
-    toggleClockBarMultiSelect(): void;
-    clockBarMultiSelect(): boolean;
     openClockBarTemperatureSettings(): void;
     openClockBarEditor(id?: string): void;
     deleteClockBarItems(ids: readonly string[]): Promise<boolean>;
@@ -57,7 +55,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
     const editor = createClockBarEditor(runtime, clockBar, {
         entityInput, fields: dependencies.fields, createActionButton, locked: isConfigLocked, close: closeSettings,
     });
-    let clockBarMultiSelect = false;
     let clockBarAnchor = "";
     // ── Button Settings Selection ─────────────────────────────────────
     function hideSettingsOverlay(this: any) {
@@ -71,9 +68,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         els.previewHint.style.display = "";
         if (isConfigLocked()) {
             els.previewHint.textContent = "Editing is paused while the device reconnects";
-        }
-        else if (clockBarMultiSelect && state.clockBarSelectedItems.length) {
-            els.previewHint.textContent = "Tap clock bar elements to change the selection";
         }
         else if (c.selected.length > 1) {
             els.previewHint.textContent = c.selected.length + " buttons selected \u2022 right click to copy, cut, or delete";
@@ -152,7 +146,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return;
         c = c || ctx();
         els.selectionBar.innerHTML = "";
-        if (!state.clockBarSelectedItems.length) { clockBarMultiSelect = false; clockBarAnchor = ""; }
+        if (!state.clockBarSelectedItems.length) clockBarAnchor = "";
         if (!isConfigLocked() && renderClockBarSelectionBar())
             return;
         if (isConfigLocked() || !c.selected.length) {
@@ -260,7 +254,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         const editable = state.clockBarLayoutSupported && state.clockBarOn;
         const selected = state.clockBarSelectedItems;
         if (!item && editable) {
-            clockBarMultiSelect = false;
             clockBarAnchor = "";
             applyClockBarSelection(selected[0] === clockBarBackground ? [] : [clockBarBackground]);
             return;
@@ -276,7 +269,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
                 return;
             }
         }
-        if (editable && (event?.ctrlKey || event?.metaKey || clockBarMultiSelect)) {
+        if (editable && (event?.ctrlKey || event?.metaKey)) {
             if (!selected.includes(item)) clockBarAnchor = item;
             applyClockBarSelection(selected.includes(item) ? selected.filter(id => id !== item) :
                 [...selected.filter(id => id !== clockBarBackground), item]);
@@ -352,8 +345,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         openClockBarTemperatureSettings,
         openClockBarEditor: editor.open,
         selectClockBarMenuItem,
-        toggleClockBarMultiSelect: () => { clockBarMultiSelect = !clockBarMultiSelect; updatePreviewHint(); },
-        clockBarMultiSelect: () => clockBarMultiSelect,
         deleteClockBarItems: editor.remove,
         duplicateClockBarItems: editor.duplicate,
     };
