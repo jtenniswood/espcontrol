@@ -464,7 +464,11 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             if (ids.length <= room)
                 addCtxItem("content-copy", ids.length === 1 ? "Duplicate" : "Duplicate " + ids.length + " elements",
                     () => void save(() => selection.duplicateClockBarItems(ids)));
-        } else if (layout.items.length) {
+            addCtxItem("delete", ids.length === 1 ? "Delete" : "Delete " + ids.length + " elements",
+                () => void save(() => selection.deleteClockBarItems(ids)), true);
+            return;
+        }
+        if (layout.items.length) {
             submenu("dots-horizontal", "Choose element", () => {
                 for (const item of layout.items) {
                     const label = clockBarItemLabel(item.id);
@@ -474,9 +478,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             });
         }
         if (room > 0) addCtxItem("plus", "Add element", () => selection.openClockBarEditor());
-        else if (!ids.length) addCtxItem("plus", "12-element limit reached", () => {}).setAttribute("aria-disabled", "true");
-        if (ids.length) addCtxItem("delete", ids.length === 1 ? "Delete" : "Delete " + ids.length + " elements",
-            () => void save(() => selection.deleteClockBarItems(ids)), true);
+        else addCtxItem("plus", "12-element limit reached", () => {}).setAttribute("aria-disabled", "true");
     }
     function showContextMenu(this: any, e?: any, slot?: any) {
         if (isConfigLocked())

@@ -10024,8 +10024,10 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(humidity.precision, 1);
     assert.equal(await humidityItem.innerText(), "48.0%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
-    await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
-    await command("Duplicate");
+    await humidityItem.click({ button: "right" });
+    await menu.waitFor();
+    assert.equal(await action("Add element").count(), 0, "existing elements only show their own actions");
+    await action("Duplicate").press("Enter");
     await overlay.getByLabel("Element", {exact:true}).waitFor();
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
@@ -10185,6 +10187,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(clockBar.posts.length, beforeMove + 1, "bulk moves write one layout");
     await openActions();
     assert.equal(await action("Change Colour").count(), 0);
+    assert.equal(await action("Add element").count(), 0, "a selection of existing elements also hides Add element");
     const beforeDuplicate = clockBar.layout.items.length;
     await action("Duplicate 2 elements").press("Enter");
     await page.waitForFunction(count => document.querySelectorAll("[data-clockbar-item]").length === count, beforeDuplicate + 2);
