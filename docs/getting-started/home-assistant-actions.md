@@ -41,7 +41,7 @@ You won't be able to control any devices, it will be in a read-only state, and e
 
 ## Send a notification to the panel
 
-On the panel's ESPHome device page in Home Assistant, set **Notification timeout** to `0` to keep notifications visible until someone dismisses them, or enter a duration in seconds, such as `5`. The setting applies to new notifications sent with any action that does not take a timeout.
+Set the defaults in **System > Notifications** on the panel’s device setup page, or on the panel’s ESPHome device page in Home Assistant. On the Home Assistant device page, set **Notification timeout** to `0` to keep notifications visible until someone dismisses them, or enter a duration in seconds, such as `5`. The setting applies to new notifications sent with any action that does not take a timeout.
 
 Set **Notification image fit** on the same device page. **Fit** (the default) shows the whole image. **Fill** crops the image to cover the panel. The choice is saved across reboots and applies to new image notifications sent with the entity actions or `send_image_url_notification`.
 

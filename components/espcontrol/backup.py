@@ -63,6 +63,8 @@ BACKUP_FIELDS = (
     ('settings', 'ntp_server_1', 'screen_ntp_server_1', 'text', 'Screen: NTP Server 1'),
     ('settings', 'ntp_server_2', 'screen_ntp_server_2', 'text', 'Screen: NTP Server 2'),
     ('settings', 'ntp_server_3', 'screen_ntp_server_3', 'text', 'Screen: NTP Server 3'),
+    ('settings', 'notification_timeout', 'notification_timeout', 'number', 'Notification timeout'),
+    ('settings', 'notification_image_fit', 'notification_image_fit', 'select', 'Notification image fit'),
     ('settings', 'firmware_auto_update', 'firmware_auto_update', 'switch', 'Firmware: Auto Update'),
     ('settings', 'firmware_update_frequency', 'firmware_update_frequency', 'select', 'Firmware: Update Frequency'),
     ('settings', 'screen_rotation', 'screen_rotation', 'select', 'Screen: Rotation'),

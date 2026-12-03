@@ -212,6 +212,19 @@ export function normalizeScreensaverCameraDimming(value: unknown): number {
   return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0;
 }
 
+export function parseNotificationTimeout(value: unknown): number | null {
+  if (typeof value !== "number" && (typeof value !== "string" || !value.trim())) return null;
+  const seconds = Number(value);
+  return Number.isInteger(seconds) && seconds >= 0 && seconds <= 3600 ? seconds : null;
+}
+
+export function parseNotificationImageFit(value: unknown): "Fit" | "Fill" | null {
+  const mode = String(value ?? "").trim().toLowerCase();
+  if (mode === "fit") return "Fit";
+  if (mode === "fill") return "Fill";
+  return null;
+}
+
 export function normalizeScreensaverCameraImageMode(value: unknown): string {
   return String(value || "").trim().toLowerCase() === "fill" ? "Fill" : "Fit";
 }

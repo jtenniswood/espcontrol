@@ -679,6 +679,8 @@ function seededEvents() {
       max: 65535,
     },
     { id: "text-home_assistant_artwork_host", state: "" },
+    { id: "number-notification_timeout", state: "0 s", value: 0 },
+    { id: "select-notification_image_fit", state: "Fit", value: "Fit" },
     { id: "switch-firmware__auto_update", state: "ON", value: true },
     { id: "text_sensor-firmware__version", state: "v1.12.0" },
     {
@@ -2082,6 +2084,40 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     `${label}: sensor cover art override should not render`,
   );
   await page.getByRole("tab", { name: "System", exact: true }).click();
+  const notificationCard = page.locator("#sp-device .card").filter({
+    has: page.locator(".card-header h3", { hasText: /^Notifications$/ }),
+  }).first();
+  await notificationCard.locator(".card-header").click();
+  const dismiss = notificationCard.locator("#sp-set-notification-dismiss");
+  const delay = notificationCard.locator("#sp-set-notification-delay");
+  assert.strictEqual(await dismiss.inputValue(), "manual");
+  assert.strictEqual(await delay.isVisible(), false);
+  let beforeNotification = posts.length;
+  await dismiss.selectOption("delay");
+  await waitForPost(posts, { domain: "number", name: "notification_timeout", value: "5" },
+    `${label}: Notifications should save the default dismissal delay`, beforeNotification);
+  assert(await delay.isVisible());
+  beforeNotification = posts.length;
+  await delay.fill("12");
+  await delay.press("Tab");
+  await waitForPost(posts, { domain: "number", name: "notification_timeout", value: "12" },
+    `${label}: Notifications should save an edited dismissal delay`, beforeNotification);
+  beforeNotification = posts.length;
+  await dismiss.selectOption("manual");
+  await waitForPost(posts, { domain: "number", name: "notification_timeout", value: "0" },
+    `${label}: Notifications should save manual dismissal`, beforeNotification);
+  assert.strictEqual(await delay.isVisible(), false);
+  beforeNotification = posts.length;
+  await notificationCard.locator("#sp-set-notification-image-fit").selectOption("Fill");
+  await waitForPost(posts, { domain: "select", name: "notification_image_fit", option: "Fill" },
+    `${label}: Notifications should save the selected image fit`, beforeNotification);
+  await page.evaluate(() => window.__seedEspState([
+    { id: "number-notification_timeout", state: "8 s", value: 8 },
+    { id: "select-notification_image_fit", state: "Fit", value: "Fit" },
+  ]));
+  assert.strictEqual(await dismiss.inputValue(), "delay");
+  assert.strictEqual(await delay.inputValue(), "8");
+  assert.strictEqual(await notificationCard.locator("#sp-set-notification-image-fit").inputValue(), "Fit");
   const homeAssistantSettingsCard = page
     .locator("#sp-device .card")
     .filter({

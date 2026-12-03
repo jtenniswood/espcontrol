@@ -2,7 +2,7 @@
 select:
   - platform: template
     id: notification_image_fit
-    name: "Notification image fit"
+    name: "${entity_notification_image_fit}"
     entity_category: config
     options:
       - "Fit"

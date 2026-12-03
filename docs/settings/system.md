@@ -81,6 +81,12 @@ Home Assistant entity IDs stay unchanged, and a name set manually in Home Assist
 
 Open **System > MCP Server** and turn on **Allow AI layout access** to let your AI assistant read the layout and draft changes for this display. The switch is off by default and saves immediately. Turning it off also blocks review and approval of pending drafts. Open **Setup prompt** and select **Copy prompt** to paste it into your AI assistant. Open **Manual setup** for the server URL or use the **Setup guide** for client-specific steps.
 
+## Notifications
+
+Open **System > Notifications** on the device setup page. Set **Dismiss** to **Until dismissed** to keep a notification visible, or choose **After a delay** and enter the number of seconds it should stay on screen.
+
+Set **Image fit** to **Fit** to show the whole image or **Fill** to crop it to the panel. The choices are saved on the device and apply to new notifications. The same defaults are available on the panel’s ESPHome device page in Home Assistant. [Send a notification](/getting-started/home-assistant-actions#send-a-notification-to-the-panel)
+
 ## Backup
 
 Open **System > Backup** on your [device setup page](/features/setup).

@@ -684,6 +684,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             systemSettingsCards.aiLayoutAccessCard,
             systemSettingsCards.firmwareCard,
             systemSettingsCards.homeAssistantSettingsCard,
+            systemSettingsCards.notificationCard,
             batteryStatusCard,
             systemSettingsCards.diagnosticsCard,
             systemSettingsCards.resetCard,

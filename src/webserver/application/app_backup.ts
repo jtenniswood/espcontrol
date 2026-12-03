@@ -29,6 +29,8 @@ import {
     normalizeThemeMode,
     normalizeThemeAutoMethod,
     parseThemeSunOffset,
+    parseNotificationImageFit,
+    parseNotificationTimeout,
 } from "../model/settings";
 import { syncThemeSettingsUi } from "./theme_settings_ui";
 import { normalizeCardCurve } from "../model/settings";
@@ -46,6 +48,7 @@ import type { CoreFeature } from "./core";
 import { syncLanguageSelect } from "./language_state";
 import { hasCustomNtpServers, syncNtpServerUi } from "./ntp_state";
 import { syncIdleUi } from "./idle_state";
+import { syncNotificationSettingsUi } from "./notification_settings_ui";
 import { getActiveScreensaverMode } from "./screensaver_state";
 import type { ScreenScheduleStateFeature } from "./screen_schedule_state";
 import type { ScreensaverTimeoutFeature } from "./screensaver_timeout";
@@ -346,6 +349,8 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     state.homeAssistantArtworkEndpointMode,
                     state.homeAssistantArtworkProtocol,
                     state.coverArtHomeAssistantPort),
+                ...(state.notificationTimeout === null ? {} : { notification_timeout: state.notificationTimeout }),
+                ...(state.notificationImageFit === null ? {} : { notification_image_fit: state.notificationImageFit }),
                 firmware_auto_update: !!state.autoUpdate,
                 firmware_update_frequency: state.updateFrequency,
                 screensaver_action: normalizeScreensaverAction(state.screensaverAction),
@@ -651,6 +656,17 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     postHomeAssistantArtworkHost(importedSettings.coverArtHomeAssistantHost);
                     postHomeAssistantArtworkPort(importedSettings.coverArtHomeAssistantPort);
                     postHomeAssistantArtworkEndpointMode(importedSettings.coverArtHomeAssistantEndpointMode);
+                    const notificationTimeout = parseNotificationTimeout(s.notification_timeout);
+                    if (notificationTimeout !== null && state.notificationTimeout !== null) {
+                        postNumber(entityName("notification_timeout"), notificationTimeout);
+                        state.notificationTimeout = notificationTimeout;
+                    }
+                    const notificationImageFit = parseNotificationImageFit(s.notification_image_fit);
+                    if (notificationImageFit !== null && state.notificationImageFit !== null) {
+                        postSelect(entityName("notification_image_fit"), notificationImageFit);
+                        state.notificationImageFit = notificationImageFit;
+                    }
+                    syncNotificationSettingsUi(state, controllers.runtime);
                     if (firmwareUpdateControlsVisible()) {
                         postFirmwareAutoUpdate(importedSettings.autoUpdate);
                         postFirmwareUpdateFrequency(importedSettings.updateFrequency);

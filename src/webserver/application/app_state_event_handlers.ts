@@ -35,6 +35,8 @@ import {
     normalizeThemeMode,
     normalizeThemeAutoMethod,
     parseThemeSunOffset,
+    parseNotificationImageFit,
+    parseNotificationTimeout,
 } from "../model/settings";
 import { syncThemeSettingsUi } from "./theme_settings_ui";
 import { syncCardCurveUi } from "./card_curve_ui";
@@ -44,6 +46,7 @@ import type { CoreFeature } from "./core";
 import { languageOptionsWithFallback, syncLanguageSelect } from "./language_state";
 import { hasCustomNtpServers, syncNtpServerUi } from "./ntp_state";
 import { syncIdleUi } from "./idle_state";
+import { syncNotificationSettingsUi } from "./notification_settings_ui";
 import { getActiveScreensaverMode } from "./screensaver_state";
 import type { EnvironmentStateFeature } from "./environment_state";
 import type { ScreenScheduleStateFeature } from "./screen_schedule_state";
@@ -383,6 +386,18 @@ export function createAppStateEventHandlersFeature(
             "select-home_assistant_artwork_protocol": function (this: any, val?: any, d?: any) {
                 state.homeAssistantArtworkProtocol = normalizeHomeAssistantArtworkProtocol(d.value || val);
                 syncCoverArtScreensaverUi();
+            },
+            "number-notification_timeout": function (val, data) {
+                const timeout = parseNotificationTimeout(data?.value ?? val);
+                if (timeout === null) return;
+                state.notificationTimeout = timeout;
+                syncNotificationSettingsUi(state, runtime);
+            },
+            "select-notification_image_fit": function (val, data) {
+                const fit = parseNotificationImageFit(data?.value ?? val);
+                if (fit === null) return;
+                state.notificationImageFit = fit;
+                syncNotificationSettingsUi(state, runtime);
             },
             "number-home_assistant_artwork_port": function (this: any, val?: any) {
                 state.coverArtHomeAssistantPort = normalizeHomeAssistantArtworkPort(val);

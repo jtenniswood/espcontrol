@@ -2,7 +2,7 @@
 number:
   - platform: template
     id: notification_default_timeout
-    name: "Notification timeout"
+    name: "${entity_notification_timeout}"
     entity_category: config
     device_class: duration
     unit_of_measurement: s

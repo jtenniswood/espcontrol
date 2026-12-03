@@ -123,6 +123,8 @@ substitutions:
   entity_firmware_check_for_update: "Firmware: Check for Update"
   entity_firmware_install_update: "Firmware: Install Update"
   entity_firmware_auto_update: "Firmware: Auto Update"
+  entity_notification_timeout: "Notification timeout"
+  entity_notification_image_fit: "Notification image fit"
   entity_firmware_update_frequency: "Firmware: Update Frequency"
   entity_esp32_c6_auto_update: "WiFi Firmware: Auto Update"
   entity_esp32_c6_update_available: "ESP32-C6: Update Available"
