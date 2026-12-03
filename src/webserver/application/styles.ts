@@ -60,8 +60,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-editable .sp-clockbar-subpage-title{max-width:none}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-clockbar-custom{gap:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
-        ".sp-clockbar-section[data-clockbar-drop=group]{background:var(--accent-soft);outline:1px dashed var(--accent)}" +
-        ".sp-clockbar-custom[data-clockbar-drop=before]{box-shadow:inset 3px 0 var(--accent)}.sp-clockbar-custom[data-clockbar-drop=after]{box-shadow:inset -3px 0 var(--accent)}" +
+        ".sp-clockbar-drop-line{position:absolute;inset-block:18%;width:2px;transform:translateX(-50%);border-radius:2px;background:var(--accent);pointer-events:none;z-index:2}" +
         ".sp-clockbar-left{justify-content:flex-start}.sp-clockbar-middle{justify-content:center}.sp-clockbar-right{justify-content:flex-end}" +
         ".sp-clockbar-subpage-title,.sp-clockbar-value,.sp-clockbar-clock,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
         ".sp-btn-label{font-size:var(--btn-label);line-height:1.2;color:var(--card-text-color,var(--preview-text-primary));font-weight:var(--btn-label-weight,400)}" +

@@ -294,22 +294,72 @@ export function createPreviewInteractionsFeature(
         var pendingCellIdx: any = -1;
         state.clockBarDragItem = "";
         if (els.topbar) {
+            const topbar: HTMLElement = els.topbar;
             let clockBarDidDrag = false;
             let movingClockBarItems: readonly string[] = [];
-            let markedTarget: HTMLElement | null = null;
-            function markDrop(target: HTMLElement | null, side?: string) {
-                if (target === markedTarget && target?.dataset.clockbarDrop === side) return;
-                if (markedTarget) delete markedTarget.dataset.clockbarDrop;
-                markedTarget = target;
-                if (target) target.dataset.clockbarDrop = side;
+            let dropLine: HTMLDivElement | undefined;
+            function visibleClockBarItems() {
+                return Array.from(topbar.querySelectorAll<HTMLElement>("[data-clockbar-item], .sp-clockbar-subpage-title"))
+                    .map(element => ({ element, bounds: element.getBoundingClientRect() }))
+                    .filter(({ bounds }) => bounds.width > 0)
+                    .sort((a, b) => a.bounds.left - b.bounds.left);
+            }
+            function showDropLine(target: NonNullable<ReturnType<typeof dropTarget>>) {
+                const bar = topbar.getBoundingClientRect();
+                const items = visibleClockBarItems();
+                let before = target.side === "before";
+                let anchor = target.item ? items.find(entry => entry.element === target.element) :
+                    items.filter(({ element }) => element.dataset.clockbarSection === target.group &&
+                        !movingClockBarItems.includes(element.dataset.clockbarItem ?? "")).at(-1);
+                let x = target.group === "middle" ? bar.left + bar.width / 2 :
+                    target.group === "left" ? bar.left + 6 : bar.right - 6;
+                if (!anchor) {
+                    // An empty group can share space with a long title or a neighbouring group.
+                    anchor = items.find(({ bounds }) => x >= bounds.left && x <= bounds.right);
+                    if (anchor) before = x < (anchor.bounds.left + anchor.bounds.right) / 2;
+                }
+                if (anchor) {
+                    const neighbour = items[items.indexOf(anchor) + (before ? -1 : 1)];
+                    const edge = before ? anchor.bounds.left : anchor.bounds.right;
+                    const gap = neighbour ? (before ? edge - neighbour.bounds.right : neighbour.bounds.left - edge) : 6;
+                    x = edge + (before ? -1 : 1) * Math.max(0, Math.min(gap / 2, 3));
+                }
+                if (!dropLine) {
+                    dropLine = document.createElement("div");
+                    dropLine.className = "sp-clockbar-drop-line";
+                    dropLine.setAttribute("aria-hidden", "true");
+                    topbar.appendChild(dropLine);
+                }
+                const left = Math.max(bar.left + 2, Math.min(x, bar.right - 2));
+                dropLine.style.left = ((left - bar.left) / bar.width * 100) + "%";
+                dropLine.hidden = false;
+            }
+            function hideDropLine() {
+                if (dropLine) dropLine.hidden = true;
             }
             function dropTarget(event: DragEvent) {
                 if (isConfigLocked() || state.clockBarLayoutSaving) return null;
                 const element = (event.target as HTMLElement).closest<HTMLElement>("[data-clockbar-section]");
                 const group = element?.dataset.clockbarSection as ClockBarGroup | undefined;
                 const item = element?.dataset.clockbarItem;
+                if (!item) {
+                    const items = visibleClockBarItems();
+                    const nextIndex = items.findIndex(entry => entry.bounds.left >= event.clientX);
+                    const next = items[nextIndex];
+                    const previous = items[nextIndex - 1];
+                    const gapGroup = next?.element.dataset.clockbarSection as ClockBarGroup | undefined;
+                    if (previous && next && gapGroup === previous.element.dataset.clockbarSection && gapGroup &&
+                        event.clientX >= previous.bounds.right) {
+                        const nextId = next.element.dataset.clockbarItem;
+                        const previousId = previous.element.dataset.clockbarItem;
+                        if (nextId && !movingClockBarItems.includes(nextId))
+                            return { element: next.element, group: gapGroup, item: nextId, side: "before" };
+                        if (previousId && !movingClockBarItems.includes(previousId))
+                            return { element: previous.element, group: gapGroup, item: previousId, side: "after" };
+                    }
+                    return element && group ? { element, group, item, side: "group" } : null;
+                }
                 if (!element || !group) return null;
-                if (!item) return { element, group, item, side: "group" };
                 if (movingClockBarItems.includes(item)) return null;
                 const bounds = element.getBoundingClientRect();
                 const side = event.clientX < bounds.left + bounds.width / 2 ? "before" : "after";
@@ -330,21 +380,21 @@ export function createPreviewInteractionsFeature(
                 if (!state.clockBarDragItem) return;
                 const target = dropTarget(event);
                 if (!target) {
-                    markDrop(null);
+                    hideDropLine();
                     if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
                     return;
                 }
                 event.preventDefault();
-                markDrop(target.element, target.side);
+                showDropLine(target);
                 if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
             });
             els.topbar.addEventListener("dragleave", (event: DragEvent) => {
-                if (!els.topbar.contains(event.relatedTarget)) markDrop(null);
+                if (!els.topbar.contains(event.relatedTarget)) hideDropLine();
             });
             function clearClockBarDrag() {
                 state.clockBarDragItem = "";
                 movingClockBarItems = [];
-                markDrop(null);
+                hideDropLine();
                 setTimeout(() => { clockBarDidDrag = false; }, 0);
             }
             els.topbar.addEventListener("drop", (event: DragEvent) => {

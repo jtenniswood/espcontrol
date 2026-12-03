@@ -9957,20 +9957,37 @@ async function assertEditableClockBar(browser, testCase) {
       const result = await topbar.evaluate((bar, {source, blocked, valid}) => {
         const item = id => bar.querySelector(`[data-clockbar-item="${id}"]`);
         const dataTransfer = new DataTransfer();
-        const dispatch = (target, type, fraction = 0.5) => {
+        const dispatch = (target, type, fraction = 0.5, clientX) => {
           const bounds = target.getBoundingClientRect();
           const event = new DragEvent(type, {
             bubbles: true, cancelable: true, dataTransfer,
-            clientX: bounds.left + bounds.width * fraction,
+            clientX: clientX ?? bounds.left + bounds.width * fraction,
           });
           target.dispatchEvent(event);
           return event.defaultPrevented;
         };
         dispatch(item(source), "dragstart");
-        const validMarked = valid ? dispatch(item(valid), "dragover") && !!item(valid).dataset.clockbarDrop : true;
+        const line = () => bar.querySelector(".sp-clockbar-drop-line:not([hidden])");
+        let validMarked = true;
+        if (valid) {
+          const target = item(valid);
+          const targetBounds = target.getBoundingClientRect();
+          const leftAccepted = dispatch(target, "dragover", 0.25);
+          const before = line()?.getBoundingClientRect();
+          const rightAccepted = dispatch(target, "dragover", 0.75);
+          const after = line()?.getBoundingClientRect();
+          const following = item(source).getBoundingClientRect();
+          const gapX = (targetBounds.right + following.left) / 2;
+          const gapAccepted = dispatch(bar, "dragover", 0.5, gapX);
+          const gap = line()?.getBoundingClientRect();
+          validMarked = leftAccepted && rightAccepted && gapAccepted && before?.right <= targetBounds.left + 0.5 &&
+            after?.left >= targetBounds.right - 0.5 && after?.right <= following.left + 0.5 &&
+            gap?.left >= targetBounds.right - 0.5 && gap?.right <= following.left + 0.5 &&
+            line()?.parentElement === bar && getComputedStyle(line()).pointerEvents === "none";
+        }
         const leftAccepted = dispatch(item(blocked), "dragover", 0.25);
         const rightAccepted = dispatch(item(blocked), "dragover", 0.75);
-        const markerCleared = !bar.querySelector("[data-clockbar-drop]");
+        const markerCleared = !line();
         dispatch(item(blocked), "drop");
         dispatch(item(source), "dragend");
         return { validMarked, leftAccepted, rightAccepted, markerCleared };
