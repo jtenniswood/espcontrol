@@ -10060,6 +10060,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(await action("Select multiple").count(), 0);
     await action("Duplicate").press("Enter");
     await overlay.getByLabel("Type", {exact: true}).waitFor();
+    assert.equal(await overlay.getByRole("button", {name: "Duplicate", exact: true}).count(), 0);
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
     await overlay.waitFor({state:"hidden"});

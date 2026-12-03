@@ -74,9 +74,6 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     if (selected) {
       actions.classList.add("sp-has-delete");
       actions.appendChild(button("Delete", "sp-delete-btn", async () => { if (await remove([selected.id])) dependencies.close(); }, "trash-can-outline"));
-      const duplicateButton = button("Duplicate", "sp-hide-btn", async () => { await duplicate([selected.id]); }, "content-copy");
-      duplicateButton.disabled = layout.items.length >= CLOCK_BAR_MAX_ITEMS;
-      rightGroup.appendChild(duplicateButton);
     }
     const save = button(selected ? "Save" : "Add element", "sp-save-btn", async () => {
       if (!selected && layout.items.length >= CLOCK_BAR_MAX_ITEMS) { showError("A clock bar supports up to 12 elements."); return; }
