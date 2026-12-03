@@ -16,13 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 2
+          ref: d480b0bb7064c007dc3f4ff67b5248a6d1f8afb5
           persist-credentials: false
       - name: Select the merged source and configure the USB build
         run: |
           set -euo pipefail
-          source_sha=$(git rev-parse HEAD^)
-          git switch --detach "$source_sha"
+          source_sha=$(git rev-parse HEAD)
           grep -F 'request->send(404);' components/web_server_idf/web_server_idf.cpp
           grep -F 'JD9365DA' devices/esp32-p4-86/device/device.yaml
           cat .github/esphome.env >> "$GITHUB_ENV"
@@ -88,13 +87,14 @@ jobs:
                          b"Detected P4-86 LCD: ST7703"):
               assert marker in payload, marker
 
-          server, = root.rglob("src/esphome/components/web_server_idf/web_server_idf.cpp")
+          generated_source = flash_plan.parent.parent / "src"
+          server = generated_source / "esphome/components/web_server_idf/web_server_idf.cpp"
           assert server.read_bytes() == Path("components/web_server_idf/web_server_idf.cpp").read_bytes()
           assert b"request->send(404);" in server.read_bytes()
-          generated, = root.rglob("src/main.cpp")
+          generated = generated_source / "main.cpp"
           for updater in ("auto_update_switch", "c6_auto_update_switch", "esp32_c6_update"):
               assert not re.search(rf"\b{updater}\b", generated.read_text()), updater
-          defines, = root.rglob("src/esphome/core/defines.h")
+          defines = generated_source / "esphome/core/defines.h"
           assert "#define USE_WEBSERVER_OTA_DISABLED" in defines.read_text()
 
           output = Path("firmware")
