@@ -146,7 +146,7 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
   <section class="card" aria-labelledby="preview-title">
     <div class="preview-header">
       <h2 id="preview-title">Preview</h2>
-      <span id="dimensions" class="dimensions"></span>
+      <span id="dimensions" class="dimensions" role="status"></span>
     </div>
     <div class="preview-stage">
       <p id="preview-empty" class="preview-empty">Capture a frame to preview it.</p>
@@ -215,8 +215,8 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
       download.hidden = false;
       emptyPreview.hidden = true;
       canvas.hidden = false;
+      status.textContent = '';
       dimensions.textContent = canvas.width + ' × ' + canvas.height + ' pixels';
-      status.textContent = 'Frame captured.';
     } catch (error) {
       status.setAttribute('data-error', '');
       status.textContent = error.message || 'Capture failed. Try again.';
