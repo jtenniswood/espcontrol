@@ -244,7 +244,11 @@ struct Arena : PageArenaAllocator {
 };
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
-  const char* icon(std::string_view,std::string_view) const override { return "X"; }
+  const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Lightbulb Off") return "bulb-off";
+    if (name == "Lightbulb") return "bulb-on";
+    return "X";
+  }
 #define TEST_STYLE(E) bool resolve(const PageStore&,PageId p,PageModalToken t,const ParsedCfg&,E&) const override { page=p; card=t.card; return true; }
   TEST_STYLE(espcontrol::cards::ClimateControlDriverEnvironment)
   TEST_STYLE(PageControlModalEnvironment)
@@ -424,6 +428,16 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   h.scene->loop();lv_refr_now(lv_display_get_default());
   assert(invalidations>0&&!lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(),invalidated,&invalidations);
+}
+void auto_light_icons() {
+  Document doc(DEVICE_UI_PROFILES[8], "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
+  Harness h; h.apply(doc);
+  for (const auto state : {"on", "off", "on"}) {
+    coordinator.report("light.room", "", state);
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[0].icon)) ==
+           (std::string_view(state) == "on" ? "bulb-on" : "bulb-off"));
+  }
 }
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
@@ -1575,7 +1589,7 @@ int main(int argc,char** argv) {
     queued_image_refresh<8>();
     queued_producer_content_refresh<8>();queued_producer_forecast_refresh<8>();
     maximum_climate_cache_replacements<8>();
-    navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
+    auto_light_icons();navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
     assert(!application_scene_navigation());
     remote_selection_order();qr_images_and_transactions();
   }

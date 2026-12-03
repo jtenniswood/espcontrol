@@ -1145,6 +1145,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||
           definition.kind == BasicCardKind::ICON || definition.kind == BasicCardKind::STATUS ||
           definition.kind == BasicCardKind::FAN_CONTROL || definition.kind == BasicCardKind::LIGHT ||
+          definition.kind == BasicCardKind::LIGHT_TEMPERATURE ||
           definition.kind == BasicCardKind::COVER || definition.action_display == BasicActionDisplay::ICON ||
           definition.folder_mode == BasicFolderMode::ENTITY ||
           definition.folder_mode == BasicFolderMode::CLIMATE ||
