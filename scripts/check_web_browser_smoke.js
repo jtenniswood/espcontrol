@@ -9946,8 +9946,10 @@ async function assertEditableClockBar(browser, testCase) {
     assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "sensor form fits a narrow screen");
     await modal.screenshot({path: path.join(FAILURE_DIR, `clock-bar-form-${testCase.slug}.png`)});
     await page.setViewportSize(testCase.viewport);
-    assert.deepEqual(await page.locator("#sp-clockbar-precision option").allTextContents(), ["10", "10.2", "10.21", "10.213"]);
-    await page.getByLabel("Decimal places").selectOption({label: "10.21"});
+    assert.deepEqual(await page.locator("#sp-clockbar-precision option").allTextContents(), ["10", "10.2"]);
+    const precision = overlay.getByLabel("Unit Precision", {exact: true});
+    assert.equal(await precision.inputValue(), "0");
+    await precision.selectOption({label: "10.2"});
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     const humidity = clockBar.layout.items.find(item => item.type === "humidity");
@@ -9955,8 +9957,8 @@ async function assertEditableClockBar(browser, testCase) {
     const humidityItem = page.locator(`[data-clockbar-item="${humidity.id}"]`);
     assert.equal(humidity.group, "left");
     assert.equal(humidity.source, "ha");
-    assert.equal(humidity.precision, 2);
-    assert.equal(await humidityItem.innerText(), "48.00%");
+    assert.equal(humidity.precision, 1);
+    assert.equal(await humidityItem.innerText(), "48.0%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
     await page.getByRole("button", { name: "Duplicate", exact: true }).click();
@@ -9985,23 +9987,29 @@ async function assertEditableClockBar(browser, testCase) {
       return middle.length && Math.abs(middle[0].getBoundingClientRect().left + middle.at(-1).getBoundingClientRect().right - bounds.left - bounds.right) <= 2;
     });
     assert(centred, "visible middle elements are centred on the whole bar");
+    // Simulate a layout saved before the editor limited precision to one decimal.
+    clockBar.layout.items.find(item => item.id === humidity.id).precision = 3;
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
     await page.waitForSelector(`[data-clockbar-item="${humidity.id}"]`);
     assert.equal(await page.locator("[data-clockbar-item]").count(), clockBar.layout.items.length, "reload restores saved elements");
+    assert.equal(await humidityItem.innerText(), "48.000%");
     // A failed save must leave the existing preview and configuration intact.
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
+    assert.equal(await precision.inputValue(), "1");
     clockBar.failSave = true;
     await page.getByLabel("Unit", {exact:true}).fill(" RH");
     await overlay.getByRole("button", { name: "Save", exact: true }).click();
     await overlay.getByRole("alert").filter({hasText:"could not be saved"}).waitFor();
     assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).unit, "%");
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).precision, 3);
     clockBar.failSave = false;
     await overlay.getByRole("button", { name: "Save", exact: true }).click();
     await overlay.waitFor({state:"hidden"});
-    assert.equal(await humidityItem.innerText(), "48.00 RH");
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).precision, 1);
+    assert.equal(await humidityItem.innerText(), "48.0 RH");
     await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
     await page.waitForSelector(".sp-clockbar-subpage-title");
     assert.equal(await page.locator('.sp-clockbar-left [data-clockbar-item]:visible').count(), 0, "subpage title replaces left elements");

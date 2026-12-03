@@ -56,7 +56,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-topbar.sp-hidden{display:none}" +
         ".sp-clockbar-section{height:100%;min-width:0;flex:1;display:flex;align-items:center;gap:.4cqw;position:relative}" +
         ".sp-clockbar-editable .sp-clockbar-section{position:static;flex:1;min-width:12px}" +
-        ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);max-width:35%;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:var(--btn-label);color:var(--preview-clockbar-text)}" +
+        ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);max-width:35%;padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-clockbar-editable .sp-clockbar-subpage-title{max-width:none}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-clockbar-custom{gap:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
@@ -68,7 +68,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-section[data-clockbar-drop=group]{background:var(--accent-soft);outline:1px dashed var(--accent)}" +
         ".sp-clockbar-custom[data-clockbar-drop=before]{box-shadow:inset 3px 0 var(--accent)}.sp-clockbar-custom[data-clockbar-drop=after]{box-shadow:inset -3px 0 var(--accent)}" +
         ".sp-clockbar-left{justify-content:flex-start}.sp-clockbar-middle{justify-content:center}.sp-clockbar-right{justify-content:flex-end}" +
-        ".sp-clockbar-subpage-title,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
+        ".sp-clockbar-subpage-title,.sp-clockbar-value,.sp-clockbar-clock,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
         ".sp-btn-label{font-size:var(--btn-label);line-height:1.2;color:var(--card-text-color,var(--preview-text-primary));font-weight:var(--btn-label-weight,400)}" +
         ".sp-clockbar-subpage-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
         ".sp-clockbar-item{height:min(36px,calc(100% - .45cqw));min-height:0;min-width:28px;border:1px solid transparent;border-radius:calc(var(--topbar-fs)*.3);" +
@@ -82,10 +82,11 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-temp{white-space:nowrap;opacity:0;transition:opacity .3s}" +
         ".sp-temp.sp-visible{opacity:1}" +
         ".sp-clock{white-space:nowrap;opacity:1;transition:opacity .3s}" +
-        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview{color:var(--preview-clockbar-text);font-size:var(--topbar-icon);" +
+        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview,.sp-clockbar-custom>.mdi{color:var(--preview-clockbar-text);font-size:var(--topbar-icon);" +
         "line-height:1;width:1em;height:1em;display:flex;align-items:center;" +
-        "justify-content:center;opacity:0;transition:opacity .3s}" +
-        ".sp-topbar .sp-network-preview::before,.sp-topbar .sp-voice-preview::before{font-size:inherit;line-height:inherit}" +
+        "justify-content:center}" +
+        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview{opacity:0;transition:opacity .3s}" +
+        ".sp-topbar .sp-network-preview::before,.sp-topbar .sp-voice-preview::before,.sp-clockbar-custom>.mdi::before{font-size:inherit;line-height:inherit}" +
         ".sp-network-preview.sp-visible,.sp-voice-preview.sp-visible{opacity:1}" +
         ".sp-voice-preview:not(.sp-visible){display:none}" +
         ".sp-main{position:absolute;top:var(--grid-top);left:var(--grid-left);right:var(--grid-right);bottom:var(--grid-bottom);" +

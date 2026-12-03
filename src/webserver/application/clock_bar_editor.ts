@@ -131,10 +131,11 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const entity = dependencies.entityInput("sp-clockbar-entity", draft.entity, "sensor.room_temperature", ["sensor"]);
     entity.maxLength = 120;
     const entityField = fieldWithControl("Home Assistant sensor", entity.id, entity);
-    const unit = textInput("sp-clockbar-unit", draft.unit);
+    const unit = textInput("sp-clockbar-unit", draft.unit, "e.g. °C");
     unit.maxLength = 12;
     const unitField = fieldWithControl("Unit", unit.id, unit);
-    const precision = selectField("Decimal places", "sp-clockbar-precision", [["0", "10"], ["1", "10.2"], ["2", "10.21"], ["3", "10.213"]], String(draft.precision));
+    const precision = selectField("Unit Precision", "sp-clockbar-precision",
+      [["0", "10"], ["1", "10.2"]], String(Math.min(draft.precision, 1)));
     panel.append(type.field, entityField, unitField, precision.field, error);
     function updateFields() {
       const sensor = isClockBarSensor(type.select.value);
@@ -150,18 +151,21 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
 
     const actions = document.createElement("div");
     actions.className = "sp-btn-row sp-btn-row--save";
+    const rightGroup = document.createElement("div");
+    rightGroup.className = "sp-btn-group-right";
     panel.appendChild(actions);
     function button(label: string, style: string, handler: () => Promise<void>, icon?: string) {
       const button = dependencies.createActionButton("sp-action-btn " + style, icon ? "" : label, icon, label) as HTMLButtonElement;
       button.title = label;
       button.addEventListener("click", () => { if (!dependencies.locked() && !state.clockBarLayoutSaving) void handler(); });
-      actions.appendChild(button);
       return button;
     }
     if (selected) {
       actions.classList.add("sp-has-delete");
-      button("Delete", "sp-delete-btn", async () => { if (await remove(selected.id)) dependencies.close(); }, "trash-can-outline");
-      button("Duplicate", "sp-hide-btn", async () => { await duplicate(selected.id); }, "content-copy").disabled = layout.items.length >= CLOCK_BAR_MAX_ITEMS;
+      actions.appendChild(button("Delete", "sp-delete-btn", async () => { if (await remove(selected.id)) dependencies.close(); }, "trash-can-outline"));
+      const duplicateButton = button("Duplicate", "sp-hide-btn", async () => { await duplicate(selected.id); }, "content-copy");
+      duplicateButton.disabled = layout.items.length >= CLOCK_BAR_MAX_ITEMS;
+      rightGroup.appendChild(duplicateButton);
     }
     const save = button(selected ? "Save" : "Add element", "sp-save-btn", async () => {
       if (!selected && layout.items.length >= CLOCK_BAR_MAX_ITEMS) { showError("A clock bar supports up to 12 elements."); return; }
@@ -184,6 +188,8 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
       } catch (error) { showError(error instanceof Error ? error.message : "Could not save clock bar."); }
       finally { save.disabled = false; }
     });
+    rightGroup.appendChild(save);
+    actions.appendChild(rightGroup);
     type.select.focus();
   }
   async function remove(id: string): Promise<boolean> {
@@ -192,7 +198,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
   async function duplicate(id: string) {
     const layout = clockBar.layout(); const item = layout.items.find(item => item.id === id);
     if (!item || layout.items.length >= CLOCK_BAR_MAX_ITEMS) return;
-    const copy = { ...item, id: createClockBarElement(item.type, item.group, layout.items).id };
+    const copy = { ...item, precision: Math.min(item.precision, 1), id: createClockBarElement(item.type, item.group, layout.items).id };
     const items = [...layout.items]; items.splice(items.indexOf(item) + 1, 0, copy);
     if (await clockBar.saveLayout({ version: 1, items })) open(copy.id);
   }

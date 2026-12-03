@@ -89,7 +89,7 @@ Long readings are truncated. When the bar is full, middle elements are omitted f
 - **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.
 - **Device battery status:** available on battery-capable hardware.
 
-Choose the unit suffix and a precision example, such as **10.2** for one decimal place. Use the sensor’s own unit because the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
+Under **Unit Precision**, choose **10** for whole numbers or **10.2** for one decimal place. Use the sensor’s own unit because the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
 
 A bar supports up to 12 elements, including duplicates. Every built-in element can be deleted and added again. If you delete every connectivity/settings element, add one back through the web editor to restore that settings entry point on the panel.
 
