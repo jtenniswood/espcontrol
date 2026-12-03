@@ -306,11 +306,16 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 element.style.width = "";
             }
             if (title) { title.style.width = ""; title.style.display = ""; }
+            const first = items[0];
+            const style = first ? getComputedStyle(elements[first.id]!) : null;
+            const horizontalInset = style ? parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) +
+                parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth) : 0;
+            const contentGap = style ? parseFloat(style.columnGap) : 0;
             const measured = items.map(item => {
                 const element = elements[item.id]!;
                 const children = Array.from(element.children) as HTMLElement[];
                 const contentWidth = children.reduce((sum, child) => sum + child.scrollWidth, 0);
-                const desired = Math.min(width * .35, Math.max(28, contentWidth + (children.length > 1 ? 4 : 0) + 4));
+                const desired = Math.min(width * .35, Math.max(28, contentWidth + (children.length - 1) * contentGap + horizontalInset));
                 return { id: item.id, group: item.group, width: desired };
             });
             let titleWidth = 0;

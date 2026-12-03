@@ -10131,7 +10131,17 @@ async function assertEditableClockBar(browser, testCase) {
       await topbar.press("Enter");
     }
     const connectivity = clockBar.layout.items.find(item => item.type === 'network');
-    await page.locator(`[data-clockbar-item="${connectivity.id}"]`).click();
+    const connectivityItem = page.locator(`[data-clockbar-item="${connectivity.id}"]`);
+    const placement = item => [item.offsetLeft, item.offsetWidth];
+    const beforeSelection = await connectivityItem.evaluate(placement);
+    await connectivityItem.click();
+    assert(await connectivityItem.evaluate(item => {
+      const box = item.getBoundingClientRect();
+      const icon = item.querySelector("[data-clockbar-network]").getBoundingClientRect();
+      return item.getAttribute("aria-pressed") === "true" &&
+        icon.left - box.left >= 4 && box.right - icon.right >= 4;
+    }), "the selection outline leaves room on both sides of the icon");
+    assert.deepEqual(await connectivityItem.evaluate(placement), beforeSelection, "selecting an element does not move or resize it");
     await command("Duplicate");
     await overlay.getByRole('button', { name: 'Save', exact: true }).click();
     await overlay.waitFor({state:"hidden"});
