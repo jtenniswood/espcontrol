@@ -47,7 +47,7 @@ export interface PreviewContextMenuDependencies {
     readonly grid: Pick<GridFeature, "ctx" | "scheduleMainGridSave">;
     readonly selection: Pick<ButtonSettingsSelectionFeature, "openClockBarTemperatureSettings" | "openClockBarEditor" | "deleteClockBarItems" | "duplicateClockBarItems" | "selectClockBarMenuItem">;
     readonly preview: Pick<PreviewRenderFeature, "registryValue">;
-    readonly clipboard: Pick<PreviewClipboardFeature, "copyButtons" | "copySlot" | "cutButtons" | "cutSlot" | "pasteButton" | "pasteSubpageButton" | "showCopyCode" | "showPasteCode">;
+    readonly clipboard: Pick<PreviewClipboardFeature, "copyButtons" | "copySlot" | "cutButtons" | "cutSlot" | "pasteButton" | "pasteSubpageButton" | "showCopyCode" | "showPasteCode" | "copyClockBarCode" | "showPasteClockBarCode">;
     readonly renderPreview: () => void;
     readonly renderButtonSettings: () => void;
     readonly openCardSettings: (slot: number) => void;
@@ -431,12 +431,18 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             if (ids.length <= room)
                 addCtxItem("content-copy", ids.length === 1 ? "Duplicate" : "Duplicate " + ids.length + " elements",
                     () => void save(() => selection.duplicateClockBarItems(ids)));
+            addCtxItem("code-json", ids.length === 1 ? "Copy Code" : "Copy " + ids.length + " Elements as Code",
+                () => void dependencies.clipboard.copyClockBarCode(ids));
             addCtxItem("delete", ids.length === 1 ? "Delete" : "Delete " + ids.length + " elements",
                 () => void save(() => selection.deleteClockBarItems(ids)), true);
             return;
         }
-        if (room > 0) addCtxItem("plus", "Add element", () => selection.openClockBarEditor());
-        else addCtxItem("plus", "12-element limit reached", () => {}).setAttribute("aria-disabled", "true");
+        if (room > 0) {
+            addCtxItem("plus", "Add element", () => selection.openClockBarEditor());
+            addCtxItem("clipboard-outline", "Paste Config", dependencies.clipboard.showPasteClockBarCode);
+        } else {
+            addCtxItem("plus", "12-element limit reached", () => {}).setAttribute("aria-disabled", "true");
+        }
     }
     function showContextMenu(this: any, e?: any, slot?: any) {
         if (isConfigLocked())

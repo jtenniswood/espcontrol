@@ -31,7 +31,7 @@ export interface PreviewInteractionsDependencies {
     readonly shell: Pick<ControlsShellFeature, "isConfigLocked" | "showBanner">;
     readonly requestApi: Pick<ApplicationApiFeature, "postText">;
     readonly grid: Pick<GridFeature, "ctx" | "serializeGrid">;
-    readonly selection: Pick<ButtonSettingsSelectionFeature, "clearCardSelection" | "hideSettingsOverlay" | "selectClockBarItem" | "openClockBarEditor">;
+    readonly selection: Pick<ButtonSettingsSelectionFeature, "clearCardSelection" | "hideSettingsOverlay" | "selectClockBarItem" | "selectClockBarItems" | "openClockBarEditor">;
     readonly placement: Pick<PreviewGridPlacementFeature, "findDuplicatePlacement" | "getCellFromEvent" | "moveSelectedToCell" | "moveToCell" | "placeSlotAt">;
     readonly contextMenu: PreviewContextMenuFeature;
     readonly renderPreview: () => void;
@@ -158,6 +158,7 @@ export function createPreviewInteractionsFeature(
     }
     function setupBoxSelection(wrap: HTMLElement, grid: HTMLElement) {
         const document = grid.ownerDocument;
+        const topbar = els.topbar as HTMLElement | undefined;
         const box = document.createElement("div");
         box.className = "sp-selection-box";
         box.setAttribute("aria-hidden", "true");
@@ -168,7 +169,16 @@ export function createPreviewInteractionsFeature(
             const isMouse = /^mouse$/.test(start.pointerType);
             if (!start.isPrimary || !isMouse || start.button !== 0 ||
                 state.activeTab !== "screen" || isConfigLocked() || grid.classList.contains("sp-grid-loading") ||
-                target.closest("[data-pos], .sp-topbar")) return;
+                target.closest("[data-pos], [data-clockbar-item], [data-clockbar-add]")) return;
+
+            const insideTopbar = topbar?.contains(target);
+            const topbarBounds = topbar?.getBoundingClientRect();
+            const acrossTopbar = topbarBounds && start.clientY >= topbarBounds.top && start.clientY < topbarBounds.bottom;
+            const selectingClockBar = topbar && acrossTopbar && state.clockBarLayoutSupported &&
+                state.clockBarOn && !state.clockBarLayoutSaving;
+            if (insideTopbar && !selectingClockBar) return;
+            const surface = selectingClockBar ? topbar : grid;
+            const selector = selectingClockBar ? "[data-clockbar-item]" : ".sp-btn[data-slot]";
 
             if (!wrap.contains(target)) {
                 // Include the blank margins alongside the preview without taking over other controls.
@@ -182,11 +192,12 @@ export function createPreviewInteractionsFeature(
             const page = state.editingSubpage;
             const toggle = start.metaKey || start.ctrlKey;
             const extend = toggle || start.shiftKey;
-            const initial = new Set<number>(extend ? ctx().selected : []);
+            const initial = new Set<string>(extend ?
+                selectingClockBar ? state.clockBarSelectedItems : ctx().selected.map(String) : []);
             const listeners = new AbortController();
             const options = { signal: listeners.signal };
             let pointer = start;
-            let selected: number[] = [];
+            let selected: string[] = [];
             // Device events can replace all the cards during a drag.
             const refresh = new MutationObserver(update);
             wrap.setPointerCapture(start.pointerId);
@@ -204,7 +215,8 @@ export function createPreviewInteractionsFeature(
             }
             function update() {
                 if (state.activeTab !== "screen" || state.editingSubpage !== page ||
-                    isConfigLocked() || grid.classList.contains("sp-grid-loading")) {
+                    isConfigLocked() || grid.classList.contains("sp-grid-loading") ||
+                    (selectingClockBar && (!state.clockBarOn || !state.clockBarLayoutSupported || state.clockBarLayoutSaving))) {
                     cancel();
                     return;
                 }
@@ -215,23 +227,24 @@ export function createPreviewInteractionsFeature(
                 const right = Math.max(start.clientX, pointer.clientX);
                 const bottom = Math.max(start.clientY, pointer.clientY);
                 selected = [];
-                // Read all bounds before updating outlines. Back and empty cells are outside group actions.
-                const cards = Array.from(grid.querySelectorAll<HTMLElement>(".sp-btn[data-slot]"), card => {
-                    const slot = Number(card.dataset.slot);
-                    const rect = card.getBoundingClientRect();
-                    const hit = left < rect.right && right > rect.left && top < rect.bottom && bottom > rect.top;
-                    const wasSelected = initial.has(slot);
-                    const include = slot > 0 && (toggle ? hit !== wasSelected : hit || wasSelected);
-                    if (include) selected.push(slot);
-                    return { card, include };
+                // Read all bounds before updating outlines.
+                const items = Array.from(surface.querySelectorAll<HTMLElement>(selector), element => {
+                    const id = selectingClockBar ? element.dataset.clockbarItem! : element.dataset.slot!;
+                    const rect = element.getBoundingClientRect();
+                    const hit = rect.width > 0 && rect.height > 0 &&
+                        left < rect.right && right > rect.left && top < rect.bottom && bottom > rect.top;
+                    const wasSelected = initial.has(id);
+                    const include = (selectingClockBar || Number(id) > 0) && (toggle ? hit !== wasSelected : hit || wasSelected);
+                    if (include) selected.push(id);
+                    return { element, include };
                 });
-                for (const { card, include } of cards) card.classList.toggle("sp-selected", include);
+                for (const { element, include } of items) element.classList.toggle("sp-selected", include);
                 Object.assign(box.style, {
                     left: left + "px", top: top + "px", width: (right - left) + "px", height: (bottom - top) + "px",
                 });
                 if (!box.isConnected) {
                     wrap.appendChild(box);
-                    refresh.observe(grid, { childList: true });
+                    refresh.observe(surface, { childList: true, subtree: Boolean(selectingClockBar) });
                 }
             }
 
@@ -248,13 +261,19 @@ export function createPreviewInteractionsFeature(
                 const dragging = box.isConnected;
                 finish();
                 if (!dragging) {
-                    if (!extend && !grid.contains(target)) clearCardSelection();
+                    if (insideTopbar) selectClockBarItem();
+                    else if (!extend && !grid.contains(target)) clearCardSelection();
                     return;
                 }
 
+                if (selectingClockBar) {
+                    dependencies.selection.selectClockBarItems(selected);
+                    return;
+                }
+                const slots = selected.map(Number);
                 const c = ctx();
-                c.setSelected(selected);
-                c.setLastClicked(selected.at(-1) ?? -1);
+                c.setSelected(slots);
+                c.setLastClicked(slots.at(-1) ?? -1);
                 state.clockBarSelectedItems = [];
                 hideSettingsOverlay();
                 renderPreview();

@@ -23,6 +23,7 @@ export interface ButtonSettingsSelectionFeature {
     handleDocumentSelectionMouseDown(event?: any): void;
     openSelectedCardSettings(): void;
     selectClockBarItem(item?: string, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">): void;
+    selectClockBarItems(ids: string[]): void;
     selectClockBarMenuItem(item: string): void;
     openClockBarTemperatureSettings(): void;
     openClockBarEditor(id?: string, group?: ClockBarGroup): void;
@@ -279,6 +280,10 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         clockBarAnchor = item;
         applyClockBarSelection(selected.length === 1 && selected[0] === item ? [] : [item]);
     }
+    function selectClockBarItems(ids: string[]) {
+        clockBarAnchor = ids.at(-1) ?? "";
+        applyClockBarSelection(ids);
+    }
     function selectClockBarMenuItem(item: string) {
         if (isConfigLocked() || !clockBarItems().includes(item) || state.clockBarSelectedItems.includes(item)) return;
         clockBarAnchor = item;
@@ -343,6 +348,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         handleDocumentSelectionMouseDown,
         openSelectedCardSettings,
         selectClockBarItem,
+        selectClockBarItems,
         openClockBarTemperatureSettings,
         openClockBarEditor: editor.open,
         selectClockBarMenuItem,

@@ -75,7 +75,9 @@ The clock bar is the narrow status area at the top of the panel. Enable it in **
 
 Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** to add an element to that group. You can also right-click blank space and choose **Add element**, or select blank space and use **Clock bar actions (…) → Add element**. Select one element to **Edit** it. The **…** menu also opens when you right-click an element.
 
-Ctrl-click or Command-click to toggle individual elements, or Shift-click to select a range. Drag one or more selected elements to move them between **Left**, **Centre**, and **Right** or reorder them within a group. A vertical line marks the insertion point. Use the **…** menu to duplicate or delete a selection. Changes save immediately.
+Drag a selection box from blank clock-bar space to select multiple elements. Ctrl-click or Command-click toggles individual elements, and Shift-click selects a range. Drag one or more selected elements to move them between **Left**, **Centre**, and **Right** or reorder them within a group. A vertical line marks the insertion point. Use the **…** menu to duplicate or delete a selection. Changes save immediately.
+
+Use **Copy Code** in an element’s menu, or **Copy … Elements as Code** for a selection. Right-click blank clock-bar space and choose **Paste Config** to add those elements with their original groups and settings.
 
 The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 

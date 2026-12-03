@@ -10307,6 +10307,57 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.waitFor({state: "hidden"});
     assert.equal(clockBar.layout.items.find(item => item.type === "night")?.group, "right",
       "the right group shortcut adds directly to that group");
+    const barBounds = await topbar.boundingBox();
+    const visible = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items =>
+      items.map(item => ({ id: item.dataset.clockbarItem, left: item.getBoundingClientRect().left }))
+        .sort((a, b) => a.left - b.left));
+    const selectedIds = visible.slice(-2).map(item => item.id);
+    await page.mouse.move(barBounds.x + barBounds.width - 1, barBounds.y + 1);
+    await page.mouse.down();
+    await page.mouse.move(visible.at(-2).left + 1, barBounds.y + barBounds.height - 1, { steps: 8 });
+    await page.locator(".sp-selection-box").waitFor();
+    await page.mouse.up();
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    assert.deepEqual(new Set(await topbar.locator(".sp-selected").evaluateAll(items =>
+      items.map(item => item.dataset.clockbarItem))), new Set(selectedIds));
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async text => { window.__clockBarCopiedCode = text; },
+      } });
+    });
+    await topbar.locator(`[data-clockbar-item="${selectedIds[0]}"]`).click({ button: "right" });
+    await action("Copy 2 Elements as Code").click();
+    const code = await page.evaluate(() => window.__clockBarCopiedCode);
+    const beforePaste = structuredClone(clockBar.layout.items);
+    const copied = beforePaste.filter(item => selectedIds.includes(item.id));
+    assert.deepEqual(JSON.parse(code), { version: 1, items: copied });
+
+    const pastePoint = await topbar.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      for (let x = bounds.left + 2; x < bounds.right; x += 2) {
+        const y = bounds.top + bounds.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (bar.contains(hit) && !hit.closest("[data-clockbar-item], [data-clockbar-add]")) return { x, y };
+      }
+      throw new Error("No blank clock bar space for pasting");
+    });
+    await page.mouse.click(pastePoint.x, pastePoint.y, { button: "right" });
+    await action("Paste Config").click();
+    const pasteDialog = page.getByRole("dialog", { name: "Paste Config" });
+    const codeInput = pasteDialog.getByRole("textbox", { name: "Clock bar configuration code" });
+    await codeInput.fill("invalid");
+    await pasteDialog.getByRole("button", { name: "Paste", exact: true }).click();
+    await pasteDialog.getByText("Invalid clock bar configuration code.").waitFor();
+    assert.deepEqual(clockBar.layout.items, beforePaste);
+    await codeInput.fill(code);
+    await pasteDialog.getByRole("button", { name: "Paste", exact: true }).click();
+    await pasteDialog.waitFor({ state: "hidden" });
+    assert.deepEqual(clockBar.layout.items.slice(0, beforePaste.length), beforePaste);
+    const pasted = clockBar.layout.items.slice(beforePaste.length);
+    assert.deepEqual(pasted.map((item, index) => ({ ...item, id: copied[index].id })), copied);
+    assert.equal(new Set(clockBar.layout.items.map(item => item.id)).size, clockBar.layout.items.length);
+
     await page.setViewportSize({ width: 320, height: 740 });
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({
       ...humidity, id: "full" + index, label: "Room humidity " + (index + 1), group: "right",

@@ -671,6 +671,7 @@ function composeApplicationContext(): ApplicationContext {
   });
   const clipboard = createPreviewClipboardFeature({
     nativeTransfers,
+    clockBar: clockBarState,
     configPersistence: configurationPersistence,
     document: dom.document,
     layout,
