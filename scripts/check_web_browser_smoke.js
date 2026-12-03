@@ -9989,6 +9989,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert(centred, "visible middle elements are centred on the whole bar");
     // Simulate a layout saved before the editor limited precision to one decimal.
     clockBar.layout.items.find(item => item.id === humidity.id).precision = 3;
+    await page.waitForLoadState("networkidle");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
@@ -10092,6 +10093,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.screenshot({ path: path.join(FAILURE_DIR, `editable-clock-bar-${testCase.slug}.png`) });
     // The manager is also the entry point for empty and full layouts.
     clockBar.layout = { version: 1, items: [] };
+    await page.waitForLoadState("networkidle");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
@@ -10104,6 +10106,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(clockBar.layout.items.length, 1, "the manager can populate an empty bar");
     const networkTemplate = clockBar.layout.items[0];
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({ ...networkTemplate, id: "full" + index, group: "right" }));
+    await page.waitForLoadState("networkidle");
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
@@ -10113,7 +10116,7 @@ async function assertEditableClockBar(browser, testCase) {
     const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
     for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
     assert.equal(clockBar.layout.items.length, 12);
-    assert.deepEqual(errors, [], "empty and full clock bars raise no browser errors");
+    assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));
     console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
   } finally { await context.close(); }
 }
