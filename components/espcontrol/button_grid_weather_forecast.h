@@ -535,8 +535,12 @@ inline std::string weather_forecast_response_template(const std::string &entity_
 }
 
 inline uint32_t next_weather_forecast_call_id() {
+#ifdef ESPCONTROL_SDK_HA_ACTION_IDS
+  return esphome::api::global_api_server->next_action_response_call_id();
+#else
   static uint32_t call_id = 1;
   return call_id++;
+#endif
 }
 
 inline WeatherForecastPendingRequest *weather_forecast_pending_requests() {

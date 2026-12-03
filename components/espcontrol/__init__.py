@@ -103,6 +103,9 @@ async def to_code(config):
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")
     CORE.add_job(_apply_psram_allocator_choice)
+    version = Version.parse(__version__)
+    if (version.major, version.minor) >= (2026, 12):
+        cg.add_define("ESPCONTROL_SDK_HA_ACTION_IDS")
     if request_ota_listener := getattr(ota, "request_ota_state_listeners", None):
         request_ota_listener()
     else:
@@ -121,7 +124,6 @@ async def to_code(config):
     for operation in ("begin", "end", "abort"):
         cg.add_build_flag(f"-Wl,--wrap=esp_ota_{operation}")
     if "esp32_hosted" in CORE.config:
-        version = Version.parse(__version__)
         # ESP-Hosted 3.x redirects the legacy API to the new linker symbol.
         if (version.major, version.minor) >= (2026, 11):
             cg.add_define("ESPCONTROL_HOSTED_OTA_V3")
