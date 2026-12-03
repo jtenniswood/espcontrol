@@ -10044,11 +10044,17 @@ async function assertEditableClockBar(browser, testCase) {
     await hoverAdd.waitFor({state: "hidden"});
     await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
-    assert.equal(await overlay.locator(".sp-field > .sp-field-label").count(), 4);
+    assert.equal(await overlay.locator(".sp-field > .sp-field-label:visible").count(), 4);
     const typeField = overlay.getByLabel("Type", {exact: true});
     const typeLabels = await typeField.locator("option").allTextContents();
     assert.deepEqual(typeLabels, [...typeLabels].sort((a, b) => a.localeCompare(b, "en")));
     assert.equal(await typeField.inputValue(), "temperature", "sorting preserves the default type");
+    const prominence = overlay.getByLabel("Prominence", {exact: true});
+    assert.equal(await prominence.isVisible(), false, "temperature has no prominence control");
+    await typeField.selectOption("battery");
+    assert.equal(await prominence.isVisible(), true, "battery level offers a prominence control");
+    assert.deepEqual(await prominence.locator("option").allTextContents(), ["Normal", "Subtle"]);
+    assert.equal(await prominence.inputValue(), "normal", "battery prominence defaults to Normal");
     await typeField.selectOption("humidity");
     await page.locator("#sp-clockbar-entity").fill("sensor.room_humidity");
     await page.setViewportSize({width:320, height:740});
