@@ -564,9 +564,9 @@ class PageExpandedImageSource final : public PageEntityObserver {
     ESP_LOGD("image_cache", "adopt fresh=%d age=%lu newer_tile=%d", fresh, (unsigned long)age, newer_tile);
 #endif
     r.dirty = r.forced = !fresh;
-    if (fresh && schedule.mode == camera::RefreshMode::PERIODIC)
+    // Keep the frame's original completion time when resuming either schedule.
+    if (fresh && schedule.mode != camera::RefreshMode::OFF)
       r.policy.schedule.finished(cache_.fetched_at, true);
-    // A cached result is not a new network completion and cannot reset cadence.
     ++revision_;
   }
   struct Record {

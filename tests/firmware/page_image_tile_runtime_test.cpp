@@ -1518,6 +1518,43 @@ void expanded_idle_preload() {
     pipeline.close();
   }
 }
+void expanded_activity_preload_cadence() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::ACTIVITY);
+  for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
+  f.send("", "off", "binary_sensor.motion");
+  f.tick();
+  f.ready();
+  f.ready(1);
+  f.ready(2);
+  f.send("", "on", "binary_sensor.motion");
+  f.tick();
+  f.ready();
+  f.ready(2);
+
+  ExpandedPipeline pipeline(f);
+  pipeline.port.caching = pipeline.port.preload_enabled = true;
+  pipeline.tick(250);
+  assert(pipeline.requests.starts == 1);
+  now += 4250;
+  pipeline.ready();
+  assert(pipeline.images.parked(0));
+
+  // The tile's deadline has passed, but the activity window is still active.
+  now += 600;
+  const auto token = pipeline.open();
+  pipeline.tick();
+  assert(pipeline.source.snapshot(token).asset);
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 1);
+  pipeline.tick(4299);
+  assert(!pipeline.source.snapshot(token).pending);
+  pipeline.tick(1);
+  assert(pipeline.source.snapshot(token).pending);
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 2);
+  pipeline.ready();
+  pipeline.close();
+}
 void expanded_preload_switch_cards() {
   F f(DEVICE_UI_PROFILES[8]);
   for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
@@ -2108,6 +2145,7 @@ int main() {
   expanded_source_exhaustion();
   expanded_source_cache();
   expanded_idle_preload();
+  expanded_activity_preload_cadence();
   expanded_preload_switch_cards();
   expanded_source_cache_revision_and_wrap();
   expanded_source_cache_key_rejection();
