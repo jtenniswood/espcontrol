@@ -97,7 +97,6 @@ struct MediaSpeakerRowState {
   uint32_t call_id = 0;
   uint32_t pending_until_ms = 0;
   lv_obj_t *row = nullptr;
-  lv_obj_t *content_box = nullptr;
   lv_obj_t *text_box = nullptr;
   lv_obj_t *name_label = nullptr;
   lv_obj_t *speaker_icon = nullptr;
@@ -1588,7 +1587,10 @@ inline void media_control_apply_snapshot(const MediaControlStateSnapshot& state,
     const bool mode_capabilities_changed =
       previous_shuffle_supported != shuffle_supported ||
       previous_repeat_supported != repeat_supported;
-    bool layout_needed = force_layout || metadata_changed || grouping_changed ||
+    // The speaker list reconciles its own rows and heights during refresh.
+    const bool content_layout_changed = ui.tab != MediaControlTab::SPEAKERS &&
+      (metadata_changed || grouping_changed);
+    bool layout_needed = force_layout || content_layout_changed ||
                          previous_power_supported != power_supported ||
                          media_control_tab_layout_changed(ctx) ||
                          mode_capabilities_changed;
@@ -3202,8 +3204,6 @@ inline lv_obj_t *media_control_create_tab_button(lv_obj_t *parent, const char *i
     }
     media_control_clear_tab_content();
     ui.tab = tab;
-    media_control_ensure_tab_content(ui.active);
-    media_control_apply_tab_visibility();
     media_control_layout_modal(ui.active);
   }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
@@ -4248,29 +4248,21 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
     row->volume_minus_btn, LV_ALIGN_RIGHT_MID,
     -(compact_pad_x + volume_button_size + volume_button_gap), 0);
 #else
-  row->content_box = lv_obj_create(row->row);
-  lv_obj_set_size(row->content_box, LV_PCT(100), LV_PCT(100));
-  lv_obj_align(row->content_box, LV_ALIGN_CENTER, 0, 0);
-  lv_obj_set_style_bg_opa(row->content_box, LV_OPA_TRANSP, LV_PART_MAIN);
-  lv_obj_set_style_border_width(row->content_box, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(row->content_box, 0, LV_PART_MAIN);
   const lv_coord_t card_pad_y = control_modal_scaled_px(12, speaker_layout.short_side);
   const lv_coord_t card_pad_x = control_modal_scaled_px(18, speaker_layout.short_side);
   const lv_coord_t content_gap = control_modal_scaled_px(12, speaker_layout.short_side);
-  lv_obj_set_style_pad_top(row->content_box, card_pad_y, LV_PART_MAIN);
-  lv_obj_set_style_pad_left(row->content_box, card_pad_x, LV_PART_MAIN);
-  lv_obj_set_style_pad_right(row->content_box, card_pad_x, LV_PART_MAIN);
-  lv_obj_set_style_pad_bottom(row->content_box, card_pad_y, LV_PART_MAIN);
-  lv_obj_set_style_pad_column(row->content_box, content_gap, LV_PART_MAIN);
-  lv_obj_set_layout(row->content_box, LV_LAYOUT_FLEX);
-  lv_obj_set_style_flex_flow(row->content_box, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
-  lv_obj_set_style_flex_main_place(row->content_box, LV_FLEX_ALIGN_START, LV_PART_MAIN);
-  lv_obj_set_style_flex_cross_place(row->content_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_set_style_flex_track_place(row->content_box, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(row->content_box, false);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(row->content_box, false);
+  lv_obj_set_style_pad_top(row->row, card_pad_y, LV_PART_MAIN);
+  lv_obj_set_style_pad_left(row->row, card_pad_x, LV_PART_MAIN);
+  lv_obj_set_style_pad_right(row->row, card_pad_x, LV_PART_MAIN);
+  lv_obj_set_style_pad_bottom(row->row, card_pad_y, LV_PART_MAIN);
+  lv_obj_set_style_pad_column(row->row, content_gap, LV_PART_MAIN);
+  lv_obj_set_layout(row->row, LV_LAYOUT_FLEX);
+  lv_obj_set_style_flex_flow(row->row, LV_FLEX_FLOW_ROW, LV_PART_MAIN);
+  lv_obj_set_style_flex_main_place(row->row, LV_FLEX_ALIGN_START, LV_PART_MAIN);
+  lv_obj_set_style_flex_cross_place(row->row, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
+  lv_obj_set_style_flex_track_place(row->row, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
 
-  row->speaker_icon = lv_label_create(row->content_box);
+  row->speaker_icon = lv_label_create(row->row);
   lv_coord_t icon_column_w = control_modal_scaled_px(36, speaker_layout.short_side);
   if (icon_column_w < 36) icon_column_w = 36;
   lv_obj_set_width(row->speaker_icon, icon_column_w);
@@ -4280,7 +4272,7 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   apply_icon_width_compensation(
     row->speaker_icon, MEDIA_CONTROL_SPEAKER_ROW_ICON_ZOOM);
 
-  row->text_box = lv_obj_create(row->content_box);
+  row->text_box = lv_obj_create(row->row);
   lv_obj_set_size(row->text_box, 0, LV_SIZE_CONTENT);
   lv_obj_set_flex_grow(row->text_box, 1);
   lv_obj_set_style_bg_opa(row->text_box, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -4311,7 +4303,7 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   lv_obj_set_style_text_align(row->volume_label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
   if (ctx->label_font) lv_obj_set_style_text_font(row->volume_label, ctx->label_font, LV_PART_MAIN);
 
-  row->volume_controls = lv_obj_create(row->content_box);
+  row->volume_controls = lv_obj_create(row->row);
   lv_coord_t volume_button_size = control_modal_scaled_px(46, speaker_layout.short_side);
   if (volume_button_size < 46) volume_button_size = 46;
   lv_coord_t volume_button_gap = control_modal_scaled_px(7, speaker_layout.short_side);
@@ -4338,7 +4330,6 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
     ctx, row, row->volume_controls, volume_button_size, find_icon("Plus"), true);
 #endif
   ui.speaker_rows.push_back(row);
-  media_control_refresh_speaker_row(ctx, row);
   // Discovery already supplies the initial name and volume. Do not issue
   // cached Home Assistant reads while LVGL is still constructing the list:
   // those callbacks can run immediately and re-enter the partially-built UI.
