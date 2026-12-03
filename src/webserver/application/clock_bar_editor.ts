@@ -35,8 +35,10 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     error.setAttribute("role", "alert");
     const showError = (message: string) => { error.textContent = message; error.hidden = false; };
     const { selectField, fieldWithControl, textInput } = dependencies.fields;
-    const type = selectField("Type", "sp-clockbar-add-type",
-      clockBar.availableTypes().map(key => [key, CLOCK_BAR_CATALOG[key].label]), draft.type);
+    const typeOptions = clockBar.availableTypes()
+      .sort((a, b) => CLOCK_BAR_CATALOG[a].label.localeCompare(CLOCK_BAR_CATALOG[b].label, "en"))
+      .map(key => [key, CLOCK_BAR_CATALOG[key].label]);
+    const type = selectField("Type", "sp-clockbar-add-type", typeOptions, draft.type);
     const entity = dependencies.entityInput("sp-clockbar-entity", draft.entity, "sensor.room_temperature", ["sensor"]);
     entity.maxLength = 120;
     const entityField = fieldWithControl("Home Assistant sensor", entity.id, entity);
