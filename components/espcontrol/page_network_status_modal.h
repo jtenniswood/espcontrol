@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "modal_page_cover.h"
 
 // Include after the stateless grid-card, theme and text helpers. Settings owns
 // only its demanded six cards; no legacy BtnSlot, timer or HA registration.
@@ -140,6 +141,7 @@ class PageNetworkStatusModalPort final : public PageModalPort {
     if (control_modal_active().kind != ControlModalKind::NONE || !runtime_->valid(token)) return false;
     r.overlay = lv_obj_create(lv_layer_top());
     if (!r.overlay) return false;
+    espcontrol::modal_page_cover::attach(r.overlay);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(r.overlay, false);
     lv_obj_set_style_border_width(r.overlay, 0, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(r.overlay, LV_OPA_COVER, LV_PART_MAIN);

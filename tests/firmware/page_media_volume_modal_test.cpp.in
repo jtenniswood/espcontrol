@@ -223,7 +223,7 @@ struct ControlModalShell {
 ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int, const lv_font_t*,
                                            void (*hide)()) {
   auto* overlay = lv_obj_create(lv_layer_top());
-  auto* panel = lv_obj_create(overlay);
+  auto* panel = modal_test_create_panel(overlay);
   auto* close = lv_button_create(panel);
   lv_label_create(close);
   lv_obj_add_event_cb(
@@ -566,6 +566,7 @@ void test_gesture_budget() {
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
+  lv_obj_create(lv_screen_active());  // Dashboard card beneath the modal.
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_volume();

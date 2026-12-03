@@ -18,13 +18,18 @@ class FrameBufferPair {
     this->back_ = back;
     this->width_ = width;
     this->height_ = height;
+    this->stale_top_ = this->stale_bottom_ = 0;
     this->dirty_ = false;
   }
 
   bool available() const { return this->front_ && this->back_; }
   bool dirty() const { return this->dirty_; }
   const uint16_t *front() const { return this->front_; }
-  const uint16_t *pending() const { return this->back_; }
+  // Restore any previous damage this refresh did not overwrite before scanout.
+  const uint16_t *prepare_present() {
+    this->restore_stale_rows_();
+    return this->back_;
+  }
 
   bool write(int x, int y, int width, int height, const uint8_t *pixels,
              int x_offset, int y_offset, int x_pad, FrameRotation rotation = FrameRotation::NONE) {
@@ -70,6 +75,19 @@ class FrameBufferPair {
       case FrameRotation::NONE:
         break;
     }
+    // Consecutive LVGL scroll frames commonly replace the same rectangle in
+    // strips. Consume stale rows from either end (180-degree rotation reverses
+    // their order). For an irregular overlap, restore before the first write.
+    if (y < this->stale_bottom_ && y + height > this->stale_top_ &&
+        x < this->stale_right_ && x + width > this->stale_left_) {
+      const bool covers_width = x <= this->stale_left_ && x + width >= this->stale_right_;
+      if (covers_width && y <= this->stale_top_)
+        this->stale_top_ = std::min(y + height, this->stale_bottom_);
+      else if (covers_width && y + height >= this->stale_bottom_)
+        this->stale_bottom_ = std::max(y, this->stale_top_);
+      else
+        this->restore_stale_rows_();
+    }
     auto row_start = static_cast<std::ptrdiff_t>(y) * this->width_ + x + first_pixel_offset;
     for (int row = 0; row < source_height; ++row, row_start += row_step) {
       const auto *source = pixels + row * stride;
@@ -98,20 +116,26 @@ class FrameBufferPair {
   }
 
   // Call only after the RGB driver signals the old front buffer is reusable.
-  // Copy just the changed rectangle so partial updates start from the same
-  // image next time, without a whole-frame copy for every clock/status update.
   void complete() {
     if (!this->dirty_) return;
     std::swap(this->front_, this->back_);
-    for (int row = this->top_; row < this->bottom_; ++row) {
-      const size_t offset = static_cast<size_t>(row) * this->width_ + this->left_;
-      std::memcpy(this->back_ + offset, this->front_ + offset,
-                  (this->right_ - this->left_) * sizeof(uint16_t));
-    }
+    this->stale_left_ = this->left_;
+    this->stale_right_ = this->right_;
+    this->stale_top_ = this->top_;
+    this->stale_bottom_ = this->bottom_;
     this->dirty_ = false;
   }
 
  protected:
+  void restore_stale_rows_() {
+    for (; this->stale_top_ < this->stale_bottom_; ++this->stale_top_) {
+      const size_t offset = static_cast<size_t>(this->stale_top_) * this->width_ + this->stale_left_;
+      std::memcpy(this->back_ + offset, this->front_ + offset,
+                  (this->stale_right_ - this->stale_left_) * sizeof(uint16_t));
+    }
+  }
+
+  int stale_left_ = 0, stale_top_ = 0, stale_right_ = 0, stale_bottom_ = 0;
   uint16_t *front_ = nullptr;
   uint16_t *back_ = nullptr;
   int width_ = 0;
