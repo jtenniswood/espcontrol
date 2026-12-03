@@ -294,6 +294,7 @@ export function createSettingsSystemSectionFeature(
         fwActions.className = "sp-fw-actions sp-fw-actions-full";
         els.fwActions = fwActions;
         var fwCheckBtn: any = createActionButton("sp-fw-btn", "Check for Update");
+        fwCheckBtn.id = "sp-fw-check-btn";
         fwCheckBtn.addEventListener("click", function (this: any) {
             if (!firmwareUpdateControlsVisible())
                 return;

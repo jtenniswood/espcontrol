@@ -7359,9 +7359,9 @@ async function assertFirmwareRetryFeedback(browser) {
       }]), action);
       assert((await status.textContent()).includes("Firmware update failed"), `${action}: idle refresh preserves failure`);
       await page.locator("#sp-fw-updates-panel .sp-disclosure-button").click();
-      await page.locator("#sp-fw-updates-panel .sp-fw-btn").click();
+      await page.locator("#sp-fw-check-btn").click();
       assert(!(await status.textContent()).includes("Firmware update failed"), `${action}: new attempt clears previous failure`);
-      assert.equal(await page.locator("#sp-fw-updates-panel .sp-fw-btn").innerText(), action === "check" ? "Checking…" : "Installing…");
+      assert.equal(await page.locator("#sp-fw-check-btn").innerText(), action === "check" ? "Checking…" : "Installing…");
     } finally { await context.close(); }
   }
 }
