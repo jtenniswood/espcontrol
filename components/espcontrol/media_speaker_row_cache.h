@@ -21,9 +21,14 @@ class SpeakerRowCache {
   SpeakerRowCache &operator=(const SpeakerRowCache &) = delete;
   ~SpeakerRowCache() { reset(); }
 
-  void attach(lv_obj_t *row, lv_obj_t *panel) {
-    panel_ = panel;
-    lv_obj_add_event_cb(row, draw, static_cast<lv_event_code_t>(LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS), this);
+  void attach(lv_obj_t *row, lv_obj_t *panel, lv_obj_t *volume_down, lv_obj_t *volume_up,
+              uint32_t transition_ms) {
+    transition_ms_ = transition_ms;
+    for (auto *control : {row, volume_down, volume_up}) {
+      if (control && !lv_obj_add_event_cb(control, state_changed, LV_EVENT_STATE_CHANGED, this)) return;
+    }
+    if (lv_obj_add_event_cb(row, draw, static_cast<lv_event_code_t>(LV_EVENT_DRAW_MAIN | LV_EVENT_PREPROCESS), this))
+      panel_ = panel;
   }
 
   void invalidate() { ready_ = false; }
@@ -44,6 +49,10 @@ class SpeakerRowCache {
   void warm(lv_obj_t *row) {
     if (ready_ || !plain_panel() || interactive(row) || lv_obj_is_hidden(row) ||
         lv_obj_get_style_opa(row, LV_PART_MAIN) != LV_OPA_COVER) return;
+    if (settling_) {
+      if (lv_tick_elaps(last_state_change_) <= transition_ms_) return;
+      settling_ = false;
+    }
     const auto width = lv_obj_get_width(row);
     const auto height = lv_obj_get_height(row);
     if (width <= 0 || height <= 0 || width > 480 || height > 120) return;
@@ -73,6 +82,15 @@ class SpeakerRowCache {
   }
 
  private:
+  // Both press and release can animate background colors. Keep drawing the
+  // live widgets until their last state change has settled.
+  static void state_changed(lv_event_t *event) {
+    auto &cache = *static_cast<SpeakerRowCache *>(lv_event_get_user_data(event));
+    cache.invalidate();
+    cache.last_state_change_ = lv_tick_get();
+    cache.settling_ = true;
+  }
+
   static bool interactive(lv_obj_t *row) {
     constexpr auto states = LV_STATE_PRESSED | LV_STATE_FOCUSED | LV_STATE_EDITED;
     if (lv_obj_get_state(row) & states) return true;
@@ -139,6 +157,9 @@ class SpeakerRowCache {
   lv_color_t background_{};
   bool ready_ = false;
   bool snapshotting_ = false;
+  bool settling_ = false;
+  uint32_t last_state_change_ = 0;
+  uint32_t transition_ms_ = 0;
 };
 
 }  // namespace espcontrol::media

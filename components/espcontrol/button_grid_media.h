@@ -4345,7 +4345,8 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
     ctx, row, row->volume_controls, volume_button_size, find_icon("Plus"), true);
 #endif
 #if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
-  row->render_cache.attach(row->row, ui.panel);
+  row->render_cache.attach(row->row, ui.panel, row->volume_minus_btn, row->volume_plus_btn,
+                           PUSH_BUTTON_TRANSITION_MS);
 #endif
   ui.speaker_rows.push_back(row);
   // Discovery already supplies the initial name and volume. Do not issue
