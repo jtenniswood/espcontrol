@@ -1,7 +1,7 @@
-import { parseClockBarLayout, type ClockBarGroup } from "./clock_bar";
+import { parseClockBarLayout, type ClockBarElement, type ClockBarGroup } from "./clock_bar";
 
 export interface ClockBarPreview {
-  layout: string;
+  items: ClockBarElement[];
   screenWidth: number;
   readings: { width: number; text: string }[];
 }
@@ -15,7 +15,14 @@ export function parseClockBarPreview(value: unknown): ClockBarPreview | null {
   if (!document || readings.length !== document.items.length ||
       readings.some(reading => !reading || typeof reading.text !== "string" || reading.text.length > 208 ||
         !Number.isInteger(reading.width) || reading.width < 0 || reading.width > screen_width)) return null;
-  return { layout: JSON.stringify(document), screenWidth: screen_width, readings };
+  return { items: document.items, screenWidth: screen_width, readings };
+}
+// A layout edit can move or dim a reading without changing its value or measured width.
+export function clockBarPreviewReading(frame: ClockBarPreview, item: ClockBarElement) {
+  const index = frame.items.findIndex(previous => previous.id === item.id && previous.type === item.type &&
+    previous.source === item.source && previous.entity === item.entity && previous.label === item.label &&
+    previous.unit === item.unit && previous.precision === item.precision && previous.icon === item.icon);
+  return frame.readings[index];
 }
 export interface ClockBarMeasuredItem { id: string; group: ClockBarGroup; width: number }
 export interface ClockBarPlacement { id: string; x: number; width: number }

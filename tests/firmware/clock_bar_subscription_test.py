@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 header = (root / 'components/espcontrol/editable_clock_bar.h').read_text()
-start = header.index('inline void bind()')
+start = header.index('inline bool uses_ha_sensor(')
 end = header.index('inline void rebuild(', start)
 program = r'''
 #include <cassert>
@@ -21,7 +21,7 @@ using namespace espcontrol::clockbar;
 namespace esphome { using StringRef = std::string; }
 constexpr unsigned SUBSCRIPTION_SCOPE = 1u << 4;
 struct Widget { Element config; float value = NAN; };
-struct Runtime { unsigned generation = 0; std::vector<Widget> widgets; };
+struct Runtime { unsigned generation = 0; std::vector<Widget> widgets; std::vector<std::string> subscribed_entities; };
 Runtime &runtime() { static Runtime state; return state; }
 struct Subscription { std::string entity; std::function<void(esphome::StringRef)> callback; };
 std::vector<Subscription> subscriptions;
@@ -55,11 +55,17 @@ int main() {
  bind();
  assert(state.generation == 7 && announces == 1 && subscriptions.size() == 2);
  assert(state.widgets[0].value == 42 && state.widgets[1].value == 42 && state.widgets[2].value == 10);
- state.widgets[0].config.entity = "sensor.new"; state.widgets[0].value = NAN;
+ std::swap(state.widgets[0], state.widgets[1]);
+ state.widgets[0].config.subtle = true;
  bind();
- assert(announces == 2 && subscriptions.size() == 2 && subscriptions[0].entity == "sensor.new");
- assert(state.widgets[0].value == 63 && state.widgets[1].value == 42);
- subscriptions[0].callback("unavailable"); assert(std::isnan(state.widgets[0].value));
+ assert(announces == 1 && resets == 2);
+ subscriptions[0].callback("51");
+ assert(state.widgets[0].value == 51 && state.widgets[1].value == 42);
+ state.widgets[1].config.entity = "sensor.new"; state.widgets[1].value = NAN;
+ bind();
+ assert(announces == 2 && subscriptions.size() == 2 && subscriptions[1].entity == "sensor.new");
+ assert(state.widgets[1].value == 63 && state.widgets[0].value == 42);
+ subscriptions[1].callback("unavailable"); assert(std::isnan(state.widgets[1].value));
  state.widgets.clear(); bind(); assert(announces == 2 && subscriptions.empty() && resets == 4);
 }
 '''

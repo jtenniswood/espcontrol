@@ -60,7 +60,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-editable .sp-clockbar-section{position:static}" +
         ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
-        ".sp-clockbar-subtle>span{opacity:.8}" +
+        ".sp-clockbar-subtle>span{opacity:.6}" +
         ".sp-clockbar-editable .sp-clockbar-custom{gap:4px;padding-inline:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
         ".sp-clockbar-live .sp-clockbar-custom{min-width:0;gap:var(--clockbar-live-icon-gap);padding-inline:max(0px,calc(var(--clockbar-live-inset) - var(--preview-selection-width)))}" +
         ".sp-clockbar-live .sp-clockbar-reading:not([data-clockbar-section=middle]){justify-content:flex-start}" +

@@ -25,6 +25,7 @@ struct Runtime {
   bool rebuilding = false, raising_settings = false;
   lv_obj_t *settings_layer = nullptr;
   uint32_t generation = 0;
+  std::vector<std::string> subscribed_entities;
 };
 inline Runtime &runtime() { static Runtime value; return value; }
 inline void hide() {
@@ -51,20 +52,28 @@ inline void register_settings_access(lv_obj_t *layer) {
     if (lv_event_get_target(event) == runtime().settings_layer) raise_settings();
   }, LV_EVENT_CHILD_CHANGED, nullptr);
 }
+inline bool uses_ha_sensor(const Element &item) {
+  return sensor_type(item.type) && item.source == "ha" && !item.entity.empty();
+}
 inline void bind() {
   auto &state = runtime();
+  std::vector<std::string> entities;
+  for (const auto &widget : state.widgets)
+    if (uses_ha_sensor(widget.config)) entities.push_back(widget.config.entity);
+  std::sort(entities.begin(), entities.end());
+  entities.erase(std::unique(entities.begin(), entities.end()), entities.end());
+  const auto generation = ha_subscription_generation();
+  if (state.generation == generation && state.subscribed_entities == entities) return;
   ha_reset_subscription_callbacks(SUBSCRIPTION_SCOPE);
-  state.generation = ha_subscription_generation();
+  state.generation = generation;
+  state.subscribed_entities = std::move(entities);
   bool subscribed = false;
-  for (size_t index = 0; index < state.widgets.size(); index++) {
-    const auto &item = state.widgets[index].config;
-    if (!sensor_type(item.type) || item.source != "ha" || item.entity.empty()) continue;
-    subscribed = ha_subscribe_state(item.entity, [index](esphome::StringRef value) {
-      auto &current = runtime();
-      if (index >= current.widgets.size()) return;
+  for (const auto &entity : state.subscribed_entities) {
+    subscribed = ha_subscribe_state(entity, [entity](esphome::StringRef value) {
       float number = NAN;
       if (!parse_float_ref(value, number) || !std::isfinite(number)) number = NAN;
-      current.widgets[index].value = number;
+      for (auto &widget : runtime().widgets)
+        if (uses_ha_sensor(widget.config) && widget.config.entity == entity) widget.value = number;
     }, SUBSCRIPTION_SCOPE, true) || subscribed;
   }
   if (subscribed) ha_reannounce_state_subscriptions();
@@ -72,13 +81,13 @@ inline void bind() {
 inline void rebuild(const std::string &serialized, const std::vector<Element> &items) {
   auto &state = runtime();
   state.rebuilding = true;
-  ha_reset_subscription_callbacks(SUBSCRIPTION_SCOPE);
-  for (auto &widget : state.widgets) if (widget.box) lv_obj_del(widget.box);
+  auto previous = std::move(state.widgets);
   state.widgets.clear();
+  for (const auto &widget : previous) if (widget.box) lv_obj_del(widget.box);
   state.readings.assign(items.size(), {});
   state.serialized = serialized;
   clock_bar_editable_layout_active() = !serialized.empty();
-  if (!clock_bar_editable_layout_active()) { hide(); state.rebuilding = false; return; }
+  if (!clock_bar_editable_layout_active()) { bind(); hide(); state.rebuilding = false; return; }
   lv_obj_t *layer = lv_obj_get_parent(state.settings);
   if (!state.title) {
     state.title = lv_label_create(layer);
@@ -88,20 +97,26 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
   state.widgets.reserve(items.size());
   for (const auto &item : items) {
     Widget widget; widget.config = item;
+    if (uses_ha_sensor(item)) {
+      const auto retained = std::find_if(previous.begin(), previous.end(), [&](const Widget &old) {
+        return uses_ha_sensor(old.config) && old.config.entity == item.entity;
+      });
+      if (retained != previous.end()) widget.value = retained->value;
+    }
     widget.box = lv_obj_create(layer);
     lv_obj_remove_style_all(widget.box);
     lv_obj_set_style_bg_opa(widget.box, LV_OPA_TRANSP, 0);
     lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_CLICKABLE);
     widget.label = lv_label_create(widget.box);
-    if (item.subtle) lv_obj_set_style_text_opa(widget.label, LV_OPA_80, LV_PART_MAIN);
+    if (item.subtle) lv_obj_set_style_text_opa(widget.label, LV_OPA_60, LV_PART_MAIN);
     lv_label_set_long_mode(widget.label, LV_LABEL_LONG_DOT);
     lv_obj_clear_flag(widget.label, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_width(widget.label, lv_pct(100));
     lv_obj_align(widget.label, LV_ALIGN_CENTER, 0, 0);
     if (sensor_type(item.type) && item.type != "battery" && !item.icon.empty()) {
       widget.sensor_icon = lv_label_create(widget.box);
-      if (item.subtle) lv_obj_set_style_text_opa(widget.sensor_icon, LV_OPA_80, LV_PART_MAIN);
+      if (item.subtle) lv_obj_set_style_text_opa(widget.sensor_icon, LV_OPA_60, LV_PART_MAIN);
       lv_obj_clear_flag(widget.sensor_icon, LV_OBJ_FLAG_CLICKABLE);
       lv_label_set_display_text(widget.sensor_icon, find_icon(item.icon.c_str()));
     }

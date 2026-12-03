@@ -9979,7 +9979,21 @@ async function assertClockBarLivePreview(browser, testCase) {
           Math.abs(element.offsetWidth - 95 * scale) <= 1;
       }), "the additional reading keeps the same position at desktop and phone preview scales");
     }
+    await page.setViewportSize(testCase.viewport);
+    clockBar.preview = null;
+    const emptyPoll = page.waitForResponse(response =>
+      response.url().endsWith("/api/v1/clock-bar/preview") && response.status() === 204);
+    await pressure.click({ button: "right" });
+    const menu = page.locator(".sp-clockbar-menu");
+    await menu.getByRole("button", { name: "Prominence", exact: true }).press("Enter");
+    await menu.getByRole("button", { name: "Subtle", exact: true }).press("Enter");
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item="pressure"]')?.classList.contains("sp-clockbar-subtle"));
+    assert.equal(await pressure.innerText(), "1034hPa", "saving prominence keeps the existing reading");
+    await emptyPoll;
+    assert.equal(await pressure.innerText(), "1034hPa", "an empty poll during the save keeps the existing reading");
+    assert.equal(await pressure.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.6");
     readings[1] = { width: 140, text: "17210lx" };
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 720, readings };
     await centreLux.waitFor({ state: "hidden", timeout: 10000 });
     assert.equal(await liveLeftLux.innerText(), "17210lx");
     assert.equal(await pressure.innerText(), "1034hPa");
@@ -10138,7 +10152,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(humidity.source, "ha");
     assert.equal(humidity.precision, 1);
     assert.equal(humidity.prominence, "subtle");
-    assert.equal(await humidityItem.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.8");
+    assert.equal(await humidityItem.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.6");
     assert.equal(await humidityItem.innerText(), "--%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await humidityItem.click({ button: "right" });
