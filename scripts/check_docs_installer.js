@@ -86,7 +86,7 @@ async function checkPostFlashReset() {
     const manifest = { builds: [{ chipFamily: 'ESP32-P4', parts: [] }] };
     const events = [];
     await flash(event => events.push(event), { getInfo: () => ({}) },
-      `/espcontrol/firmware/${scenario.slug ?? v3}/manifest.json`, manifest, false);
+      `/espcontrol/firmware/${scenario.slug ?? v3}/stable/manifest.json`, manifest, false);
     assert.deepEqual(calls, ['write', ...(scenario.expected === 'normal' ? ['RTS'] : []),
       scenario.expected, 'disconnect'], scenario.label);
     assert.equal(events.at(-1).state, scenario.writeFails ? 'error' : 'finished', scenario.label);
@@ -191,22 +191,22 @@ async function checkBrowser() {
     await page.waitForFunction(() => !!customElements.get('esp-web-install-button'));
     const install = page.locator('esp-web-install-button');
     await install.waitFor();
-    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc8012p4a1-v3/manifest.json');
+    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc8012p4a1-v3/stable/manifest.json');
     await install.locator('button[slot="activate"]').click();
     await page.waitForFunction(() => !!customElements.get('ewt-install-dialog'));
     await page.locator('#guition-esp32-p4-jc4880p443-version').selectOption('guition-esp32-p4-jc4880p443-v3');
     await install.waitFor();
-    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc4880p443-v3/manifest.json');
+    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc4880p443-v3/stable/manifest.json');
     await page.locator('#guition-esp32-p4-jc4880p443-version').selectOption('guition-esp32-p4-jc4880p443');
     await install.waitFor();
-    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc4880p443/manifest.json');
+    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc4880p443/stable/manifest.json');
     await page.locator('#guition-esp32-p4-jc1060p470-version').selectOption('guition-esp32-p4-jc1060p470-v3');
     await install.waitFor();
-    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc1060p470-v3/manifest.json');
+    assert.equal(await install.getAttribute('manifest'), '/espcontrol/firmware/guition-esp32-p4-jc1060p470-v3/stable/manifest.json');
     for (const [pagePath, manifest] of [
-      ['screens/jc1060p470-v3', '/espcontrol/firmware/guition-esp32-p4-jc1060p470-v3/manifest.json'],
-      ['screens/jc4880p443-v3', '/espcontrol/firmware/guition-esp32-p4-jc4880p443-v3/manifest.json'],
-      ['screens/jc8012p4a1-v3', '/espcontrol/firmware/guition-esp32-p4-jc8012p4a1-v3/manifest.json'],
+      ['screens/jc1060p470-v3', '/espcontrol/firmware/guition-esp32-p4-jc1060p470-v3/stable/manifest.json'],
+      ['screens/jc4880p443-v3', '/espcontrol/firmware/guition-esp32-p4-jc4880p443-v3/stable/manifest.json'],
+      ['screens/jc8012p4a1-v3', '/espcontrol/firmware/guition-esp32-p4-jc8012p4a1-v3/stable/manifest.json'],
     ]) {
       await page.goto(`${base}/espcontrol/${pagePath}`);
       await page.waitForFunction(() => !!customElements.get('esp-web-install-button'));

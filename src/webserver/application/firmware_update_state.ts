@@ -1,5 +1,5 @@
 import { state } from "../state/app_instance";
-import { firmwareVersionsSame, isSpecificFirmwareVersion } from "./firmware_metadata";
+import { compareFirmwareReleases, firmwareVersionsSame, isSpecificFirmwareVersion, type FirmwareReleaseChannel } from "./firmware_metadata";
 import { escHtml } from "./ui_primitives";
 import type { UiRuntimeState } from "./state";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
@@ -9,6 +9,8 @@ export interface FirmwareUpdateFeature {
     publicInstallAvailable(): boolean;
     latestInfo(): any;
     latestInstallAvailable(): boolean;
+    olderStableAvailable(): boolean;
+    setReleaseChannel(channel: FirmwareReleaseChannel | null): void;
     latestInstallAction(): string;
     findVersionInfo(version?: any): any;
     infoForVersion(version?: any): any;
@@ -53,12 +55,40 @@ export function createFirmwareUpdateFeature(
     let firmwareInstallRefreshGeneration = 0;
     var firmwareWebOtaFallbackTimer: any = null;
     const webOtaFallbackDelayMs = 12000;
+    function setReleaseChannel(channel: FirmwareReleaseChannel | null) {
+        if (state.firmwareReleaseChannel === channel) return;
+        state.firmwareReleaseChannel = channel;
+        state.firmwareLatestVersion = "";
+        state.firmwareReleaseUrl = "";
+        state.firmwareOtaUrl = "";
+        state.firmwareOtaMd5 = "";
+        state.firmwareOtaFilename = "";
+        state.firmwareVersionOptions = [];
+        state.firmwareVersionIndexLoaded = false;
+        state.firmwareSelectedVersion = "";
+        state.firmwareInstallError = "";
+        state.firmwareChecking = false;
+        stopFirmwareInstallRefresh();
+        state.firmwareUpdateState = "";
+        syncFirmwareVersionSelect();
+        renderFirmwareUpdateStatus();
+    }
+    function olderStableAvailable() {
+        return state.firmwareInstallControlsSupported === true &&
+            state.firmwareReleaseChannel === "Stable" &&
+            (compareFirmwareReleases(state.firmwareVersion, state.firmwareLatestVersion) ?? 0) < 0;
+    }
+    function publicFirmwareVersionCanInstall() {
+        return state.firmwareReleaseChannel
+            ? (compareFirmwareReleases(state.firmwareVersion, state.firmwareLatestVersion) ?? 0) > 0
+            : !installedFirmwareMatchesPublicRelease();
+    }
     function firmwareUpdateAvailable(this: any) {
         return state.firmwareUpdateState === "UPDATE AVAILABLE" &&
             isSpecificFirmwareVersion(state.firmwareLatestVersion);
     }
     function publicFirmwareInstallAvailable(this: any) {
-        return publicFirmwareReleaseKnown() && !installedFirmwareMatchesPublicRelease();
+        return publicFirmwareReleaseKnown() && publicFirmwareVersionCanInstall();
     }
     function latestFirmwareInfo(this: any) {
         return findFirmwareVersionInfo(state.firmwareLatestVersion) || latestFirmwareInfoFromState();
@@ -68,12 +98,12 @@ export function createFirmwareUpdateFeature(
         return state.firmwareInstallControlsSupported === true &&
             !!info &&
             isSpecificFirmwareVersion(info.latest_version) &&
-            !installedFirmwareMatchesPublicRelease();
+            publicFirmwareVersionCanInstall();
     }
     function latestFirmwareInstallAction(this: any) {
         if (!latestFirmwareInstallAvailable())
             return "check";
-        return firmwareUpdateAvailable() ? "install" : "check_then_install";
+        return state.firmwareReleaseChannel || firmwareUpdateAvailable() ? "install" : "check_then_install";
     }
     function latestFirmwareInfoFromState(this: any) {
         if (!isSpecificFirmwareVersion(state.firmwareLatestVersion))
@@ -129,6 +159,8 @@ export function createFirmwareUpdateFeature(
         var info: any = selectedPreviousFirmwareInfo();
         return state.firmwareInstallControlsSupported === true &&
             !!info &&
+            (!state.firmwareReleaseChannel ||
+                (compareFirmwareReleases(state.firmwareVersion, info.latest_version) ?? 0) > 0) &&
             !firmwareVersionsSame(info.latest_version, state.firmwareVersion);
     }
     function firmwareVersionSelectorVisible(this: any) {
@@ -235,6 +267,15 @@ export function createFirmwareUpdateFeature(
         if (els.updateFreqWrap) {
             els.updateFreqWrap.style.display = show && state.autoUpdate ? "" : "none";
         }
+        if (els.fwChannelWrap) els.fwChannelWrap.hidden = !state.firmwareReleaseChannel || !show;
+        if (els.fwChannelSelect) {
+            els.fwChannelSelect.value = state.firmwareReleaseChannel ?? "Stable";
+            els.fwChannelSelect.disabled = state.firmwareChecking || state.firmwareUpdateState === "INSTALLING";
+        }
+        if (els.fwRestoreStableBtn) {
+            els.fwRestoreStableBtn.hidden = !olderStableAvailable();
+            els.fwRestoreStableBtn.disabled = state.firmwareChecking || state.firmwareUpdateState === "INSTALLING";
+        }
         syncPreviousFirmwareUi();
     }
     function renderFirmwareUpdateStatus(this: any) {
@@ -250,7 +291,7 @@ export function createFirmwareUpdateFeature(
                 els.fwLatestVersion.textContent = "Checking\u2026";
             }
             else {
-                els.fwLatestVersion.textContent = "Not checked";
+                els.fwLatestVersion.textContent = state.firmwareReleaseChannel ? "Unavailable" : "Not checked";
             }
         }
         if (state.firmwareInstallError) {
@@ -287,7 +328,7 @@ export function createFirmwareUpdateFeature(
         var updateState: any = String(d.state || state.firmwareUpdateState || "").trim().toUpperCase();
         if (d.current_version)
             setFirmwareVersion(d.current_version);
-        if (latest)
+        if (latest && !state.firmwareReleaseChannel)
             state.firmwareLatestVersion = String(latest).trim();
         var installWindowActive: any = !!state.firmwareInstallTargetVersion &&
             Date.now() < firmwareInstallRefreshUntil;
@@ -310,7 +351,7 @@ export function createFirmwareUpdateFeature(
             updateState = "INSTALLING";
         }
         state.firmwareUpdateState = updateState;
-        state.firmwareReleaseUrl = d.release_url || state.firmwareReleaseUrl || "";
+        if (!state.firmwareReleaseChannel) state.firmwareReleaseUrl = d.release_url || state.firmwareReleaseUrl || "";
         if (state.firmwareUpdateState)
             state.firmwareChecking = false;
         if (state.firmwareUpdateState === "INSTALLING" && !state.firmwareWebOtaDownloadPending) {
@@ -420,6 +461,8 @@ export function createFirmwareUpdateFeature(
         publicInstallAvailable: publicFirmwareInstallAvailable,
         latestInfo: latestFirmwareInfo,
         latestInstallAvailable: latestFirmwareInstallAvailable,
+        olderStableAvailable,
+        setReleaseChannel,
         latestInstallAction: latestFirmwareInstallAction,
         findVersionInfo: findFirmwareVersionInfo,
         infoForVersion: firmwareInfoForVersion,

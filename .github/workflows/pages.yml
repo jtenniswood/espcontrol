@@ -7,6 +7,8 @@ on:
       - 'docs/**'
       - 'devices/manifest.json'
       - 'scripts/check_public_firmware.py'
+      - 'scripts/publish_firmware_channels.py'
+      - 'scripts/firmware_release.py'
       - 'scripts/check_docs_site.py'
       - 'scripts/check_docs_installer.js'
       - 'scripts/build.py'
@@ -35,11 +37,28 @@ env:
   ESPCONTROL_NPM_CACHE_MAX_MB: 512
 
 jobs:
+  release-trigger:
+    name: Check Release Was Published
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.publish.outputs.published }}
+    steps:
+      - id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          published=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" \
+            --jq '.jobs[] | select(.name == "Publish Verified Draft" and .conclusion == "success") | .id')
+          if [ -n "$published" ]; then echo "published=true" >> "$GITHUB_OUTPUT"; fi
+
   build-docs:
     name: Build Docs
+    needs: release-trigger
     if: >-
-      github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
+      always() && !cancelled() &&
+      (github.event_name != 'workflow_run' || needs.release-trigger.outputs.published == 'true')
     runs-on: self-hosted
     steps:
       - name: Prepare self-hosted workspace
@@ -74,9 +93,13 @@ jobs:
         run: cp -a release-web-assets/. docs/public/webserver/
 
       - name: Prepare published release web assets
-        if: github.event_name != 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANNELS_ENABLED: ${{ vars.ESPCONTROL_FIRMWARE_CHANNELS_ENABLED }}
+          STABLE_TAG: ${{ vars.ESPCONTROL_STABLE_RELEASE }}
+          LATEST_TAG: ${{ vars.ESPCONTROL_LATEST_RELEASE }}
+          MIGRATION_TAG: ${{ vars.ESPCONTROL_MIGRATION_RELEASE }}
+        shell: bash
         run: |
           RELEASE_TAG=$(gh release list --limit 30 --json tagName,isDraft \
             --jq '[.[] | select(.isDraft == false) | .tagName][0] // ""')
@@ -86,8 +109,14 @@ jobs:
           fi
           LEGACY_WEB_DIR=$(mktemp -d)
           trap 'rm -rf "${LEGACY_WEB_DIR}"' EXIT
+          PINNED=()
+          if [ "$CHANNELS_ENABLED" = true ]; then
+            for tag in "$STABLE_TAG" "$LATEST_TAG" "$MIGRATION_TAG"; do
+              [ -z "$tag" ] || PINNED+=(--pinned-release "$tag")
+            done
+          fi
           python3 scripts/prepare_release_web_assets.py --legacy-only "${RELEASE_TAG}" \
-            --published-web-assets "${LEGACY_WEB_DIR}"
+            --published-web-assets "${LEGACY_WEB_DIR}" "${PINNED[@]}"
           LEGACY_WEB_ARGS=(--legacy-web-manifest "${LEGACY_WEB_DIR}/web-assets.json")
           python3 scripts/build.py www --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
           python3 scripts/build.py www --check --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
@@ -105,9 +134,10 @@ jobs:
 
   download-firmware:
     name: Download Firmware
+    needs: release-trigger
     if: >-
-      github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
+      always() && !cancelled() &&
+      (github.event_name != 'workflow_run' || needs.release-trigger.outputs.published == 'true')
     runs-on: self-hosted
     steps:
       - name: Prepare self-hosted workspace
@@ -118,6 +148,8 @@ jobs:
           sparse-checkout: |
             devices/manifest.json
             product/release_contract.json
+            scripts/publish_firmware_channels.py
+            scripts/firmware_release.py
           sparse-checkout-cone-mode: false
 
       - name: Set device slugs
@@ -129,11 +161,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASES_JSON=$(curl -fsSL \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=30")
-          STABLE_RELEASES_JSON=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and (.prerelease | not))][0:5]')
+          RELEASES_JSON=$(gh api --paginate --slurp \
+            "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | jq -c 'add')
+          # Keep releases built during channel qualification out of the OTA
+          # feed consumed by existing panels. The bridge is pinned separately.
+          LEGACY_CUTOFF=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v2.17.1" --jq '.published_at')
+          STABLE_RELEASES_JSON=$(jq -c --arg cutoff "$LEGACY_CUTOFF" '
+            [.[] | select((.draft | not) and (.prerelease | not) and
+                         (.published_at <= $cutoff))][0:5]' <<< "${RELEASES_JSON}")
           # Older firmware and its immutable editor need the read/import-only
           # release even after it rolls out of the normal version history.
           GATEWAY_TAG=$(jq -er '.panelConfigCompatibility.legacyGatewayRelease' product/release_contract.json)
@@ -371,6 +406,33 @@ jobs:
           done
           if [ "$MISSING" = true ]; then exit 1; fi
 
+      - name: Stage firmware channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNELS_ENABLED: ${{ vars.ESPCONTROL_FIRMWARE_CHANNELS_ENABLED }}
+          STABLE_TAG: ${{ vars.ESPCONTROL_STABLE_RELEASE }}
+          LATEST_TAG: ${{ vars.ESPCONTROL_LATEST_RELEASE }}
+          MIGRATION_TAG: ${{ vars.ESPCONTROL_MIGRATION_RELEASE }}
+        shell: bash
+        run: |
+          read -ra SLUGS <<< "$DEVICE_SLUGS"
+          if [ "$CHANNELS_ENABLED" != true ]; then
+            STABLE_TAG= LATEST_TAG= MIGRATION_TAG=
+          elif [ -z "$STABLE_TAG" ] || [ -z "$LATEST_TAG" ] || [ -z "$MIGRATION_TAG" ]; then
+            echo "::error::All three firmware release tags are required to activate channels"
+            exit 1
+          fi
+          # These are the models in the first Stable release's device matrix.
+          # A model added later is never given another model's firmware.
+          python3 scripts/publish_firmware_channels.py \
+            --directory firmware --repo "$GITHUB_REPOSITORY" \
+            --stable "$STABLE_TAG" --latest "$LATEST_TAG" --migration "$MIGRATION_TAG" \
+            --slugs "${SLUGS[@]}" --required-stable \
+            esp32-p4-86 guition-esp32-s3-4848s040 \
+            guition-esp32-p4-jc1060p470 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 \
+            guition-esp32-p4-jc4880p443 guition-esp32-p4-jc4880p443-v3 \
+            guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3
+
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
@@ -390,6 +452,8 @@ jobs:
           sparse-checkout: |
             devices/manifest.json
             scripts/check_public_firmware.py
+            scripts/publish_firmware_channels.py
+            scripts/firmware_release.py
           sparse-checkout-cone-mode: false
 
       - name: Download docs artifact
@@ -450,3 +514,16 @@ jobs:
           --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86
           --retries 5
           --delay 20
+
+      - name: Verify deployed firmware channels
+        env:
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        shell: bash
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if python3 scripts/publish_firmware_channels.py --directory dist/firmware --verify-url "$PAGES_URL"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then sleep 20; fi
+          done
+          exit 1

@@ -36,7 +36,7 @@ import { loadUsbInstaller } from '../usb-installer'
 const props = defineProps({
   slug: { type: String, default: 'guition-esp32-p4-jc1060p470' }
 })
-const manifestUrl = withBase(`/firmware/${props.slug}/manifest.json`)
+const manifestUrl = withBase(`/firmware/${props.slug}/stable/manifest.json`)
 const checked = ref(false)
 const supported = ref(false)
 const checkingManifest = ref(false)

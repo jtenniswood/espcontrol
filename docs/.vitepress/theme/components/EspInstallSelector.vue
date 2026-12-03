@@ -256,7 +256,7 @@ const loadError = ref('')
 let manifestRequest = 0
 
 const manifestUrl = computed(() => selected.value
-  ? withBase(`/firmware/${selected.value.slug}/manifest.json`)
+  ? withBase(`/firmware/${selected.value.slug}/stable/manifest.json`)
   : '')
 
 async function prepareInstaller() {

@@ -64,7 +64,9 @@ def release_catalog() -> list[dict]:
     return [release for release in data if isinstance(release, dict)]
 
 
-def supported_versions(tag: str, releases: list[dict]) -> list[str]:
+def supported_versions(
+    tag: str, releases: list[dict], pinned: tuple[str, ...] = ()
+) -> list[str]:
     published = [
         release
         for release in releases
@@ -92,10 +94,11 @@ def supported_versions(tag: str, releases: list[dict]) -> list[str]:
     if gateway_tag and gateway_tag not in stable:
         stable.append(gateway_tag)
     prereleases = list(dict.fromkeys(prereleases))[:1]
-    return ["dev", *stable, *prereleases]
+    return list(dict.fromkeys(["dev", *stable, *prereleases, *pinned]))
 
 
-def prepare(path: Path, tag: str, releases: list[dict], set_current_version: bool = True) -> bool:
+def prepare(path: Path, tag: str, releases: list[dict], set_current_version: bool = True,
+            pinned: tuple[str, ...] = ()) -> bool:
     if not RELEASE_TAG_RE.fullmatch(tag):
         raise PrepareReleaseWebAssetsError(
             f"{tag!r} is not a full release tag such as v1.2.3 or v1.2.3-beta.1"
@@ -114,7 +117,7 @@ def prepare(path: Path, tag: str, releases: list[dict], set_current_version: boo
     versions = re.findall(r'"([^"]+)"', match.group(2))
     if not versions or versions[0] != "dev":
         raise PrepareReleaseWebAssetsError("web asset compatibility list must start with dev")
-    updated_versions = supported_versions(tag, releases)
+    updated_versions = supported_versions(tag, releases, pinned)
     updated_current = (
         f'WEB_ASSET_CURRENT_FIRMWARE_VERSION = "{tag}"'
         if set_current_version
@@ -210,6 +213,8 @@ def stage_published_bundles(output: Path, versions: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", help="New release tag, for example v1.2.3")
+    parser.add_argument("--pinned-release", action="append", default=[],
+                        help="Keep this published release editor available outside the rolling window")
     parser.add_argument("--build-script", type=Path, default=BUILD_SCRIPT)
     parser.add_argument("--published-web-assets", type=Path, help="Stage compatible editor bundles for older releases")
     parser.add_argument(
@@ -236,9 +241,10 @@ def main(argv: list[str] | None = None) -> int:
             args.tag,
             releases,
             set_current_version=not args.legacy_only,
+            pinned=tuple(args.pinned_release),
         )
         if args.published_web_assets is not None:
-            versions = supported_versions(args.tag, releases)
+            versions = supported_versions(args.tag, releases, tuple(args.pinned_release))
             older_versions = [
                 version for version in versions
                 if version != "dev" and (args.legacy_only or version != args.tag)

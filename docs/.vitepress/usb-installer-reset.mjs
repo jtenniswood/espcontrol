@@ -39,8 +39,9 @@ export function usbInstallerReset() {
 
       // A native USB core reset cannot re-sample BOOT after manual entry.
       // https://docs.espressif.com/projects/esptool/en/latest/esp32p4/troubleshooting.html#leaving-download-mode-in-usb-serial-jtag-mode
-      source = replaceOnce(source, reset, `    const isSevenInchV3 = new URL(manifestPath, location.href).pathname
-        .endsWith("/guition-esp32-p4-jc1060p470-v3/manifest.json");
+      source = replaceOnce(source, reset, `    const installerPath = new URL(manifestPath, location.href).pathname;
+    const isSevenInchV3 = installerPath.endsWith("/guition-esp32-p4-jc1060p470-v3/manifest.json") ||
+        installerPath.endsWith("/guition-esp32-p4-jc1060p470-v3/stable/manifest.json");
     const chip = esploader.chip;
     const restartedWithWatchdog = isSevenInchV3 && chipFamily === "ESP32-P4" &&
         await chip.usesUsbJtagSerial(esploader) &&

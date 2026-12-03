@@ -187,6 +187,21 @@ configuration::ConfigurationRuntimeAdapter* EspControlApp::selected_configuratio
   return native_configuration_runtime_ ? &native_configuration_runtime_->runtime_config : nullptr;
 }
 
+bool EspControlApp::can_restore_stable_firmware() {
+  auto *runtime = native_configuration_runtime_.get();
+  auto *service = core_.configuration_service();
+  if (!runtime || !service || runtime->boot_configuration_pending ||
+      configuration_text_refresh_pending_ || !runtime->slot_capacity)
+    return false;
+  configuration::ConfigurationBuffer buffer(allocate_configuration_slot,
+                                             release_configuration_slot);
+  auto *document = buffer.allocate(runtime->slot_capacity);
+  if (!document) return false;
+  const auto loaded = service->load(document, runtime->slot_capacity);
+  if (!loaded.ok() || loaded.document_version != 1) return false;
+  return firmware::stable_layout_supported(document, loaded.document_size);
+}
+
 void EspControlApp::set_panel_config_device_profile(const char *device_profile) {
   panel_config_device_profile_ = device_profile;
 }

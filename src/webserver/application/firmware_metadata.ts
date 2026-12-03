@@ -3,6 +3,30 @@ import { deviceId } from "../device_config";
 export const FIRMWARE_VERSION_METADATA_PATH = "/espcontrol/version";
 export const FIRMWARE_PUBLIC_MANIFEST_BASE = "https://jtenniswood.github.io/espcontrol/firmware/";
 
+export type FirmwareReleaseChannel = "Stable" | "Latest";
+
+export const firmwareReleaseChannelPaths = [
+    "/select/firmware__release_channel",
+    "/select/" + encodeURIComponent("Firmware: Release Channel"),
+];
+
+export function parseFirmwareReleaseChannel(value: unknown): FirmwareReleaseChannel | null {
+    return value === "Stable" || value === "Latest" ? value : null;
+}
+
+export function compareFirmwareReleases(from: string, to: string): number | null {
+    const pattern = /^v(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
+    const a = pattern.exec(from);
+    const b = pattern.exec(to);
+    if (!a || !b) return null;
+    for (let index = 1; index < 4; index++) {
+        const difference = Number(b[index]) - Number(a[index]);
+        if (difference) return difference;
+    }
+    return Number(b[4] ?? Infinity) === Number(a[4] ?? Infinity)
+        ? 0 : Number(b[4] ?? Infinity) - Number(a[4] ?? Infinity);
+}
+
 export function isSpecificFirmwareVersion(this: any, version?: any) {
         version = String(version == null ? "" : version).trim();
         return /^v[0-9]+(\.[0-9]+){2}([-+][0-9A-Za-z.-]+)?$/i.test(version);
@@ -16,11 +40,11 @@ export function firmwareVersionsSame(this: any, a?: any, b?: any) {
         return String(a == null ? "" : a).trim().toLowerCase() ===
             String(b == null ? "" : b).trim().toLowerCase();
     }
-export function publicFirmwareManifestUrl(this: any) {
-        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + "/native.json";
+export function publicFirmwareManifestUrl(channel?: FirmwareReleaseChannel | null) {
+        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel ? "/" + channel.toLowerCase() : "") + "/native.json";
     }
-export function publicFirmwareVersionsUrl(this: any) {
-        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + "/native-versions.json";
+export function publicFirmwareVersionsUrl(channel?: FirmwareReleaseChannel | null) {
+        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel ? "/" + channel.toLowerCase() + "/versions.json" : "/native-versions.json");
     }
 export function publicFirmwareAssetUrl(this: any, assetPath?: any, baseUrl?: any) {
         assetPath = String(assetPath || "").trim();
