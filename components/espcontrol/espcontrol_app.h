@@ -45,6 +45,7 @@ class EspControlApp : public esphome::Component {
   DisplayModeController &display() { return core_.display(); }
   const DisplayModeController &display() const { return core_.display(); }
   AppLifecycleState lifecycle_state() const { return core_.lifecycle_state(); }
+  bool can_restore_stable_firmware();
   HomeAssistantEndpointResolver &home_assistant_endpoint() {
     return home_assistant_endpoint_;
   }
