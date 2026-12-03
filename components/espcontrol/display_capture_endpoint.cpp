@@ -102,6 +102,7 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
   .preview-header { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
   .dimensions { color: var(--text2); font-size: .8rem; }
   .preview-stage {
+    container-type: inline-size;
     display: grid;
     place-items: center;
     width: min(100%, 482px);
@@ -122,6 +123,10 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
     text-align: center;
   }
   canvas { display: block; max-width: 100%; height: auto; }
+  /* Keep native preview pixels sharp on high-density displays. */
+  @container (min-width: 480px) {
+    canvas { image-rendering: pixelated; }
+  }
   @media (max-width: 720px) {
     main { max-width: 570px; padding: 16px; }
     .card { padding: 16px; }
