@@ -5,7 +5,7 @@ description: Capture and inspect the real EspControl panel when asked to test fi
 
 # Test an EspControl display screen
 
-Capture the rendered pixels from the physical panel and use the PNG as evidence for the requested visual check. Use the address supplied by the user. In the local test setup, the 4-inch S3 is at `192.168.6.105`. The capture-enabled S3 development build exposes `/display-test` and returns a native 480 × 480 frame.
+Capture the rendered pixels from the physical panel and use the PNG as evidence for the requested visual check. Use the address supplied by the user. In the local test setup, the 4-inch S3 is at `192.168.6.105`. Its capture-enabled development build provides **System → Diagnostics** and returns a native 480 × 480 frame.
 
 ## Put the panel in the requested view
 
@@ -26,4 +26,4 @@ python3 "$capture_dir/capture.py" 192.168.6.105 current-screen
 
 Open the PNG at the printed path with an image-viewing tool. Check the requested visible details, such as the page title, card state, modal, orientation, or clipping. For a before-and-after check, use distinct filenames and inspect both images. Report the view observed, the checks it supports, and anything that still needs verification. Keep the PNG local unless the user asks to save or share it elsewhere.
 
-If the panel requires web authentication, open its `/display-test` page in a signed-in browser, then choose **Capture current frame** and **Download capture**. If the panel returns an unavailable frame, verify that it is awake and retry once. If the page is missing, check the address and firmware before continuing. See the [capture guide](../../../screen-captures/README.md) for the manual workflow.
+If the panel requires web authentication, open its dashboard in a signed-in browser and expand **System → Diagnostics**. Choose **Capture current frame** and **Download capture**. If the panel returns an unavailable frame, verify that it is awake and retry once. If Diagnostics is unavailable, check the address and firmware before continuing. See the [capture guide](../../../screen-captures/README.md) for the manual workflow.

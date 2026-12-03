@@ -35,7 +35,7 @@ def fetch_frame(device):
     with opener.open(frame_url(device), timeout=10) as response:
         geometry = response.headers.get("X-Frame-Geometry")
         if not geometry or response.headers.get_content_type() != "application/octet-stream":
-            raise ValueError("This display did not return a capture frame. Open /display-test in a browser to check firmware support.")
+            raise ValueError("This display did not return a capture frame. Check System → Diagnostics in the panel dashboard.")
         try:
             width, height, rotation = map(int, geometry.split(","))
         except ValueError:
@@ -107,9 +107,9 @@ def main():
         parser.exit(1, f"{output.name} already exists. Choose a different name.\n")
     except HTTPError as error:
         if error.code in {401, 403}:
-            parser.exit(1, "Sign in at the display's /display-test page and use its Download capture button.\n")
+            parser.exit(1, "Sign in to the panel dashboard and use Download capture under System → Diagnostics.\n")
         if error.code == 404:
-            parser.exit(1, "This firmware has no capture page. Use the EspControl 4-inch S3 development firmware.\n")
+            parser.exit(1, "This firmware has no screen capture. Use the EspControl 4-inch S3 development firmware.\n")
         if error.code == 503:
             parser.exit(1, "The display could not supply a frame. Wake the screen and try again.\n")
         parser.exit(1, f"The display returned HTTP {error.code}.\n")

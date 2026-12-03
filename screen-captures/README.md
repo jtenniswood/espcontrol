@@ -11,11 +11,13 @@ python3 scripts/local_esphome.py devices/guition-esp32-s3-4848s040/dev.yaml run
 ## Capture from a browser
 
 1. Set up the layout in the panel's editor. To reuse a layout, import its JSON under **System → Backup**. Export the current layout first if you want to restore it later.
-2. Open `http://PANEL_ADDRESS/display-test` in a browser on the same network. Use your panel's address in place of `PANEL_ADDRESS`. If prompted, sign in with the panel's web credentials.
+2. Open the panel's dashboard in a browser on the same network and expand **System → Diagnostics**. If prompted, sign in with the panel's web credentials.
 3. Wake the panel, open the page or modal you want, and wait for the view to settle.
 4. Click **Capture current frame**, check the preview, then click **Download capture**. Rename the PNG to describe the view, such as `light-modal.png`. Save it in `screen-captures/images/` if you are collecting reference shots in this checkout.
 
-If the panel falls asleep, wake it and capture again. If the capture page is missing, check that the panel is running this branch's S3 development build.
+If the panel falls asleep, wake it and capture again. If Diagnostics is unavailable, check that the panel is running this branch's S3 development build.
+
+Use **Export device logs** in the same panel to download a text file with the most recent log entries from the current boot.
 
 ## Save directly into the checkout
 

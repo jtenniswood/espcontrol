@@ -30,6 +30,12 @@ wifi:
 packages:
   espcontrol: !include packages.yaml
 
+logger:
+  on_message:
+    level: DEBUG
+    then:
+      - lambda: espcontrol::record_diagnostic_log(message);
+
 web_server:
   js_url: ""
   js_include: "../../docs/public/webserver/embedded/www.js"
