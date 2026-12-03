@@ -35,7 +35,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     error.setAttribute("role", "alert");
     const showError = (message: string) => { error.textContent = message; error.hidden = false; };
     const { selectField, fieldWithControl, textInput } = dependencies.fields;
-    const type = selectField("Element", "sp-clockbar-add-type",
+    const type = selectField("Type", "sp-clockbar-add-type",
       clockBar.availableTypes().map(key => [key, CLOCK_BAR_CATALOG[key].label]), draft.type);
     const entity = dependencies.entityInput("sp-clockbar-entity", draft.entity, "sensor.room_temperature", ["sensor"]);
     entity.maxLength = 120;

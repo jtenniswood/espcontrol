@@ -10028,7 +10028,7 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
     assert.equal(await overlay.locator(".sp-field > .sp-field-label").count(), 4);
-    await page.locator("#sp-clockbar-add-type").selectOption("humidity");
+    await overlay.getByLabel("Type", {exact: true}).selectOption("humidity");
     await page.locator("#sp-clockbar-entity").fill("sensor.room_humidity");
     await page.setViewportSize({width:320, height:740});
     const modal = overlay.locator(".sp-settings-modal");
@@ -10055,7 +10055,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(await action("Move").count(), 0);
     assert.equal(await action("Select multiple").count(), 0);
     await action("Duplicate").press("Enter");
-    await overlay.getByLabel("Element", {exact:true}).waitFor();
+    await overlay.getByLabel("Type", {exact: true}).waitFor();
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
     await overlay.waitFor({state:"hidden"});
