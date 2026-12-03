@@ -1,6 +1,7 @@
 #include "espcontrol_app.h"
 #include "device_reset.h"
 #include "espcontrol_mcp_endpoint.h"
+#include "display_capture_endpoint.h"
 #include "home_assistant_transport_runtime.h"
 #include "esphome/components/artwork_image/transfer_observer.h"
 
@@ -56,6 +57,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
+  espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
   register_local_sensor_endpoint(*server);

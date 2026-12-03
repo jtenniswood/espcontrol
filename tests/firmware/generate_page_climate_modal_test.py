@@ -16,7 +16,7 @@ root=Path(__file__).resolve().parents[2]
 source=(root/'components/espcontrol/button_grid_climate.h').read_text()
 text=Path(__file__).with_name('page_climate_modal_test.cpp.in').read_text()
 context=re.search(r'^struct ClimateControlCtx \{\n.*?^\};',source,re.MULTILINE|re.DOTALL)
-constants=re.findall(r'^constexpr int CLIMATE_(?:DEFAULT_\w+|WHOLE_NUMBER_STEP_TENTHS) = [^;]+;',source,re.MULTILINE)
+constants=re.findall(r'^constexpr int CLIMATE_(?:DEFAULT_\w+|\w+_STEP_TENTHS) = [^;]+;',source,re.MULTILINE)
 text=text.replace('// @production-context','\n'.join(constants)+'\nconstexpr uint32_t CLIMATE_TEMP_DEBOUNCE_MS=450;\n'+context[0])
 for name in re.findall(r'// @production-function (\w+)',text):
     text=re.sub(r'^// @production-function '+re.escape(name)+r'$',lambda _:definition(source,name),text,flags=re.MULTILINE)

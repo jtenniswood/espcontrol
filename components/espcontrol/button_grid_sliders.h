@@ -3203,15 +3203,14 @@ inline void subscribe_slider_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
       std::function<void(esphome::StringRef)>(
         [slider, btn_ptr, fill, horiz, inv, rad, sctx](esphome::StringRef val) {
           int pct = 0;
-          const bool valid = slider_parse_pct(val, pct);
-          if (valid) {
-            slider_set_value_safe(slider, pct);
-            slider_update_fill(fill, btn_ptr, inv ? 100 - pct : pct, horiz, inv, rad);
-          }
-          if (sctx && sctx->value_sublabel) {
-            sctx->reported_percent = valid ? pct : -1;
+          if (!slider_parse_pct(val, pct)) return;
+          if (sctx) {
+            sctx->reported_percent = pct;
+            if (sctx->percent_state_known && !sctx->percent_slider_on) pct = 0;
             if (sctx->percent_state_known) slider_refresh_value_sublabel(sctx);
           }
+          slider_set_value_safe(slider, pct);
+          slider_update_fill(fill, btn_ptr, inv ? 100 - pct : pct, horiz, inv, rad);
         })
     );
   } else if (is_light) {
@@ -3248,7 +3247,7 @@ inline void subscribe_slider_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
   ha_subscribe_state(
     entity_id,
     std::function<void(esphome::StringRef)>(
-      [slider, btn_ptr, fill, horiz, inv, rad, icon_lbl, has_icon_on, icon_off, icon_on, sctx, is_numeric](esphome::StringRef state) {
+      [slider, btn_ptr, fill, horiz, inv, rad, icon_lbl, has_icon_on, icon_off, icon_on, sctx, is_numeric, is_fan](esphome::StringRef state) {
         if (sctx && !sctx->logged_state) {
           sctx->logged_state = true;
           ESP_LOGI("slider", "First slider state for %s: %s",
@@ -3275,18 +3274,21 @@ inline void subscribe_slider_state(lv_obj_t *btn_ptr, lv_obj_t *icon_lbl,
         }
         if (sctx) sctx->available = !unavailable;
         bool on = is_entity_on_ref(state);
-        if (sctx && sctx->value_sublabel) {
+        const bool fan_turned_on = is_fan && on && sctx && sctx->percent_state_known &&
+                                   !sctx->percent_slider_on && sctx->reported_percent >= 0;
+        if (sctx && (is_fan || sctx->value_sublabel)) {
           sctx->percent_state_known = true;
           sctx->percent_slider_on = on;
           if (unavailable) {
-            sctx->reported_percent = -1;
+            if (!is_fan) sctx->reported_percent = -1;
             slider_cancel_drag(slider, sctx);
           }
           slider_refresh_value_sublabel(sctx);
         }
-        if (!on) {
-          slider_set_value_safe(slider, 0);
-          slider_update_fill(fill, btn_ptr, inv ? 100 : 0, horiz, inv, rad);
+        if (!on || fan_turned_on) {
+          const int pct = fan_turned_on ? sctx->reported_percent : 0;
+          slider_set_value_safe(slider, pct);
+          slider_update_fill(fill, btn_ptr, inv ? 100 - pct : pct, horiz, inv, rad);
         }
         if (has_icon_on)
           slider_set_icon_safe(icon_lbl, on ? icon_on : icon_off);

@@ -81,7 +81,7 @@ external_components:
       url: ${espcontrol_component_url}
       ref: ${espcontrol_component_ref}
       path: components
-    components: [espcontrol, captive_portal, web_server_idf, artwork_image]
+    components: [espcontrol, captive_portal, web_server_idf, artwork_image, mipi_dsi]
     refresh: 1s
 
 espcontrol:
@@ -322,6 +322,8 @@ display:
   - platform: mipi_dsi
     id: my_display
     model: WAVESHARE-P4-86-PANEL
+    # Probe the LCD controller before choosing ST7703 or JD9365DA timings.
+    jd9365_init_sequence: !include jd9365_init_sequence.yaml
     update_interval: never
     auto_clear_enabled: false
 

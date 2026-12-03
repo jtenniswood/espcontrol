@@ -865,10 +865,11 @@ void ArtworkImage::release_owner(ImageResultObserver& observer) {
 
 std::string ArtworkImage::request_update_url(const std::string& url, int max_source_dim) {
   this->result_channel_.clear();
-  int max_dim = max_source_dim > 0 ? max_source_dim : (this->fixed_width_ > 0 ? this->fixed_width_ : 600);
+  const int target_side = std::max(this->fixed_width_, this->fixed_height_);
+  const int max_dim = max_source_dim > 0 ? max_source_dim : (target_side > 0 ? target_side : 600);
   std::string effective_url = cap_artwork_url(url, max_dim);
   if (effective_url != url) {
-    ESP_LOGI(TAG, "Rewrote artwork URL to a capped JPEG (%dpx)", max_dim);
+    ESP_LOGI(TAG, "Requested sized artwork for a %dpx target", max_dim);
   }
   if (!this->validate_url_(effective_url)) {
     return "";

@@ -23,6 +23,7 @@ source = r'''
 #include <cstdint>
 #include <functional>
 #include <string>
+#include "artwork_url.h"
 #include "image_result.h"
 #include "transfer_observer.h"
 using namespace esphome::artwork_image;
@@ -30,7 +31,6 @@ constexpr uint32_t SCHEDULER_DONT_RUN = UINT32_MAX;
 #define ESP_LOGI(...) ((void)0)
 #define ESP_LOGD(...) ((void)0)
 #define ESP_LOGW(...) ((void)0)
-std::string cap_artwork_url(const std::string& url, int) { return url; }
 struct ArtworkImage;
 struct ImageService {
   size_t cancels=0, completes=0, queued=0;
@@ -52,7 +52,7 @@ struct ArtworkImage {
   uint32_t service_generation_=0;
   uint32_t interval=SCHEDULER_DONT_RUN;
   uint32_t get_update_interval() const { return interval; }
-  int fixed_width_=200, request_priority_=2, last_http_status_=200;
+  int fixed_width_=200, fixed_height_=320, request_priority_=2, last_http_status_=200;
   size_t connections_ended=0;
   std::string url_, pending_url_;
   ImageResultChannel result_channel_;
@@ -89,6 +89,10 @@ struct Observer : ImageResultObserver {
   }
 };
 int main() {
+  ArtworkImage portrait;
+  const std::string metadata = "https://library/rest/getCoverArt?id=track";
+  assert(portrait.request_update_url(metadata) == metadata + "&size=320");
+  assert(portrait.request_update_url(metadata, 160) == metadata + "&size=160");
   ArtworkImage image;
   Observer owner, other;
   assert(image.claim_owner(owner));

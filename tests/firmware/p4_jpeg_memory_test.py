@@ -18,6 +18,7 @@ source = r'''
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+#include "image_pipeline_policy.h"
 static std::unordered_map<void *, size_t> live;
 static int allocation_count = 0, fail_allocation = 0;
 static void *tracked_alloc(size_t size) {
@@ -54,7 +55,11 @@ static int driver_error = ESP_OK;
 static jpeg_decoder_handle_t p4_jpeg_decoder() {
   return driver_available ? &driver_available : nullptr;
 }
-static bool p4_jpeg_hardware_target_supported(bool rgb565) { return rgb565; }
+using namespace esphome::artwork_image;
+struct multi_heap_info_t { size_t total_free_bytes, largest_free_block; };
+static multi_heap_info_t available{32 << 20, 32 << 20};
+constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;
+static void heap_caps_get_info(multi_heap_info_t *info, int) { *info = available; }
 static uint32_t align_up(uint32_t n, uint32_t alignment) {
   return (n + alignment - 1) / alignment * alignment;
 }
@@ -82,8 +87,10 @@ struct Image {
     return rgb565 ? image::ImageType::IMAGE_TYPE_RGB565 : image::ImageType::OTHER;
   }
   bool is_big_endian() const { return false; }
-  int get_fixed_width() const { return 32; }
-  int get_fixed_height() const { return 32; }
+  int target_side = 32;
+  int get_bpp() const { return 16; }
+  int get_fixed_width() const { return target_side; }
+  int get_fixed_height() const { return target_side; }
   ImageResizeMode get_resize_mode() const { return mode; }
 };
 struct JpegDecoder {
@@ -116,6 +123,31 @@ int main() {
     assert(decoder.decode_hardware_(compressed, sizeof(compressed)) == expected);
     assert(live.empty());  // Success, fallback and error must all return scratch.
   };
+  // With the same original and free heap, a tile can fit the hardware
+  // workspace while a full-screen cover needs the scanline decoder.
+  source_size = 1600;
+  available = {6 * 1024 * 1024, 6 * 1024 * 1024};
+  image.mode = ImageResizeMode::COVER;
+  image.target_side = 320;
+  run(sizeof(compressed));
+  const int allocations_before_fallback = allocation_count;
+  image.target_side = 800;
+  run(0);
+  available = {32 << 20, 4 << 20};  // Fragmented: no block fits the padded source.
+  for (int side : {480, 600, 720, 800}) {
+    image.target_side = side;
+    run(0);
+  }
+  source_size = 65535;  // 65536-square padded RGB565 size exceeds a 32-bit size_t.
+  run(0);
+  assert(allocation_count == allocations_before_fallback);
+  available = {32 << 20, 32 << 20};
+  source_size = 1600;
+  for (int side : {480, 600, 720, 800}) {
+    image.target_side = side;
+    run(sizeof(compressed));
+  }
+  image.target_side = 32;
   for (int i = 0; i < 300; ++i) {
     source_size = 64 + (i % 8) * 16;
     image.mode = i % 2 ? ImageResizeMode::COVER : ImageResizeMode::FIT;
@@ -160,5 +192,5 @@ with tempfile.TemporaryDirectory() as tmp:
     cpp.write_text(source)
     subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17",
                     "-Wall", "-Wextra", "-Werror", "-Wno-unused-variable",
-                    str(cpp), "-o", str(binary)], check=True)
+                    "-I" + str(root / "components/artwork_image"), str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
