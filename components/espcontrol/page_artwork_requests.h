@@ -70,7 +70,10 @@ class PageArtworkRequests final : public PageImageRequests {
                           : options.priority == PageImagePriority::BACKGROUND ? Priority::BACKGROUND
                                                                               : Priority::COVER_ART;
     s.image->set_request_priority(priority);
-    return s.image->request_owned_update(s, request, std::string(url), options.max_source_dimension);
+    if (!s.image->request_owned_update(s, request, std::string(url), options.max_source_dimension))
+      return false;
+    if (options.cover_track) s.image->match_next_cover(options.cover_player, options.cover_track);
+    return true;
   }
   void cancel(size_t slot) override {
     if (slot >= Slots || slots_[slot].image == nullptr) return;
@@ -90,6 +93,12 @@ class PageArtworkRequests final : public PageImageRequests {
   }
   bool initialized() const {
     return initialized_;
+  }
+  bool wants_next_cover() const override {
+    return esphome::artwork_image::ArtworkImage::wants_next_cover();
+  }
+  void prepare_next_cover(size_t slot, uint64_t player, uint64_t track) override {
+    if (auto* image = this->image(slot)) image->prepare_next_cover(player, track);
   }
   bool resource_failure(size_t slot) const override {
     return slot < Slots && slots_[slot].image && slots_[slot].image->last_failure_was_resource();

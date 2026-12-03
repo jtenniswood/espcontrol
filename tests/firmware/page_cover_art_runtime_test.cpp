@@ -141,11 +141,19 @@ struct Requests final : PageImageRequests {
   std::array<Delivery, 6> deliveries{};
   std::string url;
   size_t starts{0}, cancels{0}, releases{0};
+  uint64_t player{0}, track{0}, preparing{0};
+  bool wants_next_cover() const override { return true; }
+  void prepare_next_cover(size_t, uint64_t selected_player, uint64_t selected_track) override {
+    assert(selected_player == player);
+    preparing = selected_track;
+  }
   bool accept{true};
   std::function<void()> during;
   bool start(size_t slot, uint64_t request, std::string_view source, PageImageOptions options, void* owner,
              Receive receive) override {
     assert(options.cover && options.retain_completed);
+    player = options.cover_player;
+    track = options.cover_track;
     url = source;
     ++starts;
     deliveries[slot] = {owner, receive, slot, request};
@@ -237,6 +245,10 @@ void lifecycle(const DeviceUiLimits& limits) {
   f.tick(1);
   assert(f.requests.starts == 1 && f.requests.url == "https://ha/local/art");
   f.requests.deliveries[slot].reply();
+  assert(f.requests.player == media::media_content_identity_fingerprint("media_player.primary"));
+  assert(f.requests.track == media::media_content_identity_fingerprint("track:1"));
+  f.tick();
+  assert(f.requests.preparing == f.requests.track);
   const auto initial = f.cover.snapshot(token);
   assert(initial.ready && initial.asset);
   f.send("media_title", "Another title");
@@ -247,6 +259,8 @@ void lifecycle(const DeviceUiLimits& limits) {
   f.tick();
   f.tick(75);
   assert(f.requests.starts == 2 && f.cover.snapshot(token).ready && f.cover.snapshot(token).pending);
+  assert(f.requests.track == media::media_content_identity_fingerprint("track:2"));
+  assert(f.requests.preparing != f.requests.track);
   f.requests.deliveries[slot].reply(false);
   assert(f.cover.snapshot(token).failed && f.cover.snapshot(token).asset == initial.asset);
   f.tick();

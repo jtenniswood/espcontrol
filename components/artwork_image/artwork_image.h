@@ -82,6 +82,13 @@ class ArtworkImage : public PollingComponent,
   void loop() override;
   void map_chroma_key(Color &color);
 
+  // One hidden downloader prepares pixels for the currently visible cover.
+  void offer_next_cover(uint64_t player, uint64_t current, uint64_t next, const std::string &url);
+  static bool wants_next_cover();
+  void prepare_next_cover(uint64_t player, uint64_t current);
+  static void maintain_next_cover(bool connected, bool screensaver);
+  void match_next_cover(uint64_t player, uint64_t track);
+
   /** Set the URL to download the image from. */
   void set_url(const std::string &url) {
     if (this->validate_url_(url)) {
@@ -212,6 +219,13 @@ class ArtworkImage : public PollingComponent,
   void queue_pending_update_(const std::string &url);
   bool start_service_update_(uint32_t generation);
   void start_update_();
+  bool use_next_cover_();
+  bool admit_next_cover_() const;
+  bool is_next_cover_loader_() const;
+  void yield_next_cover_();
+  void forget_next_cover_match_();
+  bool cover_memory_available_() const;
+  bool same_cover_size_(const ArtworkImage &other) const;
   void complete_service_request_();
   void cancel_service_request_();
   void notify_result_(bool success, bool cached);

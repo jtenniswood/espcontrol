@@ -27,6 +27,8 @@ Open **Screen > Sleep & Schedule > Cover Art Screen Saver** on your [device setu
 3. Set **Show After** to the delay before artwork appears; the default is 10 seconds.
 4. Start playback, leave the panel untouched, and check that the artwork loads.
 
+To prepare the next track's artwork while the current track plays, set up the [one-track preload automation](/card-types/media#preload-the-next-cover-with-music-assistant).
+
 ### Screensaver Settings
 
 | Setting | Use it to |

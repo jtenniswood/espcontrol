@@ -251,7 +251,13 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       record.dirty = record.forced = record.waiting = true;
       record.deadline = now;
     }
-    if (!record.dirty) return;
+    if (!record.dirty) {
+      if (image.ready && !image.pending && !image.failed && record.options.cover_track &&
+          images_.wants_next_cover(slot)) {
+        images_.prepare_next_cover(slot, record.options.cover_player, record.options.cover_track);
+      }
+      return;
+    }
     const auto signature =
         PageCoverArtSignature::make(attribute(card, route.entity, "media_content_id", true),
                                     attribute(card, route.entity, "media_title", true),
@@ -313,6 +319,9 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     record.dirty = record.waiting = record.forced = record.retry = record.retry_selected =
         record.failure_seen = false;
     record.remote_changed[record.secondary] = false;
+    const auto content = attribute(card, route.entity, "media_content_id", true);
+    record.options.cover_player = media::media_content_identity_fingerprint(route.entity.data(), route.entity.size());
+    record.options.cover_track = media::media_content_identity_fingerprint(content.data(), content.size());
     images_.request(slot, token, url, record.options);
     // start/cancel may deliver synchronously or replace the entire scene. Do
     // not touch the borrowed route, graph values or record after this call.

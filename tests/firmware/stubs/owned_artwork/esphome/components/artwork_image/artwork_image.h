@@ -31,6 +31,9 @@ class ArtworkImage {
   size_t cancels{0}, releases{0};
   bool ready{false}, legacy_owned{false}, accept{true};
   bool resource_failure{false};
+  static bool wants_next_cover() { return false; }
+  void prepare_next_cover(uint64_t, uint64_t) {}
+  void match_next_cover(uint64_t, uint64_t) {}
   bool last_failure_was_resource() const { return resource_failure; }
   bool claim_owner(ImageResultObserver& owner) {
     return !legacy_owned && !visible && !redraw && !screen_active && channel.claim(owner);
