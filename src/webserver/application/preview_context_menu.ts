@@ -41,7 +41,7 @@ export interface PreviewContextMenuDependencies {
     readonly cards: CardRegistry;
     readonly codec: ConfigCodecFeature;
     readonly configPersistence: Pick<ConfigPersistenceFeature, "saveButtonConfig" | "buttonConfigByteLimit" | "subpageConfigFits">;
-    readonly clockBar: Pick<ClockBarFeature, "setItemVisible" | "layout">;
+    readonly clockBar: Pick<ClockBarFeature, "setItemVisible" | "layout" | "saveLayout">;
     readonly shell: Pick<ControlsShellFeature, "isConfigLocked" | "showBanner">;
     readonly statusPreview: Pick<AppStatusPreviewFeature, "clockBarItemActive" | "clockBarItemLabel" | "clockBarItems" | "isClockBarTemperatureItem">;
     readonly grid: Pick<GridFeature, "ctx" | "scheduleMainGridSave">;
@@ -117,7 +117,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             hideContextMenu();
             handler();
         }
-        if (container.classList.contains("sp-clockbar-menu")) {
+        if (container.closest(".sp-clockbar-menu")) {
             item.tabIndex = 0;
             item.setAttribute("role", "button");
             item.setAttribute("aria-label", text);
@@ -182,18 +182,20 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
     function addColourMenuItem(slots: number[]) {
         const colourSlots = slots.filter(supportsCardColour);
         if (!colourSlots.length) return;
+        addContextSubmenu("palette", "Change Colour", createColourPicker(colourSlots));
+    }
+    function addContextSubmenu(icon: string, label: string, submenu: HTMLElement) {
         const item = document.createElement("div");
         item.className = "sp-ctx-sub";
         const trigger = document.createElement("div");
         trigger.className = "sp-ctx-item sp-ctx-sub-trigger";
         trigger.tabIndex = 0;
         trigger.setAttribute("role", "button");
-        trigger.setAttribute("aria-label", "Change Colour");
+        trigger.setAttribute("aria-label", label);
         trigger.setAttribute("aria-haspopup", "true");
         trigger.setAttribute("aria-expanded", "false");
-        trigger.appendChild(mdiIcon("palette"));
-        trigger.appendChild(document.createTextNode("Change Colour"));
-        const submenu = createColourPicker(colourSlots);
+        trigger.appendChild(mdiIcon(icon));
+        trigger.appendChild(document.createTextNode(label));
         item.append(trigger, submenu);
         ctxMenu.appendChild(item);
         let closeTimer: number | undefined;
@@ -225,7 +227,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             if (e.target === trigger && ["ArrowRight", "Enter", " "].includes(e.key)) {
                 e.preventDefault();
                 open();
-                submenu.querySelector("button")?.focus();
+                submenu.querySelector<HTMLElement>("button, [tabindex='0']")?.focus();
             } else if (e.key === "ArrowLeft") {
                 e.preventDefault();
                 close();
@@ -414,7 +416,8 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
     }
     function addEditableClockBarMenuItems(selectedIds: readonly string[]) {
         const layout = dependencies.clockBar.layout();
-        const ids = layout.items.filter(item => selectedIds.includes(item.id)).map(item => item.id);
+        const selected = layout.items.filter(item => selectedIds.includes(item.id));
+        const ids = selected.map(item => item.id);
         const room = CLOCK_BAR_MAX_ITEMS - layout.items.length;
         const selection = dependencies.selection;
         async function save(action: () => Promise<boolean>) {
@@ -428,6 +431,25 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             addCtxDivider();
         }
         if (ids.length) {
+            const submenu = document.createElement("div");
+            submenu.className = "sp-ctx-submenu";
+            addContextSubmenu("tune-vertical", "Prominence", submenu);
+            for (const { label, subtle } of [{ label: "Normal", subtle: false }, { label: "Subtle", subtle: true }]) {
+                const active = selected.every(item => (item.prominence === "subtle") === subtle);
+                const option = addCtxItem(active ? "check" : "circle-outline", label, () => void save(async () => {
+                    const current = dependencies.clockBar.layout();
+                    const items = current.items.map(item => {
+                        if (!ids.includes(item.id) || (item.prominence === "subtle") === subtle) return item;
+                        const next = { ...item };
+                        if (subtle) next.prominence = "subtle";
+                        else delete next.prominence;
+                        return next;
+                    });
+                    if (items.every((item, index) => item === current.items[index])) return true;
+                    return dependencies.clockBar.saveLayout({ ...current, items });
+                }), false, submenu);
+                option.setAttribute("aria-pressed", String(active));
+            }
             if (ids.length <= room)
                 addCtxItem("content-copy", ids.length === 1 ? "Duplicate" : "Duplicate " + ids.length + " elements",
                     () => void save(() => selection.duplicateClockBarItems(ids)));

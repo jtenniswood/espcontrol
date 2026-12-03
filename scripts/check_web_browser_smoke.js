@@ -10398,7 +10398,21 @@ async function assertEditableClockBar(browser, testCase) {
         writeText: async text => { window.__clockBarCopiedCode = text; },
       } });
     });
-    await topbar.locator(`[data-clockbar-item="${selectedIds[0]}"]`).click({ button: "right" });
+    const selectedItem = topbar.locator(`[data-clockbar-item="${selectedIds[0]}"]`);
+    const beforeProminence = structuredClone(clockBar.layout.items);
+    const writesBeforeProminence = clockBar.posts.length;
+    await selectedItem.click({ button: "right" });
+    await action("Prominence").press("Enter");
+    assert.equal(await action("Normal").getAttribute("aria-pressed"), "true");
+    await action("Subtle").press("Enter");
+    await page.waitForFunction(ids => ids.every(id =>
+      document.querySelector(`[data-clockbar-item="${id}"]`)?.classList.contains("sp-clockbar-subtle")), selectedIds);
+    assert.equal(clockBar.posts.length, writesBeforeProminence + 1);
+    assert.deepEqual(clockBar.layout.items, beforeProminence.map(item =>
+      selectedIds.includes(item.id) ? { ...item, prominence: "subtle" } : item));
+    await selectedItem.click({ button: "right" });
+    await action("Prominence").hover();
+    assert.equal(await action("Subtle").getAttribute("aria-pressed"), "true");
     await action("Copy 2 Elements as Code").click();
     const code = await page.evaluate(() => window.__clockBarCopiedCode);
     const beforePaste = structuredClone(clockBar.layout.items);
