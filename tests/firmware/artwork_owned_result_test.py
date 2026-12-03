@@ -10,7 +10,8 @@ root = Path(__file__).resolve().parents[2]
 implementation = (root / "components/artwork_image/artwork_image.cpp").read_text()
 names = ("claim_owner", "request_owned_update", "release_owner", "request_update_url",
          "cancel_update", "update", "notify_result_", "complete_service_request_",
-         "cancel_service_request_")
+         "cancel_service_request_", "request_jpeg_refinement", "start_service_update_",
+         "start_jpeg_refinement_")
 methods = []
 for name in names:
     match = re.search(rf"^(?:void|bool|std::string) ArtworkImage::{name}\(.*?^\}}",
@@ -21,6 +22,7 @@ for name in names:
 source = r'''
 #include <cassert>
 #include <cstdint>
+#include <ctime>
 #include <functional>
 #include <string>
 #include "artwork_url.h"
@@ -31,6 +33,15 @@ constexpr uint32_t SCHEDULER_DONT_RUN = UINT32_MAX;
 #define ESP_LOGI(...) ((void)0)
 #define ESP_LOGD(...) ((void)0)
 #define ESP_LOGW(...) ((void)0)
+uint32_t millis() { return 100; }
+enum class ImageFormat { JPEG };
+struct DownloadBuffer {
+  size_t unread = 0;
+  void write(size_t bytes) { assert(unread == 0); unread = bytes; }
+};
+struct RefinementDecoder {
+  bool is_finished() const { return false; }
+};
 struct ArtworkImage;
 struct ImageService {
   size_t cancels=0, completes=0, queued=0;
@@ -48,12 +59,35 @@ struct ArtworkImage {
   bool service_pending_=false, service_active_=false, update_pending_=false;
   bool animation_visible_=false, animation_redraw_=false, animation_screen_active_=false;
   void* downloader_=nullptr;
-  void* decoder_=nullptr;
+  RefinementDecoder* decoder_=nullptr;
   uint32_t service_generation_=0;
   uint32_t interval=SCHEDULER_DONT_RUN;
   uint32_t get_update_interval() const { return interval; }
   int fixed_width_=200, fixed_height_=320, request_priority_=2, last_http_status_=200;
   size_t connections_ended=0;
+  enum class JpegRefinement { DISABLED, READY, QUEUED, DECODING };
+  JpegRefinement jpeg_refinement_ = JpegRefinement::DISABLED;
+  DownloadBuffer download_buffer_;
+  size_t retained_jpeg_bytes_ = 0, completed_transfer_bytes_ = 0;
+  uint32_t request_started_ms_ = 0, response_ready_ms_ = 0, first_byte_ms_ = 0;
+  uint32_t transfer_complete_ms_ = 0, decode_started_ms_ = 0;
+  std::time_t start_time_ = 0;
+  int network_requests = 0;
+  RefinementDecoder refinement_decoder;
+  bool has_refinable_jpeg() const { return jpeg_refinement_ == JpegRefinement::READY; }
+  void set_target_size(int width, int height) { fixed_width_ = width; fixed_height_ = height; }
+  bool create_decoder_(ImageFormat format, size_t size) {
+    assert(format == ImageFormat::JPEG && size == download_buffer_.unread);
+    decoder_ = &refinement_decoder;
+    return true;
+  }
+  bool decode_buffered_data_() { return true; }
+  void fail_download_() { assert(false); }
+  void finish_download_() { assert(false); }
+  void start_update_() { ++network_requests; }
+  bool request_jpeg_refinement(int, int);
+  bool start_service_update_(uint32_t);
+  void start_jpeg_refinement_();
   std::string url_, pending_url_;
   ImageResultChannel result_channel_;
   TransferStamp transfer_stamp_;
@@ -64,7 +98,12 @@ struct ArtworkImage {
   bool has_on_error_callbacks() const { return bool(download_error_callback_.callback); }
   bool validate_url_(const std::string& url) const { return url.rfind("https://",0)==0; }
   bool is_busy_() const { return service_pending_||service_active_; }
-  void end_connection_() { ++connections_ended; }
+  void end_connection_() {
+    ++connections_ended;
+    retained_jpeg_bytes_ = 0;
+    jpeg_refinement_ = JpegRefinement::DISABLED;
+    download_buffer_.unread = 0;
+  }
   void discard_refinable_jpeg() {}
   void queue_pending_update_(const std::string& url) { pending_url_=url; update_pending_=true; }
   void log_state_(const char*) {}
@@ -94,6 +133,26 @@ int main() {
   const std::string metadata = "https://library/rest/getCoverArt?id=track";
   assert(portrait.request_update_url(metadata) == metadata + "&size=320");
   assert(portrait.request_update_url(metadata, 160) == metadata + "&size=160");
+  {
+    ArtworkImage image;
+    assert(!image.request_jpeg_refinement(800, 480));
+    image.jpeg_refinement_ = ArtworkImage::JpegRefinement::READY;
+    image.retained_jpeg_bytes_ = 700;
+    assert(image.request_jpeg_refinement(800, 480));
+    const auto cancelled = image.service_generation_;
+    image.cancel_update();
+    assert(!image.start_service_update_(cancelled));
+    assert(image.retained_jpeg_bytes_ == 0 && image.download_buffer_.unread == 0);
+
+    image.jpeg_refinement_ = ArtworkImage::JpegRefinement::READY;
+    image.retained_jpeg_bytes_ = 700;
+    assert(image.request_jpeg_refinement(800, 480));
+    assert(image.start_service_update_(image.service_generation_));
+    assert(image.fixed_width_ == 800 && image.fixed_height_ == 480);
+    assert(image.network_requests == 0 && image.decoder_ != nullptr);
+    assert(image.download_buffer_.unread == 700 && image.retained_jpeg_bytes_ == 0);
+    assert(image.jpeg_refinement_ == ArtworkImage::JpegRefinement::DECODING);
+  }
   ArtworkImage image;
   Observer owner, other;
   assert(image.claim_owner(owner));
