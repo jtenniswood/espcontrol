@@ -940,6 +940,41 @@ void slider_background_hit_testing() {
     lv_indev_delete(pointer);
   }
 }
+void text_sensor_uses_card_height() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  auto theme = h.theme;
+  theme.label_lines = 2;
+  theme.label_lines_tall = 3;
+  assert(h.scene->reconfigure({limits.slot_count, limits.grid_columns}, theme));
+  const Document sensor(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        ";;Home;Auto;sensor.message;;sensor;text;");
+  h.apply(sensor);
+  const auto& widget = h.widgets[0];
+  const int line_height = theme.label_font->line_height;
+  const int line_space = lv_obj_get_style_text_line_space(widget.label, LV_PART_MAIN);
+  const int normal_limit = 3 * line_height + 2 * line_space;
+  coordinator.report("sensor.message", "", "One\nTwo\nThree\nFour\nFive");
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  assert(lv_obj_get_height(widget.label) == 5 * line_height + 4 * line_space);
+
+  std::string overflowing = "One";
+  for (int line = 0; line < 35; ++line) overflowing += "\nX";
+  coordinator.report("sensor.message", "", overflowing.c_str());
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  const int icon_height = theme.icon_font->line_height;
+  assert(lv_label_get_text(widget.icon)[0] != '\0');
+  assert(lv_obj_get_height(widget.label) == lv_obj_get_content_height(widget.button) - icon_height);
+
+  const Document normal(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        "switch.one;Ordinary label;Home;Auto;;;;;");
+  h.apply(normal, 18);
+  assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == normal_limit);
+  assert(lv_obj_get_style_margin_top(widget.label, LV_PART_MAIN) == 0);
+}
+
 void appearance_transactions() {
   lv_font_t child_font=lv_font_montserrat_14;
   Document doc(DEVICE_UI_PROFILES[8]);Harness h;h.apply(doc);
@@ -1700,6 +1735,7 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);
     selected_scene_write_admission();
