@@ -149,18 +149,20 @@ lvgl:
                             id: notification_title_lbl
                             text: ""
                             text_font: ${setup_title_font_id}
+                            text_align: CENTER
                             long_mode: wrap
                             width: 100%
                         - label:
                             id: notification_body_lbl
                             text: ""
                             text_font: ${label_font}
+                            text_align: CENTER
                             long_mode: wrap
                             width: 100%
                   - label:
                       id: notification_bell
                       text: "\U000F009A"
-                      text_font: font_icon_status
+                      text_font: font_icon_main
                       clickable: false
 
 script:
