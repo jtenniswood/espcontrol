@@ -127,3 +127,18 @@ export function textSpan(text?: unknown, className?: string): HTMLSpanElement {
   span.textContent = text == null ? "" : String(text);
   return span;
 }
+
+export function createTypePickerOption(option: { label: string; icon?: string; description?: string; disabled?: boolean }): HTMLButtonElement {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "sp-card-type-option";
+  button.disabled = !!option.disabled;
+  const icon = mdiIcon(option.icon || "card-outline", "sp-card-type-icon mdi");
+  icon.setAttribute("aria-hidden", "true");
+  const copy = document.createElement("span");
+  copy.className = "sp-card-type-copy";
+  copy.appendChild(textSpan(option.label, "sp-card-type-title"));
+  if (option.description) copy.appendChild(textSpan(option.description, "sp-card-type-description"));
+  button.append(icon, copy);
+  return button;
+}

@@ -60,8 +60,8 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
     let clockBarAnchor = "";
     // ── Button Settings Selection ─────────────────────────────────────
     function hideSettingsOverlay(this: any) {
-        if (els.settingsOverlay)
-            els.settingsOverlay.classList.remove("sp-visible");
+        els.settingsOverlay?.classList.remove("sp-visible");
+        els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.remove("sp-card-type-picker-open");
     }
     function updatePreviewHint(this: any, c?: any) {
         if (!els.previewHint)

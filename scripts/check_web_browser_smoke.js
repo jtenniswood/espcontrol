@@ -5586,7 +5586,7 @@ async function assertClockBarEditorSmoke(page, posts, label) {
     `${label}: clock bar add controls are removed`,
   );
   assert.strictEqual(
-    await page.locator("#sp-clockbar-add-type").count(),
+    await page.locator("#sp-clockbar-type-picker").count(),
     0,
     `${label}: add-item selector is not present`,
   );
@@ -9838,8 +9838,9 @@ async function assertClockBarSelectionDiscovery(browser) {
         const network = page.locator('.sp-clockbar-custom[aria-label="Settings"]');
         await network.click();
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
-        await page.getByText('Edit clock bar element', { exact: true }).waitFor();
-        assert.equal(await page.locator('#sp-clockbar-add-type').inputValue(), 'network', 'new selection edits the discovered element');
+        const form = page.locator('.sp-settings-overlay');
+        await form.locator('.sp-section-title').getByText('Settings', { exact: true }).waitFor();
+        assert.equal(await form.getByLabel('Type', { exact: true }).count(), 0, 'existing elements have a fixed type');
         await page.getByRole('button', { name: 'Save', exact: true }).waitFor();
       }
       assert.equal(clockBar.posts.length, 0, 'discovery and selection do not change the saved layout');
@@ -10120,22 +10121,23 @@ async function assertEditableClockBar(browser, testCase) {
     await hoverAdd.waitFor({state: "hidden"});
     await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
-    assert.equal(await overlay.locator(".sp-field > .sp-field-label:visible").count(), 5);
-    const typeField = overlay.getByLabel("Type", {exact: true});
-    const typeLabels = await typeField.locator("option").allTextContents();
+    const typePicker = overlay.locator("#sp-clockbar-type-picker");
+    const typeLabels = await typePicker.getByRole("button").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
     assert.deepEqual(typeLabels, [...typeLabels].sort((a, b) => a.localeCompare(b, "en")));
-    assert.equal(await typeField.inputValue(), "temperature", "sorting preserves the default type");
+    const modal = overlay.locator(".sp-settings-modal");
+    await page.setViewportSize({width:320, height:740});
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "type picker fits a narrow screen");
+    await typePicker.getByRole("button", { name: "Clock", exact: true }).press("Enter");
     const prominence = overlay.getByLabel("Prominence", {exact: true});
-    assert.equal(await prominence.isVisible(), true, "temperature offers a prominence control");
-    await typeField.selectOption("time");
     assert.equal(await prominence.isVisible(), true, "the clock offers a prominence control");
+    await overlay.getByRole("button", { name: "Back", exact: true }).click();
+    await typePicker.getByRole("button", { name: "Humidity", exact: true }).click();
+    assert.equal(await overlay.getByLabel("Type", { exact: true }).count(), 0);
+    assert.equal(await overlay.locator(".sp-field > .sp-field-label:visible").count(), 4);
     assert.deepEqual(await prominence.locator("option").allTextContents(), ["Normal", "Subtle"]);
     assert.equal(await prominence.inputValue(), "normal", "prominence defaults to Normal");
-    await typeField.selectOption("humidity");
     await prominence.selectOption("subtle");
     await page.locator("#sp-clockbar-entity").fill("sensor.room_humidity");
-    await page.setViewportSize({width:320, height:740});
-    const modal = overlay.locator(".sp-settings-modal");
     assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "sensor form fits a narrow screen");
     await modal.screenshot({path: path.join(FAILURE_DIR, `clock-bar-form-${testCase.slug}.png`)});
     await page.setViewportSize(testCase.viewport);
@@ -10165,7 +10167,8 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(await action("Move").count(), 0);
     assert.equal(await action("Select multiple").count(), 0);
     await action("Duplicate").press("Enter");
-    await overlay.getByLabel("Type", {exact: true}).waitFor();
+    await overlay.locator(".sp-section-title").getByText("Humidity", { exact: true }).waitFor();
+    assert.equal(await overlay.getByLabel("Type", { exact: true }).count(), 0, "editing a duplicate does not allow changing its type");
     assert.equal(await overlay.getByRole("button", {name: "Duplicate", exact: true}).count(), 0);
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
@@ -10269,7 +10272,7 @@ async function assertEditableClockBar(browser, testCase) {
       assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
       await topbar.press("Enter");
       await command("Add element");
-      await page.locator("#sp-clockbar-add-type").selectOption({label: "Settings"});
+      await typePicker.getByRole("button", { name: "Settings", exact: true }).click();
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       await page.locator(".sp-back-btn .sp-back-hit").click();
@@ -10362,7 +10365,7 @@ async function assertEditableClockBar(browser, testCase) {
     await topbar.press("Enter");
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
     await command("Add element");
-    await page.locator("#sp-clockbar-add-type").selectOption("illuminance");
+    await typePicker.getByRole("button", { name: "Illuminance", exact: true }).click();
     await page.locator("#sp-clockbar-entity").fill("sensor.room_illuminance");
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
@@ -10392,7 +10395,7 @@ async function assertEditableClockBar(browser, testCase) {
     await topbar.evaluate(bar => { bar.style.width = ""; });
     await topbar.locator(".sp-clockbar-right").hover();
     await topbar.getByRole("button", {name: "Add clock bar element to Right"}).click();
-    await overlay.getByLabel("Type", {exact: true}).selectOption("night");
+    await typePicker.getByRole("button", { name: "Night mode", exact: true }).click();
     await overlay.getByRole("button", {name: "Add element", exact: true}).click();
     await overlay.waitFor({state: "hidden"});
     assert.equal(clockBar.layout.items.find(item => item.type === "night")?.group, "right",
@@ -10492,7 +10495,7 @@ async function assertEditableClockBar(browser, testCase) {
         Math.abs(itemRect.left + itemRect.right - iconRect.left - iconRect.right) < 2;
     }), "the selected battery outline hugs the centred glyph");
     await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
-    await overlay.getByText("Edit clock bar element", { exact: true }).waitFor();
+    await overlay.locator(".sp-section-title").getByText("Battery level", { exact: true }).waitFor();
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));
     console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
   } finally { await context.close(); }
