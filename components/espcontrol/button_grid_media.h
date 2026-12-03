@@ -1486,11 +1486,12 @@ inline void media_control_apply_snapshot(const MediaControlStateSnapshot& state,
       (metadata_changed || state_text_changed)) {
     modal_ui.display_text_valid = false;
   }
-  const bool discovery_changed = ctx->speaker_helper_members != state.speaker_helper_members ||
-      state.discovery_changed ||
+  const bool speaker_inventory_changed = ctx->speaker_helper_members != state.speaker_helper_members ||
+      ctx->group_members != state.group_members;
+  const bool discovery_changed = state.discovery_changed ||
       ctx->speaker_discovery_available != state.speaker_discovery_available;
   bool grouping_changed = ctx->grouping_supported != media_grouping_supported(state.supported_features) ||
-      ctx->group_members != state.group_members || discovery_changed;
+      speaker_inventory_changed || discovery_changed;
   ctx->grouping_supported = media_grouping_supported(state.supported_features);
   ctx->group_members = state.group_members;
   ctx->speaker_helper_members = state.speaker_helper_members;
@@ -1590,7 +1591,8 @@ inline void media_control_apply_snapshot(const MediaControlStateSnapshot& state,
     // The speaker list reconciles its own rows and heights during refresh.
     const bool content_layout_changed = ui.tab != MediaControlTab::SPEAKERS &&
       (metadata_changed || grouping_changed);
-    bool layout_needed = force_layout || content_layout_changed ||
+    // Newly discovered row buttons need the modal gesture guards attached.
+    bool layout_needed = force_layout || content_layout_changed || speaker_inventory_changed ||
                          previous_power_supported != power_supported ||
                          media_control_tab_layout_changed(ctx) ||
                          mode_capabilities_changed;
