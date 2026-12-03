@@ -1070,7 +1070,7 @@ private:
     a.bound = [](void *o, PageBindingToken t) { return self(o).valid(t); };
     a.toggle = [](void *o, PageBindingToken t, std::string_view) {
       auto &s = self(o);
-      s.commands_.request(t, s.connection_generation());
+      if (s.commands_.request(t, s.connection_generation())) s.view_.preview_toggle(t);
     };
     a.action = [](void *o, PageBindingToken t) {
       auto &s = self(o);

@@ -403,6 +403,22 @@ class PageBasicLvglPort final:public PageRendererPort {
     input_settling_ = false;
     return !input_cancel_pending_;
   }
+  void preview_toggle(PageBindingToken token) {
+    if (token.shell >= Slots) return;
+    auto& shell = shells_[token.shell];
+    if (!same(shell.token, token) || !shell.definition) return;
+    const auto& definition = shell.definition->definition;
+    if (definition.kind != BasicCardKind::TOGGLE ||
+        (definition.entity.find("switch.") != 0 && definition.entity.find("light.") != 0)) return;
+    const auto source = state_.read_attribute({token.configuration, token.card}, definition.entity, {});
+    if (source.status != PageEntityStatus::AVAILABLE || (source.value != "on" && source.value != "off")) return;
+    const bool previewing = shell.toggle_preview >= 0 && !toggle_preview_expired(shell);
+    const bool shown_on = previewing ? shell.toggle_preview == 1 : source.value == "on";
+    shell.toggle_preview = shown_on ? 0 : 1;
+    shell.pending_ms = lv_tick_get();
+    shell.gesture_connection = state_.connection_generation();
+    paint(token.shell, token, false);
+  }
   // Preview an accepted panel action in its originating card. This neither
   // mutates HA state nor dispatches a service call; pending display lasts 1.5s.
   bool preview_volume(PageBindingToken token, uint8_t percent) {
@@ -882,6 +898,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     for (auto& shell : shells_) {
       clear_cover(shell);
       cancel_position_gesture(shell);
+      shell.toggle_preview = -1;
       shell.token = {};
       shell.pressed = {};
       shell.definition = nullptr;
@@ -904,6 +921,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     clear_cover(s);
     const bool feedback=s.definition&&s.definition->definition.push_feedback;
     cancel_position_gesture(s);
+    s.toggle_preview = -1;
     s.token={};s.pressed={};s.definition=nullptr;s.back={};s.cell={};s.label=s.unit=s.number=nullptr;
     const auto &w=widgets_[index];espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);
     for(const auto selector:{static_cast<lv_style_selector_t>(LV_PART_MAIN),
@@ -1108,6 +1126,12 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
+      if (s.toggle_preview >= 0) {
+        if (toggle_preview_expired(s))
+          s.toggle_preview = -1;
+        else
+          value.on = s.toggle_preview == 1;
+      }
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
       if(definition.folder_mode==BasicFolderMode::CHILDREN) {
@@ -1497,6 +1521,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (access_) access_->loop();
     if (alarm_) alarm_->loop();
     if (media_layout_dirty_) return true;
+    for (const auto& shell : shells_)
+      if (shell.toggle_preview >= 0 && toggle_preview_expired(shell)) return true;
     if (media_)
       for (const auto& shell : shells_)
         if (shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell) &&
@@ -1692,6 +1718,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint32_t timer_state_revision{0};
       uint32_t button_press_connection;
     };
+    int8_t toggle_preview{-1};
     float pending_target{-1};
     lv_indev_t* input{nullptr};
     PageForecastFrame* frame{nullptr};
@@ -1705,6 +1732,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
+  bool toggle_preview_expired(const Shell& shell) const {
+    return shell.gesture_connection != state_.connection_generation() ||
+           lv_tick_elaps(shell.pending_ms) >= 2000;
+  }
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}

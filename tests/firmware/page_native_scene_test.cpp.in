@@ -433,10 +433,25 @@ void navigation_and_state() {
   const auto count=objects(h.root);
   assert(h.scene->valid(h.scene->binding(0)));
   coordinator.report("switch.one","","off"); coordinator.report("switch.child","","on");
-  h.scene->loop(); const auto sent=sends;
+  h.scene->loop();
+  coordinator.report("switch.one","","on"); h.scene->loop();
+  click(h.widgets[0].button); h.scene->loop();
+  assert(!lv_obj_has_state(h.widgets[0].button,LV_STATE_CHECKED));
+  coordinator.report("switch.one","","off"); h.scene->loop();
+  lv_tick_inc(2000); h.scene->loop();
+  assert(!lv_obj_has_state(h.widgets[0].button,LV_STATE_CHECKED));
+  const auto sent=sends;
   click(h.widgets[0].button); assert(sends==sent && h.scene->memory().commands.pending==1);
   h.scene->loop();
   assert(sends==sent+1 && sent_entity=="switch.one");
+  const auto selected = [&] { return lv_obj_has_state(h.widgets[0].button, LV_STATE_CHECKED); };
+  assert(selected());
+  lv_tick_inc(1999);
+  coordinator.report("switch.child","","off"); h.scene->loop();
+  assert(selected());
+  lv_tick_inc(1); h.scene->loop();
+  assert(!selected());
+  coordinator.report("switch.child","","on"); h.scene->loop();
   for(int i=0;i<1000;++i) {
     const auto before = h.scene->binding(0);
     lv_obj_send_event(h.widgets[1].button, LV_EVENT_PRESSED, nullptr);
