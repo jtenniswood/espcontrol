@@ -189,6 +189,10 @@ Because of this, the feature is off by default and only appears in **System > Ba
 
 If the icon shows the wrong level, or your unit does not have the battery add-on, leave this setting off. The "Battery Voltage Raw" and "Battery Voltage" diagnostic sensors in Home Assistant can help you verify or recalibrate the readings against a multimeter. There is currently no way to detect charging state from firmware alone, so the icon only ever shows a charge level, never a "charging" state.
 
+## Diagnostics
+
+Open **System > Diagnostics** to save a screenshot of the physical display or download recent device logs. [Enable and use Diagnostics](/settings/diagnostics)
+
 ## Factory Reset {#reset-the-display}
 
 Open **System > Factory Reset**, choose **Save backup**, then select and confirm a reset:

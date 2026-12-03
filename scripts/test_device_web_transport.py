@@ -16,6 +16,7 @@ import statistics
 import threading
 import time
 from datetime import datetime, timezone
+import urllib.error
 import urllib.request
 
 
@@ -75,6 +76,18 @@ class DeviceHTTP:
         self.http_checks += 1
         self.latencies.append(time.monotonic() - started)
         return body
+
+    def check_missing_route(self):
+        # Use an absent domain so even builds with every optional entity enabled
+        # exercise the wildcard handler's fallback.
+        path = "/espcontrol-missing-domain/probe"
+        try:
+            with self.open(path):
+                raise CheckFailure(f"{path}: expected HTTP 404")
+        except urllib.error.HTTPError as error:
+            with error:
+                if error.code != 404:
+                    raise CheckFailure(f"{path}: expected HTTP 404, got {error.code}") from error
 
     def stream(self, slow=False):
         response = self.open("/events", slow=slow)
@@ -227,6 +240,7 @@ def run_suite(args, client=None, monitor=None):
             raise CheckFailure("Native configuration is empty")
         if not client.get("/"):
             raise CheckFailure("Editor response is empty")
+        client.check_missing_route()
         client.reconnect()
         return "Version, native configuration, editor HTML and event-stream ping are available"
 

@@ -11,6 +11,10 @@ esphome:
   build_flags:
     - "-DLV_USE_BIDI=1"
     - '-DESPCONTROL_DEVICE_SLUG=\"${device_slug}\"'
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: espcontrol::configure_display_capture(id(my_display), id(main_lvgl));
 
 # This invisible widget enables LVGL's QR-code component in the configuration
 # ESPHome generates for every display. Build flags cannot enable LVGL features
@@ -196,6 +200,23 @@ logger:
   logs:
     light: WARN
     script: INFO
+  on_message:
+    level: DEBUG
+    then:
+      - lambda: espcontrol::record_diagnostic_log(message);
+
+switch:
+  - platform: template
+    id: espcontrol_diagnostics_enabled
+    name: "Diagnostics"
+    internal: true
+    entity_category: config
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    on_turn_on:
+      - lambda: espcontrol::set_diagnostics_enabled(true);
+    on_turn_off:
+      - lambda: espcontrol::set_diagnostics_enabled(false);
 
 http_request:
   id: http_req

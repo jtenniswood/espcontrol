@@ -913,7 +913,15 @@ void indicator_eligibility(const DeviceUiLimits& limits) {
 }
 void control_profile(const DeviceUiLimits &limits) {
   PageCardDependencies source;Arena arena;Subscriptions transport;PageEntityStateRuntime state(source,arena,transport,{32,32,2048});BasicCardDefinition definition;
-  Fixture light(limits,"light.room;;Auto;Auto;;;light_control;0;");assert(prepare_basic_card(light.store,0,definition));assert(definition.kind==BasicCardKind::LIGHT&&definition.icon=="Lightbulb Outline"&&definition.icon_on=="Lightbulb");assert(state.prepare(light.store));state.activate_prepared(light.store);transport.send("light.room","","on");transport.send("light.room","friendly_name","Room lamp");auto value=read_basic_card(definition,{17,0},state);assert(value.on&&value.label=="Room lamp");transport.send("light.room","","unavailable");assert(!read_basic_card(definition,{17,0},state).on);
+  for (const auto type : {"", "light_switch", "slider", "light_brightness", "light_control"}) {
+    for (const auto icons : {"Auto;Auto", "Home;Auto", "Auto;Star"}) {
+      Fixture fixture(limits, std::string("light.room;;") + icons + ";;;" + type + ";;");
+      assert(prepare_basic_card(fixture.store, 0, definition));
+      assert(definition.icon == (std::string_view(icons) == "Home;Auto" ? "Home" : "Lightbulb Off"));
+      assert(definition.icon_on == (std::string_view(icons) == "Auto;Star" ? "Star" : "Lightbulb"));
+    }
+  }
+  Fixture light(limits,"light.room;;Auto;Auto;;;light_control;0;");assert(prepare_basic_card(light.store,0,definition));assert(definition.kind==BasicCardKind::LIGHT&&definition.icon=="Lightbulb Off"&&definition.icon_on=="Lightbulb");assert(state.prepare(light.store));state.activate_prepared(light.store);transport.send("light.room","","on");transport.send("light.room","friendly_name","Room lamp");auto value=read_basic_card(definition,{17,0},state);assert(value.on&&value.label=="Room lamp");transport.send("light.room","","unavailable");assert(!read_basic_card(definition,{17,0},state).on);
   Fixture cover(limits,"cover.room;;Auto;Auto;modal;;cover;0;");assert(prepare_basic_card(cover.store,0,definition));assert(definition.kind==BasicCardKind::COVER&&!definition.active_color&&definition.icon=="Blinds"&&definition.icon_on=="Blinds Open");assert(state.prepare(cover.store));state.activate_prepared(cover.store);
   for(const auto &pair:{std::pair<const char *,int>{"closed",100},{"closing",100},{"open",0},{"opening",0},{"unknown",0}}){transport.send("cover.room","",pair.first);value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==pair.second);assert(value.on==(std::strcmp(pair.first,"open")==0||std::strcmp(pair.first,"opening")==0));}
   const char packed[]={'4','2','.','5','9'};transport.send("cover.room","current_position",{packed,4});value=read_basic_card(definition,{17,0},state);assert(value.on&&value.fill_percent==57);
@@ -1250,8 +1258,8 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, "light.room;;Auto;Other;;5000-6000;light_temperature;color;");
   BasicCardDefinition definition;
   assert(prepare_basic_card(fixture.store, 0, definition));
-  assert(definition.kind == BasicCardKind::LIGHT_TEMPERATURE && definition.icon == "Lightbulb" &&
-         definition.icon_on == definition.icon && !definition.large_numbers && !definition.active_color &&
+  assert(definition.kind == BasicCardKind::LIGHT_TEMPERATURE && definition.icon == "Lightbulb Off" &&
+         definition.icon_on == "Lightbulb" && !definition.large_numbers && !definition.active_color &&
          definition.unit.empty());
   assert(basic_folder_child_indicator(fixture.store,0)=="light.room");
   Arena arena;
@@ -1270,7 +1278,7 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   subscriptions.send("light.room", "color_temp_kelvin", "5500");
   assert(read().fill_percent == 0 && read().label == "Raw light");
   subscriptions.send("light.room", "", "on");
-  assert(read().fill_percent == 50);
+  assert(read().on && read().fill_percent == 50);
   assert(temperature.begin({17, 0}) && temperature.drag({17, 0}, 80));
   auto value = read();
   assert(value.formatted_label && !value.numeric && std::strcmp(value.text, "5800K") == 0);
@@ -1282,7 +1290,7 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   assert(!read().formatted_label && read().label == "Raw light");
   subscriptions.send("light.room", "", "off");
   subscriptions.send("light.room", "color_temp_kelvin", "5600");
-  assert(read().fill_percent == 0);
+  assert(!read().on && read().fill_percent == 0);
   subscriptions.send("light.room", "", "on");
   assert(read().fill_percent == 60);
   const auto before = allocations;

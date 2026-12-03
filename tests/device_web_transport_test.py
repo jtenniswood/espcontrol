@@ -58,6 +58,9 @@ class Device(http.server.BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 pass
             return
+        elif state.get("drop_missing"):
+            self.close_connection = True
+            return
         else:
             self.send_error(404)
             return
@@ -119,8 +122,15 @@ class DeviceWebTests(unittest.TestCase):
             self.assertGreaterEqual(report["metrics"]["event_reconnects"], 16)
             self.assertEqual(server.state["config_reads"], 2)
             self.assertEqual(set(server.state["requests"]),
-                             {"/", "/events", "/espcontrol/version", "/api/v1/config"})
+                             {"/", "/events", "/espcontrol/version", "/api/v1/config",
+                              "/espcontrol-missing-domain/probe"})
             self.assertEqual(report["native_api"]["status"], "not_requested")
+
+    def test_missing_route_must_send_an_http_response(self):
+        with device(drop_missing=True) as server:
+            report = self.run_device(server)
+            self.assertEqual(report["status"], "failed")
+            self.assertIn("RemoteDisconnected", str(report["checks"]))
 
     def test_configuration_change_fails(self):
         with device(config_changes=True) as server:

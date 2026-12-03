@@ -177,6 +177,8 @@ Use this template for Ethernet-capable models. Do not add a `wifi:` block. Chang
 | 7-inch JC1060P470 new panel Ethernet model | `devices/guition-esp32-p4-jc1060p470-v2/packages.yaml` |
 | ESP32-P4 86 Panel ETH-2RO | `devices/esp32-p4-86/packages.yaml` |
 
+For the ESP32-P4 86 Panel ETH-2RO, the package automatically detects the ST7703 or JD9365DA display controller with either network option.
+
 ```yaml
 substitutions:
   name: "espcontrol-office"

@@ -21,7 +21,7 @@ The Lights card is a guided card type for Home Assistant `light` entities. It ke
    - **Colour Temperature** lets you drag a vertical slider between warm and cool white.
 3. Enter the Home Assistant light entity, for example `light.living_room`.
 4. Set a **Label** if you want custom text. If left blank, the friendly name from Home Assistant is used.
-5. Choose the icon fields shown for the selected type.
+5. Choose the icon fields shown for the selected type. With **Auto**, an off light shows the crossed-out bulb (**Lightbulb Off**) and an on light shows the outlined bulb (**Lightbulb**).
 
 ## All Controls
 
