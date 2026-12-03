@@ -86,6 +86,7 @@ script:
 api:
   actions:
     - action: send_image_notification
+      description: Show an image notification using the panel's Notification timeout setting.
       variables:
         image_url: string
         title: string
@@ -94,15 +95,19 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, 0, true, image_url, image_sizing);
+            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing);
     - action: send_expiring_image_notification
+      description: Show an image notification with a timeout for this message.
       variables:
         image_url: string
         title: string
         message: string
         image_sizing: string
-        timeout: int
+        timeout:
+          type: int
+          description: Seconds to show this notification. Use 0 to keep it visible until dismissed.
+          example: "5"
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, timeout, true, image_url, image_sizing);
+            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing);

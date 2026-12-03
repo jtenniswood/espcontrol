@@ -41,7 +41,9 @@ You won't be able to control any devices, it will be in a read-only state, and e
 
 ## Send a notification to the panel
 
-In **Developer Tools > Actions**, choose the ESPHome action for your panel. For example, this shows a snapshot for 20 seconds after it loads.
+On the panel's ESPHome device page in Home Assistant, set **Notification timeout** to `0` to keep notifications visible until someone dismisses them, or enter a duration in seconds, such as `5`. The setting applies to new notifications sent with `send_notification` or `send_image_notification`.
+
+In **Developer Tools > Actions**, choose the ESPHome action for your panel. The two `send_expiring_…` actions let you override the panel setting for one notification. Enter `0` for manual dismissal or a positive number of seconds. For example, this shows a snapshot for five seconds after it loads.
 
 ```yaml
 action: esphome.hall_panel_send_expiring_image_notification
@@ -51,7 +53,7 @@ data:
   title: "Front door"
   message: "Someone rang the bell."
   message_id: "doorbell"
-  timeout: 20
+  timeout: 5
 ```
 
 | Action suffix | Fields to send |

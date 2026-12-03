@@ -1,4 +1,19 @@
 # A shared control panel for Home Assistant text and image notifications.
+number:
+  - platform: template
+    id: notification_default_timeout
+    name: "Notification timeout"
+    entity_category: config
+    device_class: duration
+    unit_of_measurement: s
+    mode: box
+    min_value: 0
+    max_value: 3600
+    step: 1
+    initial_value: 0
+    optimistic: true
+    restore_value: true
+
 lvgl:
   top_layer:
     widgets:
@@ -151,6 +166,7 @@ script:
       message: string
       message_id: string
       timeout_sec: int
+      use_default_timeout: bool
       image: bool
       image_url: string
       image_sizing: string
@@ -163,6 +179,10 @@ script:
           // release() invalidates the artwork service generation, even for a
           // replacement download of the same URL with a different sizing mode.
           if (popup.has_image()) id(image_notification_image)->release();
+          if (use_default_timeout) {
+            const float seconds = id(notification_default_timeout).state;
+            timeout_sec = seconds > 0 && seconds <= 3600 ? static_cast<int>(seconds) : 0;
+          }
           const bool acquire = popup.begin(title, message, message_id, timeout_sec, image);
           if (acquire) {
             if (!alarm_display_takeover_active()) id(screensaver_wake).execute();
@@ -304,17 +324,22 @@ script:
 api:
   actions:
     - action: send_notification
+      description: Show a text notification using the panel's Notification timeout setting.
       variables:
         message: string
         title: string
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, 0, false, "", "");
+        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", "");
     - action: send_expiring_notification
+      description: Show a text notification with a timeout for this message.
       variables:
         message: string
         title: string
-        timeout: int
+        timeout:
+          type: int
+          description: Seconds to show this notification. Use 0 to keep it visible until dismissed.
+          example: "5"
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, "", "");
+        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", "");
