@@ -1829,6 +1829,13 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   get_directory_property(ESPCONTROL_LINK_LIBRARIES_BEFORE_LVGL LINK_LIBRARIES)
   link_libraries(page_label_refresh_test_support)
 
+  add_executable(notification_modal_draw_test notification_modal_draw_test.cpp)
+  target_compile_features(notification_modal_draw_test PRIVATE cxx_std_17)
+  target_compile_options(notification_modal_draw_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  target_include_directories(notification_modal_draw_test PRIVATE ../../components/espcontrol)
+  target_link_libraries(notification_modal_draw_test PRIVATE lvgl::lvgl)
+  add_test(NAME notification_modal_draw_test COMMAND notification_modal_draw_test)
+
   set(NATIVE_SCENE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/page_native_scene_test.cpp)
   set(NATIVE_SCENE_STYLE_INPUTS)
   foreach(family light_cover fan_control option_select media_volume media_control weather
