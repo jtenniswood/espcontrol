@@ -249,6 +249,9 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     function renderEditableClockBar() {
         if (!els.topbar || !els.clockBarSections) return;
         els.topbar.classList.add("sp-clockbar-editable");
+        els.topbar.tabIndex = 0;
+        els.topbar.setAttribute("role", "group");
+        els.topbar.setAttribute("aria-label", "Clock bar");
         refitClockBar = null;
         const elements: Record<string, HTMLDivElement> = Object.create(null);
         els.clockBarItems = elements;
@@ -340,6 +343,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     function renderClockBarLayout(this: any) {
         if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }
         els.topbar?.classList.remove("sp-clockbar-editable");
+        for (const attribute of ["tabindex", "role", "aria-label"]) els.topbar?.removeAttribute(attribute);
         if (!els.clockBarSections)
             return;
         var layout: any = {

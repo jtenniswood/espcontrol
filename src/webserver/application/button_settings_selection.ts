@@ -1,4 +1,5 @@
 import { createClockBarEditor } from "./clock_bar_editor";
+import { CLOCK_BAR_MAX_ITEMS, moveClockBarElement, type ClockBarGroup } from "../model/clock_bar";
 import { state } from "../state/app_instance";
 import type { UiRuntimeState } from "./state";
 import type { ClockBarFeature } from "./clock_bar_state";
@@ -8,6 +9,9 @@ import type { AppStatusPreviewFeature } from "./app_status_preview";
 import type { GridFeature } from "./grid";
 import type { ButtonSettingsRenderQueueFeature } from "./button_settings_render_queue";
 import type { ControlsFieldsFeature } from "./controls_fields";
+
+const clockBarBackground = "@clock-bar";
+const clockBarGroupNames = { left: "Left", middle: "Centre", right: "Right" } as const;
 
 export interface ButtonSettingsSelectionFeature {
     hideSettingsOverlay(): void;
@@ -64,7 +68,8 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             els.previewHint.textContent = "Editing is paused while the device reconnects";
         }
         else if (state.clockBarSelectedItem) {
-            els.previewHint.textContent = clockBarItemLabel(state.clockBarSelectedItem) + " selected";
+            els.previewHint.textContent = state.clockBarSelectedItem === clockBarBackground
+                ? "Clock bar selected" : clockBarItemLabel(state.clockBarSelectedItem) + " selected";
         }
         else if (c.selected.length > 1) {
             els.previewHint.textContent = c.selected.length + " buttons selected \u2022 right click to copy, cut, or delete";
@@ -78,17 +83,77 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return false;
         els.selectionBar.className = "sp-selection-bar sp-visible";
         if (state.clockBarLayoutSupported) {
-            els.selectionBar.classList.add("sp-clockbar-selection");
+            const layout = clockBar.layout();
             const id = state.clockBarSelectedItem;
-            const label = document.createElement("span"); label.className = "sp-selection-label"; label.textContent = clockBarItemLabel(id) + " selected";
-            els.selectionBar.appendChild(label);
-            const actions = document.createElement("div"); actions.className = "sp-selection-actions";
-            for (const [text, action] of [["Edit", () => editor.open(id)], ["Duplicate", () => editor.duplicate(id)], ["Delete", () => editor.remove(id)], ["Add element", () => editor.open()]] as const) {
+            const item = layout.items.find(entry => entry.id === id);
+            els.selectionBar.classList.add("sp-clockbar-selection");
+            const label = document.createElement("span");
+            label.className = "sp-selection-label";
+            label.textContent = item ? clockBarItemLabel(id) + " selected" : "Clock bar selected";
+            const actions = document.createElement("div");
+            actions.className = "sp-selection-actions";
+            function addAction(text: string, action: () => unknown, disabled = false) {
                 const button = createActionButton("sp-selection-btn", text);
-                button.disabled = state.clockBarLayoutSaving;
-                button.addEventListener("click", () => { if (!isConfigLocked() && !state.clockBarLayoutSaving) void action(); }); actions.appendChild(button);
+                button.disabled = disabled || state.clockBarLayoutSaving;
+                button.addEventListener("click", () => {
+                    if (!isConfigLocked() && !state.clockBarLayoutSaving) void action();
+                });
+                actions.appendChild(button);
             }
-            els.selectionBar.appendChild(actions); return true;
+            if (item) {
+                addAction("Edit", () => editor.open(id));
+                addAction("Duplicate", () => editor.duplicate(id), layout.items.length >= CLOCK_BAR_MAX_ITEMS);
+                addAction("Delete", () => editor.remove(id));
+                const siblings = layout.items.filter(entry => entry.group === item.group);
+                const index = siblings.findIndex(entry => entry.id === id);
+                const choices: [string, string][] = [["", "Move…"]];
+                for (const [group, name] of Object.entries(clockBarGroupNames)) {
+                    if (group !== item.group) choices.push([group, name]);
+                }
+                if (index > 0) choices.push(["earlier", "Earlier"]);
+                if (index < siblings.length - 1) choices.push(["later", "Later"]);
+                const move = selectionSelect("sp-clockbar-move", "Move clock bar element", choices);
+                move.addEventListener("change", async () => {
+                    const destination = move.value;
+                    move.value = "";
+                    if (!destination || isConfigLocked() || state.clockBarLayoutSaving) return;
+                    const reorder = destination === "earlier" || destination === "later";
+                    const before = reorder ? siblings[index + (destination === "earlier" ? -1 : 2)]?.id : undefined;
+                    const group = reorder ? item.group : destination as ClockBarGroup;
+                    const restoreFocus = document.activeElement === move;
+                    move.disabled = true;
+                    let saved = false;
+                    try { saved = await clockBar.saveLayout(moveClockBarElement(layout, id, group, before)); }
+                    catch { /* Show a retry message below the toolbar. */ }
+                    if (state.clockBarSelectedItem !== id) return;
+                    if (restoreFocus && document.activeElement === document.body) document.getElementById(move.id)?.focus();
+                    if (!saved) {
+                        const error = document.createElement("span");
+                        error.className = "sp-field-hint sp-clockbar-move-error";
+                        error.setAttribute("role", "alert");
+                        error.textContent = "Could not move this element. Try again.";
+                        els.selectionBar.appendChild(error);
+                    }
+                });
+                actions.appendChild(move);
+            } else if (layout.items.length) {
+                const choices: [string, string][] = [["", "Choose element…"]];
+                for (const entry of layout.items) {
+                    const details = [clockBarItemLabel(entry.id), entry.entity, clockBarGroupNames[entry.group]].filter(Boolean);
+                    choices.push([entry.id, details.join(" · ")]);
+                }
+                const picker = selectionSelect("sp-clockbar-element", "Choose clock bar element", choices);
+                picker.addEventListener("change", () => {
+                    if (!picker.value || isConfigLocked() || state.clockBarLayoutSaving) return;
+                    selectClockBarItem(picker.value);
+                    els.selectionBar.querySelector("button")?.focus();
+                });
+                actions.appendChild(picker);
+            }
+            const hasRoom = layout.items.length < CLOCK_BAR_MAX_ITEMS;
+            addAction(hasRoom ? "Add element" : "12-element limit reached", () => editor.open(), !hasRoom);
+            els.selectionBar.append(label, actions);
+            return true;
         }
         var canEditClockBarItem: any = isClockBarTemperatureItem(state.clockBarSelectedItem) ||
             state.clockBarSelectedItem === "voice";
@@ -125,6 +190,12 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         els.selectionBar.appendChild(actions);
         return true;
     }
+    function selectionSelect(id: string, label: string, choices: [string, string][]) {
+        const { select } = selectField(label, id, choices, "");
+        select.setAttribute("aria-label", label);
+        select.disabled = state.clockBarLayoutSaving;
+        return select;
+    }
     function renderSelectionBar(this: any, c?: any) {
         if (!els.selectionBar)
             return;
@@ -132,11 +203,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         els.selectionBar.innerHTML = "";
         if (!isConfigLocked() && renderClockBarSelectionBar())
             return;
-        if (!isConfigLocked() && !c.selected.length && state.clockBarLayoutSupported && state.clockBarOn) {
-            els.selectionBar.className = "sp-selection-bar sp-visible sp-clockbar-selection";
-            const manage = createActionButton("sp-selection-btn", "Manage clock bar"); manage.addEventListener("click", () => editor.manage()); els.selectionBar.appendChild(manage);
-            return;
-        }
         if (isConfigLocked() || !c.selected.length) {
             els.selectionBar.className = "sp-selection-bar";
             return;
@@ -211,7 +277,10 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         if (isConfigLocked())
             return;
         if (state.clockBarSelectedItem) {
-            if (state.clockBarLayoutSupported) { editor.open(state.clockBarSelectedItem); return; }
+            if (state.clockBarLayoutSupported) {
+                editor.open(state.clockBarSelectedItem === clockBarBackground ? undefined : state.clockBarSelectedItem);
+                return;
+            }
             if (isClockBarTemperatureItem(state.clockBarSelectedItem))
                 openClockBarTemperatureSettings();
             if (state.clockBarSelectedItem === "voice")
@@ -224,7 +293,8 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         renderButtonSettings(true);
     }
     function selectClockBarItem(this: any, item?: any) {
-        if (isConfigLocked() || clockBarItems().indexOf(item) === -1)
+        if (item == null && state.clockBarLayoutSupported && state.clockBarOn) item = clockBarBackground;
+        if (isConfigLocked() || (item !== clockBarBackground && !clockBarItems().includes(item)))
             return;
         var c: any = ctx();
         c.setSelected([]);

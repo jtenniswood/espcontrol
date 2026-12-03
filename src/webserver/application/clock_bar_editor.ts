@@ -1,12 +1,10 @@
 import { state } from "../state/app_instance";
-import { CLOCK_BAR_CATALOG, CLOCK_BAR_MAX_ITEMS, createClockBarElement, isClockBarSensor, moveClockBarElement,
-  type ClockBarElement, type ClockBarGroup, type ClockBarType } from "../model/clock_bar";
+import { CLOCK_BAR_CATALOG, CLOCK_BAR_MAX_ITEMS, createClockBarElement, isClockBarSensor,
+  type ClockBarElement, type ClockBarType } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
 import type { UiRuntimeState } from "./state";
 import type { ControlsFieldsFeature } from "./controls_fields";
 import type { ControlsShellFeature } from "./controls_shell";
-
-const positions: [ClockBarGroup, string][] = [["left", "Left"], ["middle", "Centre"], ["right", "Right"]];
 
 export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBarFeature, dependencies: {
   entityInput(id: string, value: string, placeholder: string, domains: string[]): HTMLInputElement;
@@ -26,95 +24,6 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     container.appendChild(title);
     const panel = document.createElement("div"); panel.className = "sp-panel"; container.appendChild(panel);
     return panel;
-  }
-  function select(id: string, entries: [string, string][], current: string) {
-    const input = document.createElement("select"); input.id = id; input.className = "sp-select";
-    for (const [value, text] of entries) { const option = document.createElement("option"); option.value = value; option.textContent = text; input.appendChild(option); }
-    input.value = current; return input;
-  }
-  function manage(focusId?: string) {
-    if (dependencies.locked() || !state.clockBarLayoutSupported) return;
-    const layout = clockBar.layout();
-    const panel = showPanel("Manage clock bar");
-    const controls = document.createElement("fieldset");
-    controls.className = "sp-clockbar-manager";
-    controls.setAttribute("aria-label", "Clock bar elements");
-    const error = document.createElement("p");
-    error.className = "sp-field-hint";
-    error.setAttribute("role", "alert");
-    panel.append(error, controls);
-
-    for (const [group, name] of positions) {
-      const heading = document.createElement("h3");
-      heading.textContent = name;
-      controls.appendChild(heading);
-      const items = layout.items.filter(item => item.group === group);
-      if (!items.length) {
-        const empty = document.createElement("p");
-        empty.className = "sp-field-hint";
-        empty.textContent = "No elements";
-        controls.appendChild(empty);
-      }
-      for (const [index, item] of items.entries()) {
-        const row = document.createElement("div");
-        row.className = "sp-clockbar-manager-row";
-        const label = item.label || CLOCK_BAR_CATALOG[item.type].label;
-        const edit = document.createElement("button");
-        edit.type = "button";
-        edit.className = "sp-secondary-btn sp-clockbar-manager-item";
-        edit.textContent = label;
-        edit.addEventListener("click", () => open(item.id));
-        const hidden = els.clockBarItems?.[item.id]?.dataset.overflow === "true";
-        if (item.entity || hidden) {
-          const detail = document.createElement("small");
-          detail.textContent = [item.entity, hidden ? "Hidden to fit" : ""].filter(Boolean).join(" · ");
-          edit.appendChild(detail);
-        }
-        const position = select("sp-clockbar-position-" + item.id, positions, group);
-        position.setAttribute("aria-label", "Alignment for " + label);
-        async function move(destination: ClockBarGroup, before?: string) {
-          position.value = group;
-          if (dependencies.locked() || state.clockBarLayoutSaving) return;
-          controls.disabled = true;
-          error.textContent = "";
-          try {
-            const next = moveClockBarElement(clockBar.layout(), item.id, destination, before);
-            if (await clockBar.saveLayout(next)) {
-              if (panel.isConnected && els.settingsOverlay?.classList.contains("sp-visible")) manage(item.id);
-            } else {
-              error.textContent = "Could not move this element. Try again.";
-            }
-          } catch (reason) {
-            error.textContent = reason instanceof Error ? reason.message : "Could not move this element. Try again.";
-          } finally {
-            controls.disabled = false;
-          }
-        }
-        position.addEventListener("change", () => void move(position.value as ClockBarGroup));
-        row.append(edit, position);
-        for (const earlier of [true, false]) {
-          const order = document.createElement("button");
-          order.type = "button";
-          order.className = "sp-secondary-btn";
-          order.textContent = earlier ? "↑" : "↓";
-          order.title = "Move " + label + (earlier ? " earlier" : " later");
-          order.setAttribute("aria-label", order.title);
-          order.disabled = earlier ? index === 0 : index === items.length - 1;
-          order.addEventListener("click", () => void move(group, items[earlier ? index - 1 : index + 2]?.id));
-          row.appendChild(order);
-        }
-        controls.appendChild(row);
-      }
-    }
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = "sp-action-btn sp-save-btn";
-    add.disabled = layout.items.length >= CLOCK_BAR_MAX_ITEMS;
-    add.textContent = add.disabled ? "12-element limit reached" : "Add element";
-    add.addEventListener("click", () => open());
-    controls.appendChild(add);
-    if (focusId) document.getElementById("sp-clockbar-position-" + focusId)?.focus();
-    else controls.querySelector("button")?.focus();
   }
   function open(id?: string) {
     if (dependencies.locked() || !state.clockBarLayoutSupported) return;
@@ -202,5 +111,5 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const items = [...layout.items]; items.splice(items.indexOf(item) + 1, 0, copy);
     if (await clockBar.saveLayout({ version: 1, items })) open(copy.id);
   }
-  return { open, manage, remove, duplicate };
+  return { open, remove, duplicate };
 }

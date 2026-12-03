@@ -60,11 +60,6 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-editable .sp-clockbar-subpage-title{max-width:none}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-clockbar-custom{gap:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
-        ".sp-clockbar-manager{border:0;padding:0;margin:0;min-width:0}.sp-clockbar-manager h3{font-size:var(--text-md);margin:16px 0 8px}" +
-        ".sp-clockbar-manager-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:4px;margin-bottom:6px;align-items:stretch}" +
-        ".sp-clockbar-manager-row .sp-secondary-btn{min-width:32px;padding:8px}.sp-clockbar-manager-row .sp-select{width:auto;min-width:0;padding-left:8px}" +
-        ".sp-clockbar-manager-item{text-align:left;overflow-wrap:anywhere}.sp-clockbar-manager-item small{display:block;font-weight:400}" +
-        ".sp-clockbar-manager .sp-save-btn{margin-top:12px}.sp-clockbar-manager button:disabled{opacity:.45}" +
         ".sp-clockbar-section[data-clockbar-drop=group]{background:var(--accent-soft);outline:1px dashed var(--accent)}" +
         ".sp-clockbar-custom[data-clockbar-drop=before]{box-shadow:inset 3px 0 var(--accent)}.sp-clockbar-custom[data-clockbar-drop=after]{box-shadow:inset -3px 0 var(--accent)}" +
         ".sp-clockbar-left{justify-content:flex-start}.sp-clockbar-middle{justify-content:center}.sp-clockbar-right{justify-content:flex-end}" +
@@ -238,6 +233,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "padding:14px var(--gap);background:var(--surface);" +
         "color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;user-select:none}" +
         ".sp-selection-bar.sp-visible{display:flex}" +
+        ".sp-clockbar-editable{cursor:pointer}.sp-clockbar-selection .sp-select{width:auto;max-width:100%}.sp-clockbar-move-error{flex-basis:100%}" +
         ".sp-clockbar-selection{flex-wrap:wrap}.sp-clockbar-selection .sp-selection-actions{flex-wrap:wrap;flex-shrink:1}" +
         ".sp-selection-label{font-size:.85rem;color:var(--text2);margin-right:auto;min-width:0;" +
         "overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +

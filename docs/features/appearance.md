@@ -73,13 +73,13 @@ The clock bar is the narrow status area at the top of the panel. Enable it in **
 
 ### Add and arrange elements
 
-With no card selected, open **Manage clock bar** above the **Layout** preview and choose **Add element**. Select an existing element to **Edit**, **Duplicate**, or **Delete** it. Right-clicking an element offers the same actions.
+Tap the clock bar in the **Layout** preview to reveal its actions, then choose **Add element**. Select an existing element to **Edit**, **Duplicate**, or **Delete** it. Tap a blank part of the clock bar and use **Choose element…** to select any configured element.
 
-In **Manage clock bar**, choose **Left**, **Centre**, or **Right** beside an element. It moves to the end of that group. Use the up and down arrows to change its order within the group. Each move saves immediately. Tap an element’s name to edit its details. You can also drag elements directly in the preview. The highlighted edge shows where the element will land.
+Select an element and use **Move…** to send it to the end of another group or move it **Earlier** or **Later** within its current group. Each move saves immediately. You can also drag elements directly in the preview. The highlighted edge shows where the element will land.
 
 The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 
-Long readings are truncated. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Manage clock bar** lists them even when they are hidden in the preview. The preview uses example sensor values; check the physical panel with your actual readings.
+Long readings are truncated. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Choose element…** lists them even when they are hidden in the preview. The preview uses example sensor values; check the physical panel with your actual readings.
 
 ### Available elements
 
