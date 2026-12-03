@@ -11,7 +11,7 @@ Open **System > Diagnostics** on your [device setup page](/features/setup), just
 
 1. Wake the physical display and open the page or popup you want to capture.
 2. In Diagnostics, choose **Capture current frame** to preview what the display is showing.
-3. Choose **Download capture** to save a PNG at the display’s native resolution.
+3. Choose **Download capture** or right-click the preview and use your browser’s **Save Image** option to save a PNG at the display’s native resolution.
 
 If the panel goes to sleep, wake it and capture again.
 
