@@ -8,6 +8,7 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <optional>
 
 #include "lvgl.h"
 
@@ -1067,6 +1068,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(clickable)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     // Do not read the new state graph here: its activation may follow ours.
   }
+  void redraw_frame(PageBindingToken token) {
+    if (token.shell >= Slots) return;
+    const auto& shell = shells_[token.shell];
+    if (same(shell.token, token) && shell.cover_asset && widgets_[token.shell].forecast)
+      lv_obj_invalidate(widgets_[token.shell].forecast);
+  }
   void update(size_t index, PageBindingToken token) override {
     paint(index, token, true);
   }
@@ -1491,13 +1498,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (cover_toggle_) cover_toggle_->loop();
     if (access_) access_->loop();
     if (alarm_) alarm_->loop();
+    entity_update_since_.reset();
     if (media_layout_dirty_) return true;
     if (media_)
       for (const auto& shell : shells_)
         if (shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell) &&
             static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
           return true;
-    return (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
+    const bool global_change = (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
            (alarm_ && alarm_->revision() != seen_alarm_) ||
            (timezone_ && timezone_->revision() != seen_timezone_) ||
            (calendar_ && calendar_->revision() != seen_calendar_) ||
@@ -1511,26 +1519,30 @@ class PageBasicLvglPort final:public PageRendererPort {
            (percent_slider_ && percent_slider_->revision() != seen_percent_slider_) ||
            (fan_status_ && fan_status_->revision() != seen_fan_status_) ||
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
-           visible_state_changed() || theme_.revision != seen_theme_ ||
+           theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
+    if (global_change) return true;
+    if (state_.revision() == seen_state_) return false;
+    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
+    entity_update_since_ = seen_state_;
+    for (size_t index = 0; index < Slots; ++index)
+      if (shell_changed(index)) return true;
+    seen_state_ = state_.revision();
+    return false;
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
-  bool visible_state_changed() const {
-    const auto revision = state_.revision();
-    if (revision == seen_state_) return false;
-    for (const auto &shell : shells_) {
-      if (!shell.definition || !shell.token.binding) continue;
-      if (state_.changed_since({shell.token.configuration, shell.token.card}, seen_state_)) return true;
-      // Child-indicator folders intentionally depend on their descendants.
-      for (size_t child = 0; child < shell.definition->summary_count; ++child)
-        if (state_.changed_since({shell.token.configuration, shell.definition->summary[child]}, seen_state_))
-          return true;
-    }
-    // Nothing visible changed. Remember this check without dirtying LVGL.
-    seen_state_ = revision;
+  bool shell_changed(size_t index) const override {
+    if (!entity_update_since_) return true;
+    const auto& shell = shells_[index];
+    if (!shell.definition || !shell.token.binding) return false;
+    const auto generation = shell.token.configuration;
+    if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
+    for (size_t child = 0; child < shell.definition->summary_count; ++child)
+      if (state_.changed_since({generation, shell.definition->summary[child]}, *entity_update_since_))
+        return true;
     return false;
   }
   bool collect_summary(const PageStore &store,PageId page_id,CardId *cards,size_t capacity,size_t &used)const {
@@ -3092,6 +3104,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
       seen_media_{0}, seen_artwork_{0};
   mutable uint64_t seen_state_{0};
+  mutable std::optional<uint64_t> entity_update_since_;
   PageBasicMemory memory_;
 };
 }  // namespace espcontrol::pages
