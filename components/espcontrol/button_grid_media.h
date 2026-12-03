@@ -107,6 +107,9 @@ struct MediaSpeakerRowState {
 };
 
 struct MediaControlModalUi {
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+  lv_obj_t *page_cover = nullptr;
+#endif
   lv_obj_t *overlay = nullptr;
   lv_obj_t *panel = nullptr;
   lv_obj_t *back_btn = nullptr;
@@ -4864,11 +4867,37 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
   if (!media_control_widgets_ready(ui.overlay)) media_control_hide_modal();
 }
 
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+// LVGL searches the active screen for opaque objects before drawing the top
+// layer. Let that search see the media panel without changing its stacking.
+inline void media_control_register_page_cover(lv_obj_t *&page_cover, lv_obj_t *panel) {
+  auto *cover = lv_obj_create(lv_screen_active());
+  if (!cover) return;
+  page_cover = cover;
+  lv_obj_null_on_delete(&page_cover);
+  lv_obj_remove_style_all(cover);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_FLOATING>(cover, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(cover, false);
+  lv_obj_set_size(cover, lv_pct(100), lv_pct(100));
+  lv_obj_center(cover);
+  lv_obj_add_event_cb(cover, [](lv_event_t *event) {
+    auto *panel = static_cast<lv_obj_t *>(lv_event_get_user_data(event));
+    if (!lv_obj_is_visible(panel) ||
+        lv_obj_get_style_opa(lv_obj_get_parent(panel), LV_PART_MAIN) != LV_OPA_COVER) return;
+    // The panel's own check accounts for opacity, bounds and rounded corners.
+    lv_obj_send_event(panel, LV_EVENT_COVER_CHECK, lv_event_get_param(event));
+  }, LV_EVENT_COVER_CHECK, panel);
+}
+#endif
+
 inline void media_control_destroy_modal() {
   MediaControlModalUi &ui = media_control_modal_ui();
   auto *closing = ui.active;
   media_control_clear_tab_content();
   lv_obj_t *overlay = ui.overlay;
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+  if (ui.page_cover) lv_obj_delete(ui.page_cover);
+#endif
   ui = MediaControlModalUi();
   control_modal_delete_overlay(ControlModalKind::MEDIA_CONTROL, overlay);
   media_control_notify_closed(closing);
@@ -4940,6 +4969,9 @@ inline void media_control_open_modal(MediaControlCtx *ctx) {
   ui.speaker_generation = speaker_generation++;
   ui.tab = media_control_visible_tabs(ctx).tabs[0];
   if (!ui.panel) return;
+#ifdef ESPCONTROL_LOW_HEAP_MEDIA_CONTROL
+  media_control_register_page_cover(ui.page_cover, ui.panel);
+#endif
   if (!ctx->group_only) set_clock_bar_modal_label(ctx->label);
 
   bool progress_tab_ready = true;

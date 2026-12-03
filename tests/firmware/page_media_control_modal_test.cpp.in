@@ -1069,12 +1069,69 @@ void test_numeric_inputs() {
   media_format_time(1e38f, time, sizeof(time));
   assert(std::strcmp(time, "--:--") == 0);
 }
+// @production-function media_control_register_page_cover
+
+void test_page_cover(lv_display_t* display) {
+  alignas(64) static std::array<uint8_t, 480 * 8 * 4> buffer{};
+  lv_display_set_buffers(display, buffer.data(), nullptr, buffer.size(), LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t*, uint8_t*) {
+    lv_display_flush_ready(d);
+  });
+  auto* screen = lv_screen_active();
+  auto* card = lv_obj_create(screen);
+  lv_obj_set_size(card, 300, 300);
+  lv_obj_set_pos(card, 0, 0);
+  int draws = 0;
+  lv_obj_add_event_cb(card, [](lv_event_t* e) {
+    ++*static_cast<int*>(lv_event_get_user_data(e));
+  }, LV_EVENT_DRAW_MAIN, &draws);
+  auto* overlay = lv_obj_create(lv_layer_top());
+  lv_obj_remove_style_all(overlay);
+  lv_obj_set_size(overlay, 300, 300);
+  auto* panel = lv_obj_create(overlay);
+  lv_obj_remove_style_all(panel);
+  lv_obj_set_pos(panel, 40, 40);
+  lv_obj_set_size(panel, 200, 200);
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+  lv_obj_set_style_radius(panel, 24, 0);
+
+  lv_obj_t* cover = nullptr;
+  media_control_register_page_cover(cover, panel);
+  assert(cover && !lv_obj_has_flag(cover, LV_OBJ_FLAG_CLICKABLE));
+  auto draws_card = [&](lv_area_t area) {
+    lv_refr_now(display);  // Flush pending geometry/style changes first.
+    draws = 0;
+    lv_obj_invalidate_area(screen, &area);
+    lv_refr_now(display);
+    return draws != 0;
+  };
+  const lv_area_t inside{80, 80, 95, 95};
+  assert(!draws_card(inside));
+  assert(draws_card({40, 40, 42, 42}));  // Rounded corner
+  assert(draws_card({20, 70, 50, 80}));  // Partly outside the panel
+  lv_obj_set_style_bg_opa(panel, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+  lv_obj_set_style_opa(overlay, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_opa(overlay, LV_OPA_COVER, 0);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, true);
+  assert(draws_card(inside));
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, false);
+  assert(!draws_card(inside));
+  lv_obj_delete(cover);
+  assert(!cover && draws_card(inside));
+  lv_obj_delete(overlay);
+  lv_obj_delete(card);
+}
+
 int main() {
   test_numeric_inputs();
   lv_init();
   auto* display = lv_display_create(480, 480);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_panels();
+  test_page_cover(display);
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);
