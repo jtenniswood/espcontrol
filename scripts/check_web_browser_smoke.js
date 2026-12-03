@@ -1521,7 +1521,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
       latest_version: "v1.13.0",
     }]));
     assert.strictEqual(
-      await firmwareCard.locator(".sp-fw-overview .sp-fw-btn").innerText(),
+      await firmwareCard.locator("#sp-fw-check-btn").innerText(),
       "Installing…",
       `${label}: install progress should stay in the action button`,
     );
