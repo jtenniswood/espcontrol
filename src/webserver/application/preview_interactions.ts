@@ -497,17 +497,17 @@ export function createPreviewInteractionsFeature(
                 else if (target) els.clockBarItems?.[target.dataset.clockbarItem]?.focus();
                 else els.topbar.focus();
             });
-            els.topbar.addEventListener("contextmenu", function (this: any, e?: any) {
+            topbar.addEventListener("contextmenu", event => {
                 if (isConfigLocked()) {
-                    e.preventDefault();
+                    event.preventDefault();
                     return;
                 }
-                var target: any = e.target.closest("[data-clockbar-item]");
-                if (!target)
-                    return;
-                e.preventDefault();
-                e.stopPropagation();
-                showClockBar(e, target.getAttribute("data-clockbar-item"));
+                const item = (event.target as HTMLElement).closest<HTMLElement>("[data-clockbar-item]")?.dataset.clockbarItem;
+                if (!item && !state.clockBarLayoutSupported) return;
+                event.preventDefault();
+                event.stopPropagation();
+                hideAddButton();
+                showClockBar(event, item);
             });
         }
         function isBackExitTarget(this: any, e?: any, target?: any) {

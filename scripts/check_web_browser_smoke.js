@@ -10017,6 +10017,12 @@ async function assertEditableClockBar(browser, testCase) {
       }
       throw new Error("No blank clock-bar space for the add button");
     });
+    await page.mouse.click(blank.x, blank.y, {button: "right"});
+    await action("Add element").click();
+    await overlay.getByText("Add clock bar element", {exact: true}).waitFor();
+    await overlay.locator(".sp-settings-close").click();
+    await overlay.waitFor({state: "hidden"});
+    await existingItem.hover();
     await page.mouse.move(blank.x, blank.y);
     await hoverAdd.waitFor();
     assert.equal(await toolbar.isVisible(), false, "hovering leaves the selection toolbar hidden");

@@ -63,7 +63,7 @@ export interface PreviewContextMenuFeature {
     contains(target?: any): boolean;
     cardSizeOptions(slot?: any, context?: any): any[];
     showSelection(event?: any): void;
-    showClockBar(event?: any, item?: any): void;
+    showClockBar(event: MouseEvent, item?: string): void;
     showCard(event?: any, slot?: any): void;
     showBack(event?: any): void;
     showEmpty(event?: any, position?: any): void;
@@ -395,15 +395,16 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             if (!clockBarItems().includes(item)) return;
             dependencies.selection.selectClockBarMenuItem(item);
         }
-        if (!state.clockBarSelectedItems.length) return;
+        const blankSpace = !item && event.type === "contextmenu";
+        if (blankSpace ? !state.clockBarLayoutSupported : !state.clockBarSelectedItems.length) return;
         hideContextMenu();
-        const anchor = !item && event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
+        const anchor = !item && !blankSpace && event.currentTarget instanceof HTMLElement ? event.currentTarget.getBoundingClientRect() : null;
         const point = anchor ? { clientX: anchor.left, clientY: anchor.bottom } : event;
         ctxMenu = document.createElement("div");
         ctxMenu.className = "sp-ctx-menu";
         if (state.clockBarLayoutSupported) {
             ctxMenu.classList.add("sp-clockbar-menu");
-            addEditableClockBarMenuItems(point);
+            addEditableClockBarMenuItems(point, blankSpace ? [] : state.clockBarSelectedItems);
         } else {
             addClockBarMenuItems(item);
         }
@@ -411,10 +412,9 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         positionMenu(ctxMenu, point);
         if (anchor) ctxMenu.querySelector('[role="button"]')?.focus({ preventScroll: true });
     }
-    function addEditableClockBarMenuItems(point: { clientX: number; clientY: number }) {
+    function addEditableClockBarMenuItems(point: { clientX: number; clientY: number }, selectedIds: readonly string[]) {
         const layout = dependencies.clockBar.layout();
-        const selected = layout.items.filter(item => state.clockBarSelectedItems.includes(item.id));
-        const ids = selected.map(item => item.id);
+        const ids = layout.items.filter(item => selectedIds.includes(item.id)).map(item => item.id);
         const room = CLOCK_BAR_MAX_ITEMS - layout.items.length;
         const selection = dependencies.selection;
         async function save(action: () => Promise<boolean>) {
