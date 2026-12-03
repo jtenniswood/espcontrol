@@ -15,7 +15,7 @@ struct NotificationPopup {
              int seconds, bool image) {
     const bool acquire = phase_ == Phase::IDLE;
     title = heading;
-    message = body;
+    message = body.find_first_not_of(" \t\r\n\f\v") == std::string::npos ? "" : body;
     message_id = id;
     timeout_ms = seconds <= 0 ? 0 : seconds > INT32_MAX / 1000 ? INT32_MAX : seconds * 1000;
     phase_ = image ? Phase::LOADING : Phase::TEXT;

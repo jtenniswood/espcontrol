@@ -139,9 +139,13 @@ script:
           lv_label_set_display_text(id(image_notif_modal_message_shadow), popup.message.c_str());
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_title_row), !has_title);
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_message_row), !has_message);
-          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_caption), !has_title && !has_message);
-          apply_text_width_compensation(id(image_notif_modal_title));
-          apply_text_width_compensation(id(image_notif_modal_title_shadow));
+          auto *caption = id(image_notif_modal_caption);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(caption, !has_title && !has_message);
+          lv_obj_set_style_pad_row(caption, has_title && has_message ? 6 : 0, LV_PART_MAIN);
+          for (auto *title : {id(image_notif_modal_title), id(image_notif_modal_title_shadow)}) {
+            lv_obj_set_style_transform_pivot_y(title, has_message ? 0 : lv_pct(100), LV_PART_MAIN);
+            apply_text_width_compensation(title);
+          }
           apply_text_width_compensation(id(image_notif_modal_message));
           apply_text_width_compensation(id(image_notif_modal_message_shadow));
           if (popup.fit) {
