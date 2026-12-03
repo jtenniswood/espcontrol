@@ -27,6 +27,8 @@ python3 screen-captures/capture.py PANEL_ADDRESS light-modal
 
 The command creates `screen-captures/images/light-modal.png`. Choose a fresh name for each capture. For a panel with web authentication enabled, download through the browser.
 
+For agent-led visual checks, use the [test-display-screen skill](../.agents/skills/test-display-screen/SKILL.md).
+
 ## Recreate a shot
 
 Export a layout backup using **System → Backup → Export** and record the panel model, firmware version or Git commit, page and modal. Home Assistant values and live artwork reflect the moment you capture them. Review images before publishing them because the PNG includes any private information visible on the panel.
