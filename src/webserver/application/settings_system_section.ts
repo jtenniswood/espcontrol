@@ -3,10 +3,8 @@ import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
 import {
-    firmwareInfoFromPublicManifest,
-    firmwareInfosFromPublicVersions,
-    publicFirmwareManifestUrl,
-    publicFirmwareVersionsUrl,
+    firmwareReleaseChannelPaths,
+    parseFirmwareReleaseChannel,
 } from "./firmware_metadata";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
 import type { FirmwareUpdateFeature } from "./firmware_update_state";
@@ -37,7 +35,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
+    requestApi: Pick<ApplicationApiFeature, "post" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
@@ -53,13 +51,12 @@ export function createSettingsSystemSectionFeature(
     const {
         controlsVisible: firmwareUpdateControlsVisible,
         latestInstallAction: latestFirmwareInstallAction,
+        olderStableAvailable,
         latestInfo: latestFirmwareInfo,
         renderStatus: renderFirmwareUpdateStatus,
         clearWebOtaFallback: clearFirmwareWebOtaFallback,
         startInstallRefresh: startFirmwareInstallRefresh,
         scheduleWebOtaFallback: scheduleFirmwareWebOtaFallback,
-        setPublicInfo: setPublicFirmwareInfo,
-        setPublicVersions: setPublicFirmwareVersions,
         syncUi: syncFirmwareUpdateUi,
         syncPreviousUi: syncPreviousFirmwareUi,
         selectedPreviousInfo: selectedPreviousFirmwareInfo,
@@ -111,6 +108,37 @@ export function createSettingsSystemSectionFeature(
         fwLatestRow.appendChild(fwLatestLabel);
         fwLatestRow.appendChild(fwLatestValue);
         els.fwLatestVersion = fwLatestValue;
+        const channelField = document.createElement("div");
+        channelField.className = "sp-field";
+        channelField.hidden = true;
+        const channelSelect = document.createElement("select");
+        channelSelect.className = "sp-select";
+        channelSelect.id = "sp-set-firmware-channel";
+        for (const channel of ["Stable", "Latest"]) {
+            const option = document.createElement("option");
+            option.value = option.textContent = channel;
+            channelSelect.appendChild(option);
+        }
+        channelSelect.addEventListener("change", async () => {
+            const channel = parseFirmwareReleaseChannel(channelSelect.value);
+            if (!channel || !state.firmwareReleaseChannel) return;
+            state.firmwareChecking = true;
+            renderFirmwareUpdateStatus();
+            try {
+                const query = "/set?option=" + encodeURIComponent(channel);
+                await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
+                await stateLoader.refreshFirmwareVersion();
+                if (state.firmwareReleaseChannel !== channel)
+                    state.firmwareInstallError = "The channel could not be changed. Try again when the display is idle.";
+            } finally {
+                state.firmwareChecking = false;
+                renderFirmwareUpdateStatus();
+            }
+        });
+        channelField.append(fieldLabel("Release channel", channelSelect.id), channelSelect);
+        fwOverview.appendChild(channelField);
+        els.fwChannelWrap = channelField;
+        els.fwChannelSelect = channelSelect;
         fwOverview.appendChild(fwCurrentRow);
         fwOverview.appendChild(fwLatestRow);
         var fwActions: any = document.createElement("div");
@@ -150,19 +178,31 @@ export function createSettingsSystemSectionFeature(
             state.firmwareChecking = true;
             renderFirmwareUpdateStatus();
             postFirmwareUpdateCheck();
-            requestApi.getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
-            }, { credentials: "omit" });
-            requestApi.getJsonQuietly(publicFirmwareVersionsUrl(), function (this: any, d?: any) {
-                setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d));
-            }, { credentials: "omit" });
-            setTimeout(function (this: any) {
+            void stateLoader.refreshFirmwareVersion().finally(() => {
                 state.firmwareChecking = false;
-                stateLoader.refreshFirmwareVersion();
                 renderFirmwareUpdateStatus();
-            }, 10000);
+            });
         });
         fwActions.appendChild(fwCheckBtn);
+        const restoreStable = createActionButton("sp-fw-btn", "Install Older Stable Firmware");
+        restoreStable.hidden = true;
+        restoreStable.addEventListener("click", () => {
+            if (!olderStableAvailable()) return;
+            const version = state.firmwareLatestVersion;
+            if (!window.confirm("Install Stable " + version + "? Export a backup first. The display will check your saved layout and restart if it can install this version.")) return;
+            state.firmwareInstallTargetVersion = version;
+            state.firmwareUpdateState = "INSTALLING";
+            state.firmwareInstallError = "";
+            renderFirmwareUpdateStatus();
+            void requestApi.post([
+                "/button/firmware__install_older_stable_firmware/press",
+                "/button/" + encodeURIComponent("Firmware: Install Older Stable Firmware") + "/press",
+            ], undefined, "Could not start the Stable install.");
+            startFirmwareInstallRefresh();
+        });
+        fwActions.appendChild(restoreStable);
+        els.fwRestoreStableBtn = restoreStable;
+
         els.fwCheckBtn = fwCheckBtn;
         fwOverview.appendChild(fwActions);
         var fwStatus: any = document.createElement("div");

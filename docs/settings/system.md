@@ -125,9 +125,15 @@ Open **System > Firmware** on your [device setup page](/features/setup). [Export
 
 Updates preserve saved settings. An **Update available** badge on the collapsed Firmware section can refer to either panel firmware or Wi-Fi firmware.
 
-### Stable Releases, Development Builds, and Custom Firmware
+### Release Channel
 
-Check the [release list](https://github.com/jtenniswood/espcontrol/releases) and the matching assets for your panel. Documentation follows the current source, so a documented option may require firmware newer than your installed release.
+Open **System > Firmware > Firmware updates > Release channel**. **Stable** is selected by default. Choose **Latest** to opt in to recent preview releases. The channel is saved on the panel and used by manual and automatic checks. Changing it does not install firmware.
+
+The browser installer offers Stable. If your model has no build on the selected channel, the panel keeps its installed firmware.
+
+If you're already running a newer release, choosing Stable keeps that release installed. Export a backup before choosing **Install Older Stable Firmware**. The display checks the saved layout and keeps the running firmware if Stable cannot read it. A backup created on newer firmware can require that newer firmware when you restore it.
+
+### Stable Releases, Development Builds, and Custom Firmware
 
 Built-in updates install released binaries. For custom ESPHome YAML, turn **Auto Update** off and use [manual ESPHome updates](/getting-started/manual-esphome-setup). Ethernet builds with `disable_updates: "true"` also use ESPHome OTA or USB.
 
