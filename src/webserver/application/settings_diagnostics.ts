@@ -1,8 +1,15 @@
 import type { ControlsFieldsFeature } from "./controls_fields";
 import type { ControlsShellFeature } from "./controls_shell";
+import type { ApplicationApiFeature } from "./api";
 
 export const DIAGNOSTICS_HASH = "#diagnostics";
 export const DIAGNOSTICS_CARD_ID = "sp-diagnostics-card";
+
+interface DiagnosticsCapabilities {
+    screen_capture?: boolean;
+    log_export?: boolean;
+    enabled?: boolean;
+}
 
 async function requestDiagnostic(path: string, type: string, failure: string): Promise<Response> {
     const response = await fetch(path, { cache: "no-store" });
@@ -62,9 +69,16 @@ async function captureFrame(canvas: HTMLCanvasElement): Promise<Blob> {
 export function buildDiagnosticsCard(
     makeCollapsibleCard: ControlsFieldsFeature["makeCollapsibleCard"],
     createActionButton: ControlsShellFeature["createActionButton"],
+    toggleRow: ControlsFieldsFeature["toggleRow"],
+    postSwitch: ApplicationApiFeature["postSwitch"],
 ): HTMLElement {
     const body = document.createElement("div");
     body.id = "sp-diagnostics-body";
+    const { row, input } = toggleRow("Enable Diagnostics", "sp-diagnostics-enabled", false) as {
+        row: HTMLElement;
+        input: HTMLInputElement;
+    };
+    row.hidden = true;
     const actions = document.createElement("div");
     actions.className = "sp-diagnostics-actions";
     actions.hidden = true;
@@ -94,34 +108,59 @@ export function buildDiagnosticsCard(
     dimensions.className = "sp-diagnostics-note sp-diagnostics-dimensions";
     dimensions.setAttribute("role", "status");
     preview.append(canvas, dimensions);
-    body.append(hint, actions, status, preview);
+    body.append(row, hint, actions, status, preview);
+
+    function clearPreview(): void {
+        if (download.hasAttribute("href")) URL.revokeObjectURL(download.href);
+        download.removeAttribute("href");
+        download.hidden = true;
+        preview.hidden = true;
+        dimensions.textContent = "";
+        canvas.width = canvas.height = 0;
+    }
+
+    async function getCapabilities(): Promise<DiagnosticsCapabilities> {
+        const response = await requestDiagnostic("/api/v1/diagnostics", "application/json", "Diagnostics are unavailable on this firmware.");
+        return await response.json() || {};
+    }
+
+    function showCapabilities(capabilities: DiagnosticsCapabilities): boolean {
+        capture.hidden = capabilities.screen_capture !== true;
+        logs.hidden = capabilities.log_export !== true;
+        const supported = !capture.hidden || !logs.hidden;
+        const active = supported && capabilities.enabled !== false;
+        // Older development builds can capture but do not have the toggle.
+        row.hidden = !supported || typeof capabilities.enabled !== "boolean";
+        input.checked = active;
+        actions.hidden = !active;
+        hint.hidden = !active || capture.hidden;
+        if (!active) clearPreview();
+        return supported;
+    }
 
     let checking = false;
-    let supported = false;
     let busy = false;
     async function checkSupport(): Promise<void> {
-        if (checking || supported) return;
+        if (checking || busy) return;
         checking = true;
+        input.disabled = true;
+        status.removeAttribute("data-error");
         status.textContent = "Checking diagnostics support…";
         try {
-            const response = await requestDiagnostic("/api/v1/diagnostics", "application/json", "Diagnostics are unavailable on this firmware.");
-            const capabilities = await response.json();
-            capture.hidden = capabilities?.screen_capture !== true;
-            logs.hidden = capabilities?.log_export !== true;
-            supported = !capture.hidden || !logs.hidden;
-            actions.hidden = !supported;
-            hint.hidden = capture.hidden;
-            status.textContent = supported ? "" : "Diagnostics are unavailable on this firmware.";
+            status.textContent = showCapabilities(await getCapabilities()) ? "" : "Diagnostics are unavailable on this firmware.";
         } catch {
-            status.textContent = "Diagnostics require a capture-enabled S3 development build.";
+            showCapabilities({});
+            status.textContent = "Update the display firmware to use Diagnostics.";
         } finally {
             checking = false;
+            input.disabled = false;
         }
     }
 
     async function run(message: string, action: () => Promise<void>, failure: string): Promise<void> {
         if (busy) return;
         busy = true;
+        input.disabled = true;
         capture.disabled = true;
         logs.disabled = true;
         status.removeAttribute("data-error");
@@ -134,18 +173,37 @@ export function buildDiagnosticsCard(
             status.textContent = error instanceof Error ? error.message : failure;
         } finally {
             busy = false;
+            input.disabled = false;
             capture.disabled = false;
             logs.disabled = false;
         }
     }
 
+    input.addEventListener("change", () => {
+        const desired = input.checked;
+        void run(desired ? "Enabling Diagnostics…" : "Disabling Diagnostics…", async () => {
+            try {
+                const response = await postSwitch("Diagnostics", desired);
+                if (!response?.ok) throw new Error("Could not change Diagnostics.");
+                // The standard switch API queues its action on the device loop.
+                for (let attempt = 0; attempt < 5; ++attempt) {
+                    const capabilities = await getCapabilities();
+                    if (capabilities.enabled === desired) {
+                        showCapabilities(capabilities);
+                        return;
+                    }
+                    await new Promise(resolve => window.setTimeout(resolve, 150));
+                }
+                throw new Error("The panel did not confirm the change. Reopen Diagnostics to check it.");
+            } catch (error) {
+                input.checked = !desired;
+                throw error;
+            }
+        }, "Could not change Diagnostics.");
+    });
     capture.addEventListener("click", () => {
         void run("Capturing…", async () => {
-            if (download.hasAttribute("href")) URL.revokeObjectURL(download.href);
-            download.removeAttribute("href");
-            download.hidden = true;
-            preview.hidden = true;
-            dimensions.textContent = "";
+            clearPreview();
             download.href = URL.createObjectURL(await captureFrame(canvas));
             download.hidden = false;
             preview.hidden = false;

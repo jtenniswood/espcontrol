@@ -12,14 +12,6 @@ substitutions:
   icon_font_file: "../../common/assets/fonts/espcontrol-icons.ttf"
   espcontrol_component_ref: "HEAD"
 
-esphome:
-  build_flags:
-    - "-DESPCONTROL_S3_SCREEN_CAPTURE"
-  on_boot:
-    - priority: -100
-      then:
-        - lambda: espcontrol::configure_display_capture(id(my_display), id(main_lvgl));
-
 esp32:
   partitions: "../../common/device/partitions_16mb_card_images.csv"
 
@@ -29,12 +21,6 @@ wifi:
 
 packages:
   espcontrol: !include packages.yaml
-
-logger:
-  on_message:
-    level: DEBUG
-    then:
-      - lambda: espcontrol::record_diagnostic_log(message);
 
 web_server:
   js_url: ""

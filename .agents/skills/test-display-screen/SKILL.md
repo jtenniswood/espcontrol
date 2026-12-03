@@ -1,11 +1,11 @@
 ---
 name: test-display-screen
-description: Capture and inspect the real EspControl panel when asked to test firmware UI, verify a rendered page or modal, or get a physical display screenshot. Currently supports the 4-inch Guition 4848S040 (ESP32-S3) running capture-enabled development firmware.
+description: Capture and inspect a real EspControl panel when asked to test firmware UI, verify a rendered page or modal, or get a physical display screenshot. Use on an EspControl display with System → Diagnostics enabled.
 ---
 
 # Test an EspControl display screen
 
-Capture the rendered pixels from the physical panel and use the PNG as evidence for the requested visual check. Use the address supplied by the user. In the local test setup, the 4-inch S3 is at `192.168.6.105`. Its capture-enabled development build provides **System → Diagnostics** and returns a native 480 × 480 frame.
+Capture the rendered pixels from the physical panel and use the PNG as evidence for the requested visual check. Use the address supplied by the user. In the local test setup, the 4-inch S3 is at `192.168.6.105`. **System → Diagnostics** must be enabled. Each capture uses the panel's native resolution.
 
 ## Put the panel in the requested view
 
@@ -15,7 +15,7 @@ Keep capture read-only by default. Use the `flash-displays` skill if the user al
 
 ## Capture and inspect
 
-From the active EspControl checkout, use the repository's Python downloader. Run a copy from a temporary directory so captures stay out of the working tree. Replace the example address for a different S3 and give each test frame a descriptive filename.
+From the active EspControl checkout, use the repository's Python downloader. Run a copy from a temporary directory so captures stay out of the working tree. Replace the example address for a different panel and give each test frame a descriptive filename.
 
 ```sh
 repo_root=$(git rev-parse --show-toplevel) &&

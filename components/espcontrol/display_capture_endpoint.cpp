@@ -1,6 +1,7 @@
 #include "display_capture_endpoint.h"
 
-#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+#ifdef USE_WEBSERVER
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
@@ -12,7 +13,9 @@
 #include <esp_heap_caps.h>
 
 #include "esphome/components/lvgl/lvgl_esphome.h"
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
 #include "esphome/components/mipi_rgb/mipi_rgb.h"
+#endif
 #include "esphome/components/web_server_idf/web_server_idf.h"
 #include "esphome/core/application.h"
 #include "panel_identity.h"
@@ -35,6 +38,7 @@ constexpr size_t LOG_HISTORY_BYTES = LOG_ENTRIES * LOG_LINE_BYTES;
 using LogBuffer = std::unique_ptr<char, decltype(&heap_caps_free)>;
 LogBuffer log_history{nullptr, heap_caps_free};
 std::mutex log_mutex;
+std::atomic<bool> diagnostics_enabled{false};
 size_t next_log_entry = 0;
 size_t log_entry_count = 0;
 
@@ -72,13 +76,26 @@ void copy_log_line(std::string_view message, char *output) {
 }
 
 // All source state is read and written on the ESPHome loop.
-struct CaptureSource {
-  esphome::mipi_rgb::MipiRgb *display{nullptr};
-  esphome::lvgl::LvglComponent *lvgl{nullptr};
-  unsigned presented_rotation{0};
-};
+esphome::lvgl::LvglComponent *capture_lvgl = nullptr;
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+esphome::mipi_rgb::MipiRgb *capture_display = nullptr;
+unsigned presented_rotation = 0;
 
-CaptureSource source;
+void remember_presented_rotation(lv_event_t *) {
+  if (!capture_lvgl->is_paused())
+    presented_rotation = static_cast<unsigned>(capture_lvgl->get_rotation());
+}
+
+void track_presented_rotation(bool enabled) {
+  if (!capture_lvgl) return;
+  auto *display = capture_lvgl->get_disp();
+  lv_display_remove_event_cb_with_user_data(display, remember_presented_rotation, nullptr);
+  if (enabled) {
+    presented_rotation = static_cast<unsigned>(capture_lvgl->get_rotation());
+    lv_display_add_event_cb(display, remember_presented_rotation, LV_EVENT_REFR_READY, nullptr);
+  }
+}
+#endif
 
 struct FrameSnapshot {
   std::mutex mutex;
@@ -92,15 +109,76 @@ struct FrameSnapshot {
   std::unique_ptr<uint8_t, decltype(&heap_caps_free)> pixels{nullptr, heap_caps_free};
 };
 
+#ifndef ESPCONTROL_S3_SCREEN_CAPTURE
+struct FlushCapture {
+  FrameSnapshot &frame;
+  int rows_copied{0};
+};
+
+void capture_flush(lv_event_t *event) {
+  auto &capture = *static_cast<FlushCapture *>(lv_event_get_user_data(event));
+  auto &frame = capture.frame;
+  auto *display = static_cast<lv_display_t *>(lv_event_get_target(event));
+  const auto &area = *static_cast<const lv_area_t *>(lv_event_get_param(event));
+  const auto *buffer = lv_display_get_buf_active(display);
+  const size_t row_bytes = static_cast<size_t>(frame.width) * sizeof(uint16_t);
+  if (!buffer || area.x1 != 0 || area.x2 != frame.width - 1 || area.y1 != capture.rows_copied ||
+      area.y2 < area.y1 || area.y2 >= frame.height || buffer->header.stride < row_bytes)
+    return;
+  const auto rows = static_cast<size_t>(area.y2 - area.y1 + 1);
+  if ((rows - 1) * buffer->header.stride + row_bytes > buffer->data_size) return;
+
+  const bool swapped = lv_display_get_color_format(display) == LV_COLOR_FORMAT_RGB565_SWAPPED;
+  auto *destination = frame.pixels.get() + area.y1 * row_bytes;
+  for (size_t y = 0; y < rows; ++y, destination += row_bytes) {
+    const auto *source = buffer->data + y * buffer->header.stride;
+    if (swapped) {
+      std::memcpy(destination, source, row_bytes);
+    } else {
+      // ESPHome's P4 draw buffers use little-endian RGB565. Keep the frame
+      // endpoint's existing big-endian format for browser and CLI clients.
+      for (size_t x = 0; x < row_bytes; x += 2) {
+        destination[x] = source[x + 1];
+        destination[x + 1] = source[x];
+      }
+    }
+  }
+  capture.rows_copied = area.y2 + 1;
+}
+#endif
+
 void copy_frame(FrameSnapshot &frame) {
-  if (!source.display || source.lvgl->is_paused()) return;
-  frame.width = source.display->get_width_internal();
-  frame.height = source.display->get_height_internal();
-  frame.rotation = source.presented_rotation;
+  if (!diagnostics_enabled.load(std::memory_order_acquire) || !capture_lvgl || capture_lvgl->is_paused()) return;
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  if (!capture_display) return;
+  frame.width = capture_display->get_width_internal();
+  frame.height = capture_display->get_height_internal();
+  frame.rotation = presented_rotation;
+#else
+  auto *display = capture_lvgl->get_disp();
+  const auto format = lv_display_get_color_format(display);
+  if (format != LV_COLOR_FORMAT_RGB565 && format != LV_COLOR_FORMAT_RGB565_SWAPPED) return;
+  frame.width = lv_display_get_horizontal_resolution(display);
+  frame.height = lv_display_get_vertical_resolution(display);
+#endif
   frame.size = static_cast<size_t>(frame.width) * frame.height * sizeof(uint16_t);
   frame.pixels.reset(static_cast<uint8_t *>(heap_caps_malloc(frame.size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
-  if (frame.pixels && !source.display->copy_presented_frame(frame.pixels.get(), frame.size))
+  if (!frame.pixels) return;
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  if (!capture_display->copy_presented_frame(frame.pixels.get(), frame.size))
     frame.pixels.reset();
+#else
+  // Collect the actual LVGL output for one full refresh before the driver's
+  // physical rotation. No DSI driver override or persistent frame buffer is
+  // needed, and the active screen, modals and top layer compose as usual.
+  FlushCapture capture{frame};
+  if (lv_display_add_event_cb(display, capture_flush, LV_EVENT_FLUSH_START, &capture)) {
+    lv_obj_invalidate(lv_display_get_screen_active(display));
+    lv_refr_now(display);
+    lv_display_remove_event_cb_with_user_data(display, capture_flush, &capture);
+  }
+  if (capture.rows_copied != frame.height) frame.pixels.reset();
+#endif
 }
 
 void send_unavailable(httpd_req_t *request, const char *message) {
@@ -167,7 +245,15 @@ class DisplayCaptureHandler final : public AsyncWebHandler {
       return;
     }
     if (url == DIAGNOSTICS_INFO) {
-      request->send(200, "application/json", "{\"screen_capture\":true,\"log_export\":true}");
+      request->send(200, "application/json", diagnostics_enabled.load(std::memory_order_acquire)
+          ? "{\"screen_capture\":true,\"log_export\":true,\"enabled\":true}"
+          : "{\"screen_capture\":true,\"log_export\":true,\"enabled\":false}");
+      return;
+    }
+    if (!diagnostics_enabled.load(std::memory_order_acquire)) {
+      httpd_resp_set_status(raw, "409 Conflict");
+      httpd_resp_set_type(raw, "text/plain");
+      httpd_resp_send(raw, "Enable Diagnostics in the System tab first.", HTTPD_RESP_USE_STRLEN);
       return;
     }
     if (url == DIAGNOSTICS_LOGS) {
@@ -209,7 +295,9 @@ class DisplayCaptureHandler final : public AsyncWebHandler {
 }  // namespace
 
 void record_diagnostic_log(const char *message) {
+  if (!diagnostics_enabled.load(std::memory_order_acquire)) return;
   std::lock_guard<std::mutex> lock(log_mutex);
+  if (!diagnostics_enabled.load(std::memory_order_relaxed)) return;
   if (!log_history)
     log_history.reset(static_cast<char *>(heap_caps_malloc(LOG_HISTORY_BYTES, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
   if (!log_history) return;
@@ -218,16 +306,28 @@ void record_diagnostic_log(const char *message) {
   if (log_entry_count < LOG_ENTRIES) ++log_entry_count;
 }
 
-void configure_display_capture(esphome::mipi_rgb::MipiRgb *display, esphome::lvgl::LvglComponent *lvgl) {
-  if (lvgl->get_disp() == nullptr || lvgl->is_failed()) return;
-  source = {display, lvgl, static_cast<unsigned>(lvgl->get_rotation())};
+void set_diagnostics_enabled(bool enabled) {
+  diagnostics_enabled.store(enabled, std::memory_order_release);
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  track_presented_rotation(enabled);
+#endif
+  if (!enabled) {
+    std::lock_guard<std::mutex> lock(log_mutex);
+    log_history.reset();
+    log_entry_count = 0;
+    next_log_entry = 0;
+  }
+}
 
-  // ESPHome registers its frame-presenting callback during LVGL setup. This
-  // boot-time callback follows it and records the rotation applied to the frame.
-  lv_display_add_event_cb(lvgl->get_disp(), [](lv_event_t *) {
-    if (!source.lvgl->is_paused())
-      source.presented_rotation = static_cast<unsigned>(source.lvgl->get_rotation());
-  }, LV_EVENT_REFR_READY, nullptr);
+void configure_display_capture(esphome::display::Display *display, esphome::lvgl::LvglComponent *lvgl) {
+  if (lvgl->get_disp() == nullptr || lvgl->is_failed()) return;
+  capture_lvgl = lvgl;
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  capture_display = static_cast<esphome::mipi_rgb::MipiRgb *>(display);
+  track_presented_rotation(diagnostics_enabled.load(std::memory_order_acquire));
+#else
+  (void) display;
+#endif
 }
 
 void register_display_capture_endpoint(esphome::web_server_idf::AsyncWebServer &server) {

@@ -57,9 +57,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
-#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   espcontrol::register_display_capture_endpoint(*server);
-#endif
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
   register_local_sensor_endpoint(*server);

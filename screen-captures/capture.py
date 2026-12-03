@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Save the current frame of an EspControl S3 as a lossless PNG."""
+"""Save the current frame of an EspControl display as a lossless PNG."""
 
 from argparse import ArgumentParser
 from array import array
@@ -55,8 +55,8 @@ def png_chunk(kind, data):
 
 
 def frame_png(width, height, rotation, raw_pixels):
-    # The S3 sends big-endian RGB565. Undo LVGL's software rotation to match
-    # the panel's viewing orientation, using whole pixels without resampling.
+    # The panel sends big-endian RGB565. Apply its reported rotation using
+    # whole pixels without resampling.
     pixels = array("H", raw_pixels)
     if sys.byteorder == "little":
         pixels.byteswap()
@@ -109,7 +109,9 @@ def main():
         if error.code in {401, 403}:
             parser.exit(1, "Sign in to the panel dashboard and use Download capture under System → Diagnostics.\n")
         if error.code == 404:
-            parser.exit(1, "This firmware has no screen capture. Use the EspControl 4-inch S3 development firmware.\n")
+            parser.exit(1, "This firmware has no screen capture. Update the display firmware.\n")
+        if error.code == 409:
+            parser.exit(1, "Enable Diagnostics in the panel's System tab first.\n")
         if error.code == 503:
             parser.exit(1, "The display could not supply a frame. Wake the screen and try again.\n")
         parser.exit(1, f"The display returned HTTP {error.code}.\n")
