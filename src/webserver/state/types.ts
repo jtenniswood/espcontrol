@@ -125,7 +125,7 @@ export interface AppState {
   clockBarLayout: import("../model/clock_bar").ClockBarLayout | null;
   clockBarLayoutSupported: boolean;
   clockBarLayoutSaving: boolean;
-  clockBarSelectedItem: string;
+  clockBarSelectedItems: string[];
   activeTab: string;
   _indoorOn: boolean;
   _outdoorOn: boolean;

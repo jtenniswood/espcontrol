@@ -636,6 +636,7 @@ function composeApplicationContext(): ApplicationContext {
       renderPreview: () => preview.render(),
       renderButtonSettings: (force) => buttonSettings.render(force),
       showSelectionMenu: (event) => contextMenu.showSelection(event),
+      showClockBarMenu: (event) => contextMenu.showClockBar(event),
       contextMenuContains: (target) => contextMenu.contains(target),
       openVoiceServicesSettings: () => settingsHelpers.openVoiceServicesSettings(),
     },

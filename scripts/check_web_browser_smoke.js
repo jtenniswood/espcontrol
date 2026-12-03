@@ -9824,6 +9824,8 @@ async function assertClockBarSelectionDiscovery(browser) {
       if (scenario === 'empty') {
         assert.equal(await page.locator('.sp-clockbar-custom').count(), 0);
         await page.getByRole("group", {name: "Clock bar", exact: true}).press("Enter");
+        await page.getByRole('button', { name: 'Clock bar actions', exact: true }).press('Enter');
+        assert.equal(await page.locator('.sp-clockbar-menu').count(), 1, 'keyboard opens actions for an empty bar');
         await page.getByRole('button', { name: 'Add element', exact: true }).waitFor();
       } else {
         const network = page.locator('.sp-clockbar-custom[aria-label="Connectivity / settings"]');
@@ -9935,11 +9937,26 @@ async function assertEditableClockBar(browser, testCase) {
     const topbar = page.getByRole("group", { name: "Clock bar", exact: true });
     const toolbar = page.locator(".sp-selection-bar");
     const overlay = page.locator(".sp-settings-overlay");
+    const menu = page.locator(".sp-clockbar-menu");
+    const action = name => menu.getByRole("button", { name, exact: true });
+    const openActions = () => toolbar.getByRole("button", { name: "Clock bar actions" }).press("Enter");
+    async function command(name) {
+      await openActions();
+      await action(name).press("Enter");
+    }
+    async function move(name) {
+      await command("Move");
+      await action(name).press("Enter");
+    }
+    async function chooseElement(id) {
+      await command("Choose element");
+      await menu.locator(`[data-clockbar-choice="${id}"]`).press("Enter");
+    }
     await topbar.waitFor();
     assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
     await topbar.press("Enter");
     assert.equal(await overlay.isVisible(), false, "selecting the clock bar does not open a modal");
-    await toolbar.getByRole("button", { name: "Add element", exact: true }).press("Enter");
+    await command("Add element");
     assert.equal(await page.locator(".sp-topbar [data-clockbar-add]").count(), 0);
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
     assert.equal(await overlay.locator(".sp-field > .sp-field-label").count(), 4);
@@ -9965,7 +9982,7 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(await humidityItem.innerText(), "48.0%");
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
-    await page.getByRole("button", { name: "Duplicate", exact: true }).click();
+    await command("Duplicate");
     await overlay.getByLabel("Element", {exact:true}).waitFor();
     const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
     await overlay.getByRole("button", {name:"Save", exact:true}).click();
@@ -10027,27 +10044,25 @@ async function assertEditableClockBar(browser, testCase) {
     const network = clockBar.layout.items.find(item => item.type === "network");
     if (network) {
       await topbar.press("Enter");
-      await toolbar.getByRole("combobox", { name: "Choose clock bar element" }).selectOption(network.id);
+      await chooseElement(network.id);
       await page.setViewportSize({ width: 320, height: 740 });
       assert(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "clock bar actions fit on a phone");
-      const alignment = toolbar.getByRole("combobox", { name: "Move clock bar element", exact: true });
       clockBar.failSave = true;
-      await alignment.selectOption("middle");
-      await page.getByRole("alert").filter({ hasText: "Could not move" }).waitFor();
-      assert.equal(await alignment.inputValue(), "");
+      await move("Centre");
+      await page.locator(".sp-banner.sp-error").filter({ hasText: "Could not save the clock bar" }).waitFor();
       assert.equal(clockBar.layout.items.find(item => item.id === network.id).group, "right");
       clockBar.failSave = false;
-      for (const group of ["middle", "left", "right"]) {
-        await alignment.selectOption(group);
+      for (const [group, name] of [["middle", "Centre"], ["left", "Left"], ["right", "Right"]]) {
+        await move(name);
         await page.waitForFunction(({id, group}) => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === group, {id: network.id, group});
         if (group === "middle") {
           const ids = () => clockBar.layout.items.filter(item => item.group === "middle").map(item => item.id);
           const original = ids();
           assert.equal(original.at(-1), network.id, "moving appends to the destination group");
-          await alignment.selectOption("earlier");
+          await move("Earlier");
           await page.waitForFunction(id => Array.from(document.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")).at(-2)?.dataset.clockbarItem === id, network.id);
           assert.equal(ids().at(-2), network.id);
-          await alignment.selectOption("later");
+          await move("Later");
           await page.waitForFunction(id => Array.from(document.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")).at(-1)?.dataset.clockbarItem === id, network.id);
           assert.deepEqual(ids(), original);
         }
@@ -10058,20 +10073,20 @@ async function assertEditableClockBar(browser, testCase) {
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
       await topbar.press("Enter");
-      await toolbar.getByRole("button", { name: "Add element", exact: true }).click();
+      await command("Add element");
       await page.locator("#sp-clockbar-add-type").selectOption("network");
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       await topbar.press("Enter");
       const replacement = clockBar.layout.items.find(item => item.type === "network");
-      await toolbar.getByRole("combobox", { name: "Choose clock bar element" }).selectOption(replacement.id);
-      await alignment.selectOption("right");
+      await chooseElement(replacement.id);
+      await move("Right");
       await page.waitForFunction(() => document.querySelector('.sp-clockbar-right [data-clockbar-network]'));
       await topbar.press("Enter");
     }
     const connectivity = clockBar.layout.items.find(item => item.type === 'network');
     await page.locator(`[data-clockbar-item="${connectivity.id}"]`).click();
-    await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
+    await command("Duplicate");
     await overlay.getByRole('button', { name: 'Save', exact: true }).click();
     await overlay.waitFor({state:"hidden"});
     assert.equal(await page.locator('[data-clockbar-network]').count(), 2);
@@ -10097,6 +10112,41 @@ async function assertEditableClockBar(browser, testCase) {
     await page.setViewportSize(testCase.viewport);
     assert.deepEqual(errors, [], "clock bar editor raises no browser errors");
     await page.screenshot({ path: path.join(FAILURE_DIR, `editable-clock-bar-${testCase.slug}.png`) });
+    await topbar.press("Enter");
+    const visibleIds = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items => items.map(item => item.dataset.clockbarItem));
+    const first = topbar.locator(`[data-clockbar-item="${visibleIds[0]}"]`);
+    const second = topbar.locator(`[data-clockbar-item="${visibleIds[1]}"]`);
+    await first.click();
+    await second.click({ modifiers: ["Shift"] });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    const toggle = [process.platform === "darwin" ? "Meta" : "Control"];
+    await second.click({ modifiers: toggle });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "1 element selected");
+    await second.click({ modifiers: toggle });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    assert.equal(await toolbar.getByRole("button", { name: "Edit", exact: true }).count(), 0);
+    await openActions();
+    await action("Select multiple").click();
+    await second.click();
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "1 element selected");
+    await second.click();
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    const movingIds = visibleIds.slice(0, 2);
+    const alignGroup = clockBar.layout.items.find(item => item.id === movingIds[0]).group === "right" ? "left" : "right";
+    const beforeMove = clockBar.posts.length;
+    await move(alignGroup === "right" ? "Right" : "Left");
+    await page.waitForFunction(({ ids, group }) => ids.every(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === group),
+      { ids: movingIds, group: alignGroup });
+    assert.equal(clockBar.posts.length, beforeMove + 1, "bulk moves write one layout");
+    await openActions();
+    assert.equal(await action("Change Colour").count(), 0);
+    const beforeDuplicate = clockBar.layout.items.length;
+    await action("Duplicate 2 elements").press("Enter");
+    await page.waitForFunction(count => document.querySelectorAll("[data-clockbar-item]").length === count, beforeDuplicate + 2);
+    const beforeDelete = clockBar.posts.length;
+    await command("Delete 2 elements");
+    await page.waitForFunction(ids => ids.every(id => !document.querySelector(`[data-clockbar-item="${id}"]`)), movingIds);
+    assert.equal(clockBar.posts.length, beforeDelete + 1, "bulk deletes write one layout");
     // Blank clock bar space remains an entry point for empty and full layouts.
     clockBar.layout = { version: 1, items: [] };
     await page.waitForLoadState("networkidle");
@@ -10105,7 +10155,7 @@ async function assertEditableClockBar(browser, testCase) {
     await seedNativeDocument(page, nativeState);
     await topbar.click();
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
-    await toolbar.getByRole("button", {name:"Add element"}).click();
+    await command("Add element");
     await page.locator("#sp-clockbar-add-type").selectOption("network");
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
@@ -10119,13 +10169,15 @@ async function assertEditableClockBar(browser, testCase) {
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
     await topbar.press("Enter");
-    assert(await toolbar.getByRole("button", {name:"12-element limit reached"}).isDisabled());
-    assert.equal(await toolbar.locator("#sp-clockbar-element option").count(), 13);
+    await openActions();
+    assert(await action("12-element limit reached").isDisabled());
+    await action("Choose element").press("Enter");
+    assert.equal(await menu.locator("[data-clockbar-choice]").count(), 12);
     const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
     for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
     assert.equal(clockBar.layout.items.length, 12);
     const hidden = await topbar.locator('[data-overflow="true"]').first().getAttribute("data-clockbar-item");
-    await toolbar.getByRole("combobox", { name: "Choose clock bar element" }).selectOption(hidden);
+    await menu.locator(`[data-clockbar-choice="${hidden}"]`).press("Enter");
     await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
     await overlay.getByText("Edit clock bar element", { exact: true }).waitFor();
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));

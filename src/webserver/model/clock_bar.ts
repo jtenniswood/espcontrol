@@ -67,14 +67,19 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
   return result;
 }
 export function moveClockBarElement(layout: ClockBarLayout, id: string, group: ClockBarGroup, beforeId?: string): ClockBarLayout {
-  const moving = layout.items.find(item => item.id === id);
-  if (!moving || beforeId === id) return layout;
-  if (moving.group === group) {
-    const siblings = layout.items.filter(item => item.group === group);
-    if (siblings[siblings.indexOf(moving) + 1]?.id === beforeId) return layout;
-  }
-  const items = layout.items.filter(item => item.id !== id);
-  const before = beforeId ? items.findIndex(item => item.id === beforeId && item.group === group) : -1;
-  items.splice(before < 0 ? items.length : before, 0, { ...moving, group });
-  return { version: 1, items };
+  if (!layout.items.some(item => item.id === id) || beforeId === id) return layout;
+  return moveClockBarElements(layout, [id], group, beforeId);
+}
+
+export function moveClockBarElements(layout: ClockBarLayout, ids: readonly string[], group: ClockBarGroup, beforeId?: string): ClockBarLayout {
+  const groups: ClockBarGroup[] = ["left", "middle", "right"];
+  const moving = groups.flatMap(section => layout.items.filter(item => item.group === section && ids.includes(item.id)));
+  if (!moving.length || (beforeId && ids.includes(beforeId))) return layout;
+  const stationary = layout.items.filter(item => !ids.includes(item.id));
+  const before = beforeId ? stationary.findIndex(item => item.id === beforeId && item.group === group) : -1;
+  stationary.splice(before < 0 ? stationary.length : before, 0, ...moving.map(item => ({ ...item, group })));
+  const originalGroup = layout.items.filter(item => item.group === group);
+  const nextGroup = stationary.filter(item => item.group === group);
+  if (originalGroup.length === nextGroup.length && originalGroup.every((item, index) => item.id === nextGroup[index]?.id)) return layout;
+  return { version: 1, items: stationary };
 }

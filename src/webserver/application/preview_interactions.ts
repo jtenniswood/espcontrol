@@ -1,4 +1,4 @@
-import { moveClockBarElement, type ClockBarGroup } from "../model/clock_bar";
+import { moveClockBarElements, type ClockBarGroup } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
 import { state } from "../state/app_instance";
 import type { NativePageTransfersFeature } from "./native_page_transfers";
@@ -255,7 +255,7 @@ export function createPreviewInteractionsFeature(
                 const c = ctx();
                 c.setSelected(selected);
                 c.setLastClicked(selected.at(-1) ?? -1);
-                state.clockBarSelectedItem = "";
+                state.clockBarSelectedItems = [];
                 hideSettingsOverlay();
                 renderPreview();
             }, options);
@@ -342,13 +342,16 @@ export function createPreviewInteractionsFeature(
                 setTimeout(() => { clockBarDidDrag = false; }, 0);
                 if (!target || target.item === id || state.clockBarLayoutSaving) return;
                 const layout = dependencies.clockBar.layout();
+                const selected = state.clockBarSelectedItems;
+                const moving = selected.includes(id) ? selected : [id];
+                if (target.item && moving.includes(target.item)) return;
                 let before = target.item;
                 if (target.side === "after") {
                     const group = layout.items.filter(entry => entry.group === target.group);
                     const index = group.findIndex(entry => entry.id === target.item);
-                    before = group[index + 1]?.id;
+                    before = group.slice(index + 1).find(entry => !moving.includes(entry.id))?.id;
                 }
-                const next = moveClockBarElement(layout, id, target.group, before);
+                const next = moveClockBarElements(layout, moving, target.group, before);
                 if (next !== layout) void dependencies.clockBar.saveLayout(next);
             });
             els.topbar.addEventListener("dragend", () => {
@@ -367,15 +370,16 @@ export function createPreviewInteractionsFeature(
                 if (!target && !state.clockBarLayoutSupported) return;
                 e.preventDefault();
                 e.stopPropagation();
-                selectClockBarItem(target?.getAttribute("data-clockbar-item"));
+                selectClockBarItem(target?.getAttribute("data-clockbar-item"), e);
             });
             els.topbar.addEventListener("keydown", function (this: any, e?: any) {
                 if (isConfigLocked() || (e.key !== "Enter" && e.key !== " ")) return;
                 var target: any = e.target.closest("[data-clockbar-item]");
                 if (!target && !state.clockBarLayoutSupported) return;
                 e.preventDefault();
-                selectClockBarItem(target?.getAttribute("data-clockbar-item"));
-                if (state.clockBarSelectedItem) els.selectionBar?.querySelector("select, button")?.focus();
+                selectClockBarItem(target?.getAttribute("data-clockbar-item"), e);
+                if (state.clockBarSelectedItems.length && !e.shiftKey && !e.ctrlKey && !e.metaKey) els.selectionBar?.querySelector("select, button")?.focus();
+                else if (target) els.clockBarItems?.[target.dataset.clockbarItem]?.focus();
                 else els.topbar.focus();
             });
             els.topbar.addEventListener("contextmenu", function (this: any, e?: any) {
@@ -630,7 +634,7 @@ export function createPreviewInteractionsFeature(
             runtime.didDrag = false;
             return;
         }
-        state.clockBarSelectedItem = "";
+        state.clockBarSelectedItems = [];
         var c: any = ctx();
         if (e.shiftKey || e.ctrlKey || e.metaKey)
             e.preventDefault();

@@ -71,8 +71,8 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     }
     if (selected) {
       actions.classList.add("sp-has-delete");
-      actions.appendChild(button("Delete", "sp-delete-btn", async () => { if (await remove(selected.id)) dependencies.close(); }, "trash-can-outline"));
-      const duplicateButton = button("Duplicate", "sp-hide-btn", async () => { await duplicate(selected.id); }, "content-copy");
+      actions.appendChild(button("Delete", "sp-delete-btn", async () => { if (await remove([selected.id])) dependencies.close(); }, "trash-can-outline"));
+      const duplicateButton = button("Duplicate", "sp-hide-btn", async () => { await duplicate([selected.id]); }, "content-copy");
       duplicateButton.disabled = layout.items.length >= CLOCK_BAR_MAX_ITEMS;
       rightGroup.appendChild(duplicateButton);
     }
@@ -101,15 +101,22 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     actions.appendChild(rightGroup);
     type.select.focus();
   }
-  async function remove(id: string): Promise<boolean> {
-    return clockBar.saveLayout({ version: 1, items: clockBar.layout().items.filter(item => item.id !== id) });
+  async function remove(ids: readonly string[]): Promise<boolean> {
+    return clockBar.saveLayout({ version: 1, items: clockBar.layout().items.filter(item => !ids.includes(item.id)) });
   }
-  async function duplicate(id: string) {
-    const layout = clockBar.layout(); const item = layout.items.find(item => item.id === id);
-    if (!item || layout.items.length >= CLOCK_BAR_MAX_ITEMS) return;
-    const copy = { ...item, precision: Math.min(item.precision, 1), id: createClockBarElement(item.type, item.group, layout.items).id };
-    const items = [...layout.items]; items.splice(items.indexOf(item) + 1, 0, copy);
-    if (await clockBar.saveLayout({ version: 1, items })) open(copy.id);
+  async function duplicate(ids: readonly string[]): Promise<boolean> {
+    const layout = clockBar.layout();
+    const originals = layout.items.filter(item => ids.includes(item.id));
+    if (!originals.length || layout.items.length + originals.length > CLOCK_BAR_MAX_ITEMS) return false;
+    const items = [...layout.items];
+    const copies = originals.map(item => {
+      const copy = { ...item, precision: Math.min(item.precision, 1), id: createClockBarElement(item.type, item.group, items).id };
+      items.splice(items.indexOf(item) + 1, 0, copy);
+      return copy;
+    });
+    if (!await clockBar.saveLayout({ version: 1, items })) return false;
+    if (copies.length === 1 && copies[0]) open(copies[0].id);
+    return true;
   }
   return { open, remove, duplicate };
 }

@@ -233,8 +233,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "padding:14px var(--gap);background:var(--surface);" +
         "color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;user-select:none}" +
         ".sp-selection-bar.sp-visible{display:flex}" +
-        ".sp-clockbar-editable{cursor:pointer}.sp-clockbar-selection .sp-select{width:auto;max-width:100%}.sp-clockbar-move-error{flex-basis:100%}" +
-        ".sp-clockbar-selection{flex-wrap:wrap}.sp-clockbar-selection .sp-selection-actions{flex-wrap:wrap;flex-shrink:1}" +
+        ".sp-clockbar-editable{cursor:pointer}.sp-clockbar-menu{max-width:calc(100vw - 8px);max-height:calc(100dvh - 8px);overflow:auto}.sp-clockbar-menu .sp-ctx-item{white-space:normal;overflow-wrap:anywhere}.sp-clockbar-menu .sp-ctx-item:focus-visible{background:var(--accent-soft);outline-offset:-2px}.sp-clockbar-menu [aria-disabled=true]{opacity:.5;cursor:default}" +
         ".sp-selection-label{font-size:.85rem;color:var(--text2);margin-right:auto;min-width:0;" +
         "overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-selection-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}" +

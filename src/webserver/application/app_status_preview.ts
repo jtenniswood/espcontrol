@@ -395,10 +395,10 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             .replace(/\s?sp-selected/g, "");
         if (!active)
             el.className += " sp-clockbar-hidden";
-        if (state.clockBarSelectedItem === item)
+        if (state.clockBarSelectedItems.includes(item))
             el.className += " sp-selected";
         el.setAttribute("title", clockBarItemLabel(item));
-        el.setAttribute("aria-pressed", state.clockBarSelectedItem === item ? "true" : "false");
+        el.setAttribute("aria-pressed", state.clockBarSelectedItems.includes(item) ? "true" : "false");
     }
     function updateClockBarItemUi(this: any) {
         renderClockBarLayout();

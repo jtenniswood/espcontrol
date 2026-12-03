@@ -94,8 +94,8 @@ export function createClockBarFeature(
                 const next = value === undefined || (value && typeof value === "object" && "legacy" in value && value.legacy === true) ? null : parseClockBarLayout(value);
                 state.clockBarLayoutSupported = value !== undefined;
                 state.clockBarLayout = next;
-                if (state.clockBarLayoutSupported && !currentLayout().items.some(item => item.id === state.clockBarSelectedItem))
-                    state.clockBarSelectedItem = "";
+                if (state.clockBarLayoutSupported)
+                    state.clockBarSelectedItems = state.clockBarSelectedItems.filter(id => currentLayout().items.some(item => item.id === id));
                 discoveryKnown = true;
                 syncClockBarUi();
             } catch {
@@ -118,7 +118,7 @@ export function createClockBarFeature(
             if (!await dependencies.postLayout(JSON.stringify(normalized))) return false;
             state.clockBarLayout = normalized;
             discoveryKnown = true;
-            if (!normalized.items.some(item => item.id === state.clockBarSelectedItem)) state.clockBarSelectedItem = "";
+            state.clockBarSelectedItems = state.clockBarSelectedItems.filter(id => normalized.items.some(item => item.id === id));
             return true;
         } finally {
             state.clockBarLayoutSaving = false;
@@ -132,14 +132,14 @@ export function createClockBarFeature(
             enabled: !!state.clockBarOn,
             timeEnabled: !!state.clockBarTimeOn,
             nightModeEnabled: !!state.clockBarNightModeOn,
-            selectedItem: state.clockBarSelectedItem || "",
+            selectedItem: state.clockBarSelectedItems[0] || "",
         };
     }
     function applyClockBarControllerState(this: any, next?: any) {
         state.clockBarOn = next.enabled;
         state.clockBarTimeOn = next.timeEnabled;
         state.clockBarNightModeOn = next.nightModeEnabled;
-        state.clockBarSelectedItem = next.selectedItem;
+        if (!next.selectedItem) state.clockBarSelectedItems = [];
     }
     function clockBarUiState(this: any) {
         return clockBarControllerInstance.uiState(clockBarControllerState());
