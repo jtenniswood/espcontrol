@@ -85,6 +85,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "justify-content:center}" +
         ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview{opacity:0;transition:opacity .3s}" +
         ".sp-topbar .sp-network-preview::before,.sp-topbar .sp-voice-preview::before,.sp-clockbar-custom>.mdi::before{font-size:inherit;line-height:inherit}" +
+        // The battery glyphs occupy the middle half of their icon font advance.
+        ".sp-clockbar-editable .sp-clockbar-battery{min-width:0;padding-inline:3px;height:min(calc(var(--topbar-icon) + 2 * var(--preview-selection-width)),calc(100% - .45cqw))}" +
+        ".sp-clockbar-battery>.mdi{width:.5em;overflow:visible}" +
         ".sp-network-preview.sp-visible,.sp-voice-preview.sp-visible{opacity:1}" +
         ".sp-voice-preview:not(.sp-visible){display:none}" +
         ".sp-main{position:absolute;top:var(--grid-top);left:var(--grid-left);right:var(--grid-right);bottom:var(--grid-bottom);" +

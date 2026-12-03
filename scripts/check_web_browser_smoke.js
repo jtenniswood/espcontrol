@@ -10310,6 +10310,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.setViewportSize({ width: 320, height: 740 });
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({
       ...humidity, id: "full" + index, label: "Room humidity " + (index + 1), group: "right",
+      ...(index === 11 ? { type: "battery", label: "", entity: "sensor.battery_level" } : {}),
     }));
     await page.waitForLoadState("networkidle");
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -10323,7 +10324,18 @@ async function assertEditableClockBar(browser, testCase) {
     for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
     assert.equal(clockBar.layout.items.length, 12);
     assert(await topbar.locator('[data-overflow="true"]').count(), "crowded layouts still retain overflow elements");
-    await topbar.locator('[data-clockbar-item]:visible').first().click();
+    const battery = topbar.getByRole("button", { name: "Battery level", exact: true });
+    await battery.click();
+    assert(await battery.evaluate(item => {
+      const icon = item.querySelector(".mdi");
+      const itemRect = item.getBoundingClientRect();
+      const iconRect = icon.getBoundingClientRect();
+      const fontSize = parseFloat(getComputedStyle(icon).fontSize);
+      return item.classList.contains("sp-selected") &&
+        Math.abs(iconRect.width - fontSize / 2) < 1 &&
+        itemRect.width - iconRect.width <= 11 &&
+        Math.abs(itemRect.left + itemRect.right - iconRect.left - iconRect.right) < 2;
+    }), "the selected battery outline hugs the centred glyph");
     await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
     await overlay.getByText("Edit clock bar element", { exact: true }).waitFor();
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));

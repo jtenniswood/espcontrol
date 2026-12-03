@@ -296,6 +296,9 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 content.className = "mdi mdi-" + icon;
                 if (item.type === "network") content.setAttribute("data-clockbar-network", "");
             }
+            if (item.type === "battery" || item.type === "device_battery") {
+                element.classList.add("sp-clockbar-battery");
+            }
             element.appendChild(content);
             els.clockBarSections[item.group].appendChild(element);
             elements[item.id] = element;
