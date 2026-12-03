@@ -192,6 +192,7 @@ void PagePercentSliderRuntime::observed(uint32_t generation, std::string_view en
       if (source.entity != entity || (!attr.empty() && attr != attribute(source.kind))) continue;
       const auto old_percent = source.percent;
       const bool old_available = source.available, old_icon = source.icon_on;
+      const bool fan = source.kind == PagePercentSliderKind::FAN;
       if (attr.empty()) {
         const auto state = value.substr(0, HA_SHORT_STATE_MAX_LEN);
         const bool available = !fan_mode_trim(state).empty() && !fan_mode_equal(state, "unknown") &&
@@ -201,16 +202,18 @@ void PagePercentSliderRuntime::observed(uint32_t generation, std::string_view en
         if (copied) {
           source.seed_primary = true;
           source.seed_off = !active;
-          if (!source.live_fill) source.percent = source.seed_off ? 0 : source.seed_level;
+          if (!source.live_fill) source.percent = !fan && source.seed_off ? 0 : source.seed_level;
           if (!source.live_icon) source.icon_on = active;
         } else {
           source.live_primary = source.live_icon = true;
           source.icon_on = active;
           if (!active) {
-            source.live_fill = true;
+            if (!fan) {
+              source.live_fill = true;
+              source.percent = 0;
+            }
             ++source.write_revision;
             ++revision_;
-            source.percent = 0;
             clear_previews(*slot, i);
           }
         }
@@ -222,7 +225,7 @@ void PagePercentSliderRuntime::observed(uint32_t generation, std::string_view en
         if (copied) {
           source.seed_level = percent;
           source.seed_level_known = true;
-          if (!source.live_fill) source.percent = source.seed_off ? 0 : percent;
+          if (!source.live_fill) source.percent = !fan && source.seed_off ? 0 : percent;
           if (cover && !source.live_icon && !source.seed_primary) source.icon_on = percent > 0;
         } else {
           source.live_fill = true;
@@ -265,10 +268,15 @@ PagePercentSliderSnapshot PagePercentSliderRuntime::read(ConfigurationHandle han
     const auto& card = active_.card[i];
     if (card.card != handle.index) continue;
     const auto& source = active_.source[card.source];
+    // A fan can report its last speed while off. Keep the reported speed for
+    // the next On report, while displaying zero for the current Off report.
+    const bool fan_off = source.kind == PagePercentSliderKind::FAN &&
+                         (source.live_primary || source.seed_primary) && !source.icon_on;
+    const uint8_t reported_percent = fan_off ? 0 : source.percent;
     return {
-        source.kind,          card.preview ? card.percent : source.percent,
+        source.kind,          card.preview ? card.percent : reported_percent,
         source.available,     source.icon_on,
-        card.preview,         card.preview || source.live_fill || source.seed_level_known || source.seed_off,
+        card.preview,         card.preview || source.live_fill || source.seed_level_known || source.seed_off || fan_off,
         source.write_revision};
   }
   return {};

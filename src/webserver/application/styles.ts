@@ -344,6 +344,15 @@ export function createWebStyles(dragAnimation: boolean): string {
         "margin:-24px -24px 0 -24px;padding:24px 24px 0 24px}" +
         ".card-header h3{margin:0}" +
         ".card-body{padding-top:20px}" +
+        ".sp-diagnostics-actions{display:flex;flex-wrap:wrap;gap:8px}" +
+        ".sp-diagnostics-actions a{text-decoration:none}" +
+        ".sp-diagnostics-note,.sp-diagnostics-status{color:var(--text2);font-size:var(--text-sm);margin:0 0 12px}" +
+        ".sp-diagnostics-status:not(:empty){margin:12px 0 0;overflow-wrap:anywhere}" +
+        ".sp-diagnostics-status:empty{margin:0}.sp-diagnostics-status[data-error]{color:var(--danger)}" +
+        ".sp-diagnostics-preview{container-type:inline-size;display:grid;justify-items:center;width:min(100%,480px);margin:18px auto 0}" +
+        ".sp-diagnostics-preview img{display:block;max-width:100%;height:auto;border-radius:var(--radius)}" +
+        ".sp-diagnostics-dimensions{margin:8px 0 0}" +
+        "@container(min-width:480px){.sp-diagnostics-preview img{image-rendering:pixelated}}" +
         ".card-chevron{display:inline-flex;align-items:center;justify-content:center;" +
         "width:24px;height:24px;color:var(--text3);transition:transform .25s ease;flex-shrink:0}" +
         ".card-chevron svg{width:100%;height:100%}" +

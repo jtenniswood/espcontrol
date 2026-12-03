@@ -104,6 +104,7 @@ const char* weather_icon_for_state(const std::string&) {
   return "I";
 }
 static bool fahrenheit = false;
+bool display_forecast_low_first() { return false; }
 bool display_temperature_uses_fahrenheit() { return fahrenheit; }
 // @production-temperature-function temperature_unit_trim
 // @production-temperature-function temperature_unit_lower
@@ -152,7 +153,7 @@ Shell control_modal_open_shell(ControlModalKind kind, lv_obj_t* owner, int, cons
   assert(owner && lv_obj_has_flag(owner, LV_OBJ_FLAG_HIDDEN));
   assert(lv_obj_get_style_radius(owner, LV_PART_MAIN) == 12);
   auto* overlay = lv_obj_create(lv_layer_top());
-  auto* panel = lv_obj_create(overlay);
+  auto* panel = modal_test_create_panel(overlay);
   close_button = lv_button_create(panel);
   lv_obj_add_event_cb(
       close_button,
@@ -442,6 +443,7 @@ void test_weather_modal() {
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
+  lv_obj_create(lv_screen_active());  // Dashboard card beneath the modal.
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_weather_modal();

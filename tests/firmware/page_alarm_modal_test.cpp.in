@@ -199,7 +199,7 @@ ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int
                                            void (*close)()) {
   if (auto previous = service.active().close_callback) previous();
   auto* overlay = lv_obj_create(lv_layer_top());
-  auto* panel = lv_obj_create(overlay);
+  auto* panel = modal_test_create_panel(overlay);
   auto* back = lv_button_create(panel);
   lv_obj_add_event_cb(
       back,
@@ -216,7 +216,7 @@ ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int
 }
 std::array<lv_obj_t*, 12> keys{};
 lv_obj_t* pin_keypad_create(lv_obj_t* panel, ControlModalLayout, const lv_font_t*, const lv_font_t*,
-                            const lv_font_t*, int, lv_event_cb_t callback) {
+                            const lv_font_t*, int, lv_event_cb_t callback, bool) {
   const char* values[] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "submit"};
   auto* label = lv_label_create(panel);
   for (size_t i = 0; i < keys.size(); ++i) {
@@ -848,6 +848,7 @@ void draw_retirement(const DeviceUiLimits& limits) {
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
+  lv_obj_create(lv_screen_active());  // Dashboard card beneath the modal.
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   for (const auto& limits : DEVICE_UI_PROFILES) {
