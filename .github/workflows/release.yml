@@ -162,7 +162,7 @@ jobs:
       - name: Upload release web assets
         uses: actions/upload-artifact@v7
         with:
-          name: release-web-assets
+          name: ${{ inputs.publish && 'release-web-assets' || 'qualification-web-assets' }}
           path: dist/release-web-assets/
 
       - name: Run release preflight
@@ -459,7 +459,7 @@ jobs:
       - name: Download release web assets
         uses: actions/download-artifact@v8
         with:
-          name: release-web-assets
+          name: ${{ inputs.publish && 'release-web-assets' || 'qualification-web-assets' }}
           path: release-web-assets
 
       - name: Use release web assets

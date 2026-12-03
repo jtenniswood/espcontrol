@@ -1,3 +1,4 @@
+import { state } from "../state/app_instance";
 import type { EntityStateFeature } from "./entity_state";
 import type { ApplicationApiFeature } from "./api";
 
@@ -22,11 +23,13 @@ export function createFirmwareUpdatePostApiFeature(
         entityLookupNames("firmware_install_update").forEach(function (this: any, name?: any) {
             uniquePush(urls, "/button/" + encodeURIComponent(name) + "/press");
         });
-        rememberedPostUrls("update", entityName("firmware_update"), entityObjectIds("firmware_update"), "install")
-            .forEach(function (this: any, url?: any) { uniquePush(urls, url); });
-        entityLookupNames("firmware_update").forEach(function (this: any, name?: any) {
-            uniquePush(urls, "/update/" + encodeURIComponent(name) + "/install");
-        });
+        if (!state.firmwareReleaseChannel) {
+            rememberedPostUrls("update", entityName("firmware_update"), entityObjectIds("firmware_update"), "install")
+                .forEach(function (this: any, url?: any) { uniquePush(urls, url); });
+            entityLookupNames("firmware_update").forEach(function (this: any, name?: any) {
+                uniquePush(urls, "/update/" + encodeURIComponent(name) + "/install");
+            });
+        }
         post(urls, null, "Could not start firmware update.");
     }
     function postFirmwareUpdateCheck(this: any) {
