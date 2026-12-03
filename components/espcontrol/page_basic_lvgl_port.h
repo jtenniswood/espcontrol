@@ -8,6 +8,7 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <optional>
 
 #include "lvgl.h"
 
@@ -402,22 +403,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     media_layout_dirty_ = true;
     input_settling_ = false;
     return !input_cancel_pending_;
-  }
-  void preview_toggle(PageBindingToken token) {
-    if (token.shell >= Slots) return;
-    auto& shell = shells_[token.shell];
-    if (!same(shell.token, token) || !shell.definition) return;
-    const auto& definition = shell.definition->definition;
-    if (definition.kind != BasicCardKind::TOGGLE ||
-        (definition.entity.find("switch.") != 0 && definition.entity.find("light.") != 0)) return;
-    const auto source = state_.read_attribute({token.configuration, token.card}, definition.entity, {});
-    if (source.status != PageEntityStatus::AVAILABLE || (source.value != "on" && source.value != "off")) return;
-    const bool previewing = shell.toggle_preview >= 0 && !toggle_preview_expired(shell);
-    const bool shown_on = previewing ? shell.toggle_preview == 1 : source.value == "on";
-    shell.toggle_preview = shown_on ? 0 : 1;
-    shell.pending_ms = lv_tick_get();
-    shell.gesture_connection = state_.connection_generation();
-    paint(token.shell, token, false);
   }
   // Preview an accepted panel action in its originating card. This neither
   // mutates HA state nor dispatches a service call; pending display lasts 1.5s.
@@ -898,7 +883,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     for (auto& shell : shells_) {
       clear_cover(shell);
       cancel_position_gesture(shell);
-      shell.toggle_preview = -1;
       shell.token = {};
       shell.pressed = {};
       shell.definition = nullptr;
@@ -921,7 +905,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     clear_cover(s);
     const bool feedback=s.definition&&s.definition->definition.push_feedback;
     cancel_position_gesture(s);
-    s.toggle_preview = -1;
     s.token={};s.pressed={};s.definition=nullptr;s.back={};s.cell={};s.label=s.unit=s.number=nullptr;
     const auto &w=widgets_[index];espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);
     for(const auto selector:{static_cast<lv_style_selector_t>(LV_PART_MAIN),
@@ -1126,12 +1109,6 @@ class PageBasicLvglPort final:public PageRendererPort {
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
           number_slider_, temperature_, timer_, cover_toggle_, access_, calendar_, timezone_, alarm_,
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
-      if (s.toggle_preview >= 0) {
-        if (toggle_preview_expired(s))
-          s.toggle_preview = -1;
-        else
-          value.on = s.toggle_preview == 1;
-      }
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
       if(definition.folder_mode==BasicFolderMode::CHILDREN) {
@@ -1520,15 +1497,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (cover_toggle_) cover_toggle_->loop();
     if (access_) access_->loop();
     if (alarm_) alarm_->loop();
+    entity_update_since_.reset();
     if (media_layout_dirty_) return true;
-    for (const auto& shell : shells_)
-      if (shell.toggle_preview >= 0 && toggle_preview_expired(shell)) return true;
     if (media_)
       for (const auto& shell : shells_)
         if (shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell) &&
             static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
           return true;
-    return (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
+    const bool global_change = (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
            (alarm_ && alarm_->revision() != seen_alarm_) ||
            (timezone_ && timezone_->revision() != seen_timezone_) ||
            (calendar_ && calendar_->revision() != seen_calendar_) ||
@@ -1542,26 +1518,30 @@ class PageBasicLvglPort final:public PageRendererPort {
            (percent_slider_ && percent_slider_->revision() != seen_percent_slider_) ||
            (fan_status_ && fan_status_->revision() != seen_fan_status_) ||
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
-           visible_state_changed() || theme_.revision != seen_theme_ ||
+           theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
+    if (global_change) return true;
+    if (state_.revision() == seen_state_) return false;
+    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
+    entity_update_since_ = seen_state_;
+    for (size_t index = 0; index < Slots; ++index)
+      if (shell_changed(index)) return true;
+    seen_state_ = state_.revision();
+    return false;
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
-  bool visible_state_changed() const {
-    const auto revision = state_.revision();
-    if (revision == seen_state_) return false;
-    for (const auto &shell : shells_) {
-      if (!shell.definition || !shell.token.binding) continue;
-      if (state_.changed_since({shell.token.configuration, shell.token.card}, seen_state_)) return true;
-      // Child-indicator folders intentionally depend on their descendants.
-      for (size_t child = 0; child < shell.definition->summary_count; ++child)
-        if (state_.changed_since({shell.token.configuration, shell.definition->summary[child]}, seen_state_))
-          return true;
-    }
-    // Nothing visible changed. Remember this check without dirtying LVGL.
-    seen_state_ = revision;
+  bool shell_changed(size_t index) const override {
+    if (!entity_update_since_) return true;
+    const auto& shell = shells_[index];
+    if (!shell.definition || !shell.token.binding) return false;
+    const auto generation = shell.token.configuration;
+    if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
+    for (size_t child = 0; child < shell.definition->summary_count; ++child)
+      if (state_.changed_since({generation, shell.definition->summary[child]}, *entity_update_since_))
+        return true;
     return false;
   }
   bool collect_summary(const PageStore &store,PageId page_id,CardId *cards,size_t capacity,size_t &used)const {
@@ -1718,7 +1698,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint32_t timer_state_revision{0};
       uint32_t button_press_connection;
     };
-    int8_t toggle_preview{-1};
     float pending_target{-1};
     lv_indev_t* input{nullptr};
     PageForecastFrame* frame{nullptr};
@@ -1732,10 +1711,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
-  bool toggle_preview_expired(const Shell& shell) const {
-    return shell.gesture_connection != state_.connection_generation() ||
-           lv_tick_elaps(shell.pending_ms) >= 2000;
-  }
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}
@@ -3128,6 +3103,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
       seen_media_{0}, seen_artwork_{0};
   mutable uint64_t seen_state_{0};
+  mutable std::optional<uint64_t> entity_update_since_;
   PageBasicMemory memory_;
 };
 }  // namespace espcontrol::pages
