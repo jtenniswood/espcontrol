@@ -73,7 +73,7 @@ The clock bar is the narrow status area at the top of the panel. Enable it in **
 
 ### Add and arrange elements
 
-Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** and pick an element type to add it to that group. You can also right-click blank space and choose **Add element**, or select blank space and use **Clock bar actions (…) → Add element**. Select one element to **Edit** it. Set **Prominence** to **Subtle** to make it 40% transparent. The **…** menu also opens when you right-click an element.
+Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** and pick an element type to add it to that group. You can also right-click blank space and choose **Add element**, or focus the clock bar and press **Shift+F10**. Select one element to **Edit** it. Set **Prominence** to **Subtle** to make it 40% transparent. The **…** menu also opens when you right-click an element.
 
 Drag a selection box from blank clock-bar space to select multiple elements. Ctrl-click or Command-click toggles individual elements, and Shift-click selects a range. Drag one or more selected elements to move them between **Left**, **Centre**, and **Right** or reorder them within a group. A vertical line marks the insertion point. Use the **…** or right-click menu to set **Prominence**, duplicate, or delete the selection. Changes save immediately.
 

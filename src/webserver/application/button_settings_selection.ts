@@ -10,7 +10,6 @@ import type { GridFeature } from "./grid";
 import type { ButtonSettingsRenderQueueFeature } from "./button_settings_render_queue";
 import type { ControlsFieldsFeature } from "./controls_fields";
 
-const clockBarBackground = "@clock-bar";
 const clockBarGroupNames = { left: "Left", middle: "Centre", right: "Right" } as const;
 
 export interface ButtonSettingsSelectionFeature {
@@ -83,14 +82,12 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         if (!els.selectionBar || !selected.length) return false;
         els.selectionBar.className = "sp-selection-bar sp-visible";
         if (state.clockBarLayoutSupported) {
-            const background = selected[0] === clockBarBackground;
             const label = document.createElement("span");
             label.className = "sp-selection-label";
-            label.textContent = background ? "Clock bar selected" :
-                selected.length + (selected.length === 1 ? " element selected" : " elements selected");
+            label.textContent = selected.length + (selected.length === 1 ? " element selected" : " elements selected");
             const actions = document.createElement("div");
             actions.className = "sp-selection-actions";
-            if (selected.length === 1 && !background) {
+            if (selected.length === 1) {
                 const edit = createActionButton("sp-selection-btn sp-selection-btn-primary", "Edit", "pencil");
                 edit.disabled = state.clockBarLayoutSaving;
                 edit.addEventListener("click", openSelectedCardSettings);
@@ -226,7 +223,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return;
         if (state.clockBarSelectedItems.length) {
             if (state.clockBarLayoutSupported) {
-                if (state.clockBarSelectedItems.length === 1 && state.clockBarSelectedItems[0] !== clockBarBackground && !state.clockBarLayoutSaving)
+                if (state.clockBarSelectedItems.length === 1 && !state.clockBarLayoutSaving)
                     editor.open(state.clockBarSelectedItems[0]);
                 return;
             }
@@ -257,7 +254,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         const selected = state.clockBarSelectedItems;
         if (!item && editable) {
             clockBarAnchor = "";
-            applyClockBarSelection(selected[0] === clockBarBackground ? [] : [clockBarBackground]);
+            clearCardSelection();
             return;
         }
         if (!item || !clockBarItems().includes(item)) return;
@@ -274,7 +271,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         if (editable && (event?.ctrlKey || event?.metaKey)) {
             if (!selected.includes(item)) clockBarAnchor = item;
             applyClockBarSelection(selected.includes(item) ? selected.filter(id => id !== item) :
-                [...selected.filter(id => id !== clockBarBackground), item]);
+                [...selected, item]);
             return;
         }
         clockBarAnchor = item;

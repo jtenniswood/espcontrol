@@ -9830,10 +9830,16 @@ async function assertClockBarSelectionDiscovery(browser) {
       assert.equal(await page.locator('.sp-clockbar-item[aria-pressed="true"]').count(), 0);
       if (scenario === 'empty') {
         assert.equal(await page.locator('.sp-clockbar-custom').count(), 0);
-        await page.getByRole("group", {name: "Clock bar", exact: true}).press("Enter");
-        await page.getByRole('button', { name: 'Clock bar actions', exact: true }).press('Enter');
+        const topbar = page.getByRole("group", {name: "Clock bar", exact: true});
+        await topbar.click();
+        await topbar.press("Enter");
+        assert.equal(await page.locator('.sp-selection-bar.sp-visible').count(), 0, 'blank space cannot be selected');
+        await topbar.press("Shift+F10");
         assert.equal(await page.locator('.sp-clockbar-menu').count(), 1, 'keyboard opens actions for an empty bar');
-        await page.getByRole('button', { name: 'Add element', exact: true }).waitFor();
+        const add = page.getByRole('button', { name: 'Add element', exact: true });
+        assert(await add.evaluate(el => el === document.activeElement), 'the keyboard menu focuses Add element');
+        await add.press("Escape");
+        assert(await topbar.evaluate(el => el === document.activeElement), 'closing the menu returns focus to the clock bar');
       } else {
         const network = page.locator('.sp-clockbar-custom[aria-label="Settings"]');
         await network.click();
@@ -10274,8 +10280,8 @@ async function assertEditableClockBar(browser, testCase) {
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Delete", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
-      await topbar.press("Enter");
-      await command("Add element");
+      await topbar.press("Shift+F10");
+      await action("Add element").click();
       await typePicker.getByRole("button", { name: "Settings", exact: true }).click();
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
@@ -10283,7 +10289,6 @@ async function assertEditableClockBar(browser, testCase) {
       const replacement = clockBar.layout.items.find(item => item.type === "network");
       await dropInClockBarSlot(replacement.id, "right");
       await page.waitForFunction(() => document.querySelector('.sp-clockbar-right [data-clockbar-network]'));
-      await topbar.press("Enter");
     }
     const connectivity = clockBar.layout.items.find(item => item.type === 'network');
     const connectivityItem = page.locator(`[data-clockbar-item="${connectivity.id}"]`);
@@ -10327,7 +10332,17 @@ async function assertEditableClockBar(browser, testCase) {
     await page.setViewportSize(testCase.viewport);
     assert.deepEqual(errors, [], "clock bar editor raises no browser errors");
     await page.screenshot({ path: path.join(FAILURE_DIR, `editable-clock-bar-${testCase.slug}.png`) });
-    await topbar.press("Enter");
+    const blankPoint = await topbar.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      for (let x = bounds.left + 2; x < bounds.right; x += 2) {
+        const y = bounds.top + bounds.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (bar.contains(hit) && !hit.closest("[data-clockbar-item], [data-clockbar-add]")) return { x, y };
+      }
+      throw new Error("No blank clock bar space");
+    });
+    await page.mouse.click(blankPoint.x, blankPoint.y);
+    assert.equal(await toolbar.isVisible(), false, "clicking blank space clears the selected item without showing the toolbar");
     const visibleIds = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items => items.map(item => item.dataset.clockbarItem));
     const first = topbar.locator(`[data-clockbar-item="${visibleIds[0]}"]`);
     const second = topbar.locator(`[data-clockbar-item="${visibleIds[1]}"]`);
@@ -10366,14 +10381,14 @@ async function assertEditableClockBar(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await topbar.press("Enter");
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
-    await command("Add element");
+    await topbar.click({ button: "right" });
+    await action("Add element").click();
     await typePicker.getByRole("button", { name: "Illuminance", exact: true }).click();
     await page.locator("#sp-clockbar-entity").fill("sensor.room_illuminance");
     await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
-    assert.equal(clockBar.layout.items.length, 1, "the toolbar can populate an empty bar");
+    assert.equal(clockBar.layout.items.length, 1, "the right-click menu can populate an empty bar");
     const lux = topbar.locator(".sp-clockbar-value");
     assert.equal(await lux.innerText(), "--lx");
     await lux.evaluate(async reading => {
@@ -10485,8 +10500,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await topbar.press("Enter");
-    await openActions();
+    await topbar.press("Shift+F10");
     assert(await action("12-element limit reached").isDisabled());
     assert.equal(await action("Choose element").count(), 0);
     const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));

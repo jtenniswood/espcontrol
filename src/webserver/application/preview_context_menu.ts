@@ -63,7 +63,7 @@ export interface PreviewContextMenuFeature {
     contains(target?: any): boolean;
     cardSizeOptions(slot?: any, context?: any): any[];
     showSelection(event?: any): void;
-    showClockBar(event: MouseEvent, item?: string): void;
+    showClockBar(event: MouseEvent, item?: string, keyboard?: boolean): void;
     showCard(event?: any, slot?: any): void;
     showBack(event?: any): void;
     showEmpty(event?: any, position?: any): void;
@@ -127,7 +127,9 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
                 if (ev.key === "Escape") {
                     ev.stopPropagation();
                     hideContextMenu();
-                    document.getElementById("sp-clockbar-actions")?.focus();
+                    const origin = document.getElementById("sp-clockbar-actions") ??
+                        document.querySelector<HTMLElement>(".sp-topbar.sp-clockbar-editable");
+                    origin?.focus();
                 }
             });
         } else {
@@ -391,7 +393,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         document.body.appendChild(ctxMenu);
         positionMenu(ctxMenu, e);
     }
-    function showClockBarContextMenu(event: MouseEvent, item?: string) {
+    function showClockBarContextMenu(event: MouseEvent, item?: string, keyboard = false) {
         if (isConfigLocked() || state.clockBarLayoutSaving) return;
         if (item) {
             if (!clockBarItems().includes(item)) return;
@@ -412,7 +414,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         }
         document.body.appendChild(ctxMenu);
         positionMenu(ctxMenu, point);
-        if (anchor) ctxMenu.querySelector('[role="button"]')?.focus({ preventScroll: true });
+        if (anchor || keyboard) ctxMenu.querySelector('[role="button"]')?.focus({ preventScroll: true });
     }
     function addEditableClockBarMenuItems(selectedIds: readonly string[]) {
         const layout = dependencies.clockBar.layout();

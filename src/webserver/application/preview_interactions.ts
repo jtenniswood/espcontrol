@@ -539,15 +539,24 @@ export function createPreviewInteractionsFeature(
                 e.stopPropagation();
                 selectClockBarItem(target?.getAttribute("data-clockbar-item"), e);
             });
-            els.topbar.addEventListener("keydown", function (this: any, e?: any) {
-                if (e.target.closest("[data-clockbar-add]") || isConfigLocked() || (e.key !== "Enter" && e.key !== " ")) return;
-                var target: any = e.target.closest("[data-clockbar-item]");
-                if (!target && !state.clockBarLayoutSupported) return;
-                e.preventDefault();
-                selectClockBarItem(target?.getAttribute("data-clockbar-item"), e);
-                if (state.clockBarSelectedItems.length && !e.shiftKey && !e.ctrlKey && !e.metaKey) els.selectionBar?.querySelector("select, button")?.focus();
-                else if (target) els.clockBarItems?.[target.dataset.clockbarItem]?.focus();
-                else els.topbar.focus();
+            topbar.addEventListener("keydown", event => {
+                const element = event.target as HTMLElement;
+                if (element.closest("[data-clockbar-add]") || isConfigLocked()) return;
+                const target = element.closest<HTMLElement>("[data-clockbar-item]");
+                if (state.clockBarLayoutSupported && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+                    event.preventDefault();
+                    hideClockBarHover();
+                    const bounds = (target ?? topbar).getBoundingClientRect();
+                    const menuEvent = new MouseEvent("contextmenu", { clientX: bounds.left, clientY: bounds.bottom });
+                    showClockBar(menuEvent, target?.dataset.clockbarItem, true);
+                    return;
+                }
+                if (!target || (event.key !== "Enter" && event.key !== " ")) return;
+                event.preventDefault();
+                selectClockBarItem(target.dataset.clockbarItem, event);
+                if (state.clockBarSelectedItems.length && !event.shiftKey && !event.ctrlKey && !event.metaKey)
+                    els.selectionBar?.querySelector("select, button")?.focus();
+                else if (target.dataset.clockbarItem) els.clockBarItems?.[target.dataset.clockbarItem]?.focus();
             });
             topbar.addEventListener("contextmenu", event => {
                 if (isConfigLocked()) {
