@@ -534,11 +534,6 @@ inline std::string weather_forecast_response_template(const std::string &entity_
     "{{ out.unit or state_attr(entity, 'temperature_unit') or state_attr(entity, 'native_temperature_unit') or state_attr(entity, 'unit_of_measurement') or '' }}";
 }
 
-inline uint32_t next_weather_forecast_call_id() {
-  static uint32_t call_id = 1;
-  return call_id++;
-}
-
 inline WeatherForecastPendingRequest *weather_forecast_pending_requests() {
   static std::vector<WeatherForecastPendingRequest, EspControlExternalAllocator<WeatherForecastPendingRequest>>
       requests(WEATHER_FORECAST_PENDING_MAX);
@@ -819,7 +814,7 @@ inline void request_weather_forecast_entity(const std::string &entity_id,
 #endif
 
   esphome::api::HomeassistantActionRequest req;
-  uint32_t call_id = next_weather_forecast_call_id();
+  uint32_t call_id = next_ha_read_action_call_id();
   if (!ha_action_begin(req, "weather.get_forecasts", false, 2, call_id)) {
     apply_weather_forecast_unavailable_for_entity(entity_id);
     weather_forecast_schedule_retry(entity_id, day, "request setup failed");

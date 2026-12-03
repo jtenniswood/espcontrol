@@ -1,5 +1,6 @@
 # --- GENERATED:ICONS START ---
 - "\U000F0493"  # mdi-cog (Auto fallback)
+- "\U000F00ED"  # mdi-calendar (Agenda card icon)
 - "\U000F05AA"  # mdi-wifi-off (Guest Wi-Fi disabled)
 - "\U000F0156"  # mdi-close (Modal close button)
 - "\U000F024B"  # mdi-folder (Default subpage indicator)
@@ -528,6 +529,8 @@
 - "\U000F407E"  # material-symbol-travel
 - "\U000F407F"  # material-symbol-connecting-airports
 - "\U000F4080"  # material-symbol-airplanemode-inactive
+- "\U000F4081"  # material-symbol-event-upcoming
+- "\U000F4082"  # material-symbol-calendar-check
 # --- GENERATED:ICONS END ---
 
 # Filled Material Symbols for the cover art screensaver playback controls.

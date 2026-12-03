@@ -99,6 +99,11 @@ async def _apply_psram_allocator_choice():
 
 @coroutine_with_priority(CoroPriority.DIAGNOSTICS)
 async def to_code(config):
+    if config[CONF_ACTION_RESPONSES] and "lvgl" in CORE.config:
+        from esphome.components.lvgl.defines import add_lv_use
+
+        add_lv_use("buttonmatrix", "checkbox", "dropdown", "keyboard", "textarea")
+        cg.add_define("ESPCONTROL_FAMILY_CALENDAR_EDITOR")
     # Run before safe_mode's early return and before any preference consumers.
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")

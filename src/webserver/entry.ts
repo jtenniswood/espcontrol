@@ -106,8 +106,10 @@ import { createReconnectController } from "./features/reconnect";
 import { registerActionCardTypes } from "./cards/action";
 import { registerAlarmCardTypes } from "./cards/alarm";
 import { registerTimerCardTypes } from "./cards/timer";
+import { registerAgendaCardType } from "./cards/agenda";
 import { registerFlightsCardTypes } from "./cards/flights";
 import { registerCalendarCardTypes } from "./cards/calendar";
+import { registerFamilyCalendarCard } from "./cards/family_calendar";
 import { registerClimateCardTypes } from "./cards/climate";
 import { registerClockCardTypes } from "./cards/clock";
 import { createCoverLikeCardRegistration } from "./cards/cover_like_card";
@@ -162,7 +164,12 @@ function registerCards(context: ApplicationContext) {
   registerAlarmCardTypes(registry, context.configuration.accessClimateAlarm, context.controllers.renderQueue, fields, cardUi);
   registerTimerCardTypes(registry);
   registerFlightsCardTypes(registry, cardUi);
+  const supportsCalendarModal = () => context.configuration.native.supportsFamilyCalendar() &&
+    !context.layout.config.infoOnly && !context.layout.config.disabledCardTypes?.includes("family_calendar");
+  registerAgendaCardType(registry, cardUi, supportsCalendarModal);
   registerCalendarCardTypes(registry, context.configuration.dateTimeOptions, fields);
+  registerFamilyCalendarCard(registry, cardUi, fields, supportsCalendarModal,
+    () => context.configuration.native.supportsFamilyCalendarWrite());
   registerClimateCardTypes(
     registry,
     context.configuration.modalTabs,

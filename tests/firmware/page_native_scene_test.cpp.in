@@ -99,6 +99,7 @@ struct PageNativeModalStyles {
   TestStyle<PageAlarmModalEnvironment> alarm;
   TestStyle<PageExpandedImageModalEnvironment> image;
   TestStyle<PageWifiQrModalEnvironment> wifi;
+  PageFamilyCalendarStyle calendar;
   struct { void* owner{nullptr}; bool(*resolve)(void*,PageLocalModalOrigin,PageModalToken,PageNetworkStatusEnvironment&){nullptr}; void(*settings)(void*,bool){nullptr}; } network;
 };
 struct PageNativeModalSources {
@@ -109,6 +110,15 @@ struct PageNativeModalSources {
 struct PageNativeModalOrigins {
   void* owner; bool(*grid)(void*,PageBindingToken); bool(*local)(void*,PageLocalModalOrigin);
   bool(*interactive)(void*);
+};
+class PageFamilyCalendarModal {};
+class PageFamilyCalendarNext {
+ public:
+  void bind(PageBindingToken) {}
+  void unbind(PageBindingToken) {}
+  void clear() {}
+  bool loop(const PageStore&, const PageFamilyCalendarModal&, bool) { return false; }
+  bool label(PageBindingToken, char*, size_t) const { return false; }
 };
 class PageNativeModalBank : public PageRuntimeResources {
  public:
@@ -129,6 +139,7 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (type=="climate" || type=="climate_control") return ControlModalKind::CLIMATE;
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
+      if (type=="family_calendar") return ControlModalKind::FAMILY_CALENDAR;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
       if (basic_card_is_forecast(store, card.index)) {
         PageForecastSnapshot snapshot;
@@ -144,8 +155,12 @@ class PageNativeModalBank : public PageRuntimeResources {
     bool ready() const override { return page_native_command_ready() && !(context && context->retired && owner.held_retirement); }
     bool connected() const override { return online; }
     uint32_t connection_generation() const override { return connection; }
-    bool connected_for(ControlModalKind t) const override { return t==ControlModalKind::NETWORK_STATUS || online; }
-    uint32_t connection_generation_for(ControlModalKind t) const override { return t==ControlModalKind::NETWORK_STATUS?0:connection; }
+    bool connected_for(ControlModalKind t) const override {
+      return t==ControlModalKind::NETWORK_STATUS || t==ControlModalKind::FAMILY_CALENDAR || online;
+    }
+    uint32_t connection_generation_for(ControlModalKind t) const override {
+      return t==ControlModalKind::NETWORK_STATUS || t==ControlModalKind::FAMILY_CALENDAR ? 0 : connection;
+    }
     void* create(const PageStore& store,ConfigurationHandle card,PageModalToken token) override {
       assert(!context); context=new Context; context->token=token;
       const auto& row=*store.card(card);
@@ -164,6 +179,7 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
+      if (t.kind==ControlModalKind::FAMILY_CALENDAR) return s.calendar.font(s.calendar.owner,t,false) && s.calendar.font(s.calendar.owner,t,true);
       if (t.kind==ControlModalKind::WEATHER_FORECAST) { PageWeatherModalStyle e; return s.weather.resolve(s.weather.owner,t,c,e); }
       if (t.kind==ControlModalKind::SWITCH_CONFIRMATION) { PageConfirmationModalEnvironment e; return s.confirmation.resolve(s.confirmation.owner,t,c,e) && owner.confirm.bind(t,c); }
       if (t.kind==ControlModalKind::NETWORK_STATUS) { PageNetworkStatusEnvironment e; s.network.settings(s.network.owner,true); return s.network.resolve(s.network.owner,local,t,e); }
@@ -204,6 +220,7 @@ class PageNativeModalBank : public PageRuntimeResources {
   PageForecastRuntime& resources_forecasts;
   PageNativeModalOrigins origins;
   PageNativeModalStyles styles;
+  PageFamilyCalendarModal calendar;
   PageModalRuntime runtime_;
   PageRuntimeResourcesGroup<3> resources;
   bool initialized=false;
@@ -223,6 +240,7 @@ class PageNativeModalBank : public PageRuntimeResources {
   void stop() { runtime_.stop(); confirm.cancel(); alarm.cancel(); }
   PageModalRuntime& runtime() { return runtime_; }
   const PageModalRuntime& runtime() const { return runtime_; }
+  const PageFamilyCalendarModal& family_calendar() const { return calendar; }
   PageConfirmationRuntime& confirmations() { return confirm; }
   PageAlarmCommands& alarm_commands() { return alarm; }
 };
@@ -824,6 +842,17 @@ void source_styles() {
   assert(!styles.resolve(store,0,token,config,climate));
   auto stale=token;--stale.configuration;
   assert(!styles.resolve(store,1,stale,config,climate));
+  auto calendar = styles.calendar_palette(config);
+  assert(!calendar.custom_background && calendar.on_val==climate.accent_color);
+  config.options="card_active_color=custom,card_on_color=EEBB77";
+  calendar = styles.calendar_palette(config);
+  assert(!calendar.custom_background && calendar.on_val==0x77BB77);
+  config.options="card_off_color=224466,card_active_color=custom,card_on_color=EEBB77";
+  calendar = styles.calendar_palette(config);
+  assert(calendar.custom_background && calendar.off_val==0x114466 && calendar.on_val==0x77BB77);
+  config.options="card_off_color=000000,card_active_color=theme";
+  calendar = styles.calendar_palette(config);
+  assert(calendar.custom_background && calendar.off_val==0 && calendar.on_val==climate.accent_color);
   config.options="card_off_color=224466,card_active_color=custom,card_on_color=884422";
   PageOptionSelectModalEnvironment options;
   assert(styles.resolve(store,1,token,config,options));

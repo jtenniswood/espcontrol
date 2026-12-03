@@ -5,6 +5,9 @@
 namespace espcontrol {
 
 inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
+    {"agenda_next", true},
+    {"agenda_now", true},
+    {"agenda", true},
     {"timer", true},
     {"", true},
     {"action", true},
@@ -50,6 +53,7 @@ inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
     {"wifi_qr_card", true},
     {"weather_forecast", true},
     {"flights", true},
+    {"family_calendar", true},
 };
 
 inline constexpr DeviceUiLimits DEVICE_UI_PROFILES[] = {

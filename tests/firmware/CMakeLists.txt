@@ -577,6 +577,16 @@ target_compile_options(page_calendar_runtime_test PRIVATE -Wall -Wextra -Werror 
 target_include_directories(page_calendar_runtime_test PRIVATE stubs ../../components/espcontrol)
 add_test(NAME page_calendar_runtime_test COMMAND page_calendar_runtime_test)
 
+add_executable(family_calendar_events_test family_calendar_events_test.cpp)
+target_compile_features(family_calendar_events_test PRIVATE cxx_std_17)
+target_compile_options(family_calendar_events_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(family_calendar_events_test PRIVATE ../../components/espcontrol)
+if(ESPCONTROL_HAS_DOCUMENT_SANITIZERS)
+  target_compile_options(family_calendar_events_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(family_calendar_events_test PRIVATE -fsanitize=address,undefined)
+endif()
+add_test(NAME family_calendar_events_test COMMAND family_calendar_events_test)
+
 set(CLEANING_POLICY_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/cleaning_card_policy_test.cpp)
 add_custom_command(OUTPUT ${CLEANING_POLICY_SOURCE}
   COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generate_cleaning_policy_test.py
@@ -1735,6 +1745,12 @@ target_compile_features(weather_metric_test PRIVATE cxx_std_17)
 target_compile_options(weather_metric_test PRIVATE -Wall -Wextra -Werror)
 target_include_directories(weather_metric_test PRIVATE ../../components/espcontrol)
 add_test(NAME weather_metric_test COMMAND weather_metric_test)
+add_executable(page_agenda_test page_agenda_test.cpp)
+target_compile_features(page_agenda_test PRIVATE cxx_std_17)
+target_compile_options(page_agenda_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(page_agenda_test PRIVATE ../../components/espcontrol)
+add_test(NAME page_agenda_test COMMAND page_agenda_test)
+
 add_executable(page_forecast_runtime_test page_forecast_runtime_test.cpp
   ../../components/espcontrol/page_forecast_runtime.cpp ../../components/espcontrol/page_store.cpp)
 target_compile_features(page_forecast_runtime_test PRIVATE cxx_std_17)
@@ -1823,10 +1839,17 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   get_directory_property(ESPCONTROL_LINK_LIBRARIES_BEFORE_LVGL LINK_LIBRARIES)
   link_libraries(page_label_refresh_test_support)
 
+  add_executable(modal_page_cover_test modal_page_cover_test.cpp)
+  target_compile_features(modal_page_cover_test PRIVATE cxx_std_17)
+  target_compile_options(modal_page_cover_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+  target_include_directories(modal_page_cover_test PRIVATE ../../components/espcontrol)
+  target_link_libraries(modal_page_cover_test PRIVATE lvgl::lvgl)
+  add_test(NAME modal_page_cover_test COMMAND modal_page_cover_test)
+
   set(NATIVE_SCENE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/page_native_scene_test.cpp)
   set(NATIVE_SCENE_STYLE_INPUTS)
   foreach(family light_cover fan_control option_select media_volume media_control weather
-      confirmation alarm expanded_image wifi_qr network_status)
+      confirmation alarm expanded_image wifi_qr network_status family_calendar)
     list(APPEND NATIVE_SCENE_STYLE_INPUTS ../../components/espcontrol/page_${family}_modal.h)
   endforeach()
   add_custom_command(OUTPUT ${NATIVE_SCENE_SOURCE}

@@ -6,6 +6,7 @@
 #include "cover_command_policy.h"
 #include "image_card_view.h"
 #include "page_access_state_runtime.h"
+#include "page_agenda.h"
 #include "page_calendar_runtime.h"
 #include "page_climate_card.h"
 #include "page_confirmation_policy.h"
@@ -41,6 +42,7 @@ enum class BasicCardKind : uint8_t {
   WEATHER,
   FORECAST,
   FLIGHTS,
+  AGENDA,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,
@@ -68,7 +70,8 @@ enum class BasicCardKind : uint8_t {
   ALARM,
   IMAGE,
   WIFI_QR,
-  SCREEN_LOCK
+  SCREEN_LOCK,
+  FAMILY_CALENDAR
 };
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
 enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
@@ -89,17 +92,23 @@ struct BasicCardDefinition {
   MediaActionOptions media;
   union {
     weather::View forecast_view{weather::View::DAILY};
+    AgendaCardOptions agenda;
     BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;
     bool calendar_time;
+    bool calendar_next;
     ClockCardOptions clock;
     AlarmCardOptions alarm;
     BasicImageOptions image;
     bool qr_tile;
     bool screensaver_on_lock;
   };
+  bool opens_family_calendar() const {
+    return kind == BasicCardKind::FAMILY_CALENDAR ||
+           (kind == BasicCardKind::AGENDA && agenda.view != AgendaView::TODAY);
+  }
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.

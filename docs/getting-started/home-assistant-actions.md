@@ -37,7 +37,7 @@ You only need to do this once per device. The setting persists across firmware u
 
 ## What If I Skip This?
 
-You won't be able to control any devices, it will be in a read-only state, and entities such as lights, switches, fans, scenes, scripts, helpers, covers, locks, media players, and climate devices won't do anything when tapped. Weather cards set to **Today's Forecast**, **Tomorrow's Forecast**, or **Daily Forecast** also won't be able to fetch the daily forecast.
+You won't be able to control devices such as lights, switches, fans, scenes, scripts, helpers, covers, locks, media players, and climate devices. Weather cards set to **Today's Forecast**, **Tomorrow's Forecast**, or **Daily Forecast** also need permission to fetch their forecast. The Calendar card needs permission to fetch events for Agenda, Now, and Next. [Calendar card guide](/card-types/agenda)
 
 ## Device Not Showing Up?
 
