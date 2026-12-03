@@ -151,8 +151,20 @@ api:
       then:
         - lambda: |-
             id(notification_receive).execute(title, message, "", 0, true, true, entity_id, "", true);
+    - action: send_image_url_notification
+      description: Show the whole image from a URL with a title and message, using the panel's Notification timeout setting.
+      variables:
+        image_url:
+          type: string
+          description: The HTTP or HTTPS image URL, or a path on the configured Home Assistant artwork server.
+          example: "/local/front-door.jpg"
+        title: string
+        message: string
+      then:
+        - lambda: |-
+            id(notification_receive).execute(title, message, "", 0, true, true, image_url, "fit", false);
     - action: send_image_notification
-      description: Show an image notification using the panel's Notification timeout setting.
+      description: Show an image notification with a sizing mode and message ID, using the panel's Notification timeout setting.
       variables:
         image_url: string
         title: string
