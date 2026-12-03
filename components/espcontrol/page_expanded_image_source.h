@@ -383,8 +383,8 @@ class PageExpandedImageSource final : public PageEntityObserver {
           return;
         }
         if (!scheduled && !image_dirty && !changed && !r.policy.camera_errors &&
-            r.policy.last_tile_completed &&
-            static_cast<uint32_t>(now - r.policy.last_tile_completed) < 30000) {
+            ((r.policy.last_tile_completed && now - r.policy.last_tile_completed < 30000) ||
+             (image.ready && r.handled_asset == image.asset && now - cache_.fetched_at < 30000))) {
           r.dirty = false;
           return;
         }
@@ -411,6 +411,9 @@ class PageExpandedImageSource final : public PageEntityObserver {
     r.queued = r.retry = r.dirty = r.forced = r.failure_seen = false;
     r.policy.picture.modal_requested = r.policy.picture.latest;
     r.requested_source = r.source_version;
+#ifdef USE_ESP32
+    ESP_LOGD("image_cache", "foreground fetch");
+#endif
     r.policy.schedule.started();
     images_.request(0, token, url, r.options);
     // Transport callbacks can replace the scene; no borrowed state is used now.
@@ -557,6 +560,9 @@ class PageExpandedImageSource final : public PageEntityObserver {
     const bool waiting_for_activity = schedule.mode == camera::RefreshMode::ACTIVITY && !schedule.enabled(now);
     const bool fresh = r.kind == PageImageEntityKind::IMAGE ||
                        (!newer_tile && (waiting_for_activity || age < lifetime));
+#ifdef USE_ESP32
+    ESP_LOGD("image_cache", "adopt fresh=%d age=%lu newer_tile=%d", fresh, (unsigned long)age, newer_tile);
+#endif
     r.dirty = r.forced = !fresh;
     if (fresh && schedule.mode == camera::RefreshMode::PERIODIC)
       r.policy.schedule.finished(cache_.fetched_at, true);

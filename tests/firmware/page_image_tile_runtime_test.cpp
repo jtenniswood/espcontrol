@@ -1417,7 +1417,7 @@ void expanded_source_cache() {
   F f(DEVICE_UI_PROFILES[8]);
   f.preload();
   f.tick();
-  f.ready();
+  // Open before the tile has downloaded its first frame.
   ExpandedPipeline pipeline(f);
   pipeline.port.caching = true;
   auto token = pipeline.open();
@@ -1426,6 +1426,10 @@ void expanded_source_cache() {
   pipeline.ready();
   const auto asset = pipeline.source.snapshot(token).asset;
   const auto starts = pipeline.requests.starts;
+  f.send("", "idle");
+  pipeline.tick();
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == starts);
   pipeline.close();
   assert(pipeline.images.parked(0));
   token = pipeline.open();
