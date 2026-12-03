@@ -472,11 +472,15 @@ class P4ImagePipeline {
     // does not propagate HTTP_EVENT_ON_DATA callback failures.
     for (unsigned redirects = 0; redirects <= 3; ++redirects) {
       if (transfer.job->cancelled.load()) return ESP_FAIL;
+      const uint32_t started = millis();
       esp_err_t error = esp_http_client_open(this->client_, 0);
       if (error != ESP_OK) return error;
+      const uint32_t opened = millis();
       if (esp_http_client_fetch_headers(this->client_) < 0) return ESP_ERR_HTTP_FETCH_HEADER;
       if (transfer.job->cancelled.load()) return ESP_FAIL;
       const int status = esp_http_client_get_status_code(this->client_);
+      ESP_LOGD(TAG, "Snapshot HTTP status=%d open=%lu ms headers=%lu ms redirects=%u", status,
+               static_cast<unsigned long>(opened - started), static_cast<unsigned long>(millis() - opened), redirects);
       if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
         if (redirects == 3) return ESP_ERR_HTTP_MAX_REDIRECT;
         error = esp_http_client_set_redirection(this->client_);
