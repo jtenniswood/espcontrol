@@ -685,6 +685,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             systemSettingsCards.firmwareCard,
             systemSettingsCards.homeAssistantSettingsCard,
             batteryStatusCard,
+            systemSettingsCards.diagnosticsCard,
             systemSettingsCards.resetCard,
         ]);
         page.appendChild(config);
