@@ -299,7 +299,7 @@ void MipiRgb::submit_frame_(void *context) {
   auto &submission = *static_cast<FrameSubmission *>(context);
   auto *display = submission.display;
   submission.result = esp_lcd_panel_draw_bitmap(display->handle_, 0, 0, display->width_, display->height_,
-                                                display->frames_.pending());
+                                                submission.pixels);
   // The bounce ISR runs on this core. A callback from before the switch can
   // finish before this drain, but it cannot straddle it.
   xSemaphoreTake(display->frame_done_, 0);
@@ -319,7 +319,7 @@ void MipiRgb::end_frame() {
   if (!this->frame_active_ || this->is_failed()) return;
   this->frame_active_ = false;
   if (!this->frames_.dirty()) return;
-  FrameSubmission submission{this};
+  FrameSubmission submission{this, this->frames_.prepare_present()};
 #ifndef CONFIG_FREERTOS_UNICORE
   if (xPortGetCoreID() != this->frame_isr_core_) {
     // Submit and discard old signals on the interrupt core. Wait for the new
