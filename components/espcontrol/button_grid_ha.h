@@ -182,7 +182,7 @@ inline void ha_log_subscription_diagnostics(const char *stage) {
   size_t psram_free = 0;
 #ifdef USE_API_HOMEASSISTANT_STATES
   if (ha_api_available()) {
-    upstream_subscriptions = esphome::api::global_api_server->get_state_subs().size();
+    upstream_subscriptions = espcontrol::ha::upstream_subscription_count();
   }
 #endif
 #ifdef ESP_PLATFORM

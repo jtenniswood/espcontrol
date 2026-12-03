@@ -12,7 +12,8 @@ using NativeStateMessage = esphome::api::HomeAssistantStateResponse;
 static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 2) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2),
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0),
               "Audit native HA state dispatch for the new ESPHome version");
 static_assert(std::is_same<decltype(&NativeConnection::on_home_assistant_state_response),
                           void (NativeConnection::*)(const NativeStateMessage &)>::value,
