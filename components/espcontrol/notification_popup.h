@@ -21,14 +21,16 @@ struct NotificationPopup {
     return acquire;
   }
 
-  bool has_image() const { return phase_ == Phase::LOADING || phase_ == Phase::IMAGE; }
+  bool loading_image() const { return phase_ == Phase::LOADING; }
+  bool image_ready() const { return phase_ == Phase::IMAGE; }
+  bool has_image() const { return loading_image() || image_ready(); }
   bool image_failed() const { return phase_ == Phase::FALLBACK; }
 
   bool show_image() { return finish_loading(Phase::IMAGE); }
   bool fallback() { return finish_loading(Phase::FALLBACK); }
 
   bool dismiss() {
-    if (phase_ == Phase::IDLE || phase_ == Phase::LOADING) return false;
+    if (phase_ == Phase::IDLE) return false;
     phase_ = Phase::IDLE;
     return true;
   }

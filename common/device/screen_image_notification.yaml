@@ -11,10 +11,10 @@ artwork_image:
     p4_pipeline: MODAL
     on_download_finished:
       - lambda: |-
-          if (notification_popup().show_image()) id(notification_present).execute(true);
+          if (notification_popup().show_image()) id(notification_present).execute();
     on_error:
       - lambda: |-
-          if (notification_popup().fallback()) id(notification_present).execute(false);
+          if (notification_popup().fallback()) id(notification_present).execute();
 
 script:
   - id: image_notif_request_entity
@@ -59,28 +59,32 @@ script:
       image_sizing: string
     then:
       - lambda: |-
+          auto &popup = notification_popup();
+          if (!popup.loading_image()) return;
           auto *img = id(image_notification_image);
           const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
-          const int target_w = layout.panel_w;
-          const int target_h = layout.panel_h;
+          int request_w = 0, request_h = 0;
+          image_card_limit_target_size(layout.panel_w, layout.panel_h, &request_w, &request_h);
+          int target_w = request_w, target_h = request_h;
+          #if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 4, 0)
+          target_w = layout.panel_w;
+          target_h = layout.panel_h;
+          #endif
           auto url = notification_image_url(id(cover_art_home_assistant_base_url), image_url);
           if (url.empty() || !image_card_memory_available(nullptr, "notification", target_w, target_h)) {
-            notification_popup().fallback();
-            id(notification_present).execute(false);
+            if (popup.fallback()) id(notification_present).execute();
             return;
           }
-          int request_w = 0, request_h = 0;
-          image_card_limit_target_size(target_w, target_h, &request_w, &request_h);
           url = image_card_sized_url(url, request_w, request_h);
-          const bool fit = image_sizing == "fit";
-          notification_popup().fit = fit;
+          popup.fit = image_sizing == "fit";
           img->set_target_size(target_w, target_h);
           img->set_fit_background_color(current_theme().overlay);
-          img->set_resize_mode(fit ? esphome::artwork_image::ImageResizeMode::FIT
-                                   : esphome::artwork_image::ImageResizeMode::COVER);
+          img->set_resize_mode(popup.fit ? esphome::artwork_image::ImageResizeMode::FIT
+                                         : esphome::artwork_image::ImageResizeMode::COVER);
           if (img->request_update_url(url, std::max(request_w, request_h)).empty()) {
-            notification_popup().fallback();
-            id(notification_present).execute(false);
+            if (popup.fallback()) id(notification_present).execute();
+          } else {
+            image_card_preempt_active_tile_for_modal();
           }
 
   - id: image_notif_caption
@@ -131,6 +135,22 @@ api:
       then:
         - lambda: |-
             id(notification_receive).execute("", "", "", 0, true, true, entity_id, "", true);
+    - action: send_image_entity_notification_with_caption
+      description: Show a Home Assistant image or camera snapshot with a title and message.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+        title:
+          type: string
+          description: Heading to display with the image. Use an empty string to omit it.
+        message:
+          type: string
+          description: Message to display with the image. Use an empty string to omit it.
+      then:
+        - lambda: |-
+            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, "", true);
     - action: send_image_notification
       description: Show an image notification using the panel's Notification timeout setting.
       variables:
