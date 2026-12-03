@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "modal_page_cover.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -634,7 +635,7 @@ inline uint16_t control_modal_tab_icon_zoom(const ControlModalLayout &layout) {
 inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
                                             const ControlModalLayout &layout,
                                             const ControlModalTabLayout &tabs_layout,
-                                            int index, bool active) {
+                                            int index, bool active, bool position_only = false) {
   if (!tab_btn || !tabs_layout.show_tab_bar) return;
   lv_coord_t tab_btn_size = active ? tabs_layout.selected_tab_size : tabs_layout.tab_size;
   lv_obj_set_size(tab_btn, tab_btn_size, tab_btn_size);
@@ -642,6 +643,7 @@ inline void control_modal_layout_tab_button(lv_obj_t *tab_btn,
   lv_coord_t first_tab_x = (tabs_layout.tab_frame_w - tabs_layout.tabs_total_w) / 2;
   lv_coord_t tab_x = first_tab_x + index * (tabs_layout.tab_size + tabs_layout.tab_gap);
   lv_obj_align(tab_btn, LV_ALIGN_LEFT_MID, tab_x - (tab_btn_size - tabs_layout.tab_size) / 2, 0);
+  if (position_only) return;
   lv_obj_t *label = lv_obj_get_child(tab_btn, 0);
   if (label) lv_obj_set_style_transform_zoom(label, control_modal_tab_icon_zoom(layout), LV_PART_MAIN);
   control_modal_center_tab_icon(label);
@@ -742,6 +744,15 @@ inline void control_modal_style_panel(lv_obj_t *panel, lv_coord_t radius) {
   lv_obj_set_style_radius(panel, radius, LV_PART_MAIN);
   lv_obj_set_style_pad_all(panel, 0, LV_PART_MAIN);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(panel, false);
+}
+
+inline lv_obj_t *control_modal_create_panel(lv_obj_t *overlay, lv_coord_t radius) {
+  auto *panel = lv_obj_create(overlay);
+  if (panel) {
+    control_modal_style_panel(panel, radius);
+    espcontrol::modal_page_cover::attach(panel);
+  }
+  return panel;
 }
 
 inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
@@ -1007,14 +1018,13 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
   }
   control_modal_style_overlay(shell.overlay);
 
-  shell.panel = lv_obj_create(shell.overlay);
+  shell.panel = control_modal_create_panel(shell.overlay, radius);
   if (!shell.panel) {
     ESP_LOGW("control_modal", "Unable to create modal panel");
     lv_obj_del(shell.overlay);
     shell.overlay = nullptr;
     return shell;
   }
-  control_modal_style_panel(shell.panel, radius);
   control_modal_apply_panel_layout(shell.overlay, shell.panel, shell.layout, radius);
 
   if (button_text) {
@@ -1084,6 +1094,7 @@ inline ControlModalNestedShell control_modal_open_nested_menu(lv_coord_t width,
   shell.panel = lv_obj_create(shell.overlay);
   lv_obj_set_width(shell.panel, width);
   control_modal_style_nested_panel(shell.panel, radius);
+  espcontrol::modal_page_cover::attach(shell.panel);
   ControlModalNestedActive &active = control_modal_nested_active();
   active.overlay = shell.overlay;
   active.close_callback = close_callback;
@@ -1111,6 +1122,7 @@ inline ControlModalToastShell control_modal_open_toast(lv_coord_t width,
   shell.box = lv_obj_create(lv_layer_top());
   lv_obj_set_width(shell.box, width);
   control_modal_style_toast_box(shell.box, radius, bg_color);
+  espcontrol::modal_page_cover::attach(shell.box);
   return shell;
 }
 

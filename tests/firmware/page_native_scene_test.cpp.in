@@ -245,8 +245,8 @@ struct Arena : PageArenaAllocator {
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
   const char* icon(std::string_view name,std::string_view) const override {
-    if (name == "Lightbulb Off") return "bulb-off";
-    if (name == "Lightbulb") return "bulb-on";
+    if (name == "Lightbulb Off") return "I";
+    if (name == "Lightbulb") return "W";
     return "X";
   }
 #define TEST_STYLE(E) bool resolve(const PageStore&,PageId p,PageModalToken t,const ParsedCfg&,E&) const override { page=p; card=t.card; return true; }
@@ -434,11 +434,22 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
 void auto_light_icons() {
   Document doc(DEVICE_UI_PROFILES[8], "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
   Harness h; h.apply(doc);
+  const auto& card = h.widgets[0];
+  const auto* font = lv_obj_get_style_text_font(card.icon, LV_PART_MAIN);
+  lv_font_glyph_dsc_t on{}, off{};
+  assert(lv_font_get_glyph_dsc(font, &on, 'W', 0));
+  assert(lv_font_get_glyph_dsc(font, &off, 'I', 0));
+  assert(on.ofs_x != off.ofs_x);
   for (const auto state : {"on", "off", "on"}) {
     coordinator.report("light.room", "", state);
     h.scene->loop();
-    assert(std::string_view(lv_label_get_text(h.widgets[0].icon)) ==
-           (std::string_view(state) == "on" ? "bulb-on" : "bulb-off"));
+    lv_obj_update_layout(h.root);
+    const bool active = std::string_view(state) == "on";
+    assert(std::string_view(lv_label_get_text(card.icon)) == (active ? "W" : "I"));
+    lv_area_t icon_content, button_content;
+    lv_obj_get_content_coords(card.icon, &icon_content);
+    lv_obj_get_content_coords(card.button, &button_content);
+    assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
   }
 }
 void navigation_and_state() {

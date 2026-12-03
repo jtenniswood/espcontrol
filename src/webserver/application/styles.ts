@@ -354,9 +354,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-diagnostics-status:not(:empty){margin:12px 0 0;overflow-wrap:anywhere}" +
         ".sp-diagnostics-status:empty{margin:0}.sp-diagnostics-status[data-error]{color:var(--danger)}" +
         ".sp-diagnostics-preview{container-type:inline-size;display:grid;justify-items:center;width:min(100%,480px);margin:18px auto 0}" +
-        ".sp-diagnostics-preview canvas{display:block;max-width:100%;height:auto;border-radius:var(--radius)}" +
+        ".sp-diagnostics-preview img{display:block;max-width:100%;height:auto;border-radius:var(--radius)}" +
         ".sp-diagnostics-dimensions{margin:8px 0 0}" +
-        "@container(min-width:480px){.sp-diagnostics-preview canvas{image-rendering:pixelated}}" +
+        "@container(min-width:480px){.sp-diagnostics-preview img{image-rendering:pixelated}}" +
         ".card-chevron{display:inline-flex;align-items:center;justify-content:center;" +
         "width:24px;height:24px;color:var(--text3);transition:transform .25s ease;flex-shrink:0}" +
         ".card-chevron svg{width:100%;height:100%}" +
