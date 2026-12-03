@@ -157,6 +157,11 @@ lvgl:
                             text_font: ${label_font}
                             long_mode: wrap
                             width: 100%
+                  - label:
+                      id: notification_bell
+                      text: "\U000F009A"
+                      text_font: font_icon_status
+                      clickable: false
 
 script:
   - id: notification_receive
@@ -267,6 +272,7 @@ script:
                 LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_title_lbl), lv_color_hex(theme.text_primary), LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_body_lbl), lv_color_hex(theme.text_muted), LV_PART_MAIN);
+            lv_obj_set_style_text_color(id(notification_bell), lv_color_hex(theme.text_primary), LV_PART_MAIN);
             if (auto *button = static_cast<lv_obj_t *>(context)) {
               theme_restyle_pressed_fill(button, theme);
               lv_obj_set_style_text_color(lv_obj_get_child(button, 0),
@@ -280,6 +286,13 @@ script:
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, false);
           lv_obj_move_foreground(overlay);
           lv_obj_update_layout(overlay);
+          auto *bell = id(notification_bell);
+          apply_icon_width_compensation(bell);
+          if (back_button) {
+            lv_obj_align_to(bell, back_button, LV_ALIGN_OUT_RIGHT_MID, layout.inset / 2, 0);
+          } else {
+            lv_obj_align(bell, LV_ALIGN_TOP_LEFT, layout.back_inset_x, layout.back_inset_y);
+          }
           lv_obj_scroll_to_y(showing_image ? caption : text, 0, LV_ANIM_OFF);
       - script.execute: notification_autodismiss
 
