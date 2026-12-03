@@ -428,7 +428,6 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         }
         if (ids.length === 1) {
             addCtxItem("pencil", "Edit Element", () => selection.openClockBarEditor(ids[0]));
-            addCtxDivider();
         }
         if (ids.length) {
             const submenu = document.createElement("div");
@@ -450,6 +449,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
                 }), false, submenu);
                 option.setAttribute("aria-pressed", String(active));
             }
+            addCtxDivider();
             if (ids.length <= room)
                 addCtxItem("content-copy", ids.length === 1 ? "Duplicate" : "Duplicate " + ids.length + " elements",
                     () => void save(() => selection.duplicateClockBarItems(ids)));

@@ -10157,6 +10157,10 @@ async function assertEditableClockBar(browser, testCase) {
     assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
     await humidityItem.click({ button: "right" });
     await menu.waitFor();
+    assert(await action("Prominence").evaluate(trigger =>
+      trigger.parentElement.previousElementSibling?.getAttribute("aria-label") === "Edit Element" &&
+      trigger.parentElement.nextElementSibling?.classList.contains("sp-ctx-divider")),
+      "the divider follows Prominence");
     assert.equal(await action("Add element").count(), 0, "existing elements only show their own actions");
     assert.equal(await action("Move").count(), 0);
     assert.equal(await action("Select multiple").count(), 0);
