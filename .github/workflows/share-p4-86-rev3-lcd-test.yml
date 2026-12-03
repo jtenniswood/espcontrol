@@ -13,14 +13,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: a32fe6d37f0397c2fd6dad8188e96740df83cb9a
+          ref: 5a17eed94f8647a3dda35bf377fe7de443ccd265
           persist-credentials: false
       - name: Compile rev3.x USB firmware
         run: |
+          git fetch --depth=1 https://github.com/jtenniswood/espcontrol.git a32fe6d37f0397c2fd6dad8188e96740df83cb9a
+          git show FETCH_HEAD:builds/esp32-p4-86-rev3-auto-test.factory.yaml > builds/esp32-p4-86-rev3-auto-test.factory.yaml
           source .github/esphome.env
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/config \
             -v "$PWD:/config" "ghcr.io/esphome/esphome:${ESPHOME_VERSION}" \
-            compile /config/builds/esp32-p4-86-rev3-auto-test.factory.yaml
+            -s firmware_version dev-p4-86-rev3-web compile /config/builds/esp32-p4-86-rev3-auto-test.factory.yaml
       - name: Verify the embedded application and package the factory image
         run: |
           python3 - <<'PY'
@@ -35,19 +37,19 @@ jobs:
           assert struct.unpack_from("<H", application, 12)[0] == 18  # ESP32-P4
           assert 300 <= struct.unpack_from("<H", application, 15)[0] <= 302
           assert application in factory.read_bytes()
-          assert b"dev-p4-86-rev3-auto" in application
+          assert b"dev-p4-86-rev3-web" in application
           assert b"Detected P4-86 LCD: JD9365DA" in application
           assert b"Detected P4-86 LCD: ST7703" in application
           output = Path("firmware")
           output.mkdir()
-          destination = output / "esp32-p4-86-rev3-auto-test.factory.bin"
+          destination = output / "esp32-p4-86-rev3-web-test.factory.bin"
           shutil.copyfile(factory, destination)
           checksum = hashlib.sha256(destination.read_bytes()).hexdigest()
           (output / "SHA256SUMS.txt").write_text(f"{checksum}  {destination.name}\n")
           PY
       - uses: actions/upload-artifact@v7
         with:
-          name: dev-p4-86-rev3-auto
+          name: dev-p4-86-rev3-web
           path: firmware/
           if-no-files-found: error
           retention-days: 90
