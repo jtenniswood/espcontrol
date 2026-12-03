@@ -425,7 +425,8 @@ inline int cover_position_value(const std::string &value) {
 
 inline uint32_t next_cover_stop_call_id() {
 #ifdef ESPCONTROL_SDK_HA_ACTION_IDS
-  return esphome::api::global_api_server->next_action_response_call_id();
+  auto *server = esphome::api::global_api_server;
+  return server ? server->next_action_response_call_id() : 0;
 #else
   static uint32_t call_id = 200000;
   return call_id++;
@@ -747,7 +748,8 @@ inline bool send_media_playback_action(const std::string& entity_id, const std::
 
 inline uint32_t next_media_playlist_call_id() {
 #ifdef ESPCONTROL_SDK_HA_ACTION_IDS
-  return esphome::api::global_api_server->next_action_response_call_id();
+  auto *server = esphome::api::global_api_server;
+  return server ? server->next_action_response_call_id() : 0;
 #else
   static uint32_t call_id = 400000;
   return call_id++;
