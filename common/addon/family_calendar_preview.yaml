@@ -1,0 +1,45 @@
+# Optional hardware qualification package for the native Family Calendar.
+# Include only in a development firmware configuration.
+substitutions:
+  # A comma-separated list of HA calendar entity IDs. Empty uses sample data.
+  family_calendar_preview_entity: ""
+
+logger:
+  on_message:
+    - level: ERROR
+      then:
+        - lambda: 'espcontrol::family_calendar::bench::capture_log(tag, message);'
+
+esphome:
+  build_flags:
+    - "-DESPCONTROL_FAMILY_CALENDAR_BENCH"
+  on_boot:
+    - priority: 850
+      then:
+        - lambda: 'espcontrol::family_calendar::bench::capture_boot();'
+    - priority: -100
+      then:
+        - text_sensor.template.publish:
+            id: family_calendar_bench_report
+            state: !lambda 'return espcontrol::family_calendar::bench::previous_boot_report();'
+
+text_sensor:
+  - platform: template
+    name: Family Calendar Bench Report
+    id: family_calendar_bench_report
+    entity_category: diagnostic
+    internal: true
+    update_interval: never
+
+button:
+  - platform: template
+    name: Open Family Calendar Preview
+    entity_category: diagnostic
+    on_press:
+      - lambda: |-
+          const auto now = id(panel_time).now();
+          if (!now.is_valid()) return;
+          espcontrol::family_calendar::ui::open(
+              espcontrol::family_calendar::civil_date(now.year, now.month, now.day_of_month),
+              id(${setup_body_font_id})->get_lv_font(), id(clock_format_12h),
+              "${family_calendar_preview_entity}");

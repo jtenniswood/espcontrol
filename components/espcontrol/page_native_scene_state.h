@@ -160,6 +160,7 @@ public:
     initial_values_pending_ = graph.memory().active_channels != 0;
   }
   void retire_active() override {
+    agenda.clear();
     initial_values_pending_ = false;
     resources.retire_active();
   }
@@ -183,6 +184,7 @@ public:
     covers.loop();
     access.loop();
     acknowledgements.loop();  // Advances the alarm state first.
+    if (!stopped_) agenda.loop();
     if (!stopped_)
       forecasts.loop(!ha_timing_fixture_active());
     running_ = false;
@@ -191,6 +193,7 @@ public:
   // retire it safely; revoke producer facades immediately without dispatching.
   void stop() {
     stopped_ = true;
+    agenda.clear();
     initial_values_pending_ = false;
     calendar_events.uninstall();
     timezone_events.uninstall();
@@ -211,6 +214,7 @@ public:
   PageEntityStateRuntime graph;
   PageHaMediaTransport media_transport;
   PageHaForecastRequests forecast_requests;
+  PageHaAgenda agenda;
   PageESPHomeLocalSensorProvider<LOCAL_NUMERIC_PRODUCERS, LOCAL_TEXT_PRODUCERS>
       local_provider;
   PageInternalRelayProvider relay_provider;

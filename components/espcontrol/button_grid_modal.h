@@ -60,6 +60,7 @@ inline ControlModalDefinition control_modal_definition(ControlModalKind kind) {
       return {ControlModalPresentation::LIST, ControlModalChrome::CLOSE,
               ControlModalDismissPolicy::DISMISS};
     case ControlModalKind::WEATHER_FORECAST:
+    case ControlModalKind::FAMILY_CALENDAR:
     case ControlModalKind::NETWORK_STATUS:
       return {ControlModalPresentation::STATUS, ControlModalChrome::CLOSE,
               ControlModalDismissPolicy::DISMISS};

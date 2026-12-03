@@ -823,7 +823,7 @@ inline void request_weather_forecast_entity(const std::string &entity_id,
 #endif
 
   esphome::api::HomeassistantActionRequest req;
-  uint32_t call_id = next_weather_forecast_call_id();
+  uint32_t call_id = next_ha_read_action_call_id();
   if (!ha_action_begin(req, "weather.get_forecasts", false, 2, call_id)) {
     apply_weather_forecast_unavailable_for_entity(entity_id);
     weather_forecast_schedule_retry(entity_id, day, "request setup failed");

@@ -78,6 +78,7 @@
 #include "page_light_cover_modal.h"
 
 #include "page_ha_forecast_requests.h"
+#include "page_ha_agenda.h"
 #include "page_ha_media_transport.h"
 
 #include "page_weather_modal.h"
@@ -91,6 +92,8 @@
 #include "page_option_select_modal.h"
 #include "page_esphome_local_sensor_provider.h"
 #include "page_internal_relay_provider.h"
+
+#include "family_calendar_ui.h"
 
 #include "page_native_modal_bank.h"
 #include "editable_clock_bar.h"

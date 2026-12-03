@@ -3,9 +3,101 @@
   "lifecycleVocabulary": {
     "subscriptions": ["none", "state", "attributes", "local", "time", "action_response", "http"],
     "actions": ["none", "home_assistant_service", "local", "http", "navigation", "modal"],
-    "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather"]
+    "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather", "family_calendar"]
   },
   "types": {
+    "agenda_now": {
+      "classification": "canonical",
+      "canonicalType": "agenda_now",
+      "webRegistration": "agenda_now",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      },
+      "modes": [
+        {
+          "name": "now",
+          "config": {
+            "entity": "calendar.family"
+          }
+        }
+      ]
+    },
+    "agenda_next": {
+      "classification": "canonical",
+      "canonicalType": "agenda_next",
+      "webRegistration": "agenda_next",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      },
+      "modes": [
+        {
+          "name": "next",
+          "config": {
+            "entity": "calendar.family"
+          }
+        }
+      ]
+    },
+    "agenda": {
+      "classification": "canonical",
+      "canonicalType": "agenda",
+      "webRegistration": "agenda",
+      "firmwareFamily": "AGENDA",
+      "lifecycle": { "subscriptions": ["action_response"], "actions": ["none"], "modalOwner": "none" },
+      "modes": [{ "name": "today", "config": { "entity": "calendar.family" } }]
+    },
+    "family_calendar": {
+      "classification": "canonical",
+      "canonicalType": "family_calendar",
+      "webRegistration": "family_calendar",
+      "firmwareFamily": "FAMILY_CALENDAR",
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      },
+      "modes": [
+        {
+          "name": "weekday launcher",
+          "config": {
+            "entity": "calendar.family",
+            "options": "calendar_sources=calendar.school,calendar_view=week"
+          }
+        },
+        {
+          "name": "schedule launcher",
+          "config": {
+            "entity": "calendar.family",
+            "options": "calendar_sources=calendar.school,calendar_source_colours=1E66C0%7CC44988,calendar_view=schedule,calendar_week_start=sunday,calendar_schedule_days=3,calendar_show_next"
+          }
+        },
+        {
+          "name": "shared calendar profiles",
+          "config": {
+            "entity": "calendar.family",
+            "options": "calendar_sources=calendar.school,calendar_profiles=438BE0%3AAlex %257C home%7CB76ED6%3ASam,calendar_source_profiles=0103,calendar_writable_sources=calendar.family"
+          }
+        }
+      ]
+    },
     "flights": {
       "classification": "canonical",
       "canonicalType": "flights",
