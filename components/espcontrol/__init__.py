@@ -106,6 +106,7 @@ async def to_code(config):
     version = Version.parse(__version__)
     if (version.major, version.minor) >= (2026, 12):
         cg.add_define("ESPCONTROL_SDK_HA_ACTION_IDS")
+        cg.add_build_flag("-Wl,--wrap=_ZNK7esphome3api9APIServer13get_state_subEj")
     if request_ota_listener := getattr(ota, "request_ota_state_listeners", None):
         request_ota_listener()
     else:

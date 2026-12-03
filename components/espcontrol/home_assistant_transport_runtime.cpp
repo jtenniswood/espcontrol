@@ -1,7 +1,6 @@
 #include "home_assistant_transport_runtime.h"
 
 #include <cstring>
-#include <memory>
 
 #include "esphome/core/defines.h"
 
@@ -56,47 +55,23 @@ struct NativeBackend {
 #endif
   }
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
-  // Use pointer-to-member access to the SDK's runtime list. Generated records
-  // stay in the counted list, and APIConnection still owns native enumeration.
-  struct RuntimeSubscriptions : esphome::api::APIServer {
-    using Subscription = HomeAssistantStateSubscription;
-
-    template<typename F>
-    static void append(esphome::api::APIServer &server, const char *entity, const char *attribute, F callback) {
-      const Subscription subscription{entity, attribute, esphome::Callback<void(State)>::create(callback),
-                                       false, static_cast<uint16_t>(std::strlen(entity))};
-      (server.*&RuntimeSubscriptions::add_extra_state_subscription_)(subscription);
-    }
-
-    template<typename Predicate>
-    static bool remove_if(esphome::api::APIServer &server, Predicate predicate) {
-      auto &entries = server.*&RuntimeSubscriptions::extra_state_subs_;
-      auto &count = server.*&RuntimeSubscriptions::extra_state_sub_count_;
-      if (count == 0) return false;
-      const auto *end = std::remove_if(entries, entries + count, [&](const auto &entry) {
-        return predicate(entry.entity_id, entry.attribute, entry.once);
-      });
-      const auto remaining = end - entries;
-      if (remaining == count) return false;
-      if (remaining < count / 2 || remaining == 0) {
-        auto *replacement = remaining == 0 ? nullptr
-            : static_cast<Subscription *>(::operator new(remaining * sizeof(Subscription)));
-        if (remaining != 0) std::memcpy(replacement, entries, remaining * sizeof(Subscription));
-        ::operator delete(entries);
-        entries = replacement;
-      }
-      count = remaining;
-      return true;
-    }
-  };
-
   template<typename F>
   static void subscribe(const char *entity, const char *attribute, F callback) {
-    RuntimeSubscriptions::append(*esphome::api::global_api_server, entity, attribute, callback);
+    native_lookup::runtime_subscriptions().push_back({
+        entity, attribute, esphome::Callback<void(State)>::create(callback),
+        false, static_cast<uint16_t>(std::strlen(entity))});
   }
+
   template<typename Predicate>
   static bool remove_if(Predicate predicate) {
-    return RuntimeSubscriptions::remove_if(*esphome::api::global_api_server, predicate);
+    auto &entries = native_lookup::runtime_subscriptions();
+    const auto removed = std::erase_if(entries, [&](const auto &entry) {
+      return predicate(entry.entity_id, entry.attribute, entry.once);
+    });
+    if (removed != 0 && entries.capacity() > std::max(size_t{8}, entries.size() * 2)) {
+      entries.shrink_to_fit();
+    }
+    return removed != 0;
   }
 #else
   static void subscribe(const char *entity, const char *attribute, Callback callback) {
@@ -150,11 +125,16 @@ void finish_state_refresh() {
 }
 void refresh_one_state() {
   if (!refresh_pending || !NativeBackend::available()) return;
-  const auto &subscriptions = native_lookup::subscriptions(*esphome::api::global_api_server);
-  if (refresh_cursor >= subscriptions.size()) { finish_state_refresh(); return; }
-  const auto &entry = subscriptions[refresh_cursor];
+  const size_t count = upstream_subscription_count();
+  if (refresh_cursor >= count) { finish_state_refresh(); return; }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  // Calls the wrapped enumerator, the same order used by APIConnection.
+  const auto &entry = *esphome::api::global_api_server->get_state_sub(refresh_cursor);
+#else
+  const auto &entry = native_lookup::runtime_subscriptions()[refresh_cursor];
+#endif
   if (entry.entity_id == nullptr || *entry.entity_id == '\0') {
-    if (++refresh_cursor == subscriptions.size()) finish_state_refresh();
+    if (++refresh_cursor == count) finish_state_refresh();
     return; // Match native enumeration's handling of unconfigured wizard IDs.
   }
   esphome::api::SubscribeHomeAssistantStateResponse request;
@@ -170,7 +150,7 @@ void refresh_one_state() {
     accepted = client->send_message(request) && accepted;
   }
   // Backpressure retries the same one-shot pair; it never adds remote listeners.
-  if (sent && accepted && ++refresh_cursor == subscriptions.size()) finish_state_refresh();
+  if (sent && accepted && ++refresh_cursor == count) finish_state_refresh();
 }
 }  // namespace
 
@@ -181,7 +161,12 @@ uint32_t subscribe_owned(const std::string &entity, const std::string &attribute
 void unsubscribe_owned(uint32_t token) { Registry::instance().unsubscribe(token); }
 size_t upstream_subscription_count() {
   auto *server = esphome::api::global_api_server;
-  return server ? native_lookup::subscriptions(*server).size() : 0;
+  if (server == nullptr) return 0;
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  return native_lookup::stock_subscription_count(*server) + native_lookup::runtime_subscriptions().size();
+#else
+  return native_lookup::runtime_subscriptions().size();
+#endif
 }
 void set_subscription_maintenance(void (*maintenance)()) { maintenance_callback = maintenance; }
 void request_state_refresh() {
@@ -208,7 +193,7 @@ void maintain_subscriptions() {
              static_cast<unsigned>(registry.size()), static_cast<unsigned>(registry.pending_count()),
              static_cast<unsigned>(registry.storage_bytes()),
              static_cast<unsigned>(native_lookup::owner().bytes()),
-             static_cast<unsigned>(native_lookup::subscriptions(*esphome::api::global_api_server).size()),
+             static_cast<unsigned>(upstream_subscription_count()),
              static_cast<unsigned>(NativeBackend::internal_free()),
              static_cast<unsigned>(NativeBackend::internal_largest()),
              static_cast<unsigned>(NativeBackend::psram_free()));
