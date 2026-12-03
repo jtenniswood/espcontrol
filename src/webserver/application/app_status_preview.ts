@@ -299,7 +299,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         updateClockText();
         const fit = () => {
             if (els.clockBarItems !== elements) return;
-            const width = Math.max(0, els.topbar.clientWidth - 12);
+            const barWidth = els.topbar.clientWidth;
+            const width = Math.max(0, barWidth - 12);
             const gap = Math.max(4, width * .006);
             for (const element of Object.values(elements)) {
                 element.style.display = "";
@@ -316,6 +317,34 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 titleWidth = Math.min(width, Math.ceil(range.getBoundingClientRect().width) + 2);
             }
             const result = placeClockBarItems(measured, width, gap, titleWidth);
+            const groups = new Map(items.map(item => [item.id, item.group]));
+            let leftEnd = result.titleWidth ? result.titleWidth + 6 : 0;
+            let rightStart = barWidth;
+            let middleStart = Infinity;
+            let middleEnd = 0;
+            for (const item of result.items) {
+                const start = item.x + 6;
+                const end = start + item.width;
+                switch (groups.get(item.id)) {
+                    case "left": leftEnd = Math.max(leftEnd, end); break;
+                    case "right": rightStart = Math.min(rightStart, start); break;
+                    case "middle":
+                        middleStart = Math.min(middleStart, start);
+                        middleEnd = Math.max(middleEnd, end);
+                }
+            }
+            if (middleStart === Infinity) {
+                middleStart = middleEnd = Math.max(leftEnd, Math.min(barWidth / 2, rightStart));
+            }
+            // Keep the hit areas outside adjacent content and leave space for
+            // the add shortcut next to each outer group when possible.
+            const boundary = (preferred: number, start: number, end: number) => {
+                const reserve = Math.min(36, (end - start) / 2);
+                return Math.max(start + reserve, Math.min(preferred, end - reserve));
+            };
+            const leftBoundary = boundary(barWidth / 3, leftEnd, middleStart);
+            const rightBoundary = boundary(barWidth * 2 / 3, middleEnd, rightStart);
+            els.topbar.style.gridTemplateColumns = `${leftBoundary}px ${rightBoundary - leftBoundary}px ${barWidth - rightBoundary}px`;
             const visible = new Set(result.items.map(item => item.id));
             for (const item of items) {
                 const el = els.clockBarItems[item.id];
@@ -339,6 +368,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     function renderClockBarLayout(this: any) {
         if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }
         els.topbar?.classList.remove("sp-clockbar-editable");
+        els.topbar?.style.removeProperty("grid-template-columns");
         for (const attribute of ["tabindex", "role", "aria-label"]) els.topbar?.removeAttribute(attribute);
         if (!els.clockBarSections)
             return;

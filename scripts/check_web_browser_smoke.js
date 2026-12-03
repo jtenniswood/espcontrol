@@ -10006,16 +10006,11 @@ async function assertEditableClockBar(browser, testCase) {
     assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
     assert.equal(await hoverAdd.isVisible(), false, "the add box is hidden by default");
     const existingItem = topbar.locator("[data-clockbar-item]:visible").first();
-    const blank = await topbar.evaluate(bar => {
-      const bounds = bar.getBoundingClientRect();
-      const items = [...bar.querySelectorAll("[data-clockbar-item]")].map(el => el.getBoundingClientRect())
-        .filter(rect => rect.width > 0).sort((a, b) => a.left - b.left);
-      let left = bounds.left + 4;
-      for (const item of [...items, {left: bounds.right - 4}]) {
-        if (item.left - left >= 32) return {x: (left + item.left) / 2, y: bounds.top + bounds.height / 2};
-        left = item.right;
-      }
-      throw new Error("No blank clock-bar space for the add button");
+    const blank = await topbar.locator(".sp-clockbar-left").evaluate(section => {
+      const bounds = section.getBoundingClientRect();
+      const left = [...section.querySelectorAll("[data-clockbar-item]")]
+        .reduce((edge, el) => Math.max(edge, el.getBoundingClientRect().right), bounds.left);
+      return {x: (left + bounds.right) / 2, y: bounds.top + bounds.height / 2};
     });
     await page.mouse.click(blank.x, blank.y, {button: "right"});
     await action("Add element").click();
@@ -10026,9 +10021,9 @@ async function assertEditableClockBar(browser, testCase) {
     await page.mouse.move(blank.x, blank.y);
     await hoverAdd.waitFor();
     assert.equal(await toolbar.isVisible(), false, "hovering leaves the selection toolbar hidden");
-    const outlinedGroups = await topbar.locator(".sp-clockbar-section").evaluateAll(sections =>
-      sections.filter(section => getComputedStyle(section).outlineStyle === "dashed").length);
-    assert.equal(outlinedGroups, 3, "hovering outlines all three clock bar groups");
+    assert.equal(await topbar.locator("[data-clockbar-hover]").count(), 1, "only the hovered group is highlighted");
+    assert.equal(await topbar.locator("[data-clockbar-add]:visible").count(), 1, "only one add button is visible");
+    assert.equal(await topbar.locator("[data-clockbar-hover]").evaluate(el => getComputedStyle(el).outlineStyle), "none");
     assert(await topbar.evaluate(bar => {
       return [...bar.querySelectorAll("[data-clockbar-add]:not([hidden])")].every(button => {
         const group = button.dataset.clockbarAdd;
@@ -10041,8 +10036,9 @@ async function assertEditableClockBar(browser, testCase) {
         return Math.abs(last.right + 4 - box.left) <= 0.5 || Math.abs(first.left - 4 - box.right) <= 0.5;
       });
     }), "add boxes sit directly beside their group's items");
-    await page.mouse.move(0, 0);
+    await existingItem.hover();
     await hoverAdd.waitFor({state: "hidden"});
+    assert.equal(await topbar.locator("[data-clockbar-hover]").count(), 0, "hovering an item clears the group highlight");
     await page.mouse.move(blank.x, blank.y);
     await hoverAdd.click();
     await hoverAdd.waitFor({state: "hidden"});
@@ -10297,8 +10293,13 @@ async function assertEditableClockBar(browser, testCase) {
       return text.right <= bounds.right + 0.5 && text.left >= bounds.left - 0.5 &&
         reading.parentElement.getBoundingClientRect().width > (reading.closest(".sp-topbar").clientWidth - 12) * 0.35;
     }), "the preview shows the full illuminance reading in a narrow bar");
+    assert(await lux.evaluate(reading => {
+      const section = reading.closest(".sp-clockbar-left");
+      return section.clientWidth > section.parentElement.clientWidth / 3 &&
+        section.getBoundingClientRect().right >= reading.parentElement.getBoundingClientRect().right;
+    }), "the left area expands to contain a wide item");
     await topbar.evaluate(bar => { bar.style.width = ""; });
-    await topbar.hover();
+    await topbar.locator(".sp-clockbar-right").hover();
     await topbar.getByRole("button", {name: "Add clock bar element to Right"}).click();
     await overlay.getByLabel("Type", {exact: true}).selectOption("night");
     await overlay.getByRole("button", {name: "Add element", exact: true}).click();

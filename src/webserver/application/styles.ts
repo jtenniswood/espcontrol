@@ -55,11 +55,13 @@ export function createWebStyles(dragAnimation: boolean): string {
         "box-sizing:border-box;display:flex;align-items:center;gap:.5cqw;padding:var(--topbar-pad);z-index:1}" +
         ".sp-topbar.sp-hidden{display:none}" +
         ".sp-clockbar-section{height:100%;min-width:0;flex:1;display:flex;align-items:center;gap:.4cqw;position:relative}" +
-        ".sp-clockbar-editable .sp-clockbar-section{position:static;flex:1;min-width:12px}" +
+        ".sp-topbar.sp-clockbar-editable{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:0}" +
+        ".sp-topbar.sp-clockbar-editable.sp-hidden{display:none}" +
+        ".sp-clockbar-editable .sp-clockbar-section{position:static}" +
         ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-clockbar-editable .sp-clockbar-custom{gap:4px;padding-inline:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
-        ".sp-clockbar-editable.sp-clockbar-hover .sp-clockbar-section{outline:1px dashed var(--accent);outline-offset:-1px;border-radius:6px}" +
+        ".sp-clockbar-editable .sp-clockbar-section[data-clockbar-hover]{background:color-mix(in srgb,var(--preview-clockbar-text) 7%,transparent)}" +
         ".sp-clockbar-add{position:absolute;top:50%;transform:translate(-50%,-50%);width:28px;height:min(28px,90%);padding:0;box-sizing:border-box;border:1px solid var(--accent-hover);border-radius:6px;background:var(--preview-surface-primary);color:var(--preview-clockbar-text);font:inherit;font-size:20px;line-height:1;cursor:pointer;z-index:2}" +
         ".sp-clockbar-add:hover,.sp-clockbar-add:focus-visible{background:var(--accent-soft)}" +
         ".sp-clockbar-drop-line{position:absolute;inset-block:18%;width:2px;transform:translateX(-50%);border-radius:2px;background:var(--accent);pointer-events:none;z-index:2}" +
