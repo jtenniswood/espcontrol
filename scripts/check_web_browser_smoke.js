@@ -9828,7 +9828,7 @@ async function assertClockBarSelectionDiscovery(browser) {
         assert.equal(await page.locator('.sp-clockbar-menu').count(), 1, 'keyboard opens actions for an empty bar');
         await page.getByRole('button', { name: 'Add element', exact: true }).waitFor();
       } else {
-        const network = page.locator('.sp-clockbar-custom[aria-label="Connectivity / settings"]');
+        const network = page.locator('.sp-clockbar-custom[aria-label="Settings"]');
         await network.click();
         await page.getByRole('button', { name: 'Edit', exact: true }).click();
         await page.getByText('Edit clock bar element', { exact: true }).waitFor();
@@ -10156,7 +10156,7 @@ async function assertEditableClockBar(browser, testCase) {
       assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
       await topbar.press("Enter");
       await command("Add element");
-      await page.locator("#sp-clockbar-add-type").selectOption("network");
+      await page.locator("#sp-clockbar-add-type").selectOption({label: "Settings"});
       await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
       await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
       await page.locator(".sp-back-btn .sp-back-hit").click();

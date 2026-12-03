@@ -85,18 +85,18 @@ The editor shows each reading at its full width when it fits. When the bar is fu
 
 - **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose a numeric Home Assistant `sensor` entity. New elements start on the left.
 - **Clock:** follows the device's [time format and timezone](/settings/system#time).
-- **Connectivity / settings:** shows network status. Tap it on the panel to open Settings.
+- **Settings:** shows network status. Tap it on the panel to open Settings.
 - **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.
 - **Device battery status:** available on battery-capable hardware.
 
 Under **Unit Precision**, choose **10** for whole numbers or **10.2** for one decimal place. Use the sensor’s own unit because the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
 
-A bar supports up to 12 elements, including duplicates. Every built-in element can be deleted and added again. If you delete every connectivity/settings element, add one back through the web editor to restore that settings entry point on the panel.
+A bar supports up to 12 elements, including duplicates. Every built-in element can be deleted and added again. If you delete every **Settings** element, add one back through the web editor to restore that settings entry point on the panel.
 
 Existing clock bar arrangements are preserved until you edit them. The complete editable layout is saved on the panel and included in configuration backups. Older firmware retains its fixed-layout controls; update the firmware to use the editable bar.
 
 ### Panel Settings
 
-Tap a connectivity/settings element to open Settings, including while another control is open. Settings closes that control first; **Back** returns to the underlying page. The cards use the device's normal grid and show **Back**, **IP address**, **Wi-Fi quality** on Wi-Fi builds, **Build**, then the device name.
+Tap a **Settings** element to open Settings, including while another control is open. Settings closes that control first; **Back** returns to the underlying page. The cards use the device's normal grid and show **Back**, **IP address**, **Wi-Fi quality** on Wi-Fi builds, **Build**, then the device name.
 
 Once a PIN has been saved in **Pin Protection** or a [Screen Lock card](/card-types/screen-lock), Settings also shows **Screen Lock**. It uses the same PIN and remains available with **Require PIN after wake** off. Clearing the saved PIN removes the button.

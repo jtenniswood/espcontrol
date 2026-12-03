@@ -11,7 +11,7 @@ export const CLOCK_BAR_CATALOG = {
   pressure: { label: "Pressure", unit: "hPa", sample: "1013", precision: 0 },
   co2: { label: "CO₂", unit: "ppm", sample: "650", precision: 0 },
   time: { label: "Clock", unit: "", sample: "12:34", precision: 0 },
-  network: { label: "Connectivity / settings", unit: "", sample: "", precision: 0 },
+  network: { label: "Settings", unit: "", sample: "", precision: 0 },
   night: { label: "Night mode", unit: "", sample: "", precision: 0 },
   device_battery: { label: "Device battery status", unit: "", sample: "", precision: 0 },
 } as const;
