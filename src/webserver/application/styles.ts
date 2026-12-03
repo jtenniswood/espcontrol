@@ -61,6 +61,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-clockbar-editable .sp-clockbar-custom{gap:4px;padding-inline:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
+        ".sp-clockbar-live .sp-clockbar-custom{min-width:0;gap:var(--clockbar-live-icon-gap);padding-inline:max(0px,calc(var(--clockbar-live-inset) - var(--preview-selection-width)))}" +
+        ".sp-clockbar-live .sp-clockbar-reading:not([data-clockbar-section=middle]){justify-content:flex-start}" +
         ".sp-clockbar-editable .sp-clockbar-section[data-clockbar-hover]{background:color-mix(in srgb,var(--preview-clockbar-text) 7%,transparent)}" +
         ".sp-clockbar-add{position:absolute;top:50%;transform:translate(-50%,-50%);width:28px;height:min(28px,90%);padding:0;box-sizing:border-box;border:1px solid var(--accent-hover);border-radius:6px;background:var(--preview-surface-primary);color:var(--preview-clockbar-text);font:inherit;font-size:20px;line-height:1;cursor:pointer;z-index:2}" +
         ".sp-clockbar-add:hover,.sp-clockbar-add:focus-visible{background:var(--accent-soft)}" +

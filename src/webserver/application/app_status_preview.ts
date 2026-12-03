@@ -1,6 +1,6 @@
 import { editorPageOwner } from "../features/page_editor";
 import { CLOCK_BAR_CATALOG, isClockBarSensor } from "../model/clock_bar";
-import { placeClockBarItems } from "../model/clock_bar_layout";
+import { parseClockBarPreview, placeClockBarItems, type ClockBarPreview } from "../model/clock_bar_layout";
 import { mdiIcon } from "./ui_primitives";
 import { state } from "../state/app_instance";
 import { normalizeBrightnessMode } from "../model/settings";
@@ -105,6 +105,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         o.textContent = formatTimezoneOption(opt);
         select.appendChild(o);
     }
+    let previewClockText = "--:--";
     function updateClockText(this: any) {
         if (!els.clock)
             return;
@@ -130,6 +131,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             var mn: any = String(now.getUTCMinutes()).padStart(2, "0");
             els.clock.textContent = String(hr).padStart(2, "0") + ":" + mn;
         }
+        previewClockText = els.clock.textContent;
         if (state.clockBarLayoutSupported && els.clock) {
             els.topbar?.querySelectorAll(".sp-clockbar-clock").forEach((el: HTMLElement) => { el.textContent = els.clock.textContent; });
             refitClockBar?.();
@@ -246,6 +248,35 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     }
     let resizeObserver: ResizeObserver | null = null;
     let refitClockBar: (() => void) | null = null;
+    let liveFrame: ClockBarPreview | null = null;
+    let liveFrameKey = "";
+    let previewTimer: number | undefined;
+    let previewLoading = false;
+    let previewUnsupported = false;
+    async function refreshLivePreview() {
+        if (previewTimer !== undefined || previewLoading || previewUnsupported || !state.clockBarLayout) return;
+        previewLoading = true;
+        try {
+            if (!document.hidden) {
+                const response = await clockBar.readPreview();
+                previewUnsupported = response === undefined;
+                liveFrame = parseClockBarPreview(response);
+                const key = JSON.stringify(liveFrame);
+                if (key !== liveFrameKey) {
+                    liveFrameKey = key;
+                    refitClockBar?.();
+                }
+            }
+        } catch {
+            // Keep the last readings during a temporary connection loss.
+        } finally {
+            previewLoading = false;
+            if (!previewUnsupported) previewTimer = window.setTimeout(() => {
+                previewTimer = undefined;
+                void refreshLivePreview();
+            }, 5000);
+        }
+    }
     function renderEditableClockBar() {
         if (!els.topbar || !els.clockBarSections) return;
         els.topbar.classList.add("sp-clockbar-editable");
@@ -261,6 +292,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         els.voicePreview = null;
         for (const group of ["left", "middle", "right"] as const) els.clockBarSections[group].innerHTML = "";
         const items = clockBar.layout().items;
+        const layoutKey = state.clockBarLayout && JSON.stringify(state.clockBarLayout);
+        const samples = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
         let title: HTMLElement | null = null;
         if (state.editingSubpage != null) {
             title = document.createElement("span");
@@ -287,6 +320,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));
                 content.textContent = (item.label ? item.label + " " : "") + (item.entity ? Number(CLOCK_BAR_CATALOG[item.type].sample).toFixed(item.precision) : "--") + item.unit;
                 content.className = "sp-clockbar-value";
+                element.classList.add("sp-clockbar-reading");
             } else if (item.type === "time") {
                 content.textContent = "--:--";
                 content.className = "sp-clockbar-clock";
@@ -299,6 +333,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             if (item.type === "battery" || item.type === "device_battery") {
                 element.classList.add("sp-clockbar-battery");
             }
+            samples.set(item.id, { element: content, text: content.textContent || "", className: content.className });
             element.appendChild(content);
             els.clockBarSections[item.group].appendChild(element);
             elements[item.id] = element;
@@ -307,31 +342,52 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         const fit = () => {
             if (els.clockBarItems !== elements) return;
             const barWidth = els.topbar.clientWidth;
-            const width = Math.max(0, barWidth - 12);
-            const gap = Math.max(4, width * .006);
+            if (!barWidth) return;
+            const frame = liveFrame?.layout === layoutKey ? liveFrame : null;
+            const scale = frame ? barWidth / frame.screenWidth : 1;
+            const margin = 6 * scale;
+            const width = Math.max(0, (frame?.screenWidth ?? barWidth) - 12);
+            const gap = Math.max(4, frame ? Math.floor(width * .006) : width * .006);
+            els.topbar.classList.toggle("sp-clockbar-live", !!frame);
+            if (frame) {
+                els.topbar.style.setProperty("--clockbar-live-inset", margin + "px");
+                els.topbar.style.setProperty("--clockbar-live-icon-gap", 4 * scale + "px");
+            }
+            for (const [index, item] of items.entries()) {
+                const sample = samples.get(item.id)!;
+                const reading = frame?.readings[index];
+                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time";
+                const className = icon && reading ? "mdi" : item.type === "network"
+                    ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
+                    : sample.className;
+                const text = reading?.text ?? (item.type === "time" ? previewClockText : sample.text);
+                if (sample.element.className !== className) sample.element.className = className;
+                if (sample.element.textContent !== text) sample.element.textContent = text;
+            }
             for (const element of Object.values(elements)) {
                 element.style.display = "";
                 element.style.width = "max-content";
             }
             if (title) { title.style.width = ""; title.style.display = ""; }
-            const measured = items.map(({ id, group }) => ({
-                id, group, width: Math.ceil(elements[id]!.getBoundingClientRect().width),
-            })).filter(item => item.width <= width);
+            const measured = items.map(({ id, group }, index) => ({
+                id, group, width: frame?.readings[index]?.width ?? Math.ceil(elements[id]!.getBoundingClientRect().width),
+            })).filter(item => item.width > 0 && item.width <= width);
             let titleWidth = 0;
             if (title) {
                 const range = document.createRange();
                 range.selectNodeContents(title);
-                titleWidth = Math.min(width, Math.ceil(range.getBoundingClientRect().width) + 2);
+                const measuredTitleWidth = range.getBoundingClientRect().width / scale;
+                titleWidth = Math.min(width, Math.ceil(measuredTitleWidth) + (frame ? 0 : 2));
             }
             const result = placeClockBarItems(measured, width, gap, titleWidth);
             const groups = new Map(items.map(item => [item.id, item.group]));
-            let leftEnd = result.titleWidth ? result.titleWidth + 6 : 0;
+            let leftEnd = result.titleWidth ? result.titleWidth * scale + margin : 0;
             let rightStart = barWidth;
             let middleStart = Infinity;
             let middleEnd = 0;
             for (const item of result.items) {
-                const start = item.x + 6;
-                const end = start + item.width;
+                const start = item.x * scale + margin;
+                const end = start + item.width * scale;
                 switch (groups.get(item.id)) {
                     case "left": leftEnd = Math.max(leftEnd, end); break;
                     case "right": rightStart = Math.min(rightStart, start); break;
@@ -360,10 +416,10 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             }
             for (const item of result.items) {
                 const el = els.clockBarItems[item.id];
-                el.style.left = (item.x + 6) + "px";
-                el.style.width = item.width + "px";
+                el.style.left = (item.x * scale + margin) + "px";
+                el.style.width = item.width * scale + "px";
             }
-            if (title) { title.style.width = result.titleWidth + "px"; title.style.left = "6px"; }
+            if (title) { title.style.width = result.titleWidth * scale + "px"; title.style.left = margin + "px"; }
         };
         refitClockBar = fit;
         fit();
@@ -371,6 +427,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
         resizeObserver?.observe(els.topbar);
         void document.fonts?.ready.then(fit);
+        void refreshLivePreview();
     }
     function renderClockBarLayout(this: any) {
         if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }

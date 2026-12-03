@@ -8,6 +8,7 @@ import type { EnvironmentStateFeature } from "./environment_state";
 
 export interface ClockBarFeature {
     loadLayout(): Promise<void>;
+    readPreview(): Promise<unknown>;
     ensureLayoutLoaded(): Promise<void>;
     availableTypes(): ClockBarType[];
     layout(): ClockBarLayout;
@@ -40,6 +41,7 @@ export function createClockBarFeature(
     environment: EnvironmentStateFeature,
     dependencies: {
         getLayout(): Promise<unknown>;
+        getPreview(): Promise<unknown>;
         postLayout(value: string): Promise<boolean>;
         batterySupported(): boolean;
         hideSettingsOverlay(): void;
@@ -380,6 +382,7 @@ export function createClockBarFeature(
         loadLayout,
         ensureLayoutLoaded,
         availableTypes: () => (Object.keys(CLOCK_BAR_CATALOG) as ClockBarType[]).filter(type => type !== "device_battery" || dependencies.batterySupported()),
+        readPreview: dependencies.getPreview,
         layout: currentLayout,
         saveLayout,
         controllerState: clockBarControllerState,

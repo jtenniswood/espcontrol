@@ -7,7 +7,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 source = (root / "components/espcontrol/clock_bar_configuration.h").read_text()
-store = source[source.index("class Configuration {"):source.index("inline Configuration &configuration()")]
+store = source[source.index("struct PreviewReading {"):source.index("inline Configuration &configuration()")]
 program = r'''
 #include <algorithm>
 #include <array>
@@ -51,7 +51,14 @@ int main() {
   assert(original.save("temperature"));
   assert(original.contains("temperature"));
   assert(original.take_changed() && !original.take_changed());
+  original.publish_preview("temperature", 720, {{90, "10°"}});
+  const auto preview = original.preview();
+  assert(preview.layout == "temperature" && preview.screen_width == 720);
+  assert(preview.readings.size() == 1 && preview.readings[0].text == "10°" && preview.readings[0].width == 90);
+  original.publish_preview("old layout", 720, {{140, "20°"}});
+  assert(original.preview().readings == preview.readings);
   Configuration rebooted; rebooted.load();
+  assert(rebooted.preview().screen_width == 0);
   assert(rebooted.value() == "temperature" && rebooted.contains("temperature"));
   assert(!rebooted.save(std::string(MAX_BYTES + 1, 'a')));
   assert(!rebooted.save("bad"));
@@ -65,7 +72,11 @@ int main() {
   assert(rebooted.value() == "temperature");
   Configuration failed_commit; failed_commit.load(); assert(failed_commit.value() == "temperature");
   fail_sync = false;
+  rebooted.publish_preview("temperature", 720, {{90, "10°"}});
   assert(rebooted.save("{\"version\":1,\"items\":[]}"));
+  assert(rebooted.preview().screen_width == 0);
+  rebooted.publish_preview("temperature", 720, {{90, "10°"}});
+  assert(rebooted.preview().screen_width == 0);
   Configuration empty; empty.load();
   assert(empty.value() == "{\"version\":1,\"items\":[]}");
   assert(!empty.contains("temperature"));

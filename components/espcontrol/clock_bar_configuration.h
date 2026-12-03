@@ -57,6 +57,19 @@ inline bool parse(const std::string &value, std::vector<Element> &output) {
   return valid;
 }
 
+struct PreviewReading {
+  int width = 0;
+  std::string text;
+
+  bool operator==(const PreviewReading &other) const { return width == other.width && text == other.text; }
+};
+
+struct PreviewFrame {
+  std::string layout;
+  int screen_width = 0;
+  std::vector<PreviewReading> readings;
+};
+
 // One bounded preference record keeps a layout update together, including an intentionally empty bar.
 class Configuration {
  public:
@@ -94,6 +107,7 @@ class Configuration {
     if (!saved) return false;
     value_ = value;
     items_ = std::move(items);
+    preview_ = {};
     changed_.store(true);
     return true;
   }
@@ -104,6 +118,13 @@ class Configuration {
   bool ready() const { std::lock_guard<std::mutex> lock(mutex_); return ready_; }
   std::string value() const { std::lock_guard<std::mutex> lock(mutex_); return value_; }
   bool take_changed() { return changed_.exchange(false); }
+  void publish_preview(const std::string &layout, int screen_width, const std::vector<PreviewReading> &readings) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (layout.empty() || layout != value_) return;
+    if (preview_.screen_width == screen_width && preview_.readings == readings) return;
+    preview_ = {layout, screen_width, readings};
+  }
+  PreviewFrame preview() const { std::lock_guard<std::mutex> lock(mutex_); return preview_; }
  private:
   struct Record { uint32_t magic = 0; uint16_t size = 0; std::array<char, MAX_BYTES> text{}; };
   mutable std::mutex mutex_;
@@ -112,6 +133,7 @@ class Configuration {
   bool ready_ = false;
   std::string value_;
   std::vector<Element> items_;
+  PreviewFrame preview_;
 };
 inline Configuration &configuration() { static Configuration value; return value; }
 }  // namespace espcontrol::clockbar

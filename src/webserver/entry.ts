@@ -54,7 +54,7 @@ import { createStateLoaderFeature, type StateLoaderFeature } from "./application
 import { createGridMigrationFeature } from "./application/grid_migration";
 import { createArtworkPostApiFeature } from "./application/artwork_post_api";
 import { createScreenSchedulePostApiFeature } from "./application/screen_schedule_post_api";
-import { createClockBarPostApiFeature, loadEditableClockBarLayout } from "./application/clock_bar_post_api";
+import { createClockBarPostApiFeature, loadEditableClockBarLayout, loadEditableClockBarPreview } from "./application/clock_bar_post_api";
 import { createControlsShellFeature, renderPanelBrand } from "./application/controls_shell";
 import { createSettingsPageHelpersFeature, type SettingsPageHelpersFeature } from "./application/settings_page_helpers";
 import { createSettingsScheduleSectionFeature } from "./application/settings_schedule_section";
@@ -552,6 +552,7 @@ function composeApplicationContext(): ApplicationContext {
     timezoneId: (value) => statusPreview.getTzId(value),
     batterySupported: () => !!layout.config.features?.battery,
     getLayout: () => loadEditableClockBarLayout(resetAwareFetch),
+    getPreview: () => loadEditableClockBarPreview(resetAwareFetch),
     postLayout: async (value) => {
       try {
         const response = await resetAwareFetch("/api/v1/clock-bar", {

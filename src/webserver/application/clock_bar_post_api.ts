@@ -130,6 +130,14 @@ export function createClockBarPostApiFeature(
     };
 }
 
+export async function loadEditableClockBarPreview(request: typeof fetch): Promise<unknown> {
+    const response = await request("/api/v1/clock-bar/preview", { credentials: "include", cache: "no-store" });
+    if (response.status === 404) return undefined;
+    if (response.status === 204) return null;
+    if (!response.ok) throw new Error("Could not read the live clock bar.");
+    return response.json();
+}
+
 /** Undefined confirms unsupported firmware; failed discovery throws so backups cannot mistake it for a legacy layout. */
 export async function loadEditableClockBarLayout(
     request: typeof fetch,

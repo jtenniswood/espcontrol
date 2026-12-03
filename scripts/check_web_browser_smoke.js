@@ -315,6 +315,13 @@ async function installRoutes(context, slug, options = {}) {
         return;
       }
     }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/clock-bar/preview") {
+      const preview = options.clockBarState?.preview;
+      await route.fulfill(preview
+        ? { status: 200, contentType: "application/json", body: JSON.stringify(preview) }
+        : { status: 404, body: "Not found" });
+      return;
+    }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/clock-bar") {
       const clockBar = options.clockBarState;
       if (!clockBar) { await route.fulfill({ status: 404, body: "Not found" }); return; }
@@ -9921,6 +9928,58 @@ async function assertClockBarBackupDiscovery(browser) {
   }
 }
 
+async function assertClockBarLivePreview(browser, testCase) {
+  const items = [
+    ["temp", "temperature", "left", "°"],
+    ["left-lux", "illuminance", "left", "lx"],
+    ["time", "time", "middle", ""],
+    ["pressure", "pressure", "middle", "hPa"],
+    ["centre-lux", "illuminance", "middle", "lx"],
+    ["battery", "battery", "right", "%"],
+    ["network", "network", "right", ""],
+  ].map(([id, type, group, unit]) => ({
+    id, type, group, unit, source: "ha", entity: "sensor." + (type === "illuminance" ? "lux" : type), label: "", precision: 0,
+  }));
+  const layout = { version: 1, items };
+  const readings = [
+    [64, "10°"], [110, "577lx"], [96, "15:28"], [144, "1034hPa"], [95, "577lx"], [49, "\u{F007B}"], [64, "\u{F0928}"],
+  ].map(([width, text]) => ({ width, text }));
+  const clockBar = { layout, posts: [], preview: { layout: JSON.stringify(layout), screen_width: 720, readings } };
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    const bar = page.locator(".sp-topbar.sp-clockbar-live");
+    await bar.waitFor();
+    const centreLux = bar.locator('[data-clockbar-item="centre-lux"]');
+    const liveLeftLux = bar.locator('[data-clockbar-item="left-lux"]');
+    const pressure = bar.locator('[data-clockbar-item="pressure"]');
+    for (const viewport of [testCase.viewport, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      assert.equal(await bar.locator('[data-clockbar-item]:visible').count(), 7);
+      assert.equal(await centreLux.innerText(), "577lx");
+      assert.equal(await liveLeftLux.innerText(), "577lx");
+      assert.equal(await pressure.innerText(), "1034hPa");
+      assert(await centreLux.evaluate(element => {
+        const bar = element.closest(".sp-topbar");
+        const scale = bar.clientWidth / 720;
+        return Math.abs(element.offsetLeft - (6 + 182 + 96 + 4 + 144 + 4) * scale) <= 1 &&
+          Math.abs(element.offsetWidth - 95 * scale) <= 1;
+      }), "the additional reading keeps the same position at desktop and phone preview scales");
+    }
+    readings[1] = { width: 140, text: "17210lx" };
+    await centreLux.waitFor({ state: "hidden", timeout: 10000 });
+    assert.equal(await liveLeftLux.innerText(), "17210lx");
+    assert.equal(await pressure.innerText(), "1034hPa");
+    console.log("Live clock bar matches the device’s readings, widths and overflow.");
+  } finally { await context.close(); }
+}
+
 async function assertEditableClockBar(browser, testCase) {
   const clockBar = { layout: { legacy: true }, posts: [], failSave: false };
   const nativeState = nativeConfigState(testCase.slug);
@@ -10450,6 +10509,7 @@ async function assertEditableClockBar(browser, testCase) {
           await assertClockBarEditorSmoke(page, posts, testCase.name);
         } finally { await context.close(); }
       }
+      await assertClockBarLivePreview(browser, ACTIVE_CASES[0]);
       await assertClockBarSelectionDiscovery(browser);
       await assertClockBarBackupDiscovery(browser);
       for (const testCase of ACTIVE_CASES) await assertEditableClockBar(browser, testCase);

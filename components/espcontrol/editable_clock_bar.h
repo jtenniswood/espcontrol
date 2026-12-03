@@ -17,6 +17,7 @@ struct Widget {
 struct Runtime {
   std::string serialized;
   std::vector<Widget> widgets;
+  std::vector<PreviewReading> readings;
   lv_obj_t *title = nullptr;
   lv_obj_t *temperature = nullptr, *clock = nullptr, *network = nullptr, *night = nullptr, *settings = nullptr, *battery = nullptr;
   int height = 40;
@@ -74,6 +75,7 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
   ha_reset_subscription_callbacks(SUBSCRIPTION_SCOPE);
   for (auto &widget : state.widgets) if (widget.box) lv_obj_del(widget.box);
   state.widgets.clear();
+  state.readings.assign(items.size(), {});
   state.serialized = serialized;
   clock_bar_editable_layout_active() = !serialized.empty();
   if (!clock_bar_editable_layout_active()) { hide(); state.rebuilding = false; return; }
@@ -145,7 +147,8 @@ inline void refresh(bool visible) {
   if (!visible) { hide(); return; }
   if (state.generation != ha_subscription_generation()) bind();
   const int margin = 6;
-  const int width = std::max(0, static_cast<int>(clock_bar_current_screen_width(480)) - 2 * margin);
+  const int screen_width = clock_bar_current_screen_width(480);
+  const int width = std::max(0, screen_width - 2 * margin);
   const int gap = std::max(4, width * 6 / 1000);
   // Match the preview's 4 px horizontal padding and 2 px selection border.
   constexpr int item_inset = 6;
@@ -154,6 +157,8 @@ inline void refresh(bool visible) {
   for (size_t index = 0; index < state.widgets.size(); index++) {
     auto &widget = state.widgets[index];
     const auto &item = widget.config;
+    auto &reading = state.readings[index];
+    reading.width = 0;
     lv_obj_t *prototype = state.clock;
     std::string text;
     bool icon = false;
@@ -200,7 +205,9 @@ inline void refresh(bool visible) {
     const int inset = centre && widget.sensor_icon ? std::max(item_inset, (desired - content_width) / 2) : item_inset;
     size_content(widget, desired, inset);
     measured.push_back({index, item.group, desired});
+    reading = {desired, std::move(text)};
   }
+  configuration().publish_preview(state.serialized, screen_width, state.readings);
   const auto &title = clock_bar_left_title();
   const lv_font_t *title_font = lv_obj_get_style_text_font(state.clock, LV_PART_MAIN);
   const int title_height = std::min(state.height, static_cast<int>(lv_font_get_line_height(title_font)));

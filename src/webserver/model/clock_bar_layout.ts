@@ -1,4 +1,22 @@
-import type { ClockBarGroup } from "./clock_bar";
+import { parseClockBarLayout, type ClockBarGroup } from "./clock_bar";
+
+export interface ClockBarPreview {
+  layout: string;
+  screenWidth: number;
+  readings: { width: number; text: string }[];
+}
+
+export function parseClockBarPreview(value: unknown): ClockBarPreview | null {
+  if (!value || typeof value !== "object") return null;
+  const { layout, screen_width, readings } = value as Record<string, unknown>;
+  if (typeof layout !== "string" || typeof screen_width !== "number" ||
+      !Number.isInteger(screen_width) || screen_width <= 12 || screen_width > 4096 || !Array.isArray(readings)) return null;
+  const document = parseClockBarLayout(layout);
+  if (!document || readings.length !== document.items.length ||
+      readings.some(reading => !reading || typeof reading.text !== "string" || reading.text.length > 208 ||
+        !Number.isInteger(reading.width) || reading.width < 0 || reading.width > screen_width)) return null;
+  return { layout: JSON.stringify(document), screenWidth: screen_width, readings };
+}
 export interface ClockBarMeasuredItem { id: string; group: ClockBarGroup; width: number }
 export interface ClockBarPlacement { id: string; x: number; width: number }
 /** Preserve outer anchors, drop middle first, and never overlap. Widths include each element's hit box. */
@@ -22,7 +40,7 @@ export function placeClockBarItems(input: readonly ClockBarMeasuredItem[], width
     for (const item of items) { placements.push({ id: item.id, x, width: item.width }); x += item.width + gap; }
   };
   append(groups.left, 0);
-  append(groups.middle, (width - middleWidth) / 2);
+  append(groups.middle, Math.floor((width - middleWidth) / 2));
   append(groups.right, width - rightWidth);
   return { items: placements, titleWidth: actualTitle };
 }

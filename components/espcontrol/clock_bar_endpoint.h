@@ -11,7 +11,9 @@ class Endpoint final : public esphome::web_server_idf::AsyncWebHandler {
  public:
   bool canHandle(esphome::web_server_idf::AsyncWebServerRequest *request) const override {
     char path[esphome::web_server_idf::AsyncWebServerRequest::URL_BUF_SIZE];
-    return (request->method() == HTTP_GET || request->method() == HTTP_POST) && request->url_to(path) == "/api/v1/clock-bar";
+    const auto url = request->url_to(path);
+    if (url == "/api/v1/clock-bar/preview") return request->method() == HTTP_GET;
+    return url == "/api/v1/clock-bar" && (request->method() == HTTP_GET || request->method() == HTTP_POST);
   }
   size_t maximumBodySize() const override { return body_.size(); }
   bool canReceiveBody(esphome::web_server_idf::AsyncWebServerRequest *request) override {
@@ -27,6 +29,29 @@ class Endpoint final : public esphome::web_server_idf::AsyncWebHandler {
     if (!authorize(request)) return;
     httpd_req_t *raw = *request;
     auto &config = configuration();
+    char path[esphome::web_server_idf::AsyncWebServerRequest::URL_BUF_SIZE];
+    if (request->url_to(path) == "/api/v1/clock-bar/preview") {
+      const auto preview = config.preview();
+      httpd_resp_set_hdr(raw, "Cache-Control", "no-store");
+      if (preview.screen_width == 0) {
+        httpd_resp_set_status(raw, "204 No Content");
+        httpd_resp_send(raw, nullptr, 0);
+        return;
+      }
+      const auto value = esphome::json::build_json([&](JsonObject root) {
+        root["layout"] = preview.layout;
+        root["screen_width"] = preview.screen_width;
+        JsonArray readings = root["readings"].to<JsonArray>();
+        for (const auto &reading : preview.readings) {
+          JsonObject item = readings.add<JsonObject>();
+          item["width"] = reading.width;
+          item["text"] = reading.text;
+        }
+      });
+      httpd_resp_set_type(raw, "application/json");
+      httpd_resp_send(raw, value.data(), value.size());
+      return;
+    }
     if (request->method() == HTTP_POST) {
       const auto content_type = request->get_header("Content-Type");
       if (!content_type.has_value() || *content_type != "application/json" || !valid_ || received_ != expected_) {
