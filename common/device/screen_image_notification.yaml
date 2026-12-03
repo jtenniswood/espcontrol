@@ -74,9 +74,10 @@ script:
           if (!popup.loading_image()) return;
           auto *img = id(image_notification_image);
           const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
-          int request_w = 0, request_h = 0;
-          image_card_limit_target_size(layout.panel_w, layout.panel_h, &request_w, &request_h);
-          int target_w = request_w, target_h = request_h;
+          int modal_w = 0, modal_h = 0;
+          image_card_limit_target_size(layout.panel_w, layout.panel_h, &modal_w, &modal_h);
+          const auto request = notification_image_target_size(modal_w, modal_h);
+          int target_w = request.width, target_h = request.height;
           #if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 4, 0)
           target_w = layout.panel_w;
           target_h = layout.panel_h;
@@ -86,12 +87,12 @@ script:
             if (popup.fallback()) id(notification_present).execute();
             return;
           }
-          url = image_card_sized_url(url, request_w, request_h);
+          url = image_card_sized_url(url, request.width, request.height);
           img->set_target_size(target_w, target_h);
           img->set_fit_background_color(current_theme().overlay);
           img->set_resize_mode(popup.fit ? esphome::artwork_image::ImageResizeMode::FIT
                                          : esphome::artwork_image::ImageResizeMode::COVER);
-          if (img->request_update_url(url, std::max(request_w, request_h)).empty()) {
+          if (img->request_update_url(url, std::max(request.width, request.height)).empty()) {
             if (popup.fallback()) id(notification_present).execute();
           } else {
             image_card_preempt_active_tile_for_modal();

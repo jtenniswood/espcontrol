@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <string>
 
@@ -49,6 +50,25 @@ struct NotificationPopup {
 inline NotificationPopup &notification_popup() {
   static NotificationPopup popup;
   return popup;
+}
+
+struct NotificationImageSize {
+  int width;
+  int height;
+};
+
+// Preserve the modal's aspect ratio within the image budget for its orientation.
+constexpr NotificationImageSize notification_image_target_size(int width, int height) {
+  width = std::max(1, width);
+  height = std::max(1, height);
+  const bool landscape = width >= height;
+  const int max_width = landscape ? 640 : 360;
+  const int max_height = landscape ? 360 : 640;
+  if (width <= max_width && height <= max_height) return {width, height};
+  if (int64_t{width} * max_height >= int64_t{height} * max_width) {
+    return {max_width, std::max(1, static_cast<int>(int64_t{height} * max_width / width))};
+  }
+  return {std::max(1, static_cast<int>(int64_t{width} * max_height / height)), max_height};
 }
 
 inline std::string notification_image_url(const std::string &origin, const std::string &path) {
