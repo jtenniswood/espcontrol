@@ -341,7 +341,20 @@ void MipiRgb::end_frame() {
     return;
   }
   this->frames_.complete();
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  this->frame_presented_ = true;
+#endif
 }
+
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+bool MipiRgb::copy_presented_frame(uint8_t *output, size_t size) const {
+  const size_t frame_size = this->width_ * this->height_ * sizeof(uint16_t);
+  if (this->is_failed() || !this->frame_presented_ || size != frame_size)
+    return false;
+  std::memcpy(output, this->frames_.front(), frame_size);
+  return true;
+}
+#endif
 
 #endif
 
