@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "modal_page_cover.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -745,6 +746,15 @@ inline void control_modal_style_panel(lv_obj_t *panel, lv_coord_t radius) {
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(panel, false);
 }
 
+inline lv_obj_t *control_modal_create_panel(lv_obj_t *overlay, lv_coord_t radius) {
+  auto *panel = lv_obj_create(overlay);
+  if (panel) {
+    control_modal_style_panel(panel, radius);
+    espcontrol::modal_page_cover::attach(panel);
+  }
+  return panel;
+}
+
 inline void control_modal_apply_panel_layout(lv_obj_t *overlay, lv_obj_t *panel,
                                              const ControlModalLayout &layout,
                                              lv_coord_t radius) {
@@ -1008,14 +1018,13 @@ inline ControlModalShell control_modal_open_shell(ControlModalKind kind,
   }
   control_modal_style_overlay(shell.overlay);
 
-  shell.panel = lv_obj_create(shell.overlay);
+  shell.panel = control_modal_create_panel(shell.overlay, radius);
   if (!shell.panel) {
     ESP_LOGW("control_modal", "Unable to create modal panel");
     lv_obj_del(shell.overlay);
     shell.overlay = nullptr;
     return shell;
   }
-  control_modal_style_panel(shell.panel, radius);
   control_modal_apply_panel_layout(shell.overlay, shell.panel, shell.layout, radius);
 
   if (button_text) {
@@ -1085,6 +1094,7 @@ inline ControlModalNestedShell control_modal_open_nested_menu(lv_coord_t width,
   shell.panel = lv_obj_create(shell.overlay);
   lv_obj_set_width(shell.panel, width);
   control_modal_style_nested_panel(shell.panel, radius);
+  espcontrol::modal_page_cover::attach(shell.panel);
   ControlModalNestedActive &active = control_modal_nested_active();
   active.overlay = shell.overlay;
   active.close_callback = close_callback;
@@ -1112,6 +1122,7 @@ inline ControlModalToastShell control_modal_open_toast(lv_coord_t width,
   shell.box = lv_obj_create(lv_layer_top());
   lv_obj_set_width(shell.box, width);
   control_modal_style_toast_box(shell.box, radius, bg_color);
+  espcontrol::modal_page_cover::attach(shell.box);
   return shell;
 }
 

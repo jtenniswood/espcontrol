@@ -1069,7 +1069,7 @@ void test_numeric_inputs() {
   media_format_time(1e38f, time, sizeof(time));
   assert(std::strcmp(time, "--:--") == 0);
 }
-// @production-function media_control_register_page_cover
+#include "modal_page_cover.h"
 
 void test_page_cover(lv_display_t* display) {
   alignas(64) static std::array<uint8_t, 480 * 8 * 4> buffer{};
@@ -1095,8 +1095,8 @@ void test_page_cover(lv_display_t* display) {
   lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
   lv_obj_set_style_radius(panel, 24, 0);
 
-  lv_obj_t* cover = nullptr;
-  media_control_register_page_cover(cover, panel);
+  espcontrol::modal_page_cover::attach(panel);
+  auto* cover = lv_obj_get_child(screen, -1);
   assert(cover && !lv_obj_has_flag(cover, LV_OBJ_FLAG_CLICKABLE));
   auto draws_card = [&](lv_area_t area) {
     lv_refr_now(display);  // Flush pending geometry/style changes first.
@@ -1119,9 +1119,36 @@ void test_page_cover(lv_display_t* display) {
   assert(draws_card(inside));
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, false);
   assert(!draws_card(inside));
-  lv_obj_delete(cover);
-  assert(!cover && draws_card(inside));
+  // Expanded camera/image panels clip children to the rounded corners.
+  lv_obj_set_style_clip_corner(panel, true, 0);
+  assert(!draws_card(inside) && draws_card({40, 40, 42, 42}));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_50, 0);
+  assert(draws_card(inside));
+  lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
+
+  // Nested menus and the system-layer PIN keypad can outlive the panel below.
+  auto* nested = lv_obj_create(lv_layer_sys());
+  lv_obj_set_pos(nested, 70, 70);
+  lv_obj_set_size(nested, 100, 100);
+  lv_obj_set_style_bg_opa(nested, LV_OPA_COVER, 0);
+  auto child_count = lv_obj_get_child_count(screen);
+  espcontrol::modal_page_cover::attach(nested);
+  assert(lv_obj_get_child_count(screen) == child_count + 1);
   lv_obj_delete(overlay);
+  assert(lv_obj_get_child_count(screen) == child_count && !draws_card(inside));
+  lv_obj_delete(nested);
+  assert(lv_obj_get_child_count(screen) == child_count - 1 && draws_card(inside));
+
+  // Screen first, panel second (e.g. navigation while the PIN stays up).
+  auto* temporary_screen = lv_obj_create(nullptr);
+  lv_screen_load(temporary_screen);
+  auto* persistent_panel = lv_obj_create(lv_layer_sys());
+  espcontrol::modal_page_cover::attach(persistent_panel);
+  lv_screen_load(screen);
+  assert(lv_obj_get_child_count(temporary_screen) == 0);
+  assert(lv_obj_get_child_count(screen) == child_count);
+  lv_obj_delete(temporary_screen);
+  lv_obj_delete(persistent_panel);
   lv_obj_delete(card);
 }
 
