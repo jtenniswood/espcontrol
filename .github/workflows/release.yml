@@ -7,6 +7,11 @@ on:
         description: Existing draft release tag to build, verify, and publish
         required: true
         type: string
+      publish:
+        description: Publish the verified draft (turn off to test the release artifact first)
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -125,12 +130,23 @@ jobs:
       - name: Prepare release web assets
         env:
           GH_TOKEN: ${{ github.token }}
+          CHANNELS_ENABLED: ${{ vars.ESPCONTROL_FIRMWARE_CHANNELS_ENABLED }}
+          STABLE_TAG: ${{ vars.ESPCONTROL_STABLE_RELEASE }}
+          LATEST_TAG: ${{ vars.ESPCONTROL_LATEST_RELEASE }}
+          MIGRATION_TAG: ${{ vars.ESPCONTROL_MIGRATION_RELEASE }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
         run: |
           LEGACY_WEB_DIR=$(mktemp -d)
           trap 'rm -rf "${LEGACY_WEB_DIR}"' EXIT
+          PINNED=()
+          if [ "$CHANNELS_ENABLED" = true ]; then
+            for tag in "$STABLE_TAG" "$LATEST_TAG" "$MIGRATION_TAG"; do
+              [ -z "$tag" ] || PINNED+=(--pinned-release "$tag")
+            done
+          fi
           python3 scripts/prepare_release_web_assets.py "${RELEASE_TAG}" \
-            --published-web-assets "${LEGACY_WEB_DIR}"
+            --published-web-assets "${LEGACY_WEB_DIR}" "${PINNED[@]}"
           LEGACY_WEB_ARGS=(--legacy-web-manifest "${LEGACY_WEB_DIR}/web-assets.json")
           python3 scripts/build.py www --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
           python3 scripts/build.py www --check --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
@@ -504,6 +520,7 @@ jobs:
 
   publish:
     name: Publish Verified Draft
+    if: inputs.publish
     needs: [preflight, assemble-release]
     runs-on: self-hosted
     steps:

@@ -82,7 +82,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     c6FirmwareCurrentVersion: "", c6FirmwareLatestVersion: "", c6FirmwareUpdateAvailable: "",
     c6FirmwareUpdateControlsSupported: false, c6FirmwareInstallControlsSupported: false,
     c6FirmwareAutoUpdateSupported: false, c6FirmwareAutoUpdate: true,
-    c6FirmwareChecking: false, c6FirmwareInstalling: false, autoUpdate: true, updateFrequency: "Daily",
+    c6FirmwareChecking: false, c6FirmwareInstalling: false, autoUpdate: true, updateFrequency: "Daily", firmwareReleaseChannel: null,
     updateFreqOptions: ["Hourly", "Daily", "Weekly", "Monthly"], configLocked: false, configLockReason: "",
     clockBarDragItem: "", clockBarTempRestoreIndoor: false, clockBarTempRestoreOutdoor: true,
     clockBarTempRestoreEntities: [], subpages: {}, subpageRaw: {}, subpageSavePending: {}, editingSubpage: null,

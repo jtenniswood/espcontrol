@@ -1,5 +1,6 @@
 {
   "schemaVersion": 1,
+  "firmwareReleaseChannelSchemaVersion": 1,
   "productModelVersion": 2,
   "panelConfigDocumentVersion": 1,
   "webAssetVersion": 2,

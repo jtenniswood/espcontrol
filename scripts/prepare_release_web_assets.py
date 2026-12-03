@@ -24,6 +24,15 @@ CURRENT_VERSION_RE = re.compile(
 MAX_STABLE_RELEASES = 5
 BUNDLE_PATH_RE = re.compile(r"bundles/([0-9a-f]{64})/www\.js")
 SOURCE_REVISION_RE = re.compile(r"[0-9a-f]{40}")
+# Match the verified release bundle, including its minified manifest parser.
+V215_EDITOR_PATCHES = (
+    (b'"/manifest.json"', b'"/native.json"'),
+    (b'"/versions.json"', b'"/native-versions.json"'),
+    (
+        b'if(y===i)return{latest_version:r,',
+        b'if(y.split("/").pop()===i)return{latest_version:r,',
+    ),
+)
 
 
 class PrepareReleaseWebAssetsError(RuntimeError):
@@ -55,7 +64,9 @@ def release_catalog() -> list[dict]:
     return [release for release in data if isinstance(release, dict)]
 
 
-def supported_versions(tag: str, releases: list[dict]) -> list[str]:
+def supported_versions(
+    tag: str, releases: list[dict], pinned: tuple[str, ...] = ()
+) -> list[str]:
     published = [
         release
         for release in releases
@@ -83,10 +94,11 @@ def supported_versions(tag: str, releases: list[dict]) -> list[str]:
     if gateway_tag and gateway_tag not in stable:
         stable.append(gateway_tag)
     prereleases = list(dict.fromkeys(prereleases))[:1]
-    return ["dev", *stable, *prereleases]
+    return list(dict.fromkeys(["dev", *stable, *prereleases, *pinned]))
 
 
-def prepare(path: Path, tag: str, releases: list[dict], set_current_version: bool = True) -> bool:
+def prepare(path: Path, tag: str, releases: list[dict], set_current_version: bool = True,
+            pinned: tuple[str, ...] = ()) -> bool:
     if not RELEASE_TAG_RE.fullmatch(tag):
         raise PrepareReleaseWebAssetsError(
             f"{tag!r} is not a full release tag such as v1.2.3 or v1.2.3-beta.1"
@@ -105,7 +117,7 @@ def prepare(path: Path, tag: str, releases: list[dict], set_current_version: boo
     versions = re.findall(r'"([^"]+)"', match.group(2))
     if not versions or versions[0] != "dev":
         raise PrepareReleaseWebAssetsError("web asset compatibility list must start with dev")
-    updated_versions = supported_versions(tag, releases)
+    updated_versions = supported_versions(tag, releases, pinned)
     updated_current = (
         f'WEB_ASSET_CURRENT_FIRMWARE_VERSION = "{tag}"'
         if set_current_version
@@ -174,7 +186,20 @@ def stage_published_bundles(output: Path, versions: list[str]) -> None:
     for version in versions:
         bundle, revision = published_bundle(version)
         path = output / bundle["path"]
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != bundle["sha256"]:
+        if version == "v2.15.0":
+            # Keep the published bundle intact for the releases that share it.
+            # Its v2.14.0 users still need the compatibility update feed.
+            content = bundle_bytes(bundle, revision)
+            for original, replacement in V215_EDITOR_PATCHES:
+                if content.count(original) != 1:
+                    raise PrepareReleaseWebAssetsError("Unexpected v2.15.0 firmware code in the published editor")
+                content = content.replace(original, replacement)
+            digest = hashlib.sha256(content).hexdigest()
+            bundle = {**bundle, "id": digest, "sha256": digest, "path": f"bundles/{digest}/www.js"}
+            path = output / bundle["path"]
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        elif not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != bundle["sha256"]:
             content = bundle_bytes(bundle, revision)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content)
@@ -188,8 +213,10 @@ def stage_published_bundles(output: Path, versions: list[str]) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tag", help="New release tag, for example v1.2.3")
+    parser.add_argument("--pinned-release", action="append", default=[],
+                        help="Keep this published release editor available outside the rolling window")
     parser.add_argument("--build-script", type=Path, default=BUILD_SCRIPT)
-    parser.add_argument("--published-web-assets", type=Path, help="Stage the exact bundles for older releases")
+    parser.add_argument("--published-web-assets", type=Path, help="Stage compatible editor bundles for older releases")
     parser.add_argument(
         "--releases-json",
         type=Path,
@@ -214,9 +241,10 @@ def main(argv: list[str] | None = None) -> int:
             args.tag,
             releases,
             set_current_version=not args.legacy_only,
+            pinned=tuple(args.pinned_release),
         )
         if args.published_web_assets is not None:
-            versions = supported_versions(args.tag, releases)
+            versions = supported_versions(args.tag, releases, tuple(args.pinned_release))
             older_versions = [
                 version for version in versions
                 if version != "dev" and (args.legacy_only or version != args.tag)
