@@ -31,6 +31,11 @@ int main() {
   assert(popup.message_id == "e" && popup.timeout_ms == 4000);
   assert(popup.dismiss() && !popup.dismiss());
 
+  assert(popup.begin("Title only", " \n\t", "", 0, true));
+  assert(popup.title == "Title only" && popup.message.empty());
+  assert(!popup.begin("Title", " Message with spaces ", "", 0, false));
+  assert(popup.message == " Message with spaces " && popup.dismiss());
+
   const auto check_image_size = [](int width, int height, int expected_width, int expected_height) {
     const auto size = notification_image_target_size(width, height);
     assert(size.width == expected_width && size.height == expected_height);

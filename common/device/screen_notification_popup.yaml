@@ -63,7 +63,6 @@ lvgl:
                       layout:
                         type: flex
                         flex_flow: COLUMN
-                        pad_row: 6
                       widgets:
                         - obj:
                             id: image_notif_modal_title_row
@@ -135,6 +134,8 @@ lvgl:
                                   width: 100%
                   - obj:
                       id: notification_text
+                      align: bottom_left
+                      height: SIZE_CONTENT
                       bg_opa: TRANSP
                       border_width: 0
                       pad_all: 0
@@ -145,34 +146,24 @@ lvgl:
                         then:
                           - lambda: id(notification_dismiss).execute(true);
                       scrollbar_mode: auto
+                      layout:
+                        type: flex
+                        flex_flow: COLUMN
                       widgets:
-                        - obj:
-                            id: notification_text_content
+                        - label:
+                            id: notification_title_lbl
+                            text: ""
+                            text_font: ${setup_title_font_id}
+                            text_align: LEFT
+                            long_mode: wrap
                             width: 100%
-                            height: SIZE_CONTENT
-                            bg_opa: TRANSP
-                            border_width: 0
-                            pad_all: 0
-                            scrollable: false
-                            clickable: false
-                            layout:
-                              type: flex
-                              flex_flow: COLUMN
-                            widgets:
-                              - label:
-                                  id: notification_title_lbl
-                                  text: ""
-                                  text_font: ${setup_title_font_id}
-                                  text_align: LEFT
-                                  long_mode: wrap
-                                  width: 100%
-                              - label:
-                                  id: notification_body_lbl
-                                  text: ""
-                                  text_font: ${label_font}
-                                  text_align: LEFT
-                                  long_mode: wrap
-                                  width: 100%
+                        - label:
+                            id: notification_body_lbl
+                            text: ""
+                            text_font: ${label_font}
+                            text_align: LEFT
+                            long_mode: wrap
+                            width: 100%
                   - label:
                       id: notification_photo_placeholder
                       align: center
@@ -239,7 +230,6 @@ script:
           auto *overlay = id(notification_overlay);
           auto *panel = id(notification_panel);
           auto *text = id(notification_text);
-          auto *text_content = id(notification_text_content);
           auto *caption = id(image_notif_modal_caption);
           auto *photo = id(notification_photo_placeholder);
           const int width_compensation = icon_width_compensation_percent();
@@ -282,7 +272,8 @@ script:
             image_card_set_widget_source(id(image_notif_modal_image), id(image_notification_image));
           } else {
             lv_obj_set_width(text, content_width);
-            lv_obj_set_style_pad_row(text_content, layout.title_gap, LV_PART_MAIN);
+            lv_obj_set_style_pad_row(text,
+                !popup.title.empty() && !popup.message.empty() ? layout.title_gap : 0, LV_PART_MAIN);
             lv_label_set_display_text(id(notification_title_lbl), popup.title.c_str());
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(notification_title_lbl), popup.title.empty());
             const bool empty_fallback = popup.image_failed() && popup.title.empty() && popup.message.empty();
@@ -290,7 +281,9 @@ script:
                 empty_fallback ? espcontrol_i18n("Unavailable") : popup.message.c_str());
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(
                 id(notification_body_lbl), !empty_fallback && popup.message.empty());
-            apply_text_width_compensation(id(notification_title_lbl));
+            auto *title = id(notification_title_lbl);
+            lv_obj_set_style_transform_pivot_y(title, popup.message.empty() ? lv_pct(100) : 0, LV_PART_MAIN);
+            apply_text_width_compensation(title);
             apply_text_width_compensation(id(notification_body_lbl));
           }
 
@@ -322,11 +315,8 @@ script:
               const int photo_bottom = lv_obj_get_y(photo) + lv_obj_get_height(photo);
               text_top = std::max<int>(text_top, photo_bottom + layout.title_gap);
             }
-            const int text_view_height = std::max(1, content_bottom - text_top);
-            lv_obj_set_height(text, text_view_height);
-            lv_obj_set_pos(text, layout.inset, text_top);
-            // Move short text to the bottom. For overflow, start at the first line.
-            lv_obj_set_y(text_content, std::max<int>(0, text_view_height - lv_obj_get_height(text_content)));
+            lv_obj_set_style_max_height(text, std::max(1, content_bottom - text_top), LV_PART_MAIN);
+            lv_obj_align(text, LV_ALIGN_BOTTOM_LEFT, layout.inset, -layout.inset);
             lv_obj_update_layout(text);
           }
           lv_obj_scroll_to_y(showing_image ? caption : text, 0, LV_ANIM_OFF);
