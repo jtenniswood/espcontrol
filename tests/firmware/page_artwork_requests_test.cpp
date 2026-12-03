@@ -14,6 +14,8 @@ void lv_draw_wait_for_finish() { ++artwork_test_draw_fences; }
 namespace {
 struct Origin final : PageImageOrigin {
   bool shown{true};
+  PageBindingToken redrawn{};
+  void redraw_frame(PageBindingToken token) override { redrawn = token; }
   bool visible(PageBindingToken) const override {
     return shown;
   }
@@ -248,7 +250,8 @@ void integration() {
       const auto asset = runtime.snapshot(0, first).asset;
       const auto revision = runtime.revision();
       a.redraw();
-      assert(runtime.revision() == revision + 1 && runtime.snapshot(0, first).asset == asset);
+      assert(PageBindingImageIdentity::same(origin.redrawn, first));
+      assert(runtime.revision() == revision && runtime.snapshot(0, first).asset == asset);
       origin.shown = false;
       assert(!a.visible() && a.screen_active());  // A modal pauses animation, retaining its screen.
       origin.shown = true;

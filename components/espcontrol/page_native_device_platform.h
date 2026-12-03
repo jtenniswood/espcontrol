@@ -42,6 +42,7 @@ struct PageDeviceDisplayHooks {
   std::function<bool()> ready;
   std::function<bool()> touch_allowed;
   std::function<void(DisplayTakeoverKind)> begin_takeover, end_takeover;
+  lv_obj_t *screen_off_page{nullptr};
 };
 
 class PageNativeDevicePlatform final : public PageNativeScenePlatform {
@@ -63,6 +64,14 @@ public:
     return ready() && hooks_.ready() &&
            app_.display().target_mode_is(DisplayMode::ACTIVE) &&
            lv_screen_active() == grid_;
+  }
+  bool grid_screen_off() const override {
+    if (!ready() || !hooks_.ready()) return false;
+    auto *page = lv_screen_active();
+    const auto mode = app_.display().target_mode();
+    // Wake targets ACTIVE before the black page is replaced by the grid.
+    return (mode == DisplayMode::DISPLAY_OFF && (page == grid_ || page == hooks_.screen_off_page)) ||
+           (mode == DisplayMode::ACTIVE && page == hooks_.screen_off_page);
   }
   bool input_allowed() const override {
     return grid_active() && hooks_.touch_allowed() &&

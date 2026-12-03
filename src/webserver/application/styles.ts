@@ -581,6 +581,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "box-shadow:0 1px 4px rgba(0,0,0,.3)}" +
         ".sp-range-val{min-width:42px;text-align:right;font-size:.8rem;color:var(--text2);" +
         "font-variant-numeric:tabular-nums}" +
+        ".sp-percent-input{width:5em;margin-right:4px;padding:6px;text-align:right}" +
         ".sp-color-row{display:flex;align-items:center;gap:8px;margin-bottom:16px}" +
         ".sp-color-row:last-child{margin-bottom:0}" +
         ".sp-color-swatch{width:40px;height:38px;border-radius:8px;border:1px solid var(--border);" +
