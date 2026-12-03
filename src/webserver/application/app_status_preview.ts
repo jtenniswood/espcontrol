@@ -279,7 +279,10 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             element.draggable = !state.configLocked && !state.clockBarLayoutSaving;
             element.setAttribute("aria-label", clockBarItemLabel(item.id));
             const content = document.createElement("span");
-            if (isClockBarSensor(item.type)) {
+            if (item.type === "battery") {
+                content.className = item.entity ? "mdi mdi-battery-90" : "mdi mdi-battery-unknown";
+                content.setAttribute("aria-hidden", "true");
+            } else if (isClockBarSensor(item.type)) {
                 if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));
                 content.textContent = (item.label ? item.label + " " : "") + (item.entity ? Number(CLOCK_BAR_CATALOG[item.type].sample).toFixed(item.precision) : "--") + item.unit;
                 content.className = "sp-clockbar-value";

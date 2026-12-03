@@ -50,7 +50,10 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     panel.append(type.field, entityField, unitField, precision.field, error);
     function updateFields() {
       const sensor = isClockBarSensor(type.select.value);
-      for (const field of [entityField, unitField, precision.field]) field.hidden = !sensor;
+      const displaysNumber = sensor && type.select.value !== "battery";
+      entityField.hidden = !sensor;
+      unitField.hidden = !displaysNumber;
+      precision.field.hidden = !displaysNumber;
     }
     type.select.addEventListener("change", () => {
       const definition = CLOCK_BAR_CATALOG[type.select.value as ClockBarType];
