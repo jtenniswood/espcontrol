@@ -14,6 +14,7 @@ prefix = r'''
 #include <stdexcept>
 #include <vector>
 #define IRAM_ATTR
+#define ESP_IDF_VERSION_VAL(major, minor, patch) ((major) * 10000 + (minor) * 100 + (patch))
 #define CACHE_INVALIDATE_ENA 1u
 #define CACHE_CLEAN_ENA 2u
 #define CACHE_WRITEBACK_ENA 4u
@@ -38,7 +39,7 @@ enum Event { INTERRUPTS, RTC_WATCHDOG, STALL, STACK, WAIT_SYNC, WRITEBACK,
 std::vector<Event> events;
 uint32_t core, busy_reads, sync_kind;
 bool interrupts_disabled, other_stalled, cache_enabled, rtc_armed, external_stack;
-bool stack_switched, stuck_cache;
+bool stack_switched, stuck_cache, stack_guard_running;
 int TIMERG0, TIMERG1, _bss_end;
 struct wdt_hal_context_t { int inst; int *mwdt_dev; };
 void require(bool value) { if (!value) throw std::logic_error("unsafe reset sequence"); }
@@ -74,7 +75,12 @@ void wdt_hal_set_flashboot_en(wdt_hal_context_t *ctx, bool enabled) {
 void wdt_hal_disable(wdt_hal_context_t *ctx) { require(ctx->mwdt_dev == &TIMERG0 || ctx->mwdt_dev == &TIMERG1); }
 uintptr_t esp_cpu_get_sp() { return external_stack ? 0x48001000u : 0x4ff01000u; }
 bool esp_ptr_external_ram(uintptr_t value) { return value == 0x48001000u; }
+void esp_hw_stack_guard_monitor_stop() {
+  require(external_stack && stack_guard_running);
+  stack_guard_running = false;
+}
 void rv_utils_set_sp(void *value) {
+  require(!stack_guard_running);
   require(reinterpret_cast<uintptr_t>(value) == (reinterpret_cast<uintptr_t>(&_bss_end) & ~uintptr_t{15}));
   external_stack = false; stack_switched = true; events.push_back(STACK);
 }
@@ -119,6 +125,7 @@ void initialize(uint32_t cpu, uint32_t pending, uint32_t kind, bool external) {
   events.clear(); core = cpu; busy_reads = pending; sync_kind = kind;
   interrupts_disabled = other_stalled = rtc_armed = stack_switched = stuck_cache = false;
   cache_enabled = true; external_stack = external;
+  stack_guard_running = CONFIG_ESP_SYSTEM_HW_STACK_GUARD && CONFIG_COMPILER_ENABLE_RISCV_ZCMP;
 }
 int main() {
   try {
@@ -160,10 +167,11 @@ int main() {
 }
 '''
 variants = (
-    ("dual-psram-external", 0, 1, 1, 1),
-    ("dual-internal", 0, 0, 0, 1),
-    ("single-psram", 1, 1, 1, 1),
-    ("dual-no-watchdog", 0, 1, 0, 0),
+    ("dual-psram-external", 0, 1, 1, 1, False),
+    ("dual-psram-guarded-stack", 0, 1, 1, 1, True),
+    ("dual-internal", 0, 0, 0, 1, False),
+    ("single-psram", 1, 1, 1, 1, False),
+    ("dual-no-watchdog", 0, 1, 0, 0, False),
 )
 mutations = {
     "reset-before-stall": functions.replace(
@@ -178,12 +186,15 @@ mutations = {
 assert all(changed != functions for changed in mutations.values())
 with tempfile.TemporaryDirectory(prefix="espcontrol-p4-restart-") as temporary:
     directory = Path(temporary)
-    for name, single, psram, external, watchdog in variants:
+    for name, single, psram, external, watchdog, guarded in variants:
         defines = (f"#define CONFIG_ESP_SYSTEM_SINGLE_CORE_MODE {single}\n"
                    f"#define CONFIG_SPIRAM {psram}\n"
                    f"#define CONFIG_SPIRAM_INSTRUCTIONS_RODATA {psram}\n"
                    f"#define SOC_RTC_WDT_SUPPORTED {watchdog}\n"
-                   f"#define SOC_WDT_SUPPORTED {watchdog}\n")
+                   f"#define SOC_WDT_SUPPORTED {watchdog}\n"
+                   f"#define CONFIG_ESP_SYSTEM_HW_STACK_GUARD {int(guarded)}\n"
+                   f"#define CONFIG_COMPILER_ENABLE_RISCV_ZCMP {int(guarded)}\n"
+                   f"#define ESP_IDF_VERSION {60101 if guarded else 50506}\n")
         if external:
             defines += "#define CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM 1\n"
         cases = {"production": functions}
