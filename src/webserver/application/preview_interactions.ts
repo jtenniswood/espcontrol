@@ -304,61 +304,72 @@ export function createPreviewInteractionsFeature(
                     .filter(({ bounds }) => bounds.width > 0)
                     .sort((a, b) => a.bounds.left - b.bounds.left);
             }
-            let addButton: HTMLButtonElement | undefined;
-            function hideAddButton() {
-                if (addButton) addButton.hidden = true;
+            const addButtons = new Map<ClockBarGroup, HTMLButtonElement>();
+            function hideClockBarHover() {
+                topbar.classList.remove("sp-clockbar-hover");
+                for (const button of addButtons.values()) button.hidden = true;
+            }
+            function canEditClockBar() {
+                return state.clockBarLayoutSupported && state.clockBarOn &&
+                    !isConfigLocked() && !state.clockBarLayoutSaving && !state.clockBarDragItem;
             }
             function canAddClockBarItem() {
-                return state.clockBarLayoutSupported && state.clockBarOn &&
-                    !isConfigLocked() && !state.clockBarLayoutSaving && !state.clockBarDragItem &&
-                    dependencies.clockBar.layout().items.length < CLOCK_BAR_MAX_ITEMS;
+                return canEditClockBar() && dependencies.clockBar.layout().items.length < CLOCK_BAR_MAX_ITEMS;
             }
             topbar.addEventListener("pointermove", event => {
-                if (event.pointerType === "touch" || !canAddClockBarItem()) {
-                    hideAddButton();
+                if (event.pointerType === "touch" || !canEditClockBar()) {
+                    hideClockBarHover();
                     return;
                 }
-                if (event.target === addButton) return;
+                topbar.classList.add("sp-clockbar-hover");
+                if (!canAddClockBarItem()) {
+                    for (const button of addButtons.values()) button.hidden = true;
+                    return;
+                }
                 const bar = topbar.getBoundingClientRect();
-                let left = bar.left + 4;
-                let right = bar.right - 4;
-                for (const { bounds } of visibleClockBarItems()) {
-                    if (event.clientX >= bounds.left && event.clientX <= bounds.right) {
-                        hideAddButton();
-                        return;
+                const items = visibleClockBarItems();
+                const occupied = items.map(({ bounds }) => ({ left: bounds.left, right: bounds.right }));
+                const buttonWidth = 28;
+                const gap = 4;
+                for (const [group, label] of [["left", "Left"], ["right", "Right"], ["middle", "Centre"]] as const) {
+                    const section = els.clockBarSections[group].getBoundingClientRect();
+                    const ownItems = items.filter(({ element }) =>
+                        (element.dataset.clockbarSection ?? "left") === group);
+                    const first = ownItems[0]?.bounds;
+                    const last = ownItems.at(-1)?.bounds;
+                    const before = first ? first.left - gap - buttonWidth : section.right - gap - buttonWidth;
+                    const after = last ? last.right + gap : section.left + gap;
+                    const candidates = group === "right" ? [before] : group === "left" ? [after] :
+                        first ? [after, before] : [(section.left + section.right - buttonWidth) / 2];
+                    const x = candidates.find(left => left >= bar.left + gap && left + buttonWidth <= bar.right - gap &&
+                        occupied.every(box => left + buttonWidth + gap <= box.left || left >= box.right + gap));
+                    let button = addButtons.get(group);
+                    if (x === undefined) {
+                        if (button) button.hidden = true;
+                        continue;
                     }
-                    if (bounds.right < event.clientX) left = bounds.right;
-                    else {
-                        right = bounds.left;
-                        break;
+                    if (!button) {
+                        button = document.createElement("button");
+                        button.type = "button";
+                        button.className = "sp-clockbar-add";
+                        button.dataset.clockbarAdd = group;
+                        button.setAttribute("aria-label", "Add clock bar element to " + label);
+                        button.textContent = "+";
+                        button.addEventListener("click", click => {
+                            click.stopPropagation();
+                            hideClockBarHover();
+                            if (canAddClockBarItem()) dependencies.selection.openClockBarEditor(undefined, group);
+                        });
+                        topbar.appendChild(button);
+                        addButtons.set(group, button);
                     }
+                    button.style.left = ((x - bar.left + buttonWidth / 2) / bar.width * 100) + "%";
+                    button.hidden = false;
+                    occupied.push({ left: x, right: x + buttonWidth });
                 }
-                // Leave clearance for the 28px button on both sides.
-                const clearance = 16;
-                if (right - left < 2 * clearance) {
-                    hideAddButton();
-                    return;
-                }
-                if (!addButton) {
-                    addButton = document.createElement("button");
-                    addButton.type = "button";
-                    addButton.className = "sp-clockbar-add";
-                    addButton.dataset.clockbarAdd = "";
-                    addButton.setAttribute("aria-label", "Add clock bar element");
-                    addButton.textContent = "+";
-                    addButton.addEventListener("click", click => {
-                        click.stopPropagation();
-                        hideAddButton();
-                        if (canAddClockBarItem()) dependencies.selection.openClockBarEditor();
-                    });
-                    topbar.appendChild(addButton);
-                }
-                const x = (left + right) / 2;
-                addButton.style.left = ((x - bar.left) / bar.width * 100) + "%";
-                addButton.hidden = false;
             });
-            topbar.addEventListener("pointerleave", hideAddButton);
-            window.addEventListener("resize", hideAddButton);
+            topbar.addEventListener("pointerleave", hideClockBarHover);
+            window.addEventListener("resize", hideClockBarHover);
             function showDropLine(target: NonNullable<ReturnType<typeof dropTarget>>) {
                 const bar = topbar.getBoundingClientRect();
                 const items = visibleClockBarItems();
@@ -426,7 +437,7 @@ export function createPreviewInteractionsFeature(
                 if (!id || !state.clockBarLayoutSupported || isConfigLocked() || state.clockBarLayoutSaving) { event.preventDefault(); return; }
                 const selected = state.clockBarSelectedItems;
                 movingClockBarItems = selected.includes(id) ? [...selected] : [id];
-                hideAddButton();
+                hideClockBarHover();
                 state.clockBarDragItem = id;
                 clockBarDidDrag = true;
                 event.dataTransfer?.setData("application/x-espcontrol-clockbar", state.clockBarDragItem);
@@ -441,15 +452,20 @@ export function createPreviewInteractionsFeature(
                     return;
                 }
                 event.preventDefault();
+                topbar.classList.add("sp-clockbar-hover");
                 showDropLine(target);
                 if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
             });
             els.topbar.addEventListener("dragleave", (event: DragEvent) => {
-                if (!els.topbar.contains(event.relatedTarget)) hideDropLine();
+                if (!els.topbar.contains(event.relatedTarget)) {
+                    hideDropLine();
+                    hideClockBarHover();
+                }
             });
             function clearClockBarDrag() {
                 state.clockBarDragItem = "";
                 movingClockBarItems = [];
+                hideClockBarHover();
                 hideDropLine();
                 setTimeout(() => { clockBarDidDrag = false; }, 0);
             }
@@ -488,7 +504,7 @@ export function createPreviewInteractionsFeature(
                 selectClockBarItem(target?.getAttribute("data-clockbar-item"), e);
             });
             els.topbar.addEventListener("keydown", function (this: any, e?: any) {
-                if (e.target === addButton || isConfigLocked() || (e.key !== "Enter" && e.key !== " ")) return;
+                if (e.target.closest("[data-clockbar-add]") || isConfigLocked() || (e.key !== "Enter" && e.key !== " ")) return;
                 var target: any = e.target.closest("[data-clockbar-item]");
                 if (!target && !state.clockBarLayoutSupported) return;
                 e.preventDefault();
@@ -506,7 +522,7 @@ export function createPreviewInteractionsFeature(
                 if (!item && !state.clockBarLayoutSupported) return;
                 event.preventDefault();
                 event.stopPropagation();
-                hideAddButton();
+                hideClockBarHover();
                 showClockBar(event, item);
             });
         }

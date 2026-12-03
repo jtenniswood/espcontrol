@@ -10002,7 +10002,7 @@ async function assertEditableClockBar(browser, testCase) {
       assert.equal(clockBar.posts.length, before, "a drop on a dragged element writes no layout");
     }
     await topbar.waitFor();
-    const hoverAdd = topbar.getByRole("button", { name: "Add clock bar element" });
+    const hoverAdd = topbar.getByRole("button", { name: "Add clock bar element to Left" });
     assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
     assert.equal(await hoverAdd.isVisible(), false, "the add box is hidden by default");
     const existingItem = topbar.locator("[data-clockbar-item]:visible").first();
@@ -10026,7 +10026,22 @@ async function assertEditableClockBar(browser, testCase) {
     await page.mouse.move(blank.x, blank.y);
     await hoverAdd.waitFor();
     assert.equal(await toolbar.isVisible(), false, "hovering leaves the selection toolbar hidden");
-    await existingItem.hover();
+    const outlinedGroups = await topbar.locator(".sp-clockbar-section").evaluateAll(sections =>
+      sections.filter(section => getComputedStyle(section).outlineStyle === "dashed").length);
+    assert.equal(outlinedGroups, 3, "hovering outlines all three clock bar groups");
+    assert(await topbar.evaluate(bar => {
+      return [...bar.querySelectorAll("[data-clockbar-add]:not([hidden])")].every(button => {
+        const group = button.dataset.clockbarAdd;
+        const items = [...bar.querySelectorAll(`[data-clockbar-item][data-clockbar-section="${group}"]`)]
+          .map(item => item.getBoundingClientRect()).filter(box => box.width);
+        if (!items.length) return true;
+        const box = button.getBoundingClientRect();
+        const first = items[0];
+        const last = items.at(-1);
+        return Math.abs(last.right + 4 - box.left) <= 0.5 || Math.abs(first.left - 4 - box.right) <= 0.5;
+      });
+    }), "add boxes sit directly beside their group's items");
+    await page.mouse.move(0, 0);
     await hoverAdd.waitFor({state: "hidden"});
     await page.mouse.move(blank.x, blank.y);
     await hoverAdd.click();
@@ -10282,6 +10297,14 @@ async function assertEditableClockBar(browser, testCase) {
       return text.right <= bounds.right + 0.5 && text.left >= bounds.left - 0.5 &&
         reading.parentElement.getBoundingClientRect().width > (reading.closest(".sp-topbar").clientWidth - 12) * 0.35;
     }), "the preview shows the full illuminance reading in a narrow bar");
+    await topbar.evaluate(bar => { bar.style.width = ""; });
+    await topbar.hover();
+    await topbar.getByRole("button", {name: "Add clock bar element to Right"}).click();
+    await overlay.getByLabel("Type", {exact: true}).selectOption("night");
+    await overlay.getByRole("button", {name: "Add element", exact: true}).click();
+    await overlay.waitFor({state: "hidden"});
+    assert.equal(clockBar.layout.items.find(item => item.type === "night")?.group, "right",
+      "the right group shortcut adds directly to that group");
     await page.setViewportSize({ width: 320, height: 740 });
     clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({
       ...humidity, id: "full" + index, label: "Room humidity " + (index + 1), group: "right",

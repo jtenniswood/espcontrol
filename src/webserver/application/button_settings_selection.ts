@@ -1,3 +1,4 @@
+import type { ClockBarGroup } from "../model/clock_bar";
 import { createClockBarEditor } from "./clock_bar_editor";
 import { state } from "../state/app_instance";
 import type { UiRuntimeState } from "./state";
@@ -24,7 +25,7 @@ export interface ButtonSettingsSelectionFeature {
     selectClockBarItem(item?: string, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">): void;
     selectClockBarMenuItem(item: string): void;
     openClockBarTemperatureSettings(): void;
-    openClockBarEditor(id?: string): void;
+    openClockBarEditor(id?: string, group?: ClockBarGroup): void;
     deleteClockBarItems(ids: readonly string[]): Promise<boolean>;
     duplicateClockBarItems(ids: readonly string[]): Promise<boolean>;
 }

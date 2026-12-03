@@ -1,6 +1,6 @@
 import { state } from "../state/app_instance";
 import { CLOCK_BAR_CATALOG, CLOCK_BAR_MAX_ITEMS, createClockBarElement, isClockBarSensor,
-  type ClockBarElement, type ClockBarType } from "../model/clock_bar";
+  type ClockBarElement, type ClockBarGroup, type ClockBarType } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
 import type { UiRuntimeState } from "./state";
 import type { ControlsFieldsFeature } from "./controls_fields";
@@ -25,11 +25,11 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const panel = document.createElement("div"); panel.className = "sp-panel"; container.appendChild(panel);
     return panel;
   }
-  function open(id?: string) {
+  function open(id?: string, group: ClockBarGroup = "left") {
     if (dependencies.locked() || !state.clockBarLayoutSupported) return;
     const layout = clockBar.layout();
     const selected = layout.items.find(item => item.id === id);
-    const draft = selected ? { ...selected } : createClockBarElement("temperature", "left", layout.items);
+    const draft = selected ? { ...selected } : createClockBarElement("temperature", group, layout.items);
     const panel = showPanel(selected ? "Edit clock bar element" : "Add clock bar element");
     const error = document.createElement("p"); error.className = "sp-banner sp-error"; error.hidden = true;
     error.setAttribute("role", "alert");
@@ -90,7 +90,11 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
       save.disabled = true;
       try {
         const current = clockBar.layout();
-        const items = selected ? current.items.map(item => item.id === selected.id ? next : item) : [...current.items, next];
+        const items = selected ? current.items.map(item => item.id === selected.id ? next : item) : [...current.items];
+        if (!selected) {
+          const firstRight = group === "right" ? items.findIndex(item => item.group === "right") : -1;
+          items.splice(firstRight < 0 ? items.length : firstRight, 0, next);
+        }
         if (await clockBar.saveLayout({ version: 1, items })) dependencies.close();
         else showError("The clock bar could not be saved. Please try again.");
       } catch (error) { showError(error instanceof Error ? error.message : "Could not save clock bar."); }
