@@ -5,9 +5,7 @@ import type { NativePanelConfigController } from "../controllers/native_panel_co
 import { buildResetSettings } from "./settings_reset_section";
 import { buildDiagnosticsCard } from "./settings_diagnostics";
 import { state } from "../state/app_instance";
-import { ENTITY_CATALOG } from "../generated/entity_catalog";
-import { syncNotificationSettingsUi } from "./notification_settings_ui";
-import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol, parseNotificationImageFit, parseNotificationTimeout } from "../model/settings";
+import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
 import {
     firmwareInfoFromPublicManifest,
@@ -48,15 +46,15 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate" | "postSwitch" | "postNumber" | "postSelect">,
+    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate" | "postSwitch">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
     publicFirmwareInstall: Pick<PublicFirmwareInstallFeature, "installPublicFirmwareViaWebOta">,
-    fields: Pick<ControlsFieldsFeature, "fieldLabel" | "fieldWithControl" | "makeCollapsibleCard" | "selectField" | "toggleRow">,
+    fields: Pick<ControlsFieldsFeature, "fieldLabel" | "makeCollapsibleCard" | "toggleRow">,
     helpers: Pick<SettingsPageHelpersFeature, "disclosureBadge" | "inlineDisclosure" | "statusBadge" | "infoPanel">,
 ): SettingsSystemSectionFeature {
-    const { fieldLabel, fieldWithControl, makeCollapsibleCard, selectField, toggleRow } = fields;
+    const { fieldLabel, makeCollapsibleCard, toggleRow } = fields;
     const { disclosureBadge, inlineDisclosure, statusBadge, infoPanel } = helpers;
     const { createActionButton } = shell;
     const els = runtime.els;
@@ -223,58 +221,6 @@ export function createSettingsSystemSectionFeature(
                 void refresh();
             }
         });
-        return card;
-    }
-
-    function buildNotificationSettingsCard(): HTMLElement {
-        const body = document.createElement("div");
-        const delay = document.createElement("input");
-        delay.id = "sp-set-notification-delay";
-        delay.className = "sp-input";
-        delay.type = "number";
-        delay.inputMode = "numeric";
-        delay.min = "1";
-        delay.max = "3600";
-        delay.step = "1";
-        delay.value = "5";
-        const delayField = fieldWithControl("Dismiss after (seconds)", delay.id, delay);
-        function saveTimeout(seconds: number): void {
-            state.notificationTimeout = seconds;
-            syncNotificationSettingsUi(state, runtime);
-            void requestApi.postNumber(ENTITY_CATALOG.entities.notification_timeout.name, seconds);
-        }
-        const dismiss = selectField("Dismiss", "sp-set-notification-dismiss", [
-            { value: "manual", label: "Until dismissed" },
-            { value: "delay", label: "After a delay" },
-        ], "manual", () => {
-            saveTimeout(dismiss.select.value === "delay" ? parseNotificationTimeout(delay.value) || 5 : 0);
-        });
-        delay.addEventListener("change", () => {
-            if (!state.notificationTimeout) return;
-            const seconds = parseNotificationTimeout(delay.value);
-            if (seconds && delay.validity.valid) saveTimeout(seconds);
-            else syncNotificationSettingsUi(state, runtime);
-        });
-
-        const imageFit = selectField("Image fit", "sp-set-notification-image-fit", [
-            { value: "Fit", label: "Fit (show whole image)" },
-            { value: "Fill", label: "Fill (crop to fit)" },
-        ], "Fit", () => {
-            const fit = parseNotificationImageFit(imageFit.select.value);
-            if (fit === null) return;
-            state.notificationImageFit = fit;
-            void requestApi.postSelect(ENTITY_CATALOG.entities.notification_image_fit.name, fit);
-        });
-        body.append(dismiss.field, delayField, imageFit.field);
-        const card = makeCollapsibleCard("Notifications", body, true);
-        els.notificationSettingsCard = card;
-        els.notificationDismissField = dismiss.field;
-        els.notificationDelayField = delayField;
-        els.notificationImageFitField = imageFit.field;
-        els.setNotificationDelay = delay;
-        els.setNotificationDismiss = dismiss.select;
-        els.setNotificationImageFit = imageFit.select;
-        syncNotificationSettingsUi(state, runtime);
         return card;
     }
 
@@ -662,7 +608,6 @@ export function createSettingsSystemSectionFeature(
         var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant Settings", homeAssistantSettingsBody, true);
         return {
             identityCard: actions.buildIdentityCard?.(),
-            notificationCard: buildNotificationSettingsCard(),
             backupCard: backupCard,
             diagnosticsCard: buildDiagnosticsCard(makeCollapsibleCard, createActionButton, toggleRow, requestApi.postSwitch),
             aiLayoutAccessCard: buildAiLayoutAccessCard(),

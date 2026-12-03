@@ -2083,13 +2083,12 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     0,
     `${label}: sensor cover art override should not render`,
   );
-  await page.getByRole("tab", { name: "System", exact: true }).click();
-  const notificationCard = page.locator("#sp-device .card").filter({
+  const notificationCard = page.locator("#sp-settings .card").filter({
     has: page.locator(".card-header h3", { hasText: /^Notifications$/ }),
   }).first();
   await notificationCard.locator(".card-header").click();
   const dismiss = notificationCard.locator("#sp-set-notification-dismiss");
-  const delay = notificationCard.locator("#sp-set-notification-delay");
+  const delay = notificationCard.getByLabel("Duration (seconds)", { exact: true });
   assert.strictEqual(await dismiss.inputValue(), "manual");
   assert.strictEqual(await delay.isVisible(), false);
   let beforeNotification = posts.length;
@@ -2118,6 +2117,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   assert.strictEqual(await dismiss.inputValue(), "delay");
   assert.strictEqual(await delay.inputValue(), "8");
   assert.strictEqual(await notificationCard.locator("#sp-set-notification-image-fit").inputValue(), "Fit");
+  await page.getByRole("tab", { name: "System", exact: true }).click();
   const homeAssistantSettingsCard = page
     .locator("#sp-device .card")
     .filter({
