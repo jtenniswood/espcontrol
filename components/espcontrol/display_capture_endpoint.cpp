@@ -62,12 +62,11 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
   .dashboard-link { color: var(--text2); font-size: .875rem; font-weight: 500; text-decoration: none; }
   .dashboard-link:hover { color: var(--text); }
   main {
-    max-width: 992px;
+    max-width: 1080px;
     margin: 0 auto;
     padding: 32px 20px;
     display: grid;
-    grid-template-columns: minmax(270px, 1fr) minmax(0, 530px);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
@@ -105,7 +104,7 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
   .preview-stage {
     display: grid;
     place-items: center;
-    width: min(100%, 480px);
+    width: min(100%, 482px);
     margin: 0 auto;
     overflow: hidden;
     border: 1px solid var(--border);
@@ -124,7 +123,7 @@ constexpr char CAPTURE_HTML[] = R"HTML(<!doctype html>
   }
   canvas { display: block; max-width: 100%; height: auto; }
   @media (max-width: 720px) {
-    main { grid-template-columns: minmax(0, 1fr); max-width: 570px; padding: 16px; }
+    main { max-width: 570px; padding: 16px; }
     .card { padding: 16px; }
   }
 </style>
