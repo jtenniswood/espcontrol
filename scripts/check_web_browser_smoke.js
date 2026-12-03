@@ -10103,7 +10103,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await topbar.click({ position: { x: 2, y: 2 } });
+    await topbar.click();
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
     await toolbar.getByRole("button", {name:"Add element"}).click();
     await page.locator("#sp-clockbar-add-type").selectOption("network");
@@ -10118,7 +10118,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await topbar.click({ position: { x: 2, y: 2 } });
+    await topbar.press("Enter");
     assert(await toolbar.getByRole("button", {name:"12-element limit reached"}).isDisabled());
     assert.equal(await toolbar.locator("#sp-clockbar-element option").count(), 13);
     const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
