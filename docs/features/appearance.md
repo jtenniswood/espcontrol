@@ -73,13 +73,13 @@ The clock bar is the narrow status area at the top of the panel. Enable it in **
 
 ### Add and arrange elements
 
-Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** to add an element to that group. You can also right-click blank space and choose **Add element**, or select blank space and use **Clock bar actions (…) → Add element**. Select one element to **Edit** it. The **…** menu also opens when you right-click an element. From blank clock-bar space, use **… → Choose element** to reach any configured element.
+Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** to add an element to that group. You can also right-click blank space and choose **Add element**, or select blank space and use **Clock bar actions (…) → Add element**. Select one element to **Edit** it. The **…** menu also opens when you right-click an element.
 
 Ctrl-click or Command-click to toggle individual elements, or Shift-click to select a range. Drag one or more selected elements to move them between **Left**, **Centre**, and **Right** or reorder them within a group. A vertical line marks the insertion point. Use the **…** menu to duplicate or delete a selection. Changes save immediately.
 
 The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 
-The editor shows each reading at its full width when it fits. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. **Choose element** lists them even when they are hidden in the preview. The physical panel may shorten long readings, so check it with your actual sensor values.
+The editor shows each reading at its full width when it fits. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. The physical panel may shorten long readings, so check it with your actual sensor values.
 
 ### Available elements
 

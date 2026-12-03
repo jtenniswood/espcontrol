@@ -9954,10 +9954,6 @@ async function assertEditableClockBar(browser, testCase) {
         }
       }, {id, group});
     }
-    async function chooseElement(id) {
-      await command("Choose element");
-      await menu.locator(`[data-clockbar-choice="${id}"]`).press("Enter");
-    }
     async function assertRejectedDrop(source, blocked, valid) {
       const before = clockBar.posts.length;
       const result = await topbar.evaluate((bar, {source, blocked, valid}) => {
@@ -10173,8 +10169,7 @@ async function assertEditableClockBar(browser, testCase) {
     for (let i=1; i<boxes.length; i++) assert(boxes[i].x >= boxes[i-1].right - 1, "visible clock bar elements do not overlap");
     const network = clockBar.layout.items.find(item => item.type === "network");
     if (network) {
-      await topbar.press("Enter");
-      await chooseElement(network.id);
+      await topbar.locator(`[data-clockbar-item="${network.id}"]`).click();
       await page.setViewportSize({ width: 320, height: 740 });
       assert(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "clock bar actions fit on a phone");
       await page.setViewportSize(testCase.viewport);
@@ -10323,13 +10318,12 @@ async function assertEditableClockBar(browser, testCase) {
     await topbar.press("Enter");
     await openActions();
     assert(await action("12-element limit reached").isDisabled());
-    await action("Choose element").press("Enter");
-    assert.equal(await menu.locator("[data-clockbar-choice]").count(), 12);
+    assert.equal(await action("Choose element").count(), 0);
     const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
     for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
     assert.equal(clockBar.layout.items.length, 12);
-    const hidden = await topbar.locator('[data-overflow="true"]').first().getAttribute("data-clockbar-item");
-    await menu.locator(`[data-clockbar-choice="${hidden}"]`).press("Enter");
+    assert(await topbar.locator('[data-overflow="true"]').count(), "crowded layouts still retain overflow elements");
+    await topbar.locator('[data-clockbar-item]:visible').first().click();
     await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
     await overlay.getByText("Edit clock bar element", { exact: true }).waitFor();
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));

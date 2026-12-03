@@ -404,7 +404,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         ctxMenu.className = "sp-ctx-menu";
         if (state.clockBarLayoutSupported) {
             ctxMenu.classList.add("sp-clockbar-menu");
-            addEditableClockBarMenuItems(point, blankSpace ? [] : state.clockBarSelectedItems);
+            addEditableClockBarMenuItems(blankSpace ? [] : state.clockBarSelectedItems);
         } else {
             addClockBarMenuItems(item);
         }
@@ -412,7 +412,7 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         positionMenu(ctxMenu, point);
         if (anchor) ctxMenu.querySelector('[role="button"]')?.focus({ preventScroll: true });
     }
-    function addEditableClockBarMenuItems(point: { clientX: number; clientY: number }, selectedIds: readonly string[]) {
+    function addEditableClockBarMenuItems(selectedIds: readonly string[]) {
         const layout = dependencies.clockBar.layout();
         const ids = layout.items.filter(item => selectedIds.includes(item.id)).map(item => item.id);
         const room = CLOCK_BAR_MAX_ITEMS - layout.items.length;
@@ -422,18 +422,6 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             try { if (await action()) return; }
             catch { /* Keep the current layout and report the failed write. */ }
             showBanner("Could not save the clock bar. Try again.", "error");
-        }
-        function submenu(icon: string, label: string, build: () => void) {
-            const trigger = addCtxItem(icon, label, () => {
-                ctxMenu = document.createElement("div");
-                ctxMenu.className = "sp-ctx-menu sp-clockbar-menu";
-                build();
-                document.body.appendChild(ctxMenu);
-                positionMenu(ctxMenu, point);
-                ctxMenu.querySelector('[role="button"]')?.focus({ preventScroll: true });
-            });
-            trigger.classList.add("sp-ctx-sub-trigger");
-            trigger.setAttribute("aria-haspopup", "true");
         }
         if (ids.length === 1) {
             addCtxItem("pencil", "Edit Element", () => selection.openClockBarEditor(ids[0]));
@@ -446,15 +434,6 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
             addCtxItem("delete", ids.length === 1 ? "Delete" : "Delete " + ids.length + " elements",
                 () => void save(() => selection.deleteClockBarItems(ids)), true);
             return;
-        }
-        if (layout.items.length) {
-            submenu("dots-horizontal", "Choose element", () => {
-                for (const item of layout.items) {
-                    const label = clockBarItemLabel(item.id);
-                    addCtxItem("pencil", item.entity ? label + " · " + item.entity : label,
-                        () => selection.selectClockBarMenuItem(item.id)).dataset.clockbarChoice = item.id;
-                }
-            });
         }
         if (room > 0) addCtxItem("plus", "Add element", () => selection.openClockBarEditor());
         else addCtxItem("plus", "12-element limit reached", () => {}).setAttribute("aria-disabled", "true");
