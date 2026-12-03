@@ -684,11 +684,11 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         appendSettingsSection(deviceConfig, "System", [
             systemSettingsCards.identityCard,
             systemSettingsCards.backupCard,
-            systemSettingsCards.diagnosticsCard,
             systemSettingsCards.aiLayoutAccessCard,
             systemSettingsCards.firmwareCard,
             systemSettingsCards.homeAssistantSettingsCard,
             batteryStatusCard,
+            systemSettingsCards.diagnosticsCard,
             systemSettingsCards.resetCard,
         ]);
         page.appendChild(config);
