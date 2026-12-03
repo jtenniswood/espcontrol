@@ -1,10 +1,13 @@
+import { CALENDAR_SOURCE_COLOURS, decodeCalendarSourceColours, encodeCalendarSourceColours } from "../model/family_calendar_colours";
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
+import { CALENDAR_PROFILES, CALENDAR_SOURCE_PROFILES, CALENDAR_WRITABLE_SOURCES, decodeCalendarProfiles, validCalendarAssignments } from "../model/family_calendar_profiles";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
     configOptionValue,
     normalizedCardColorOptions,
+    setConfigOption,
     setConfigOptionValue,
     withoutCardColorOptions,
 } from "../model/config_primitives";
@@ -457,6 +460,10 @@ export function createConfigCodecFeature(
     function normalizeSavedConfigSubpageOptions(this: any, options?: any, b?: any) {
         return normalizeSubpageOptions(options || "", b && b.sensor, b && b.precision);
     }
+    function normalizeAgendaOptions(options: string): string {
+        const detail = configOptionValue(options, "supporting_information");
+        return detail === "off" || detail === "time_range" ? "supporting_information=" + detail : "";
+    }
     function normalizeFlightsOptions(options: string): string {
         const area = configOptionValue(options, "area");
         return [area === "entered" || area === "exited" ? "area=" + area : "",
@@ -505,7 +512,15 @@ export function createConfigCodecFeature(
         var normalizedSavedSensor: any = !!(b && normalizeSavedConfigSensor(b, wasLegacyTextSensor, normalizeSavedConfigSensorFields, normalizeSensorOptions));
         var normalizedSavedOccupancy: any = !!(b && normalizeSavedConfigOccupancy(b, normalizeSavedConfigOccupancyFields, normalizeSavedConfigOccupancyOptions));
         var normalizedSavedSwitch: any = !!(b && !normalizedSavedSensor && normalizeSavedConfigSwitch(b, normalizeSwitchConfirmationOptions));
-        if (b?.type === "flights") {
+        if (b?.type === "family_calendar") {
+            b.icon = b.icon_on = "Auto";
+            b.sensor = b.unit = b.precision = "";
+            b.options = normalizeFamilyCalendarOptions(b.options);
+        }
+        else if (b?.type === "agenda_now" || b?.type === "agenda_next") {
+            b.options = normalizeAgendaOptions(b.options);
+        }
+        else if (b?.type === "flights") {
             b.options = normalizeFlightsOptions(b.options);
         }
         else if (b && !normalizedSavedSensor && !normalizedSavedSwitch && !normalizedSavedAccess && !normalizedSavedOccupancy && !normalizedSavedStatic && !normalizedSavedFan && !normalizedSavedMower && b.type !== "action" && b.type !== "alarm" && b.type !== "alarm_action" && !isClimateCardType(b.type) && b.type !== "webhook" && b.type !== "media" && b.type !== "subpage" && b.type !== "image" && b.type !== "wifi_qr" && b.type !== "wifi_qr_card" && b.type !== "light_control" && b.type !== "vacuum" && b.type !== "weather" && !cardLargeNumbersSupported(b)) {
@@ -536,6 +551,28 @@ export function createConfigCodecFeature(
     }
     function trimConfigFields(this: any, fields?: any) {
         return EspControlModel.trimConfigFields(fields);
+    }
+    function normalizeFamilyCalendarOptions(options: string): string {
+        const calendars = configOptionValue(options, "calendar_sources");
+        const view = configOptionValue(options, "calendar_view");
+        const weekStart = configOptionValue(options, "calendar_week_start");
+        const scheduleDays = configOptionValue(options, "calendar_schedule_days");
+        let normalized = setConfigOptionValue("", "calendar_sources", calendars);
+        const colours = encodeCalendarSourceColours(decodeCalendarSourceColours(configOptionValue(options, CALENDAR_SOURCE_COLOURS)));
+        normalized = setConfigOptionValue(normalized, CALENDAR_SOURCE_COLOURS, colours);
+        if (view === "day" || view === "week" || view === "month" || view === "schedule") {
+            normalized = setConfigOptionValue(normalized, "calendar_view", view === "week" ? "schedule" : view);
+        }
+        if (weekStart === "sunday") normalized = setConfigOptionValue(normalized, "calendar_week_start", weekStart);
+        if (/^[1-7]$/.test(scheduleDays)) normalized = setConfigOptionValue(normalized, "calendar_schedule_days", scheduleDays);
+        const profiles = configOptionValue(options, CALENDAR_PROFILES);
+        if (decodeCalendarProfiles(profiles).length) {
+            normalized = setConfigOptionValue(normalized, CALENDAR_PROFILES, profiles);
+            const assignments = configOptionValue(options, CALENDAR_SOURCE_PROFILES);
+            if (validCalendarAssignments(assignments)) normalized = setConfigOptionValue(normalized, CALENDAR_SOURCE_PROFILES, assignments);
+        }
+        normalized = setConfigOption(normalized, "calendar_show_next", configOptionEnabled(options, "calendar_show_next"));
+        return setConfigOptionValue(normalized, CALENDAR_WRITABLE_SOURCES, configOptionValue(options, CALENDAR_WRITABLE_SOURCES));
     }
     function buttonConfigFields(this: any, b?: any) {
         var type: any = b && b.type || "";
@@ -666,6 +703,12 @@ export function createConfigCodecFeature(
         }
         else if (type === "weather") {
             options = normalizeWeatherOptions(options, { precision });
+        }
+        else if (type === "family_calendar") {
+            options = normalizeFamilyCalendarOptions(options);
+        }
+        else if (type === "agenda_now" || type === "agenda_next") {
+            options = normalizeAgendaOptions(options);
         }
         else if (type === "flights") {
             options = normalizeFlightsOptions(options);

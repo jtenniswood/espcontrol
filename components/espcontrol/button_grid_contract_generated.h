@@ -57,7 +57,11 @@ enum class CardTypeId : uint8_t {
   WIFI_QR,
   WIFI_QR_CARD,
   WEATHER_FORECAST,
+  AGENDA_NOW,
+  AGENDA_NEXT,
+  AGENDA,
   FLIGHTS,
+  FAMILY_CALENDAR,
   UNKNOWN,
 };
 
@@ -106,6 +110,8 @@ enum class CardDriverId : uint8_t {
   WIFI_QR,
   TIMER,
   FLIGHTS,
+  AGENDA,
+  FAMILY_CALENDAR,
   UNKNOWN,
 };
 
@@ -175,7 +181,11 @@ inline CardTypeId card_type_id(const std::string &type) {
   if (type == "wifi_qr") return CardTypeId::WIFI_QR;
   if (type == "wifi_qr_card") return CardTypeId::WIFI_QR_CARD;
   if (type == "weather_forecast") return CardTypeId::WEATHER_FORECAST;
+  if (type == "agenda_now") return CardTypeId::AGENDA_NOW;
+  if (type == "agenda_next") return CardTypeId::AGENDA_NEXT;
+  if (type == "agenda") return CardTypeId::AGENDA;
   if (type == "flights") return CardTypeId::FLIGHTS;
+  if (type == "family_calendar") return CardTypeId::FAMILY_CALENDAR;
   return CardTypeId::UNKNOWN;
 }
 
@@ -225,7 +235,11 @@ inline CardRuntimeSpec card_runtime_spec(CardTypeId type) {
     case CardTypeId::WIFI_QR: return {type, CardDriverId::WIFI_QR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_SUBPAGE)};
     case CardTypeId::WIFI_QR_CARD: return {type, CardDriverId::WIFI_QR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_SUBPAGE)};
     case CardTypeId::WEATHER_FORECAST: return {type, CardDriverId::WEATHER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA_NOW: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA_NEXT: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_SUBPAGE)};
     case CardTypeId::FLIGHTS: return {type, CardDriverId::FLIGHTS, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
+    case CardTypeId::FAMILY_CALENDAR: return {type, CardDriverId::FAMILY_CALENDAR, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     default: return {};
   }
 }
@@ -307,6 +321,15 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_ACTIONS = "actions";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_ACTIVE_COLOR = "active_color";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_ALARM_CARD_TYPE = "alarm_card_type";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_AREA = "area";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_PROFILES = "calendar_profiles";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_SCHEDULE_DAYS = "calendar_schedule_days";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_SHOW_NEXT = "calendar_show_next";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_SOURCE_COLOURS = "calendar_source_colours";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_SOURCE_PROFILES = "calendar_source_profiles";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_SOURCES = "calendar_sources";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_VIEW = "calendar_view";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_WEEK_START = "calendar_week_start";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_CALENDAR_WRITABLE_SOURCES = "calendar_writable_sources";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_CENTER_CLOCK = "center_clock";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_CLIMATE_TABS = "climate_tabs";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_COLOR_RULES = "color_rules";
@@ -376,6 +399,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_STATE_OUTPUT_2 = "state_output_2
 constexpr const char *CARD_CONTRACT_OPTION_NAME_STATE_PRECISION = "state_precision";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_STATE_UNIT = "state_unit";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SUBPAGE_KIND = "subpage_kind";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_SUPPORTING_INFORMATION = "supporting_information";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_TEMPERATURE_SOURCE = "temperature_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_TEMPERATURE_STEP = "temperature_step";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_THRESHOLD_COLORS = "threshold_colors";
@@ -589,6 +613,9 @@ inline bool card_contract_alarm_action_legacy_icon_name(const std::string &mode,
 }
 
 inline const char *card_contract_card_label(const std::string &type) {
+  if (type == "agenda_next") return "Next";
+  if (type == "agenda_now") return "Now";
+  if (type == "agenda") return "Calendar";
   if (type == "timer") return "Timer";
   if (type == "") return "Switch";
   if (type == "action") return "Action";
@@ -634,10 +661,14 @@ inline const char *card_contract_card_label(const std::string &type) {
   if (type == "wifi_qr_card") return "QR Card";
   if (type == "weather_forecast") return "Weather Forecast";
   if (type == "flights") return "Flights";
+  if (type == "family_calendar") return "Calendar";
   return type.empty() ? "Switch" : type.c_str();
 }
 
 inline bool card_contract_allow_in_subpage(const std::string &type) {
+  if (type == "agenda_next") return true;
+  if (type == "agenda_now") return true;
+  if (type == "agenda") return true;
   if (type == "timer") return true;
   if (type == "") return true;
   if (type == "action") return true;
@@ -683,10 +714,14 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
   if (type == "wifi_qr_card") return true;
   if (type == "weather_forecast") return true;
   if (type == "flights") return true;
+  if (type == "family_calendar") return true;
   return false;
 }
 
 inline const char *card_contract_default_icon_name(const std::string &type) {
+  if (type == "agenda_next") return "Event Upcoming";
+  if (type == "agenda_now") return "Calendar Check";
+  if (type == "agenda") return "Auto";
   if (type == "timer") return "Auto";
   if (type == "") return "Auto";
   if (type == "action") return "Flash";
@@ -732,10 +767,14 @@ inline const char *card_contract_default_icon_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Travel";
+  if (type == "family_calendar") return "Auto";
   return "Auto";
 }
 
 inline const char *card_contract_default_icon_on_name(const std::string &type) {
+  if (type == "agenda_next") return "Auto";
+  if (type == "agenda_now") return "Auto";
+  if (type == "agenda") return "Auto";
   if (type == "timer") return "Auto";
   if (type == "") return "Auto";
   if (type == "action") return "Auto";
@@ -781,6 +820,7 @@ inline const char *card_contract_default_icon_on_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Auto";
+  if (type == "family_calendar") return "Auto";
   return "Auto";
 }
 
@@ -857,6 +897,10 @@ inline const char *card_contract_subpage_type_code(const std::string &type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "agenda_now") return "AN";
+  if (type == "agenda_next") return "AX";
+  if (type == "agenda") return "AG";
+  if (type == "family_calendar") return "FY";
   return type.c_str();
 }
 
@@ -902,6 +946,10 @@ inline std::string card_contract_subpage_type_from_code(const std::string &code)
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "AN") return "agenda_now";
+  if (code == "AX") return "agenda_next";
+  if (code == "AG") return "agenda";
+  if (code == "FY") return "family_calendar";
   return code;
 }
 
@@ -947,6 +995,10 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "agenda_now") return "AN";
+  if (type == "agenda_next") return "AX";
+  if (type == "agenda") return "AG";
+  if (type == "family_calendar") return "FY";
   return type;
 }
 
@@ -992,5 +1044,9 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "AN") return "agenda_now";
+  if (code == "AX") return "agenda_next";
+  if (code == "AG") return "agenda";
+  if (code == "FY") return "family_calendar";
   return code;
 }

@@ -76,7 +76,7 @@ inline bool write_panel_config_capabilities_json(char *output,
       output, output_capacity,
       "{\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
       "\"max_durable_document_bytes\":%u,\"max_runtime_cards\":%u,\"max_runtime_pages\":%u,\"max_page_store_bytes\":%u,\"max_state_metadata_bytes\":%u,\"max_ha_state_bytes\":%u,"
-      "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u,\"preserves_inactive_records\":%s},\"web_assets\":{\"versions\":[%u],"
+      "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u,\"preserves_inactive_records\":%s,\"family_calendar\":%s,\"family_calendar_write\":%s},\"web_assets\":{\"versions\":[%u],"
       "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1,\"extended_rules\":true},"
       "\"reset\":{\"modes\":[\"customization\",\"factory\"],\"status\":\"/api/v1/reset\"},"
       "\"icons\":{\"custom\":[",
@@ -96,6 +96,16 @@ inline bool write_panel_config_capabilities_json(char *output,
       panel_config_write_supported() ? "true" : "false",
       static_cast<unsigned>(PANEL_CONFIG_MAX_RECORD_BODY_BYTES),
       panel_config_read_supported() && panel_config_write_supported() ? "true" : "false",
+#ifdef ESPCONTROL_DEVICE_UI_SLOT_COUNT
+      "true",
+#else
+      "false",
+#endif
+#if defined(ESPCONTROL_DEVICE_UI_SLOT_COUNT) && defined(ESPCONTROL_FAMILY_CALENDAR_EDITOR)
+      "true",
+#else
+      "false",
+#endif
       static_cast<unsigned>(PANEL_CONFIG_WEB_ASSET_VERSION),
       PANEL_CONFIG_WEB_ASSET_DELIVERY);
   if (written < 0 || static_cast<size_t>(written) >= output_capacity)

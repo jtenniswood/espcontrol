@@ -16,6 +16,8 @@
 #include "media_control_tabs.h"
 #include "button_grid_string.h"
 #include "config_field_decode.h"
+#include "family_calendar_colours.h"
+#include "family_calendar_profiles.h"
 #include "sensor_colour_casefold_generated.h"
 #include "display_utf8_case.h"
 #include "ha_state_limits.h"
@@ -1627,7 +1629,49 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const bool normalized_saved_occupancy = normalize_saved_config_occupancy(
       p, normalize_saved_config_occupancy_fields,
       normalize_saved_config_occupancy_options);
-  if (p.type == "flights") {
+  if (p.type == "family_calendar") {
+    const auto calendars = cfg_option_value(p.options, "calendar_sources");
+    const auto colours = cfg_option_value(p.options, "calendar_source_colours");
+    const auto view = cfg_option_value(p.options, "calendar_view");
+    const auto week_start = cfg_option_value(p.options, "calendar_week_start");
+    const auto schedule_days = cfg_option_value(p.options, "calendar_schedule_days");
+    const auto profiles = cfg_option_value(p.options, "calendar_profiles");
+    const auto assignments = cfg_option_value(p.options, "calendar_source_profiles");
+    const bool show_next = cfg_option_token_present(p.options, "calendar_show_next");
+    const auto writable = cfg_option_value(p.options, "calendar_writable_sources");
+    p.icon = p.icon_on = "Auto";
+    p.sensor.clear();
+    p.unit.clear();
+    p.precision.clear();
+    p.options = calendars.empty() ? "" : "calendar_sources=" + encode_compact_field(calendars);
+    const auto append = [&](std::string_view key, std::string_view value) {
+      if (!p.options.empty()) p.options += ",";
+      p.options += key;
+      p.options += "=";
+      p.options += value;
+    };
+    if (!colours.empty() && espcontrol::family_calendar::SourceColours{}.load(colours))
+      append("calendar_source_colours", encode_compact_field(colours));
+    if (view == "day" || view == "week" || view == "month" || view == "schedule") {
+      append("calendar_view", view == "week" ? "schedule" : view);
+    }
+    if (week_start == "sunday") append("calendar_week_start", week_start);
+    if (schedule_days.size() == 1 && schedule_days[0] >= '1' && schedule_days[0] <= '7')
+      append("calendar_schedule_days", schedule_days);
+    espcontrol::family_calendar::CalendarProfiles configured_profiles;
+    if (!profiles.empty() && configured_profiles.load(profiles, assignments)) {
+      append("calendar_profiles", encode_compact_field(profiles));
+      if (espcontrol::family_calendar::valid_profile_assignments(assignments)) append("calendar_source_profiles", assignments);
+    }
+    if (show_next) {
+      if (!p.options.empty()) p.options += ',';
+      p.options += "calendar_show_next";
+    }
+    if (!writable.empty()) append("calendar_writable_sources", encode_compact_field(writable));
+  } else if (p.type == "agenda_now" || p.type == "agenda_next") {
+    const auto detail = cfg_option_value(p.options, "supporting_information");
+    p.options = detail == "off" || detail == "time_range" ? "supporting_information=" + detail : "";
+  } else if (p.type == "flights") {
     const auto area = cfg_option_value(p.options, "area");
     const bool sensor_title = cfg_option_value(p.options, "title_source") == "sensor";
     const bool custom_icon = cfg_option_value(p.options, "icon_source") == "custom";
