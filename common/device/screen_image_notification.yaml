@@ -23,7 +23,13 @@ artwork_image:
     p4_pipeline: MODAL
     on_download_finished:
       - lambda: |-
-          if (notification_popup().show_image()) id(notification_present).execute();
+          auto &popup = notification_popup();
+          if (popup.show_image()) {
+            id(notification_present).execute();
+          } else if (popup.image_ready()) {
+            id(image_notif_caption).execute();
+            image_card_set_widget_source(id(image_notif_modal_image), id(image_notification_image));
+          }
     on_error:
       - lambda: |-
           if (notification_popup().fallback()) id(notification_present).execute();
@@ -41,7 +47,7 @@ script:
               entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", object_start) != std::string::npos ||
               id(cover_art_home_assistant_base_url).empty() ||
               !ha_internal_heap_available("notification image lookup")) {
-            id(image_notif_request).execute("");
+            id(image_notif_request).execute("", false);
             return;
           }
 
@@ -52,10 +58,10 @@ script:
                 const auto token = string_ref_limited(token_ref, 64);
                 const bool valid = !token.empty() && token.size() == token_ref.size() &&
                     token.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
-                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "");
+                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "", valid);
               });
           if (requested) id(image_notif_entity_timeout).execute();
-          else id(image_notif_request).execute("");
+          else id(image_notif_request).execute("", false);
 
   - id: image_notif_entity_timeout
     mode: restart
@@ -63,11 +69,12 @@ script:
       - delay: 5s
       - lambda: |-
           espcontrol::ha::cancel_state_read(&notification_popup());
-          id(image_notif_request).execute("");
+          id(image_notif_request).execute("", false);
 
   - id: image_notif_request
     parameters:
       image_url: string
+      refine_jpeg: bool
     then:
       - lambda: |-
           auto &popup = notification_popup();
@@ -87,15 +94,37 @@ script:
             if (popup.fallback()) id(notification_present).execute();
             return;
           }
-          url = image_card_sized_url(url, request.width, request.height);
+          // Request enough source pixels for the sharp pass. The preview
+          // still uses the smaller target, and JPEGs reuse the same transfer.
+          const bool preview = refine_jpeg && (layout.panel_w > target_w || layout.panel_h > target_h);
+          url = image_card_sized_url(url, preview ? layout.panel_w : request.width,
+                                          preview ? layout.panel_h : request.height);
           img->set_target_size(target_w, target_h);
           img->set_fit_background_color(current_theme().overlay);
           img->set_resize_mode(popup.fit ? esphome::artwork_image::ImageResizeMode::FIT
                                          : esphome::artwork_image::ImageResizeMode::COVER);
-          if (img->request_update_url(url, std::max(request.width, request.height)).empty()) {
+          const int max_source_side = preview ? std::max(layout.panel_w, layout.panel_h)
+                                              : std::max(request.width, request.height);
+          if (img->request_update_url(url, max_source_side).empty()) {
             if (popup.fallback()) id(notification_present).execute();
           } else {
+            if (preview) img->retain_jpeg_for_refinement();
             image_card_preempt_active_tile_for_modal();
+          }
+
+  - id: image_notif_refine
+    mode: restart
+    then:
+      # Let LVGL draw the preview before the next decode starts.
+      - delay: 150ms
+      - lambda: |-
+          auto *img = id(image_notification_image);
+          if (!notification_popup().image_ready() || !img->has_refinable_jpeg()) return;
+          const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
+          if ((layout.panel_w <= img->get_width() && layout.panel_h <= img->get_height()) ||
+              !image_card_memory_available(nullptr, "notification detail", layout.panel_w, layout.panel_h) ||
+              !img->request_jpeg_refinement(layout.panel_w, layout.panel_h)) {
+            img->discard_refinable_jpeg();
           }
 
   - id: image_notif_caption
@@ -147,6 +176,20 @@ api:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
             id(notification_receive).execute("", "", "", 0, true, true, entity_id, fit, true);
+    - action: send_image_entity_notification_with_title
+      description: Show a Home Assistant image or camera snapshot with a title.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+        title:
+          type: string
+          description: Heading to display with the image.
+      then:
+        - lambda: |-
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, "", "", 0, true, true, entity_id, fit, true);
     - action: send_image_entity_notification_with_caption
       description: Show a Home Assistant image or camera snapshot with a title and message, using the panel's Notification image fit setting.
       variables:
@@ -159,7 +202,8 @@ api:
           description: Heading to display with the image. Use an empty string to omit it.
         message:
           type: string
-          description: Message to display with the image. Use an empty string to omit it.
+          default: ""
+          description: Message to display with the image.
       then:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
