@@ -158,7 +158,7 @@ ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int
   lv_obj_set_size(s.overlay, lv_pct(100), lv_pct(100));
   lv_obj_set_style_pad_all(s.overlay, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(s.overlay, 0, LV_PART_MAIN);
-  s.panel = lv_obj_create(s.overlay);
+  s.panel = modal_test_create_panel(s.overlay);
   lv_obj_set_size(s.panel, lv_pct(100), lv_pct(100));
   lv_obj_set_style_pad_all(s.panel, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(s.panel, 0, LV_PART_MAIN);

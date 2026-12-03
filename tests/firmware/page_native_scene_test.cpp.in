@@ -244,7 +244,11 @@ struct Arena : PageArenaAllocator {
 };
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
-  const char* icon(std::string_view,std::string_view) const override { return "X"; }
+  const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Lightbulb Off") return "I";
+    if (name == "Lightbulb") return "W";
+    return "X";
+  }
 #define TEST_STYLE(E) bool resolve(const PageStore&,PageId p,PageModalToken t,const ParsedCfg&,E&) const override { page=p; card=t.card; return true; }
   TEST_STYLE(espcontrol::cards::ClimateControlDriverEnvironment)
   TEST_STYLE(PageControlModalEnvironment)
@@ -275,7 +279,9 @@ struct Platform : PageNativeScenePlatform {
     if(grid)lv_obj_set_style_bg_color(grid,lv_color_hex(palette.background),LV_PART_MAIN);
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
+  bool screen_off{false};
   bool grid_active() const override { return shown; }
+  bool grid_screen_off() const override { return screen_off; }
   bool input_allowed() const override { return input; }
   std::string_view base_url() const override { return "https://ha.example"; }
   uint32_t endpoint_generation() const override { return 1; }
@@ -424,6 +430,27 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   h.scene->loop();lv_refr_now(lv_display_get_default());
   assert(invalidations>0&&!lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(),invalidated,&invalidations);
+}
+void auto_light_icons() {
+  Document doc(DEVICE_UI_PROFILES[8], "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
+  Harness h; h.apply(doc);
+  const auto& card = h.widgets[0];
+  const auto* font = lv_obj_get_style_text_font(card.icon, LV_PART_MAIN);
+  lv_font_glyph_dsc_t on{}, off{};
+  assert(lv_font_get_glyph_dsc(font, &on, 'W', 0));
+  assert(lv_font_get_glyph_dsc(font, &off, 'I', 0));
+  assert(on.ofs_x != off.ofs_x);
+  for (const auto state : {"on", "off", "on"}) {
+    coordinator.report("light.room", "", state);
+    h.scene->loop();
+    lv_obj_update_layout(h.root);
+    const bool active = std::string_view(state) == "on";
+    assert(std::string_view(lv_label_get_text(card.icon)) == (active ? "W" : "I"));
+    lv_area_t icon_content, button_content;
+    lv_obj_get_content_coords(card.icon, &icon_content);
+    lv_obj_get_content_coords(card.button, &button_content);
+    assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
+  }
 }
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
@@ -913,6 +940,41 @@ void slider_background_hit_testing() {
     lv_indev_delete(pointer);
   }
 }
+void text_sensor_uses_card_height() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  auto theme = h.theme;
+  theme.label_lines = 2;
+  theme.label_lines_tall = 3;
+  assert(h.scene->reconfigure({limits.slot_count, limits.grid_columns}, theme));
+  const Document sensor(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        ";;Home;Auto;sensor.message;;sensor;text;");
+  h.apply(sensor);
+  const auto& widget = h.widgets[0];
+  const int line_height = theme.label_font->line_height;
+  const int line_space = lv_obj_get_style_text_line_space(widget.label, LV_PART_MAIN);
+  const int normal_limit = 3 * line_height + 2 * line_space;
+  coordinator.report("sensor.message", "", "One\nTwo\nThree\nFour\nFive");
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  assert(lv_obj_get_height(widget.label) == 5 * line_height + 4 * line_space);
+
+  std::string overflowing = "One";
+  for (int line = 0; line < 35; ++line) overflowing += "\nX";
+  coordinator.report("sensor.message", "", overflowing.c_str());
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  const int icon_height = theme.icon_font->line_height;
+  assert(lv_label_get_text(widget.icon)[0] != '\0');
+  assert(lv_obj_get_height(widget.label) == lv_obj_get_content_height(widget.button) - icon_height);
+
+  const Document normal(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        "switch.one;Ordinary label;Home;Auto;;;;;");
+  h.apply(normal, 18);
+  assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == normal_limit);
+  assert(lv_obj_get_style_margin_top(widget.label, LV_PART_MAIN) == 0);
+}
+
 void appearance_transactions() {
   lv_font_t child_font=lv_font_montserrat_14;
   Document doc(DEVICE_UI_PROFILES[8]);Harness h;h.apply(doc);
@@ -1362,6 +1424,17 @@ void remote_selection_order() {
     const auto sent=sends;
     assert(h.scene->navigate("toggle"));h.scene->loop();h.scene->loop();
     assert(sends==sent+1 && sent_entity=="switch.nine");
+    // Both reports arrive before the next paint. Neither card may consume the
+    // other card's update, even when the next tap follows within one second.
+    for (int i = 0; i < 4; ++i) {
+      const bool on = i % 2 == 0;
+      lv_tick_inc(100);
+      coordinator.report("switch.nine", "", on ? "on" : "off");
+      coordinator.report("switch.one", "", on ? "on" : "off");
+      h.scene->loop();
+      assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_CHECKED) == on);
+      assert(lv_obj_has_state(h.widgets[8].button, LV_STATE_CHECKED) == on);
+    }
   }
 }
 void selected_scene_write_admission() {
@@ -1402,6 +1475,99 @@ void selected_scene_write_admission() {
   const auto image_reserved=h.counted.memory().reserved_bytes,image_subscriptions=coordinator.entries.size();
   assert(!h.scene->prepare_write(1,candidate.bytes.data(),candidate.size)&&h.scene->preparation_capacity_exceeded());
   assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
+}
+
+void radar_frames_and_screen_off() {
+  ProfileHarness<0> h;  // 7-inch P4, 1024 x 600
+  Document doc(h.limits);
+  PanelConfigWriter writer(doc.bytes.data(), doc.bytes.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  const std::string profile = h.limits.device_profile;
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.data()), profile.size()) ==
+         PanelConfigStatus::OK);
+  std::string order;
+  for (unsigned i = 1; i <= h.slots; ++i) {
+    const std::string card = i == 5 ? "image.front;Radar;Auto;Auto;;;image;;image_label"
+                                    : "switch.light" + std::to_string(i) + ";Light;Auto;Auto;;;;;";
+    assert(writer.append_button(i, reinterpret_cast<const uint8_t*>(card.data()), card.size()) ==
+           PanelConfigStatus::OK);
+    if (i > 1) order += ",";
+    order += std::to_string(i);
+  }
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                               reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
+         PanelConfigStatus::OK);
+  assert(writer.finish(&doc.size) == PanelConfigStatus::OK);
+  h.apply(doc);
+  coordinator.report("image.front", "", "first");
+  coordinator.report("image.front", "entity_picture", "/api/image/picture");
+  tick += 5000;
+  h.scene->loop();
+  h.scene->loop();
+  auto& image = h.a;
+  assert(image.request);
+  image.ready = true;
+  image.reply();
+  h.scene->loop();
+  h.scene->loop();
+  auto* display = lv_display_get_default();
+  lv_refr_now(display);
+
+  // Image downloader zero belongs to the fifth card on this page. Capture
+  // the actual LVGL damage rectangles, including those from the scene loop.
+  struct Damage { lv_area_t card; size_t count{0}; } damage;
+  lv_obj_get_coords(h.widgets[4].button, &damage.card);
+  const auto invalidated = [](lv_event_t* event) {
+    auto& damage = *static_cast<Damage*>(lv_event_get_user_data(event));
+    const auto& area = *static_cast<const lv_area_t*>(lv_event_get_param(event));
+    assert(area.x1 >= damage.card.x1 && area.y1 >= damage.card.y1 &&
+           area.x2 <= damage.card.x2 && area.y2 <= damage.card.y2);
+    ++damage.count;
+  };
+  lv_display_add_event_cb(display, invalidated, LV_EVENT_INVALIDATE_AREA, &damage);
+  assert(image.visible());
+  image.redraw();
+  h.scene->loop();
+  assert(damage.count > 0);
+  lv_display_remove_event_cb_with_user_data(display, invalidated, &damage);
+  lv_refr_now(display);
+
+  const auto completed = image.request;
+  const auto releases = image.releases;
+  const auto sleep = [&] {
+    h.platform.shown = false;
+    h.platform.screen_off = true;
+    h.scene->loop();
+    assert(!image.visible() && image.ready && image.releases == releases);
+  };
+  const auto wake = [&] {
+    h.platform.screen_off = false;
+    h.platform.shown = true;
+    h.scene->loop();
+    h.scene->loop();
+    assert(image.visible() && image.ready && image.releases == releases);
+    assert(std::string_view(lv_label_get_text(h.widgets[4].label)) != "Loading");
+  };
+  sleep();
+  wake();
+  assert(image.request == completed);
+
+  // An HA source change during sleep still refreshes on wake. Keep the
+  // completed frame visible while the new image is in flight.
+  sleep();
+  coordinator.report("image.front", "", "second");
+  tick += 5000;
+  h.scene->loop();
+  assert(image.request == completed);
+  wake();
+  assert(image.request != completed);
+  image.reply();
+
+  // Changing from Screen Off to a screensaver gives up the retained pixels.
+  sleep();
+  h.platform.screen_off = false;
+  h.scene->loop();
+  assert(!image.ready && h.scene->memory().image_leases == 0);
 }
 
 void qr_images_and_transactions() {
@@ -1556,6 +1722,7 @@ int main(int argc,char** argv) {
     queued_producer_content_refresh<2>();queued_producer_forecast_refresh<2>();
     maximum_profile_disjoint_replacements<2>();
   } else if(fifteen) {
+    radar_frames_and_screen_off();
     hidden_state_does_not_redraw_home<0>();
     queued_image_refresh<0>();
     queued_producer_content_refresh<0>();queued_producer_forecast_refresh<0>();
@@ -1568,6 +1735,7 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);
     selected_scene_write_admission();
@@ -1575,7 +1743,7 @@ int main(int argc,char** argv) {
     queued_image_refresh<8>();
     queued_producer_content_refresh<8>();queued_producer_forecast_refresh<8>();
     maximum_climate_cache_replacements<8>();
-    navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
+    auto_light_icons();navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
     assert(!application_scene_navigation());
     remote_selection_order();qr_images_and_transactions();
   }

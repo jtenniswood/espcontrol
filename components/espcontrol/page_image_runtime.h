@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 
 #include "page_renderer_runtime.h"
 
@@ -58,6 +59,8 @@ class PageImageOrigin {
   // Read-only full binding identity (renderer.bound), not the input/navigation
   // reentrancy gate (renderer.valid), because bind/paint runs inside that gate.
   virtual bool valid(PageBindingToken) const = 0;
+  // A published GIF frame changes pixels in an existing surface.
+  virtual void redraw_frame(PageBindingToken) {}
   virtual bool visible(PageBindingToken token) const {
     return valid(token);
   }
@@ -335,8 +338,11 @@ class PageImageRuntime final : public PageImageFrames {
            origin_.screen_active(slots_[slot].binding);
   }
   void image_redraw(size_t slot) override {
-    if (slot < Slots && !parked(slot) && current(slot, slots_[slot].binding) && slots_[slot].state.ready)
-      ++revision_;
+    if (!image_visible(slot)) return;
+    if constexpr (std::is_same_v<Token, PageBindingToken>)
+      origin_.redraw_frame(slots_[slot].binding);
+    else
+      ++revision_;  // The expanded image has its own single-surface view revision.
   }
   uint64_t revision() const {
     return revision_;

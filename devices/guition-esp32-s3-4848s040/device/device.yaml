@@ -105,6 +105,7 @@ esphome:
   name: ${name}
   friendly_name: ${friendly_name}
   build_flags:
+    - "-DESPCONTROL_S3_SCREEN_CAPTURE"
     - "-DESPCONTROL_IMAGE_CARD_MAX_CONTEXTS=2"
     - "-DESPCONTROL_LOW_HEAP_MEDIA_CONTROL=1"
     - "-DESPCONTROL_LOW_HEAP_COVER_ART=1"
