@@ -7197,6 +7197,55 @@ async function assertHostedCompatibility(browser) {
   } finally { await context.close(); }
 }
 
+async function assertFirmwareReleaseChannel(browser) {
+  const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc8012p4a1-v2");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  let savedChannel = "Stable";
+  await context.route("**/select/**", route => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    if (!path.includes("firmware__release_channel") && !path.includes("Firmware: Release Channel"))
+      return route.fallback();
+    if (route.request().method() === "POST") savedChannel = url.searchParams.get("option");
+    return route.fulfill({ json: { value: savedChannel, state: savedChannel } });
+  });
+  await context.route("https://jtenniswood.github.io/espcontrol/firmware/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const version = path.includes("/latest/") ? "v2.18.0-beta.1" : "v2.16.2";
+    const ota = { path: `${testCase.slug}.ota.bin`, md5: "0".repeat(32) };
+    const json = path.endsWith("/versions.json")
+      ? { device: testCase.slug, versions: [{ version, ota }] }
+      : { version, builds: [{ ota }] };
+    return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.getByRole("tab", { name: "System" }).click();
+    const card = page.locator(".card").filter({ has: page.locator(".card-header h3", { hasText: /^Firmware$/ }) });
+    await card.locator(":scope > .card-header").click();
+    const updates = page.locator("#sp-fw-updates-panel");
+    const channel = updates.getByLabel("Release channel");
+    if (!(await channel.isVisible())) await updates.locator(".sp-disclosure-button").click();
+    await updates.getByText("v2.16.2", { exact: true }).waitFor();
+    assert.equal(await channel.inputValue(), "Stable");
+    const saved = page.waitForResponse(response => response.request().method() === "POST" &&
+      new URL(response.url()).searchParams.get("option") === "Latest");
+    await channel.selectOption("Latest");
+    assert((await saved).ok());
+    await updates.getByText("v2.18.0-beta.1", { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector("#sp-set-firmware-channel")?.value === "Latest");
+    assert.equal(savedChannel, "Latest");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertFirmwareRetryFeedback(browser) {
   const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc8012p4a1-v2");
   for (const action of ["check", "install", "check_then_install"]) {
@@ -9768,6 +9817,7 @@ async function assertNestedBackup(browser,testCase) {
       await assertNestedDurableByteLimit(browser,testCase);
     }
     await assertHostedCompatibility(browser);
+    await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);
     await assertResetControls(browser);
     await assertRetainedBackupAdmission(browser, ACTIVE_CASES.find(testCase => testCase.slug === "guition-esp32-s3-4848s040") || ACTIVE_CASES[0]);
