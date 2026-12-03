@@ -8,6 +8,7 @@
 #include "media_playback_modes.h"
 #include "media_power_capability.h"
 #include "media_control_tabs.h"
+#include "media_speaker_row_cache.h"
 #include "media_control_modal_lifetime.h"
 #include "media_metadata_policy.h"
 
@@ -104,6 +105,9 @@ struct MediaSpeakerRowState {
   lv_obj_t *volume_controls = nullptr;
   lv_obj_t *volume_minus_btn = nullptr;
   lv_obj_t *volume_plus_btn = nullptr;
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  espcontrol::media::SpeakerRowCache render_cache;
+#endif
 };
 
 struct MediaControlModalUi {
@@ -143,6 +147,10 @@ struct MediaControlModalUi {
   lv_obj_t *speakers_status_lbl = nullptr;
   bool speaker_status_error = false;
   lv_obj_t *speaker_list = nullptr;
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  lv_timer_t *speaker_render_timer = nullptr;
+  size_t speaker_render_next = 0;
+#endif
   lv_timer_t *speaker_action_timer = nullptr;
   std::vector<MediaSpeakerRowState *> speaker_rows;
   lv_obj_t *power_btn = nullptr;
@@ -3685,6 +3693,9 @@ inline void media_control_layout_compact_speaker_text(MediaSpeakerRowState *row,
 inline void media_control_refresh_speaker_row(MediaControlCtx *ctx,
                                               MediaSpeakerRowState *row) {
   if (!ctx || !row) return;
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  row->render_cache.invalidate();
+#endif
   if (!row->pending) row->selected = media_control_group_contains(ctx, row->entity_id);
   const bool show_volume = media_control_speaker_row_shows_volume(ctx, row);
   const bool visible = true;
@@ -4333,6 +4344,10 @@ inline void media_control_add_speaker_candidate(MediaControlCtx *ctx,
   row->volume_plus_btn = media_control_create_speaker_volume_button(
     ctx, row, row->volume_controls, volume_button_size, find_icon("Plus"), true);
 #endif
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  row->render_cache.attach(row->row, ui.panel, row->volume_minus_btn, row->volume_plus_btn,
+                           PUSH_BUTTON_TRANSITION_MS);
+#endif
   ui.speaker_rows.push_back(row);
   // Discovery already supplies the initial name and volume. Do not issue
   // cached Home Assistant reads while LVGL is still constructing the list:
@@ -4385,6 +4400,40 @@ inline void media_control_refresh_speakers(MediaControlCtx *ctx) {
   media_control_refresh_group_volume(ctx);
 }
 
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+inline void media_control_warm_speaker_rows(lv_timer_t *) {
+  auto &ui = media_control_modal_ui();
+  if (!ui.speaker_list || !lv_obj_is_visible(ui.panel) || lv_obj_is_scrolling(ui.speaker_list) ||
+      (ui.speaker_last_scroll_ms && esphome::millis() - ui.speaker_last_scroll_ms < 150)) return;
+
+  lv_obj_update_layout(ui.speaker_list);
+  lv_area_t window;
+  lv_obj_get_coords(ui.speaker_list, &window);
+  // Keep a small cache just beyond the viewport. Build at most one row per
+  // idle tick, so opening a group never renders the whole inventory up front.
+  window.y1 -= 96;
+  window.y2 += 96;
+  MediaSpeakerRowState *visible[espcontrol::media::SpeakerRowCache::MAX_ROWS];
+  size_t count = 0;
+  for (auto *row : ui.speaker_rows) {
+    lv_area_t bounds;
+    lv_obj_get_coords(row->row, &bounds);
+    if (bounds.y2 < window.y1 || bounds.y1 > window.y2 || count == std::size(visible)) {
+      if (row->render_cache.resident()) row->render_cache.reset();
+    } else {
+      visible[count++] = row;
+    }
+  }
+  if (!count) return;
+  for (size_t i = 0; i < count; ++i) {
+    auto *row = visible[ui.speaker_render_next++ % count];
+    if (row->render_cache.current()) continue;
+    row->render_cache.warm(row->row);
+    break;
+  }
+}
+#endif
+
 inline void media_control_create_speakers_tab_content(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || !ui.content_box || ui.speakers_box) return;
@@ -4420,6 +4469,10 @@ inline void media_control_create_speakers_tab_content(MediaControlCtx *ctx) {
     media_control_modal_ui().speaker_last_scroll_ms = esphome::millis();
   }, LV_EVENT_SCROLL, nullptr);
   ui.speaker_action_timer = lv_timer_create(media_control_speaker_action_timer_cb, 500, nullptr);
+
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  ui.speaker_render_timer = lv_timer_create(media_control_warm_speaker_rows, 100, nullptr);
+#endif
 
   // The flat S3 rows calculate the space left between the speaker icon and
   // volume buttons. Resolve the flex layout before creating those rows so the
@@ -4466,20 +4519,25 @@ inline void media_control_create_power_tab_content(MediaControlCtx *ctx) {
 
 inline void media_control_clear_tab_content() {
   MediaControlModalUi &ui = media_control_modal_ui();
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+  if (ui.speaker_render_timer) {
+    lv_timer_delete(ui.speaker_render_timer);
+    ui.speaker_render_timer = nullptr;
+  }
+  ui.speaker_render_next = 0;
+#endif
   if (ui.speaker_action_timer) {
     lv_timer_del(ui.speaker_action_timer);
     ui.speaker_action_timer = nullptr;
   }
-  for (MediaSpeakerRowState *row : ui.speaker_rows) {
-    media_control_cancel_speaker_action(row, "speaker view closed");
-    delete row;
-  }
-  std::vector<MediaSpeakerRowState *>().swap(ui.speaker_rows);
+  for (auto *row : ui.speaker_rows) media_control_cancel_speaker_action(row, "speaker view closed");
   if (ui.content_box) {
     lv_obj_clean(ui.content_box);
     lv_obj_set_layout(ui.content_box, LV_LAYOUT_NONE);
     lv_obj_set_style_pad_row(ui.content_box, 0, LV_PART_MAIN);
   }
+  for (auto *row : ui.speaker_rows) delete row;
+  std::vector<MediaSpeakerRowState *>().swap(ui.speaker_rows);
   ui.controls_box = nullptr;
   ui.progress_box = nullptr;
   ui.volume_box = nullptr;
@@ -4630,6 +4688,9 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_set_style_pad_column(ui.speaker_list, 0, LV_PART_MAIN);
     for (MediaSpeakerRowState *row : ui.speaker_rows) {
       if (!row || !row->row) continue;
+#if defined(ESPCONTROL_LOW_HEAP_MEDIA_CONTROL) && LV_USE_SNAPSHOT
+      row->render_cache.invalidate();
+#endif
       lv_obj_set_size(
         row->row, content_w,
         media_control_speaker_row_height(ctx, row, layout.short_side));
