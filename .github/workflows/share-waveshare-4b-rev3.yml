@@ -1,0 +1,121 @@
+name: Build Waveshare 4B rev3.x USB release candidate
+
+on:
+  push:
+    branches: [share-waveshare-4b-rev3-rc]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TARGET: waveshare-4b-rev3
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Select the merged source and configure the USB build
+        run: |
+          set -euo pipefail
+          source_sha=$(git rev-parse HEAD^)
+          git switch --detach "$source_sha"
+          grep -F 'request->send(404);' components/web_server_idf/web_server_idf.cpp
+          grep -F 'JD9365DA' devices/esp32-p4-86/device/device.yaml
+          cat .github/esphome.env >> "$GITHUB_ENV"
+          echo "SOURCE_SHA=$source_sha" >> "$GITHUB_ENV"
+          echo "VERSION=dev-4b-rev3-rc1-${source_sha:0:12}" >> "$GITHUB_ENV"
+          cat > "builds/$TARGET.factory.yaml" <<'CONFIG'
+          packages:
+            factory: !include esp32-p4-86.factory.yaml
+
+          substitutions:
+            firmware_manifest_slug: "waveshare-4b-rev3"
+            disable_updates: "true"
+            esp32_c6_firmware_update_package_suffix: "_disabled"
+
+          esp32:
+            engineering_sample: false
+
+          web_server:
+            ota: false
+          CONFIG
+      - name: Compile the USB factory image
+        run: |
+          set -euo pipefail
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/config \
+            -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
+            -v "$PWD:/config" "ghcr.io/esphome/esphome:$ESPHOME_VERSION" \
+            -s firmware_version "$VERSION" compile "/config/builds/$TARGET.factory.yaml"
+          python3 scripts/report_firmware_size.py --target "$TARGET.factory.yaml" \
+            --build-root builds/.esphome/build --compile-status 0
+      - name: Verify the flash layout, silicon support and embedded build
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import re
+          import shutil
+          import struct
+
+          target = os.environ["TARGET"]
+          version = os.environ["VERSION"]
+          root = Path("builds/.esphome/build")
+          factory, = root.rglob("firmware.factory.bin")
+          flash_plan, = root.rglob("flasher_args.json")
+          plan = json.loads(flash_plan.read_text())
+          image = factory.read_bytes()
+          for offset, path in plan["flash_files"].items():
+              payload = (flash_plan.parent / path).read_bytes()
+              start = int(offset, 0)
+              assert image[start:start + len(payload)] == payload, path
+
+          headers = {}
+          for role in ("bootloader", "app"):
+              payload = (flash_plan.parent / plan[role]["file"]).read_bytes()
+              assert payload[0] == 0xe9, role
+              assert struct.unpack_from("<H", payload, 12)[0] == 18, role
+              minimum, maximum = struct.unpack_from("<HH", payload, 15)
+              assert 300 <= minimum <= 302 <= maximum, (role, minimum, maximum)
+              headers[role] = {"minimum_revision": minimum, "maximum_revision": maximum}
+
+          for marker in (version.encode(), b"Detected P4-86 LCD: JD9365DA",
+                         b"Detected P4-86 LCD: ST7703"):
+              assert marker in payload, marker
+
+          server, = root.rglob("src/esphome/components/web_server_idf/web_server_idf.cpp")
+          assert server.read_bytes() == Path("components/web_server_idf/web_server_idf.cpp").read_bytes()
+          assert b"request->send(404);" in server.read_bytes()
+          generated, = root.rglob("src/main.cpp")
+          for updater in ("auto_update_switch", "c6_auto_update_switch", "esp32_c6_update"):
+              assert not re.search(rf"\b{updater}\b", generated.read_text()), updater
+          defines, = root.rglob("src/esphome/core/defines.h")
+          assert "#define USE_WEBSERVER_OTA_DISABLED" in defines.read_text()
+
+          output = Path("firmware")
+          output.mkdir()
+          destination = output / f"{target}.factory.bin"
+          shutil.copyfile(factory, destination)
+          checksum = hashlib.sha256(image).hexdigest()
+          (output / "SHA256SUMS.txt").write_text(f"{checksum}  {destination.name}\n")
+          (output / "build-info.json").write_text(json.dumps({
+              "source_revision": os.environ["SOURCE_SHA"],
+              "workflow_revision": os.environ["GITHUB_SHA"],
+              "firmware_version": version,
+              "esphome_version": os.environ["ESPHOME_VERSION"],
+              "factory_image": destination.name,
+              "sha256": checksum,
+              "esp32_p4_image_headers": headers,
+          }, indent=2) + "\n")
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: waveshare-4b-rev3-usb-rc1
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 90
