@@ -20,7 +20,7 @@ struct lv_obj_t {
  std::string text{};
 };
 constexpr int LV_PART_MAIN = 0, LV_COORD_MAX = 32767, LV_TEXT_FLAG_NONE = 0;
-constexpr int LV_ALIGN_LEFT_MID = 1, LV_ALIGN_CENTER = 2;
+constexpr int LV_ALIGN_LEFT_MID = 1;
 const lv_font_t *lv_obj_get_style_text_font(lv_obj_t *o, int) { return o->font; }
 int lv_obj_get_style_text_letter_space(lv_obj_t *, int) { return 0; }
 int lv_obj_get_style_text_color(lv_obj_t *o, int) { return o->color; }
@@ -47,15 +47,16 @@ int main() {
  assert(icon.x == 0 && icon.align == LV_ALIGN_LEFT_MID);
  assert(text.width == 70 && text.x == 30 && text.align == LV_ALIGN_LEFT_MID);
  assert(icon.x + icon.width < text.x && text.x + text.width == 100);
- size_content(widget, 100, 2); assert(icon.x == 2 && text.x == 32 && text.width == 68);
+ size_content(widget, 100, 6);
+ assert(icon.x == 6 && text.x == 36 && text.width == 58 && text.x + text.width == 94);
  size_content(widget, 20, 0); assert(text.width == 0);
  text.color = 0xffffff;
  assert(sensor_icon_prefix(widget, &prototype, 50) == 30);
  assert(icon.color == text.color && icon.height == 36);
  Widget plain{&text, nullptr};
  assert(sensor_icon_prefix(plain, &prototype, 30) == 0);
- size_content(plain, 100, 0);
- assert(text.width == 100 && text.x == 0 && text.align == LV_ALIGN_CENTER);
+ size_content(plain, 100, 6);
+ assert(text.width == 88 && text.x == 6 && text.align == LV_ALIGN_LEFT_MID);
 }
 '''
 with tempfile.TemporaryDirectory(prefix='clock-bar-icons-') as directory:

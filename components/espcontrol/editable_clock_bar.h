@@ -131,8 +131,8 @@ inline int sensor_icon_prefix(Widget &widget, lv_obj_t *prototype, int height) {
 inline void size_content(Widget &widget, int width, int inset) {
   const int prefix = widget.sensor_icon ? widget.sensor_icon_width + 4 : 0;
   if (widget.sensor_icon) lv_obj_align(widget.sensor_icon, LV_ALIGN_LEFT_MID, inset, 0);
-  lv_obj_set_width(widget.label, std::max(0, width - prefix - inset));
-  lv_obj_align(widget.label, prefix ? LV_ALIGN_LEFT_MID : LV_ALIGN_CENTER, prefix + inset, 0);
+  lv_obj_set_width(widget.label, std::max(0, width - prefix - 2 * inset));
+  lv_obj_align(widget.label, LV_ALIGN_LEFT_MID, prefix + inset, 0);
 }
 inline void refresh(bool visible) {
   auto &state = runtime();
@@ -145,6 +145,8 @@ inline void refresh(bool visible) {
   const int margin = 6;
   const int width = std::max(0, static_cast<int>(clock_bar_current_screen_width(480)) - 2 * margin);
   const int gap = std::max(4, width * 6 / 1000);
+  // Match the preview's 4 px horizontal padding and 2 px selection border.
+  constexpr int item_inset = 6;
   const int max_item_width = width * 35 / 100;
   std::vector<MeasuredItem> measured;
   for (size_t index = 0; index < state.widgets.size(); index++) {
@@ -186,8 +188,9 @@ inline void refresh(bool visible) {
     lv_label_set_display_text(widget.label, text.c_str());
     const int prefix = sensor_icon_prefix(widget, state.network, state.height);
     const int content_width = text_width(widget.label, text) + prefix;
-    const int desired = std::min(max_item_width, std::max(icon ? 44 : 24, content_width + (icon ? 12 : 2)));
-    size_content(widget, desired, centre && widget.sensor_icon ? std::max(0, desired - content_width) / 2 : 0);
+    const int desired = std::min(max_item_width, std::max(icon ? 44 : 28, content_width + 2 * item_inset));
+    const int inset = centre && widget.sensor_icon ? std::max(item_inset, (desired - content_width) / 2) : item_inset;
+    size_content(widget, desired, inset);
     measured.push_back({index, item.group, desired});
   }
   const auto &title = clock_bar_left_title();
