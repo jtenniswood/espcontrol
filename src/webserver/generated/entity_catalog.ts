@@ -760,6 +760,20 @@ export const ENTITY_CATALOG = {
         "auto_update_switch"
       ]
     },
+    "notification_timeout": {
+      "domain": "number",
+      "name": "Notification timeout",
+      "objectIds": [
+        "notification_timeout"
+      ]
+    },
+    "notification_image_fit": {
+      "domain": "select",
+      "name": "Notification image fit",
+      "objectIds": [
+        "notification_image_fit"
+      ]
+    },
     "firmware_update_frequency": {
       "domain": "select",
       "name": "Firmware: Update Frequency",
@@ -941,6 +955,8 @@ export const ENTITY_CATALOG = {
       "firmware_check_for_update",
       "firmware_install_update",
       "firmware_auto_update",
+      "notification_timeout",
+      "notification_image_fit",
       "firmware_update_frequency",
       "esp32_c6_auto_update",
       "esp32_c6_update_available",

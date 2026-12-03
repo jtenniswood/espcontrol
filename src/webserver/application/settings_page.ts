@@ -709,6 +709,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         appendSettingsSection(deviceConfig, "Device", [
             systemSettingsCards.firmwareCard,
             systemSettingsCards.backupCard,
+            systemSettingsCards.notificationCard,
             batteryStatusCard,
             systemSettingsCards.diagnosticsCard,
             systemSettingsCards.wifiCard,
