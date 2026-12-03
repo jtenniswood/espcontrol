@@ -9996,11 +9996,30 @@ async function assertEditableClockBar(browser, testCase) {
       assert.equal(clockBar.posts.length, before, "a drop on a dragged element writes no layout");
     }
     await topbar.waitFor();
+    const hoverAdd = topbar.getByRole("button", { name: "Add clock bar element" });
     assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
-    await topbar.press("Enter");
-    assert.equal(await overlay.isVisible(), false, "selecting the clock bar does not open a modal");
-    await command("Add element");
-    assert.equal(await page.locator(".sp-topbar [data-clockbar-add]").count(), 0);
+    assert.equal(await hoverAdd.isVisible(), false, "the add box is hidden by default");
+    const existingItem = topbar.locator("[data-clockbar-item]:visible").first();
+    const blank = await topbar.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      const items = [...bar.querySelectorAll("[data-clockbar-item]")].map(el => el.getBoundingClientRect())
+        .filter(rect => rect.width > 0).sort((a, b) => a.left - b.left);
+      let left = bounds.left + 4;
+      for (const item of [...items, {left: bounds.right - 4}]) {
+        if (item.left - left >= 32) return {x: (left + item.left) / 2, y: bounds.top + bounds.height / 2};
+        left = item.right;
+      }
+      throw new Error("No blank clock-bar space for the add button");
+    });
+    await page.mouse.move(blank.x, blank.y);
+    await hoverAdd.waitFor();
+    assert.equal(await toolbar.isVisible(), false, "hovering leaves the selection toolbar hidden");
+    await existingItem.hover();
+    await hoverAdd.waitFor({state: "hidden"});
+    await page.mouse.move(blank.x, blank.y);
+    await hoverAdd.click();
+    await hoverAdd.waitFor({state: "hidden"});
+    await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
     assert.equal(await overlay.locator(".sp-field > .sp-field-label").count(), 4);
     await page.locator("#sp-clockbar-add-type").selectOption("humidity");
@@ -10244,7 +10263,7 @@ async function assertEditableClockBar(browser, testCase) {
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    await topbar.click();
+    await topbar.press("Enter");
     assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
     await command("Add element");
     await page.locator("#sp-clockbar-add-type").selectOption("illuminance");
