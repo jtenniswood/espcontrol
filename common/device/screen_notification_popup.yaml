@@ -140,32 +140,37 @@ lvgl:
                       on_click:
                         then:
                           - lambda: id(notification_dismiss).execute(true);
-                      layout:
-                        type: flex
-                        flex_flow: COLUMN
-                        flex_align_cross: start
+                      scrollbar_mode: auto
                       widgets:
-                        - label:
-                            id: notification_title_lbl
-                            text: ""
-                            text_font: ${setup_title_font_id}
-                            text_align: CENTER
-                            transform_pivot_x: 50%
-                            long_mode: wrap
+                        - obj:
+                            id: notification_text_content
                             width: 100%
-                        - label:
-                            id: notification_body_lbl
-                            text: ""
-                            text_font: ${label_font}
-                            text_align: CENTER
-                            transform_pivot_x: 50%
-                            long_mode: wrap
-                            width: 100%
-                  - label:
-                      id: notification_bell
-                      text: "\U000F009A"
-                      text_font: font_icon_main
-                      clickable: false
+                            height: SIZE_CONTENT
+                            bg_opa: TRANSP
+                            border_width: 0
+                            pad_all: 0
+                            scrollable: false
+                            clickable: false
+                            layout:
+                              type: flex
+                              flex_flow: COLUMN
+                            widgets:
+                              - label:
+                                  id: notification_title_lbl
+                                  text: ""
+                                  text_font: ${setup_title_font_id}
+                                  text_align: CENTER
+                                  transform_pivot_x: 50%
+                                  long_mode: wrap
+                                  width: 100%
+                              - label:
+                                  id: notification_body_lbl
+                                  text: ""
+                                  text_font: ${label_font}
+                                  text_align: CENTER
+                                  transform_pivot_x: 50%
+                                  long_mode: wrap
+                                  width: 100%
 
 script:
   - id: notification_receive
@@ -217,6 +222,7 @@ script:
           auto *overlay = id(notification_overlay);
           auto *panel = id(notification_panel);
           auto *text = id(notification_text);
+          auto *text_content = id(notification_text_content);
           auto *caption = id(image_notif_modal_caption);
           const int width_compensation = icon_width_compensation_percent();
           const auto layout = control_modal_calc_layout(width_compensation);
@@ -256,7 +262,7 @@ script:
           } else {
             lv_obj_set_size(text, content_width, content_height);
             lv_obj_set_pos(text, layout.inset, content_top);
-            lv_obj_set_style_pad_row(text, layout.title_gap, LV_PART_MAIN);
+            lv_obj_set_style_pad_row(text_content, layout.title_gap, LV_PART_MAIN);
             lv_label_set_display_text(id(notification_title_lbl), popup.title.c_str());
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(notification_title_lbl), popup.title.empty());
             const bool empty_fallback = popup.image_failed() && popup.title.empty() && popup.message.empty();
@@ -276,7 +282,6 @@ script:
                 LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_title_lbl), lv_color_hex(theme.text_primary), LV_PART_MAIN);
             lv_obj_set_style_text_color(id(notification_body_lbl), lv_color_hex(theme.text_muted), LV_PART_MAIN);
-            lv_obj_set_style_text_color(id(notification_bell), lv_color_hex(theme.text_primary), LV_PART_MAIN);
             if (auto *button = static_cast<lv_obj_t *>(context)) {
               theme_restyle_pressed_fill(button, theme);
               lv_obj_set_style_text_color(lv_obj_get_child(button, 0),
@@ -290,14 +295,18 @@ script:
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(overlay, false);
           lv_obj_move_foreground(overlay);
           lv_obj_update_layout(overlay);
-          auto *bell = id(notification_bell);
-          apply_icon_width_compensation(bell);
-          if (back_button) {
-            lv_obj_align_to(bell, back_button, LV_ALIGN_OUT_RIGHT_MID, layout.inset / 2, 0);
+          if (showing_image) {
+            lv_obj_scroll_to_y(caption, 0, LV_ANIM_OFF);
           } else {
-            lv_obj_align(bell, LV_ALIGN_TOP_LEFT, layout.back_inset_x, layout.back_inset_y);
+            // Center short text in the panel, bounded by the area below Back.
+            // When it overflows, keep the first line at the top of the viewport.
+            const int text_height = lv_obj_get_height(text_content);
+            const int centered_top = (layout.panel_h - text_height) / 2 - content_top;
+            const int offset = std::clamp(centered_top, 0, std::max(0, content_height - text_height));
+            lv_obj_set_y(text_content, offset);
+            lv_obj_update_layout(text);
+            lv_obj_scroll_to_y(text, 0, LV_ANIM_OFF);
           }
-          lv_obj_scroll_to_y(showing_image ? caption : text, 0, LV_ANIM_OFF);
       - script.execute: notification_autodismiss
 
   - id: notification_hide
