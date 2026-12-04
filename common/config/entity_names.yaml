@@ -85,6 +85,7 @@ substitutions:
   entity_screen_timezone: "Screen: Timezone"
   entity_screen_active_timezone: "Screen: Active Timezone"
   entity_screen_language: "Screen: Language"
+  entity_screen_volume_increment: "Screen: Volume Increment"
   entity_screen_clock_format: "Screen: Clock Format"
   entity_screen_ntp_server_1: "Screen: NTP Server 1"
   entity_screen_ntp_server_2: "Screen: NTP Server 2"

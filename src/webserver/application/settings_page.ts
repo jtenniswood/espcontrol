@@ -9,6 +9,7 @@ import {
     normalizeLanguage,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -673,10 +674,21 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             scheduleCard,
             screensaverPinCard,
         ]);
+        const volumeIncrement = selectField(
+            "Volume Increment", "sp-set-volume-increment",
+            VOLUME_INCREMENT_OPTIONS.map(value => [value, value + "%"]),
+            state.volumeIncrement ?? "1",
+            () => postSelect(entityName("screen_volume_increment"), volumeIncrement.select.value),
+        );
+        volumeIncrement.select.disabled = state.volumeIncrement === undefined;
+        els.setVolumeIncrement = volumeIncrement.select;
+        const mediaCard = makeCollapsibleCard("Media", volumeIncrement.field, true);
+
         appendSettingsSection(deviceConfig, "Preferences", [
             languageCard,
             timeSettingsCard,
             temperatureCard,
+            mediaCard,
         ]);
         appendSettingsSection(deviceConfig, "System", [
             systemSettingsCards.identityCard,
