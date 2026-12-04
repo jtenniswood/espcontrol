@@ -34,7 +34,6 @@ source = r'''
 using namespace esphome::artwork_image;
 #define USE_ESPCONTROL_P4_BACKGROUND_JPEG
 #define USE_ESPCONTROL_NEXT_COVER
-constexpr int MALLOC_CAP_SPIRAM=1, MALLOC_CAP_8BIT=2;
 static size_t heap_available = 16 << 20;
 size_t heap_caps_get_largest_free_block(int) { return heap_available; }
 size_t heap_caps_get_free_size(int) { return heap_available; }
