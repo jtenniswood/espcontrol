@@ -133,7 +133,10 @@ public:
   uint32_t cache_ttl_ms() const override {
     return constrained() ? IMAGE_CARD_CONSTRAINED_MODAL_CACHE_TTL_MS : 0;
   }
-  bool cache_skips_open_refresh() const override { return constrained(); }
+  PageImageTargetSize image_modal_size(int compensation) const override {
+    const auto layout = control_modal_calc_layout(compensation);
+    return {static_cast<uint16_t>(layout.panel_w), static_cast<uint16_t>(layout.panel_h)};
+  }
   void critical(bool active) override {
     if (!ready() || active == critical_)
       return;

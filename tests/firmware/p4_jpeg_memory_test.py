@@ -65,9 +65,12 @@ struct multi_heap_info_t { size_t total_free_bytes, largest_free_block; };
 static multi_heap_info_t available{32 << 20, 32 << 20};
 constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;
 static void heap_caps_get_info(multi_heap_info_t *info, int) { *info = available; }
-static uint32_t align_up(uint32_t n, uint32_t alignment) {
-  return (n + alignment - 1) / alignment * alignment;
-}
+constexpr int JPEG_DOWN_SAMPLING_YUV444 = 2, JPEG_DOWN_SAMPLING_YUV422 = 3, JPEG_DOWN_SAMPLING_YUV420 = 4;
+#include "p4_jpeg_layout.h"
+namespace p4 = esphome::artwork_image::p4;
+static uint32_t source_height = 0;
+static int sampling = JPEG_DOWN_SAMPLING_YUV420;
+static uint32_t driver_bytes = 0;
 static uint32_t millis() { return 1; }
 static void *jpeg_alloc_decoder_mem(size_t size, jpeg_decode_memory_alloc_cfg_t *, size_t *capacity) {
   auto *p = tracked_alloc(size);
@@ -75,12 +78,12 @@ static void *jpeg_alloc_decoder_mem(size_t size, jpeg_decode_memory_alloc_cfg_t 
   return p;
 }
 static int jpeg_decoder_get_info(uint8_t *, size_t, jpeg_decode_picture_info_t *info) {
-  *info = {source_size, source_size, 0};
+  *info = {source_size, source_height ? source_height : source_size, sampling};
   return valid_header ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 }
 static int jpeg_decoder_process(jpeg_decoder_handle_t, jpeg_decode_cfg_t *, uint8_t *,
                                 size_t, uint8_t *, size_t capacity, uint32_t *written) {
-  *written = capacity;
+  *written = driver_bytes ? driver_bytes : capacity;
   return driver_error;
 }
 namespace image { enum class ImageType { IMAGE_TYPE_RGB565, OTHER }; }
@@ -168,6 +171,19 @@ int main() {
     run(sizeof(compressed));
     assert(decoder.drew_frame && decoder.decoded_bytes_ == sizeof(compressed));
   }
+  // IDF reports 360 rows for 4:2:2 and 4:4:4, and 368 for 4:2:0.
+  source_size = 640;
+  source_height = 360;
+  for (auto mode : {JPEG_DOWN_SAMPLING_YUV422, JPEG_DOWN_SAMPLING_YUV444, JPEG_DOWN_SAMPLING_YUV420}) {
+    sampling = mode;
+    driver_bytes = 640 * (mode == JPEG_DOWN_SAMPLING_YUV420 ? 368 : 360) * 2;
+    run(sizeof(compressed));
+    --driver_bytes;
+    run(0);
+  }
+  assert(p4::jpeg_layout({321, 180, JPEG_DOWN_SAMPLING_YUV444}).stride == 328);
+  assert(p4::jpeg_layout({321, 180, JPEG_DOWN_SAMPLING_YUV422}).stride == 336);
+  driver_bytes = 0;
   // Fail input, output and scaling allocation. Scaling can fall back to CPU.
   image.mode = ImageResizeMode::COVER;
   for (int nth = 1; nth <= 3; ++nth) {
@@ -227,8 +243,10 @@ int main() {
 
 with tempfile.TemporaryDirectory() as tmp:
     cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
+    (Path(tmp) / "driver").mkdir()
+    (Path(tmp) / "driver/jpeg_decode.h").touch()
     cpp.write_text(source)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17",
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17", "-I", tmp, "-I", str(root / "components/artwork_image"),
                     "-Wall", "-Wextra", "-Werror", "-Wno-unused-variable",
-                    "-I" + str(root / "components/artwork_image"), str(cpp), "-o", str(binary)], check=True)
+                    str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
