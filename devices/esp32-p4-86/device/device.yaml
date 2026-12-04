@@ -223,8 +223,10 @@ output:
     id: gpio_backlight_pwm
     frequency: ${backlight_pwm_frequency}
     inverted: true
-    min_power: 0.0
+    # With the 80% cap, 1% brightness now drives about as hard as the old 8%.
+    min_power: 0.057
     max_power: 0.8
+    zero_means_zero: true
 
 light:
   - platform: monochromatic

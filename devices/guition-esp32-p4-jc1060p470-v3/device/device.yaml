@@ -234,15 +234,11 @@ esp_ldo:
 # ---------------------------------------------------------------------------
 # Backlight (LEDC PWM output + monochromatic light entity)
 # ---------------------------------------------------------------------------
-output:
-  - platform: ledc
-    pin: GPIO23
-    id: gpio_backlight_pwm
-    frequency: ${backlight_pwm_frequency}
+output: !include ../../../common/device/jc1060p470_backlight_output.yaml
 
 light:
   - platform: monochromatic
-    output: gpio_backlight_pwm
+    output: backlight_curve_output
     name: Display Backlight
     icon: mdi:lightbulb-on
     id: display_backlight
