@@ -325,10 +325,6 @@ inline bool media_group_speaker_tab_available(bool grouping_supported,
   return grouping_supported && (discovery_available || live_group_available);
 }
 
-inline bool media_group_defer_volume_actions(size_t group_size) {
-  return group_size > 1;
-}
-
 inline int media_group_step_volume(int current_volume, bool increase,
                                    int maximum_volume, int increment) {
   current_volume = std::max(0, std::min(100, current_volume));

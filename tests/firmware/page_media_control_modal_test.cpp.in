@@ -767,6 +767,25 @@ void test_panels() {
     test_now += 1501;
     runtime.loop();
     assert(ui.active->current_pct == 10);
+    auto drag_volume = [&](int pct) {
+      lv_arc_set_value(ui.volume_arc, pct);
+      lv_obj_send_event(ui.volume_arc, LV_EVENT_VALUE_CHANGED, nullptr);
+    };
+    sent = sends;
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_PRESSED, nullptr);
+    drag_volume(24);
+    drag_volume(57);
+    t.send("media_player.room", "volume_level", ".12");
+    runtime.loop();
+    assert(sends == sent && ui.active->current_pct == 12 &&
+           std::string(lv_label_get_text(ui.volume_pct_lbl)) == "57");
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_RELEASED, nullptr);
+    assert(sends == sent + 1 && last_value == 57 && ui.active->current_pct == 57);
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_PRESSED, nullptr);
+    drag_volume(32);
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_PRESS_LOST, nullptr);
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_RELEASED, nullptr);
+    assert(sends == sent + 1 && lv_arc_get_value(ui.volume_arc) == 57);
     t.send("media_player.room", "supported_features", "1024");
     t.send("media_player.room", "volume_level", ".85");
     auto preview = previews;
@@ -813,6 +832,13 @@ void test_panels() {
     t.send("media_player.room", "group_members", "['media_player.room','media_player.other']");
     runtime.loop();
     press(ui.volume_tab);
+    sent = sends;
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_PRESSED, nullptr);
+    drag_volume(25);
+    drag_volume(38);
+    assert(sends == sent && std::string(lv_label_get_text(ui.volume_pct_lbl)) == "38");
+    lv_obj_send_event(ui.volume_arc, LV_EVENT_RELEASED, nullptr);
+    assert(sends == sent + 2);
     sent = sends;
     during_send = [&]() { t.send("media_player.room", "group_members", "['media_player.room']"); };
     press(ui.volume_plus_btn);

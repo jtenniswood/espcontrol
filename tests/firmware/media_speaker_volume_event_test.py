@@ -276,12 +276,12 @@ int main() {
   int mean = 0;
   assert(media_group_mean_volume(media_control_current_group_volumes(&ctx), &mean) && mean == 30);
   commands.clear();
-  media_control_apply_group_volume_percent(&ctx, 31, true);
+  media_control_apply_group_volume_percent(&ctx, 31);
   assert(office.volume_pct == 21 && kitchen.volume_pct == 41);
   media_control_store_group_volume(&ctx, office.entity_id, 20, true, true);
   media_control_refresh_speakers(&ctx); // old discovery and unrelated playback updates
   assert(media_group_mean_volume(media_control_current_group_volumes(&ctx), &mean) && mean == 31);
-  media_control_apply_group_volume_percent(&ctx, 32, true);
+  media_control_apply_group_volume_percent(&ctx, 32);
   assert(commands.size() == 4 && commands[0].volume == 21 && commands[1].volume == 41);
   assert(commands[2].volume == 22 && commands[3].volume == 42);
   // Acknowledged levels resume following external changes immediately.
@@ -297,7 +297,7 @@ int main() {
   media_control_refresh_speakers(&ctx);
   assert(office.volume_pct == 24 && kitchen.volume_pct == 44);
   // Missing acknowledgements stop masking actual volumes after 1.5 seconds.
-  media_control_apply_group_volume_percent(&ctx, 35, true);
+  media_control_apply_group_volume_percent(&ctx, 35);
   esphome::now += 1501;
   ctx.reported_volume_pct = 24;
   media_control_store_group_volume(&ctx, office.entity_id, 24, true, true);
@@ -305,7 +305,7 @@ int main() {
   assert(office.volume_pct == 24 && kitchen.volume_pct == 44);
   // Periodic UI refresh must expire a command even if no direct volume
   // subscription ever acknowledges it or emits another event.
-  media_control_apply_group_volume_percent(&ctx, 35, true);
+  media_control_apply_group_volume_percent(&ctx, 35);
   esphome::now += 1501;
   media_control_speaker_action_timer_cb(nullptr);
   assert(office.volume_pct == 24 && kitchen.volume_pct == 44);
@@ -314,14 +314,14 @@ int main() {
   // cannot prevent that reading from restoring the actual level on expiry.
   ctx.reported_volume_known = false;
   ctx.speaker_discovery[0].volume_pct = 24;
-  media_control_apply_group_volume_percent(&ctx, 35, true);
+  media_control_apply_group_volume_percent(&ctx, 35);
   esphome::now += 1501;
   media_control_speaker_action_timer_cb(nullptr);
   assert(office.volume_pct == 24 && kitchen.volume_pct == 44);
   ctx.reported_volume_known = true;
   // The Volume tab uses the same cache even when speaker rows do not exist.
   ui.speaker_rows.clear(); ui.speakers_box = nullptr;
-  media_control_apply_group_volume_percent(&ctx, 35, true);
+  media_control_apply_group_volume_percent(&ctx, 35);
   ctx.reported_volume_pct = 24;
   media_control_store_group_volume(&ctx, office.entity_id, 24, true, true);
   media_control_refresh_group_member_volumes(&ctx);
@@ -375,7 +375,7 @@ int main() {
   commands.clear();
   click(plus);
   assert(commands.empty());
-  media_control_apply_group_volume_percent(&ctx, 41, true);
+  media_control_apply_group_volume_percent(&ctx, 41);
   assert(commands.size() == 1 && commands[0].entity == kitchen.entity_id);
   // Recovery follows the direct state even if the helper still says offline.
   ctx.available = true;
@@ -411,7 +411,7 @@ int main() {
   ctx.group_volume_states = {{office.entity_id, 80, true, true},
                              {kitchen.entity_id, 80, true, true}};
   commands.clear();
-  media_control_apply_group_volume_percent(&ctx, 79, true);
+  media_control_apply_group_volume_percent(&ctx, 79);
   assert(commands.size() == 2 && commands[0].volume == 79 && commands[1].volume == 79);
   // A primary target may expire a millisecond before its display deadline.
   // The next timer tick must still restore the single-player Volume display,
