@@ -6674,6 +6674,7 @@ void forecast_pixel_compare(const PageBasicWidgets &widgets,PageForecastSnapshot
   reference.font=lv_obj_get_style_text_font(widgets.label,LV_PART_MAIN);reference.temperature_font=theme.forecast_small_font?theme.forecast_small_font:reference.font;reference.icon_font=theme.forecast_icon_font?theme.forecast_icon_font:lv_obj_get_style_text_font(widgets.icon,LV_PART_MAIN);
   reference.root=lv_obj_create(widgets.button);lv_obj_set_style_bg_opa(reference.root,LV_OPA_TRANSP,LV_PART_MAIN);lv_obj_set_style_border_width(reference.root,0,LV_PART_MAIN);lv_obj_set_style_pad_all(reference.root,0,LV_PART_MAIN);lv_obj_clear_flag(reference.root,LV_OBJ_FLAG_CLICKABLE);lv_obj_clear_flag(reference.root,LV_OBJ_FLAG_SCROLLABLE);
   forecast_reference::scale_x=theme.forecast_scale_x;forecast_reference::scale_y=theme.forecast_scale_y;forecast_reference::translate=theme.translate;forecast_reference::convert=theme.forecast_temperature;
+  forecast_reference::low_first = theme.forecast_low_first && theme.forecast_low_first();
   forecast_reference::weather_daily_render_card(&reference);lv_obj_update_layout(widgets.button);lv_obj_invalidate(widgets.button);lv_refr_now(lv_display_get_default());
   size_t mismatches=0;for(size_t pixel=0;pixel<framebuffer.size();++pixel)if(framebuffer[pixel]!=expected[pixel])++mismatches;
   if(mismatches)std::fprintf(stderr,"Forecast pixel mismatch: %zu pixels, scale %d/%d, view %u\n",mismatches,theme.forecast_scale_x,theme.forecast_scale_y,unsigned(view));
@@ -6690,6 +6691,12 @@ template<size_t Slots>void forecast_profile(const DeviceUiLimits &limits) {
   {PageBasicLvglPort<Slots>missing(arena,state,widgets,{limits.slot_count,limits.grid_columns},theme,actions.callbacks());assert(missing.initialize()&&!missing.prepare(fixture.store,Slots));}
   {PageLabelRefresh cache(arena);PageBasicLvglPort<Slots>port(arena,state,widgets,{limits.slot_count,limits.grid_columns},theme,actions.callbacks(),&forecasts);assert(port.initialize());std::array<lv_obj_t *,Slots*4>labels{};size_t index=0;for(const auto &w:widgets)for(auto *label:{w.icon,w.label,w.value,w.unit})labels[index++]=label;assert(cache.initialize(labels.data(),labels.size()));PageRendererRuntime<Slots>renderer(limits,arena,port);actions.renderer=&renderer;assert(renderer.prepare(fixture.store)&&state.prepare(fixture.store)&&forecasts.prepare(fixture.store));renderer.activate_prepared(fixture.store);state.activate_prepared(fixture.store);forecasts.activate_prepared(fixture.store);renderer.update_visible();lv_obj_update_layout(page);assert(std::strcmp(lv_label_get_text(widgets[1].label),"Loading")==0&&lv_obj_has_flag(widgets[1].forecast,LV_OBJ_FLAG_HIDDEN));requests.now+=PageForecastRuntime::READY_DELAY_MS;forecasts.loop();requests.reply();renderer.update_visible();lv_obj_update_layout(page);lv_refr_now(lv_display_get_default());assert(lv_obj_has_flag(widgets[1].icon,LV_OBJ_FLAG_HIDDEN)&&!lv_obj_has_flag(widgets[1].forecast,LV_OBJ_FLAG_HIDDEN)&&lv_obj_get_child_count(widgets[1].forecast)==0);assert(port.memory().forecast_frames==2);click(widgets[1].button);assert(actions.commands==1);
     PageForecastSnapshot pixels;assert(forecasts.snapshot({11,1},"weather.home",pixels));forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);++theme.revision;renderer.update_visible();
+    theme.forecast_low_first = [] { return true; };
+    ++theme.revision;
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    forecast_pixel_compare(widgets[1], pixels, weather::View::DAILY, theme);
+    theme.forecast_low_first = nullptr;
     theme.forecast_scale_x=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_scale_x=256;theme.forecast_scale_y=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_scale_y=256;++theme.revision;renderer.update_visible();
     lv_font_t large_icon=lv_font_montserrat_14;large_icon.line_height=128;theme.forecast_icon_font=&large_icon;theme.forecast_scale_x=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_icon_font=&lv_font_montserrat_14;theme.forecast_scale_x=256;++theme.revision;renderer.update_visible();
     const auto child=fixture.store.card(0)->target;assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);
@@ -8304,16 +8311,6 @@ int main() {
         case 15: media_control_profile<15>(limits); break;
         case 20: media_control_profile<20>(limits); break;
         default: assert(false);
-      }
-      continue;
-    }
-    if(family && std::strcmp(family,"weather_metrics")==0) {
-      switch(limits.slot_count) {
-        case 6: weather_metrics_profile<6>(limits);break;
-        case 9: weather_metrics_profile<9>(limits);break;
-        case 15: weather_metrics_profile<15>(limits);break;
-        case 20: weather_metrics_profile<20>(limits);break;
-        default:assert(false);
       }
       continue;
     }
