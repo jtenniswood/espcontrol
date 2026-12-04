@@ -8,6 +8,7 @@ on:
       - 'devices/manifest.json'
       - 'scripts/check_public_firmware.py'
       - 'scripts/check_docs_site.py'
+      - 'scripts/redirect_published_docs.py'
       - 'scripts/check_docs_installer.js'
       - 'scripts/build.py'
       - 'scripts/prepare_release_web_assets.py'
@@ -96,6 +97,9 @@ jobs:
         env:
           GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
         run: npm run docs:build
+
+      - name: Redirect legacy docs to espcontrol.app
+        run: python3 scripts/redirect_published_docs.py docs/.vitepress/dist
 
       - name: Upload docs artifact
         uses: actions/upload-artifact@v7
