@@ -17,7 +17,7 @@ constexpr uint16_t PANEL_CONFIG_API_VERSION = 1;
 constexpr uint16_t PANEL_CONFIG_WEB_ASSET_VERSION = 2;
 // Size of the response without custom icons; each custom icon adds at most
 // PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON ("10FFFD" in quotes, comma).
-constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 896;
+constexpr size_t PANEL_CONFIG_CAPABILITIES_BASE_JSON_BYTES = 928;
 constexpr size_t PANEL_CONFIG_CAPABILITIES_BYTES_PER_CUSTOM_ICON = 9;
 // Reader depth and writable depth are separate rollout capabilities. A
 // depth-two reader must ship before a release can enable durable graph writes.
@@ -74,7 +74,7 @@ inline bool write_panel_config_capabilities_json(char *output,
     return false;
   int written = std::snprintf(
       output, output_capacity,
-      "{\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
+      "{\"clock_bar\":{\"version\":1},\"screensaver_pin\":{\"version\":1},\"identity\":{\"version\":1},\"api\":{\"version\":%u},\"configuration\":{\"document_versions\":[%s],\"default_document_version\":1,\"durable_document_version\":%u,\"max_v2_document_bytes\":%u,\"max_navigation_depth\":%u,\"writable_navigation_depth\":%u,"
       "\"max_durable_document_bytes\":%u,\"max_runtime_cards\":%u,\"max_runtime_pages\":%u,\"max_page_store_bytes\":%u,\"max_state_metadata_bytes\":%u,\"max_ha_state_bytes\":%u,"
       "\"read\":%s,\"write\":%s,\"max_record_body_bytes\":%u,\"preserves_inactive_records\":%s},\"web_assets\":{\"versions\":[%u],"
       "\"delivery\":\"%s\"},\"card_colors\":{\"rules_version\":1,\"extended_rules\":true,\"action_rules\":true},"

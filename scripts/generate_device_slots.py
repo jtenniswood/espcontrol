@@ -82,6 +82,7 @@ def battery_substitution_lines(device: dict) -> list[str]:
     if device["slug"] != "guition-esp32-p4-jc8012p4a1":
         return [
             '  battery_status_apply_code: ""',
+            '  clock_bar_battery_label: "nullptr"',
             '  battery_status_hide_code: ""',
         ]
     return [
@@ -95,6 +96,7 @@ def battery_substitution_lines(device: dict) -> list[str]:
         "    } else {",
         "      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
         "    }",
+        '  clock_bar_battery_label: "id(battery_status_icon_label)"',
         "  battery_status_hide_code: |-",
         "    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
     ]

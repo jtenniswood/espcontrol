@@ -54,7 +54,7 @@ import { createStateLoaderFeature, type StateLoaderFeature } from "./application
 import { createGridMigrationFeature } from "./application/grid_migration";
 import { createArtworkPostApiFeature } from "./application/artwork_post_api";
 import { createScreenSchedulePostApiFeature } from "./application/screen_schedule_post_api";
-import { createClockBarPostApiFeature } from "./application/clock_bar_post_api";
+import { createClockBarPostApiFeature, loadEditableClockBarLayout, loadEditableClockBarPreview } from "./application/clock_bar_post_api";
 import { createControlsShellFeature, renderPanelBrand } from "./application/controls_shell";
 import { createSettingsPageHelpersFeature, type SettingsPageHelpersFeature } from "./application/settings_page_helpers";
 import { createSettingsScheduleSectionFeature } from "./application/settings_schedule_section";
@@ -550,6 +550,20 @@ function composeApplicationContext(): ApplicationContext {
   clockBarState = createClockBarFeature(clockBar, runtime, core, environment, {
     hideSettingsOverlay: () => selection.hideSettingsOverlay(),
     timezoneId: (value) => statusPreview.getTzId(value),
+    batterySupported: () => !!layout.config.features?.battery,
+    getLayout: () => loadEditableClockBarLayout(resetAwareFetch),
+    getPreview: () => loadEditableClockBarPreview(resetAwareFetch),
+    postLayout: async (value) => {
+      try {
+        const response = await resetAwareFetch("/api/v1/clock-bar", {
+          method: "POST", credentials: "include", headers: { "Content-Type": "application/json" },
+          body: value || '{"legacy":true}',
+        });
+        if (!response.ok) shell.showBanner("Could not save the clock bar. Please reconnect and try again.", "error");
+        else if (runtime.els.banner) runtime.els.banner.className = "sp-banner";
+        return response.ok;
+      } catch { shell.showBanner("Could not reach the device to save the clock bar.", "error"); return false; }
+    },
     postTemperatureEntities: (value) => clockBarPostApi.postClockBarTemperatureEntities(value),
     postSwitch: (name, value) => requestApi.postSwitch(name, value),
     entityName: (key) => entityState.entityName(key),
@@ -623,6 +637,7 @@ function composeApplicationContext(): ApplicationContext {
       renderPreview: () => preview.render(),
       renderButtonSettings: (force) => buttonSettings.render(force),
       showSelectionMenu: (event) => contextMenu.showSelection(event),
+      showClockBarMenu: (event) => contextMenu.showClockBar(event),
       contextMenuContains: (target) => contextMenu.contains(target),
       openVoiceServicesSettings: () => settingsHelpers.openVoiceServicesSettings(),
     },
@@ -657,6 +672,7 @@ function composeApplicationContext(): ApplicationContext {
   });
   const clipboard = createPreviewClipboardFeature({
     nativeTransfers,
+    clockBar: clockBarState,
     configPersistence: configurationPersistence,
     document: dom.document,
     layout,
@@ -700,6 +716,7 @@ function composeApplicationContext(): ApplicationContext {
   });
   interactions = createPreviewInteractionsFeature({
     nativeTransfers,
+    clockBar: clockBarState,
     cardEditorDraft,
     configPersistence: configurationPersistence,
     layout,
@@ -908,6 +925,7 @@ function composeApplicationContext(): ApplicationContext {
     stateLoader,
     gridMigration,
     nativePages,
+    () => { void clockBarState.loadLayout(); },
   );
   publicFirmwareInstall = createPublicFirmwareInstallFeature(
     deviceApi,

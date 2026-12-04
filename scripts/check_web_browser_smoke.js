@@ -315,6 +315,27 @@ async function installRoutes(context, slug, options = {}) {
         return;
       }
     }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/clock-bar/preview") {
+      const preview = options.clockBarState?.preview;
+      await route.fulfill(preview
+        ? { status: 200, contentType: "application/json", body: JSON.stringify(preview) }
+        : { status: preview === null ? 204 : 404 });
+      return;
+    }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/clock-bar") {
+      const clockBar = options.clockBarState;
+      if (!clockBar) { await route.fulfill({ status: 404, body: "Not found" }); return; }
+      if (route.request().method() === "POST") {
+        const value = route.request().postDataJSON();
+        clockBar.posts.push(value);
+        if (clockBar.failSave) { await route.fulfill({ status: 500, body: "Save failed" }); return; }
+        clockBar.layout = value;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(clockBar.layout) }); return;
+    }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/local_sensors" && options.clockBarState) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ key: "room_temp", name: "Room temperature", unit: "°C", type: "numeric" }]) }); return;
+    }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/identity") {
       const identity = options.identityState;
       if (!identity) {
@@ -386,6 +407,7 @@ async function installRoutes(context, slug, options = {}) {
             action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
@@ -411,6 +433,7 @@ async function installRoutes(context, slug, options = {}) {
           api: { version: 1 },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
@@ -5563,7 +5586,7 @@ async function assertClockBarEditorSmoke(page, posts, label) {
     `${label}: clock bar add controls are removed`,
   );
   assert.strictEqual(
-    await page.locator("#sp-clockbar-add-type").count(),
+    await page.locator("#sp-clockbar-type-picker").count(),
     0,
     `${label}: add-item selector is not present`,
   );
@@ -5827,17 +5850,17 @@ async function assertClockBarEditorSmoke(page, posts, label) {
   assert.strictEqual(await precision.inputValue(), "2", label + ": precision selection is retained");
   assert.strictEqual(
     await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(),
-    "17.00",
-    label + ": preview uses two decimal places",
+    "--",
+    label + ": preview stays blank without a reading",
   );
   await waitForAnyPost(posts, [
     { domain: "number", name: "Clock Bar: Temperature Precision", action: "set", value: "2" },
     { domain: "number", name: "clock_bar__temperature_precision", action: "set", value: "2" },
   ], label + ": saving posts precision", before);
-  for (const [option, expected] of [["1", "17.0"], ["0", "17"]]) {
+  for (const option of ["1", "0"]) {
     await precision.selectOption(option);
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    assert.strictEqual(await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(), expected);
+    assert.strictEqual(await page.locator('[data-clockbar-item="temperature"] .sp-temp').textContent(), "--");
     await page.locator('[data-clockbar-item="temperature"]').click({ force: true });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     await page.waitForSelector(".sp-settings-overlay.sp-visible");
@@ -9776,10 +9799,775 @@ async function assertNestedBackup(browser,testCase) {
   console.log(`${slug}: exact graph backup/restore/reload and reader-only, flat-native, legacy and older-editor protection passed`);
 }
 
+async function assertClockBarSelectionDiscovery(browser) {
+  const testCase = ACTIVE_CASES.find(item => item.slug === 'esp32-p4-86') || ACTIVE_CASES[0];
+  for (const scenario of ['saved', 'legacy', 'empty']) {
+    const saved = { id: 'cb1', type: 'network', group: 'right', source: 'ha', entity: '', label: '', unit: '', precision: 0 };
+    const clockBar = { layout: scenario === 'legacy' ? { legacy: true } : { version: 1, items: scenario === 'empty' ? [] : [saved] }, posts: [] };
+    const nativeState = nativeConfigState(testCase.slug);
+    const context = await browser.newContext({ viewport: testCase.viewport });
+    await installRoutes(context, testCase.slug, { nativeState, clockBarState: clockBar });
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    let requested; const firstRequest = new Promise(resolve => { requested = resolve; });
+    await context.route('**/api/v1/clock-bar', async route => {
+      if (route.request().method() !== 'GET') { await route.fallback(); return; }
+      requested(); await gate; await route.fallback();
+    });
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.addInitScript(() => { Object.hasOwn = undefined; });
+    await installFakeEventSource(page);
+    try {
+      await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__eventSources?.length > 0);
+      await seedNativeDocument(page, nativeState);
+      await firstRequest;
+      await page.locator('[data-clockbar-item="network"]').click();
+      assert.equal(await page.locator('.sp-selection-label').textContent(), 'Connectivity selected');
+      release();
+      await page.locator('.sp-clockbar-editable').waitFor();
+      assert.equal(await page.locator('.sp-selection-label').count(), 0, 'discovery clears the stale fixed-layout selection');
+      assert.equal(await page.locator('.sp-clockbar-item[aria-pressed="true"]').count(), 0);
+      if (scenario === 'empty') {
+        assert.equal(await page.locator('.sp-clockbar-custom').count(), 0);
+        const topbar = page.getByRole("group", {name: "Clock bar", exact: true});
+        await topbar.click();
+        await topbar.press("Enter");
+        assert.equal(await page.locator('.sp-selection-bar.sp-visible').count(), 0, 'blank space cannot be selected');
+        await topbar.press("Shift+F10");
+        assert.equal(await page.locator('.sp-clockbar-menu').count(), 1, 'keyboard opens actions for an empty bar');
+        const add = page.getByRole('button', { name: 'Add element', exact: true });
+        assert(await add.evaluate(el => el === document.activeElement), 'the keyboard menu focuses Add element');
+        await add.press("Escape");
+        assert(await topbar.evaluate(el => el === document.activeElement), 'closing the menu returns focus to the clock bar');
+      } else {
+        const network = page.locator('.sp-clockbar-custom[aria-label="Settings"]');
+        await network.click();
+        await page.getByRole('button', { name: 'Edit', exact: true }).click();
+        const form = page.locator('.sp-settings-overlay');
+        await form.locator('.sp-section-title').getByText('Settings', { exact: true }).waitFor();
+        assert.equal(await form.getByLabel('Type', { exact: true }).count(), 0, 'existing elements have a fixed type');
+        await page.getByRole('button', { name: 'Save', exact: true }).waitFor();
+      }
+      assert.equal(clockBar.posts.length, 0, 'discovery and selection do not change the saved layout');
+      assert.deepEqual(errors, [], scenario + ': discovery works without Object.hasOwn');
+      console.log('Clock bar selection discovery ' + scenario + ' passed without Object.hasOwn.');
+    } finally { release(); await context.close(); }
+  }
+}
+
+async function assertClockBarBackupDiscovery(browser) {
+  const testCase = ACTIVE_CASES.find(item => item.slug === 'esp32-p4-86') || ACTIVE_CASES[0];
+  for (const scenario of ['pending-export', 'pending-import', 'failed-discovery', 'unsupported']) {
+    const layout = { version: 1, items: [{ id: 'saved', type: 'humidity', group: 'left', source: 'ha', entity: 'sensor.room_humidity', label: 'Saved', unit: '%', precision: 0, icon: 'Water Percent' }] };
+    const clockBar = { layout, posts: [] };
+    const nativeState = nativeConfigState(testCase.slug);
+    const context = await browser.newContext({ viewport: testCase.viewport, acceptDownloads: true });
+    await installRoutes(context, testCase.slug, { nativeState, ...(scenario === 'unsupported' ? {} : { clockBarState: clockBar }) });
+    let mode = scenario.startsWith('pending') ? 'hold' : 'fail';
+    let release; const gate = new Promise(resolve => { release = resolve; });
+    let requested; const firstRequest = new Promise(resolve => { requested = resolve; });
+    await context.route('**/api/v1/clock-bar', async route => {
+      if (route.request().method() !== 'GET') { await route.fallback(); return; }
+      requested();
+      if (mode === 'hold') await gate;
+      if (mode === 'fail') { await route.fulfill({ status: 500, body: 'Unavailable' }); return; }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(clockBar.layout) });
+    });
+    const page = await context.newPage();
+    const downloads = []; page.on('download', download => downloads.push(download));
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await installFakeEventSource(page);
+    try {
+      await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => window.__eventSources?.length > 0);
+      await seedNativeDocument(page, nativeState);
+      if (scenario !== 'unsupported') await firstRequest;
+      const beforeWrites = nativeState.puts.length;
+      const backup = backupFixture(testCase.slug, testCase.slots);
+      backup.settings.clock_bar_layout = { ...layout, items: [{ ...layout.items[0], label: 'Restored' }] };
+      await openBackupControls(page);
+      if (scenario === 'pending-export') {
+        await page.getByRole('button', { name: 'Export', exact: true }).click();
+        await page.waitForTimeout(150);
+        assert.equal(downloads.length, 0, 'export waits while clock bar discovery is pending');
+        const downloadReady = page.waitForEvent('download');
+        mode = 'ok'; release();
+        const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+        assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export includes the discovered saved layout');
+      } else {
+        await importBackup(page, backup, 'clock-bar-' + scenario);
+        if (scenario === 'pending-import') {
+          await page.waitForTimeout(150);
+          assert.equal(await page.locator('.sp-banner.sp-error').count(), 0, 'pending discovery does not report unsupported firmware');
+          assert.equal(nativeState.puts.length, beforeWrites, 'restore waits before changing native configuration');
+          assert.equal(clockBar.posts.length, 0);
+          mode = 'ok'; release();
+          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout);
+        } else if (scenario === 'failed-discovery') {
+          await page.getByText('Could not read the clock bar configuration. Please try the backup again.', { exact: true }).waitFor();
+          assert.equal(nativeState.puts.length, beforeWrites);
+          assert.equal(clockBar.posts.length, 0, 'unknown support blocks restore before writes');
+          await page.getByRole('button', { name: 'Export', exact: true }).click();
+          await page.waitForTimeout(150);
+          assert.equal(downloads.length, 0, 'failed discovery cannot export a null placeholder layout');
+          mode = 'ok';
+          const downloadReady = page.waitForEvent('download');
+          await page.getByRole('button', { name: 'Export', exact: true }).click();
+          const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+          assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export retries a failed discovery');
+          await importBackup(page, backup, 'clock-bar-discovery-recovered');
+          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout, 'restore succeeds after discovery recovers');
+        } else {
+          await page.getByText('Update the device firmware before restoring an editable clock bar.', { exact: true }).waitFor();
+          assert.equal(nativeState.puts.length, beforeWrites);
+          assert.equal(clockBar.posts.length, 0, 'confirmed older firmware still rejects an editable layout');
+          const downloadReady = page.waitForEvent('download');
+          await page.getByRole('button', { name: 'Export', exact: true }).click();
+          await downloadReady;
+        }
+      }
+      assert.deepEqual(errors, [], scenario + ': no browser errors');
+      console.log('Clock bar backup ' + scenario + ' passed.');
+    } finally { release(); await context.close(); }
+  }
+}
+
+async function assertClockBarLivePreview(browser, testCase) {
+  const items = [
+    ["temp", "temperature", "left", "°"],
+    ["left-lux", "illuminance", "left", "lx"],
+    ["time", "time", "middle", ""],
+    ["pressure", "pressure", "middle", "hPa"],
+    ["centre-lux", "illuminance", "middle", "lx"],
+    ["battery", "battery", "right", "%"],
+    ["weather", "weather", "right", ""],
+  ].map(([id, type, group, unit]) => ({
+    id, type, group, unit, source: "ha", entity: type === "weather" ? "weather.home" : "sensor." + (type === "illuminance" ? "lux" : type), label: "", precision: 0,
+  }));
+  const layout = { version: 1, items };
+  const readings = [
+    [64, "10°"], [110, "577lx"], [96, "15:28"], [144, "1034hPa"], [95, "577lx"], [49, "\u{F007B}"], [64, "\u{F0599}"],
+  ].map(([width, text]) => ({ width, text }));
+  const clockBar = { layout, posts: [], preview: null };
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    const pending = page.locator(".sp-topbar.sp-clockbar-editable");
+    await pending.waitFor();
+    assert.equal(await pending.locator('[data-clockbar-item="left-lux"]').innerText(), "--lx");
+    assert.equal(await pending.locator('[data-clockbar-item="pressure"]').innerText(), "--hPa");
+    assert.equal(await pending.locator('[data-clockbar-item="battery"] .mdi-battery-unknown').count(), 1);
+    clockBar.preview = { layout: JSON.stringify(layout), screen_width: 720, readings };
+    const bar = page.locator(".sp-topbar.sp-clockbar-live");
+    await bar.waitFor({ timeout: 10000 });
+    assert.equal(await bar.locator('[data-clockbar-item="battery"]').innerText(), readings[5].text);
+    const weatherIcon = bar.locator('[data-clockbar-item="weather"] .mdi');
+    assert.equal(await weatherIcon.innerText(), "\u{F0599}", "current weather displays only the sunny glyph");
+    const centreLux = bar.locator('[data-clockbar-item="centre-lux"]');
+    const liveLeftLux = bar.locator('[data-clockbar-item="left-lux"]');
+    const pressure = bar.locator('[data-clockbar-item="pressure"]');
+    for (const viewport of [testCase.viewport, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      assert.equal(await bar.locator('[data-clockbar-item]:visible').count(), 7);
+      assert.equal(await centreLux.innerText(), "577lx");
+      assert.equal(await liveLeftLux.innerText(), "577lx");
+      assert.equal(await pressure.innerText(), "1034hPa");
+      assert(await centreLux.evaluate(element => {
+        const bar = element.closest(".sp-topbar");
+        const scale = bar.clientWidth / 720;
+        return Math.abs(element.offsetLeft - (6 + 182 + 96 + 4 + 144 + 4) * scale) <= 1 &&
+          Math.abs(element.offsetWidth - 95 * scale) <= 1;
+      }), "the additional reading keeps the same position at desktop and phone preview scales");
+    }
+    await page.setViewportSize(testCase.viewport);
+    clockBar.preview = null;
+    const emptyPoll = page.waitForResponse(response =>
+      response.url().endsWith("/api/v1/clock-bar/preview") && response.status() === 204);
+    await pressure.click({ button: "right" });
+    const menu = page.locator(".sp-clockbar-menu");
+    await menu.getByRole("button", { name: "Prominence", exact: true }).press("Enter");
+    await menu.getByRole("button", { name: "Subtle", exact: true }).press("Enter");
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item="pressure"]')?.classList.contains("sp-clockbar-subtle"));
+    assert.equal(await pressure.innerText(), "1034hPa", "saving prominence keeps the existing reading");
+    await emptyPoll;
+    assert.equal(await pressure.innerText(), "1034hPa", "an empty poll during the save keeps the existing reading");
+    assert.equal(await pressure.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.6");
+    readings[1] = { width: 140, text: "17210lx" };
+    readings[6] = { width: 64, text: "\u{F0597}" };
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 720, readings };
+    await centreLux.waitFor({ state: "hidden", timeout: 10000 });
+    assert.equal(await liveLeftLux.innerText(), "17210lx");
+    assert.equal(await weatherIcon.innerText(), "\u{F0597}", "the icon follows the live condition");
+    assert.equal(await pressure.innerText(), "1034hPa");
+    console.log("Live clock bar matches the device’s readings, widths and overflow.");
+  } finally { await context.close(); }
+}
+
+async function assertCompactClockBarReadingsFit(browser, slug) {
+  const items = [
+    { id: "time", type: "time", group: "left", entity: "", unit: "" },
+    { id: "temp", type: "temperature", group: "right", entity: "sensor.temperature", unit: "°" },
+  ].map(item => ({ ...item, source: "ha", label: "", precision: 0 }));
+  const layout = { version: 1, items };
+  const screenWidth = slug === "guition-esp32-p4-jc1060p470-v2" ? 1024 : 1280;
+  const clockBar = { layout, posts: [], preview: {
+    layout: JSON.stringify(layout), screen_width: screenWidth,
+    readings: [{ width: 70, text: "09:52" }, { width: 47, text: "19°" }],
+  } };
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await installRoutes(context, slug, { clockBarState: clockBar });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    const bar = page.locator(".sp-topbar.sp-clockbar-live");
+    await bar.waitFor();
+    await page.waitForFunction(() => {
+      const readings = [...document.querySelectorAll(".sp-clockbar-live .sp-clockbar-clock, .sp-clockbar-live .sp-clockbar-value")];
+      return readings.length === 2 && readings.every(reading => {
+        const range = document.createRange();
+        range.selectNodeContents(reading);
+        return reading.clientWidth > 0 && range.getBoundingClientRect().width <= reading.getBoundingClientRect().width + 0.5;
+      });
+    }, null, { timeout: 5000 });
+    assert.deepEqual(await bar.locator(".sp-clockbar-clock, .sp-clockbar-value").allTextContents(), ["09:52", "19°"]);
+    console.log(`${slug}: full time and temperature fit despite narrow firmware measurements.`);
+  } finally { await context.close(); }
+}
+
+async function assertEditableClockBar(browser, testCase) {
+  const clockBar = { layout: { legacy: true }, posts: [], failSave: false };
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
+  const page = await context.newPage();
+  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    const topbar = page.getByRole("group", { name: "Clock bar", exact: true });
+    const toolbar = page.locator(".sp-selection-bar");
+    const overlay = page.locator(".sp-settings-overlay");
+    const menu = page.locator(".sp-clockbar-menu");
+    const action = name => menu.getByRole("button", { name, exact: true });
+    const openActions = () => toolbar.getByRole("button", { name: "Clock bar actions" }).press("Enter");
+    async function command(name) {
+      await openActions();
+      await action(name).press("Enter");
+    }
+    async function dropInClockBarSlot(id, group) {
+      await topbar.evaluate((bar, {id, group}) => {
+        const source = bar.querySelector(`[data-clockbar-item="${id}"]`);
+        const slot = bar.querySelector(`.sp-clockbar-section[data-clockbar-section="${group}"]`);
+        const dataTransfer = new DataTransfer();
+        for (const [target, type] of [[source, "dragstart"], [slot, "dragover"], [slot, "drop"], [source, "dragend"]]) {
+          target.dispatchEvent(new DragEvent(type, {bubbles: true, cancelable: true, dataTransfer}));
+        }
+      }, {id, group});
+    }
+    async function assertRejectedDrop(source, blocked, valid) {
+      const before = clockBar.posts.length;
+      const result = await topbar.evaluate((bar, {source, blocked, valid}) => {
+        const item = id => bar.querySelector(`[data-clockbar-item="${id}"]`);
+        const dataTransfer = new DataTransfer();
+        const dispatch = (target, type, fraction = 0.5, clientX) => {
+          const bounds = target.getBoundingClientRect();
+          const event = new DragEvent(type, {
+            bubbles: true, cancelable: true, dataTransfer,
+            clientX: clientX ?? bounds.left + bounds.width * fraction,
+          });
+          target.dispatchEvent(event);
+          return event.defaultPrevented;
+        };
+        dispatch(item(source), "dragstart");
+        const line = () => bar.querySelector(".sp-clockbar-drop-line:not([hidden])");
+        let validMarked = true;
+        if (valid) {
+          const target = item(valid);
+          const targetBounds = target.getBoundingClientRect();
+          const leftAccepted = dispatch(target, "dragover", 0.25);
+          const before = line()?.getBoundingClientRect();
+          const rightAccepted = dispatch(target, "dragover", 0.75);
+          const after = line()?.getBoundingClientRect();
+          const following = item(source).getBoundingClientRect();
+          const gapX = (targetBounds.right + following.left) / 2;
+          const gapAccepted = dispatch(bar, "dragover", 0.5, gapX);
+          const gap = line()?.getBoundingClientRect();
+          validMarked = leftAccepted && rightAccepted && gapAccepted && before?.right <= targetBounds.left + 0.5 &&
+            after?.left >= targetBounds.right - 0.5 && after?.right <= following.left + 0.5 &&
+            gap?.left >= targetBounds.right - 0.5 && gap?.right <= following.left + 0.5 &&
+            line()?.parentElement === bar && getComputedStyle(line()).pointerEvents === "none";
+        }
+        const leftAccepted = dispatch(item(blocked), "dragover", 0.25);
+        const rightAccepted = dispatch(item(blocked), "dragover", 0.75);
+        const markerCleared = !line();
+        dispatch(item(blocked), "drop");
+        dispatch(item(source), "dragend");
+        return { validMarked, leftAccepted, rightAccepted, markerCleared };
+      }, { source, blocked, valid });
+      assert.deepEqual(result, {validMarked: true, leftAccepted: false, rightAccepted: false, markerCleared: true});
+      assert.equal(clockBar.posts.length, before, "a drop on a dragged element writes no layout");
+    }
+    await topbar.waitFor();
+    const hoverAdd = topbar.getByRole("button", { name: "Add clock bar element to Left" });
+    assert.equal(await toolbar.isVisible(), false, "clock bar actions are hidden by default");
+    assert.equal(await hoverAdd.isVisible(), false, "the add box is hidden by default");
+    const existingItem = topbar.locator("[data-clockbar-item]:visible").first();
+    const blank = await topbar.locator(".sp-clockbar-left").evaluate(section => {
+      const bounds = section.getBoundingClientRect();
+      const left = [...section.querySelectorAll("[data-clockbar-item]")]
+        .reduce((edge, el) => Math.max(edge, el.getBoundingClientRect().right), bounds.left);
+      return {x: (left + bounds.right) / 2, y: bounds.top + bounds.height / 2};
+    });
+    await page.mouse.click(blank.x, blank.y, {button: "right"});
+    await action("Add element").click();
+    await overlay.getByText("Add clock bar element", {exact: true}).waitFor();
+    await overlay.locator(".sp-settings-close").click();
+    await overlay.waitFor({state: "hidden"});
+    await existingItem.hover();
+    await page.mouse.move(blank.x, blank.y);
+    await hoverAdd.waitFor();
+    assert.equal(await toolbar.isVisible(), false, "hovering leaves the selection toolbar hidden");
+    assert.equal(await topbar.locator("[data-clockbar-hover]").count(), 1, "only the hovered group is highlighted");
+    assert.equal(await topbar.locator("[data-clockbar-add]:visible").count(), 1, "only one add button is visible");
+    assert.equal(await topbar.locator("[data-clockbar-hover]").evaluate(el => getComputedStyle(el).outlineStyle), "none");
+    assert(await topbar.evaluate(bar => {
+      return [...bar.querySelectorAll("[data-clockbar-add]:not([hidden])")].every(button => {
+        const group = button.dataset.clockbarAdd;
+        const items = [...bar.querySelectorAll(`[data-clockbar-item][data-clockbar-section="${group}"]`)]
+          .map(item => item.getBoundingClientRect()).filter(box => box.width);
+        if (!items.length) return true;
+        const box = button.getBoundingClientRect();
+        const first = items[0];
+        const last = items.at(-1);
+        return Math.abs(last.right + 4 - box.left) <= 0.5 || Math.abs(first.left - 4 - box.right) <= 0.5;
+      });
+    }), "add boxes sit directly beside their group's items");
+    await existingItem.hover();
+    await hoverAdd.waitFor({state: "hidden"});
+    assert.equal(await topbar.locator("[data-clockbar-hover]").count(), 0, "hovering an item clears the group highlight");
+    await page.mouse.move(blank.x, blank.y);
+    await hoverAdd.click();
+    await hoverAdd.waitFor({state: "hidden"});
+    await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
+    assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
+    const typePicker = overlay.locator("#sp-clockbar-type-picker");
+    const typeLabels = await typePicker.getByRole("button").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
+    assert.deepEqual(typeLabels, [...typeLabels].sort((a, b) => a.localeCompare(b, "en")));
+    const modal = overlay.locator(".sp-settings-modal");
+    await page.setViewportSize({width:320, height:740});
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "type picker fits a narrow screen");
+    await typePicker.getByRole("button", { name: "Clock", exact: true }).press("Enter");
+    const prominence = overlay.getByLabel("Prominence", {exact: true});
+    assert.equal(await prominence.isVisible(), true, "the clock offers a prominence control");
+    await overlay.getByRole("button", { name: "Back", exact: true }).click();
+    await typePicker.getByRole("button", { name: "Humidity", exact: true }).click();
+    assert.equal(await overlay.getByLabel("Type", { exact: true }).count(), 0);
+    assert.equal(await overlay.locator(".sp-field > .sp-field-label:visible").count(), 4);
+    assert.deepEqual(await prominence.locator("option").allTextContents(), ["Normal", "Subtle"]);
+    assert.equal(await prominence.inputValue(), "normal", "prominence defaults to Normal");
+    await prominence.selectOption("subtle");
+    await page.locator("#sp-clockbar-entity").fill("sensor.room_humidity");
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "sensor form fits a narrow screen");
+    await modal.screenshot({path: path.join(FAILURE_DIR, `clock-bar-form-${testCase.slug}.png`)});
+    await page.setViewportSize(testCase.viewport);
+    assert.deepEqual(await page.locator("#sp-clockbar-precision option").allTextContents(), ["10", "10.2"]);
+    const precision = overlay.getByLabel("Unit Precision", {exact: true});
+    assert.equal(await precision.inputValue(), "0");
+    await precision.selectOption({label: "10.2"});
+    await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
+    const humidity = clockBar.layout.items.find(item => item.type === "humidity");
+    assert(humidity, "humidity is saved as an explicit sensor type");
+    const humidityItem = page.locator(`[data-clockbar-item="${humidity.id}"]`);
+    assert.equal(humidity.group, "left");
+    assert.equal(humidity.source, "ha");
+    assert.equal(humidity.precision, 1);
+    assert.equal(humidity.prominence, "subtle");
+    assert.equal(await humidityItem.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "0.6");
+    assert.equal(await humidityItem.innerText(), "--%");
+    assert(JSON.stringify(clockBar.layout).length > 255, "complete layout exceeds the old text setting limit");
+    await humidityItem.click({ button: "right" });
+    await menu.waitFor();
+    assert(await action("Prominence").evaluate(trigger =>
+      trigger.parentElement.previousElementSibling?.getAttribute("aria-label") === "Edit Element" &&
+      trigger.parentElement.nextElementSibling?.classList.contains("sp-ctx-divider")),
+      "the divider follows Prominence");
+    assert.equal(await action("Add element").count(), 0, "existing elements only show their own actions");
+    assert.equal(await action("Move").count(), 0);
+    assert.equal(await action("Select multiple").count(), 0);
+    await action("Duplicate").press("Enter");
+    await overlay.locator(".sp-section-title").getByText("Humidity", { exact: true }).waitFor();
+    assert.equal(await overlay.getByLabel("Type", { exact: true }).count(), 0, "editing a duplicate does not allow changing its type");
+    assert.equal(await overlay.getByRole("button", {name: "Duplicate", exact: true}).count(), 0);
+    const duplicate = clockBar.layout.items.filter(item => item.type === "humidity").at(-1);
+    await overlay.getByRole("button", {name:"Save", exact:true}).click();
+    await overlay.waitFor({state:"hidden"});
+    await assertRejectedDrop(duplicate.id, duplicate.id, humidity.id);
+    const duplicateItem = page.locator(`[data-clockbar-item="${duplicate.id}"]`);
+    const rightSection = page.locator(".sp-clockbar-section.sp-clockbar-right");
+    const rightOrder = () => clockBar.layout.items.filter(item => item.group === "right").map(item => item.id);
+    const originalRight = rightOrder();
+    assert(originalRight.length > 0, "the right slot already has an element");
+    const rightDropPoint = await rightSection.evaluate((section, sourceId) => {
+      const first = [...section.querySelectorAll("[data-clockbar-item]")].find(item => item.clientWidth);
+      const bounds = section.getBoundingClientRect();
+      const edge = first.getBoundingClientRect().left;
+      for (const y of [bounds.height / 2, 1, bounds.height - 2]) {
+        for (let x = 2; x < Math.min(bounds.width, edge - bounds.left); x += 2) {
+          if (document.elementFromPoint(bounds.left + x, bounds.top + y) !== section) continue;
+          const bar = section.parentElement;
+          const source = bar.querySelector(`[data-clockbar-item="${sourceId}"]`);
+          const dataTransfer = new DataTransfer();
+          source.dispatchEvent(new DragEvent("dragstart", { bubbles: true, dataTransfer }));
+          const hover = new DragEvent("dragover", { bubbles: true, cancelable: true, dataTransfer, clientX: bounds.left + x });
+          section.dispatchEvent(hover);
+          const line = bar.querySelector(".sp-clockbar-drop-line:not([hidden])")?.getBoundingClientRect();
+          source.dispatchEvent(new DragEvent("dragend", { bubbles: true, dataTransfer }));
+          return { x, y, marksStart: hover.defaultPrevented && line?.right < edge };
+        }
+      }
+      throw new Error("No blank space before the right-slot items");
+    }, duplicate.id);
+    assert(rightDropPoint.marksStart, "hovering over the right slot shows the insertion line before its items");
+    await duplicateItem.dragTo(rightSection, {targetPosition: { x: rightDropPoint.x, y: rightDropPoint.y }});
+    await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "right", duplicate.id);
+    assert.deepEqual(rightOrder(), [duplicate.id, ...originalRight], "dropping on the right slot prepends the dragged element");
+    const middleSection = page.locator(".sp-clockbar-section.sp-clockbar-middle");
+    // Outer items can extend into a third of the preview. Drop on an exposed part
+    // of the middle section or on one of its own items.
+    const dropPoint = await middleSection.evaluate(section => {
+      const rect = section.getBoundingClientRect();
+      for (const y of [rect.height / 2, 1, rect.height - 1]) {
+        for (let x = rect.width / 2; x < rect.width; x += 2) {
+          const target = document.elementFromPoint(rect.left + x, rect.top + y);
+          if (target?.closest("[data-clockbar-section]")?.dataset.clockbarSection === "middle") return {x, y};
+        }
+      }
+      throw new Error("No visible middle drop target");
+    });
+    await duplicateItem.dragTo(middleSection, {targetPosition: dropPoint});
+    await page.waitForFunction(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === "middle", duplicate.id);
+    const centred = await page.locator(".sp-topbar").evaluate(bar => {
+      const middle = [...bar.querySelectorAll(".sp-clockbar-middle [data-clockbar-item]")].filter(el => el.clientWidth);
+      const bounds = bar.getBoundingClientRect();
+      return middle.length && Math.abs(middle[0].getBoundingClientRect().left + middle.at(-1).getBoundingClientRect().right - bounds.left - bounds.right) <= 2;
+    });
+    assert(centred, "visible middle elements are centred on the whole bar");
+    // Simulate a layout saved before the editor limited precision to one decimal.
+    clockBar.layout.items.find(item => item.id === humidity.id).precision = 3;
+    await page.waitForLoadState("networkidle");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await page.waitForSelector(`[data-clockbar-item="${humidity.id}"]`);
+    assert.equal(await page.locator("[data-clockbar-item]").count(), clockBar.layout.items.length, "reload restores saved elements");
+    assert.equal(await humidityItem.innerText(), "--%");
+    // A failed save must leave the existing preview and configuration intact.
+    await page.locator(`[data-clockbar-item="${humidity.id}"]`).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    assert.equal(await precision.inputValue(), "1");
+    assert.equal(await prominence.inputValue(), "subtle");
+    await prominence.selectOption("normal");
+    clockBar.failSave = true;
+    await page.getByLabel("Unit", {exact:true}).fill(" RH");
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.getByRole("alert").filter({hasText:"could not be saved"}).waitFor();
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).unit, "%");
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).precision, 3);
+    clockBar.failSave = false;
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.waitFor({state:"hidden"});
+    assert.equal(clockBar.layout.items.find(item => item.id === humidity.id).precision, 1);
+    assert.equal(await humidityItem.innerText(), "-- RH");
+    assert.equal(await humidityItem.locator(".sp-clockbar-value").evaluate(el => getComputedStyle(el).opacity), "1");
+    await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+    await page.waitForSelector(".sp-clockbar-subpage-title");
+    assert.equal(await page.locator('.sp-clockbar-left [data-clockbar-item]:visible').count(), 0, "subpage title replaces left elements");
+    assert(await page.locator(".sp-clockbar-subpage-title").evaluate(title => {
+      const range = document.createRange(); range.selectNodeContents(title);
+      return range.getBoundingClientRect().width <= title.clientWidth + 1;
+    }), "short titles remain complete when there is room");
+    const boxes = await page.locator('.sp-topbar [data-clockbar-item]:visible,.sp-clockbar-subpage-title:visible').evaluateAll(elements => elements.map(el => { const b = el.getBoundingClientRect(); return { x: b.x, right: b.right }; }).sort((a,b) => a.x-b.x));
+    for (let i=1; i<boxes.length; i++) assert(boxes[i].x >= boxes[i-1].right - 1, "visible clock bar elements do not overlap");
+    const network = clockBar.layout.items.find(item => item.type === "network");
+    if (network) {
+      await topbar.locator(`[data-clockbar-item="${network.id}"]`).click();
+      await page.setViewportSize({ width: 320, height: 740 });
+      assert(await toolbar.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "clock bar actions fit on a phone");
+      await page.setViewportSize(testCase.viewport);
+      await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.locator(".sp-settings-overlay").getByRole("button", { name: "Delete", exact: true }).click();
+      await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
+      assert(!clockBar.layout.items.some(item => item.type === "network"), "connectivity can be deleted");
+      await topbar.press("Shift+F10");
+      await action("Add element").click();
+      await typePicker.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
+      await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
+      await page.locator(".sp-back-btn .sp-back-hit").click();
+      const replacement = clockBar.layout.items.find(item => item.type === "network");
+      await dropInClockBarSlot(replacement.id, "right");
+      await page.waitForFunction(() => document.querySelector('.sp-clockbar-right [data-clockbar-network]'));
+    }
+    const connectivity = clockBar.layout.items.find(item => item.type === 'network');
+    const connectivityItem = page.locator(`[data-clockbar-item="${connectivity.id}"]`);
+    const placement = item => [item.offsetLeft, item.offsetWidth];
+    const beforeSelection = await connectivityItem.evaluate(placement);
+    await connectivityItem.click();
+    const cardStroke = await page.locator(".sp-btn > .sp-card-outline").first().evaluate(outline =>
+      parseFloat(getComputedStyle(outline).strokeWidth));
+    const clockBarStroke = await connectivityItem.evaluate(item => parseFloat(getComputedStyle(item).borderLeftWidth));
+    assert.equal(clockBarStroke * 2, cardStroke, "the border matches the visible half of the card's clipped stroke");
+    assert(await connectivityItem.evaluate(item => {
+      const box = item.getBoundingClientRect();
+      const icon = item.querySelector("[data-clockbar-network]").getBoundingClientRect();
+      return item.getAttribute("aria-pressed") === "true" &&
+        icon.left - box.left >= 4 && box.right - icon.right >= 4;
+    }), "the selection outline leaves room on both sides of the icon");
+    assert.deepEqual(await connectivityItem.evaluate(placement), beforeSelection, "selecting an element does not move or resize it");
+    await command("Duplicate");
+    await overlay.getByRole('button', { name: 'Save', exact: true }).click();
+    await overlay.waitFor({state:"hidden"});
+    assert.equal(await page.locator('[data-clockbar-network]').count(), 2);
+    await page.evaluate(() => { window.__clockBarNetworkNodes = Array.from(document.querySelectorAll('[data-clockbar-network]')); });
+    for (const [event, icon] of [
+      [{ id: 'text_sensor-network_transport', state: 'Ethernet' }, 'ethernet'],
+      [{ id: 'sensor-wifi_strength', state: '10' }, 'wifi-strength-1'],
+      [{ id: 'sensor-wifi_strength', state: '90' }, 'wifi-strength-4'],
+    ]) {
+      await page.evaluate(event => window.__seedEspState([event]), event);
+      await page.waitForFunction(icon => Array.from(document.querySelectorAll('[data-clockbar-network]')).every(el => el.classList.contains('mdi-' + icon)), icon);
+      assert(await page.evaluate(() => window.__clockBarNetworkNodes.every(el => el.isConnected)), 'network updates preserve the existing elements');
+    }
+    await page.setViewportSize({ width: 320, height: 740 });
+    const visibleItem = page.locator(".sp-topbar [data-clockbar-item]:visible").first();
+    await visibleItem.click();
+    assert(await page.locator(".sp-selection-bar").evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      return bar.scrollWidth <= bar.clientWidth + 1 && [...bar.querySelectorAll("button")].every(button => {
+        const box = button.getBoundingClientRect(); return box.left >= bounds.left && box.right <= bounds.right + 1;
+      });
+    }), "clock bar editing actions fit a 320px phone viewport");
+    await page.setViewportSize(testCase.viewport);
+    assert.deepEqual(errors, [], "clock bar editor raises no browser errors");
+    await page.screenshot({ path: path.join(FAILURE_DIR, `editable-clock-bar-${testCase.slug}.png`) });
+    const blankPoint = await topbar.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      for (let x = bounds.left + 2; x < bounds.right; x += 2) {
+        const y = bounds.top + bounds.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (bar.contains(hit) && !hit.closest("[data-clockbar-item], [data-clockbar-add]")) return { x, y };
+      }
+      throw new Error("No blank clock bar space");
+    });
+    await page.mouse.click(blankPoint.x, blankPoint.y);
+    assert.equal(await toolbar.isVisible(), false, "clicking blank space clears the selected item without showing the toolbar");
+    const visibleIds = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items => items.map(item => item.dataset.clockbarItem));
+    const first = topbar.locator(`[data-clockbar-item="${visibleIds[0]}"]`);
+    const second = topbar.locator(`[data-clockbar-item="${visibleIds[1]}"]`);
+    await first.click();
+    await second.click({ modifiers: ["Shift"] });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    const toggle = [process.platform === "darwin" ? "Meta" : "Control"];
+    await second.click({ modifiers: toggle });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "1 element selected");
+    await second.click({ modifiers: toggle });
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    assert.equal(await toolbar.getByRole("button", { name: "Edit", exact: true }).count(), 0);
+    const movingIds = visibleIds.slice(0, 2);
+    await assertRejectedDrop(movingIds[0], movingIds[1]);
+    const alignGroup = clockBar.layout.items.find(item => item.id === movingIds[0]).group === "right" ? "left" : "right";
+    const beforeMove = clockBar.posts.length;
+    await dropInClockBarSlot(movingIds[0], alignGroup);
+    await page.waitForFunction(({ ids, group }) => ids.every(id => document.querySelector(`[data-clockbar-item="${id}"]`)?.dataset.clockbarSection === group),
+      { ids: movingIds, group: alignGroup });
+    assert.equal(clockBar.posts.length, beforeMove + 1, "bulk moves write one layout");
+    await openActions();
+    assert.equal(await action("Change Colour").count(), 0);
+    assert.equal(await action("Move").count(), 0);
+    assert.equal(await action("Select multiple").count(), 0);
+    assert.equal(await action("Add element").count(), 0, "a selection of existing elements also hides Add element");
+    const beforeDuplicate = clockBar.layout.items.length;
+    await action("Duplicate 2 elements").press("Enter");
+    await page.waitForFunction(count => document.querySelectorAll("[data-clockbar-item]").length === count, beforeDuplicate + 2);
+    const beforeDelete = clockBar.posts.length;
+    await command("Delete 2 elements");
+    await page.waitForFunction(ids => ids.every(id => !document.querySelector(`[data-clockbar-item="${id}"]`)), movingIds);
+    assert.equal(clockBar.posts.length, beforeDelete + 1, "bulk deletes write one layout");
+    // Blank clock bar space remains an entry point for empty and full layouts.
+    clockBar.layout = { version: 1, items: [] };
+    await page.waitForLoadState("networkidle");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
+    await topbar.click({ button: "right" });
+    await action("Add element").click();
+    await typePicker.getByRole("button", { name: "Illuminance", exact: true }).click();
+    await page.locator("#sp-clockbar-entity").fill("sensor.room_illuminance");
+    await page.locator(".sp-settings-overlay").getByRole("button", { name: "Add element", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
+    assert.equal(clockBar.layout.items.length, 1, "the right-click menu can populate an empty bar");
+    const lux = topbar.locator(".sp-clockbar-value");
+    assert.equal(await lux.innerText(), "--lx");
+    await lux.evaluate(async reading => {
+      const item = reading.parentElement;
+      const bar = item.closest(".sp-topbar");
+      // The full reading fits in this bar but exceeds the former 35% item cap.
+      bar.style.width = Math.ceil(item.getBoundingClientRect().width * 2 + 12) + "px";
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
+    assert(await lux.evaluate(reading => {
+      const range = document.createRange();
+      range.selectNodeContents(reading);
+      const text = range.getBoundingClientRect();
+      const bounds = reading.getBoundingClientRect();
+      return text.right <= bounds.right + 0.5 && text.left >= bounds.left - 0.5 &&
+        reading.parentElement.getBoundingClientRect().width > (reading.closest(".sp-topbar").clientWidth - 12) * 0.35;
+    }), "the preview shows the full illuminance reading in a narrow bar");
+    assert(await lux.evaluate(reading => {
+      const section = reading.closest(".sp-clockbar-left");
+      return section.clientWidth > section.parentElement.clientWidth / 3 &&
+        section.getBoundingClientRect().right >= reading.parentElement.getBoundingClientRect().right;
+    }), "the left area expands to contain a wide item");
+    await topbar.evaluate(bar => { bar.style.width = ""; });
+    await topbar.locator(".sp-clockbar-right").hover();
+    await topbar.getByRole("button", {name: "Add clock bar element to Right"}).click();
+    await typePicker.getByRole("button", { name: "Current Weather", exact: true }).click();
+    const weatherEntity = overlay.getByLabel("Home Assistant weather entity");
+    assert.equal(await overlay.getByLabel("Unit", { exact: true }).isVisible(), false);
+    await weatherEntity.fill("sensor.temperature");
+    await overlay.getByRole("button", {name: "Add element", exact: true}).click();
+    await overlay.getByRole("alert").getByText("Choose a Home Assistant weather entity before saving.").waitFor();
+    await weatherEntity.fill("weather.home");
+    await overlay.getByRole("button", {name: "Add element", exact: true}).click();
+    await overlay.waitFor({state: "hidden"});
+    const weather = clockBar.layout.items.find(item => item.type === "weather");
+    assert.equal(weather?.group, "right", "the right group shortcut adds directly to that group");
+    assert.equal(weather?.entity, "weather.home");
+    const barBounds = await topbar.boundingBox();
+    const visible = await topbar.locator("[data-clockbar-item]:visible").evaluateAll(items =>
+      items.map(item => ({ id: item.dataset.clockbarItem, left: item.getBoundingClientRect().left }))
+        .sort((a, b) => a.left - b.left));
+    const selectedIds = visible.slice(-2).map(item => item.id);
+    await page.mouse.move(barBounds.x + barBounds.width - 1, barBounds.y + 1);
+    await page.mouse.down();
+    await page.mouse.move(visible.at(-2).left + 1, barBounds.y + barBounds.height - 1, { steps: 8 });
+    await page.locator(".sp-selection-box").waitFor();
+    await page.mouse.up();
+    assert.equal(await toolbar.locator(".sp-selection-label").textContent(), "2 elements selected");
+    assert.deepEqual(new Set(await topbar.locator(".sp-selected").evaluateAll(items =>
+      items.map(item => item.dataset.clockbarItem))), new Set(selectedIds));
+
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async text => { window.__clockBarCopiedCode = text; },
+      } });
+    });
+    const selectedItem = topbar.locator(`[data-clockbar-item="${selectedIds[0]}"]`);
+    const beforeProminence = structuredClone(clockBar.layout.items);
+    const writesBeforeProminence = clockBar.posts.length;
+    await selectedItem.click({ button: "right" });
+    await action("Prominence").press("Enter");
+    assert.equal(await action("Normal").getAttribute("aria-pressed"), "true");
+    await action("Subtle").press("Enter");
+    await page.waitForFunction(ids => ids.every(id =>
+      document.querySelector(`[data-clockbar-item="${id}"]`)?.classList.contains("sp-clockbar-subtle")), selectedIds);
+    assert.equal(clockBar.posts.length, writesBeforeProminence + 1);
+    assert.deepEqual(clockBar.layout.items, beforeProminence.map(item =>
+      selectedIds.includes(item.id) ? { ...item, prominence: "subtle" } : item));
+    await selectedItem.click({ button: "right" });
+    await action("Prominence").hover();
+    assert.equal(await action("Subtle").getAttribute("aria-pressed"), "true");
+    await action("Copy 2 Elements as Code").click();
+    const code = await page.evaluate(() => window.__clockBarCopiedCode);
+    const beforePaste = structuredClone(clockBar.layout.items);
+    const copied = beforePaste.filter(item => selectedIds.includes(item.id));
+    assert.deepEqual(JSON.parse(code), { version: 1, items: copied });
+
+    const pastePoint = await topbar.evaluate(bar => {
+      const bounds = bar.getBoundingClientRect();
+      for (let x = bounds.left + 2; x < bounds.right; x += 2) {
+        const y = bounds.top + bounds.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (bar.contains(hit) && !hit.closest("[data-clockbar-item], [data-clockbar-add]")) return { x, y };
+      }
+      throw new Error("No blank clock bar space for pasting");
+    });
+    await page.mouse.click(pastePoint.x, pastePoint.y, { button: "right" });
+    await action("Paste Config").click();
+    const pasteDialog = page.getByRole("dialog", { name: "Paste Config" });
+    const codeInput = pasteDialog.getByRole("textbox", { name: "Clock bar configuration code" });
+    await codeInput.fill("invalid");
+    await pasteDialog.getByRole("button", { name: "Paste", exact: true }).click();
+    await pasteDialog.getByText("Invalid clock bar configuration code.").waitFor();
+    assert.deepEqual(clockBar.layout.items, beforePaste);
+    await codeInput.fill(code);
+    await pasteDialog.getByRole("button", { name: "Paste", exact: true }).click();
+    await pasteDialog.waitFor({ state: "hidden" });
+    assert.deepEqual(clockBar.layout.items.slice(0, beforePaste.length), beforePaste);
+    const pasted = clockBar.layout.items.slice(beforePaste.length);
+    assert.deepEqual(pasted.map((item, index) => ({ ...item, id: copied[index].id })), copied);
+    assert.equal(new Set(clockBar.layout.items.map(item => item.id)).size, clockBar.layout.items.length);
+
+    await page.setViewportSize({ width: 320, height: 740 });
+    clockBar.layout.items = Array.from({ length: 12 }, (_, index) => ({
+      ...humidity, id: "full" + index, label: "Room humidity " + (index + 1), group: "right",
+      ...(index === 11 ? { type: "battery", label: "", entity: "sensor.battery_level" } : {}),
+    }));
+    await page.waitForLoadState("networkidle");
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await topbar.press("Shift+F10");
+    assert(await action("12-element limit reached").isDisabled());
+    assert.equal(await action("Choose element").count(), 0);
+    const crowded = await page.locator('.sp-topbar [data-clockbar-item]:visible').evaluateAll(elements => elements.map(el => ({left: el.getBoundingClientRect().left, right: el.getBoundingClientRect().right})));
+    for (let i = 1; i < crowded.length; i++) assert(crowded[i].left >= crowded[i - 1].right - 1);
+    assert.equal(clockBar.layout.items.length, 12);
+    assert(await topbar.locator('[data-overflow="true"]').count(), "crowded layouts still retain overflow elements");
+    const battery = topbar.getByRole("button", { name: "Battery level", exact: true });
+    await battery.click();
+    assert(await battery.evaluate(item => {
+      const icon = item.querySelector(".mdi");
+      const itemRect = item.getBoundingClientRect();
+      const iconRect = icon.getBoundingClientRect();
+      const fontSize = parseFloat(getComputedStyle(icon).fontSize);
+      return item.classList.contains("sp-selected") &&
+        Math.abs(iconRect.width - fontSize / 2) < 1 &&
+        itemRect.width - iconRect.width <= 11 &&
+        Math.abs(itemRect.left + itemRect.right - iconRect.left - iconRect.right) < 2;
+    }), "the selected battery outline hugs the centred glyph");
+    await toolbar.getByRole("button", { name: "Edit", exact: true }).click();
+    await overlay.locator(".sp-section-title").getByText("Battery level", { exact: true }).waitFor();
+    assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));
+    console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
+  } finally { await context.close(); }
+}
+
 (async function main() {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_CLOCK_BAR_BACKUP_ONLY === "1") {
+      await assertClockBarBackupDiscovery(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_PREVIEW_SCALE_ONLY === "1") {
       for (const testCase of ACTIVE_CASES) await assertDevicePreviewScale(browser, testCase);
       console.log(`Device preview scales match ${ACTIVE_CASES.length} panel profiles.`);
@@ -9828,6 +10616,12 @@ async function assertNestedBackup(browser,testCase) {
           await assertClockBarEditorSmoke(page, posts, testCase.name);
         } finally { await context.close(); }
       }
+      await assertClockBarLivePreview(browser, ACTIVE_CASES[0]);
+      for (const slug of ["guition-esp32-p4-jc1060p470-v2", "guition-esp32-p4-jc8012p4a1-v3"])
+        await assertCompactClockBarReadingsFit(browser, slug);
+      await assertClockBarSelectionDiscovery(browser);
+      await assertClockBarBackupDiscovery(browser);
+      for (const testCase of ACTIVE_CASES) await assertEditableClockBar(browser, testCase);
       console.log("Clock bar editor checks passed.");
       return;
     }
@@ -9927,6 +10721,7 @@ async function assertNestedBackup(browser,testCase) {
         try {
           await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
           await page.waitForSelector("#sp-app");
+          await page.waitForFunction(() => window.__eventSources?.length > 0);
           await seedNativeDocument(page, nativeState);
           if (process.env.ESPCONTROL_CARD_NAMES_ONLY === "1") await assertInlineCardNames(page, nativeState, testCase.name);
           else await assertSubpageTitleTypography(page, testCase.name, nativeState);
@@ -9968,6 +10763,9 @@ async function assertNestedBackup(browser,testCase) {
       return;
     }
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
+    await assertClockBarSelectionDiscovery(browser);
+    await assertClockBarBackupDiscovery(browser);
+    await assertEditableClockBar(browser, ACTIVE_CASES[0]);
     await assertCardCurveSettings(browser, ACTIVE_CASES[0]);
     for (const testCase of ACTIVE_CASES) {
       await assertDevicePreviewScale(browser, testCase);

@@ -9,7 +9,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "--screen-primary:#" + WEB_UI_COLORS.primary + ";--screen-secondary:#" + WEB_UI_COLORS.secondary + ";" +
         "--screen-tertiary:#" + WEB_UI_COLORS.tertiary + ";" +
         "--accent-soft:rgba(100,108,255,.16);--success:#30a46c;--danger:#f14158;" +
-        "--radius:12px;--action-r:9999px;--gap:16px;" +
+        "--radius:12px;--action-r:9999px;--gap:16px;--preview-selection-width:2px;" +
         "--text-xs:.75rem;--text-sm:.8rem;--text-md:.875rem;--text-lg:1rem;--text-xl:1.2rem;" +
         "--shadow-1:0 1px 2px rgba(0,0,0,.2),0 1px 2px rgba(0,0,0,.24);" +
         "--shadow-2:0 3px 12px rgba(0,0,0,.28),0 1px 4px rgba(0,0,0,.2);" +
@@ -55,11 +55,24 @@ export function createWebStyles(dragAnimation: boolean): string {
         "box-sizing:border-box;display:flex;align-items:center;gap:.5cqw;padding:var(--topbar-pad);z-index:1}" +
         ".sp-topbar.sp-hidden{display:none}" +
         ".sp-clockbar-section{height:100%;min-width:0;flex:1;display:flex;align-items:center;gap:.4cqw;position:relative}" +
+        ".sp-topbar.sp-clockbar-editable{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;gap:0}" +
+        ".sp-topbar.sp-clockbar-editable.sp-hidden{display:none}" +
+        ".sp-clockbar-editable .sp-clockbar-section{position:static}" +
+        ".sp-clockbar-editable .sp-clockbar-custom,.sp-clockbar-editable .sp-clockbar-subpage-title{position:absolute;top:50%;transform:translateY(-50%);padding:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}" +
+        ".sp-clockbar-custom>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+        ".sp-clockbar-subtle>span{opacity:.6}" +
+        ".sp-clockbar-editable .sp-clockbar-custom{gap:4px;padding-inline:4px}.sp-clockbar-custom>.sp-clockbar-sensor-icon{flex:none;overflow:visible}.sp-clockbar-custom>.sp-clockbar-value{min-width:0}" +
+        ".sp-clockbar-live .sp-clockbar-custom{min-width:0;gap:var(--clockbar-live-icon-gap);padding-inline:max(0px,calc(var(--clockbar-live-inset) - var(--preview-selection-width)))}" +
+        ".sp-clockbar-live .sp-clockbar-reading:not([data-clockbar-section=middle]){justify-content:flex-start}" +
+        ".sp-clockbar-editable .sp-clockbar-section[data-clockbar-hover]{background:color-mix(in srgb,var(--preview-clockbar-text) 7%,transparent)}" +
+        ".sp-clockbar-add{position:absolute;top:50%;transform:translate(-50%,-50%);width:28px;height:min(28px,90%);padding:0;box-sizing:border-box;border:1px solid var(--accent-hover);border-radius:6px;background:var(--preview-surface-primary);color:var(--preview-clockbar-text);font:inherit;font-size:20px;line-height:1;cursor:pointer;z-index:2}" +
+        ".sp-clockbar-add:hover,.sp-clockbar-add:focus-visible{background:var(--accent-soft)}" +
+        ".sp-clockbar-drop-line{position:absolute;inset-block:18%;width:2px;transform:translateX(-50%);border-radius:2px;background:var(--accent);pointer-events:none;z-index:2}" +
         ".sp-clockbar-left{justify-content:flex-start}.sp-clockbar-middle{justify-content:center}.sp-clockbar-right{justify-content:flex-end}" +
-        ".sp-clockbar-subpage-title,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
+        ".sp-clockbar-subpage-title,.sp-clockbar-value,.sp-clockbar-clock,.sp-temp,.sp-clock{font-size:var(--topbar-fs);line-height:1.2;color:var(--preview-clockbar-text);font-weight:var(--btn-label-weight,400)}" +
         ".sp-btn-label{font-size:var(--btn-label);line-height:1.2;color:var(--card-text-color,var(--preview-text-primary));font-weight:var(--btn-label-weight,400)}" +
         ".sp-clockbar-subpage-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}" +
-        ".sp-clockbar-item{height:min(36px,calc(100% - .45cqw));min-height:0;min-width:28px;border:1px solid transparent;border-radius:calc(var(--topbar-fs)*.3);" +
+        ".sp-clockbar-item{height:min(36px,calc(100% - .45cqw));min-height:0;min-width:28px;border:var(--preview-selection-width) solid transparent;border-radius:calc(var(--topbar-fs)*.3);" +
         "background:transparent;color:var(--preview-clockbar-text);display:flex;align-items:center;justify-content:center;padding:0 calc(var(--topbar-fs)*.28);" +
         "box-sizing:border-box;cursor:pointer;line-height:1;font:inherit;pointer-events:auto;transition:background .2s,border-color .2s,opacity .2s}" +
         ".sp-clockbar-item:hover{background:color-mix(in srgb,var(--preview-clockbar-text) 10%,transparent);border-color:var(--preview-border)}" +
@@ -70,10 +83,14 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-temp{white-space:nowrap;opacity:0;transition:opacity .3s}" +
         ".sp-temp.sp-visible{opacity:1}" +
         ".sp-clock{white-space:nowrap;opacity:1;transition:opacity .3s}" +
-        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview{color:var(--preview-clockbar-text);font-size:var(--topbar-icon);" +
+        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview,.sp-clockbar-custom>.mdi{color:var(--preview-clockbar-text);font-size:var(--topbar-icon);" +
         "line-height:1;width:1em;height:1em;display:flex;align-items:center;" +
-        "justify-content:center;opacity:0;transition:opacity .3s}" +
-        ".sp-topbar .sp-network-preview::before,.sp-topbar .sp-voice-preview::before{font-size:inherit;line-height:inherit}" +
+        "justify-content:center}" +
+        ".sp-topbar .sp-network-preview,.sp-topbar .sp-voice-preview{opacity:0;transition:opacity .3s}" +
+        ".sp-topbar .sp-network-preview::before,.sp-topbar .sp-voice-preview::before,.sp-clockbar-custom>.mdi::before{font-size:inherit;line-height:inherit}" +
+        // The battery glyphs occupy the middle half of their icon font advance.
+        ".sp-clockbar-editable .sp-clockbar-battery{min-width:0;padding-inline:3px;height:min(calc(var(--topbar-icon) + 2 * var(--preview-selection-width)),calc(100% - .45cqw))}" +
+        ".sp-clockbar-battery>.mdi{width:.5em;overflow:visible}" +
         ".sp-network-preview.sp-visible,.sp-voice-preview.sp-visible{opacity:1}" +
         ".sp-voice-preview:not(.sp-visible){display:none}" +
         ".sp-main{position:absolute;top:var(--grid-top);left:var(--grid-left);right:var(--grid-right);bottom:var(--grid-bottom);" +
@@ -93,7 +110,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn.sp-selected:hover{filter:none}" +
         ".sp-drag-active .sp-btn:hover{filter:none}" +
         ".sp-card-outline{position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none;display:none;" +
-        "fill:none;stroke:var(--card-outline-color,var(--accent));stroke-width:4}" +
+        "fill:none;stroke:var(--card-outline-color,var(--accent));stroke-width:calc(2 * var(--preview-selection-width))}" +
         ".sp-btn.sp-selected>.sp-card-outline,.sp-empty-cell>.sp-card-outline{display:block}" +
         ".sp-empty-cell>.sp-card-outline{stroke-dasharray:8 6}" +
         ".sp-wifi-qr-card{padding:0;background:#fff!important;align-items:center;justify-content:center}" +
@@ -225,6 +242,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "padding:14px var(--gap);background:var(--surface);" +
         "color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;user-select:none}" +
         ".sp-selection-bar.sp-visible{display:flex}" +
+        ".sp-clockbar-editable{cursor:pointer}.sp-clockbar-menu{max-width:calc(100vw - 8px);max-height:calc(100dvh - 8px);overflow:auto}.sp-clockbar-menu .sp-ctx-item{white-space:normal;overflow-wrap:anywhere}.sp-clockbar-menu .sp-ctx-item:focus-visible{background:var(--accent-soft);outline-offset:-2px}.sp-clockbar-menu [aria-disabled=true]{opacity:.5;cursor:default}" +
         ".sp-selection-label{font-size:.85rem;color:var(--text2);margin-right:auto;min-width:0;" +
         "overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
         ".sp-selection-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}" +
