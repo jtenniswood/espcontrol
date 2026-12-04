@@ -12,7 +12,7 @@ import { createColorSwatches } from "../components/color_swatches";
 import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
-import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
+import { createTypePickerOption, escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
 import type { CardEditorValidationController } from "../features/card_editor_validation_controller";
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
@@ -649,18 +649,9 @@ export function createButtonSettingsFeature(
             grid.id = "sp-card-type-picker";
             grid.setAttribute("role", "list");
             (options || []).forEach(function (this: any, o?: any) {
-                var item: any = document.createElement("button");
-                item.type = "button";
-                item.className = "sp-card-type-option";
-                item.disabled = !!o.disabled;
-                item.setAttribute("data-card-type", o.key);
+                const item = createTypePickerOption(o);
+                item.dataset.cardType = o.key;
                 item.setAttribute("aria-label", o.label + " card type");
-                item.appendChild(mdiIcon(o.icon || "card-outline", "sp-card-type-icon mdi"));
-                var copy: any = document.createElement("span");
-                copy.className = "sp-card-type-copy";
-                copy.appendChild(textSpan(o.label, "sp-card-type-title"));
-                copy.appendChild(textSpan(o.description || "", "sp-card-type-description"));
-                item.appendChild(copy);
                 item.addEventListener("click", function (this: any) {
                     if (item.disabled)
                         return;
