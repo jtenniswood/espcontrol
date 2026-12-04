@@ -64,7 +64,7 @@ To draft moves or resizes with a local AI assistant, see [Arrange an EspControl 
 
 ## Organise Controls into Subpages
 
-Add a **Subpage** card for a room or group of devices, then choose **Edit Subpage** to add its controls. On supported firmware, add a **Subpage** card inside that page to create a second level. **Back** returns one level at a time. See [how to add a second-level subpage](/features/subpages#add-a-second-level-subpage).
+Add a **Subpage** card for a room or group of devices, then choose **Edit Subpage** to add its controls. Use **Back** to return home. Subpages cannot contain other subpages. See [Subpages](/features/subpages) for state indicators, copying, and navigation automations.
 
 ## Edit the Clock Bar
 
