@@ -289,7 +289,6 @@ struct Platform : PageNativeScenePlatform {
   uint16_t maximum_source_side(bool) const override { return 256; }
   bool retain_cache(uint16_t,uint16_t) const override { return false; }
   uint32_t cache_ttl_ms() const override { return 0; }
-  bool cache_skips_open_refresh() const override { return false; }
   void critical(bool on) override { critical_active=on; }
   void alarm_failure(PageAlarmFailure) override {}
   void chrome(const PageStore&,PageId p,bool active) override { ++chrome_updates; page=p; settings=active; }
