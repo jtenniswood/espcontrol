@@ -65,6 +65,11 @@ public:
            app_.display().target_mode_is(DisplayMode::ACTIVE) &&
            lv_screen_active() == grid_;
   }
+  bool grid_dimmed() const override {
+    return ready() && hooks_.ready() &&
+           app_.display().target_mode_is(DisplayMode::DIMMED) &&
+           lv_screen_active() == grid_;
+  }
   bool grid_screen_off() const override {
     if (!ready() || !hooks_.ready()) return false;
     auto *page = lv_screen_active();
