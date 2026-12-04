@@ -560,8 +560,16 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       }
       out.active_color=true;
     } else if(!out.sensor.empty())out.folder_mode=precision=="text"?BasicFolderMode::TEXT:BasicFolderMode::NUMBER;
-  } else
-    return false;
+  } else {
+    if (card_runtime::card_type_id(std::string(type)) != card_runtime::CardTypeId::UNKNOWN)
+      return false;
+    // Keep forward-compatible records in the PageStore while rendering an
+    // inert placeholder. The original card can run on firmware that knows it.
+    out = {};
+    out.label = store.field(*card, CardField::LABEL);
+    out.default_label = "Unavailable";
+    return true;
+  }
   switch (out.kind) {
     case BasicCardKind::TOGGLE:
     case BasicCardKind::CLIMATE:

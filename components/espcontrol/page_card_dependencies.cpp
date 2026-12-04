@@ -89,7 +89,9 @@ class CardEmitter {
   bool emit(const ParsedCfg &config, bool in_subpage, bool aggregate_parent) {
     const auto context = cards::context_for(config.type, config.sensor,
         in_subpage ? cards::Surface::SUBPAGE : cards::Surface::MAIN_GRID);
-    if (!context.known || (in_subpage && !context.allow_in_subpage)) return false;
+    // The renderer shows unknown cards as inert placeholders.
+    if (!context.known) return true;
+    if (in_subpage && !context.allow_in_subpage) return false;
     if (context.family == cards::Family::MEDIA && config.entity.empty()) return true;
     if (action_card_option_select(config) || context.runtime.driver == Driver::OPTION_SELECT)
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
