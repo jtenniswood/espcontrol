@@ -10012,6 +10012,40 @@ async function assertClockBarLivePreview(browser, testCase) {
   } finally { await context.close(); }
 }
 
+async function assertCompactClockBarReadingsFit(browser, slug) {
+  const items = [
+    { id: "time", type: "time", group: "left", entity: "", unit: "" },
+    { id: "temp", type: "temperature", group: "right", entity: "sensor.temperature", unit: "°" },
+  ].map(item => ({ ...item, source: "ha", label: "", precision: 0 }));
+  const layout = { version: 1, items };
+  const screenWidth = slug === "guition-esp32-p4-jc1060p470-v2" ? 1024 : 1280;
+  const clockBar = { layout, posts: [], preview: {
+    layout: JSON.stringify(layout), screen_width: screenWidth,
+    readings: [{ width: 70, text: "09:52" }, { width: 47, text: "19°" }],
+  } };
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await installRoutes(context, slug, { clockBarState: clockBar });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    const bar = page.locator(".sp-topbar.sp-clockbar-live");
+    await bar.waitFor();
+    await page.waitForFunction(() => {
+      const readings = [...document.querySelectorAll(".sp-clockbar-live .sp-clockbar-clock, .sp-clockbar-live .sp-clockbar-value")];
+      return readings.length === 2 && readings.every(reading => {
+        const range = document.createRange();
+        range.selectNodeContents(reading);
+        return reading.clientWidth > 0 && range.getBoundingClientRect().width <= reading.getBoundingClientRect().width + 0.5;
+      });
+    }, null, { timeout: 5000 });
+    assert.deepEqual(await bar.locator(".sp-clockbar-clock, .sp-clockbar-value").allTextContents(), ["09:52", "19°"]);
+    console.log(`${slug}: full time and temperature fit despite narrow firmware measurements.`);
+  } finally { await context.close(); }
+}
+
 async function assertEditableClockBar(browser, testCase) {
   const clockBar = { layout: { legacy: true }, posts: [], failSave: false };
   const nativeState = nativeConfigState(testCase.slug);
@@ -10583,6 +10617,8 @@ async function assertEditableClockBar(browser, testCase) {
         } finally { await context.close(); }
       }
       await assertClockBarLivePreview(browser, ACTIVE_CASES[0]);
+      for (const slug of ["guition-esp32-p4-jc1060p470-v2", "guition-esp32-p4-jc8012p4a1-v3"])
+        await assertCompactClockBarReadingsFit(browser, slug);
       await assertClockBarSelectionDiscovery(browser);
       await assertClockBarBackupDiscovery(browser);
       for (const testCase of ACTIVE_CASES) await assertEditableClockBar(browser, testCase);

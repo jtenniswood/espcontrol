@@ -370,9 +370,13 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 element.style.width = "max-content";
             }
             if (title) { title.style.width = ""; title.style.display = ""; }
-            const measured = items.map(({ id, group }, index) => ({
-                id, group, width: readings[index]?.width ?? Math.ceil(elements[id]!.getBoundingClientRect().width / scale),
-            })).filter(item => item.width > 0 && item.width <= width);
+            const measured = items.map(({ id, group }, index) => {
+                const deviceWidth = readings[index]?.width;
+                // The browser font can be wider than the panel's LVGL font.
+                // Reserve enough room for the browser text before placing items.
+                const browserWidth = Math.ceil(elements[id]!.getBoundingClientRect().width / scale);
+                return { id, group, width: deviceWidth === 0 ? 0 : Math.max(deviceWidth ?? 0, browserWidth) };
+            }).filter(item => item.width > 0 && item.width <= width);
             let titleWidth = 0;
             if (title) {
                 const range = document.createRange();
