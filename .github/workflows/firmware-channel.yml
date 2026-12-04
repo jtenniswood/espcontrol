@@ -1,0 +1,57 @@
+name: Prepare Firmware Channel
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Firmware channel to stage
+        type: choice
+        options:
+          - stable
+          - latest
+        default: stable
+        required: true
+      release_tag:
+        description: A published firmware release tag
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - '.github/workflows/firmware-channel.yml'
+      - 'scripts/firmware_release.py'
+      - 'scripts/stage_firmware_channel.py'
+      - 'tests/firmware_channel_test.py'
+
+permissions:
+  contents: read
+
+jobs:
+  stage:
+    name: Verify firmware channel packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test channel staging
+        run: python3 -B tests/firmware_channel_test.py
+
+      - name: Stage the published release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHANNEL: ${{ inputs.channel }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          python3 -B scripts/stage_firmware_channel.py \
+            --repo "$GITHUB_REPOSITORY" --channel "$CHANNEL" --tag "$RELEASE_TAG" \
+            --output channel-firmware
+
+      - name: Upload the channel artifact
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ inputs.channel }}-${{ inputs.release_tag }}
+          path: channel-firmware/
+          if-no-files-found: error
