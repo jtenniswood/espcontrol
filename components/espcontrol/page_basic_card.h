@@ -133,8 +133,8 @@ class BasicCardTextSink {
   virtual bool copy_metadata(std::string_view value,std::string_view &stored){return copy(value,stored);}
   virtual bool copy_unit(std::string_view value,std::string_view &stored){return copy(value,stored);}
 };
-// Preparation only: reject not-yet-ported variants instead of showing a partial
-// interpretation. Fields borrow PageStore; decoded mapping/unit strings borrow
+// Preparation only: unknown types get inert placeholders. Known variants still
+// require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
