@@ -6,6 +6,8 @@
 
 -
 
+<!-- Put public documentation updates in jtenniswood/espcontrol-docs and link that PR in Docs notes. -->
+
 ## Documentation decision
 
 - [ ] Updated public docs or release-facing notes for user-visible behavior/configuration.
