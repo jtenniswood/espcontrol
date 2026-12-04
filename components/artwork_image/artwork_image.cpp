@@ -2016,6 +2016,12 @@ bool ArtworkImage::promote_decode_buffer_() {
 
   this->retire_active_buffer_();
   this->buffer_ = this->decode_buffer_;
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+  // Keep the classification with the published pixels even when playback
+  // cannot claim an animation slot or a later fetch fails.
+  this->buffer_is_animated_ = this->gif_decoding_ && this->decoder_ &&
+                             static_cast<GifDecoder *>(this->decoder_.get())->is_animated();
+#endif
   this->buffer_width_ = this->decode_buffer_width_;
   this->buffer_height_ = this->decode_buffer_height_;
   this->buffer_content_width_ = this->decode_content_width_;
@@ -2050,6 +2056,7 @@ void ArtworkImage::retire_active_buffer_() {
   this->retired_buffers_.push_back(RetiredBuffer{this->buffer_, this->get_buffer_size_(), millis()});
   this->buffer_ = nullptr;
   this->data_start_ = nullptr;
+  this->buffer_is_animated_ = false;
   this->buffer_width_ = 0;
   this->buffer_height_ = 0;
   this->buffer_content_width_ = 0;

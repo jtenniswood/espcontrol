@@ -71,7 +71,7 @@ struct ArtworkImage {
   int decode_content_width_ = 0, decode_content_height_ = 0;
   int decode_offset_x_ = 0, decode_offset_y_ = 0;
   bool update_pending_ = false, service_pending_ = false, cache_invalidated = false;
-  bool gif_decoding_ = false;
+  bool gif_decoding_ = false, buffer_is_animated_ = false;
   std::string pending_url_;
   std::vector<RetiredBuffer> retired_buffers_;
   std::unique_ptr<Decoder> decoder_;
@@ -105,6 +105,7 @@ int main() {
     image.buffer_height_ = 30;
     image.buffer_ = allocate(1200);
     image.data_start_ = image.buffer_;
+    image.buffer_is_animated_ = true;
     image.decode_buffer_width_ = image.decode_buffer_height_ = 10;
     image.decode_buffer_ = allocate(200);
     image.retired_buffers_.push_back({allocate(400), 400, 0});
@@ -115,6 +116,7 @@ int main() {
     assert(live.empty());
     assert(downloader.ended && image.downloader_ == nullptr);
     assert(image.cache_invalidated && image.data_start_ == nullptr);
+    assert(!image.buffer_is_animated_);
     assert(image.buffer_ == nullptr && image.decode_buffer_ == nullptr);
     assert(image.retired_buffers_.empty() && image.decoder_ == nullptr);
     assert(!image.update_pending_ && !image.service_pending_ && image.pending_url_.empty());
