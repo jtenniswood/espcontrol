@@ -54,6 +54,14 @@ When the state entity is active, Icon mode highlights the card. Numeric mode hig
 
 The card flashes when pressed. Home Assistant actions use the entity you selected; Local Actions run on the panel. Use the dedicated card types for richer controls such as lights, covers, media, climate, locks, and vacuums.
 
+## Conditional Colours
+
+Open **Colours → Conditional** to colour a Home Assistant Action card according to live state. Choose a **Colour entity** when the card should watch a separate entity. If you leave it empty, the card uses **State Entity** when set and **Action Entity** otherwise. Colour rules also work with **Show State** turned off.
+
+For example, an Action card can run a shared air-conditioner script while watching `climate.office`. Add **State equals** rules for `cool`, `heat`, and `fan_only`, plus an **Unavailable** rule. An unmatched state such as `off` uses the **Default colour**. You can also use **Use reported colour** with an entity that returns a six-digit RGB value. The first matching rule sets the background. [Sensor card colour rules](/card-types/sensors#conditional-colours)
+
+Rules and their default colour take priority over the **Show State** highlight. The icon, text, or number still follows **State Entity**. The card flashes briefly when tapped and then shows the latest rule colour. Conditional colours on Action cards require updated panel firmware.
+
 ::: info Requires Home Assistant actions
 Home Assistant-backed Action cards send Home Assistant actions from the panel. If tapping one of those cards does nothing, check [Enable Actions](/getting-started/home-assistant-actions). Local Action mode runs on the panel and does not need Home Assistant.
 :::

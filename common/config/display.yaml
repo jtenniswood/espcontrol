@@ -612,6 +612,25 @@ switch:
 
 select:
   - platform: template
+    name: "${entity_screen_volume_increment}"
+    id: screen_volume_increment
+    entity_category: config
+    icon: "mdi:volume-plus"
+    optimistic: true
+    restore_value: true
+    initial_option: "1"
+    options: ["1", "5", "10"]
+    web_server:
+      sorting_group_id: sg_display
+    on_value:
+      then:
+        - lambda: |-
+            auto &increment = espcontrol::media::volume_increment;
+            if (x == "10") increment = 10;
+            else if (x == "5") increment = 5;
+            else increment = 1;
+
+  - platform: template
     name: "${entity_screen_card_curve}"
     id: card_curve_select
     entity_category: config

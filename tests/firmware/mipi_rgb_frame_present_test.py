@@ -53,7 +53,7 @@ struct MipiRgb {
   int hsync_pulse_width_ = 10, hsync_back_porch_ = 10, hsync_front_porch_ = 20;
   int vsync_pulse_width_ = 10, vsync_back_porch_ = 10, vsync_front_porch_ = 10;
   uint32_t frame_isr_core_ = 0, pclk_frequency_ = 4000000;
-  struct FrameSubmission { MipiRgb *display; esp_err_t result{ESP_FAIL}; };
+  struct FrameSubmission { MipiRgb *display; const uint16_t *pixels; esp_err_t result{ESP_FAIL}; };
   static void submit_frame_(void *);
   uint32_t frame_completion_timeout_ms_() const;
   void *handle_ = nullptr, *frame_done_ = nullptr;
@@ -101,8 +101,9 @@ static void check_rotated_strips() {
     frames.reset(front.data(), back.data(), panel_width, panel_height);
     assert(frames.write(x, y, width, height, pixels, source_x, source_y, pad, rotation));
     assert(front != expected && back == expected);
+    assert(frames.prepare_present() == back.data());
     frames.complete();
-    assert(front == expected && back == expected);
+    assert(back == expected && front != expected);
   }
 
   std::array<uint16_t, panel_width * panel_height> front{}, back{};
@@ -112,9 +113,40 @@ static void check_rotated_strips() {
   assert(!frames.dirty());
 }
 
+static void check_partial_frames() {
+  using namespace esphome::mipi_rgb;
+  constexpr int w = 16, h = 12;
+  std::array<uint16_t, w*h> a{}, b{}, expected{};
+  FrameBufferPair frames;
+  frames.reset(a.data(), b.data(), w, h);
+  uint32_t seed = 42;
+  auto next = [&]() { seed = seed * 1664525 + 1013904223; return seed >> 8; };
+  for (int frame = 1; frame <= 300; ++frame) {
+    const auto before = expected;
+    for (int part = 0; part < 4; ++part) {
+      const bool scrolling = frame % 8 < 4;
+      const int x = scrolling ? 2 : next() % w;
+      const int y = scrolling ? (3 - part) * 3 : next() % h;
+      const int width = scrolling ? w - 4 : 1 + next() % (w - x);
+      const int height = scrolling ? 3 : 1 + next() % (h - y);
+      std::array<uint16_t, w*h> pixels;
+      pixels.fill(frame * 4 + part);
+      assert(frames.write(x,y,width,height,reinterpret_cast<uint8_t*>(pixels.data()),0,0,0));
+      for (int row = y; row < y + height; ++row)
+        std::fill_n(expected.data() + row * w + x, width, pixels[0]);
+    }
+    const auto *pending = frames.prepare_present();
+    assert(std::equal(before.begin(), before.end(), frames.front()));
+    assert(std::equal(expected.begin(), expected.end(), pending));
+    frames.complete();
+    assert(frames.front() == pending);
+  }
+}
+
 int main() {
   using namespace esphome::mipi_rgb;
   check_rotated_strips();
+  check_partial_frames();
   std::array<uint16_t, 8> front{}, back{};
   std::array<uint16_t, 4> strip{1, 2, 3, 4};
   MipiRgb driver;
@@ -128,7 +160,7 @@ int main() {
   driver.frames_.write(0, 1, 4, 1, reinterpret_cast<const uint8_t *>(strip.data()), 0, 0, 0);
   assert(submits == 0 && front[0] == 0);
   driver.end_frame();
-  assert(submits == 1 && waits == 1 && front == back && !driver.failed);
+  assert(submits == 1 && waits == 1 && submitted == back.data() && back[4] == 1 && !driver.failed);
   assert(last_timeout == driver.frame_completion_timeout_ms_());
   driver.end_frame();
   driver.begin_frame(); driver.end_frame();
@@ -155,7 +187,7 @@ int main() {
   // A task already on the interrupt core submits directly.
   driver.double_buffered_ = true; core = wait_core = 0; complete = true;
   driver.begin_frame(); driver.end_frame();
-  assert(!driver.failed && submits == 4 && waits == 3 && front == back);
+  assert(!driver.failed && submits == 4 && waits == 3 && submitted[0] == 99 && submitted[4] == 1);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:

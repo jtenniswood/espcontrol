@@ -5082,7 +5082,13 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     lv_obj_update_layout(page);
     for (size_t slot = 1; slot <= 4; ++slot)
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
-    assert(lv_slider_get_value(widgets[1].slider) == 25 && lv_slider_get_value(widgets[2].slider) == 50);
+    assert(lv_slider_get_value(widgets[1].slider) == 0 && lv_slider_get_value(widgets[2].slider) == 50);
+    percent_geometry_reference(widgets[1], 0, false);
+    subscriptions.send("fan.room", "", "on");
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    assert(lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
+    assert(lv_slider_get_value(widgets[1].slider) == 25);
     {
       const auto original=lv_obj_get_style_bg_color(widgets[1].fill,LV_PART_MAIN);
       lv_obj_set_style_bg_color(widgets[1].fill,lv_color_hex(0xFFFFFF),LV_PART_MAIN);
@@ -5104,9 +5110,6 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     percent_geometry_reference(widgets[3], 80, true);
     percent_geometry_reference(widgets[4], 30, true);
     assert(std::strcmp(lv_label_get_text(widgets[3].icon), "OPEN") == 0);
-    subscriptions.send("fan.room", "", "on");
-    renderer.update_visible();
-    assert(lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
     vertical_pointer(device, input, widgets[1].slider, 0, true);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.seek_percent == 0 && renderer.valid(actions.last));

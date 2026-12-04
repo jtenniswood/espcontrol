@@ -51,6 +51,7 @@ class PageRendererPort {
   virtual void finish_update() {}
   virtual void suspend() = 0;
   virtual bool state_changed() const = 0;
+  virtual bool shell_changed(size_t) const { return true; }
 };
 
 // Main-loop-only binding/navigation owner. Preparation creates immutable layout
@@ -128,8 +129,12 @@ class PageRendererRuntime final : public PageRuntimeResources {
     // reconnect refresh; the query can expire semantic deadlines and samples.
     const bool changed = port_.state_changed();
     if (!refresh_ && !changed) return;
-    Guard guard(changing_);refresh_=false;
-    for(size_t shell=0;shell<Slots;++shell)if(bindings_[shell].binding!=0)port_.update(shell,bindings_[shell]);
+    Guard guard(changing_);
+    const bool all = refresh_;
+    refresh_ = false;
+    for (size_t shell = 0; shell < Slots; ++shell)
+      if (bindings_[shell].binding && (all || port_.shell_changed(shell)))
+        port_.update(shell, bindings_[shell]);
     port_.finish_update();
   }
   PageBindingToken binding(size_t shell)const{return shell<Slots?bindings_[shell]:PageBindingToken{};}

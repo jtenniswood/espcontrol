@@ -1465,6 +1465,12 @@ add_test(NAME cover_art_metadata_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cover_art_metadata_test.py ${CMAKE_CXX_COMPILER})
 add_test(NAME cover_art_pending_reads_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/cover_art_pending_reads_test.py ${CMAKE_CXX_COMPILER})
+add_executable(artwork_url_test artwork_url_test.cpp)
+target_compile_features(artwork_url_test PRIVATE cxx_std_17)
+target_compile_options(artwork_url_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(artwork_url_test PRIVATE ../../components/artwork_image)
+add_test(NAME artwork_url_test COMMAND artwork_url_test)
+
 add_executable(rgb565_scaler_test rgb565_scaler_test.cpp)
 target_compile_features(rgb565_scaler_test PRIVATE cxx_std_17)
 target_compile_options(rgb565_scaler_test PRIVATE -Wall -Wextra -Werror)

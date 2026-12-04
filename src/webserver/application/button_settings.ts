@@ -1,4 +1,5 @@
 import { state } from "../state/app_instance";
+import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
 import {
@@ -878,7 +879,9 @@ export function createButtonSettingsFeature(
             });
             panel.appendChild(patternField.field);
         }
-        const hasConditionalColourSettings = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
+        const sensorColours = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
+        const actionColours = actionCardSupportsConditionalColours(b) && configPersistence.supportsActionColorRules();
+        const hasConditionalColourSettings = sensorColours || actionColours;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
         let resetConditionalColours: (() => void) | undefined;
         if (b.type !== "image" && b.type !== "wifi_qr_card") {
@@ -939,18 +942,19 @@ export function createButtonSettingsFeature(
         }
         if (hasConditionalColourSettings && colourControls) {
             const { editor: staticEditor, section, reset } = colourControls;
-            const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
+            const saved = sensorColours ? configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION) : "";
             const [lowerValue = "", upperValue = "", ...savedColours] = saved.split("/");
             const savedRules = decodeSensorColorRules(configOptionValue(b.options, SENSOR_COLOR_RULES_OPTION));
             const advanced = savedRules ?? { entity: "", rules: [] };
-            const canUseRules = configPersistence.supportsSensorColorRules();
-            const extended = configPersistence.supportsExtendedSensorColorRules();
+            const canUseRules = actionColours || configPersistence.supportsSensorColorRules();
+            const extended = actionColours || configPersistence.supportsExtendedSensorColorRules();
             const conditionalEditor = document.createElement("div");
             conditionalEditor.className = "sp-card-color-editor";
             const settings = document.createElement("div");
             settings.className = "sp-card-color-editor";
-            const simpleSupported = () => sensorThresholdColorsSupported(b.precision);
-            const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision, extended));
+            const simpleSupported = () => sensorColours && sensorThresholdColorsSupported(b.precision);
+            const supported = () => actionColours || simpleSupported() ||
+                (canUseRules && sensorColorRulesSupported(b.precision, extended));
             let mode = savedRules || !simpleSupported() ? "rules" : "thresholds";
             let colourTab: "static" | "conditional" = saved || savedRules ? "conditional" : "static";
             const useRules = () => mode === "rules" || !simpleSupported();
@@ -993,13 +997,13 @@ export function createButtonSettingsFeature(
             const simpleValue = () => [lower.value, upper.value, ...colours.map(({ colour }) => colour.value)].join("/");
             const thresholdsReady = () => validLower() && validUpper() && colours.every(({ colour }) => colour.value);
             const renderTestCard = (sample: string | null) => {
-                const preview: any = cardRegistry.definitions.sensor?.renderPreview?.(b, {
+                const preview: any = cardRegistry.definitions[b.type]?.renderPreview?.(b, {
                     escHtml, cardSize: CARD_SIZE_SINGLE, sensorSampleValue: sample,
                 });
                 return (preview?.iconHtml || "") + (preview?.labelHtml || "");
             };
             const normalColour = (fallback: string) => {
-                const theme = defaultCardBackgroundColor("sensor", state);
+                const theme = defaultCardBackgroundColor(b.type, state);
                 return fallback === "theme" ? theme : fallback || configOptionValue(b.options, "card_off_color") || theme;
             };
             const thresholdTest = createSensorColorTest(idPrefix + "threshold-colour", fields, true, renderTestCard);
@@ -1013,7 +1017,8 @@ export function createButtonSettingsFeature(
                 thresholdTest.show(message, match?.color, match?.color || normalColour(""));
             }
             const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds,
-                extended, renderTestCard, normalColour);
+                extended, renderTestCard, normalColour,
+                actionColours ? "Use the State Entity or Action Entity" : undefined);
             const validRules = () => canUseRules && advanced.rules.length > 0 &&
                 advanced.rules.every(rule => validSensorColorRule(rule) &&
                     (extended || !extendedSensorColorCondition(rule.condition))) && (extended || !advanced.fallback);
@@ -1066,7 +1071,7 @@ export function createButtonSettingsFeature(
             function updateThresholds() {
                 b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, simpleActive() ? simpleValue() : "");
                 b.options = setConfigOptionValue(b.options, SENSOR_COLOR_RULES_OPTION,
-                    rulesActive() ? encodeSensorColorRules(advanced, !sensorColorRulesSupported(b.precision)) : "");
+                    rulesActive() ? encodeSensorColorRules(advanced, sensorColours && !sensorColorRulesSupported(b.precision)) : "");
                 if (!simpleActive() || validUpper()) clearFieldError(upper);
                 if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);

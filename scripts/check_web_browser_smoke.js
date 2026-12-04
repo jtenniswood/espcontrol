@@ -382,7 +382,8 @@ async function installRoutes(context, slug, options = {}) {
         contentType: "application/json",
         body: JSON.stringify({
           api: { version: 1 },
-          card_colors: { rules_version: 1, extended_rules: options.extendedSensorColours || undefined },
+          card_colors: { rules_version: 1, extended_rules: options.extendedSensorColours || undefined,
+            action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
@@ -1735,10 +1736,26 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   const daytimeDimmedBrightness = screensaverCard.locator("#sp-set-daytime-dimmed-brightness");
   const nighttimeDimmedBrightness = screensaverCard.locator("#sp-set-nighttime-dimmed-brightness");
   await brightnessCard.getByRole("button", { name: "Manual", exact: true }).click();
+  const manualPercent = brightnessCard.getByRole("spinbutton", { name: "Brightness (%)", exact: true });
+  const manualRange = brightnessCard.getByRole("slider", { name: "Brightness", exact: true });
+  const manualStart = posts.length;
+  await manualPercent.fill("2");
+  await manualPercent.press("Enter");
+  await waitForPost(posts, { path: "/light/display_backlight/turn_on?brightness=5" }, "Manual saves 2%", manualStart);
+  assert.strictEqual(await manualRange.inputValue(), "2");
+  await manualPercent.fill("0");
+  await manualPercent.blur();
+  assert.strictEqual(await manualPercent.inputValue(), "2", "An invalid percentage restores the last value");
   assert(await manualDimmedBrightness.isVisible(), `${label}: Manual mode shows one dimmed-screen brightness`);
   assert.strictEqual(await daytimeDimmedBrightness.isVisible(), false, `${label}: Manual mode hides daytime dimmed brightness`);
   assert.strictEqual(await nighttimeDimmedBrightness.isVisible(), false, `${label}: Manual mode hides nighttime dimmed brightness`);
   await brightnessCard.getByRole("button", { name: "Automatic", exact: true }).click();
+  const dayStart = posts.length;
+  const dayRange = brightnessCard.getByRole("slider", { name: "Daytime Brightness", exact: true });
+  await dayRange.press("Home");
+  await dayRange.press("ArrowRight");
+  await waitForPost(posts, { name: "Screen: Daytime Brightness", value: "2" }, "Automatic saves 2%", dayStart);
+  assert.strictEqual(await brightnessCard.locator("#sp-set-day-brightness").inputValue(), "2");
   assert.strictEqual(await manualDimmedBrightness.isVisible(), false, `${label}: Automatic mode hides the manual dimmed brightness`);
   assert(await daytimeDimmedBrightness.isVisible(), `${label}: Automatic mode shows daytime dimmed brightness`);
   assert(await nighttimeDimmedBrightness.isVisible(), `${label}: Automatic mode shows nighttime dimmed brightness`);
@@ -1755,6 +1772,14 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     dimmedBrightnessPostStart,
   );
   await brightnessCard.getByRole("button", { name: "Timed", exact: true }).click();
+  const nightStart = posts.length;
+  const nightPercent = brightnessCard.locator("#sp-set-night-brightness");
+  await nightPercent.fill("2");
+  await nightPercent.blur();
+  await waitForPost(posts, { name: "Screen: Nighttime Brightness", value: "2" }, "Timed saves 2%", nightStart);
+  await page.evaluate(() => window.__seedEspState([{ id: "number-screen__nighttime_brightness", state: "7" }]));
+  assert.strictEqual(await nightPercent.inputValue(), "7", "Device updates sync the percentage field");
+  assert.strictEqual(await brightnessCard.getByRole("slider", { name: "Nighttime Brightness" }).inputValue(), "7");
   assert(await daytimeDimmedBrightness.isVisible(), `${label}: Timed mode keeps daytime dimmed brightness visible`);
   assert(await nighttimeDimmedBrightness.isVisible(), `${label}: Timed mode keeps nighttime dimmed brightness visible`);
   assert(
@@ -9074,6 +9099,67 @@ async function assertExtendedSensorColours(browser) {
   }
 }
 
+async function assertActionConditionalColours(browser) {
+  const slug = "esp32-p4-86";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "script.ac;Office AC;Flash;Auto;script.turn_on;;action;;" +
+    "state_entity=sensor.office_counter,state_precision=0,script_fields=ac%3A climate.office,confirm_on";
+  const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
+  try {
+    await installRoutes(context, slug, { nativeState, extendedSensorColours: true, actionColours: true });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    async function openCard() {
+      await page.goto("http://espcontrol.test/" + slug + "?events=1");
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      await page.locator('.sp-main [data-slot="1"]').click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Colours", exact: true }).click();
+    }
+    await openCard();
+    const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
+    await conditional.click();
+    assert(!(await page.getByLabel("Colour mode").isVisible()), "Action cards go straight to the rule editor");
+    const colourEntity = page.getByLabel("Colour entity (optional)");
+    await colourEntity.fill("climate.office");
+    const add = page.getByRole("button", { name: "Add rule", exact: true });
+    await add.click();
+    const first = page.getByRole("group", { name: "Rule 1", exact: true });
+    await first.getByLabel("Condition").selectOption("eq");
+    await first.getByLabel("Value", { exact: true }).fill("cool");
+    await first.getByRole("button", { name: "Colour", exact: true }).click();
+    await first.getByRole("button", { name: "Set colour to blue", exact: true }).click();
+    await add.click();
+    await page.getByRole("group", { name: "Rule 2", exact: true }).getByLabel("Condition").selectOption("rgb");
+    await page.getByRole("button", { name: "Test your conditions", exact: true }).click();
+    const sample = page.getByLabel("Preview a value or state");
+    const result = page.locator(".sp-color-rule-result:visible");
+    await sample.fill("cool");
+    assert.strictEqual(await result.textContent(), "Rule 1 · #3C64DE");
+    await sample.fill("#ABC123");
+    assert.strictEqual(await result.textContent(), "Rule 2 · #ABC123");
+    await sample.fill("off");
+    assert.strictEqual(await result.textContent(), "Normal card colour");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes(
+      "state_entity=sensor.office_counter,state_precision=0,script_fields=ac%3A climate.office,confirm_on,color_rules=1/climate.office/eq/cool/3C64DE/rgb"),
+      "Action rules saved with Show State, script fields and confirmation");
+
+    await openCard();
+    assert.strictEqual(await conditional.getAttribute("aria-selected"), "true");
+    assert.strictEqual(await colourEntity.inputValue(), "climate.office");
+    await page.getByRole("tab", { name: "Static", exact: true }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("color_rules"),
+      "Static Action colours clear the rules");
+    assert(nativeState.document.buttons[1].includes("state_entity=sensor.office_counter"));
+    console.log("Action conditional colours passed for preview, saving with Show State and a script, reload, and clearing.");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertFlightsPreviewLayout(browser) {
   const slug = "guition-esp32-p4-jc8012p4a1-v3";
   const nativeState = nativeConfigState(slug);
@@ -9699,6 +9785,10 @@ async function assertNestedBackup(browser,testCase) {
       console.log(`Device preview scales match ${ACTIVE_CASES.length} panel profiles.`);
       return;
     }
+    if (process.env.ESPCONTROL_ACTION_COLOURS_ONLY === "1") {
+      await assertActionConditionalColours(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
       await assertSensorThresholdColours(browser);
       await assertAdvancedSensorColours(browser);
@@ -9893,6 +9983,7 @@ async function assertNestedBackup(browser,testCase) {
     await assertSensorThresholdColours(browser);
     await assertAdvancedSensorColours(browser);
     await assertExtendedSensorColours(browser);
+    await assertActionConditionalColours(browser);
     await assertFlightsPreviewLayout(browser);
     await assertWeatherWidthScaling(browser);
     await assertForecastOrderPreviews(browser);
