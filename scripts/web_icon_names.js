@@ -25,7 +25,9 @@ function runtimeIconNames(sources, knownNames) {
       // typo or missing local codepoint must not silently remove the glyph.
       names.add(match[1]);
     }
-    for (const match of code.matchAll(/["']([a-z][a-z0-9-]*)["']/g)) {
+    // DOM event names such as "resize" can also be MDI names.
+    const iconCandidates = code.replace(/\.(?:add|remove)EventListener\(\s*["'][a-z][a-z0-9-]*["']\s*,/g, "");
+    for (const match of iconCandidates.matchAll(/["']([a-z][a-z0-9-]*)["']/g)) {
       if (known.has(match[1])) names.add(match[1]);
     }
   }
