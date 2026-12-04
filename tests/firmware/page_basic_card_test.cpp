@@ -260,7 +260,8 @@ void profile(const DeviceUiLimits &limits) {
   assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Family Calendar");
   assert(definition.entity.empty() && !definition.ha_input && !definition.confirmation);
   assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "family_calendar");
-  assert(unsupported.store.field(*unsupported.store.card(0), CardField::OPTIONS) == "calendar_view=day");
+  assert(unsupported.store.source_size() == unsupported.size);
+  assert(std::memcmp(unsupported.store.source_document(), unsupported.document.data(), unsupported.size) == 0);
   Fixture toggle(limits,"light.test;;Lightbulb;Lightbulb;sensor.temp;%;;2;");assert(prepare_basic_card(toggle.store,0,definition));assert(definition.kind==BasicCardKind::TOGGLE);
   assert(state.prepare(toggle.store));state.activate_prepared(toggle.store);subs.send("light.test",""," ON ");subs.send("sensor.temp","","45.25");
   value=read_basic_card(definition,{17,0},state);assert(value.on&&value.numeric&&std::strcmp(value.number,"45.25")==0);
