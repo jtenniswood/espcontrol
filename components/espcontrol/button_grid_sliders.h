@@ -3871,7 +3871,7 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
     auto *context=ui.active;
     if (media_volume_action_allowed(context)) {
       media_volume_apply_percent(
-        context, context->current_pct - 1, true, true);
+        context, context->current_pct - espcontrol::media::volume_increment, true, true);
     }
   }, LV_EVENT_CLICKED, nullptr);
   lv_obj_add_event_cb(ui.plus_btn, [](lv_event_t *) {
@@ -3879,7 +3879,7 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
     auto *context=ui.active;
     if (media_volume_action_allowed(context)) {
       media_volume_apply_percent(
-        context, context->current_pct + 1, true, true);
+        context, context->current_pct + espcontrol::media::volume_increment, true, true);
     }
   }, LV_EVENT_CLICKED, nullptr);
 

@@ -207,6 +207,7 @@ export interface AppState {
   themeMode: string;
   cardCurve: string;
   cardCurveSupported: boolean;
+  volumeIncrement?: string;
   themeAutoMethod: string;
   themeActive: string;
   themeLightStart: string;

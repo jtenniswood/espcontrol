@@ -74,6 +74,7 @@
     { "key": "screen_timezone", "domain": "select", "name": "Screen: Timezone", "groups": ["settings"] },
     { "key": "screen_active_timezone", "domain": "text_sensor", "name": "Screen: Active Timezone", "groups": ["settings"] },
     { "key": "screen_language", "domain": "select", "name": "Screen: Language", "objectIds": ["screen__language", "screen_language"], "groups": ["settings"] },
+    { "key": "screen_volume_increment", "domain": "select", "name": "Screen: Volume Increment", "groups": ["settings"] },
     { "key": "screen_clock_format", "domain": "select", "name": "Screen: Clock Format", "groups": ["settings"] },
     { "key": "screen_ntp_server_1", "domain": "text", "name": "Screen: NTP Server 1", "groups": ["settings"] },
     { "key": "screen_ntp_server_2", "domain": "text", "name": "Screen: NTP Server 2", "groups": ["settings"] },

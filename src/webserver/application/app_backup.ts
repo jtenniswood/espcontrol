@@ -25,6 +25,7 @@ import {
     normalizeScreensaverDimmedBrightness,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -365,6 +366,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 brightness_night: Math.round(state.brightnessNightVal),
                 brightness_mode: normalizeBrightnessMode(state.brightnessMode),
                 theme_mode: normalizeThemeMode(state.themeMode),
+                volume_increment: state.volumeIncrement,
                 card_curve: state.cardCurveSupported ? normalizeCardCurve(state.cardCurve) : undefined,
                 theme_auto_method: normalizeThemeAutoMethod(state.themeAutoMethod),
                 theme_light_start: normalizeTimeOfDay(state.themeLightStart, "07:00"),
@@ -848,6 +850,9 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                         requestApi.postSelect(entityName("screen_theme_auto_method"), state.themeAutoMethod);
                     if (Object.prototype.hasOwnProperty.call(screenSettings, "theme_mode"))
                         requestApi.postSelect(entityName("screen_theme_mode"), state.themeMode);
+                    const volumeIncrement = String(screenSettings.volume_increment ?? "");
+                    if (state.volumeIncrement !== undefined && VOLUME_INCREMENT_OPTIONS.includes(volumeIncrement))
+                        requestApi.postSelect(entityName("screen_volume_increment"), volumeIncrement);
                     if (state.cardCurveSupported && Object.prototype.hasOwnProperty.call(screenSettings, "card_curve"))
                         requestApi.postSelect(entityName("screen_card_curve"), state.cardCurve);
                     if (state.brightnessMode === "manual")
