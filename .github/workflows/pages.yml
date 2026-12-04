@@ -454,3 +454,24 @@ jobs:
           --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86
           --retries 5
           --delay 20
+
+  refresh-public-docs:
+    name: Request public docs refresh
+    needs: deploy
+    if: github.repository == 'jtenniswood/espcontrol' && github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Notify the docs repository
+        env:
+          GH_TOKEN: ${{ secrets.DOCS_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "The docs repository will pick up the release on its next scheduled check."
+            exit 0
+          fi
+
+          if ! gh workflow run pages.yml --repo jtenniswood/espcontrol-docs --ref main \
+            -f check_for_new_release=true; then
+            echo "::warning::Could not notify the docs repository. Its scheduled release check will retry."
+          fi
