@@ -109,6 +109,8 @@ struct Requests final : PageImageRequests {
   size_t starts{0}, cancels{0}, releases{0};
   bool accept{true};
   bool local_resource_failure{false};
+  std::array<bool, 6> animated{};
+  bool image_is_animated(size_t slot) const override { return animated[slot]; }
   bool resource_failure(size_t) const override {
     return local_resource_failure;
   }
@@ -1475,6 +1477,27 @@ void expanded_source_cache() {
   assert(!pipeline.images.parked(0));
   pipeline.tick();
 }
+void expanded_animated_image_skips_idle_preload() {
+  F f(DEVICE_UI_PROFILES[8]);
+  f.preload("image.still");  // The URL does not identify the decoded format.
+  f.tick();
+  f.requests.animated[f.slot(1)] = true;
+  f.ready(1);
+
+  ExpandedPipeline pipeline(f);
+  pipeline.port.caching = pipeline.port.preload_enabled = true;
+  pipeline.tick(250);
+  assert(pipeline.requests.starts == 0);
+
+  const auto token = pipeline.open(f.token(1).card);
+  pipeline.tick();
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 1);
+  assert(pipeline.requests.options[0].priority == PageImagePriority::MODAL);
+  pipeline.ready();
+  assert(pipeline.source.snapshot(token).asset);
+  pipeline.close();
+}
 void expanded_idle_preload() {
   for (const bool tap_during_transfer : {false, true}) {
     F f(DEVICE_UI_PROFILES[8]);
@@ -2144,6 +2167,7 @@ int main() {
   expanded_source_configuration_replacement();
   expanded_source_exhaustion();
   expanded_source_cache();
+  expanded_animated_image_skips_idle_preload();
   expanded_idle_preload();
   expanded_activity_preload_cadence();
   expanded_preload_switch_cards();
