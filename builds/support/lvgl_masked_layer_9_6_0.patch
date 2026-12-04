@@ -1,0 +1,119 @@
+--- a/src/draw/sw/blend/lv_draw_sw_blend_to_rgb565.c
++++ b/src/draw/sw/blend/lv_draw_sw_blend_to_rgb565.c
+@@ -1281,6 +1281,9 @@
+
+ #if LV_DRAW_SW_SUPPORT_ARGB8888
+
++extern bool espcontrol_benchmark_fast_mask_blend;
++uint64_t espcontrol_benchmark_mask_pixels = 0;
++
+ static void LV_ATTRIBUTE_FAST_MEM argb8888_image_blend(lv_draw_sw_blend_image_dsc_t * dsc)
+ {
+     int32_t w = dsc->dest_w;
+@@ -1329,7 +1332,22 @@
+             }
+         }
+         else if(mask_buf && opa >= LV_OPA_MAX) {
+-            if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_RGB565_WITH_MASK(dsc)) {
++            if(espcontrol_benchmark_fast_mask_blend) {
++                espcontrol_benchmark_mask_pixels += (uint64_t)w * h;
++                for(y = 0; y < h; y++) {
++                    for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += 4) {
++                        const uint8_t alpha = LV_OPA_MIX2(src_buf_u8[src_x + 3], mask_buf[dest_x]);
++                        /* RGB565 mixing quantizes opacity to (alpha + 4) / 8. */
++                        if(alpha >= 252) dest_buf_u16[dest_x] = LV_COLOR_24_TO_16(&src_buf_u8[src_x]);
++                        else if(alpha > 3) dest_buf_u16[dest_x] =
++                            lv_color_24_16_mix(&src_buf_u8[src_x], dest_buf_u16[dest_x], alpha);
++                    }
++                    dest_buf_u16 = drawbuf_next_row(dest_buf_u16, dest_stride);
++                    src_buf_u8 += src_stride;
++                    mask_buf += mask_stride;
++                }
++            }
++            else if(LV_RESULT_INVALID == LV_DRAW_SW_ARGB8888_BLEND_NORMAL_TO_RGB565_WITH_MASK(dsc)) {
+                 for(y = 0; y < h; y++) {
+                     for(dest_x = 0, src_x = 0; dest_x < w; dest_x++, src_x += 4) {
+                         if(src_buf_u8[src_x + 3] == 0 || mask_buf[dest_x] == 0) continue;
+--- a/src/draw/sw/lv_draw_sw_img.c
++++ b/src/draw/sw/lv_draw_sw_img.c
+@@ -84,6 +84,9 @@
+                                  lv_color_format_t cf, const lv_draw_image_dsc_t * draw_dsc, lv_draw_sw_blend_dsc_t * blend_dsc);
+
+ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc);
++static bool try_fused_layer_mask(lv_draw_task_t * t, const lv_draw_image_dsc_t * dsc, const lv_area_t * coords);
++
++extern bool espcontrol_benchmark_fast_mask_blend;
+
+ /**********************
+  *  STATIC VARIABLES
+@@ -107,6 +110,7 @@
+     if(layer_to_draw->draw_buf == NULL) return;
+
+     if(draw_dsc->bitmap_mask_src) {
++        if(espcontrol_benchmark_fast_mask_blend && try_fused_layer_mask(t, draw_dsc, coords)) return;
+         bool visible = apply_mask(draw_dsc);
+         if(!visible) return;
+     }
+@@ -988,6 +992,62 @@
+     }
+ }
+
++/* Compose an untransformed software mask directly into RGB565 without rewriting
++ * the source alpha buffer. Fall back to LVGL for transformed or recolored layers. */
++static bool try_fused_layer_mask(lv_draw_task_t * t, const lv_draw_image_dsc_t * dsc, const lv_area_t * coords)
++{
++#if LV_USE_LAYER_DEBUG || LV_USE_PARALLEL_DRAW_DEBUG
++    LV_UNUSED(t);
++    LV_UNUSED(dsc);
++    LV_UNUSED(coords);
++    return false;
++#else
++    const lv_layer_t * source_layer = (const lv_layer_t *)dsc->src;
++    const lv_draw_buf_t * source = source_layer->draw_buf;
++    if(t->target_layer->color_format != LV_COLOR_FORMAT_RGB565 ||
++       source->header.cf != LV_COLOR_FORMAT_ARGB8888 ||
++       dsc->opa < LV_OPA_MAX || dsc->blend_mode != LV_BLEND_MODE_NORMAL ||
++       dsc->rotation || dsc->scale_x != LV_SCALE_NONE || dsc->scale_y != LV_SCALE_NONE ||
++       dsc->skew_x || dsc->skew_y || dsc->clip_radius || dsc->tile ||
++       dsc->recolor_opa > LV_OPA_MIN || dsc->colorkey || dsc->sup ||
++       !lv_area_is_equal(coords, &source_layer->buf_area)) return false;
++
++    lv_image_decoder_dsc_t decoder;
++    if(lv_image_decoder_open(&decoder, dsc->bitmap_mask_src, NULL) != LV_RESULT_OK) return false;
++
++    const lv_draw_buf_t * mask = decoder.decoded;
++    if(mask == NULL || (mask->header.cf != LV_COLOR_FORMAT_A8 && mask->header.cf != LV_COLOR_FORMAT_L8)) {
++        lv_image_decoder_close(&decoder);
++        return false;
++    }
++
++    lv_area_t mask_area;
++    lv_area_set(&mask_area, 0, 0, mask->header.w - 1, mask->header.h - 1);
++    lv_area_align(&dsc->image_area, &mask_area, LV_ALIGN_CENTER, 0, 0);
++
++    lv_area_t clipped;
++    if(lv_area_intersect(&clipped, coords, &mask_area)) {
++        lv_draw_sw_blend_dsc_t blend = {
++            .blend_area = &clipped,
++            .src_buf = source->data,
++            .src_stride = source->header.stride,
++            .src_color_format = LV_COLOR_FORMAT_ARGB8888,
++            .src_area = coords,
++            .opa = dsc->opa,
++            .mask_buf = mask->data,
++            .mask_res = LV_DRAW_SW_MASK_RES_CHANGED,
++            .mask_area = &mask_area,
++            .mask_stride = mask->header.stride,
++            .blend_mode = LV_BLEND_MODE_NORMAL,
++        };
++        lv_draw_sw_blend(t, &blend);
++    }
++
++    lv_image_decoder_close(&decoder);
++    return true;
++#endif
++}
++
+ static bool apply_mask(const lv_draw_image_dsc_t * draw_dsc)
+ {
+     lv_layer_t * layer_to_draw = (lv_layer_t *)draw_dsc->src;

@@ -1,0 +1,19 @@
+# Use EspControl's input bridge with the synchronous single-buffer profile.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-direct-dsi-sync.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-native-touch
+  includes:
+    - support/display_touch_samples.h
+    - support/display_native_touch.h
+  on_boot:
+    - priority: -100
+      then:
+        - lambda: |-
+            static espcontrol::display_runtime::NativeTouchInput touch;
+            if (touch.attach(*id(main_lvgl), *id(main_lvgl_touch), *id(my_touchscreen))) {
+              ESP_LOGI("native_touch", "EspControl pointer input attached");
+            } else {
+              ESP_LOGW("native_touch", "Pointer input unavailable, using ESPHome input");
+            }

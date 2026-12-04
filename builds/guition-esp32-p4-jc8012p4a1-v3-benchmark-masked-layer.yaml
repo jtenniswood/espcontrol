@@ -1,0 +1,50 @@
+# Compare rounded-card blending before and after removing the extra alpha pass.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-modal-cover.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-masked-layer
+  includes:
+    - support/display_lvgl_mask_benchmark.h
+
+api:
+  actions:
+    - action: benchmark_mask_enable
+      variables:
+        enabled: bool
+      then:
+        - lambda: |-
+            espcontrol_benchmark_fast_mask_blend = enabled;
+            ESP_LOGI("mask_blend", "enabled=%d mask_pixels=%llu", espcontrol_benchmark_fast_mask_blend,
+                     static_cast<unsigned long long>(espcontrol_benchmark_mask_pixels));
+    - action: benchmark_mask_pixels
+      then:
+        - lambda: |-
+            struct FrameSource {
+              esphome::mipi_dsi::MipiDsi *panel;
+              lv_display_t *display;
+            } source{id(my_display), id(main_lvgl)->get_disp()};
+            espcontrol::DisplayUiTask::instance().run([](void *data) -> uint32_t {
+              auto &frame = *static_cast<FrameSource *>(data);
+              if (!frame.panel || !frame.display) return 0;
+              auto *scanout = static_cast<const uint8_t *>(frame.panel->rgb565_scanout_buffer());
+              if (!scanout) return 0;
+              const size_t bytes = static_cast<size_t>(frame.panel->get_width()) * frame.panel->get_height() * 2;
+              const auto render = [&frame, scanout, bytes](bool fast) {
+                espcontrol_benchmark_fast_mask_blend = fast;
+                lv_obj_invalidate(lv_screen_active());
+                lv_refr_now(frame.display);
+                return esp_rom_crc32_le(0, scanout, bytes);
+              };
+              const bool prior = espcontrol_benchmark_fast_mask_blend;
+              const uint64_t before = espcontrol_benchmark_mask_pixels;
+              const uint32_t control = render(false);
+              const uint32_t candidate = render(true);
+              const uint32_t repeat = render(false);
+              espcontrol_benchmark_fast_mask_blend = prior;
+              ESP_LOGI("mask_blend", "crc_control=%08lx crc_candidate=%08lx crc_repeat=%08lx mask_pixels=%llu",
+                       static_cast<unsigned long>(control), static_cast<unsigned long>(candidate),
+                       static_cast<unsigned long>(repeat),
+                       static_cast<unsigned long long>(espcontrol_benchmark_mask_pixels - before));
+              return 1;
+            }, &source);

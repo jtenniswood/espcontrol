@@ -3599,8 +3599,8 @@ def firmware_open_modal_api_errors(root: Path, package_paths: tuple[Path, ...]) 
     api_required = ("action: open_modal", "entity_id: string", "id: open_entity_modal")
     script_required = ("mode: restart", "espcontrol_can_open_modal(entity_id,",
                       "script.execute: screensaver_wake", "script.wait: screensaver_wake",
-                      "espcontrol_open_modal(entity_id,", "script.execute: screensaver_idle_check",
-                      "script.execute: home_screen_idle_check")
+                      "dispatch_remote_navigation(", "espcontrol_open_modal(entity_id,",
+                      "id(screensaver_idle_check).execute();", "id(home_screen_idle_check).execute();")
     api_positions = [api_text.find(value) for value in api_required]
     script_positions = [modal_script.find(value) for value in script_required]
     if (modal_script_start < 0 or -1 in api_positions or api_positions != sorted(api_positions)
@@ -8263,7 +8263,8 @@ def run_self_test() -> int:
         api.parent.mkdir(parents=True)
         original = (ROOT / "common/device/api_open_modal.yaml").read_text()
         scripts = root / "common/device/api_remote_actions.yaml"
-        scripts.write_text((ROOT / "common/device/api_remote_actions.yaml").read_text())
+        original_scripts = (ROOT / "common/device/api_remote_actions.yaml").read_text()
+        scripts.write_text(original_scripts)
         package = root / "packages.yaml"
         package.write_text(
             "packages:\n"
@@ -8273,12 +8274,10 @@ def run_self_test() -> int:
         api.write_text(original)
         assert not firmware_open_modal_api_errors(root, (package,))
         for token in ("mode: restart", "espcontrol_can_open_modal", "script.wait: screensaver_wake",
-                      "espcontrol_open_modal", "espcontrol_navigation_ready", "script.execute: home_screen_idle_check"):
-            source_path = api if token in original else scripts
-            source_text = original if source_path == api else scripts.read_text(encoding="utf-8")
-            source_path.write_text(source_text.replace(token, "removed"))
+                      "dispatch_remote_navigation", "espcontrol_open_modal", "espcontrol_navigation_ready", "id(home_screen_idle_check).execute();"):
+            scripts.write_text(original_scripts.replace(token, "removed"))
             assert firmware_open_modal_api_errors(root, (package,)), token
-            source_path.write_text(source_text)
+        scripts.write_text(original_scripts)
         manifest = root / "devices/manifest.json"
         manifest.parent.mkdir(parents=True)
         manifest.write_text(

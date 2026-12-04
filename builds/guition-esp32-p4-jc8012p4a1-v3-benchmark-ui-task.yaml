@@ -1,0 +1,20 @@
+# Hand LVGL timer passes and migrated widget updates to a separate task.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-light-ui.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-ui-task
+  build_flags:
+    - -DUSE_ESPCONTROL_UI_TASK
+    - -Wl,--wrap=lv_timer_handler
+  includes:
+    - support/display_ui_task_benchmark.h
+  on_boot:
+    - priority: -110
+      then:
+        - lambda: 'espcontrol::display_benchmark::start_ui_task();'
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: 'espcontrol::display_benchmark::report_ui_task();'

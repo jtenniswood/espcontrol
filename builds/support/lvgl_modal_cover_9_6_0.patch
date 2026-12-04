@@ -1,0 +1,129 @@
+--- a/src/core/lv_refr.c
++++ b/src/core/lv_refr.c
+@@ -993,6 +993,84 @@
+     LV_PROFILER_REFR_END;
+ }
+
++/* Draw the same background composition for the supplied layer clip. */
++static void refr_background(lv_layer_t * layer)
++{
++    lv_obj_t * top_act_scr = NULL;
++    lv_obj_t * top_prev_scr = NULL;
++
++    /*Get the most top object which is not covered by others*/
++    top_act_scr = lv_refr_get_top_obj(&layer->_clip_area, lv_display_get_screen_active(disp_refr));
++    if(disp_refr->prev_scr) {
++        top_prev_scr = lv_refr_get_top_obj(&layer->_clip_area, disp_refr->prev_scr);
++    }
++
++    /*Draw a bottom layer background if there is no top object*/
++    if(top_act_scr == NULL && top_prev_scr == NULL) {
++        refr_obj_and_children(layer, lv_display_get_layer_bottom(disp_refr));
++    }
++
++    if(disp_refr->draw_prev_over_act) {
++        if(top_act_scr == NULL) top_act_scr = disp_refr->act_scr;
++        refr_obj_and_children(layer, top_act_scr);
++
++        /*Refresh the previous screen if any*/
++        if(disp_refr->prev_scr) {
++            if(top_prev_scr == NULL) top_prev_scr = disp_refr->prev_scr;
++            refr_obj_and_children(layer, top_prev_scr);
++        }
++    }
++    else {
++        /*Refresh the previous screen if any*/
++        if(disp_refr->prev_scr) {
++            if(top_prev_scr == NULL) top_prev_scr = disp_refr->prev_scr;
++            refr_obj_and_children(layer, top_prev_scr);
++        }
++
++        if(top_act_scr == NULL) top_act_scr = disp_refr->act_scr;
++        refr_obj_and_children(layer, top_act_scr);
++    }
++}
++
++extern lv_obj_t * espcontrol_benchmark_cover_panel(void);
++uint64_t espcontrol_benchmark_covered_pixels = 0;
++
++static bool espcontrol_refr_visible_background(lv_layer_t * layer)
++{
++    lv_obj_t * panel = espcontrol_benchmark_cover_panel();
++    if(panel == NULL || disp_refr->prev_scr != NULL || layer->color_format != LV_COLOR_FORMAT_RGB565)
++        return false;
++#if LV_DRAW_TRANSFORM_USE_MATRIX
++    if(lv_display_get_matrix_rotation(disp_refr)) return false;
++#endif
++
++    lv_area_t cover;
++    lv_obj_get_coords(panel, &cover);
++    /* Exclude rounded-corner and antialias pixels before checking LVGL's cover rules. */
++    const int32_t radius = lv_obj_get_style_radius_internal(panel, LV_PART_MAIN);
++    if(radius < 0 || radius >= lv_area_get_height(&cover) / 2) return false;
++    cover.y1 += radius + 1;
++    cover.y2 -= radius + 1;
++    if(cover.y1 > cover.y2) return false;
++    const lv_area_t full_clip = layer->_clip_area;
++    if(!lv_area_intersect(&cover, &cover, &full_clip)) return false;
++    if(lv_refr_get_top_obj(&cover, lv_display_get_layer_top(disp_refr)) == NULL) return false;
++
++    lv_area_t uncovered[4];
++    const int8_t count = lv_area_diff(uncovered, &full_clip, &cover);
++    if(count < 0) return false;
++    espcontrol_benchmark_covered_pixels += (uint64_t)lv_area_get_width(&cover) * lv_area_get_height(&cover);
++    const lv_color32_t recolor = layer->recolor;
++    for(int8_t i = 0; i < count; ++i) {
++        layer->_clip_area = uncovered[i];
++        layer->recolor = recolor;
++        refr_background(layer);
++    }
++    layer->_clip_area = full_clip;
++    layer->recolor = recolor;
++    return true;
++}
++
+ static void refr_configured_layer(lv_layer_t * layer)
+ {
+     LV_PROFILER_REFR_BEGIN;
+@@ -1069,40 +1147,7 @@
+         lv_draw_buf_clear_ex(layer->draw_buf, &clear_area, layer);
+     }
+
+-    lv_obj_t * top_act_scr = NULL;
+-    lv_obj_t * top_prev_scr = NULL;
+-
+-    /*Get the most top object which is not covered by others*/
+-    top_act_scr = lv_refr_get_top_obj(&layer->_clip_area, lv_display_get_screen_active(disp_refr));
+-    if(disp_refr->prev_scr) {
+-        top_prev_scr = lv_refr_get_top_obj(&layer->_clip_area, disp_refr->prev_scr);
+-    }
+-
+-    /*Draw a bottom layer background if there is no top object*/
+-    if(top_act_scr == NULL && top_prev_scr == NULL) {
+-        refr_obj_and_children(layer, lv_display_get_layer_bottom(disp_refr));
+-    }
+-
+-    if(disp_refr->draw_prev_over_act) {
+-        if(top_act_scr == NULL) top_act_scr = disp_refr->act_scr;
+-        refr_obj_and_children(layer, top_act_scr);
+-
+-        /*Refresh the previous screen if any*/
+-        if(disp_refr->prev_scr) {
+-            if(top_prev_scr == NULL) top_prev_scr = disp_refr->prev_scr;
+-            refr_obj_and_children(layer, top_prev_scr);
+-        }
+-    }
+-    else {
+-        /*Refresh the previous screen if any*/
+-        if(disp_refr->prev_scr) {
+-            if(top_prev_scr == NULL) top_prev_scr = disp_refr->prev_scr;
+-            refr_obj_and_children(layer, top_prev_scr);
+-        }
+-
+-        if(top_act_scr == NULL) top_act_scr = disp_refr->act_scr;
+-        refr_obj_and_children(layer, top_act_scr);
+-    }
++    if(!espcontrol_refr_visible_background(layer)) refr_background(layer);
+
+     /*Also refresh top and sys layer unconditionally*/
+     refr_obj_and_children(layer, lv_display_get_layer_top(disp_refr));

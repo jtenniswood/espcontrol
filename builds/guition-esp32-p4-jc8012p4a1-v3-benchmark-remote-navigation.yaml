@@ -1,0 +1,8 @@
+# Exercise queued navigation with EspControl's V3 input bridge.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-native-touch.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-remote-navigation
+  build_flags:
+    - -DUSE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE

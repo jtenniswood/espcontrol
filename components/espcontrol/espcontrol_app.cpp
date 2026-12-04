@@ -1,4 +1,8 @@
 #include "espcontrol_app.h"
+#include "display_ui_task.h"
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+#include "light_ui_state_inbox.h"
+#endif
 #include "device_reset.h"
 #include "espcontrol_mcp_endpoint.h"
 #include "display_capture_endpoint.h"
@@ -600,6 +604,14 @@ void EspControlApp::initialize_native_configuration() {
   register_panel_config_endpoints();
 }
 
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+void EspControlApp::enqueue_remote_navigation(RemoteNavigationCommand command) {
+  if (!remote_navigation_.post(std::move(command))) {
+    ESP_LOGW("navigation", "Remote navigation queue is full or shutting down");
+  }
+}
+#endif
+
 void EspControlApp::loop() {
   if (shutting_down_) return;
   if (native_configuration_initialization_pending_ &&
@@ -614,6 +626,41 @@ void EspControlApp::loop() {
     retry_configuration_compatibility();
   }
   if (shutting_down_) return;
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  if (auto pump = light_ui_pump(); pump && light_ui_work_pending().load()) {
+#ifdef USE_ESPCONTROL_UI_TASK
+    DisplayUiTask::instance().run([](void *) -> uint32_t {
+      if (auto apply = light_ui_pump()) apply();
+      return 0;
+    });
+#else
+    pump();
+#endif
+  }
+#endif
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+  // ESPHome still owns LVGL in this profile. This pump runs even while
+  // refresh is paused, so closing a modal does not have to wake the panel.
+  for (std::size_t i = 0; i < RemoteNavigationQueue::CAPACITY; ++i) {
+    auto command = remote_navigation_.take();
+    if (!command.apply) break;
+#ifdef USE_ESPCONTROL_UI_TASK
+    const bool applied = DisplayUiTask::instance().run([](void *work) -> uint32_t {
+      return static_cast<RemoteNavigationCommand *>(work)->apply();
+    }, &command);
+#else
+    const bool applied = command.apply();
+#endif
+    if (applied && command.on_success) command.on_success();
+  }
+#endif
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  for (std::size_t i = 0; i < LightUiActionQueue::CAPACITY; ++i) {
+    const auto action = light_ui_actions().take();
+    if (action.entity_id.empty()) break;
+    light_control_apply_action(action.kind, action.entity_id, action.value, action.min_kelvin, action.max_kelvin);
+  }
+#endif
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
@@ -625,6 +672,18 @@ void EspControlApp::loop() {
 }
 
 void EspControlApp::on_safe_shutdown() {
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  light_ui_actions().close();
+#endif
+#ifdef USE_ESPCONTROL_UI_TASK
+  DisplayUiTask::instance().stop();
+#endif
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  light_ui_pump() = nullptr;
+#endif
+#ifdef USE_ESPCONTROL_REMOTE_NAVIGATION_QUEUE
+  remote_navigation_.close();
+#endif
   // ESPHome runs all safe-shutdown hooks before any on_shutdown hook. mDNS
   // shuts down before this AFTER_WIFI component, freeing outstanding query
   // handles, so release our discovery query while the service is still alive.

@@ -4,6 +4,14 @@
 #include "dpi_timing.h"
 #include "esp_clk_tree.h"
 #include "esphome/core/helpers.h"
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+#include "esp_attr.h"
+#include "esp_timer.h"
+#endif
+#ifdef USE_ESPCONTROL_STAGED_DSI
+#include <cstring>
+#include "esp_heap_caps.h"
+#endif
 #ifdef USE_WAVESHARE_P4_86_LCD_PROBE
 #include "waveshare_p4_86_probe.h"
 #endif
@@ -13,12 +21,45 @@ namespace esphome::mipi_dsi {
 // Maximum bytes to log for init commands (truncated if larger)
 static constexpr size_t MIPI_DSI_MAX_CMD_LOG_BYTES = 64;
 
-static bool notify_refresh_ready(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *edata, void *user_ctx) {
+static bool
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+IRAM_ATTR
+#endif
+notify_refresh_ready(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *edata, void *user_ctx) {
   SemaphoreHandle_t sem = static_cast<SemaphoreHandle_t>(user_ctx);
   BaseType_t need_yield = pdFALSE;
   xSemaphoreGiveFromISR(sem, &need_yield);
   return (need_yield == pdTRUE);
 }
+
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+void MipiDsi::arm_scanout_sample() {
+  this->scanout_sample_state_.store(ScanoutSampleState::ARMED, std::memory_order_release);
+}
+
+bool MipiDsi::take_scanout_sample(uint32_t &vsync_us) {
+  if (this->scanout_sample_state_.load(std::memory_order_acquire) != ScanoutSampleState::READY) return false;
+  vsync_us = this->scanout_sample_us_;
+  this->scanout_sample_state_.store(ScanoutSampleState::IDLE, std::memory_order_release);
+  return true;
+}
+
+bool IRAM_ATTR MipiDsi::scanout_vsync_(esp_lcd_panel_handle_t, esp_lcd_dpi_panel_event_data_t *, void *context) {
+  auto &panel = *static_cast<MipiDsi *>(context);
+  const auto now_us = static_cast<uint32_t>(esp_timer_get_time());
+  panel.last_scanout_vsync_us_.store(now_us, std::memory_order_relaxed);
+  if (panel.scanout_sample_state_.load(std::memory_order_acquire) == ScanoutSampleState::ARMED) {
+    panel.scanout_sample_us_ = now_us;
+    panel.scanout_sample_state_.store(ScanoutSampleState::READY, std::memory_order_release);
+  }
+  return false;
+}
+
+bool IRAM_ATTR MipiDsi::scanout_transfer_done_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data,
+                                              void *context) {
+  return notify_refresh_ready(panel, data, static_cast<MipiDsi *>(context)->io_lock_);
+}
+#endif
 
 void MipiDsi::smark_failed(const LogString *message, esp_err_t err) {
   ESP_LOGE(TAG, "%s: %s", LOG_STR_ARG(message), esp_err_to_name(err));
@@ -245,11 +286,19 @@ void MipiDsi::setup() {
     }
   }
   this->io_lock_ = xSemaphoreCreateBinary();
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  esp_lcd_dpi_panel_event_callbacks_t cbs{};
+  cbs.on_color_trans_done = scanout_transfer_done_;
+  cbs.on_vsync = scanout_vsync_;
+  void *callback_context = this;
+#else
   esp_lcd_dpi_panel_event_callbacks_t cbs = {
       .on_color_trans_done = notify_refresh_ready,
   };
+  void *callback_context = this->io_lock_;
+#endif
 
-  err = (esp_lcd_dpi_panel_register_event_callbacks(this->handle_, &cbs, this->io_lock_));
+  err = (esp_lcd_dpi_panel_register_event_callbacks(this->handle_, &cbs, callback_context));
   if (err != ESP_OK) {
     this->smark_failed(LOG_STR("Failed to register callbacks"), err);
     return;
@@ -306,11 +355,83 @@ void MipiDsi::draw_pixels_at(int x_start, int y_start, int w, int h, const uint8
 #endif
     return;
   }
+#ifdef USE_ESPCONTROL_STAGED_DSI
+  if (this->staged_refresh_ && x_offset == 0 && y_offset == 0 && x_pad == 0 &&
+      this->try_staged_draw_(x_start, y_start, w, h, ptr))
+    return;
+#endif
   this->write_to_display_(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad);
 }
 
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+void *MipiDsi::rgb565_scanout_buffer() {
+  if (this->is_failed() || this->handle_ == nullptr || this->color_depth_ != display::COLOR_BITNESS_565)
+    return nullptr;
+  // setup() allocates one framebuffer for this panel.
+  void *buffer = nullptr;
+  return esp_lcd_dpi_panel_get_frame_buffer(this->handle_, 1, &buffer) == ESP_OK ? buffer : nullptr;
+}
+#endif
+
+#ifdef USE_ESPCONTROL_STAGED_DSI
+size_t MipiDsi::enable_staged_draw(size_t bytes) {
+  if (this->is_failed() || this->io_lock_ == nullptr || bytes == 0) return 0;
+  if (this->staged_pixels_ != nullptr) return this->staged_capacity_;
+  this->staged_pixels_ = static_cast<uint8_t *>(heap_caps_aligned_alloc(64, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+  if (this->staged_pixels_ == nullptr) {
+    ESP_LOGW(TAG, "Staged DSI unavailable; synchronous transfers remain active");
+    return 0;
+  }
+  this->staged_capacity_ = bytes;
+  ESP_LOGI(TAG, "Staged DSI enabled with %u bytes", static_cast<unsigned>(bytes));
+  return bytes;
+}
+
+void MipiDsi::set_staged_refresh(bool active) {
+  this->staged_refresh_ = active;
+  if (!active) this->wait_for_staged_draw_();
+}
+
+bool MipiDsi::wait_for_staged_draw_() {
+  if (!this->staged_pending_) return true;
+  if (xSemaphoreTake(this->io_lock_, pdMS_TO_TICKS(100)) != pdTRUE) {
+    // DMA may still own the buffer. Preserve ownership until it signals so
+    // neither a later async draw nor a synchronous fallback can overwrite it.
+    ESP_LOGE(TAG, "Timed out waiting for staged DSI transfer");
+    return false;
+  }
+  this->staged_pending_ = false;
+  return true;
+}
+
+bool MipiDsi::try_staged_draw_(int x, int y, int width, int height, const uint8_t *pixels) {
+  if (this->staged_pixels_ == nullptr || x < 0 || y < 0 || width <= 0 || height <= 0 ||
+      static_cast<size_t>(x) + width > this->width_ || static_cast<size_t>(y) + height > this->height_)
+    return false;
+
+  const size_t bytes = static_cast<size_t>(width) * height * (3 - this->color_depth_);
+  if (bytes > this->staged_capacity_) return false;
+  if (!this->wait_for_staged_draw_()) return true;
+
+  // LVGL and its rotation helper can reuse their buffers as soon as the
+  // flush callback returns. DMA reads only from display-owned memory.
+  std::memcpy(this->staged_pixels_, pixels, bytes);
+  const auto err = esp_lcd_panel_draw_bitmap(this->handle_, x, y, x + width, y + height, this->staged_pixels_);
+  this->staged_pending_ = err == ESP_OK;
+  if (this->staged_pending_) {
+    ++this->staged_submissions_;
+  } else {
+    ESP_LOGE(TAG, "Staged DSI submission failed: %s", esp_err_to_name(err));
+  }
+  return true;
+}
+#endif
+
 void MipiDsi::write_to_display_(int x_start, int y_start, int w, int h, const uint8_t *ptr, int x_offset, int y_offset,
                                 int x_pad) {
+#ifdef USE_ESPCONTROL_STAGED_DSI
+  if (!this->wait_for_staged_draw_()) return;
+#endif
   esp_err_t err = ESP_OK;
   auto bytes_per_pixel = 3 - this->color_depth_;
   auto stride = (x_offset + w + x_pad) * bytes_per_pixel;

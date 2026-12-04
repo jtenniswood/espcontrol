@@ -13,6 +13,16 @@
 #include "clock_bar.h"
 #include "media_volume_capability.h"
 #include "number_slider_policy.h"
+#include "light_ui_state_inbox.h"
+#include "light_ui_action_queue.h"
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+#include "display_ui_task.h"
+#endif
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+#include <algorithm>
+#include <memory>
+#include <vector>
+#endif
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -277,6 +287,10 @@ struct LightControlCtx {
   bool updating_temp_slider = false;
   bool dragging_slider = false;
   bool dragging_temp_slider = false;
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  std::shared_ptr<espcontrol::LightUiStateInbox> inbox;
+  ~LightControlCtx();
+#endif
 };
 
 enum class LightControlTab : uint8_t {
@@ -793,6 +807,39 @@ inline void light_control_style_slider(lv_obj_t *slider, uint32_t accent_color) 
   lv_obj_set_style_height(slider, 0, LV_PART_KNOB);
 }
 
+inline void light_control_apply_action(espcontrol::LightUiActionKind kind, const std::string &entity_id,
+                                       int value, int min_kelvin, int max_kelvin) {
+  switch (kind) {
+    case espcontrol::LightUiActionKind::POWER:
+      if (value) send_turn_on_action(entity_id);
+      else send_turn_off_action(entity_id);
+      break;
+    case espcontrol::LightUiActionKind::BRIGHTNESS:
+      send_slider_action(entity_id, value);
+      break;
+    case espcontrol::LightUiActionKind::TEMPERATURE:
+      send_light_temp_action(entity_id, value, min_kelvin, max_kelvin);
+      break;
+    case espcontrol::LightUiActionKind::RGB:
+      send_light_rgb_action(entity_id, static_cast<uint32_t>(value));
+      break;
+  }
+}
+
+inline void light_control_send_action(espcontrol::LightUiActionKind kind, const std::string &entity_id,
+                                      int value, int min_kelvin = 0, int max_kelvin = 0) {
+  if (entity_id.empty()) return;
+#ifdef USE_ESPCONTROL_LIGHT_UI_ACTIONS
+  if (espcontrol::DisplayUiTask::instance().worker()) {
+    if (!espcontrol::light_ui_actions().post({kind, entity_id, value, min_kelvin, max_kelvin})) {
+      ESP_LOGW("light_control", "Light action queue is full or shutting down");
+    }
+    return;
+  }
+#endif
+  light_control_apply_action(kind, entity_id, value, min_kelvin, max_kelvin);
+}
+
 inline void light_control_toggle_modal_power() {
   LightControlModalUi &ui = light_control_modal_ui();
   if (!light_modal_action_allowed(ui.active) || !ui.active->available) return;
@@ -801,8 +848,7 @@ inline void light_control_toggle_modal_power() {
   light_control_apply_card_visual(ui.active);
   light_control_set_modal_value(ui.active, light_control_display_pct(ui.active));
   light_control_apply_modal_power(ui.active);
-  if (turn_on) send_turn_on_action(ui.active->entity_id);
-  else send_turn_off_action(ui.active->entity_id);
+  light_control_send_action(espcontrol::LightUiActionKind::POWER, ui.active->entity_id, turn_on);
 }
 
 inline lv_obj_t *light_control_create_power_button(lv_obj_t *parent, const lv_font_t *font,
@@ -1064,7 +1110,7 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
     light_control_update_slider_fill(
       slider, ui.slider_fill, ui.slider_handle, pct, lv_color_hex(ui.active->accent_color));
     light_control_update_slider_handle(slider, ui.slider_handle, pct);
-    send_slider_action(ui.active->entity_id, pct);
+    light_control_send_action(espcontrol::LightUiActionKind::BRIGHTNESS, ui.active->entity_id, pct);
   }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(ui.slider, [](lv_event_t *e) {
     LightControlModalUi &ui = light_control_modal_ui();
@@ -1113,8 +1159,9 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
       slider, ui.temp_slider_fill, ui.temp_slider_handle, pct,
       kelvin_to_fill_color(kelvin, ui.active->kelvin_min, ui.active->kelvin_max));
     light_control_update_slider_handle(slider, ui.temp_slider_handle, lv_slider_get_value(slider));
-    send_light_temp_action(
-      ui.active->entity_id, light_control_kelvin_to_command_pct(ui.active, kelvin),
+    light_control_send_action(
+      espcontrol::LightUiActionKind::TEMPERATURE, ui.active->entity_id,
+      light_control_kelvin_to_command_pct(ui.active, kelvin),
       ui.active->kelvin_min, ui.active->kelvin_max);
   }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(ui.temp_slider, [](lv_event_t *e) {
@@ -1181,9 +1228,11 @@ inline void light_control_rebuild_color_grid(LightControlCtx *ctx) {
         int pct = slider_clamp_pct(click->kelvin_pct);
         ui.active->current_kelvin = light_control_pct_to_kelvin(ui.active, pct);
         light_control_set_temp_modal_value(ui.active, ui.active->current_kelvin);
-        send_light_temp_action(ui.active->entity_id, pct, ui.active->kelvin_min, ui.active->kelvin_max);
+        light_control_send_action(espcontrol::LightUiActionKind::TEMPERATURE, ui.active->entity_id,
+                                  pct, ui.active->kelvin_min, ui.active->kelvin_max);
       } else {
-        send_light_rgb_action(ui.active->entity_id, click->color);
+        light_control_send_action(espcontrol::LightUiActionKind::RGB, ui.active->entity_id,
+                                  static_cast<int>(click->color));
       }
     }, LV_EVENT_CLICKED, const_cast<LightColorPreset *>(click));
   }
@@ -1224,85 +1273,113 @@ inline LightControlCtx *create_light_control_context(
   return ctx;
 }
 
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+inline std::vector<LightControlCtx *> &light_control_inbox_owners() {
+  static std::vector<LightControlCtx *> owners;
+  return owners;
+}
+
+inline LightControlCtx::~LightControlCtx() {
+  if (!inbox) return;
+  auto &owners = light_control_inbox_owners();
+  owners.erase(std::remove(owners.begin(), owners.end(), this), owners.end());
+}
+#endif
+
+inline void light_control_apply_updates(LightControlCtx *ctx, espcontrol::LightUiState update) {
+  if (update.power) {
+    ctx->available = update.power->available;
+    ctx->on = update.power->on;
+  }
+  if (update.brightness) ctx->current_pct = *update.brightness;
+  if (update.friendly_name) ctx->friendly_name = std::move(*update.friendly_name);
+  if (update.power || update.friendly_name) light_control_apply_card_visual(ctx);
+  if (update.power || update.brightness) light_control_set_modal_value(ctx, light_control_display_pct(ctx));
+  if (update.power) light_control_apply_modal_power(ctx);
+  if (!update.kelvin && !update.rgb_palette) return;
+  auto &ui = light_control_modal_ui();
+  if (update.kelvin) {
+    const int kelvin = *update.kelvin;
+    ctx->current_kelvin = kelvin;
+    light_control_set_temp_modal_value(ctx, kelvin);
+    if (ui.active == ctx) {
+      const int pct = light_control_kelvin_to_pct(ctx, kelvin);
+      light_control_update_slider_fill(
+          ui.temp_slider, ui.temp_slider_fill, ui.temp_slider_handle, pct,
+          kelvin_to_fill_color(kelvin, ctx->kelvin_min, ctx->kelvin_max));
+      light_control_update_slider_handle(ui.temp_slider, ui.temp_slider_handle, pct);
+    }
+  }
+  if (update.rgb_palette) {
+    const bool changed = !ctx->color_modes_known || ctx->rgb_color_supported != *update.rgb_palette;
+    ctx->color_modes_known = true;
+    ctx->rgb_color_supported = *update.rgb_palette;
+    if (changed && ui.active == ctx && ui.color_grid) {
+      light_control_rebuild_color_grid(ctx);
+      light_control_apply_tab_visibility();
+    }
+  }
+}
+
 inline void subscribe_light_control_state(LightControlCtx *ctx) {
   if (!ctx || ctx->entity_id.empty()) return;
-  ha_subscribe_state(
-    ctx->entity_id,
-    std::function<void(esphome::StringRef)>(
-      [ctx](esphome::StringRef state) {
-        if (!light_modal_context_current(ctx)) return;
-        ctx->available = !ha_state_unavailable_ref(state);
-        ctx->on = is_entity_on_ref(state);
-        light_control_apply_card_visual(ctx);
-        light_control_set_modal_value(ctx, light_control_display_pct(ctx));
-        light_control_apply_modal_power(ctx);
-      })
-  );
-  ha_subscribe_attribute(
-    ctx->entity_id, std::string("brightness"),
-    std::function<void(esphome::StringRef)>(
-      [ctx](esphome::StringRef value) {
-        if (!light_modal_context_current(ctx)) return;
-        int pct = 0;
-        if (!slider_parse_light_brightness_pct(value, pct)) return;
-        ctx->current_pct = pct;
-        light_control_set_modal_value(ctx, light_control_display_pct(ctx));
-      })
-  );
-  ha_subscribe_attribute(
-    ctx->entity_id, std::string("color_temp_kelvin"),
-    std::function<void(esphome::StringRef)>(
-      [ctx](esphome::StringRef value) {
-        if (!light_modal_context_current(ctx)) return;
-        std::string s = string_ref_limited(value, 16);
-        if (s.empty()) return;
-        int kelvin = atoi(s.c_str());
-        if (kelvin <= 0) return;
-        ctx->current_kelvin = kelvin;
-        light_control_set_temp_modal_value(ctx, kelvin);
-        LightControlModalUi &ui = light_control_modal_ui();
-        if (ui.active == ctx) {
-          int pct = light_control_kelvin_to_pct(ctx, kelvin);
-          light_control_update_slider_fill(
-            ui.temp_slider, ui.temp_slider_fill, ui.temp_slider_handle, pct,
-            kelvin_to_fill_color(kelvin, ctx->kelvin_min, ctx->kelvin_max));
-          light_control_update_slider_handle(ui.temp_slider, ui.temp_slider_handle, pct);
-        }
-      })
-  );
-  ha_subscribe_attribute(
-    ctx->entity_id, std::string("supported_color_modes"),
-    std::function<void(esphome::StringRef)>(
-      [ctx](esphome::StringRef value) {
-        if (!light_modal_context_current(ctx)) return;
-        std::string modes = string_ref_limited(value, HA_STATE_TEXT_MAX_LEN);
-        for (char &c : modes) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-        if (modes.empty() || modes == "unknown" || modes == "unavailable") return;
-        bool rgb_supported =
-          modes.find("hs") != std::string::npos ||
-          modes.find("xy") != std::string::npos ||
-          modes.find("rgb") != std::string::npos;
-        bool temperature_supported = modes.find("color_temp") != std::string::npos;
-        bool show_rgb_palette = rgb_supported || !temperature_supported;
-        bool changed = !ctx->color_modes_known || ctx->rgb_color_supported != show_rgb_palette;
-        ctx->color_modes_known = true;
-        ctx->rgb_color_supported = show_rgb_palette;
-        LightControlModalUi &ui = light_control_modal_ui();
-        if (changed && ui.active == ctx && ui.color_grid) {
-          light_control_rebuild_color_grid(ctx);
-          light_control_apply_tab_visibility();
-        }
-      })
-  );
-  ha_subscribe_attribute(
-    ctx->entity_id, std::string("friendly_name"),
-    std::function<void(esphome::StringRef)>(
-      [ctx](esphome::StringRef value) {
-        if (!light_modal_context_current(ctx)) return;
-        ctx->friendly_name = string_ref_limited(value, HA_STATE_TEXT_MAX_LEN);
-        light_control_apply_card_visual(ctx);
-      })
-  );
+  using espcontrol::LightUiState;
+#ifdef USE_ESPCONTROL_LIGHT_UI_INBOX
+  ctx->inbox = std::make_shared<espcontrol::LightUiStateInbox>();
+  light_control_inbox_owners().push_back(ctx);
+  espcontrol::light_ui_pump() = [] {
+    if (!espcontrol::light_ui_work_pending().exchange(false)) return;
+    for (auto *owner : light_control_inbox_owners()) {
+      auto update = owner->inbox->take();
+      if (!light_modal_context_current(owner)) continue;
+      if (update.power || update.brightness || update.kelvin || update.rgb_palette || update.friendly_name)
+        light_control_apply_updates(owner, std::move(update));
+    }
+  };
+
+  const std::weak_ptr<espcontrol::LightUiStateInbox> inbox = ctx->inbox;
+  const auto publish = [inbox](auto field, auto value) {
+    if (auto target = inbox.lock()) {
+      target->publish(field, std::move(value));
+      espcontrol::light_ui_work_pending().store(true);
+    }
+  };
+#else
+  const auto publish = [ctx](auto field, auto value) {
+    if (!light_modal_context_current(ctx)) return;
+    LightUiState update;
+    update.*field = std::move(value);
+    light_control_apply_updates(ctx, std::move(update));
+  };
+#endif
+  ha_subscribe_state(ctx->entity_id, [publish](esphome::StringRef state) {
+    publish(&LightUiState::power,
+            espcontrol::LightUiPower{!ha_state_unavailable_ref(state), is_entity_on_ref(state)});
+  });
+  ha_subscribe_attribute(ctx->entity_id, "brightness", [publish](esphome::StringRef value) {
+    int pct = 0;
+    if (!slider_parse_light_brightness_pct(value, pct)) return;
+    publish(&LightUiState::brightness, pct);
+  });
+  ha_subscribe_attribute(ctx->entity_id, "color_temp_kelvin", [publish](esphome::StringRef value) {
+    const auto text = string_ref_limited(value, 16);
+    const int kelvin = atoi(text.c_str());
+    if (kelvin <= 0) return;
+    publish(&LightUiState::kelvin, kelvin);
+  });
+  ha_subscribe_attribute(ctx->entity_id, "supported_color_modes", [publish](esphome::StringRef value) {
+    std::string modes = string_ref_limited(value, HA_STATE_TEXT_MAX_LEN);
+    for (char &c : modes) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (modes.empty() || modes == "unknown" || modes == "unavailable") return;
+    const bool rgb_supported = modes.find("hs") != std::string::npos ||
+                               modes.find("xy") != std::string::npos ||
+                               modes.find("rgb") != std::string::npos;
+    const bool temperature_supported = modes.find("color_temp") != std::string::npos;
+    publish(&LightUiState::rgb_palette, rgb_supported || !temperature_supported);
+  });
+  ha_subscribe_attribute(ctx->entity_id, "friendly_name", [publish](esphome::StringRef value) {
+    publish(&LightUiState::friendly_name, string_ref_limited(value, HA_STATE_TEXT_MAX_LEN));
+  });
 }
 
 inline lv_coord_t media_volume_card_radius(MediaVolumeCtx *ctx) {

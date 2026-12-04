@@ -1,0 +1,7 @@
+# V3 pilot built with the normal factory setup and API surface.
+packages:
+  factory: !include guition-esp32-p4-jc8012p4a1-v3.factory.yaml
+  display_runtime: !include support/v3_native_display.yaml
+
+esphome:
+  build_path: build/espcontrol-jc8012p4a1-v3-native-pilot

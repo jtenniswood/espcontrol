@@ -9,17 +9,30 @@ production = (root / "components/artwork_image/jpeg_image.cpp").read_text()
 workspace = production.split("struct P4JpegWorkspace {", 1)[1].split(
     "static ppa_client_handle_t p4_ppa_scaler()", 1
 )[0]
-decode = production.split("int JpegDecoder::decode_hardware_", 1)[1].split("\n#endif", 1)[0]
+decode = production.split("struct P4JpegFrame {", 1)[1].split(
+    "\n#ifdef USE_ESPCONTROL_P4_BACKGROUND_JPEG\nP4DecodedJpeg::~P4DecodedJpeg", 1
+)[0]
+
+worker = production.split("P4DecodedJpeg::~P4DecodedJpeg()", 1)[1].split(
+    "\n#endif\n\n#endif", 1
+)[0]
+header = (root / "components/artwork_image/jpeg_image.h").read_text()
+worker_types = header.split("struct P4JpegTarget {", 1)[1].split("\n#endif", 1)[0]
 
 source = r'''
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+#include <mutex>
 #include "image_pipeline_policy.h"
+#include "scanline_resampler.h"
+using namespace esphome::artwork_image;
+#define USE_ESPCONTROL_P4_BACKGROUND_JPEG
 static std::unordered_map<void *, size_t> live;
 static size_t live_bytes = 0, peak_bytes = 0;
 static int allocation_count = 0, fail_allocation = 0;
@@ -42,7 +55,7 @@ static void tracked_free(void *ptr) {
 #define heap_caps_free tracked_free
 #define ESP_LOGW(...) ((void)0)
 #define ESP_LOGD(...) ((void)0)
-#define ESP_LOGI(...) ((void)0)
+#define ESP_LOGI(tag, format, ...) ((void)std::snprintf(nullptr, 0, format, __VA_ARGS__))
 using esp_err_t = int;
 using jpeg_decoder_handle_t = void *;
 using jpeg_dec_buffer_alloc_direction_t = int;
@@ -57,6 +70,20 @@ struct jpeg_decode_cfg_t { int output_format, rgb_order, conv_std; };
 static uint32_t source_size = 64;
 static bool driver_available = true, valid_header = true, scaling_succeeds = true;
 static int driver_error = ESP_OK;
+static std::atomic<bool> *cancel_after_hardware = nullptr;
+static constexpr size_t MAX_JPEG_DOWNLOAD_SIZE = 2 * 1024 * 1024;
+template<typename T> struct RAMAllocator {
+  T *allocate(size_t size) { return static_cast<T *>(tracked_alloc(size)); }
+  void deallocate(T *data, size_t) { tracked_free(data); }
+};
+struct Color { uint8_t r, g, b, alpha; };
+namespace display {
+struct ColorUtil {
+  static uint16_t color_to_565(Color color) {
+    return ((color.r >> 3) << 11) | ((color.g >> 2) << 5) | (color.b >> 3);
+  }
+};
+}
 static jpeg_decoder_handle_t p4_jpeg_decoder() {
   return driver_available ? &driver_available : nullptr;
 }
@@ -74,12 +101,17 @@ static void *jpeg_alloc_decoder_mem(size_t size, jpeg_decode_memory_alloc_cfg_t 
   *capacity = p ? size : 0;
   return p;
 }
-static int jpeg_decoder_get_info(uint8_t *, size_t, jpeg_decode_picture_info_t *info) {
+static int jpeg_decoder_get_info(const uint8_t *, size_t, jpeg_decode_picture_info_t *info) {
   *info = {source_size, source_size, 0};
   return valid_header ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 }
 static int jpeg_decoder_process(jpeg_decoder_handle_t, jpeg_decode_cfg_t *, uint8_t *,
-                                size_t, uint8_t *, size_t capacity, uint32_t *written) {
+                                size_t, uint8_t *pixels, size_t capacity, uint32_t *written) {
+  for (size_t i = 0; i < capacity; i += 2) {
+    pixels[i] = 0xE0;
+    pixels[i + 1] = 0x07;
+  }
+  if (cancel_after_hardware) cancel_after_hardware->store(true);
   *written = capacity;
   return driver_error;
 }
@@ -124,7 +156,9 @@ static bool p4_scale_rgb565(const uint8_t *source, uint32_t, uint32_t, uint32_t,
 }
 '''
 source += "struct P4JpegWorkspace {" + workspace
-source += "int JpegDecoder::decode_hardware_" + decode
+source += "struct P4JpegFrame {" + decode
+source += "struct P4JpegTarget {" + worker_types
+source += "P4DecodedJpeg::~P4DecodedJpeg()" + worker
 source += r'''
 int main() {
   uint8_t compressed[128]{};
@@ -222,13 +256,42 @@ int main() {
   check_peak(ImageResizeMode::COVER, true, "P4 hardware scale");
   check_peak(ImageResizeMode::COVER, false, "P4 scale fallback");
   check_peak(ImageResizeMode::FIT, true, "P4 fit");
+  compressed[0] = 0xFF;
+  compressed[1] = 0xD8;
+  source_size = 128;
+  const P4JpegTarget target{32, 32, false, false, true};
+  std::atomic<bool> cancelled{false};
+  {
+    P4DecodedJpeg frame;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
+    assert(frame.data && frame.size == 32 * 32 * 2);
+    assert(frame.geometry.width == 32 && frame.geometry.height == 32);
+    assert(live.size() == 1 && live.count(frame.data) == 1);
+    for (size_t offset = 0; offset < frame.size; offset += 2)
+      assert(frame.data[offset] == 0xE0 && frame.data[offset + 1] == 0x07);
+  }
+  assert(live.empty());
+  for (int nth = 1; nth <= 4; ++nth) {
+    fail_allocation = allocation_count + nth;
+    P4DecodedJpeg frame;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
+    assert(!frame.data && live.empty());
+  }
+  fail_allocation = 0;
+  {
+    cancel_after_hardware = &cancelled;
+    P4DecodedJpeg frame;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
+    assert(!frame.data && live.empty());
+  }
 }
 '''
 
 with tempfile.TemporaryDirectory() as tmp:
     cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
     cpp.write_text(source)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17",
+    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++20",
+                    "-I", str(root / "components/artwork_image"),
                     "-Wall", "-Wextra", "-Werror", "-Wno-unused-variable",
                     "-I" + str(root / "components/artwork_image"), str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
