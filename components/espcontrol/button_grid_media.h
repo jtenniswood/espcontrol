@@ -3584,7 +3584,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct - 1, true, true);
+      media_control_apply_volume_percent(ui.active, pct - espcontrol::media::volume_increment, true, true);
     }, LV_EVENT_CLICKED, nullptr);
   }
   if (ui.volume_plus_btn) {
@@ -3593,7 +3593,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct + 1, true, true);
+      media_control_apply_volume_percent(ui.active, pct + espcontrol::media::volume_increment, true, true);
     }, LV_EVENT_CLICKED, nullptr);
   }
   media_control_refresh_volume_controls(ctx);
@@ -4120,7 +4120,8 @@ inline lv_obj_t *media_control_create_speaker_volume_button(
     if (!row->available || !row->volume_known) return;
     const bool increase = reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)) != 0;
     row->volume_pct = media_group_step_volume(
-      row->volume_pct, increase, media_control_volume_max_pct(ctx));
+      row->volume_pct, increase, media_control_volume_max_pct(ctx),
+      espcontrol::media::volume_increment);
     media_control_set_group_volume_target(
       ctx, row->entity_id, row->volume_pct, row->available);
     if (row->entity_id == ctx->entity_id) {

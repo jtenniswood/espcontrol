@@ -512,6 +512,10 @@ export const ENTITY_CATALOG = {
         "screen_language"
       ]
     },
+    "screen_volume_increment": {
+      "domain": "select",
+      "name": "Screen: Volume Increment"
+    },
     "screen_clock_format": {
       "domain": "select",
       "name": "Screen: Clock Format"
@@ -898,6 +902,7 @@ export const ENTITY_CATALOG = {
       "screen_timezone",
       "screen_active_timezone",
       "screen_language",
+      "screen_volume_increment",
       "screen_clock_format",
       "screen_ntp_server_1",
       "screen_ntp_server_2",
