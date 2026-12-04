@@ -175,7 +175,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -354,7 +354,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -1748,7 +1748,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
