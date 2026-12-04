@@ -90,15 +90,16 @@ void resource_failure_completion() {
   options.retain_completed = true;
   assert(runtime.request(0, token, "https://test/image", options));
   image.ready = true;
+  image.animated = true;
   image.reply();
   const auto asset = runtime.snapshot(0, token).asset;
-  assert(asset);
+  assert(asset && runtime.snapshot(0, token).animated);
   assert(runtime.request(0, token, "https://test/expanded", options));
   const auto failed_generation = image.generation;
   image.resource_failure = true;
   image.reply(false);
   auto state = runtime.snapshot(0, token);
-  assert(state.ready && state.failed && state.resource_failure && state.asset == asset);
+  assert(state.ready && state.failed && state.resource_failure && state.asset == asset && state.animated);
   assert(runtime.request(0, token, "https://test/replacement", options));
   assert(!image.resource_failure && !runtime.snapshot(0, token).resource_failure);
   image.resource_failure = true;
@@ -111,9 +112,10 @@ void resource_failure_completion() {
   assert(state.failed && !state.resource_failure && state.asset == asset);
   assert(runtime.request(0, token, "https://test/success", options));
   image.resource_failure = true;  // A stale transport flag cannot taint success.
+  image.animated = false;
   image.reply();
   state = runtime.snapshot(0, token);
-  assert(state.ready && !state.failed && !state.resource_failure && state.asset != asset);
+  assert(state.ready && !state.failed && !state.resource_failure && state.asset != asset && !state.animated);
   image.accept = false;
   assert(!runtime.request(0, token, "https://test/not-started", options));
   assert(runtime.snapshot(0, token).failed && !runtime.snapshot(0, token).resource_failure);
