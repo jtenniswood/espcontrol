@@ -7,6 +7,7 @@
 #include <cassert>
 #include <new>
 
+#include "expanded_image_back_button.h"
 #include "page_cover_art_frame.h"
 #include "page_expanded_image_view.h"
 #include "page_lvgl_dispatch.h"
@@ -115,15 +116,7 @@ class PageExpandedImageModalPort final : public PageModalPort {
     r.back = shell.close_btn;
     if (!r.overlay || !r.panel || !r.back) return false;
     control_modal_block_close_for(350);
-    control_modal_style_translucent_chrome_button(r.back);
-    if (control_modal_uses_compact_portrait_tuning(shell.layout)) {
-      const auto size = control_modal_scaled_px(58, shell.layout.short_side);
-      if (size > shell.layout.back_size) {
-        lv_obj_set_size(r.back, size, size);
-        lv_obj_set_style_radius(r.back, size / 2, LV_PART_MAIN);
-        lv_obj_align(r.back, LV_ALIGN_TOP_LEFT, shell.layout.back_inset_x, shell.layout.back_inset_y);
-      }
-    }
+    image_card_style_modal_back_button(r.back, shell.layout);
     r.surface = lv_obj_create(r.panel);
     r.loading = lv_obj_create(r.panel);
     if (!r.surface || !r.loading) return false;
