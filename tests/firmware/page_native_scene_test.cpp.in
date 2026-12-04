@@ -279,8 +279,9 @@ struct Platform : PageNativeScenePlatform {
     if(grid)lv_obj_set_style_bg_color(grid,lv_color_hex(palette.background),LV_PART_MAIN);
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
-  bool screen_off{false};
+  bool dimmed{false}, screen_off{false};
   bool grid_active() const override { return shown; }
+  bool grid_dimmed() const override { return dimmed; }
   bool grid_screen_off() const override { return screen_off; }
   bool input_allowed() const override { return input; }
   std::string_view base_url() const override { return "https://ha.example"; }
@@ -488,6 +489,43 @@ void navigation_and_state() {
   assert(h.scene->active_page()==0);
   assert(h.scene->request_settings(epoch));
   PageNativeModalBank::instance->runtime().dismiss(); h.scene->loop();
+}
+void dimmed_cards_update_with_input_blocked() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  const Document doc(limits, ";;Reading;Auto;sensor.room;;sensor;text;");
+  h.apply(doc);
+  const auto& toggle = h.widgets[0];
+  const auto& sensor = h.widgets[8];
+  coordinator.report("switch.one", "", "off");
+  coordinator.report("sensor.room", "", "Before dim");
+  h.scene->loop();
+  assert(!lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "Before Dim");
+
+  h.platform.shown = false;
+  h.platform.dimmed = true;
+  h.platform.input = false;
+  coordinator.report("switch.one", "", "on");
+  coordinator.report("sensor.room", "", "While dimmed");
+  h.scene->loop();
+  assert(lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "While Dimmed");
+
+  const auto sent = sends;
+  lv_obj_send_event(toggle.button, LV_EVENT_PRESSED, nullptr);
+  h.platform.dimmed = false;
+  h.platform.shown = true;
+  h.platform.input = true;
+  h.scene->loop();
+  lv_obj_send_event(toggle.button, LV_EVENT_RELEASED, nullptr);
+  lv_obj_send_event(toggle.button, LV_EVENT_CLICKED, nullptr);
+  h.scene->loop();
+  assert(sends == sent);
+
+  click(toggle.button);
+  h.scene->loop();
+  assert(sends == sent + 1 && sent_entity == "switch.one");
 }
 void live_temperature_policy() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
@@ -1734,6 +1772,7 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);

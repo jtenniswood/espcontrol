@@ -56,6 +56,7 @@ public:
   // Read-only current display/wake policy. Critical alarm presentation may
   // update that policy synchronously, so the scene samples it after callbacks.
   virtual bool grid_active() const = 0;
+  virtual bool grid_dimmed() const = 0;
   virtual bool grid_screen_off() const { return false; }
   virtual bool input_allowed() const = 0;
   virtual std::string_view base_url() const = 0;
@@ -99,7 +100,10 @@ class PageNativeScene final : public ApplicationSceneRuntime,
                               public ApplicationSceneNavigation,
                               public PageImageOrigin,
                               public PageQrOrigin {
-  enum class GridDisplay { ACTIVE, SCREEN_OFF, TAKEOVER };
+  enum class GridDisplay { ACTIVE, DIMMED, SCREEN_OFF, TAKEOVER };
+  static bool grid_renders_cards(GridDisplay display) {
+    return display == GridDisplay::ACTIVE || display == GridDisplay::DIMMED;
+  }
   class ModalOrigin final : public PageModalImageOrigin {
   public:
     explicit ModalOrigin(PageNativeScene &scene) : scene_(scene) {}
@@ -476,7 +480,7 @@ public:
     reconcile_cover();
     input_.settle();
     process_ui_request();
-    if (layout_dirty_ && grid_display_ == GridDisplay::ACTIVE) {
+    if (layout_dirty_ && grid_renders_cards(grid_display_)) {
       layout_dirty_ = false;
       view_.settle_layout();
       renderer_.refresh();
@@ -494,7 +498,7 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
-    if (grid_display_ == GridDisplay::ACTIVE) renderer_.update_visible();
+    if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;
       platform_.chrome(store_.active(), renderer_.active_page(), settings_);
@@ -996,7 +1000,10 @@ private:
   }
   void reconcile_display() {
     auto next = GridDisplay::TAKEOVER;
-    if (!espcontrol::screensaver_pin().locked()) {
+    // Dim keeps the dashboard visible behind the wake guard.
+    if (platform_.grid_dimmed()) {
+      next = GridDisplay::DIMMED;
+    } else if (!espcontrol::screensaver_pin().locked()) {
       if (platform_.grid_active())
         next = GridDisplay::ACTIVE;
       else if (platform_.grid_screen_off() && grid_display_ != GridDisplay::TAKEOVER)
@@ -1005,17 +1012,17 @@ private:
     if (next == grid_display_) return;
     advance_chrome();
     commands_.cancel();
-    if (next == GridDisplay::ACTIVE) {
-      if (renderer_.suspended()) renderer_.resume();
-    } else {
+    if (grid_renders_cards(next) && renderer_.suspended())
+      renderer_.resume();
+    if (next != GridDisplay::ACTIVE) {
       input_.cover(true);
       modals_.runtime().display_takeover(true);
       if (next == GridDisplay::TAKEOVER) {
         renderer_.suspend();
         image_resources_.retire_active();
       } else {
-        // Screen Off has no replacement artwork. Keep the bound dashboard
-        // pixels and source state. Visibility already pauses GIF playback.
+        // Dim and Screen Off keep the bound dashboard pixels and source
+        // state. Visibility already pauses GIF playback.
         expanded_.retire();
         modal_images_.retire();
       }
