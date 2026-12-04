@@ -17,6 +17,7 @@ import {
     normalizeHomeAssistantArtworkEndpointMode,
     normalizeHour,
     normalizeLanguage,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeNtpServer,
     normalizeScheduleClockBrightness,
     normalizeScheduleDimmedBrightness,
@@ -596,6 +597,15 @@ export function createAppStateEventHandlersFeature(
                 }
                 syncLanguageSelect(runtime);
                 renderPreview();
+            },
+            "select-screen__volume_increment": function (val?: unknown, d?: { value?: unknown }) {
+                const value = String(d?.value ?? val ?? "");
+                if (!VOLUME_INCREMENT_OPTIONS.includes(value)) return;
+                state.volumeIncrement = value;
+                if (els.setVolumeIncrement) {
+                    els.setVolumeIncrement.value = value;
+                    els.setVolumeIncrement.disabled = false;
+                }
             },
             "select-screen__clock_format": function (this: any, val?: any, d?: any) {
                 state.clockFormat = d.value || val || state.clockFormat;
