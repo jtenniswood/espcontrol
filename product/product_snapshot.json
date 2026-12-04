@@ -11,7 +11,7 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 45,
-    "entityNames": 118,
+    "entityNames": 119,
     "icons": 503,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
@@ -7866,6 +7866,14 @@
           "screen__language",
           "screen_language"
         ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_volume_increment",
+        "domain": "select",
+        "name": "Screen: Volume Increment",
         "groups": [
           "settings"
         ]

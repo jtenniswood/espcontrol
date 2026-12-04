@@ -23,8 +23,7 @@ source = r'''
 #include <string>
 #include <vector>
 #include "media_group_discovery.h"
-
-namespace espcontrol::media { enum class VolumeControlMode { ABSOLUTE, RELATIVE }; }
+#include "media_volume_capability.h"
 using lv_coord_t = int;
 struct lv_timer_t {};
 constexpr int LV_OBJ_FLAG_CLICKABLE = 1, LV_OBJ_FLAG_EVENT_BUBBLE = 2;
@@ -216,6 +215,19 @@ int main() {
   assert(ctx.group_volume_states[0].volume_pct == 28);
   assert(ctx.group_volume_states[1].volume_pct == 34);
   assert(row_refreshes == 4 && group_refreshes == 4);
+  // A live setting change affects the next tap and still respects both limits.
+  auto &increment = espcontrol::media::volume_increment;
+  increment = 5;
+  office.volume_pct = 44; click(plus);
+  assert(commands.back().entity == office.entity_id && commands.back().volume == 49);
+  click(plus);
+  assert(commands.back().volume == 50);
+  increment = 10;
+  kitchen.volume_pct = 15; click(minus);
+  assert(commands.back().entity == kitchen.entity_id && commands.back().volume == 5);
+  click(minus);
+  assert(commands.back().volume == 0);
+  increment = 1;
   // Preserve the limit behavior and route repeated taps to the same speaker.
   office.volume_pct = 49;
   click(plus); click(plus);
@@ -231,7 +243,7 @@ int main() {
   assert(commands.back().volume == 79 && ctx.group_volume_states[0].volume_pct == 79);
   assert(ctx.current_pct == 50 && ctx.pending_pct == 50);
   // Relative-only players retain the raw scale used by their direct readings.
-  ctx.volume_control_mode = espcontrol::media::VolumeControlMode::RELATIVE;
+  ctx.volume_control_mode = espcontrol::media::VolumeControlMode::STEP;
   office.volume_pct = 80; click(primary_minus);
   assert(ctx.current_pct == 79 && ctx.pending_pct == 79);
   ctx.volume_control_mode = espcontrol::media::VolumeControlMode::ABSOLUTE;
