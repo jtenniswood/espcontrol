@@ -10,8 +10,8 @@ inline constexpr uint32_t BACKLIGHT_FADE_SAMPLE_MS = 16;
 // Keep the light's current brightness aligned with direct PWM samples so a
 // replacement fade (or normal light transition) starts at the visible level.
 // Internal samples must not publish a new user setting or write preferences.
-template<typename Light, typename Output>
-void apply_backlight_fade_level(Light *light, Output *output, float level) {
+template<typename Light>
+void apply_backlight_fade_level(Light *light, float level) {
   auto call = light->make_call();
   call.set_state(level > 0.0f);
   call.set_brightness(level);
@@ -20,8 +20,8 @@ void apply_backlight_fade_level(Light *light, Output *output, float level) {
   call.set_save(false);
   call.perform();
   // ESPHome schedules its output write for the next light loop. Apply this
-  // sample now as well, before a redraw can delay that loop.
-  output->set_level(level);
+  // sample through the same output now, before a redraw can delay that loop.
+  light->get_output()->write_state(light);
 }
 
 // Sample brightness from elapsed time. A busy loop skips overdue samples

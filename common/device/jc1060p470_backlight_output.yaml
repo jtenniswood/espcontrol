@@ -1,15 +1,15 @@
 - platform: ledc
   pin: GPIO23
-  id: backlight_ledc_output
+  id: gpio_backlight_pwm
   frequency: ${backlight_pwm_frequency}
 
 # Map at the output so light updates and direct fade samples use the same curve.
 - platform: template
   type: float
-  id: gpio_backlight_pwm
+  id: backlight_curve_output
   write_action:
     - output.set_level:
-        id: backlight_ledc_output
+        id: gpio_backlight_pwm
         level: !lambda |-
           // Halve 1% duty, then blend back to the linear response at 10%.
           if (state <= 0.01f) return 0.5f * state;

@@ -35,7 +35,8 @@ struct Fixture {
     void current_values_as_brightness(float *out) {
       *out = current_values.is_on() ? stored_level : 0.0f;
     }
-    void set_level(float value) { physical_level = value; }
+    Light *get_output() { return this; }
+    void write_state(Light *state) { state->current_values_as_brightness(&physical_level); }
     struct Call {
       Light &light;
       float target{0};
@@ -58,7 +59,7 @@ struct Fixture {
         if (save) ++light.saves;
         // Model the output after ESPHome finishes the requested transition.
         light.stored_level = target;
-        light.physical_level = on ? target : 0.0f;
+        if (publish) light.write_state(&light);
       }
     };
     Call make_call() { return Call{*this, remote_values.brightness, remote_values.on}; }
@@ -99,7 +100,7 @@ int main() {
     auto &light = fixture.display_backlight;
     if (fade_out) {
       for (float level : {0.8f, 0.4f, 0.01f, 0.0f}) {
-        apply_backlight_fade_level(&light, &light, level);
+        apply_backlight_fade_level(&light, level);
         CHECK(light.remote_values.is_on());
         CHECK(light.publications == 0);
         CHECK(light.saves == 0);
@@ -146,13 +147,13 @@ int main() {
       controller.request(DisplayRequestSource::IDLE_TIMER, DisplayMode::DISPLAY_OFF);
       const auto first = controller.resolve();
       CHECK(controller.start_transition(first, fixture.now_ms));
-      apply_backlight_fade_level(&light, &light, initial);
+      apply_backlight_fade_level(&light, initial);
       BacklightFade fade;
       fade.start(initial, 0.0f, fixture.now_ms, DISPLAY_OFF_FADE_OUT_MS);
       for (uint32_t elapsed : {0u, 100u, 200u, 400u}) {
         if (elapsed > interrupted_ms) break;
         const float sample = fade.level(fixture.now_ms + elapsed);
-        apply_backlight_fade_level(&light, &light, sample);
+        apply_backlight_fade_level(&light, sample);
       }
       const float before = light.physical_level;
       CHECK(controller.request(DisplayRequestSource::PRESENCE_SENSOR, DisplayMode::DISPLAY_OFF));
@@ -162,7 +163,7 @@ int main() {
       fixture.start_fade();
       const float first_replacement_sample = fixture.screensaver_fade_out.level(fixture.now_ms);
       CHECK(std::fabs(first_replacement_sample - before) < 0.00001f);
-      apply_backlight_fade_level(&light, &light, first_replacement_sample);
+      apply_backlight_fade_level(&light, first_replacement_sample);
       CHECK(std::fabs(light.physical_level - before) < 0.00001f);
       CHECK(!controller.complete_transition(first, fixture.now_ms));
       CHECK(light.remote_values.get_brightness() == 0.8f);

@@ -244,7 +244,7 @@ output: !include ../../../common/device/jc1060p470_backlight_output.yaml
 
 light:
   - platform: monochromatic
-    output: gpio_backlight_pwm
+    output: backlight_curve_output
     name: Display Backlight
     icon: mdi:lightbulb-on
     id: display_backlight
