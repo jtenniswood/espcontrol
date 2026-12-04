@@ -36,6 +36,8 @@ constexpr int HTTP_EVENT_ON_HEADER = 1, HTTP_EVENT_ON_DATA = 2, HTTP_EVENT_DISCO
 constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;
 constexpr int LOCAL_ARTWORK_HTTP_TIMEOUT_MS = 6500;
 #define ESP_LOGE(...) ((void)0)
+static void ignore_debug_log(const char *, ...) {}
+#define ESP_LOGD(tag, ...) ignore_debug_log(__VA_ARGS__)
 uint32_t millis() { return 100; }
 struct ArtworkImage {};
 namespace http_request { struct Header { std::string name, value; }; }
