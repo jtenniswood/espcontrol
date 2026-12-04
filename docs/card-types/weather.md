@@ -10,7 +10,7 @@ description:
 
 *Illustrative screen with sample data and custom card colours: current conditions, today and tomorrow above an eight-day forecast.*
 
-Show current conditions or daily forecasts from a Home Assistant weather entity. Tap a forecast card for wind and rain details.
+Show current conditions or daily forecasts from a Home Assistant weather entity. Tap a forecast card for daily high and low temperatures, wind speed, and precipitation chance and amount when available.
 
 ## Setting Up a Weather Card
 

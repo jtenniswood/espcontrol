@@ -1,4 +1,5 @@
 import { state } from "../state/app_instance";
+import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import { cardContractCard } from "../generated/card_contract";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { PREVIEW_THEME_COLORS, defaultCardBackgroundColor, previewEffectiveTheme } from "../state/preview_theme";
@@ -207,7 +208,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 var slotSz: any = c.sizes[slot];
                 var cardOffColor: any = configOptionValue(b.options, "card_off_color").replace(/^#/, "").toUpperCase();
                 if (!/^[0-9A-F]{6}$/.test(cardOffColor)) cardOffColor = "";
-                if (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) {
+                if ((b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) || actionCardSupportsConditionalColours(b)) {
                     const fallback = sensorColorFallback(b.options);
                     if (fallback) cardOffColor = fallback === "theme" ? "" : fallback;
                 }

@@ -11,7 +11,7 @@ Set your timezone first. Use **Apply Configuration** for changes that require a 
 
 ## Preferences
 
-Open **System > Preferences** for language, local time, temperature units, and forecast order.
+Open **System > Preferences** for language, local time, temperature units, forecast order, and volume increments.
 
 ### Language
 
@@ -64,6 +64,12 @@ The order updates immediately in the Today, Tomorrow and Week cards, their setup
 3. Turn **Show Degree Symbol** off if you want numbers without the `°C` or `°F` suffix.
 
 The bar shows one temperature sensor. Hiding its preview item keeps the sensor saved. **Screen > Appearance > Clock Bar > Show Clock Bar** controls visibility of the entire bar.
+
+### Media
+
+Open **System > Preferences > Media** and set **Volume Increment** to **1%**, **5%**, or **10%**. The default is **1%**. A 5% step takes a player from 30% to 35% with one tap.
+
+The setting applies to the panel’s volume +/− buttons, including group and individual speaker controls. Players that only support volume up/down use the step provided by their Home Assistant integration. The setting takes effect immediately and is included in backups.
 
 <span id="system"></span>
 

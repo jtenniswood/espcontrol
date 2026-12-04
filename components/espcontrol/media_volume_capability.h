@@ -7,6 +7,8 @@ namespace espcontrol::media {
 constexpr int SUPPORT_VOLUME_SET = 4;
 constexpr int SUPPORT_VOLUME_STEP = 1024;
 
+inline int volume_increment = 1;
+
 enum class VolumeControlMode : uint8_t {
   ABSOLUTE = 0,
   STEP = 1,

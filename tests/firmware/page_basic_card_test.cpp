@@ -197,6 +197,46 @@ void profile(const DeviceUiLimits &limits) {
     reading = read_basic_card(card, {17, 0}, state);
     assert(reading.numeric && reading.sensor_color == 0x789ABC);
   }
+  {
+    const Fixture separate(limits,
+        "script.ac;Air conditioner;Flash;Auto;script.turn_on;;action;;"
+        "state_entity=sensor.counter,state_precision=0,card_off_color=123456,"
+        "color_rules=2/climate.office/theme/eq/cool/3C64DE/eq/heat/E67E22/eq/fan_only/64AD54/na/888888/rgb");
+    PageCardDependencies dependencies;
+    Arena arena;
+    Subscriptions subscriptions;
+    PageEntityStateRuntime state(dependencies, arena, subscriptions, {32, 32, 2048});
+    BasicCardDefinition card;
+    TextPool text;
+    assert(prepare_basic_card(separate.store, 0, card, &text));
+    assert(card.kind == BasicCardKind::ACTION && card.push_feedback && !card.custom_off);
+    assert(state.prepare(separate.store));
+    state.activate_prepared(separate.store);
+    assert(subscriptions.bindings.size() == 2);
+    subscriptions.send("sensor.counter", "", "42");
+    for (const auto &[mode, expected] : std::initializer_list<std::pair<const char *, std::optional<uint32_t>>>{
+        {"cool", 0x3C64DE}, {"heat", 0xE67E22}, {"fan_only", 0x64AD54},
+        {"off", std::nullopt}, {"unavailable", 0x888888}, {"#A1B2C3", 0xA1B2C3}}) {
+      subscriptions.send("climate.office", "", mode);
+      const auto reading = read_basic_card(card, {17, 0}, state);
+      assert(reading.numeric && reading.on && std::strcmp(reading.number, "42") == 0);
+      assert(reading.sensor_color == expected);
+    }
+
+    for (const auto *config : {
+        "input_boolean.test;Shortcut;Flash;Auto;input_boolean.toggle;;action;;color_rules=1//eq/on/123456",
+        "script.ac;AC;Flash;Auto;script.turn_on;;action;;state_entity=input_boolean.test,state_precision=icon,color_rules=1//eq/on/123456"}) {
+      const Fixture default_source(limits, config);
+      assert(prepare_basic_card(default_source.store, 0, card, &text));
+      assert(state.prepare(default_source.store));
+      state.activate_prepared(default_source.store);
+      assert(subscriptions.bindings.size() == 1);
+      subscriptions.send("input_boolean.test", "", "on");
+      const auto reading = read_basic_card(card, {17, 0}, state);
+      assert(reading.sensor_color == 0x123456);
+      assert(reading.on == (card.action_display == BasicActionDisplay::ICON));
+    }
+  }
   Fixture sensor(limits,";;Gauge;Gauge;sensor.temp; °C ;sensor;1;active_color,card_off_color=336699,card_active_color=custom,card_on_color=FF8C00");
   BasicCardDefinition definition;assert(prepare_basic_card(sensor.store,0,definition));assert(definition.kind==BasicCardKind::NUMBER);
   assert(definition.unit==u8"°C"&&definition.precision==1&&definition.active_color);assert(definition.custom_off&&definition.custom_on);
@@ -215,9 +255,13 @@ void profile(const DeviceUiLimits &limits) {
   subs.send("sensor.temp","","1.2345");
   assert(std::strcmp(read_basic_card(invalid_precision,{17,0},state).number,"1.235")==0);
   ++subs.generation;assert(!read_basic_card(definition,{17,0},state).numeric);
-  for (const auto& text : {std::string("alarm.test;;;;;;alarm_control;;")}) {
-    Fixture unsupported(limits,text);assert(!prepare_basic_card(unsupported.store,0,definition));
-  }
+  Fixture unsupported(limits, "calendar.room;Family Calendar;Auto;Auto;;;family_calendar;;calendar_view=day");
+  assert(prepare_basic_card(unsupported.store, 0, definition));
+  assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Family Calendar");
+  assert(definition.entity.empty() && !definition.ha_input && !definition.confirmation);
+  assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "family_calendar");
+  assert(unsupported.store.source_size() == unsupported.size);
+  assert(std::memcmp(unsupported.store.source_document(), unsupported.document.data(), unsupported.size) == 0);
   Fixture toggle(limits,"light.test;;Lightbulb;Lightbulb;sensor.temp;%;;2;");assert(prepare_basic_card(toggle.store,0,definition));assert(definition.kind==BasicCardKind::TOGGLE);
   assert(state.prepare(toggle.store));state.activate_prepared(toggle.store);subs.send("light.test",""," ON ");subs.send("sensor.temp","","45.25");
   value=read_basic_card(definition,{17,0},state);assert(value.on&&value.numeric&&std::strcmp(value.number,"45.25")==0);

@@ -66,10 +66,11 @@ export function createSensorColorRulesEditor(
     extended: boolean,
     renderCard: (sample: string | null) => string,
     normalColour: (fallback: string) => string,
+    entityPlaceholder = "Use the displayed sensor",
 ) {
     const element = document.createElement("div");
     element.className = "sp-card-color-editor";
-    const entity = entityInput(idPrefix + "color-entity", data.entity, "Use the displayed sensor");
+    const entity = entityInput(idPrefix + "color-entity", data.entity, entityPlaceholder);
     element.appendChild(fields.fieldWithControl("Colour entity (optional)", entity.id, entity));
 
     const rules = document.createElement("div");

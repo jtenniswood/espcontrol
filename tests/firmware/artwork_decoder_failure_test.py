@@ -87,7 +87,7 @@ struct ArtworkImage {
   size_t get_decode_buffer_size_() const { return get_buffer_size_(decode_buffer_width_, decode_buffer_height_); }
   size_t retired_buffer_bytes_() const { return 0; }
   void cleanup_retired_buffers_(bool) { retired_buffers_.clear(); }
-  void fill_fit_background_() {}
+  void initialize_decode_buffer_() {}
   void suspend_hidden_animations_() {}
   size_t resize_(int, int);
   bool create_decoder_(ImageFormat, size_t);

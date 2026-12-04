@@ -105,6 +105,8 @@ export function normalizeCoverArtDelay(value: unknown): number {
   return Math.round(n);
 }
 
+export const VOLUME_INCREMENT_OPTIONS: readonly string[] = ["1", "5", "10"];
+
 export const DEFAULT_ALARM_DELAY_ENTRY_ANNOUNCEMENT = "Please disarm the alarm";
 export const DEFAULT_ALARM_DELAY_EXIT_ANNOUNCEMENT = "Alarm arming, please leave the house";
 
