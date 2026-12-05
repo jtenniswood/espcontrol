@@ -291,7 +291,7 @@ struct Platform : PageNativeScenePlatform {
   bool retain_cache(uint16_t,uint16_t) const override { return false; }
   uint32_t cache_ttl_ms() const override { return 0; }
   void critical(bool on) override { critical_active=on; }
-  void alarm_failure(PageAlarmFailure) override {}
+  void alarm_failure(PageAlarmFailure, const lv_font_t*) override {}
   void chrome(const PageStore&,PageId p,bool active) override { ++chrome_updates; page=p; settings=active; }
 };
 struct Document {

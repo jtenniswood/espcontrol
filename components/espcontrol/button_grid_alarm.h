@@ -763,7 +763,8 @@ inline lv_coord_t alarm_failure_banner_width(AlarmCardCtx *ctx) {
   return width;
 }
 
-inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message) {
+inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message,
+                               const lv_font_t *label_font = nullptr) {
   alarm_hide_toast();
   AlarmToastUi &ui = alarm_toast_ui();
   lv_coord_t width = alarm_failure_banner_width(ctx);
@@ -772,7 +773,8 @@ inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message) {
 
   lv_obj_t *label = lv_label_create(ui.box);
   lv_label_set_display_text(label, message.empty() ? espcontrol_i18n("Alarm action failed") : espcontrol_i18n(message).c_str());
-  if (ctx && ctx->label_font) lv_obj_set_style_text_font(label, ctx->label_font, LV_PART_MAIN);
+  if (ctx && !label_font) label_font = ctx->label_font;
+  if (label_font) lv_obj_set_style_text_font(label, label_font, LV_PART_MAIN);
   lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);

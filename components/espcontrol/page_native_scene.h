@@ -68,7 +68,7 @@ public:
   virtual uint32_t cache_ttl_ms() const = 0;
   virtual PageImageTargetSize image_modal_size(int) const { return {}; }
   virtual void critical(bool active) = 0;
-  virtual void alarm_failure(PageAlarmFailure) = 0;
+  virtual void alarm_failure(PageAlarmFailure, const lv_font_t *label_font) = 0;
   // Called from safe maintenance only, after the current view/panel settles.
   virtual void chrome(const PageStore &, PageId, bool settings) = 0;
   // Immutable firmware-lifetime palette, sampled in safe scene maintenance.
@@ -208,7 +208,12 @@ class PageNativeScene final : public ApplicationSceneRuntime,
     }
     void critical(bool active) override { scene_.platform_.critical(active); }
     void failure(PageAlarmFailure failure) override {
-      scene_.platform_.alarm_failure(failure);
+      const auto page = scene_.renderer_.active_page();
+      const auto &theme = scene_.theme_;
+      const auto *label_font = page != 0 && page != NO_PAGE && theme.child_label_font
+                                   ? theme.child_label_font
+                                   : theme.label_font;
+      scene_.platform_.alarm_failure(failure, label_font);
     }
 
   private:
