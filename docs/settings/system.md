@@ -91,8 +91,6 @@ Choose **Export** and keep the downloaded file somewhere safe. Export waits for 
 
 Backups do not include Wi-Fi login details, the Home Assistant encryption key, or the touchscreen PIN. They can contain passwords from Wifi Sharing cards and private card settings, so keep the file private.
 
-On panels with image storage, the browser can export your card background images with the backup. If an image cannot be read, retry, cancel, or choose a configuration-only export. If you see an image-storage banner, follow [Enable Image Storage](/features/image-storage) to save your settings before reinstalling over USB.
-
 ### Automatic Backups
 
 Firmware with the backup API supports `GET /api/v1/backup`. Download a JSON backup without opening the setup page:
@@ -116,8 +114,6 @@ Nested-page backups require firmware that supports those pages and must be resto
 4. Set your touchscreen PIN again: importing clears the destination's PIN.
 
 A backup from a compatible, different-sized panel can change the visible layout. Check it afterward. Restoring a name uses the destination panel's own hardware suffix and restarts it after the restore.
-
-Image files are staged until the restored card settings are saved, then committed before other display settings and any panel-name restart. If a later setting fails, the saved layout keeps its images. If the connection drops during the layout save, check the display before retrying; recovery keeps images referenced by the saved layout and cleans up unused staged files. Configuration-only backups can also be restored on panels without image storage.
 
 ### Compatibility Notes
 
