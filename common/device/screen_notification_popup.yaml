@@ -187,7 +187,13 @@ script:
       image_source: string
       image_fit: bool
       image_entity: bool
+      tracked: bool
+      wake: bool
     then:
+      - lambda: |-
+          const auto &popup = notification_popup();
+          if (popup.tracked())
+            id(notification_delivery_event).execute("esphome.notification_superseded", popup.message_id);
       - script.stop: notification_autodismiss
       - script.stop: notification_present
       - script.stop: image_notif_entity_timeout
@@ -205,8 +211,9 @@ script:
           }
           const bool acquire = popup.begin(title, message, message_id, timeout_sec, image);
           popup.fit = image_fit;
+          if (tracked) popup.track(millis());
           if (acquire) {
-            if (!alarm_display_takeover_active()) id(screensaver_wake).execute();
+            if (wake && !alarm_display_takeover_active()) id(screensaver_wake).execute();
             id(display_takeover_begin).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
           }
       - script.execute: notification_present
@@ -222,9 +229,21 @@ script:
     then:
       - script.wait: screensaver_wake
       - wait_until:
-          lambda: return !alarm_display_takeover_active();
+          lambda: return notification_popup().tracked() || !alarm_display_takeover_active();
       - lambda: |-
-          const auto &popup = notification_popup();
+          auto &popup = notification_popup();
+          if (popup.tracked() && popup.remaining_ms(millis()) == 0) {
+            id(notification_dismiss).execute(false);
+            return;
+          }
+          if (popup.tracked() && !notification_display_allowed(
+              id(espcontrol_app).display(), false, screen_lock_enabled(),
+              alarm_display_takeover_active(),
+              id(connectivity_setup_display_active) || id(ha_connection_warning_active),
+              lv_scr_act() == id(loading_page)->obj)) {
+            id(notification_blocked).execute();
+            return;
+          }
           const bool showing_image = popup.image_ready();
           const bool loading_image = popup.loading_image();
           auto *overlay = id(notification_overlay);
@@ -327,6 +346,8 @@ script:
             lv_obj_update_layout(text);
           }
           lv_obj_scroll_to_y(showing_image ? caption : text, 0, LV_ANIM_OFF);
+          if (popup.take_displayed())
+            id(notification_delivery_event).execute("esphome.notification_displayed", popup.message_id);
           if (showing_image && id(image_notification_image)->has_refinable_jpeg()) {
             id(image_notif_refine).execute();
           }
@@ -351,7 +372,7 @@ script:
           condition:
             lambda: return notification_popup().timeout_ms > 0;
           then:
-            - delay: !lambda return notification_popup().timeout_ms;
+            - delay: !lambda return notification_popup().remaining_ms(millis());
             - lambda: id(notification_dismiss).execute(false);
 
   - id: notification_dismiss
@@ -359,22 +380,42 @@ script:
       tapped: bool
     then:
       - lambda: |-
+          id(notification_finish).execute(tapped ? "esphome.notification_acknowledged" : "esphome.notification_expired");
+
+  - id: notification_blocked
+    then:
+      - lambda: id(notification_finish).execute("esphome.notification_blocked");
+
+  - id: notification_delivery_event
+    mode: parallel
+    parameters:
+      event: string
+      message_id: string
+    then:
+      - lambda: |-
+          esphome::api::HomeassistantActionRequest request;
+          if (ha_action_begin(request, event.c_str(), true, 2)) {
+            ha_action_add_data(request, "device_name", esphome::App.get_name().c_str());
+            ha_action_add_data(request, "message_id", message_id.c_str());
+            ha_action_send(request);
+          }
+
+  - id: notification_finish
+    parameters:
+      event: string
+    then:
+      - lambda: |-
           auto &popup = notification_popup();
           const bool release_image = popup.has_image();
           if (!popup.dismiss()) return;
-          if (tapped) id(notification_autodismiss).stop();
+          id(notification_autodismiss).stop();
+          id(notification_present).stop();
           id(image_notif_entity_timeout).stop();
           id(image_notif_refine).stop();
           espcontrol::ha::cancel_state_read(&popup);
           id(notification_hide).execute();
           if (release_image) id(image_notification_image)->release();
-          esphome::api::HomeassistantActionRequest request;
-          const char *event = tapped ? "esphome.notification_acknowledged" : "esphome.notification_expired";
-          if (ha_action_begin(request, event, true, 2)) {
-            ha_action_add_data(request, "device_name", esphome::App.get_name().c_str());
-            ha_action_add_data(request, "message_id", popup.message_id.c_str());
-            ha_action_send(request);
-          }
+          id(notification_delivery_event).execute(event, popup.message_id);
           id(display_takeover_end).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
 
 api:
@@ -386,7 +427,7 @@ api:
         title: string
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", false, false);
+        - lambda: id(notification_receive).execute(title, message, message_id, 0, true, false, "", false, false, false, true);
     - action: send_expiring_notification
       description: Show a text notification with a timeout for this message.
       variables:
@@ -398,4 +439,37 @@ api:
           example: "5"
         message_id: string
       then:
-        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", false, false);
+        - lambda: id(notification_receive).execute(title, message, message_id, timeout, false, false, "", false, false, false, true);
+
+    - action: send_tracked_notification
+      description: Show a short text reminder and report display, acknowledgement and expiry separately.
+      variables:
+        title: string
+        message: string
+        message_id: string
+        timeout_sec: int
+        wake: bool
+      then:
+        - lambda: |-
+            if (!valid_tracked_notification(title, message, message_id, timeout_sec) ||
+                !notification_display_allowed(
+                    id(espcontrol_app).display(), wake, screen_lock_enabled(),
+                    alarm_display_takeover_active(),
+                    id(connectivity_setup_display_active) || id(ha_connection_warning_active),
+                    lv_scr_act() == id(loading_page)->obj)) {
+              id(notification_delivery_event).execute("esphome.notification_blocked", message_id);
+              return;
+            }
+            id(notification_receive).execute(title, message, message_id, timeout_sec, false,
+                false, "", false, false, true, wake);
+
+interval:
+  - interval: 100ms
+    then:
+      - lambda: |-
+          if (!notification_popup().tracked()) return;
+          if (screen_lock_enabled() || alarm_display_takeover_active() ||
+              id(espcontrol_app).display().takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) ||
+              id(connectivity_setup_display_active) || id(ha_connection_warning_active) ||
+              lv_scr_act() == id(loading_page)->obj)
+            id(notification_blocked).execute();
