@@ -1311,25 +1311,44 @@ inline void media_playback_apply_state_to_now_playing_snapshot(
           ctx->source_known, ctx->external_source));
     }
   }
+  std::string title = espcontrol::media::normalize_media_display_text(
+    idle_placeholder ? std::string()
+    : ctx->external_source_fallback && state->external_source && !state->source.empty()
+      ? state->source : state->title);
+  std::string artist = espcontrol::media::normalize_media_display_text(
+    state->artist, sizeof(ctx->artist) - 1);
+  if (!ctx->cover_art_mode) {
+    if (espcontrol::media::missing_now_playing_text(title)) title.clear();
+    if (espcontrol::media::missing_now_playing_text(artist)) artist.clear();
+  }
+  const bool empty = !ctx->cover_art_mode && title.empty() &&
+                     (artist.empty() || ctx->external_source);
+  if (ctx->icon_lbl && !ctx->cover_art_mode) {
+    if (empty) {
+      lv_label_set_display_text(ctx->icon_lbl, find_icon("Music"));
+      lv_obj_align(ctx->icon_lbl, LV_ALIGN_TOP_LEFT,
+                   ctx->progress_slider ? ctx->content_padding.left : 0,
+                   ctx->progress_slider ? ctx->content_padding.top : 0);
+      lv_obj_move_foreground(ctx->icon_lbl);
+    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, !empty);
+  }
   if (ctx->title_lbl) {
-    std::string title =
-      idle_placeholder ? std::string()
-      : ctx->external_source_fallback && state->external_source && !state->source.empty()
-        ? state->source
-        : state->title.empty() ? std::string("--") : state->title;
-    title = espcontrol::media::normalize_media_display_text(title);
-    if (title.empty() && !idle_placeholder) title = "--";
+    if (title.empty() && !idle_placeholder && !empty) title = "--";
     lv_label_set_display_text(ctx->title_lbl, title.c_str());
-    if (!idle_placeholder &&
+    if (!idle_placeholder && !empty &&
         (ctx->show_track_details || ctx->external_source_fallback)) {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, false);
     } else {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, true);
     }
   }
-  if (ctx->artist_lbl) {
-    const std::string artist = espcontrol::media::normalize_media_display_text(
-      state->artist, sizeof(ctx->artist) - 1);
+  if (ctx->artist_lbl && empty) {
+    const auto name = decode_html_entities(state->friendly_name);
+    lv_label_set_display_text(ctx->artist_lbl,
+      espcontrol::media::missing_now_playing_text(name) ? state->entity_id.c_str() : name.c_str());
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->artist_lbl, false);
+  } else if (ctx->artist_lbl) {
     std::strncpy(ctx->artist, artist.c_str(), sizeof(ctx->artist) - 1);
     ctx->artist[sizeof(ctx->artist) - 1] = '\0';
     media_apply_now_playing_artist_text(ctx);
@@ -2259,6 +2278,8 @@ inline void media_playback_subscribe_friendly_name(MediaPlaybackState *state) {
         if (state->friendly_name == "unknown" || state->friendly_name == "unavailable") {
           state->friendly_name.clear();
         }
+        for (auto* ctx : state->now_playing)
+          if (ctx && !ctx->cover_art_mode) media_playback_apply_state_to_now_playing_snapshot(state, ctx);
         media_playback_apply_state_to_controls(state);
       })
   );
@@ -5283,6 +5304,7 @@ inline void subscribe_media_now_playing_state(MediaNowPlayingCtx *ctx,
   if (ctx) media_playback_attach_now_playing(state, ctx);
   media_playback_subscribe_content(state);
   media_playback_subscribe_metadata(state);
+  if (ctx) media_playback_subscribe_friendly_name(state);
   if (ctx && ctx->progress_slider) {
     subscribe_media_slider_state(lv_obj_get_parent(ctx->progress_slider), ctx->progress_slider, entity_id);
   }

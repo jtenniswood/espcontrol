@@ -1,5 +1,7 @@
 #pragma once
 
+#include "esphome/core/defines.h"
+
 #ifdef USE_WEBSERVER
 namespace esphome::lvgl {
 class LvglComponent;
