@@ -818,14 +818,14 @@ class PageBasicLvglPort final:public PageRendererPort {
           return false;
         }
         const auto &d=view.definition;
-        // Metadata titles reuse the icon label but never display a glyph.
+        // These cards reuse the icon label for text.
         if (d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR ||
-            d.kind == BasicCardKind::TIMER || d.kind == BasicCardKind::MEDIA_NOW_PLAYING ||
+            d.kind == BasicCardKind::TIMER ||
             (d.kind == BasicCardKind::MEDIA_CONTROL && d.media.volume_number)) {
           view.off = view.on = "";
           continue;
         }
-        if (d.kind == BasicCardKind::MEDIA_COVER_ART) {
+        if (media_text(d.kind)) {
           view.off = view.on = actions_.icon(actions_.owner, "Music", {});
           if (!view.off) {
             discard_prepared();
@@ -1481,7 +1481,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     for (auto& shell : shells_)
       if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto& w = widgets_[shell.index];
-        if (shell.media_idle) continue;
+        if (shell.media_placeholder) continue;
         // Native DOTS retains the full text's measured height after truncation.
         lv_obj_set_height(w.icon, lv_obj_get_height(w.icon));
         write_media_label(w.icon, shell.number, active_.number_capacity, shell.number,
@@ -1725,7 +1725,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint64_t cover_asset{0};
       uint32_t seek_revision;
     };
-    bool media_idle{false};
+    bool media_placeholder{false};
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
@@ -2456,7 +2456,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         shell.definition && shell.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART;
     shell.cover = {};
     shell.cover_asset = 0;
-    shell.media_idle = false;
+    shell.media_placeholder = false;
     if (owned && artwork_) artwork_->unbind(token);
     if (shell.definition && shell.definition->definition.kind == BasicCardKind::IMAGE && image_tiles_)
       image_tiles_->unbind(token);
@@ -2668,9 +2668,26 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto& w = widgets_[shell.index];
     const auto& definition = shell.definition->definition;
     const bool cover = definition.kind == BasicCardKind::MEDIA_COVER_ART;
-    shell.media_idle = cover && value.media_idle;
+    char decoded_title[HA_STATE_TEXT_MAX_LEN + 1];
+    char decoded_artist[HA_STATE_TEXT_MAX_LEN + 1];
+    auto title = value.media_source_title
+                     ? std::string_view(value.text)
+                     : decode_html_entities_bounded(decoded_title, sizeof(decoded_title), value.media_title);
+    if (title == "unknown" || title == "unavailable") title = {};
+    title = media::normalize_media_display_text_bounded(decoded_title, sizeof(decoded_title), title);
+    auto artist = decode_html_entities_bounded(decoded_artist, sizeof(decoded_artist), value.media_artist);
+    if (artist == "unknown" || artist == "unavailable") artist = {};
+    artist = media::normalize_media_display_text_bounded(decoded_artist, sizeof(decoded_artist), artist);
+    if (!cover) {
+      if (media::missing_now_playing_text(title)) title = {};
+      if (media::missing_now_playing_text(artist)) artist = {};
+    }
+    shell.media_placeholder = cover ? value.media_idle
+                                    : title.empty() && (artist.empty() || value.media_external_input);
     if (cover) update_cover(shell);
-    if (shell.media_idle) {
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, cover || definition.media.play_pause_background);
+    if (shell.media_placeholder) {
       restore_label(w.icon, shell.icon_layout);
       restore_label(w.label, shell.label_layout);
       if (theme_.icon_font) lv_obj_set_style_text_font(w.icon, theme_.icon_font, LV_PART_MAIN);
@@ -2680,8 +2697,14 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
       set_card_icon(w.icon, shell.definition->off, shell.icon_layout.left);
-      const auto* idle = theme_.translate ? theme_.translate("Idle") : nullptr;
-      write(w.label, shell.label, active_.label_capacity, idle ? idle : "Idle");
+      if (cover) {
+        const auto* idle = theme_.translate ? theme_.translate("Idle") : nullptr;
+        write(w.label, shell.label, active_.label_capacity, idle ? idle : "Idle");
+      } else {
+        const auto name = decode_html_entities_bounded(decoded_title, sizeof(decoded_title), value.label);
+        write(w.label, shell.label, active_.label_capacity,
+              media::missing_now_playing_text(name) ? definition.entity : name);
+      }
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
@@ -2734,23 +2757,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     lv_obj_set_width(w.icon, width);
     lv_obj_set_width(w.label, width);
-    char decoded[257];
-    auto title = value.media_source_title
-                     ? std::string_view(value.text)
-                     : decode_html_entities_bounded(decoded, sizeof(decoded), value.media_title);
-    if (title == "unknown" || title == "unavailable") title = {};
-    title = media::normalize_media_display_text_bounded(decoded, sizeof(decoded), title);
     write(w.icon, shell.number, active_.number_capacity, title.empty() ? std::string_view("--") : title);
     if (lv_label_get_long_mode(w.icon) != LV_LABEL_LONG_WRAP)
       lv_label_set_long_mode(w.icon, LV_LABEL_LONG_WRAP);
-    std::string_view artist;
     if (value.media_external_input) {
       const auto* translated = theme_.translate ? theme_.translate("Source") : nullptr;
       artist = translated ? translated : "Source";
-    } else {
-      artist = decode_html_entities_bounded(decoded, sizeof(decoded), value.media_artist);
-      if (artist == "unknown" || artist == "unavailable") artist = {};
-      artist = media::normalize_media_display_text_bounded(decoded, sizeof(decoded), artist);
     }
     write(w.label, shell.label, active_.label_capacity, artist);
     if (lv_label_get_long_mode(w.label) != LV_LABEL_LONG_WRAP)
@@ -2763,11 +2775,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
     else
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
-    if (cover || definition.media.play_pause_background)
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);
-    else
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
   }
   void update_forecast(Shell& shell) {
     if (!shell.frame || !shell.definition || shell.definition->definition.kind != BasicCardKind::FORECAST ||
