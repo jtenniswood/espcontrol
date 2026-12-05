@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Replace the legacy Pages documentation with redirects after the docs build."""
+"""Stage redirects and compatibility web assets for the legacy Pages site."""
 
 import argparse
 from html import escape
 from pathlib import Path
+from shutil import copytree
 from urllib.parse import quote
 
 
@@ -32,24 +33,29 @@ location.replace(destination)
 """
 
 
-def write_redirects(dist: Path) -> int:
+def stage_legacy_site(dist: Path, output: Path) -> int:
     if not (dist / 'index.html').is_file():
         raise SystemExit(f'No built documentation homepage in {dist}')
 
     count = 0
     for file in dist.rglob('*.html'):
         page = file.relative_to(dist)
-        if page.parts[0] in ASSET_DIRECTORIES or page == Path('404.html'):
+        if page.parts[0] in ASSET_DIRECTORIES:
             continue
         suffix = 'index.html' if page.name == 'index.html' else '.html'
-        route = page.as_posix().removesuffix(suffix)
-        file.write_text(redirect_document(DOCS_URL + quote(route)), encoding='utf-8')
+        route = '' if page == Path('404.html') else page.as_posix().removesuffix(suffix)
+        redirect = output / page
+        redirect.parent.mkdir(parents=True, exist_ok=True)
+        redirect.write_text(redirect_document(DOCS_URL + quote(route)), encoding='utf-8')
         count += 1
+
+    copytree(dist / 'webserver', output / 'webserver')
     return count
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dist', type=Path)
+    parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    print(f'Wrote {write_redirects(args.dist)} documentation redirects to {DOCS_URL}')
+    print(f'Staged {stage_legacy_site(args.dist, args.output)} redirects to {DOCS_URL} and compatibility web assets')

@@ -1,20 +1,15 @@
-name: Deploy Docs
+name: Deploy Legacy Firmware Assets
 
 on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
       - 'devices/manifest.json'
       - 'scripts/check_public_firmware.py'
-      - 'scripts/check_docs_site.py'
       - 'scripts/redirect_published_docs.py'
-      - 'scripts/check_docs_installer.js'
       - 'scripts/build.py'
       - 'scripts/prepare_release_web_assets.py'
       - 'scripts/prune_actions_cache.sh'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/pages.yml'
   workflow_run:
     workflows: ["Build Release"]
@@ -36,8 +31,8 @@ env:
   ESPCONTROL_NPM_CACHE_MAX_MB: 512
 
 jobs:
-  build-docs:
-    name: Build Docs
+  build-legacy-site:
+    name: Prepare legacy redirects and web assets
     if: >-
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
@@ -93,19 +88,22 @@ jobs:
           python3 scripts/build.py www --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
           python3 scripts/build.py www --check --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
 
-      - name: Build docs
-        env:
-          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+      - name: Build legacy documentation routes
         run: npm run docs:build
 
-      - name: Redirect legacy docs to espcontrol.app
-        run: python3 scripts/redirect_published_docs.py docs/.vitepress/dist
+      - name: Stage legacy redirects and web assets
+        id: legacy-site
+        run: |
+          legacy_site=$(mktemp -d "$RUNNER_TEMP/legacy-site.XXXXXX")
+          python3 scripts/redirect_published_docs.py docs/.vitepress/dist "$legacy_site"
+          echo "path=$legacy_site" >> "$GITHUB_OUTPUT"
 
-      - name: Upload docs artifact
+      - name: Upload legacy site artifact
         uses: actions/upload-artifact@v7
         with:
-          name: docs-dist
-          path: docs/.vitepress/dist
+          name: legacy-site
+          path: ${{ steps.legacy-site.outputs.path }}
+          if-no-files-found: error
 
   download-firmware:
     name: Download Firmware
@@ -383,7 +381,7 @@ jobs:
 
   deploy:
     name: Deploy to Pages
-    needs: [build-docs, download-firmware]
+    needs: [build-legacy-site, download-firmware]
     runs-on: self-hosted
     environment:
       name: github-pages
@@ -396,10 +394,10 @@ jobs:
             scripts/check_public_firmware.py
           sparse-checkout-cone-mode: false
 
-      - name: Download docs artifact
+      - name: Download legacy site artifact
         uses: actions/download-artifact@v8
         with:
-          name: docs-dist
+          name: legacy-site
           path: dist
 
       - name: Download firmware artifact
@@ -457,8 +455,10 @@ jobs:
 
   refresh-public-docs:
     name: Request public docs refresh
-    needs: deploy
-    if: github.repository == 'jtenniswood/espcontrol' && github.event_name == 'workflow_run'
+    if: >-
+      github.repository == 'jtenniswood/espcontrol' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     permissions: {}
     steps:
