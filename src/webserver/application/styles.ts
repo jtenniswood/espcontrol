@@ -489,6 +489,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-save-btn:hover{background:var(--accent-hover)}" +
         ".sp-edit-subpage-btn{background:var(--accent);color:#fff}" +
         ".sp-edit-subpage-btn:hover{background:var(--accent-hover)}" +
+        ".sp-settings-modal .sp-btn-row--save .sp-action-btn{position:relative;z-index:61}" +
         ".sp-btn-row--save{margin-top:24px;justify-content:flex-end}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +

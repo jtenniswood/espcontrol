@@ -248,11 +248,18 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (input && input._entityDropdown)
             input._entityDropdown.classList.remove("sp-open");
     }
-    function showSelectedEntityLabel(this: any, input?: any) {
-        if (!input || !input._entityValue || !input._entityDisplayValue || document.activeElement === input)
-            return;
-        if (String(input.value || "") === String(input._entityValue))
-            input.value = input._entityDisplayValue;
+    function resetEntitySearch(input: any): void {
+        input._remoteEntityError = null;
+        input._remoteEntityRetryRequired = false;
+        input._remoteEntityCompleteQuery = null;
+        input._remoteEntityNextCursor = null;
+        input._entityVisibleCount = 12;
+        if (input._remoteEntityTimer) {
+            clearTimeout(input._remoteEntityTimer);
+            input._remoteEntityTimer = null;
+            input._remoteEntityLoading = false;
+        }
+        input._remoteEntityQuery = "";
     }
     function refreshEntityDatalist(this: any, input?: any) {
         if (!input)
@@ -288,8 +295,9 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             room.value = area;
             room.addEventListener("change", () => {
                 input._entityArea = room.value;
-                input.dispatchEvent(new Event("input"));
-                input.focus();
+                resetEntitySearch(input);
+                if (document.activeElement === input) refreshEntityDatalist(input);
+                else input.focus();
             });
             dropdown.appendChild(room);
         }
@@ -317,8 +325,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             option.addEventListener("mousedown", function (this: any, e?: any) {
                 e.preventDefault();
                 input._entitySuppressDropdown = true;
-                input._entityValue = item.value;
-                input._entityDisplayValue = item.label;
                 input.value = item.value;
                 rememberEntityName(item.value, item.label || titleFromEntityId(item.value));
                 input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -326,7 +332,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 closeEntityDropdown(input);
                 input._entitySuppressDropdown = false;
                 input.blur();
-                setTimeout(function (this: any) { showSelectedEntityLabel(input); }, 0);
             });
             dropdown.appendChild(option);
         });
@@ -426,28 +431,10 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         input._remoteEntityRetryRequired = false;
         input._remoteEntityLoading = false;
         input.addEventListener("focus", function (this: any) {
-            if (input._entityValue && input._entityDisplayValue && input.value === input._entityDisplayValue) {
-                input.value = input._entityValue;
-                input.select();
-            }
             refreshEntityDatalist(input);
         });
         input.addEventListener("input", function (this: any) {
-            if (input._entityValue && String(input.value || "") !== String(input._entityValue)) {
-                input._entityValue = "";
-                input._entityDisplayValue = "";
-            }
-            input._remoteEntityError = null;
-            input._remoteEntityRetryRequired = false;
-            input._remoteEntityCompleteQuery = null;
-            input._remoteEntityNextCursor = null;
-            input._entityVisibleCount = 12;
-            if (input._remoteEntityTimer) {
-                clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = null;
-                input._remoteEntityLoading = false;
-            }
-            input._remoteEntityQuery = "";
+            resetEntitySearch(input);
             rememberEntityName(input.value, optionLabelForEntity(input.value));
             refreshEntityDatalist(input);
         });
@@ -456,7 +443,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 if (document.activeElement !== input && !input._entityDropdown?.contains(document.activeElement))
                     closeEntityDropdown(input);
             }, 120);
-            setTimeout(function (this: any) { showSelectedEntityLabel(input); }, 0);
         });
         input.addEventListener("keydown", function (this: any, e?: any) {
             if (e.key === "Escape")
@@ -472,7 +458,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function entityValue(this: any, input?: any) {
         if (!input)
             return "";
-        return input._entityValue || input.value || "";
+        return input.value || "";
     }
     function rememberEntityPostPath(this: any, data?: any) {
         var preferred: any = parseEntityId(data && data.name_id) || parseEntityId(data && data.id);
