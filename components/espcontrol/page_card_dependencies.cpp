@@ -211,10 +211,15 @@ class CardEmitter {
       case Driver::SUBPAGE:
         if (!config.sensor.empty() && config.sensor != "indicator")
           return pair(config.sensor) && (config.precision == "text" || friendly(config,config.sensor));
-        if (config.sensor == "indicator" && !config.entity.empty())
-          return friendly(config,config.entity) && pair(config.entity) &&
-              (normalize_subpage_kind(cfg_option_value(config.options,"subpage_kind")) != "climate" ||
-               pair(config.entity,"hvac_action"));
+        if (config.sensor == "indicator" && !config.entity.empty()) {
+          const auto kind = cfg_option_value(config.options, "subpage_kind");
+          if (!friendly(config, config.entity) || !pair(config.entity)) return false;
+          if (kind == "climate") return pair(config.entity, "hvac_action");
+          if (kind == "cover" && config.precision == "position" && starts(config.entity, "cover."))
+            return pair(config.entity, "current_position");
+          if (kind == "image" && (starts(config.entity, "camera.") || starts(config.entity, "image.")))
+            return attributes(config.entity, {"entity_picture", "access_token"});
+        }
         return true;
       case Driver::MEDIA_PLAY_PAUSE:
         return pair(config.entity);

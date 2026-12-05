@@ -5797,13 +5797,16 @@ void image_tile_profile(const DeviceUiLimits& limits) {
           "camera.front;;Auto;Auto;;;image;;image_modal_refresh_mode=activity,image_modal_refresh_trigger="
           "binary_sensor.motion");
       add(3, "camera.other;Configured;Lightbulb;Auto;;;image;;image_label,image_icon,image_modal_mode=fit");
-      add(4, "image.still;Still;Auto;Auto;;;image;;image_label");
+      add(4, "image.still;Still;Auto;Auto;indicator;;subpage;;subpage_kind=image");
       add(5, ";;;;;;image;;");
       add(6, "sensor.unsupported;;;;;;image;;");
       const std::string child =
           "~B,1,2|image,camera.front,Child,Auto,Auto,,,,image_label%2Cimage_icon|,light.child,Light,Auto,"
           "Auto,,,,";
       assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
+             PanelConfigStatus::OK);
+      const std::string image_child = "~B,1|,light.child,Light,Auto,Auto,,,,";
+      assert(w.append_subpage(4, reinterpret_cast<const uint8_t*>(image_child.data()), image_child.size()) ==
              PanelConfigStatus::OK);
       std::string order;
       for (size_t i = 1; i <= limits.slot_count; ++i) {
@@ -6060,6 +6063,13 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.commands == 1);
     assert(tiles.find(renderer.binding(1)) < Images);
+    assert(renderer.back());
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    // An image folder remains navigable even on profiles with no free thumbnail slot.
+    lv_obj_send_event(widgets[3].button, LV_EVENT_PRESSED, nullptr);
+    renderer.update_visible();
+    assert(renderer.binding(0).page == document.store.card(3)->target && actions.commands == 1);
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
