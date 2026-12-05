@@ -2251,6 +2251,16 @@ inline void image_card_request_source_url(ImageCardCtx *ctx, bool source_changed
   image_card_log_diagnostics(ctx, "tile-download-start", request_width, request_height);
   int max_source_dim = request_width > request_height ? request_width : request_height;
   std::string effective_url = ctx->image->request_update_url(ctx->url, max_source_dim);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (ctx->media_artwork && !effective_url.empty()) {
+    auto *state = media_playback_find_state(ctx->entity_id);
+    auto *image = ctx->image;
+    image->arm_cover_ticket(image->cover_ticket(ctx->entity_id,
+        state && state->has_current_content_id ? state->current_content_fingerprint : 0,
+        image->get_fixed_width(), image->get_fixed_height(),
+        image->get_resize_mode() == esphome::artwork_image::ImageResizeMode::COVER));
+  }
+#endif
   if (effective_url.empty()) {
     image_card_finish_scheduled_tile_request(ctx, false);
     image_card_release_download_slot(ctx);
@@ -2299,6 +2309,16 @@ inline bool image_card_request_modal_source_url(ImageCardCtx *ctx) {
   ctx->explicit_picture_refresh = false;
   ctx->refresh_schedule.started();
   std::string effective_url = ctx->modal_image->request_update_url(ctx->modal_url, max_source_dim);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (ctx->media_artwork && !effective_url.empty()) {
+    auto *state = media_playback_find_state(ctx->entity_id);
+    auto *image = ctx->modal_image;
+    image->arm_cover_ticket(image->cover_ticket(ctx->entity_id,
+        state && state->has_current_content_id ? state->current_content_fingerprint : 0,
+        image->get_fixed_width(), image->get_fixed_height(),
+        image->get_resize_mode() == esphome::artwork_image::ImageResizeMode::COVER));
+  }
+#endif
   if (effective_url.empty()) return false;
   ctx->modal_url = effective_url;
   // A retry is consumed only once the modal downloader accepts the request,

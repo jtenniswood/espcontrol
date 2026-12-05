@@ -10,8 +10,8 @@ workspace = production.split("struct P4JpegWorkspace {", 1)[1].split(
     "static ppa_client_handle_t p4_ppa_scaler()", 1
 )[0]
 decode = production.split("struct P4JpegFrame {", 1)[1].split(
-    "\n#ifdef USE_ESPCONTROL_P4_BACKGROUND_JPEG\nP4DecodedJpeg::~P4DecodedJpeg", 1
-)[0]
+    "P4DecodedJpeg::~P4DecodedJpeg", 1
+)[0].rsplit("\n#if", 1)[0]
 
 worker = production.split("P4DecodedJpeg::~P4DecodedJpeg()", 1)[1].split(
     "\n#endif\n\n#endif", 1
@@ -33,6 +33,10 @@ source = r'''
 #include "scanline_resampler.h"
 using namespace esphome::artwork_image;
 #define USE_ESPCONTROL_P4_BACKGROUND_JPEG
+#define USE_ESPCONTROL_NEXT_COVER
+static size_t heap_available = 16 << 20;
+size_t heap_caps_get_largest_free_block(int) { return heap_available; }
+size_t heap_caps_get_free_size(int) { return heap_available; }
 static std::unordered_map<void *, size_t> live;
 static size_t live_bytes = 0, peak_bytes = 0;
 static int allocation_count = 0, fail_allocation = 0;
@@ -261,6 +265,14 @@ int main() {
   source_size = 128;
   const P4JpegTarget target{32, 32, false, false, true};
   std::atomic<bool> cancelled{false};
+  {
+    P4DecodedJpeg frame;
+    heap_available = 1024;
+    const int before = allocation_count;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
+    assert(!frame.data && allocation_count == before);
+    heap_available = 16 << 20;
+  }
   {
     P4DecodedJpeg frame;
     decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);

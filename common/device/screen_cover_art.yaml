@@ -1328,6 +1328,13 @@ script:
                          id(cover_art_runtime).refresh_needed ? "true" : "false");
                 id(cover_art_runtime).effective_download_url =
                     id(cover_art_downloaded_image)->request_update_url(id(cover_art_runtime).effective_download_url);
+                #ifdef USE_ESPCONTROL_NEXT_COVER
+                auto *cover = id(cover_art_downloaded_image);
+                if (!id(cover_art_runtime).effective_download_url.empty())
+                  cover->arm_cover_ticket(cover->cover_ticket(id(cover_art_active_media_player_entity),
+                      id(cover_art_content_fingerprint), cover->get_fixed_width(), cover->get_fixed_height(),
+                      cover->get_resize_mode() == esphome::artwork_image::ImageResizeMode::COVER));
+                #endif
                 if (id(cover_art_runtime).effective_download_url.empty()) {
                   id(cover_art_runtime).active_download_source_url.clear();
                 }

@@ -2296,3 +2296,6 @@ foreach(backup_target panel_graph_backup_test panel_backup_document_test)
   target_include_directories(${backup_target} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ../../components/espcontrol)
   add_test(NAME ${backup_target} COMMAND ${backup_target})
 endforeach()
+
+add_test(NAME next_cover_test COMMAND
+  ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/next_cover_test.py ${CMAKE_CXX_COMPILER})
