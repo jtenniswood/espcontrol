@@ -1,3 +1,4 @@
+import { createRoomLayoutReview } from "./application/room_layout_review";
 import { createLayoutCopyReview } from "./application/layout_copy_review";
 import { buttonConfigDisabledForDevice } from "./features/preview";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
@@ -714,6 +715,15 @@ function composeApplicationContext(): ApplicationContext {
     openCardSettings: (slot) => buttonSettings.openCardSettings(slot),
     openVoiceServicesSettings: () => settingsHelpers.openVoiceServicesSettings(),
     addSlot: (position) => interactions.addSlot(position),
+    suggestRoomLayout: createRoomLayoutReview({
+      dom, layout, native: nativePanelConfig, catalog: entityCatalog, shell, api: requestApi, grid,
+      prepare: (card, inFolder) => {
+        const definition = cards.definitions[card.type];
+        if (!definition || definition.isAvailable?.() === false || preview.configDisabled(card) ||
+            (inFolder && !preview.registryValue(definition, "allowInSubpage", false))) return null;
+        return configurationCodec.normalizeButtonConfig(card);
+      },
+    }),
     addSubpageSlot: (position) => interactions.addSubpageSlot(position),
     duplicateCards: (slots) => interactions.duplicateCards(slots),
     deleteSlot: (slot) => interactions.deleteSlot(slot),
