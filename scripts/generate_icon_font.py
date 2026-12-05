@@ -14,7 +14,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-from build import ASSET_ICON_FONT, ICONS_JSON, ROOT, load_json, web_mdi_icon_codepoints
+from build import ASSET_ICON_FONT, ICONS_JSON, MDI_VERSION, ROOT, load_json, web_mdi_icon_codepoints
 
 
 GOOGLE_REVISION = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
@@ -71,6 +71,8 @@ def generate(source, output):
         codepoints = ", ".join(f"U+{codepoint:X}" for codepoint in sorted(missing))
         raise ValueError(f"No Material Symbol mapped for {codepoints}")
 
+    mdi = TTFont(ASSETS / "fonts" / f"materialdesignicons-webfont-{MDI_VERSION}.ttf")
+    mdi_cmap = mdi.getBestCmap()
     variable_font = TTFont(source / "symbols.ttf")
     google = instantiateVariableFont(variable_font, AXES)
     filled = instantiateVariableFont(variable_font, {**AXES, "FILL": 1}, inplace=True)
@@ -83,17 +85,26 @@ def generate(source, output):
     metrics = {".notdef": (UNITS_PER_EM, 0)}
     cmap = {}
     for codepoint, symbol_name in sorted((symbols | FILLED_SYMBOLS).items()):
-        glyph_set = filled_glyphs if codepoint in FILLED_SYMBOLS else google_glyphs
-        symbol = glyph_set[google_cmap[google_codepoints[symbol_name]]]
-        pen = TTGlyphPen(glyph_set)
-        # Google draws from the bottom of the em square. Match the baseline
-        # used by the panel and browser previews.
-        symbol.draw(TransformPen(pen, (scale, 0, 0, scale, 0, DESCENT)))
-        glyph = pen.glyph()
-        glyph.recalcBounds(None)
+        if symbol_name == "mdi:original":
+            # The original MDI font already uses the panel's scale and baseline.
+            mdi_name = mdi_cmap[codepoint]
+            glyph = mdi["glyf"][mdi_name]
+            if glyph.isComposite():
+                raise ValueError(f"Expected a simple MDI outline for {mdi_name}")
+            metric = mdi["hmtx"][mdi_name]
+        else:
+            glyph_set = filled_glyphs if codepoint in FILLED_SYMBOLS else google_glyphs
+            symbol = glyph_set[google_cmap[google_codepoints[symbol_name]]]
+            pen = TTGlyphPen(glyph_set)
+            # Google draws from the bottom of the em square. Match the baseline
+            # used by the panel and browser previews.
+            symbol.draw(TransformPen(pen, (scale, 0, 0, scale, 0, DESCENT)))
+            glyph = pen.glyph()
+            glyph.recalcBounds(None)
+            metric = (otRound(symbol.width * scale), glyph.xMin)
         name = f"icon{codepoint:X}"
         glyphs[name] = glyph
-        metrics[name] = (otRound(symbol.width * scale), glyph.xMin)
+        metrics[name] = metric
         cmap[codepoint] = name
 
     family = "EspControl Icons"
@@ -109,7 +120,7 @@ def generate(source, output):
         "fullName": family,
         "psName": "EspControlIcons",
         "uniqueFontIdentifier": "EspControlIcons",
-        "copyright": "Material Symbols by Google LLC.",
+        "copyright": "Material Symbols by Google LLC and Material Design Icons by Pictogrammers.",
         "licenseDescription": "Apache License, Version 2.0",
         "licenseInfoURL": "https://www.apache.org/licenses/LICENSE-2.0",
     })
@@ -127,7 +138,7 @@ def generate(source, output):
     font.font["head"].modified = 3786912000
     font.font.recalcTimestamp = False
     font.save(output)
-    print(f"{len(cmap)} Material Symbols")
+    print(f"{len(cmap)} built-in glyphs")
 
 
 def main():

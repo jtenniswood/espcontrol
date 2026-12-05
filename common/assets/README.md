@@ -4,8 +4,9 @@ This directory contains internal firmware assets for icons and glyph sets. It is
 repository documentation for maintainers and is not part of the public docs site.
 
 The panel and configurator use the same `fonts/espcontrol-icons.ttf` asset,
-built from Google Material Symbols Outlined. `material_symbols.json` maps
-all built-in icon slugs to Google symbol names. The generated font places
+built primarily from Google Material Symbols Outlined. In
+`material_symbols.json`, a Google symbol name selects its artwork and
+`mdi:original` restores the bundled MDI outline at the existing codepoint. The generated font places
 the artwork at existing codepoints so firmware, preview, and saved layouts
 continue to use the same icon identifiers. A saved icon can share artwork
 with another icon when Google has one symbol for both.
