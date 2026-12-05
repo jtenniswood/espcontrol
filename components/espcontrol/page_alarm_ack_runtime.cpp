@@ -38,6 +38,10 @@ void PageAlarmAckRuntime::reset(Pending& action) {
   action = {};
   action.card = card;
 }
+void PageAlarmAckRuntime::finish_pin(Pending& action, PageAlarmPinResult result) {
+  if (pin_.opening && pin_.sequence == action.sequence) pin_.result = result;
+  reset(action);
+}
 bool PageAlarmAckRuntime::prepare(const PageStore& store) {
   discard_prepared();
   loop();
@@ -79,9 +83,11 @@ void PageAlarmAckRuntime::activate_prepared(const PageStore& store) {
   active_ = staged_;
   active_.store = store;
   staged_ = {};
+  pin_ = {};
 }
 void PageAlarmAckRuntime::retire_active() {
   clear(active_);
+  pin_ = {};
 }
 PageAlarmAckRuntime::Pending* PageAlarmAckRuntime::find(ConfigurationHandle handle) {
   if (!active_.store.source_document() || handle.generation != active_.store.generation()) return nullptr;
@@ -90,7 +96,7 @@ PageAlarmAckRuntime::Pending* PageAlarmAckRuntime::find(ConfigurationHandle hand
   return nullptr;
 }
 bool PageAlarmAckRuntime::accepted(ConfigurationHandle origin, uint32_t connection, alarm::Action mode,
-                                   bool had_code) {
+                                   bool had_code, uint64_t pin_opening) {
   loop();
   auto* action = find(origin);
   if (!action || !now_ || (mode < alarm::Action::AWAY || mode > alarm::Action::DISARM) ||
@@ -102,6 +108,10 @@ bool PageAlarmAckRuntime::accepted(ConfigurationHandle origin, uint32_t connecti
   action->connection = connection;
   action->sequence = ++sequence_;
   action->flags = static_cast<uint8_t>(WAITING | (had_code ? HAD_CODE : IDLE));
+  if (pin_opening) {
+    action->flags |= PIN_MODAL;
+    pin_ = {origin, pin_opening, action->sequence, PageAlarmPinResult::WAITING};
+  }
   return true;
 }
 void PageAlarmAckRuntime::observed(uint32_t generation, std::string_view entity, std::string_view attribute,
@@ -118,7 +128,15 @@ void PageAlarmAckRuntime::observed(uint32_t generation, std::string_view entity,
       if (!status.valid || status.entity != entity) continue;
       const auto state = attribute.empty() ? value.substr(0, 32) : status.state;
       const auto arm_mode = attribute == "arm_mode" ? value.substr(0, 32) : status.arm_mode;
-      if (alarm::progressed(action.mode, state, arm_mode)) reset(action);
+      if (action.flags & PIN_MODAL) {
+        if ((attribute.empty() || state == "arming") &&
+            (alarm::matches(action.mode, state, arm_mode) ||
+             (attribute.empty() && action.mode != alarm::Action::DISARM && state == "arming" &&
+              alarm::normalized_arm_mode(arm_mode).empty())))
+          finish_pin(action, PageAlarmPinResult::CONFIRMED);
+      } else if (alarm::progressed(action.mode, state, arm_mode)) {
+        reset(action);
+      }
     }
   }
   loop();
@@ -129,6 +147,7 @@ void PageAlarmAckRuntime::loop() {
   const auto connection = subscriptions_.connection_generation();
   if (connection != connection_) {
     connection_ = connection;
+    pin_ = {};
     for (size_t i = 0; i < active_.count; ++i) reset(active_.actions[i]);
   }
   const uint32_t current_tick = now_();
@@ -136,6 +155,10 @@ void PageAlarmAckRuntime::loop() {
     auto& action = active_.actions[i];
     if (!(action.flags & WAITING) || static_cast<uint32_t>(current_tick - action.started) < 3500) continue;
     const auto status = state_.read({active_.store.generation(), action.card});
+    if (action.flags & PIN_MODAL) {
+      finish_pin(action, PageAlarmPinResult::UNCONFIRMED);
+      continue;
+    }
     if (action.connection != connection || !status.valid ||
         alarm::progressed(action.mode, status.state, status.arm_mode)) {
       reset(action);
@@ -144,6 +167,28 @@ void PageAlarmAckRuntime::loop() {
     action.mode = alarm::Action::NONE;
     action.flags = (action.flags & HAD_CODE) ? FAILED_CODE : FAILED_ACTION;
   }
+}
+PageAlarmPinResult PageAlarmAckRuntime::take_pin_result(ConfigurationHandle origin, uint64_t opening) {
+  loop();
+  if (!opening || pin_.opening != opening || pin_.origin.generation != origin.generation ||
+      pin_.origin.index != origin.index)
+    return PageAlarmPinResult::NONE;
+  auto result = pin_.result;
+  if (result == PageAlarmPinResult::WAITING) {
+    const auto* action = find(origin);
+    if (action && action->sequence == pin_.sequence) return result;
+    result = PageAlarmPinResult::NONE;
+  }
+  pin_ = {};
+  return result;
+}
+void PageAlarmAckRuntime::cancel_pin(ConfigurationHandle origin, uint64_t opening) {
+  if (!opening || pin_.opening != opening || pin_.origin.generation != origin.generation ||
+      pin_.origin.index != origin.index)
+    return;
+  auto* action = find(origin);
+  if (action && action->sequence == pin_.sequence) reset(*action);
+  pin_ = {};
 }
 PageAlarmFailure PageAlarmAckRuntime::take_failure() {
   loop();

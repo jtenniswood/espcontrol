@@ -197,8 +197,18 @@ class PageAlarmModalPort final : public PageModalPort {
       else
         set_clock_bar_modal_label(record.context.label);
     }
-    if (record.awaiting_submission && commands_.memory().pending == 0 && current(this, &record.context))
+    if (!record.awaiting_submission || !current(this, &record.context) || !pin_overlay(record)) return;
+    const auto result = commands_.pin_result(record.token);
+    if (result == PageAlarmPinResult::WAITING) return;
+    record.awaiting_submission = false;
+    if (result == PageAlarmPinResult::CONFIRMED) {
       alarm_pin_hide_modal();
+      return;
+    }
+    auto& pin = alarm_pin_modal_ui();
+    pin.waiting = false;
+    pin.status = result == PageAlarmPinResult::UNCONFIRMED ? "PIN was not accepted" : "Alarm action failed";
+    alarm_pin_update_display();
   }
   ControlModalDismissPolicy dismiss_policy(void* pointer) const override {
     const auto& record = *static_cast<Record*>(pointer);
@@ -358,8 +368,9 @@ class PageAlarmModalPort final : public PageModalPort {
     const auto selected = alarm::action(mode);
     if (selected == alarm::Action::NONE) return false;
     if (submit_pin) {
-      if (record.pin_mode != selected || !pin_overlay(record) || code.empty()) return false;
-      const bool queued = port.commands_.queue({{}, record.token, record.connection}, selected, code);
+      if (record.awaiting_submission || record.pin_mode != selected || !pin_overlay(record) || code.empty())
+        return false;
+      const bool queued = port.commands_.queue({{}, record.token, record.connection}, selected, code, true);
       if (queued) record.awaiting_submission = true;
       return queued;
     }

@@ -495,9 +495,13 @@ void control_pin_and_cycles(const DeviceUiLimits& limits) {
     assert(h.modal.valid(token));
     assert(h.commands.loop() == PageAlarmCommandResult::SENT);
     h.modal.loop();
+    assert(h.modal.valid(token) && pin.waiting && h.ack.pending({0, 0}));
+    h.report("armed_away");
+    h.modal.loop();
     assert(!h.modal.valid(token) && !alarm_pin_modal_ui().active && h.sender.sends == i + 1 &&
            h.sender.code == "1234");
-    assert(h.commands.memory().pending_code_bytes == 0 && h.ack.pending({0, 0}));
+    assert(h.commands.memory().pending_code_bytes == 0 && !h.ack.pending({0, 0}));
+    h.report();
     assert(h.transport.bindings.size() == subscriptions && h.arena.live == live && lv_live_bytes == base_lv &&
            timer_count() == timers);
     if (i == 0)
@@ -536,7 +540,7 @@ void readonly_stale_and_retirement(const DeviceUiLimits& limits) {
   h.sender.available = false;
   click(keys[11]);
   assert(h.commands.memory().pending == 0 && alarm_pin_modal_ui().pin.empty() &&
-         std::strcmp(lv_label_get_text(alarm_pin_modal_ui().pin_lbl), espcontrol_i18n("Enter Pin")) == 0);
+         std::strcmp(lv_label_get_text(alarm_pin_modal_ui().pin_lbl), espcontrol_i18n("Alarm action failed")) == 0);
   h.sender.available = true;
   enter_pin();
   click(keys[11]);
@@ -639,6 +643,7 @@ void hidden_action_critical_panel(const DeviceUiLimits& limits) {
   click(keys[11]);
   assert(h.commands.loop() == PageAlarmCommandResult::SENT &&
          h.sender.action == "alarm_control_panel.alarm_arm_away");
+  h.report("armed_away");
   h.modal.loop();
   h.report();
   assert(!request_without_allocation(h.modal, choice.origin, ControlModalKind::ALARM_CONTROL));
@@ -699,6 +704,7 @@ void critical_scene_and_pin_completion(const DeviceUiLimits& limits) {
   click(keys[11]);
   assert(h.commands.loop() == PageAlarmCommandResult::SENT &&
          h.sender.action == "alarm_control_panel.alarm_arm_away");
+  h.report("armed_away");
   h.modal.loop();
   h.report("triggered");
   presentation.loop();
@@ -733,7 +739,10 @@ void critical_scene_and_pin_completion(const DeviceUiLimits& limits) {
   assert(h.commands.loop() == PageAlarmCommandResult::SENT);
   h.modal.loop();
   presentation.loop();
-  assert(display.active && !alarm_pin_modal_ui().active && !alarm_control_modal_ui().active);
+  assert(display.active && alarm_pin_modal_ui().active && !alarm_control_modal_ui().active);
+  h.report("armed_away");
+  presentation.loop();
+  h.modal.loop();
   h.report("triggered");
   presentation.loop();
   h.modal.loop();
@@ -875,10 +884,41 @@ void home_assistant_pin_policy(const DeviceUiLimits& limits) {
   }
   h.modal.loop();
   assert(alarm_pin_modal_ui().active && alarm_pin_modal_ui().active->mode == "disarm");
+  h.sender.success = false;
+  enter_pin();
+  click(keys[11]);
+  assert(h.commands.loop() == PageAlarmCommandResult::FAILED);
+  h.modal.loop();
+  assert(alarm_pin_modal_ui().active && !alarm_pin_modal_ui().waiting &&
+         std::strcmp(lv_label_get_text(alarm_pin_modal_ui().pin_lbl), espcontrol_i18n("Alarm action failed")) == 0);
+  h.sender.success = true;
   enter_pin();
   click(keys[11]);
   assert(h.commands.loop() == PageAlarmCommandResult::SENT && h.sender.code == "1234");
   h.modal.loop();
+  auto& waiting_pin = alarm_pin_modal_ui();
+  assert(waiting_pin.active && waiting_pin.waiting && waiting_pin.pin.empty());
+  enter_pin();
+  click(keys[11]);
+  assert(waiting_pin.pin.empty() && h.commands.memory().pending == 0);
+  h.report("pending");
+  lv_tick_inc(3499);
+  h.modal.loop();
+  assert(waiting_pin.active && waiting_pin.waiting);
+  lv_tick_inc(1);
+  h.modal.loop();
+  assert(waiting_pin.active && !waiting_pin.waiting &&
+         std::strcmp(lv_label_get_text(waiting_pin.pin_lbl), espcontrol_i18n("PIN was not accepted")) == 0);
+  assert(!h.ack.take_failure().valid);
+
+  enter_pin();
+  click(keys[11]);
+  assert(h.commands.loop() == PageAlarmCommandResult::SENT);
+  h.report("disarmed");
+  h.modal.loop();
+  assert(!alarm_pin_modal_ui().active);
+
+  h.report("armed_away");
   h.transport.send("alarm_control_panel.home", "code_arm_required", "on");
   assert(h.commands.requires_pin({0, 0}, alarm::Action::HOME));
   h.transport.send("alarm_control_panel.home", "code_format", "None");

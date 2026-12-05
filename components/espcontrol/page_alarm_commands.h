@@ -50,7 +50,8 @@ class PageAlarmCommands final : public PageRuntimeResources {
   bool requires_pin(ConfigurationHandle, alarm::Action);
   // PIN entry belongs to the demanded UI. Queue only a completed code. A valid
   // later command replaces the previous one; invalid input leaves it intact.
-  bool queue(PageAlarmCommandOrigin, alarm::Action, std::string_view code = {});
+  bool queue(PageAlarmCommandOrigin, alarm::Action, std::string_view code = {}, bool confirm_pin = false);
+  PageAlarmPinResult pin_result(PageModalToken);
   void cancel();
   void cancel(PageModalToken);
   PageAlarmCommandResult loop();
@@ -63,6 +64,7 @@ class PageAlarmCommands final : public PageRuntimeResources {
     char code[17]{};
     uint8_t code_size{0};
     bool present{false};
+    bool confirm_pin{false};
   };
   bool current(const Pending&);
   bool panel_allowed(PageAlarmCommandOrigin, alarm::Action) const;

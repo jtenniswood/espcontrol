@@ -73,6 +73,8 @@ struct AlarmPinModalUi {
   AlarmActionCtx *active = nullptr;
   AlarmActionCtx active_action;
   std::string pin;
+  const char *status = nullptr;
+  bool waiting = false;
 };
 
 struct AlarmControlModalUi {
@@ -1012,7 +1014,7 @@ inline void alarm_pin_update_display() {
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
   if (!ui.pin_lbl) return;
   if (ui.pin.empty()) {
-    lv_label_set_display_text(ui.pin_lbl, espcontrol_i18n("Enter Pin"));
+    lv_label_set_display_text(ui.pin_lbl, espcontrol_i18n(ui.status ? ui.status : "Enter Pin"));
     return;
   }
   std::string masked(ui.pin.size(), '*');
@@ -1021,10 +1023,11 @@ inline void alarm_pin_update_display() {
 
 inline void alarm_pin_submit() {
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
-  if (!ui.active || ui.pin.empty()) return;
+  if (!ui.active || ui.pin.empty() || ui.waiting) return;
   AlarmActionCtx *action = ui.active;
   if (alarm_modal_managed(action->card)) {
-    alarm_defer_action(action, ui.pin, true);
+    ui.waiting = alarm_modal_defer(action->card, action->mode, ui.pin, true);
+    ui.status = ui.waiting ? "Waiting for Home Assistant" : "Alarm action failed";
     alarm_clear_pin(ui.pin);
     alarm_pin_update_display();
     return;
@@ -1037,7 +1040,9 @@ inline void alarm_pin_key_cb(lv_event_t *e) {
   const char *key = static_cast<const char *>(lv_event_get_user_data(e));
   if (!key) return;
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
+  if (ui.waiting) return;
   if (strcmp(key, "back") == 0) {
+    ui.status = nullptr;
     alarm_clear_pin(ui.pin);
     alarm_pin_update_display();
     return;
@@ -1047,6 +1052,7 @@ inline void alarm_pin_key_cb(lv_event_t *e) {
     return;
   }
   if (ui.pin.size() < 16 && key[0] >= '0' && key[0] <= '9' && key[1] == '\0') {
+    ui.status = nullptr;
     ui.pin.push_back(key[0]);
     alarm_pin_update_display();
   }

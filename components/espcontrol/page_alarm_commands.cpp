@@ -84,6 +84,7 @@ void PageAlarmCommands::wipe(Pending& pending) {
   pending.action = alarm::Action::NONE;
   pending.code_size = 0;
   pending.present = false;
+  pending.confirm_pin = false;
 }
 void PageAlarmCommands::cancel() {
   if (pending_.present) ++cancelled_;
@@ -95,6 +96,14 @@ void PageAlarmCommands::cancel(PageModalToken token) {
       pending.configuration == token.configuration && pending.card == token.card &&
       pending.kind == token.kind)
     cancel();
+  acknowledgements_.cancel_pin({token.configuration, token.card}, token.opening);
+}
+PageAlarmPinResult PageAlarmCommands::pin_result(PageModalToken token) {
+  const auto pending = pending_.origin.modal;
+  if (pending_.present && pending_.confirm_pin && pending.opening == token.opening &&
+      pending.configuration == token.configuration && pending.card == token.card)
+    return PageAlarmPinResult::WAITING;
+  return acknowledgements_.take_pin_result({token.configuration, token.card}, token.opening);
 }
 bool PageAlarmCommands::panel_allowed(PageAlarmCommandOrigin origin, alarm::Action action) const {
   if (!origin.modal.opening || origin.modal.kind != ControlModalKind::ALARM_CONTROL) return false;
@@ -148,17 +157,20 @@ bool PageAlarmCommands::requires_pin(ConfigurationHandle handle, alarm::Action a
   }
   return true;
 }
-bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action action, std::string_view code) {
+bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action action, std::string_view code,
+                              bool confirm_pin) {
   Pending next;
   next.origin = origin;
   next.action = action;
   next.present = true;
+  next.confirm_pin = confirm_pin;
   const auto reject = [&]() {
     wipe(next);
     ++rejected_;
     return false;
   };
-  if (action < alarm::Action::AWAY || action > alarm::Action::DISARM || code.size() > 16) return reject();
+  if (action < alarm::Action::AWAY || action > alarm::Action::DISARM || code.size() > 16 ||
+      (confirm_pin && (!origin.modal.opening || code.empty()))) return reject();
   for (char ch : code)
     if (ch < '0' || ch > '9') return reject();
   if (!current(next)) return reject();
@@ -203,7 +215,8 @@ PageAlarmCommandResult PageAlarmCommands::loop() {
   dispatching_ = false;
   if (sent) {
     ++sent_;
-    acknowledgements_.accepted(handle, command.origin.connection, command.action, command.code_size != 0);
+    acknowledgements_.accepted(handle, command.origin.connection, command.action, command.code_size != 0,
+                               command.confirm_pin ? command.origin.modal.opening : 0);
   }
   wipe(command);
   return sent ? PageAlarmCommandResult::SENT : PageAlarmCommandResult::FAILED;
