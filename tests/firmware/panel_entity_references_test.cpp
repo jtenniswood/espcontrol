@@ -9,7 +9,44 @@
 
 using namespace espcontrol::configuration;
 
+static void check_nested_path() {
+  using Kind = PanelConfigV2Kind;
+  std::array<uint8_t, 4096> bytes{};
+  std::array<uint64_t, 512> workspace{};
+  PanelConfigV2Writer writer(bytes.data(), bytes.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  auto append = [&](const PanelConfigV2Record &record) {
+    assert(writer.append(record) == PanelConfigStatus::OK);
+  };
+  PanelConfigV2Record profile;
+  profile.text = "test-profile";
+  append(profile);
+  for (const auto &record : std::array<PanelConfigV2Record, 3>{
+      PanelConfigV2Record{Kind::PAGE, 0, PANEL_CONFIG_V2_NO_ID, PANEL_CONFIG_V2_NO_ID},
+      PanelConfigV2Record{Kind::PAGE, 12, 0, 81},
+      PanelConfigV2Record{Kind::PAGE, 41, 12, 94},
+  }) append(record);
+  PanelConfigV2Record name{Kind::STRING, 20};
+  name.text = "Kitchen";
+  append(name);
+  PanelConfigV2Record outer{Kind::CARD, 81, 0, 3};
+  outer.fields[size_t(PanelConfigV2Field::LABEL)] = 20;
+  outer.field_mask = 1 << size_t(PanelConfigV2Field::LABEL);
+  append(outer);
+  append(PanelConfigV2Record{Kind::CARD, 94, 12, 7});
+
+  size_t size = 0;
+  assert(writer.finish(workspace.data(), sizeof(workspace), &size) == PanelConfigStatus::OK);
+  PanelConfigV2Reader reader(bytes.data(), size);
+  assert(reader.validate(workspace.data(), sizeof(workspace)) == PanelConfigStatus::OK);
+  const auto path = panel_entity_reference_path(reader, 41);
+  assert(path.folder_count == 2);
+  assert(path.folders[0].label.empty() && path.folders[0].slot == 7);
+  assert(path.folders[1].label == "Kitchen" && path.folders[1].slot == 3);
+}
+
 int main() {
+  check_nested_path();
   std::vector<uint8_t> flat(4096);
   PanelConfigWriter writer(flat.data(), flat.size());
   assert(writer.begin() == PanelConfigStatus::OK);
@@ -38,8 +75,13 @@ int main() {
   assert(visit_panel_entity_references(reader, [&](uint16_t page, uint16_t card, uint16_t slot,
       std::string_view label, std::string_view field, std::string_view entity) {
     assert(card && slot == 1);
-    assert((page == 0 && label == "Kitchen" && field == "sensor") ||
-        (page != 0 && label == "Temperature" && field == "entity"));
+    const auto path = panel_entity_reference_path(reader, page);
+    if (page == 0) {
+      assert(label == "Kitchen" && field == "sensor" && path.folder_count == 0);
+    } else {
+      assert(label == "Temperature" && field == "entity" && path.folder_count == 1);
+      assert(path.folders[0].label == "Kitchen" && path.folders[0].slot == 1);
+    }
     found.emplace(entity);
     return true;
   }));
