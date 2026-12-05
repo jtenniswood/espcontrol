@@ -229,6 +229,7 @@ class CardEmitter {
       case Driver::MEDIA_NOW_PLAYING:
         if (cfg_option_token_present(config.options, MEDIA_COVER_ART_OPTION)) return cover_art(config);
         return content(config.entity) && pair(config.entity,"source") && metadata(config.entity) &&
+            pair(config.entity, "friendly_name") &&
             (config.precision != "progress" || (pair(config.entity) && progress(config.entity))) &&
             ((config.precision != "play_pause" && !(in_subpage && aggregate_parent)) || pair(config.entity));
       case Driver::MEDIA_COVER_ART:

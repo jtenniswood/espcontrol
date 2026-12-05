@@ -921,7 +921,7 @@ inline void refresh_media_card_layout(BtnSlot &s, const ParsedCfg &p,
     if (ctx->title_lbl) display_apply_text_width(ctx->title_lbl, display);
     if (ctx->artist_lbl) display_apply_text_width(ctx->artist_lbl, display);
     setup_media_now_playing_layout(
-      s.btn, s.icon_lbl, ctx->title_lbl, ctx->artist_lbl,
+      s.btn, nullptr, ctx->title_lbl, ctx->artist_lbl,
       display_media_title_font(display), padding,
       row_span == 1 ? 2 : 0, ctx->play_pause_background,
       ctx->progress_slider ? padding.left : 0, false);
