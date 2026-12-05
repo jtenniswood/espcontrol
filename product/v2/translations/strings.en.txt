@@ -55,6 +55,7 @@ dry=Dry
 drying=Drying
 dust=Dust
 enter_pin=Enter Pin
+checking_pin=Checking PIN
 error=Error
 exceptional=Exceptional
 fan=Fan

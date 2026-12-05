@@ -55,6 +55,7 @@ dry=Trocknen
 drying=Trocknet
 dust=Staub
 enter_pin=PIN eingeben
+checking_pin=PIN wird geprüft
 error=Fehler
 exceptional=Außergewöhnlich
 fan=Lüfter

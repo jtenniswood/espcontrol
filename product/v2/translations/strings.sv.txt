@@ -55,6 +55,7 @@ dry=Torka
 drying=Torkar
 dust=Damm
 enter_pin=Ange PIN
+checking_pin=Kontrollerar PIN
 error=Fel
 exceptional=Exceptionellt
 fan=Fläkt

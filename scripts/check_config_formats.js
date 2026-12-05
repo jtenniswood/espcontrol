@@ -161,6 +161,17 @@ current.generatedContract.requiredCards.forEach((type) => {
   assert(hooks.cardContractCardKeys().includes(type), `generated contract exposes ${type || "switch"} card identity`);
 });
 assertNormalizationFixtures(hooks, normalizationFixtureGroups);
+const legacyHelperSubpage = "input_number.power;Energy;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor";
+const migratedHelperSubpage = buttonShape(hooks.parseButtonConfig(legacyHelperSubpage));
+assertButtonMigration(hooks, "Sensor subpage keeps a legacy helper", legacyHelperSubpage, migratedHelperSubpage);
+const legacyNestedSensor = "~B,1|G,input_number.power,Energy,Gauge,,indicator,,,subpage_kind=sensor";
+const migratedNestedSensor = subpageShape(hooks.parseSubpageConfig(legacyNestedSensor));
+assertSubpageMigration(hooks, "nested Sensor subpage keeps a legacy helper", legacyNestedSensor, {
+  order: ["B", "1"], buttons: [migratedHelperSubpage],
+});
+const savedNestedSensor = hooks.serializeSubpageConfig(migratedNestedSensor);
+assert.strictEqual(hooks.parseSubpageConfig(savedNestedSensor, true).buttons[0].entity, "input_number.power",
+  "nested Sensor subpage keeps the legacy entity field on disk");
 assert.strictEqual(hooks.cardContractCardLabel("media"), "Media", "generated contract exposes card labels");
 assert.strictEqual(hooks.cardContractAllowInSubpage("subpage"), true, "generated contract exposes subpage placement rules");
 const subpageKindOption = Array.from(hooks.cardContractOptions("subpage"))

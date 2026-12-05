@@ -55,6 +55,7 @@ dry=Kurut
 drying=Kurutuyor
 dust=Toz
 enter_pin=PIN gir
+checking_pin=PIN kontrolü
 error=Hata
 exceptional=Olağanüstü
 fan=Fan

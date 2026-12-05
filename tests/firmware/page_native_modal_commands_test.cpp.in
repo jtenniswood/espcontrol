@@ -52,12 +52,19 @@ struct Fields : std::map<std::string, std::string> {
 };
 struct HomeassistantActionRequest {
   std::string service;
-  Fields data, data_template, variables;
+  std::map<std::string, std::string_view> data;
+  Fields data_template, variables;
 };
 }  // namespace esphome::api
 using Request = esphome::api::HomeassistantActionRequest;
-static std::vector<Request> requests;
+struct SentRequest {
+  std::string service;
+  std::map<std::string, std::string> data;
+  esphome::api::Fields data_template, variables;
+};
+static std::vector<SentRequest> requests;
 static size_t begins = 0, local_calls = 0;
+static std::string_view alarm_entity, alarm_pin;
 bool ha_action_begin(Request& r, const char* service, bool event, size_t) {
   assert(!event);
   ++begins;
@@ -66,12 +73,19 @@ bool ha_action_begin(Request& r, const char* service, bool event, size_t) {
   return true;
 }
 void ha_action_add_entity(Request& r, const std::string& entity) { r.data["entity_id"] = entity; }
-void ha_action_add_data(Request& r, const char* k, const char* v) { r.data[k] = v; }
+void ha_action_add_data(Request& r, const char* k, std::string_view v) { r.data[k] = v; }
 void ha_action_add_data_template(Request& r, const char* k, const char* v) { r.data_template[k] = v; }
 void ha_action_add_variable(Request& r, const char* k, const char* v) { r.variables[k] = v; }
 bool ha_action_send(Request& r) {
+  // ESPHome borrows action data until it serializes the request.
+  if (!alarm_entity.empty()) {
+    assert(r.data.at("entity_id").data() == alarm_entity.data());
+    assert(r.data.at("code").data() == alarm_pin.data());
+  }
   const auto before = r;
-  requests.push_back(r);
+  SentRequest sent{r.service, {}, r.data_template, r.variables};
+  for (const auto& [key, value] : r.data) sent.data.emplace(key, value);
+  requests.push_back(std::move(sent));
   if (on_send) on_send();
   assert(before.service == r.service && before.data == r.data && before.variables == r.variables);
   return send_ok;
@@ -376,8 +390,11 @@ void alarm_adapter() {
                               "alarm_control_panel.alarm_arm_night", "alarm_control_panel.alarm_arm_vacation",
                               "alarm_control_panel.alarm_disarm"}) {
     const std::string entity = "alarm_control_panel.homeSUFFIX", code = "1234SUFFIX";
-    assert(
-        f.alarms.send(std::string_view(entity).substr(0, 24), service, std::string_view(code).substr(0, 4)));
+    alarm_entity = std::string_view(entity).substr(0, 24);
+    alarm_pin = std::string_view(code).substr(0, 4);
+    assert(f.alarms.send(alarm_entity, service, alarm_pin));
+    alarm_entity = {};
+    alarm_pin = {};
     assert(requests.back().service == service &&
            requests.back().data.at("entity_id") == "alarm_control_panel.home" &&
            requests.back().data.at("code") == "1234" && requests.back().data.size() == 2);

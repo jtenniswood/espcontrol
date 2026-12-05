@@ -55,6 +55,7 @@ dry=Sušiť
 drying=Suší
 dust=Prach
 enter_pin=Zadajte PIN
+checking_pin=Overovanie PIN-u
 error=Chyba
 exceptional=Výnimočné
 fan=Ventilátor

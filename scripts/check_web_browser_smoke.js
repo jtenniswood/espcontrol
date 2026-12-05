@@ -750,7 +750,7 @@ function seededEvents() {
 function nativeDocumentEvents(document) {
   const events = seededEvents().filter((event) =>
     event.id !== "text-button_order" &&
-    !/^text-button_\d+_config$/.test(event.id),
+    !/^text-(?:button|subpage)_\d+_config$/.test(event.id),
   );
   events.push({
     id: "text-button_order",
@@ -4235,8 +4235,8 @@ async function assertAlarmSettingsPanels(page, label) {
   const armPin = pinSettings.getByText("PIN required for arming", { exact: true });
   const disarmPin = pinSettings.getByText("PIN required for disarming", { exact: true });
   assert(await divider.isVisible(), `${label}: a divider separates alarm actions from PIN settings`);
-  assert(await armPin.isVisible(), `${label}: arming PIN control is visible without expanding PIN settings`);
-  assert(await disarmPin.isVisible(), `${label}: disarming PIN control is visible without expanding PIN settings`);
+  assert.strictEqual(await armPin.count(), 0, `${label}: arming PIN requirement comes from Home Assistant`);
+  assert.strictEqual(await disarmPin.count(), 0, `${label}: disarming PIN requirement comes from Home Assistant`);
   const scrambleLabel = pinSettings.getByText("Scramble PIN keypad", { exact: true });
   const scramble = pinSettings.getByLabel("Scramble PIN keypad", { exact: true });
   assert(!(await scramble.isChecked()), `${label}: alarm PIN scrambling is off by default`);
@@ -8596,6 +8596,72 @@ async function assertCameraScreensaverDimming(browser, testCase) {
 }
 
 
+async function assertSensorSubpageEditor(browser) {
+  const slug = "guition-esp32-p4-jc1060p470";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "input_number.power;Energy;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor";
+  nativeState.document.subpages[1] = "~B";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await installRoutes(context, slug, { nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  const modal = page.locator(".sp-settings-modal");
+  const sensor = modal.locator('input[id$="-sensor"]');
+  const cardSettings = modal.getByRole("button", { name: "Card Settings", exact: true });
+  const numeric = modal.getByRole("button", { name: "Numeric", exact: true });
+  const text = modal.getByRole("button", { name: "Text", exact: true });
+  const unit = modal.getByLabel("Unit", { exact: true });
+  const fields = slot => {
+    const value = nativeState.document.buttons[slot];
+    return value.startsWith("~") ? value.slice(1).split(",").map(decodeConfigField) : value.split(";");
+  };
+  async function edit(slot) {
+    await page.locator(`.sp-main [data-slot="${slot}"]`).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible");
+  }
+  async function save() {
+    await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+  }
+  try {
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    await edit(1);
+    assert.strictEqual(await sensor.inputValue(), "input_number.power", "legacy helper is still selected");
+    await cardSettings.click();
+    await modal.getByLabel("Label", { exact: true }).fill("Power");
+    await save();
+    await waitForNativeState(nativeState, () => fields(1)[1] === "Power", "Sensor helper saved");
+    assert.strictEqual(fields(1)[0], "input_number.power", "older firmware can still read the saved entity");
+    assert.strictEqual(fields(1)[4], "input_number.power", "current firmware uses the same sensor");
+
+    await edit(3);
+    await modal.locator('select[id$="-subpage-kind"]').selectOption("sensor");
+    await cardSettings.click();
+    await sensor.fill("binary_sensor.door");
+    await text.and(modal.locator(".active")).waitFor();
+    assert(!(await unit.isVisible()), "automatic Text mode hides numeric formatting");
+    await save();
+    await waitForNativeState(nativeState, () => fields(3)[7] === "text", "binary sensor default saved");
+    assert.strictEqual(fields(3)[4], "binary_sensor.door");
+
+    await edit(3);
+    await cardSettings.click();
+    await numeric.click();
+    await unit.waitFor();
+    await sensor.fill("binary_sensor.window");
+    await numeric.and(modal.locator(".active")).waitFor();
+    await save();
+    await waitForNativeState(nativeState, () => fields(3)[4] === "binary_sensor.window", "explicit Numeric mode saved");
+    assert.strictEqual(fields(3)[0], "binary_sensor.window", "changing the sensor also updates the old entity field");
+    assert.strictEqual(fields(3)[7], "0", "explicit Numeric mode survives with zero decimals");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertWindSensorEditor(browser) {
   const slug = "guition-esp32-p4-jc1060p470";
   const nativeState = nativeConfigState(slug);
@@ -9744,9 +9810,15 @@ async function assertNestedBackup(browser,testCase) {
     const olderProfile=target==="older-editor"?CASES.find(row=>row.slots===testCase.slots&&frozenSource.includes(row.slug)):null;
     if(target==="older-editor")assert(olderProfile,"frozen editor has a supported profile for this grid");
     const targetSlug=olderProfile?.slug??slug;
+    const flatDocument = {
+      deviceProfile: targetSlug,
+      buttons: { 1: "light.original;Original" },
+      subpages: {},
+      settings: { button_order: "1" },
+    };
     const stateForTarget=target==="legacy"?null:{...nativeConfigState(slug),documentVersions:[1,2],
       readDepth:nested?2:1,writeDepth:1,durableVersion:1,
-      document:nested?JSON.parse(JSON.stringify(original)):{deviceProfile:targetSlug,buttons:{1:"light.original;Original"},subpages:{},settings:{button_order:"1"}}};
+      document:nested?JSON.parse(JSON.stringify(original)):flatDocument};
     const before=JSON.stringify(stateForTarget?.document),posts=[];
     const options={...(stateForTarget?{nativeState:stateForTarget}:{}),
       ...(target==="older-editor"?{bundlePath:olderBundle}: {})};
@@ -9756,15 +9828,14 @@ async function assertNestedBackup(browser,testCase) {
     try {
       await restrictedPage.goto(`http://espcontrol.test/${targetSlug}?events=1`,{waitUntil:"domcontentloaded"});
       await restrictedPage.waitForFunction(()=>window.__eventSources?.length>0);
-      const initialEvents=target==="older-editor"?nativeDocumentEvents(stateForTarget.document).filter(event=>
-        !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
-        seededEvents().map(event=>{
-          if (event.id==="text-button_order") return {...event,state:"1"};
-          // Keep startup's legacy climate migration out of the import write log.
-          if (target==="legacy" && event.id==="text-button_3_config")
-            return {...event,state:"climate.hall;Hall;Thermostat;Auto;;;climate_control"};
-          return event;
-        });
+      // Startup events must describe the same configuration as the native
+      // document so background migrations cannot write unrelated fixture cards.
+      let initialEvents = nativeDocumentEvents(stateForTarget?.document ?? flatDocument);
+      if (target === "older-editor") {
+        initialEvents = initialEvents.filter(event =>
+          !/^text-subpage_\d+_/.test(event.id) &&
+          !["text-button_off_color", "text-sensor_card_color"].includes(event.id));
+      }
       await restrictedPage.evaluate(events=>window.__seedEspState(events),initialEvents);
       if(nested) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
@@ -10646,6 +10717,8 @@ async function assertEditableClockBar(browser, testCase) {
       await assertRainfallEditor(browser);
       return;
     }
+    await assertSensorSubpageEditor(browser);
+    if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
     if (process.env.ESPCONTROL_WIND_ONLY === "1") return;
     if (process.env.ESPCONTROL_RAINFALL_ONLY === "1") { await assertRainfallEditor(browser); return; }
