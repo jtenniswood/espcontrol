@@ -140,16 +140,22 @@ bool PageAlarmCommands::current(const Pending& pending) {
   const auto primary = graph_.read_attribute(handle, snapshot.entity, {});
   return primary.status != PageEntityStatus::EXHAUSTED && primary.status != PageEntityStatus::STALE;
 }
+bool PageAlarmCommands::already_selected(ConfigurationHandle handle, alarm::Action action) const {
+  const auto snapshot = state_.read(handle);
+  return snapshot.valid && snapshot.command_available && snapshot.reported &&
+         alarm::matches(action, snapshot.state, snapshot.arm_mode);
+}
 bool PageAlarmCommands::requires_pin(ConfigurationHandle handle, alarm::Action action) {
   const auto snapshot = state_.read(handle);
   const bool disarm = action == alarm::Action::DISARM;
   if (snapshot.valid && snapshot.available && snapshot.reported) {
-    if (disarm && snapshot.state != "disarmed") {
-      // Home Assistant exposes the disarm requirement as the code format
-      // while armed. An explicit None is different from a missing report.
+    if (disarm == (snapshot.state != "disarmed")) {
+      // The code format describes arming while disarmed and disarming
+      // otherwise. An explicit None is different from a missing report.
       const auto format = graph_.read_attribute(handle, snapshot.entity, "code_format");
       if (format.status == PageEntityStatus::AVAILABLE && format.value == "None") return false;
-    } else if (!disarm) {
+    }
+    if (!disarm) {
       // Alarmo publishes the mode-change requirement here once armed.
       const auto required = graph_.read_attribute(handle, snapshot.entity, "code_arm_required");
       if (required.status == PageEntityStatus::AVAILABLE && required.value == "off") return false;

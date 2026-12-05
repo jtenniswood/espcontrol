@@ -1173,13 +1173,16 @@ private:
         return;
       const auto action =
           alarm::action(s.active().field(*card, CardField::SENSOR));
-      if (PageAlarmStateRuntime::classify(s.active(), t.card) ==
-              PageAlarmSourceKind::ACTION &&
-          !s.modals_.alarm_commands().requires_pin({t.configuration, t.card}, action))
-        s.modals_.alarm_commands().queue({t, {}, s.connection_generation()},
-                                         action);
-      else
-        s.open(t);
+      if (PageAlarmStateRuntime::classify(s.active(), t.card) == PageAlarmSourceKind::ACTION) {
+        auto &commands = s.modals_.alarm_commands();
+        const ConfigurationHandle origin{t.configuration, t.card};
+        if (commands.already_selected(origin, action)) return;
+        if (!commands.requires_pin(origin, action)) {
+          commands.queue({t, {}, s.connection_generation()}, action);
+          return;
+        }
+      }
+      s.open(t);
     };
     return a;
   }

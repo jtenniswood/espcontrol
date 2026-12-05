@@ -79,6 +79,7 @@ class PageAlarmModalPort final : public PageModalPort {
     if (type == PageAlarmSourceKind::CONTROL) return ControlModalKind::ALARM_CONTROL;
     if (type != PageAlarmSourceKind::ACTION) return ControlModalKind::NONE;
     const auto mode = alarm::action(store.field(*store.card(handle), CardField::SENSOR));
+    if (commands_.already_selected(handle, mode)) return ControlModalKind::NONE;
     return commands_.requires_pin(handle, mode) ? ControlModalKind::ALARM_PIN : ControlModalKind::NONE;
   }
   ControlModalKind kind(const PageStore& store, ConfigurationHandle handle,
@@ -384,6 +385,7 @@ class PageAlarmModalPort final : public PageModalPort {
           takeover.origin.index != record.card.index)
         return false;
     }
+    if (port.commands_.already_selected(record.card, selected)) return false;
     if (port.commands_.requires_pin(record.card, selected)) {
       record.pin_mode = selected;
       record.open_pin = true;
