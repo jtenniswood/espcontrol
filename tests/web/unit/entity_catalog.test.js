@@ -138,3 +138,27 @@ test("entity catalog can fetch the page at the highest supported cursor", async 
   assert.equal(requestedCursor, lastCursor);
   assert.equal(records.length, lastCursor + pageSize);
 });
+
+test("one page resolves without fetching the next and the cursor can be resumed for the same room", async () => {
+  const requests = [];
+  const client = createEntityCatalogClient(undefined, async (url) => {
+    const params = new URL(url, "http://panel").searchParams;
+    if (!params.has("request_id")) {
+      requests.push(params);
+      return response(202, { request_id: requests.length });
+    }
+    const first = params.get("request_id") === "1";
+    return response(200, { protocol_version: 1,
+      entities: [{ entity_id: first ? "light.first" : "light.next" }],
+      next_cursor: first ? 25 : null });
+  });
+
+  const first = await client.searchPage("light", ["light"], { area: "Kitchen" });
+  assert.equal(requests.length, 1);
+  assert.equal(first.entities[0].entity_id, "light.first");
+  const next = await client.searchPage("light", ["light"], { area: "Kitchen" }, first.next_cursor);
+  assert.equal(requests[1].get("area"), "Kitchen");
+  assert.equal(requests[1].get("cursor"), "25");
+  assert.equal(next.entities[0].entity_id, "light.next");
+  assert.equal(next.next_cursor, null);
+});
