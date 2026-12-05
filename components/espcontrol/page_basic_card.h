@@ -71,7 +71,11 @@ enum class BasicCardKind : uint8_t {
   SCREEN_LOCK
 };
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
-enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
+enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, ALARM, TIMER, CHILDREN, NUMBER, TEXT };
+inline bool folder_tracks_entity(BasicFolderMode mode) {
+  return mode == BasicFolderMode::ENTITY || mode == BasicFolderMode::CLIMATE ||
+         mode == BasicFolderMode::MOWER || mode == BasicFolderMode::ALARM;
+}
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
 enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMIDITY, VISIBILITY, TEMPERATURE };
 struct BasicWeatherOptions {
