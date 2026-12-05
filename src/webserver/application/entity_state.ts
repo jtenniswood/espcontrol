@@ -228,6 +228,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 value: id,
                 label: label,
                 location: location,
+                context: [record?.device_name, location].filter((name) => name && name !== label).join(" · "),
                 showValue: presentationCounts[key] > 1,
             };
         });
@@ -254,6 +255,25 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (String(input.value || "") === String(input._entityValue))
             input.value = input._entityDisplayValue;
     }
+    function entityArea(input: any): string {
+        if (input._entityRoomScope === "all") return "";
+        return input._entityRoomScope?.startsWith("area:")
+            ? input._entityRoomScope.slice(5) : input._entityPanelRoom || "";
+    }
+    function resetEntitySearch(input: any): void {
+        input._remoteEntityError = null;
+        input._remoteEntityRetryRequired = false;
+        input._remoteEntityCompleteQuery = null;
+        input._remoteEntityNextCursor = null;
+        input._remoteEntityLoadMore = false;
+        input._entityVisibleCount = 12;
+        if (input._remoteEntityTimer) {
+            clearTimeout(input._remoteEntityTimer);
+            input._remoteEntityTimer = null;
+            input._remoteEntityLoading = false;
+        }
+        input._remoteEntityQuery = null;
+    }
     function refreshEntityDatalist(this: any, input?: any) {
         if (!input)
             return;
@@ -268,44 +288,50 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         }
         dropdown.innerHTML = "";
         var query: any = String(input.value || "").trim().toLowerCase();
-        const area = input._entityArea || "";
+        const area = entityArea(input);
+        const panelRoom = input._entityPanelRoom;
+        const remoteQuery = String(input.value || "").trim();
+        const searchKey = JSON.stringify([remoteQuery, area]);
         var queryMatches: any = entitySuggestions(input._entityDomains || []).filter(function (this: any, item?: any) {
             if (!query)
                 return true;
             return item.value.toLowerCase().indexOf(query) !== -1 ||
                 item.label.toLowerCase().indexOf(query) !== -1 ||
-                item.location.toLowerCase().indexOf(query) !== -1;
+                item.context.toLowerCase().indexOf(query) !== -1;
         });
         const items = area ? queryMatches.filter((item: { location: string }) => item.location === area) : queryMatches;
         const areas = [...new Set<string>(queryMatches.map((item: { location: string }) => item.location).filter(Boolean))].sort();
-        if (area && !areas.includes(area)) areas.unshift(area);
-        if (entityCatalog && areas.length) {
+        if (area && area !== panelRoom && !areas.includes(area)) areas.unshift(area);
+        if (entityCatalog && (panelRoom || areas.length)) {
             const room = document.createElement("select");
             room.setAttribute("aria-label", "Filter Home Assistant entities by room");
             room.className = "sp-entity-catalog-retry";
-            room.add(new Option("All rooms", ""));
-            areas.forEach((name) => room.add(new Option(name, name)));
-            room.value = area;
+            if (panelRoom) room.add(new Option(`This room (${panelRoom})`, "local"));
+            room.add(new Option("All rooms", "all"));
+            areas.filter((name) => name !== panelRoom)
+                .forEach((name) => room.add(new Option(name, `area:${name}`)));
+            room.value = area === panelRoom ? "local" : area ? `area:${area}` : "all";
             room.addEventListener("change", () => {
-                input._entityArea = room.value;
-                input.dispatchEvent(new Event("input"));
+                input._entityRoomScope = room.value;
+                resetEntitySearch(input);
                 input.focus();
+                refreshEntityDatalist(input);
             });
             dropdown.appendChild(room);
         }
         var visibleCount = input._entityVisibleCount || 12;
         items.slice(0, visibleCount).forEach(function (this: any, item?: any) {
-            var option: any = document.createElement("button");
+            const option = document.createElement("button");
             option.type = "button";
             option.className = "sp-entity-option";
             var name: any = document.createElement("span");
             name.className = "sp-entity-option-name";
             name.textContent = item.label;
             option.appendChild(name);
-            if (item.location) {
+            if (item.context) {
                 var location: any = document.createElement("span");
                 location.className = "sp-entity-option-location";
-                location.textContent = item.location;
+                location.textContent = item.context;
                 option.appendChild(location);
             }
             if (item.showValue) {
@@ -314,8 +340,8 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 id.textContent = item.value;
                 option.appendChild(id);
             }
-            option.addEventListener("mousedown", function (this: any, e?: any) {
-                e.preventDefault();
+            option.addEventListener("mousedown", (event) => event.preventDefault());
+            option.addEventListener("click", function (this: any) {
                 input._entitySuppressDropdown = true;
                 input._entityValue = item.value;
                 input._entityDisplayValue = item.label;
@@ -330,35 +356,34 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             });
             dropdown.appendChild(option);
         });
-        if (input._remoteEntityLoading) {
+        if (input._remoteEntityLoading || input._entityRoomPending) {
             var loading: any = document.createElement("div");
             loading.className = "sp-entity-catalog-status";
-            loading.textContent = "Searching Home Assistant…";
+            loading.textContent = input._entityRoomPending ? "Checking this panel's room…" : "Searching Home Assistant…";
             dropdown.appendChild(loading);
         } else if (input._remoteEntityError) {
             var error: any = document.createElement("div");
             error.className = "sp-entity-catalog-error";
             error.textContent = String(input._remoteEntityError);
             dropdown.appendChild(error);
-            var retry: any = document.createElement("button");
+            const retry = document.createElement("button");
             retry.type = "button";
             retry.className = "sp-entity-catalog-retry";
             retry.textContent = "Retry search";
-            retry.addEventListener("mousedown", function (this: any, e?: any) {
-                e.preventDefault();
-                input._remoteEntityRetryRequired = false;
-                input._remoteEntityQuery = "";
+            retry.addEventListener("mousedown", (event) => event.preventDefault());
+            retry.addEventListener("click", () => {
+                resetEntitySearch(input);
+                input.focus();
                 refreshEntityDatalist(input);
             });
             dropdown.appendChild(retry);
-        } else if (!items.length) {
+        } else if (!items.length && input._remoteEntityCompleteQuery === searchKey) {
             var empty: any = document.createElement("div");
             empty.className = "sp-entity-catalog-status";
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
-        const currentQuery = String(input.value || "").trim();
-        const hasNextPage = input._remoteEntityCompleteQuery === currentQuery &&
+        const hasNextPage = input._remoteEntityCompleteQuery === searchKey &&
             Number.isInteger(input._remoteEntityNextCursor);
         if (!input._remoteEntityLoading && !input._remoteEntityError &&
             (items.length > visibleCount || hasNextPage)) {
@@ -366,37 +391,35 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             more.type = "button";
             more.className = "sp-entity-catalog-retry";
             more.textContent = "More results";
-            more.addEventListener("mousedown", function (event) {
-                event.preventDefault();
+            more.addEventListener("mousedown", (event) => event.preventDefault());
+            more.addEventListener("click", function () {
                 input._entityVisibleCount = visibleCount + 12;
                 if (items.length <= visibleCount && hasNextPage) {
                     input._remoteEntityLoadMore = true;
                 }
+                input.focus();
                 refreshEntityDatalist(input);
             });
             dropdown.appendChild(more);
         }
-        var remoteQuery: any = String(input.value || "").trim();
-        var remoteQueryComplete: any = remoteQuery && input._remoteEntityCompleteQuery === remoteQuery;
-        dropdown.classList.toggle("sp-open", (document.activeElement === input || dropdown.contains(document.activeElement)) &&
-            (areas.length || items.length > 0 || input._remoteEntityLoading || !!input._remoteEntityError || remoteQueryComplete));
-        if (!remoteQuery || document.activeElement !== input || !entityCatalog ||
+        dropdown.classList.toggle("sp-open", document.activeElement === input && dropdown.childElementCount > 0);
+        if (document.activeElement !== input || !entityCatalog || input._entityRoomPending ||
             input._remoteEntityRetryRequired || input._remoteEntityRequest || input._remoteEntityTimer ||
-            (input._remoteEntityQuery === remoteQuery && !input._remoteEntityLoadMore)) return;
+            (input._remoteEntityQuery === searchKey && !input._remoteEntityLoadMore)) return;
         const cursor = input._remoteEntityLoadMore ? input._remoteEntityNextCursor : 0;
         input._remoteEntityLoadMore = false;
-        input._remoteEntityQuery = remoteQuery;
+        input._remoteEntityQuery = searchKey;
         input._remoteEntityLoading = true;
         input._remoteEntityError = null;
         const domains = (input._entityDomains || []).slice();
         input._remoteEntityTimer = setTimeout(() => {
             input._remoteEntityTimer = null;
             const isCurrent = () => String(input.value || "").trim() === remoteQuery &&
-                (input._entityArea || "") === area;
+                entityArea(input) === area;
             input._remoteEntityRequest = entityCatalog.searchPage(remoteQuery, domains, { area }, cursor)
                 .then((page) => {
                     if (!isCurrent()) return;
-                    input._remoteEntityCompleteQuery = remoteQuery;
+                    input._remoteEntityCompleteQuery = searchKey;
                     input._remoteEntityNextCursor = page.next_cursor;
                     page.entities.forEach(rememberEntityRecord);
                 })
@@ -410,7 +433,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 .finally(() => {
                     input._remoteEntityRequest = null;
                     input._remoteEntityLoading = false;
-                    if (!isCurrent()) input._remoteEntityQuery = "";
+                    if (!isCurrent()) input._remoteEntityQuery = null;
                     refreshEntityDatalist(input);
                 });
             refreshEntityDatalist(input);
@@ -421,14 +444,24 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return input;
         input._entityDomains = domains || [];
         input._entitySuggestionsAttached = true;
-        input._remoteEntityQuery = "";
-        input._remoteEntityCompleteQuery = "";
+        input._remoteEntityQuery = null;
+        input._remoteEntityCompleteQuery = null;
         input._remoteEntityRetryRequired = false;
         input._remoteEntityLoading = false;
         input.addEventListener("focus", function (this: any) {
             if (input._entityValue && input._entityDisplayValue && input.value === input._entityDisplayValue) {
                 input.value = input._entityValue;
                 input.select();
+            }
+            if (entityCatalog && !input._entityRoomPending) {
+                input._entityRoomPending = true;
+                void entityCatalog.panelRoom().then((room) => {
+                    const previous = entityArea(input);
+                    input._entityPanelRoom = room;
+                    input._entityRoomPending = false;
+                    if (entityArea(input) !== previous) resetEntitySearch(input);
+                    refreshEntityDatalist(input);
+                });
             }
             refreshEntityDatalist(input);
         });
@@ -437,17 +470,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 input._entityValue = "";
                 input._entityDisplayValue = "";
             }
-            input._remoteEntityError = null;
-            input._remoteEntityRetryRequired = false;
-            input._remoteEntityCompleteQuery = null;
-            input._remoteEntityNextCursor = null;
-            input._entityVisibleCount = 12;
-            if (input._remoteEntityTimer) {
-                clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = null;
-                input._remoteEntityLoading = false;
-            }
-            input._remoteEntityQuery = "";
+            resetEntitySearch(input);
             rememberEntityName(input.value, optionLabelForEntity(input.value));
             refreshEntityDatalist(input);
         });
