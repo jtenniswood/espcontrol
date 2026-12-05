@@ -307,6 +307,9 @@ inline bool ha_action_send(esphome::api::HomeassistantActionRequest &req) {
   return true;
 }
 
+#include "trigger_card_event.h"
+
+
 inline bool ha_send_entity_action(const std::string &entity_id,
                                   const char *service) {
   if (entity_id.empty()) return false;
