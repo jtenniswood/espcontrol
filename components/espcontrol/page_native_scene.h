@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>
+
 #include "theme_palette.h"
 
 #include <cmath>
@@ -617,6 +619,38 @@ public:
     return owner ? active().field(*owner, CardField::LABEL)
                  : std::string_view{};
   }
+  std::string visible_page_path() const override {
+    if (!navigation_ready() || renderer_.suspended() || critical_active() ||
+        espcontrol::screensaver_pin().locked() ||
+        !grid_renders_cards(grid_display_) ||
+        (!platform_.grid_active() && !platform_.grid_dimmed()))
+      return {};
+
+    return dashboard_page_path(active_page());
+  }
+  bool list_panel_pages(size_t offset, PanelPageChoices &result) const override {
+    if (!navigation_ready()) return false;
+    size_t position = 0;
+    for_each_displayed_folder([&](PageId page) {
+      if (position++ < offset) return true;
+      if (result.pages.size() == PanelPageChoices::PAGE_SIZE) {
+        result.more = true;
+        return false;
+      }
+      auto path = dashboard_page_path(page);
+      limit_home_assistant_page_state(path);
+      const auto key = dashboard_page_key(page);
+      result.pages.push_back({key.data(), std::move(path)});
+      return true;
+    });
+    return true;
+  }
+  bool can_open_page_key(std::string_view key) const override {
+    return remote_allowed() && page_for_key(key) != NO_PAGE;
+  }
+  bool open_page_key(std::string_view key) override {
+    return remote_allowed() && request_page(page_for_key(key), true);
+  }
   bool critical_active() const override {
     return !stopped_ && alarm_.memory().critical;
   }
@@ -634,7 +668,7 @@ public:
   bool open_subpage(std::string_view label) override {
     if (!remote_allowed())
       return false;
-    return request_page(folder_target(label));
+    return request_page(folder_target(label), true);
   }
   bool close_subpage() override {
     if (!navigation_ready() || critical_active())
@@ -653,7 +687,7 @@ public:
       return false;
     const auto target = trim(text);
     if (equal(target, "home") || equal(target, "main"))
-      return home();
+      return request_page(0, true);
     CardId card = NO_CARD;
     for (size_t shell = 0; shell < Slots; ++shell) {
       const auto cell = renderer_.cell(0, shell);
@@ -807,6 +841,7 @@ private:
     PageId page{NO_PAGE};
     CardId card{NO_CARD};
     uint32_t connection{0};
+    bool remote_page{false};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
   static std::string_view trim(std::string_view text) {
@@ -878,6 +913,103 @@ private:
     }
     return NO_CARD;
   }
+  template<typename Visit> void for_each_displayed_folder(Visit visit) const {
+    for (size_t root = 0; root < Slots; ++root) {
+      const auto parent = displayed_child(0, root);
+      if (parent == NO_PAGE) continue;
+      if (!visit(parent)) return;
+      for (size_t child = 0; child < Slots; ++child) {
+        const auto nested = displayed_child(parent, child);
+        if (nested != NO_PAGE && !visit(nested)) return;
+      }
+    }
+  }
+  std::string dashboard_page_path(PageId id) const {
+    struct Folder {
+      const CardDefinition *card{nullptr};
+      bool repeated_label{false};
+    };
+    std::array<Folder, 2> folders{};
+    size_t count = 0;
+    while (id != 0) {
+      const auto *page = active().page(id);
+      if (!page || !page->navigable || count == folders.size()) return {};
+      const auto *owner = active().card(page->owner);
+      if (!owner) return {};
+      const auto *parent = active().page(page->parent);
+      if (!parent) return {};
+      const auto label = trim(active().field(*owner, CardField::LABEL));
+      bool repeated_label = false;
+      if (!label.empty()) {
+        for (const auto sibling_id : parent->runtime_cards()) {
+          if (sibling_id == page->owner) continue;
+          const auto *sibling = active().card(sibling_id);
+          const auto *target = sibling ? active().page(sibling->target) : nullptr;
+          if (target && target->navigable &&
+              equal(label, trim(active().field(*sibling, CardField::LABEL)))) {
+            repeated_label = true;
+            break;
+          }
+        }
+      }
+      folders[count++] = {owner, repeated_label};
+      id = page->parent;
+    }
+    std::string path("Home");
+    while (count) {
+      const auto &folder = folders[--count];
+      const auto label = trim(active().field(*folder.card, CardField::LABEL));
+      path += " / ";
+      if (label.empty()) {
+        path += "Folder " + std::to_string(folder.card->slot);
+      } else {
+        path.append(label);
+        if (folder.repeated_label)
+          path += " [slot " + std::to_string(folder.card->slot) + "]";
+      }
+    }
+    return path;
+  }
+  // Keep a key usable across unrelated edits, but do not reuse a slot key
+  // for a folder renamed or moved since the automation selected it.
+  std::array<char, 29> dashboard_page_key(PageId id) const {
+    std::array<uint16_t, 2> slots{};
+    size_t count = 0;
+    uint64_t signature = 14695981039346656037ULL;
+    const auto add_byte = [&signature](unsigned char b) {
+      signature = (signature ^ b) * 1099511628211ULL;
+    };
+    while (id != 0) {
+      const auto *page = active().page(id);
+      const auto *owner = page ? active().card(page->owner) : nullptr;
+      if (!owner || count == slots.size()) return {};
+      slots[count++] = owner->slot;
+      // 0xff cannot occur in a valid UTF-8 label.
+      for (const unsigned char ch : active().field(*owner, CardField::LABEL)) add_byte(ch);
+      add_byte(0xff);
+      id = page->parent;
+    }
+    // Allow two full-width uint16 slots, the hash and delimiters.
+    std::array<char, 29> key{};
+    const auto hash = static_cast<unsigned long long>(signature);
+    if (count == 2) {
+      std::snprintf(key.data(), key.size(), "%u/%u-%016llx",
+                    static_cast<unsigned>(slots[1]), static_cast<unsigned>(slots[0]), hash);
+    } else if (count == 1) {
+      std::snprintf(key.data(), key.size(), "%u-%016llx", static_cast<unsigned>(slots[0]), hash);
+    }
+    return key;
+  }
+  PageId page_for_key(std::string_view key) const {
+    if (key.size() < 18 || key.size() > 22) return NO_PAGE;
+    PageId found = NO_PAGE;
+    for_each_displayed_folder([&](PageId page) {
+      if (dashboard_page_key(page).data() != key) return true;
+      found = page;
+      return false;
+    });
+    return found;
+  }
   PageId folder_target(std::string_view label) const {
     label=trim(label);if(label.empty())return NO_PAGE;
     const auto id=first_display_card([this,label](const CardDefinition &card,CardId) {
@@ -902,11 +1034,12 @@ private:
     covered_ = true;
     input_.cover(true);
   }
-  bool request_page(PageId page) {
+  bool request_page(PageId page, bool remote = false) {
     const auto *definition = active().page(page);
     if (!navigation_ready() || !definition || !definition->navigable)
       return false;
-    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD, 0};
+    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD,
+                   remote ? connection_generation() : 0, remote};
     close_requested_ = true;
     cover_for_request();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
@@ -933,6 +1066,8 @@ private:
     const auto request = ui_request_;
     ui_request_ = {};
     if (critical_active() ||
+        (request.remote_page &&
+         (request.connection != connection_generation() || !remote_allowed())) ||
         (request.kind == UiKind::ACTIVATE &&
          (request.connection != connection_generation() || !remote_allowed() ||
           !platform_.input_allowed())))

@@ -1,12 +1,24 @@
 #pragma once
 
+#include <cstddef>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "device_ui_limits.h"
 
 namespace espcontrol {
 // One application-lifetime destination for the existing navigation/settings
 // entry points. Queries borrow immutable model data only for the current call.
+struct PanelPageChoice {
+  std::string key;
+  std::string path;
+};
+struct PanelPageChoices {
+  static constexpr size_t PAGE_SIZE = 12;
+  std::vector<PanelPageChoice> pages;
+  bool more{false};
+};
 class ApplicationSceneNavigation {
 public:
   virtual ~ApplicationSceneNavigation() = default;
@@ -14,6 +26,11 @@ public:
   virtual bool grid_configured() const = 0;
   virtual int subpage_slot() const = 0;
   virtual std::string_view subpage_label() const = 0;
+  // Empty when the dashboard is not being presented.
+  virtual std::string visible_page_path() const { return {}; }
+  virtual bool list_panel_pages(size_t, PanelPageChoices &) const { return false; }
+  virtual bool can_open_page_key(std::string_view) const { return false; }
+  virtual bool open_page_key(std::string_view) { return false; }
   virtual bool critical_active() const = 0;
   virtual bool can_open_modal(std::string_view) const = 0;
   virtual bool open_modal(std::string_view) = 0;
@@ -39,6 +56,15 @@ public:
   // Forecast high/low order changed; re-render forecast text.
   virtual void refresh_forecast_order() {}
 };
+inline void limit_home_assistant_page_state(std::string &path) {
+  constexpr size_t max_state_bytes = 255;
+  if (path.size() <= max_state_bytes) return;
+  size_t end = max_state_bytes;
+  // At the first excluded byte, back up over a partial UTF-8 character.
+  while (end > 0 && (static_cast<unsigned char>(path[end]) & 0xc0) == 0x80) --end;
+  path.resize(end);
+}
+
 inline ApplicationSceneNavigation *&application_scene_navigation() {
   static ApplicationSceneNavigation *navigation = nullptr;
   return navigation;
