@@ -71,8 +71,6 @@ The examples below use `weather.forecast_home`; replace it with your own entity.
 
 ## How It Works on the Panel
 
-A **Current Conditions** card can show **Temperature**, **Feels like**, or **Humidity** below the condition. The reading comes from the same weather entity and appears as `--` if that reading or the entity is unavailable.
-
 Forecasts show whole-degree temperatures using the panel's **Temperature Unit** setting. The cards, the details popup, and the sample temperatures in the setup preview all follow **Forecast Order**. [Change Forecast Order](/settings/system#forecast-order)
 
 Today and Tomorrow always show one day. Week displays a row on wide cards, a grid on larger cards, or a column on tall narrow cards. Enlarge the card to show more days; the count also depends on your provider's data and font sizes.

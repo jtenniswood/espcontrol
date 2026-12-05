@@ -22,8 +22,9 @@ Use Alarm cards for house alarms, zone alarms, and Home Assistant alarm integrat
    - **Disarm** sends the disarm action.
 3. Enter the **Alarm Entity**, for example `alarm_control_panel.house`.
 4. For **All Controls**, choose the visible actions for this panel.
-5. For **All Controls**, choose whether the icon is static or follows the current alarm status.
-6. Choose whether a PIN is required for arming, disarming, or both.
+5. For **All Controls**, choose whether the card label shows the alarm name or the current alarm status.
+6. For **All Controls**, choose whether the icon is static or follows the current alarm status.
+7. Choose whether a PIN is required for arming, disarming, or both.
 
 ## All Controls
 
@@ -31,8 +32,12 @@ All Controls is the most complete alarm card mode. Tapping the card opens an ala
 
 The setup page lets you choose up to three actions to appear. This is useful when a panel should allow arming but not disarming, or when you only use certain arming modes such as Night and Away.
 
-The card shows the label or Home Assistant friendly name, with the current alarm state underneath. Choose a static icon or a status icon in Card Settings.
+The card can show:
 
+- **Name** - the label or Home Assistant friendly name.
+- **Status** - the current alarm state, such as Disarmed, Armed Away, Armed Home, Armed Night, Armed Vacation, Pending, Triggered, or Unavailable.
+- **Static icon** - the icon you choose.
+- **Status icon** - an icon that changes with the alarm state.
 
 ## One-Tap Alarm Actions
 
