@@ -686,7 +686,7 @@ public:
   bool open_subpage(std::string_view label) override {
     if (!remote_allowed())
       return false;
-    return request_page(folder_target(label));
+    return request_page(folder_target(label), true);
   }
   bool close_subpage() override {
     if (!navigation_ready() || critical_active())
@@ -705,7 +705,7 @@ public:
       return false;
     const auto target = trim(text);
     if (equal(target, "home") || equal(target, "main"))
-      return home();
+      return request_page(0, true);
     CardId card = NO_CARD;
     for (size_t shell = 0; shell < Slots; ++shell) {
       const auto cell = renderer_.cell(0, shell);
@@ -859,6 +859,7 @@ private:
     PageId page{NO_PAGE};
     CardId card{NO_CARD};
     uint32_t connection{0};
+    bool remote_page{false};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
   static std::string_view trim(std::string_view text) {
@@ -954,11 +955,12 @@ private:
     covered_ = true;
     input_.cover(true);
   }
-  bool request_page(PageId page) {
+  bool request_page(PageId page, bool remote = false) {
     const auto *definition = active().page(page);
     if (!navigation_ready() || !definition || !definition->navigable)
       return false;
-    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD, 0};
+    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD,
+                   remote ? connection_generation() : 0, remote};
     close_requested_ = true;
     cover_for_request();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
@@ -985,6 +987,8 @@ private:
     const auto request = ui_request_;
     ui_request_ = {};
     if (critical_active() ||
+        (request.remote_page &&
+         (request.connection != connection_generation() || !remote_allowed())) ||
         (request.kind == UiKind::ACTIVATE &&
          (request.connection != connection_generation() || !remote_allowed() ||
           !platform_.input_allowed())))

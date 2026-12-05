@@ -1503,7 +1503,10 @@ void remote_navigation() {
   h.scene->loop();assert(!modal.memory().active_contexts);
   assert(navigation.open_subpage("Rooms"));
   assert(navigation.visible_page_path()=="Home");
-  h.scene->loop();
+  locked=true;
+  h.scene->loop();assert(h.scene->active_page()==0);
+  locked=false;
+  assert(navigation.open_subpage("Rooms"));h.scene->loop();
   assert(h.scene->active_page()==1 && navigation.subpage_slot()==2 && navigation.subpage_label()=="Rooms");
   assert(navigation.visible_page_path()=="Home / Rooms");
   assert(navigation.open_settings());h.scene->loop();assert(h.platform.settings);
