@@ -50,6 +50,7 @@ const SEARCH_PATH = "/api/v1/ha/entities/search";
 // Keep each native response below HA_ENTITY_CATALOG_MAX_BODY even when HA
 // includes long names, areas, devices, and capability metadata.
 const PAGE_LIMIT = CATALOG_TRANSPORTS.native.default_limit;
+const MAX_PAGES = Math.floor(CATALOG_TRANSPORTS.native.max_cursor / PAGE_LIMIT) + 1;
 const POLL_DELAY_MS = 100;
 const MAX_POLLS = 150;
 
@@ -75,7 +76,7 @@ export function createEntityCatalogClient(
         const entities: HomeAssistantEntityRecord[] = [];
         let cursor = 0;
         let complete = false;
-        for (let pageNumber = 0; pageNumber < 200; pageNumber += 1) {
+        for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber += 1) {
             const params = new URLSearchParams({
                 query,
                 field: fieldForDomains(domains),

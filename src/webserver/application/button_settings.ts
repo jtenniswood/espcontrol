@@ -801,6 +801,7 @@ export function createButtonSettingsFeature(
             fieldLabel: fieldLabel,
             textInput: textInput,
             entityInput: entityInput,
+            entityValue: entityValue,
             bindField: bindField,
             saveField: saveField,
             applyCardMetadataFields: applyCardMetadataFields,

@@ -54,7 +54,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         setItemVisible: setClockBarItemVisible,
     } = clockBar;
     const editor = createClockBarEditor(runtime, clockBar, {
-        entityInput, fields: dependencies.fields, createActionButton, locked: isConfigLocked, close: closeSettings,
+        entityInput, entityValue, fields: dependencies.fields, createActionButton, locked: isConfigLocked, close: closeSettings,
     });
     let clockBarAnchor = "";
     // ── Button Settings Selection ─────────────────────────────────────

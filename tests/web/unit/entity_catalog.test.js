@@ -108,3 +108,33 @@ test("entity catalog rejects unsupported protocols and malformed pagination", as
     );
   }
 });
+
+test("entity catalog can fetch the page at the highest supported cursor", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const pageSize = 25;
+  const lastCursor = 10000;
+  let requestedCursor = -1;
+  const client = createEntityCatalogClient(undefined, async (url) => {
+    const params = new URL(url, "http://panel.local").searchParams;
+    if (!params.has("request_id")) {
+      requestedCursor = Number(params.get("cursor"));
+      return response(200, { status: "pending", request_id: 1 });
+    }
+    return response(200, {
+      protocol_version: 1,
+      entities: Array.from({ length: pageSize }, (_, offset) => ({
+        entity_id: `sensor.test_${requestedCursor + offset}`,
+      })),
+      next_cursor: requestedCursor === lastCursor ? null : requestedCursor + pageSize,
+    });
+  });
+
+  const search = client.search("test", ["sensor"]);
+  for (let cursor = 0; cursor <= lastCursor; cursor += pageSize) {
+    await new Promise(setImmediate);
+    t.mock.timers.tick(100);
+  }
+  const records = await search;
+  assert.equal(requestedCursor, lastCursor);
+  assert.equal(records.length, lastCursor + pageSize);
+});
