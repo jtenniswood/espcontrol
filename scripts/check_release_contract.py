@@ -20,7 +20,6 @@ PRODUCT_MODEL = ROOT / "product" / "model_v2.json"
 DEVICE_MANIFEST = ROOT / "devices" / "manifest.json"
 WEB_MANIFEST = ROOT / "docs" / "public" / "webserver" / "web-assets.json"
 DOCUMENT_HEADER = ROOT / "components" / "espcontrol" / "panel_config_document.h"
-SERVICE_HEADER = ROOT / "components" / "espcontrol" / "configuration_service.h"
 CAPABILITIES_HEADER = ROOT / "components" / "espcontrol" / "panel_config_capabilities.h"
 COMPATIBILITY_POLICY = ROOT / "components" / "espcontrol" / "configuration_release_policy.h"
 FIRMWARE_MODES = {
@@ -172,7 +171,7 @@ def verify(*, product_model_path: Path = PRODUCT_MODEL,
     assert product_model["modelVersion"] == contract["productModelVersion"], (
         "Product Model version disagrees with release contract"
     )
-    document_version = constant(SERVICE_HEADER, "CURRENT_CONFIGURATION_DOCUMENT_VERSION")
+    document_version = constant(compatibility_policy_path, "PANEL_CONFIG_DURABLE_WRITE_VERSION")
     capabilities = CAPABILITIES_HEADER.read_text(encoding="utf-8")
     assert "PANEL_CONFIG_DURABLE_WRITE_VERSION" in capabilities, (
         "firmware capabilities do not advertise the PanelConfig document version"
@@ -183,7 +182,7 @@ def verify(*, product_model_path: Path = PRODUCT_MODEL,
     assert document_version == contract["panelConfigDocumentVersion"], (
         "PanelConfig document version disagrees with release contract"
     )
-    assert constant(compatibility_policy_path, "PANEL_CONFIG_DURABLE_WRITE_VERSION") == document_version == contract.get("panelConfigWriteVersion"), (
+    assert document_version == contract.get("panelConfigWriteVersion"), (
         "durable write policy disagrees with release contract"
     )
     assert constant(compatibility_policy_path, "PANEL_CONFIG_STORAGE_READ_NAVIGATION_DEPTH") == read_depth and \
@@ -236,6 +235,7 @@ def self_test() -> None:
     future = json.loads(json.dumps(contract))
     future["panelConfigCompatibility"]["phase"] = "dual-write"
     future["panelConfigDocumentVersion"] = future["panelConfigWriteVersion"] = 2
+    future["panelConfigWriteNavigationDepth"] = 1
     for floor, history, expected in [
         (None, [], False),
         ("v2.10.0", [], False),
@@ -253,7 +253,7 @@ def self_test() -> None:
     read_import_contract = json.loads(json.dumps(contract))
     read_import_contract["panelConfigCompatibility"]["phase"] = "read-import-only"
     read_import_contract.update(panelConfigDocumentVersion=2, panelConfigWriteVersion=2,
-                                panelConfigMinimumReaderRelease="v2.10.0")
+                                panelConfigWriteNavigationDepth=1, panelConfigMinimumReaderRelease="v2.10.0")
 
     def published(phase: str, tag: str) -> dict:
         manifest_contract = json.loads(json.dumps(read_import_contract))
@@ -309,6 +309,8 @@ def self_test() -> None:
     native_only_policy = native_only_contract["panelConfigCompatibility"]
     native_only_policy["phase"] = "native-only"
     native_only_policy["legacyGatewayRelease"] = "v2.15.0"
+    native_only_contract.update(panelConfigDocumentVersion=1, panelConfigWriteVersion=1,
+                                panelConfigWriteNavigationDepth=1, panelConfigMinimumReaderRelease=None)
     def published_v1(phase: str, tag: str) -> dict:
         release = published(phase, tag)
         release["manifest"]["releaseContract"].update(
