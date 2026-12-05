@@ -1,5 +1,6 @@
 import type { CardConfig } from "../contracts/types";
 import { CARD_CONFIG_FIELDS, cloneCardConfig, emptyCardConfig, parseRawButtonConfig } from "./card";
+import { rekeySubpageTriggers, rekeyTriggerCard } from "./trigger_card_id";
 import { encodeConfigField } from "./config_primitives";
 import { CARD_CONTRACT_SUBPAGE_TYPE_CODES, CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE } from "../generated/card_contract";
 import { buildSubpageGrid, isBackOrderToken, parseBackOrderToken, parseRawSubpageConfig, serializeSubpageGrid } from "./subpage";
@@ -212,8 +213,12 @@ export function planPageCardPaste(document: PanelConfigDocument, target: number,
     if (placement.size !== entry.size) ++resized;
     if (placement.size === 1) delete destination.sizes[String(slot)]; else destination.sizes[String(slot)] = placement.size;
     placeSlotAt(destination.grid, slot, placement.pos, placement.size, layout.columns);
-    edits.set(slot, cloneCardConfig(entry.button)); slots.push(slot);
-    writeTree(candidate, target, slot, entry.subtree);
+    edits.set(slot, cloneCardConfig(move ? entry.button : rekeyTriggerCard(entry.button))); slots.push(slot);
+    const tree = entry.subtree;
+    writeTree(candidate, target, slot, !tree || move ? tree : {
+      configuration: tree.configuration === null ? null : rekeySubpageTriggers(tree.configuration),
+      children: Object.fromEntries(Object.entries(tree.children).map(([child, raw]) => [child, rekeySubpageTriggers(raw)])),
+    });
   }
   writeCards(candidate, target, edits, updatedOrder(candidate, target, destination.grid, destination.sizes, layout));
   // Validate implicit empty targets and every inactive page too, after the full batch.

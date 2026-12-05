@@ -99,6 +99,7 @@ export interface RuntimeSubpage {
 
 export interface AppClipboard {
   buttons: ClipboardEntry[];
+  cut?: boolean;
   native?: PageCardClipboard & { readonly cut: boolean };
 }
 
