@@ -122,6 +122,16 @@ void PageAlarmPresentation::loop() {
       attempted_ = true;
     } else {
       const auto retired = modal_.last_retirement();
+      // The display takeover can close a PIN keypad and cancel the countdown
+      // request in the same frame. Retry that request without reopening a
+      // countdown the user explicitly closed.
+      const bool pin_handoff =
+          retired.reason == PageModalClose::TAKEOVER &&
+          retired.policy == ControlModalDismissPolicy::DISMISS &&
+          (retired.token.kind == ControlModalKind::ALARM_PIN || retired.token.kind == ControlModalKind::ALARM_CONTROL) &&
+          retired.token.configuration == origin_.generation && retired.source_revision == events &&
+          ((watched_.opening && retired.token.opening == watched_.opening) ||
+           (pending_ && modal_.pending_request() != pending_));
       const auto closed_after_report = [&](uint64_t opening) {
         return opening && retired.token.opening == opening && retired.source_revision == events &&
                (retired.reason == PageModalClose::USER || retired.reason == PageModalClose::SWITCH ||
@@ -152,6 +162,10 @@ void PageAlarmPresentation::loop() {
         // A close after the last report consumes that event. A newer report
         // after the close may retry immediately; failed setup waits for one.
         if (retired.source_revision == events || !refreshed) attempted_ = true;
+      }
+      if (pin_handoff) {
+        attempted_ = false;
+        suppressed_ = false;
       }
       if (!suppressed_ && port_.connected() && !attempted_) {
         attempted_ = true;

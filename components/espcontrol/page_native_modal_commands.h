@@ -92,12 +92,12 @@ class PageNativeAlarmCommandPort final : public PageAlarmCommandPort {
     if (!ready() || !connected() || !service_available() || espcontrol::screensaver_pin().locked() ||
         entity.empty() || !service || code.size() > 16 || code.find('\0') != std::string_view::npos)
       return false;
-    // Request fields own their bytes before the transport can reenter. Views
-    // need not be null terminated; do not retain a second PIN copy in this port.
+    // PageAlarmCommands keeps both views valid through the synchronous send
+    // and wipes the PIN afterwards.
     esphome::api::HomeassistantActionRequest request;
     if (!ha_action_begin(request, service, false, code.empty() ? 1 : 2)) return false;
-    ha_action_add_entity(request, std::string(entity));
-    if (!code.empty()) ha_action_add_data(request, "code", std::string(code).c_str());
+    ha_action_add_data(request, "entity_id", entity);
+    if (!code.empty()) ha_action_add_data(request, "code", code);
     return ha_action_send(request);
   }
 

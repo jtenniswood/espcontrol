@@ -55,6 +55,7 @@ dry=Tørk
 drying=Tørker
 dust=Støv
 enter_pin=Skriv inn PIN
+checking_pin=Sjekker PIN
 error=Feil
 exceptional=Eksepsjonelt
 fan=Vifte

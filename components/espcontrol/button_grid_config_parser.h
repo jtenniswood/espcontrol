@@ -1564,7 +1564,8 @@ inline const char *saved_config_subpage_default_icon(const std::string &kind) {
   return "";
 }
 
-inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
+template<typename CardConfig>
+inline void normalize_saved_config_subpage_fields(CardConfig &p) {
   const std::string kind = normalize_subpage_kind(cfg_option_value(p.options, "subpage_kind"));
   if (kind.empty()) return;
   const char *label_key = saved_config_subpage_default_label_key(kind);
@@ -1574,6 +1575,17 @@ inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
   }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
   p.icon_on = "Auto";
+  if (kind == "sensor") {
+    if (p.sensor.empty() || p.sensor == "indicator") {
+      p.sensor = p.entity;
+    }
+    if (p.precision.empty() &&
+        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0)) {
+      p.precision = "text";
+    }
+    p.entity.clear();
+    return;
+  }
   p.sensor = "indicator";
   p.unit.clear();
   p.precision.clear();
@@ -1613,7 +1625,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
       p, normalize_saved_config_date_time_fields, date_time_card_options_normalized);
   normalize_saved_config_light_control(p, normalize_saved_config_light_control_options);
   normalize_saved_config_subpage(
-      p, normalize_saved_config_subpage_fields, normalize_saved_config_subpage_options);
+      p, normalize_saved_config_subpage_fields<ParsedCfg>, normalize_saved_config_subpage_options);
   normalize_saved_config_action(p, normalize_saved_config_action_fields,
                                 action_card_options_normalized);
   if (migrate_saved_config_vacuum_legacy(p)) {

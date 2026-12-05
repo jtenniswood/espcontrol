@@ -104,12 +104,12 @@ class CardEmitter {
         return pair(state) && (colors.entity == state || pair(colors.entity));
       }
       case Driver::ALARM:
-        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
+        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay", "code_arm_required", "code_format"}) &&
                (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==
                     "status" ||
                 friendly(config, config.entity));
       case Driver::ALARM_ACTION:
-        return pair(config.entity) && attributes(config.entity,{"arm_mode","delay"});
+        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay", "code_arm_required", "code_format"});
       case Driver::DATE_TIME:
         return context.runtime.type != Type::CALENDAR || pair(config.entity.empty() ? "sensor.date" : config.entity);
       case Driver::CLIMATE:

@@ -27,8 +27,6 @@ export function registerAlarmCardTypes(
         alarmMaxVisibleActions,
         alarmActionIconIsGenerated,
         alarmActionInfo,
-        alarmPinRequired,
-        setAlarmPinRequired,
         alarmPinScrambleEnabled,
         setAlarmPinScramble,
         alarmVisibleActions,
@@ -217,17 +215,6 @@ export function registerAlarmCardTypes(
         panel.appendChild(field);
         return field;
     }
-    function renderAlarmPinRequiredToggle(panel: HTMLElement, button: any, helpers: any, mode: string, label: string, idSuffix: string) {
-        helpers.renderCardOptionToggle(panel, button, helpers, {
-            label,
-            idSuffix,
-            checked: () => alarmPinRequired(button, mode),
-            onChange: (_button: any, _helpers: any, checked: boolean) => {
-                setAlarmPinRequired(button, mode, checked);
-                helpers.saveField("options", button.options);
-            },
-        });
-    }
     function renderAlarmPinScrambleToggle(panel: HTMLElement, button: any, helpers: any) {
         helpers.renderCardOptionToggle(panel, button, helpers, {
             label: "Scramble PIN keypad",
@@ -335,8 +322,6 @@ export function registerAlarmCardTypes(
             const divider = document.createElement("hr");
             divider.className = "sp-alarm-pin-divider";
             modalSettings.appendChild(divider);
-            renderAlarmPinRequiredToggle(modalSettings, b, helpers, "arm", "PIN required for arming", "alarm-pin-arm");
-            renderAlarmPinRequiredToggle(modalSettings, b, helpers, "disarm", "PIN required for disarming", "alarm-pin-disarm");
             renderAlarmPinScrambleToggle(modalSettings, b, helpers);
             panel.appendChild(modalSettingsDisclosure.panel);
         },
@@ -396,8 +381,6 @@ export function registerAlarmCardTypes(
                 fallback: function (this: any) { return alarmActionInfo(b.sensor).icon; },
                 label: "Icon",
             });
-            const pinMode = b.sensor === "disarm" ? "disarm" : "arm";
-            renderAlarmPinRequiredToggle(panel, b, helpers, pinMode, "PIN required", "alarm-action-pin");
             renderAlarmPinScrambleToggle(panel, b, helpers);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {

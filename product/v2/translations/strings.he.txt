@@ -55,6 +55,7 @@ dry=ייבוש
 drying=מייבש
 dust=אבק
 enter_pin=הזינו קוד
+checking_pin=בדיקת קוד PIN
 error=שגיאה
 exceptional=חריג
 fan=מאוורר

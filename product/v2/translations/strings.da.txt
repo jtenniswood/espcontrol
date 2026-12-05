@@ -55,6 +55,7 @@ dry=Tør
 drying=Tørrer
 dust=Støv
 enter_pin=Indtast PIN
+checking_pin=Tjekker PIN
 error=Fejl
 exceptional=Ekstraordinær
 fan=Ventilator

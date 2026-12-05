@@ -413,7 +413,7 @@ void publication() {
     assert(alarm_state.takeover().valid && alarm_state.takeover().origin.generation == 0 &&
            alarm_state.takeover().remaining == 30);
     assert(transport.bindings.size() ==
-           7);  // HOME name-mode friendly name plus two state/arm_mode/delay sources.
+           11);  // Friendly name plus state, mode, delay and two PIN attributes per alarm source.
     tick += 5000;
     alarm_state.loop();
     assert(alarm_state.takeover().remaining == 25);

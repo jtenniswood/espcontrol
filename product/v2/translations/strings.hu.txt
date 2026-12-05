@@ -55,6 +55,7 @@ dry=Szárítás
 drying=Szárítás folyamatban
 dust=Por
 enter_pin=PIN megadása
+checking_pin=PIN ellenőrzése
 error=Hiba
 exceptional=Rendkívüli
 fan=Ventilátor
