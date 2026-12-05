@@ -11,7 +11,7 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 45,
-    "entityNames": 118,
+    "entityNames": 120,
     "icons": 503,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
@@ -8241,6 +8241,28 @@
           "firmware__auto_update",
           "firmware_auto_update",
           "auto_update_switch"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "notification_timeout",
+        "domain": "number",
+        "name": "Notification timeout",
+        "objectIds": [
+          "notification_timeout"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "notification_image_fit",
+        "domain": "select",
+        "name": "Notification image fit",
+        "objectIds": [
+          "notification_image_fit"
         ],
         "groups": [
           "settings"
