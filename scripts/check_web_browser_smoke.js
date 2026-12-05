@@ -9826,8 +9826,9 @@ async function assertNestedBackup(browser,testCase) {
         !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
         seededEvents().map(event=>{
           if (event.id==="text-button_order") return {...event,state:"1"};
-          // Keep startup's legacy climate migration out of the import write log.
-          if (target==="legacy" && event.id==="text-button_3_config")
+          // Exercise the import guard with already-normalised card events so a
+          // startup climate migration cannot write while the guard is under test.
+          if (event.id==="text-button_3_config")
             return {...event,state:"climate.hall;Hall;Thermostat;Auto;;;climate_control"};
           return event;
         });
