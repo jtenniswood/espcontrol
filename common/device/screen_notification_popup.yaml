@@ -220,7 +220,7 @@ script:
             const float seconds = id(notification_default_timeout).state;
             timeout_sec = seconds > 0 && seconds <= 3600 ? static_cast<int>(seconds) : 0;
           }
-          const bool acquire = popup.begin(title, message, message_id, timeout_sec, image);
+          const bool acquire = popup.begin(title, message, message_id, timeout_sec, image, tracked || !wake);
           popup.fit = image_fit;
           if (tracked) popup.track(millis());
           if (acquire) {
@@ -240,14 +240,14 @@ script:
     then:
       - script.wait: screensaver_wake
       - wait_until:
-          lambda: return notification_popup().tracked() || !alarm_display_takeover_active();
+          lambda: return notification_popup().guarded() || !alarm_display_takeover_active();
       - lambda: |-
           auto &popup = notification_popup();
           if (popup.tracked() && popup.remaining_ms(millis()) == 0) {
             id(notification_dismiss).execute(false);
             return;
           }
-          if (popup.tracked() && !notification_display_allowed(
+          if (popup.guarded() && !notification_display_allowed(
               id(espcontrol_app).display(), false, screen_lock_enabled(),
               alarm_display_takeover_active(),
               id(connectivity_setup_display_active) || id(ha_connection_warning_active),
@@ -418,6 +418,7 @@ script:
       - lambda: |-
           auto &popup = notification_popup();
           const bool release_image = popup.has_image();
+          const bool send_event = !popup.guarded() || popup.tracked();
           if (!popup.dismiss()) return;
           id(notification_autodismiss).stop();
           id(notification_present).stop();
@@ -426,7 +427,7 @@ script:
           espcontrol::ha::cancel_state_read(&popup);
           id(notification_hide).execute();
           if (release_image) id(image_notification_image)->release();
-          id(notification_delivery_event).execute(event, popup.message_id);
+          if (send_event) id(notification_delivery_event).execute(event, popup.message_id);
           id(display_takeover_end).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
 
 api:
@@ -482,9 +483,11 @@ interval:
   - interval: 100ms
     then:
       - lambda: |-
-          if (!notification_popup().tracked()) return;
+          if (!notification_popup().guarded()) return;
           if (screen_lock_enabled() || alarm_display_takeover_active() ||
               id(espcontrol_app).display().takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) ||
+              id(espcontrol_app).display().target_schedule_inactive() ||
+              (!notification_popup().tracked() && !id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::ACTIVE)) ||
               id(connectivity_setup_display_active) || id(ha_connection_warning_active) ||
               lv_scr_act() == id(loading_page)->obj)
             id(notification_blocked).execute();

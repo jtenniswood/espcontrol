@@ -36,6 +36,13 @@ int main() {
   assert(!popup.begin("Title", " Message with spaces ", "", 0, false));
   assert(popup.message == " Message with spaces " && popup.dismiss());
 
+  assert(valid_notification_text("", "洗濯完了"));
+  assert(!valid_notification_text("", " \n\t"));
+  assert(!valid_notification_text(std::string(97, 'x'), "Laundry"));
+  assert(!valid_notification_text("", std::string(385, 'x')));
+  assert(popup.begin("", "Quiet notice", "", QUIET_NOTIFICATION_SECONDS, false, true));
+  assert(popup.timeout_ms == 8000 && popup.guarded() && !popup.tracked());
+  assert(popup.dismiss() && !popup.guarded());
   const std::string delivery_id = "0123456789abcdef0123456789abcdef";
   assert(valid_tracked_notification("", "Laundry", delivery_id, 1));
   assert(!valid_tracked_notification("", "Laundry", delivery_id, 0));
@@ -57,6 +64,12 @@ int main() {
   display.begin_takeover(espcontrol::DisplayTakeoverKind::CRITICAL);
   assert(!notification_display_allowed(display, true, false, false, false, false));
   display.end_takeover(espcontrol::DisplayTakeoverKind::CRITICAL);
+  assert(display.request(espcontrol::DisplayRequestSource::MANUAL_SLEEP, espcontrol::DisplayMode::DISPLAY_OFF));
+  assert(!notification_display_allowed(display, false, false, false, false, false));
+  assert(display.clear(espcontrol::DisplayRequestSource::MANUAL_SLEEP));
+  assert(display.request(espcontrol::DisplayRequestSource::SCREEN_SCHEDULE, espcontrol::DisplayMode::DISPLAY_OFF));
+  assert(!notification_display_allowed(display, false, false, false, false, false));
+  assert(!notification_display_allowed(display, true, false, false, false, false));
 
   const auto check_image_size = [](int width, int height, int expected_width, int expected_height) {
     const auto size = notification_image_target_size(width, height);
