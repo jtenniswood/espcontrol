@@ -1,3 +1,5 @@
+import { createLayoutCopyReview } from "./application/layout_copy_review";
+import { buttonConfigDisabledForDevice } from "./features/preview";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
@@ -956,6 +958,15 @@ function composeApplicationContext(): ApplicationContext {
     nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
     importBackup: backupApplication.importConfig,
+    copyLayout: createLayoutCopyReview({
+      dom, layout, native: nativePanelConfig, files: backupFile, catalog: entityCatalog,
+      shell, api: requestApi, grid,
+      supports: (card) => {
+        const definition = cards.definitions[card.type];
+        return (!card.type || !!definition) && definition?.isAvailable?.() !== false &&
+          !buttonConfigDisabledForDevice(cards.definitions, layout.config.disabledCardTypes || [], card);
+      },
+    }),
   }, runtime, firmwareVersion, firmwareUpdate, c6Firmware, shell, requestApi,
   stateLoader, firmwarePostApi, artworkPostApi, publicFirmwareInstall, fields,
   settingsHelpers);

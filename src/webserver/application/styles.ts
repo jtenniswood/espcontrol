@@ -683,7 +683,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-banner.sp-success{display:block;background:rgba(16,185,129,.16);color:#3dd68c;border-bottom:1px solid rgba(16,185,129,.25)}" +
         ".sp-banner.sp-warning{display:block;background:rgba(234,179,8,.16);color:#f9b44e;border-bottom:1px solid rgba(234,179,8,.25)}" +
         ".sp-local-picker-fallback .sp-banner{margin-bottom:28px}" +
-        ".sp-backup-btns{display:flex;gap:8px}" +
+        ".sp-backup-btns{display:flex;flex-wrap:wrap;gap:8px}" +
+        ".layout-copy-review{max-width:min(40rem,90vw);max-height:85vh;overflow:auto}.layout-copy-review button{margin-inline-end:8px}" +
         ".sp-backup-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;" +
         "padding:10px 16px;border:1px solid var(--border);border-radius:var(--action-r);font-size:.8rem;font-weight:500;" +
         "cursor:pointer;font-family:inherit;transition:all .25s;background:var(--surface2);" +
