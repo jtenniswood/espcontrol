@@ -23,7 +23,9 @@ speaker:
     i2s_dout_pin: GPIO9
     dac_type: external
     audio_dac: speaker_dac
-    channel: mono
+    # Match Waveshare's two-channel I2S output on the Ethernet panel. The
+    # mixer expands mono audio from Home Assistant to both codec slots.
+    channel: ${ "stereo" if network_transport == "ethernet" else "mono" }
     sample_rate: 48000
     bits_per_sample: 16bit
     buffer_duration: 300ms

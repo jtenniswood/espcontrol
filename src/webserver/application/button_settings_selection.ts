@@ -1,3 +1,5 @@
+import type { ClockBarGroup } from "../model/clock_bar";
+import { createClockBarEditor } from "./clock_bar_editor";
 import { state } from "../state/app_instance";
 import type { UiRuntimeState } from "./state";
 import type { ClockBarFeature } from "./clock_bar_state";
@@ -8,6 +10,8 @@ import type { GridFeature } from "./grid";
 import type { ButtonSettingsRenderQueueFeature } from "./button_settings_render_queue";
 import type { ControlsFieldsFeature } from "./controls_fields";
 
+const clockBarGroupNames = { left: "Left", middle: "Centre", right: "Right" } as const;
+
 export interface ButtonSettingsSelectionFeature {
     hideSettingsOverlay(): void;
     updatePreviewHint(context?: any): void;
@@ -17,15 +21,21 @@ export interface ButtonSettingsSelectionFeature {
     isSelectionControlTarget(target?: any): boolean;
     handleDocumentSelectionMouseDown(event?: any): void;
     openSelectedCardSettings(): void;
-    selectClockBarItem(item?: any): void;
+    selectClockBarItem(item?: string, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">): void;
+    selectClockBarItems(ids: string[]): void;
+    selectClockBarMenuItem(item: string): void;
     openClockBarTemperatureSettings(): void;
+    openClockBarEditor(id?: string, group?: ClockBarGroup): void;
+    deleteClockBarItems(ids: readonly string[]): Promise<boolean>;
+    duplicateClockBarItems(ids: readonly string[]): Promise<boolean>;
 }
 
 export interface ButtonSettingsSelectionDependencies {
     readonly document: Document;
-    readonly fields: Pick<ControlsFieldsFeature, "fieldLabel" | "toggleRow" | "selectField">;
+    readonly fields: Pick<ControlsFieldsFeature, "fieldLabel" | "toggleRow" | "selectField" | "fieldWithControl" | "textInput">;
     readonly renderPreview: () => void;
     readonly renderButtonSettings: (force?: boolean) => void;
+    readonly showClockBarMenu: (event: MouseEvent) => void;
     readonly showSelectionMenu: (event?: any) => void;
     readonly contextMenuContains: (target?: any) => boolean;
     readonly openVoiceServicesSettings: () => void;
@@ -43,10 +53,14 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         saveTemperatureSettings: saveClockBarTemperatureSettings,
         setItemVisible: setClockBarItemVisible,
     } = clockBar;
+    const editor = createClockBarEditor(runtime, clockBar, {
+        entityInput, fields: dependencies.fields, createActionButton, locked: isConfigLocked, close: closeSettings,
+    });
+    let clockBarAnchor = "";
     // ── Button Settings Selection ─────────────────────────────────────
     function hideSettingsOverlay(this: any) {
-        if (els.settingsOverlay)
-            els.settingsOverlay.classList.remove("sp-visible");
+        els.settingsOverlay?.classList.remove("sp-visible");
+        els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.remove("sp-card-type-picker-open");
     }
     function updatePreviewHint(this: any, c?: any) {
         if (!els.previewHint)
@@ -56,9 +70,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         if (isConfigLocked()) {
             els.previewHint.textContent = "Editing is paused while the device reconnects";
         }
-        else if (state.clockBarSelectedItem) {
-            els.previewHint.textContent = clockBarItemLabel(state.clockBarSelectedItem) + " selected";
-        }
         else if (c.selected.length > 1) {
             els.previewHint.textContent = c.selected.length + " buttons selected \u2022 right click to copy, cut, or delete";
         }
@@ -67,14 +78,38 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         }
     }
     function renderClockBarSelectionBar(this: any) {
-        if (!els.selectionBar || !state.clockBarSelectedItem)
-            return false;
+        const selected = state.clockBarSelectedItems;
+        if (!els.selectionBar || !selected.length) return false;
         els.selectionBar.className = "sp-selection-bar sp-visible";
-        var canEditClockBarItem: any = isClockBarTemperatureItem(state.clockBarSelectedItem) ||
-            state.clockBarSelectedItem === "voice";
+        if (state.clockBarLayoutSupported) {
+            const label = document.createElement("span");
+            label.className = "sp-selection-label";
+            label.textContent = selected.length + (selected.length === 1 ? " element selected" : " elements selected");
+            const actions = document.createElement("div");
+            actions.className = "sp-selection-actions";
+            if (selected.length === 1) {
+                const edit = createActionButton("sp-selection-btn sp-selection-btn-primary", "Edit", "pencil");
+                edit.disabled = state.clockBarLayoutSaving;
+                edit.addEventListener("click", openSelectedCardSettings);
+                actions.appendChild(edit);
+            }
+            const menu = createActionButton("sp-selection-btn", "", "dots-horizontal", "Clock bar actions");
+            menu.id = "sp-clockbar-actions";
+            menu.disabled = state.clockBarLayoutSaving;
+            menu.setAttribute("aria-haspopup", "true");
+            menu.addEventListener("click", (event: MouseEvent) => {
+                event.stopPropagation();
+                dependencies.showClockBarMenu(event);
+            });
+            actions.appendChild(menu);
+            els.selectionBar.append(label, actions);
+            return true;
+        }
+        var canEditClockBarItem: any = isClockBarTemperatureItem(selected[0]) ||
+            selected[0] === "voice";
         var label: any = document.createElement("span");
         label.className = "sp-selection-label";
-        label.textContent = clockBarItemLabel(state.clockBarSelectedItem) + " selected";
+        label.textContent = clockBarItemLabel(selected[0]) + " selected";
         els.selectionBar.appendChild(label);
         var actions: any = document.createElement("div");
         actions.className = "sp-selection-actions";
@@ -85,20 +120,20 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             e.stopPropagation();
             if (editBtn.disabled)
                 return;
-            if (isClockBarTemperatureItem(state.clockBarSelectedItem)) {
+            if (isClockBarTemperatureItem(selected[0])) {
                 openClockBarTemperatureSettings();
             }
-            else if (state.clockBarSelectedItem === "voice") {
+            else if (selected[0] === "voice") {
                 openVoiceServicesSettings();
             }
         });
         actions.appendChild(editBtn);
-        var visible: any = clockBarItemActive(state.clockBarSelectedItem);
+        var visible: any = clockBarItemActive(selected[0]);
         var hideBtn: any = createActionButton("sp-selection-btn", visible ? "Hide" : "Show", visible ? "eye-off-outline" : "eye-outline");
         hideBtn.addEventListener("click", function (this: any, e?: any) {
             e.preventDefault();
             e.stopPropagation();
-            setClockBarItemVisible(state.clockBarSelectedItem, !visible);
+            setClockBarItemVisible(selected[0], !visible);
             renderSelectionBar(ctx());
         });
         actions.appendChild(hideBtn);
@@ -110,6 +145,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return;
         c = c || ctx();
         els.selectionBar.innerHTML = "";
+        if (!state.clockBarSelectedItems.length) clockBarAnchor = "";
         if (!isConfigLocked() && renderClockBarSelectionBar())
             return;
         if (isConfigLocked() || !c.selected.length) {
@@ -151,17 +187,17 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         renderQueue.clearDeferred();
         state.settingsDraft = null;
         ctx().setSelected([]);
-        state.clockBarSelectedItem = "";
+        state.clockBarSelectedItems = [];
         updateClockBarItemUi();
         renderPreview();
     }
     function clearCardSelection(this: any) {
         var c: any = ctx();
-        if (!c.selected.length && c.getLastClicked() < 0 && !state.clockBarSelectedItem)
+        if (!c.selected.length && c.getLastClicked() < 0 && !state.clockBarSelectedItems.length)
             return;
         c.setSelected([]);
         c.setLastClicked(-1);
-        state.clockBarSelectedItem = "";
+        state.clockBarSelectedItems = [];
         hideSettingsOverlay();
         updateClockBarItemUi();
         renderPreview();
@@ -185,10 +221,15 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
     function openSelectedCardSettings(this: any) {
         if (isConfigLocked())
             return;
-        if (state.clockBarSelectedItem) {
-            if (isClockBarTemperatureItem(state.clockBarSelectedItem))
+        if (state.clockBarSelectedItems.length) {
+            if (state.clockBarLayoutSupported) {
+                if (state.clockBarSelectedItems.length === 1 && !state.clockBarLayoutSaving)
+                    editor.open(state.clockBarSelectedItems[0]);
+                return;
+            }
+            if (isClockBarTemperatureItem(state.clockBarSelectedItems[0]))
                 openClockBarTemperatureSettings();
-            if (state.clockBarSelectedItem === "voice")
+            if (state.clockBarSelectedItems[0] === "voice")
                 openVoiceServicesSettings();
             return;
         }
@@ -197,17 +238,53 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
             return;
         renderButtonSettings(true);
     }
-    function selectClockBarItem(this: any, item?: any) {
-        if (isConfigLocked() || clockBarItems().indexOf(item) === -1)
-            return;
-        var c: any = ctx();
+    function applyClockBarSelection(ids: string[]) {
+        const c = ctx();
         c.setSelected([]);
         c.setLastClicked(-1);
         hideSettingsOverlay();
-        state.clockBarSelectedItem = state.clockBarSelectedItem === item ? "" : item;
+        state.clockBarSelectedItems = ids;
         updateClockBarItemUi();
         renderPreview();
         renderButtonSettings();
+    }
+    function selectClockBarItem(item?: string, event?: Pick<MouseEvent, "shiftKey" | "ctrlKey" | "metaKey">) {
+        if (isConfigLocked()) return;
+        const editable = state.clockBarLayoutSupported && state.clockBarOn;
+        const selected = state.clockBarSelectedItems;
+        if (!item && editable) {
+            clockBarAnchor = "";
+            clearCardSelection();
+            return;
+        }
+        if (!item || !clockBarItems().includes(item)) return;
+        if (editable && event?.shiftKey && clockBarAnchor) {
+            const ordered = ["left", "middle", "right"].flatMap(group => clockBar.layout().items
+                .filter(entry => entry.group === group).map(entry => entry.id));
+            const start = ordered.indexOf(clockBarAnchor);
+            const end = ordered.indexOf(item);
+            if (start >= 0) {
+                applyClockBarSelection(ordered.slice(Math.min(start, end), Math.max(start, end) + 1));
+                return;
+            }
+        }
+        if (editable && (event?.ctrlKey || event?.metaKey)) {
+            if (!selected.includes(item)) clockBarAnchor = item;
+            applyClockBarSelection(selected.includes(item) ? selected.filter(id => id !== item) :
+                [...selected, item]);
+            return;
+        }
+        clockBarAnchor = item;
+        applyClockBarSelection(selected.length === 1 && selected[0] === item ? [] : [item]);
+    }
+    function selectClockBarItems(ids: string[]) {
+        clockBarAnchor = ids.at(-1) ?? "";
+        applyClockBarSelection(ids);
+    }
+    function selectClockBarMenuItem(item: string) {
+        if (isConfigLocked() || !clockBarItems().includes(item) || state.clockBarSelectedItems.includes(item)) return;
+        clockBarAnchor = item;
+        applyClockBarSelection([item]);
     }
     function openClockBarTemperatureSettings(this: any) {
         if (isConfigLocked())
@@ -215,7 +292,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         var container: any = els.buttonSettings;
         if (!container)
             return;
-        state.clockBarSelectedItem = "temperature";
+        state.clockBarSelectedItems = ["temperature"];
         container.innerHTML = "";
         if (els.settingsOverlay)
             els.settingsOverlay.classList.add("sp-visible");
@@ -268,6 +345,11 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         handleDocumentSelectionMouseDown,
         openSelectedCardSettings,
         selectClockBarItem,
+        selectClockBarItems,
         openClockBarTemperatureSettings,
+        openClockBarEditor: editor.open,
+        selectClockBarMenuItem,
+        deleteClockBarItems: editor.remove,
+        duplicateClockBarItems: editor.duplicate,
     };
 }

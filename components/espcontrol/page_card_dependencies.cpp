@@ -89,15 +89,20 @@ class CardEmitter {
   bool emit(const ParsedCfg &config, bool in_subpage, bool aggregate_parent) {
     const auto context = cards::context_for(config.type, config.sensor,
         in_subpage ? cards::Surface::SUBPAGE : cards::Surface::MAIN_GRID);
-    if (!context.known || (in_subpage && !context.allow_in_subpage)) return false;
+    // The renderer shows unknown cards as inert placeholders.
+    if (!context.known) return true;
+    if (in_subpage && !context.allow_in_subpage) return false;
     if (context.family == cards::Family::MEDIA && config.entity.empty()) return true;
     if (action_card_option_select(config) || context.runtime.driver == Driver::OPTION_SELECT)
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
     switch (context.runtime.driver) {
       case Driver::TOGGLE:
         return config.entity.empty() || (pair(config.entity) && friendly(config,config.entity) && pair(config.sensor));
-      case Driver::ACTION:
-        return pair(action_card_state_entity(config));
+      case Driver::ACTION: {
+        const auto state = action_card_state_entity(config);
+        const auto colors = action_card_color_rules(config, state);
+        return pair(state) && (colors.entity == state || pair(colors.entity));
+      }
       case Driver::ALARM:
         return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
                (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==

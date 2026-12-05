@@ -299,7 +299,7 @@ void MipiRgb::submit_frame_(void *context) {
   auto &submission = *static_cast<FrameSubmission *>(context);
   auto *display = submission.display;
   submission.result = esp_lcd_panel_draw_bitmap(display->handle_, 0, 0, display->width_, display->height_,
-                                                display->frames_.pending());
+                                                submission.pixels);
   // The bounce ISR runs on this core. A callback from before the switch can
   // finish before this drain, but it cannot straddle it.
   xSemaphoreTake(display->frame_done_, 0);
@@ -319,7 +319,7 @@ void MipiRgb::end_frame() {
   if (!this->frame_active_ || this->is_failed()) return;
   this->frame_active_ = false;
   if (!this->frames_.dirty()) return;
-  FrameSubmission submission{this};
+  FrameSubmission submission{this, this->frames_.prepare_present()};
 #ifndef CONFIG_FREERTOS_UNICORE
   if (xPortGetCoreID() != this->frame_isr_core_) {
     // Submit and discard old signals on the interrupt core. Wait for the new
@@ -341,7 +341,20 @@ void MipiRgb::end_frame() {
     return;
   }
   this->frames_.complete();
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  this->frame_presented_ = true;
+#endif
 }
+
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+bool MipiRgb::copy_presented_frame(uint8_t *output, size_t size) const {
+  const size_t frame_size = this->width_ * this->height_ * sizeof(uint16_t);
+  if (this->is_failed() || !this->frame_presented_ || size != frame_size)
+    return false;
+  std::memcpy(output, this->frames_.front(), frame_size);
+  return true;
+}
+#endif
 
 #endif
 

@@ -1,6 +1,7 @@
 #include "espcontrol_app.h"
 #include "device_reset.h"
 #include "espcontrol_mcp_endpoint.h"
+#include "display_capture_endpoint.h"
 #include "home_assistant_transport_runtime.h"
 #include "esphome/components/artwork_image/transfer_observer.h"
 
@@ -37,6 +38,7 @@
 #include "ha_entity_catalog_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
+#include "clock_bar_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
 // loop; no HTTP-task request or full configuration read is needed.
@@ -57,8 +59,10 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
+  espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
+  espcontrol::clockbar::register_endpoint(*server);
   espcontrol::register_ha_entity_catalog_endpoint(*server);
   register_local_sensor_endpoint(*server);
   register_local_action_endpoint(*server);

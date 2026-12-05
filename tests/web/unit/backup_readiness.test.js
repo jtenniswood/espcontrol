@@ -66,6 +66,7 @@ test("application export waits for readiness before reading or downloading a bac
     "core", "codec", "screenScheduleState", "screensaverTimeout", "firmwareUpdate", "clockBar",
   ].map(name => [name, {}]));
   controllers.runtime = { els: {} };
+  controllers.clockBar.ensureLayoutLoaded = async () => {};
   controllers.waitForInitialState = () => gate.promise;
   controllers.grid.flushMainGridSave = () => {
     flushes++;

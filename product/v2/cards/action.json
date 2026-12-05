@@ -45,6 +45,12 @@
         { "source": "field", "name": "sensor", "operator": "equals", "value": "script.turn_on" },
         { "source": "option", "name": "confirm_on", "operator": "present" }
       ]
+    },
+    {
+      "name": "color_rules", "label": "Conditional colours", "kind": "text", "omitDefault": true,
+      "applicability": [
+        { "source": "field", "name": "sensor", "operator": "in", "value": ["local", "input_select.select_option", "select.select_option"], "negate": true }
+      ]
     }
   ],
   "normalization": {
@@ -60,7 +66,7 @@
       "options": { "policy": "hook", "hook": "normalize_action_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["state_entity", "state_unit", "state_precision", "large_numbers", "script_fields", "confirm_on", "confirm_message", "confirm_yes", "confirm_no"],
+    "canonicalOptionOrder": ["state_entity", "state_unit", "state_precision", "large_numbers", "script_fields", "confirm_on", "confirm_message", "confirm_yes", "confirm_no", "color_rules"],
     "optionHook": "normalize_action_options",
     "migrationActions": ["legacy_local_action", "legacy_option_select", "legacy_vacuum_start", "legacy_vacuum_dock"]
   },

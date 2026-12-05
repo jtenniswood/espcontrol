@@ -5,7 +5,7 @@
 // =============================================================================
 import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from "../contracts/types";
 import { normalizeMediaControlTabs } from "../model/media_control_tabs";
-import { normalizeSensorColorOptions } from "../model/sensor_threshold_colors";
+import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from "../model/sensor_threshold_colors";
 
 export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNormalizationSpec>> = {
   "action": {
@@ -55,7 +55,8 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "confirm_on",
       "confirm_message",
       "confirm_yes",
-      "confirm_no"
+      "confirm_no",
+      "color_rules"
     ],
     "optionHook": "normalize_action_options",
     "migrationActions": [
@@ -429,7 +430,7 @@ export function normalizeSavedConfigActionShadow(input: Partial<CardConfig>): Ca
       for (const [name, defaultValue] of values) { const value = optionValue(source, name).trim(); if (value && value !== defaultValue) out.push(name + "=" + encodeOptionValue(value)); }
     }
   }
-  config.options = out.join(","); return config;
+  config.options = normalizeCardColorRulesOption(source, out.join(",")); return config;
 }
 
 function normalizedMediaVolume(value: string): string {

@@ -109,6 +109,8 @@ struct Requests final : PageImageRequests {
   size_t starts{0}, cancels{0}, releases{0};
   bool accept{true};
   bool local_resource_failure{false};
+  std::array<bool, 6> animated{};
+  bool image_is_animated(size_t slot) const override { return animated[slot]; }
   bool resource_failure(size_t) const override {
     return local_resource_failure;
   }
@@ -924,7 +926,7 @@ struct ExpandedPipeline {
     uint32_t interval{10000}, endpoint{1};
     bool used{false}, shown{false}, busy{false}, allowed{true}, force_fit{false};
     size_t probes{0}, creates{0}, destroys{0};
-    bool caching{false}, skip_refresh{false};
+    bool caching{false}, preload_enabled{false};
     uint32_t ttl{15000}, background{0x123456};
     uint16_t width{800}, height{600};
     explicit Port(ExpandedPipeline& value) : h(value) {}
@@ -948,6 +950,7 @@ struct ExpandedPipeline {
       return h.f.subscriptions.generation;
     }
     bool valid(PageModalToken token) const override {
+      if (token.preload) return preload_enabled && h.f.environment.shown;
       return h.modal.valid(token);
     }
     bool visible(PageModalToken token) const override {
@@ -968,8 +971,9 @@ struct ExpandedPipeline {
     uint32_t cache_ttl_ms() const override {
       return ttl;
     }
-    bool cache_skips_open_refresh() const override {
-      return skip_refresh;
+    PageImageTargetSize preload_size(PageModalToken, uint32_t& color) const override {
+      color = background;
+      return preload_enabled ? PageImageTargetSize{width, height} : PageImageTargetSize{};
     }
     bool request_allowed(uint16_t w, uint16_t height) const override {
       assert(w && height && w <= 400 && height <= 400);
@@ -1415,15 +1419,19 @@ void expanded_source_cache() {
   F f(DEVICE_UI_PROFILES[8]);
   f.preload();
   f.tick();
-  f.ready();
+  // Open before the tile has downloaded its first frame.
   ExpandedPipeline pipeline(f);
-  pipeline.port.caching = pipeline.port.skip_refresh = true;
+  pipeline.port.caching = true;
   auto token = pipeline.open();
   pipeline.tick();
   pipeline.tick(100);
   pipeline.ready();
   const auto asset = pipeline.source.snapshot(token).asset;
   const auto starts = pipeline.requests.starts;
+  f.send("", "idle");
+  pipeline.tick();
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == starts);
   pipeline.close();
   assert(pipeline.images.parked(0));
   token = pipeline.open();
@@ -1469,6 +1477,128 @@ void expanded_source_cache() {
   assert(!pipeline.images.parked(0));
   pipeline.tick();
 }
+void expanded_animated_image_skips_idle_preload() {
+  F f(DEVICE_UI_PROFILES[8]);
+  f.preload("image.still");  // The URL does not identify the decoded format.
+  f.tick();
+  f.requests.animated[f.slot(1)] = true;
+  f.ready(1);
+
+  ExpandedPipeline pipeline(f);
+  pipeline.port.caching = pipeline.port.preload_enabled = true;
+  pipeline.tick(250);
+  assert(pipeline.requests.starts == 0);
+
+  const auto token = pipeline.open(f.token(1).card);
+  pipeline.tick();
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 1);
+  assert(pipeline.requests.options[0].priority == PageImagePriority::MODAL);
+  pipeline.ready();
+  assert(pipeline.source.snapshot(token).asset);
+  pipeline.close();
+}
+void expanded_idle_preload() {
+  for (const bool tap_during_transfer : {false, true}) {
+    F f(DEVICE_UI_PROFILES[8]);
+    for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
+    f.tick();
+    ExpandedPipeline pipeline(f);
+    pipeline.port.caching = pipeline.port.preload_enabled = true;
+    f.ready();
+    f.ready(1);
+    pipeline.tick(250);
+    assert(!pipeline.requests.starts);  // The last visible tile still needs the network.
+    f.ready(2);
+    pipeline.port.allowed = false;
+    pipeline.tick(250);
+    assert(!pipeline.requests.starts);
+    pipeline.port.allowed = true;
+    pipeline.tick(250);
+    assert(pipeline.requests.starts == 1);
+    assert(pipeline.requests.options[0].priority == PageImagePriority::BACKGROUND);
+    if (!tap_during_transfer) {
+      pipeline.ready();
+      assert(pipeline.images.parked(0));
+    }
+    auto token = pipeline.open();
+    pipeline.tick();
+    if (tap_during_transfer) pipeline.ready();
+    assert(pipeline.source.snapshot(token).asset && pipeline.requests.starts == 1);
+    pipeline.close();
+    token = pipeline.open();
+    pipeline.tick(250);
+    assert(pipeline.source.snapshot(token).asset && !pipeline.source.snapshot(token).pending);
+    assert(pipeline.requests.starts == 1);
+    pipeline.close();
+    // The OFF camera uses the time the image arrived, including time spent viewing it.
+    pipeline.tick(30000);
+    token = pipeline.open();
+    pipeline.tick();
+    pipeline.tick(100);
+    assert(pipeline.requests.starts == 2);
+    pipeline.ready();
+    pipeline.close();
+  }
+}
+void expanded_activity_preload_cadence() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::ACTIVITY);
+  for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
+  f.send("", "off", "binary_sensor.motion");
+  f.tick();
+  f.ready();
+  f.ready(1);
+  f.ready(2);
+  f.send("", "on", "binary_sensor.motion");
+  f.tick();
+  f.ready();
+  f.ready(2);
+
+  ExpandedPipeline pipeline(f);
+  pipeline.port.caching = pipeline.port.preload_enabled = true;
+  pipeline.tick(250);
+  assert(pipeline.requests.starts == 1);
+  now += 4250;
+  pipeline.ready();
+  assert(pipeline.images.parked(0));
+
+  // The tile's deadline has passed, but the activity window is still active.
+  now += 600;
+  const auto token = pipeline.open();
+  pipeline.tick();
+  assert(pipeline.source.snapshot(token).asset);
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 1);
+  pipeline.tick(4299);
+  assert(!pipeline.source.snapshot(token).pending);
+  pipeline.tick(1);
+  assert(pipeline.source.snapshot(token).pending);
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 2);
+  pipeline.ready();
+  pipeline.close();
+}
+void expanded_preload_switch_cards() {
+  F f(DEVICE_UI_PROFILES[8]);
+  for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
+  f.tick();
+  for (size_t i = 0; i < 3; ++i) f.ready(i);
+  ExpandedPipeline pipeline(f);
+  pipeline.port.caching = pipeline.port.preload_enabled = true;
+  pipeline.tick(250);
+  const auto old = pipeline.requests.jobs[0];
+  const auto other = pipeline.open(f.token(2).card);
+  old.reply();
+  pipeline.tick();
+  assert(!pipeline.source.snapshot(other).asset);
+  pipeline.tick(100);
+  assert(pipeline.requests.starts == 2 && pipeline.requests.urls[0].find("camera.other") != std::string::npos);
+  pipeline.ready();
+  pipeline.close();
+  pipeline.source.purge_cache();
+  pipeline.tick(250);
+  assert(pipeline.requests.starts == 3 && pipeline.requests.urls[0].find("camera.other") != std::string::npos);
+}
 void expanded_source_cache_key_rejection() {
   for (unsigned change = 0; change < 6; ++change) {
     F f(DEVICE_UI_PROFILES[8]);
@@ -1478,7 +1608,7 @@ void expanded_source_cache_key_rejection() {
     f.ready();
     f.ready(1);
     ExpandedPipeline pipeline(f);
-    pipeline.port.caching = pipeline.port.skip_refresh = true;
+    pipeline.port.caching = true;
     pipeline.port.force_fit = true;
     auto token = pipeline.open();
     pipeline.tick();
@@ -1523,7 +1653,7 @@ void expanded_source_cache_revision_and_wrap() {
   f.tick();
   f.ready(1);
   ExpandedPipeline pipeline(f);
-  pipeline.port.caching = pipeline.port.skip_refresh = true;
+  pipeline.port.caching = true;
   auto token = pipeline.open(f.token(1).card);
   pipeline.tick();
   pipeline.tick(100);
@@ -1548,14 +1678,12 @@ void expanded_source_cache_revision_and_wrap() {
   pipeline.ready();
   pipeline.close();
   pipeline.port.ttl = 0;
-  pipeline.port.skip_refresh = false;
   token = pipeline.open(f.token(1).card);
   pipeline.tick();
-  assert(pipeline.source.snapshot(token).asset && pipeline.source.snapshot(token).pending);
+  assert(pipeline.source.snapshot(token).asset && !pipeline.source.snapshot(token).pending);
   const auto starts = pipeline.requests.starts;
   pipeline.tick(100);
-  assert(pipeline.requests.starts == starts + 1);
-  pipeline.ready();
+  assert(pipeline.requests.starts == starts);
   pipeline.close();
   pipeline.tick(60000);
   assert(pipeline.images.parked(0));
@@ -1600,7 +1728,7 @@ void expanded_source_profile(const DeviceUiLimits& limits) {
     assert(allocations == before && !pipeline.source.snapshot(token).bound);
   }
   assert(f.subscriptions.used == channels);
-  pipeline.port.caching = pipeline.port.skip_refresh = true;
+  pipeline.port.caching = true;
   auto token = pipeline.open();
   pipeline.tick();
   pipeline.tick(100);
@@ -2039,6 +2167,10 @@ int main() {
   expanded_source_configuration_replacement();
   expanded_source_exhaustion();
   expanded_source_cache();
+  expanded_animated_image_skips_idle_preload();
+  expanded_idle_preload();
+  expanded_activity_preload_cadence();
+  expanded_preload_switch_cards();
   expanded_source_cache_revision_and_wrap();
   expanded_source_cache_key_rejection();
   refresh_handoff();

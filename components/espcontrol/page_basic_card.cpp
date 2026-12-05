@@ -79,10 +79,33 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if(value.empty()){stored={};return true;}
     return strings&&strings->copy(value,stored);
   };
+  const auto set_light_icons = [&out]() {
+    if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
+    if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
+  };
+  const auto prepare_color_rules = [&](const SensorColorRules &rules) {
+    if (rules.rules.empty()) return true;
+    sensor_color_fallback = rules.fallback;
+    auto &source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
+    if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
+    std::string packed;
+    for (const auto &rule : rules.rules) {
+      PreparedSensorColorRule record{};
+      record.color = rule.color;
+      record.value = rule.value;
+      record.upper = rule.upper;
+      record.state_size = static_cast<uint16_t>(rule.state.size());
+      record.condition = rule.condition;
+      packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
+      packed.append(rule.state);
+    }
+    return strings->copy_metadata(packed, out.color_rules);
+  };
   if (const auto slider = PagePercentSliderRuntime::classify(store, id);
       slider != PagePercentSliderKind::NONE) {
     out.kind = BasicCardKind::PERCENT_SLIDER;
     out.percent_slider = slider;
+    if (slider == PagePercentSliderKind::LIGHT) set_light_icons();
     out.unit = {};
     out.sensor = {};
     if (type == "cover" && (out.icon.empty() || out.icon == "Auto")) out.icon = "Blinds";
@@ -98,8 +121,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.kind = BasicCardKind::LIGHT_TEMPERATURE;
     out.unit = {};
     out.sensor = {};
-    if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb";
-    out.icon_on = out.icon;
+    if (out.icon.empty() || out.icon == "Auto") {
+      out.icon = "Lightbulb Off";
+      out.icon_on = "Lightbulb";
+    } else {
+      out.icon_on = out.icon;
+    }
   } else if (type == "wifi_qr" || type == "wifi_qr_card") {
     out.kind = BasicCardKind::WIFI_QR;
     out.qr_tile = type == "wifi_qr_card";
@@ -178,6 +205,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     // The text value replaces the icon for both the dedicated and Action form.
     out.icon = out.icon_on = "";
   } else if (type.empty() || type == "light_switch") {
+    if (out.entity.substr(0, 6) == "light.") set_light_icons();
     out.text_overlay=!out.sensor.empty()&&precision=="text";
     out.kind=out.entity.empty()?BasicCardKind::EMPTY:BasicCardKind::TOGGLE;
   } else if (type == "sensor") {
@@ -200,21 +228,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
         const auto rules = sensor_color_rules(options);
         if (!rules.rules.empty()) {
           out.active_color = false;
-          sensor_color_fallback = rules.fallback;
-          auto& source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
-          if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
-          std::string packed;
-          for (const auto &rule : rules.rules) {
-            PreparedSensorColorRule record{};
-            record.color = rule.color;
-            record.value = rule.value;
-            record.upper = rule.upper;
-            record.state_size = static_cast<uint16_t>(rule.state.size());
-            record.condition = rule.condition;
-            packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
-            packed.append(rule.state);
-          }
-          if (!strings->copy_metadata(packed, out.color_rules)) return false;
+          if (!prepare_color_rules(rules)) return false;
         }
       }
     }
@@ -254,8 +268,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
     const auto state=action_card_state_entity(config);
     out.active_color=!state.empty();
-    // ACTION declares exactly one primary state dependency. Read that channel
-    // by ordinal instead of retaining another decoded entity-name copy here.
+    // The Show State channel is first when present. A separate colour source
+    // is looked up by entity so it cannot replace the displayed state.
+    auto colors = action_card_color_rules(config, state);
+    if (colors.entity == state) colors.entity.clear();
+    if (!prepare_color_rules(colors)) return false;
     out.sensor={};
     if(action_card_state_display_enabled(config)) {
       const auto format=action_card_state_precision(config);
@@ -469,8 +486,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
   } else if (type == "light_control") {
     out.unit={};out.kind=BasicCardKind::LIGHT;out.active_color=true;out.push_feedback=true;out.default_label="Light";
-    if(out.icon.empty()||out.icon=="Auto")out.icon="Lightbulb Outline";
-    if(out.icon_on.empty()||out.icon_on=="Auto")out.icon_on="Lightbulb";
+    set_light_icons();
   } else if (type == "cover") {
     if (out.sensor == "toggle") {
       out.kind = BasicCardKind::COVER_TOGGLE;
@@ -544,8 +560,16 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       }
       out.active_color=true;
     } else if(!out.sensor.empty())out.folder_mode=precision=="text"?BasicFolderMode::TEXT:BasicFolderMode::NUMBER;
-  } else
-    return false;
+  } else {
+    if (card_runtime::card_type_id(std::string(type)) != card_runtime::CardTypeId::UNKNOWN)
+      return false;
+    // Keep forward-compatible records in the PageStore while rendering an
+    // inert placeholder. The original card can run on firmware that knows it.
+    out = {};
+    out.label = store.field(*card, CardField::LABEL);
+    out.default_label = "Unavailable";
+    return true;
+  }
   switch (out.kind) {
     case BasicCardKind::TOGGLE:
     case BasicCardKind::CLIMATE:
@@ -980,6 +1004,8 @@ BasicCardState read_basic_card(
     return result;
   }
   if (card.kind == BasicCardKind::LIGHT_TEMPERATURE) {
+    const auto primary = find(state, handle, card.entity);
+    result.on = available(primary) && primary.value == "on";
     result.light_temperature = read_basic_light_temperature(card, handle, state, temperature);
     result.fill_percent = result.light_temperature.percent;
     result.label = card.label;

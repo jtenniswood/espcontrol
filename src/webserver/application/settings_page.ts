@@ -9,6 +9,7 @@ import {
     normalizeLanguage,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -208,21 +209,18 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         var manualSlider: any = createRangeSlider("Brightness", state.manualBrightnessVal, function (this: any, value?: any) {
             state.manualBrightnessVal = parseFloat(value) || 100;
             postDisplayBacklightBrightness(state.manualBrightnessVal);
-        });
+        }, "sp-set-manual-brightness");
         brightnessManualField.appendChild(manualSlider.wrap);
         blBody.appendChild(brightnessManualField);
         els.setManualBrightnessField = brightnessManualField;
-        els.setManualBrightness = manualSlider.range;
-        els.setManualBrightnessVal = manualSlider.val;
+        els.setManualBrightness = manualSlider.setValue;
         var brightnessAutomaticFields: any = condField();
-        var daySlider: any = createRangeSlider("Daytime Brightness", state.brightnessDayVal, entityName("screen_daytime_brightness"));
+        var daySlider: any = createRangeSlider("Daytime Brightness", state.brightnessDayVal, entityName("screen_daytime_brightness"), "sp-set-day-brightness");
         brightnessAutomaticFields.appendChild(daySlider.wrap);
-        els.setDayBrightness = daySlider.range;
-        els.setDayBrightnessVal = daySlider.val;
-        var nightSlider: any = createRangeSlider("Nighttime Brightness", state.brightnessNightVal, entityName("screen_nighttime_brightness"));
+        els.setDayBrightness = daySlider.setValue;
+        var nightSlider: any = createRangeSlider("Nighttime Brightness", state.brightnessNightVal, entityName("screen_nighttime_brightness"), "sp-set-night-brightness");
         brightnessAutomaticFields.appendChild(nightSlider.wrap);
-        els.setNightBrightness = nightSlider.range;
-        els.setNightBrightnessVal = nightSlider.val;
+        els.setNightBrightness = nightSlider.setValue;
         var brightnessManualTimes: any = condField();
         var dawnTime: any = createTimeInput("Dawn", "sp-set-brightness-dawn-time", state.brightnessDawnTime, "06:00", function (this: any, value?: any) {
             state.brightnessDawnTime = normalizeTimeOfDay(value, "06:00");
@@ -676,10 +674,21 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             scheduleCard,
             screensaverPinCard,
         ]);
+        const volumeIncrement = selectField(
+            "Volume Increment", "sp-set-volume-increment",
+            VOLUME_INCREMENT_OPTIONS.map(value => [value, value + "%"]),
+            state.volumeIncrement ?? "1",
+            () => postSelect(entityName("screen_volume_increment"), volumeIncrement.select.value),
+        );
+        volumeIncrement.select.disabled = state.volumeIncrement === undefined;
+        els.setVolumeIncrement = volumeIncrement.select;
+        const mediaCard = makeCollapsibleCard("Media", volumeIncrement.field, true);
+
         appendSettingsSection(deviceConfig, "Preferences", [
             languageCard,
             timeSettingsCard,
             temperatureCard,
+            mediaCard,
         ]);
         appendSettingsSection(deviceConfig, "System", [
             systemSettingsCards.identityCard,
@@ -688,6 +697,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             systemSettingsCards.firmwareCard,
             systemSettingsCards.homeAssistantSettingsCard,
             batteryStatusCard,
+            systemSettingsCards.diagnosticsCard,
             systemSettingsCards.resetCard,
         ]);
         page.appendChild(config);

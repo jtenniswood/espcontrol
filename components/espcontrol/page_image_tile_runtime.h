@@ -34,7 +34,7 @@ struct PageImageRefreshTransfer {
   uint64_t transfer{0};
 };
 struct PageImageTileSnapshot {
-  bool bound{false}, pending{false}, can_open{false};
+  bool bound{false}, pending{false}, can_open{false}, animated{false};
   PageImageTileStatus status{PageImageTileStatus::UNAVAILABLE};
   uint64_t asset{0};
 };
@@ -77,6 +77,27 @@ class PageImageTileRuntime final : public PageEntityObserver {
     r.options.priority = PageImagePriority::TILE;
     r.dirty = r.forced = true;
     return slot;
+  }
+  struct PreloadTile {
+    PageBindingToken token;
+    uint64_t asset{0};
+    uint32_t completed_at{0};
+    std::string_view entity, url;
+    const PageImageRevision* picture{nullptr};
+    bool fit{false};
+  };
+  PreloadTile preload_candidate(ConfigurationHandle preferred) const {
+    PreloadTile selected;
+    for (size_t i = 0; i < Slots; ++i) {
+      const auto& r = records_[i];
+      if (!r.token.binding || !environment_.visible(r.token)) continue;
+      const auto tile = snapshot(r.token);
+      if (tile.pending || tile.status == PageImageTileStatus::LOADING) return {};
+      if (tile.status != PageImageTileStatus::READY || tile.animated || r.dirty || r.selected.empty()) continue;
+      if (!selected.asset || (preferred.generation == r.token.configuration && preferred.index == r.token.card))
+        selected = {r.token, tile.asset, r.policy.last_tile_completed, r.source.entity, r.selected, &r.policy.picture, r.source.fit};
+    }
+    return selected;
   }
   // Admission hint for the demanded source: a hidden card seeds independent
   // policy, while failure to transfer an existing tile must fail/retry safely.
@@ -235,6 +256,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
       result.status = PageImageTileStatus::READY;
       result.asset = image.asset;
+      result.animated = image.animated;
       return result;
     }
     if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))

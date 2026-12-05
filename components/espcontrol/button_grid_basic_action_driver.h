@@ -199,12 +199,25 @@ inline FanCardCtx *basic_action_driver_bind_fan_switch(
 }
 
 inline void basic_action_driver_bind_action_state(
-    BtnSlot &slot, const ParsedCfg &config, const Context &context) {
+    BtnSlot &slot, const ParsedCfg &config, const Context &context,
+    const CardPalette &palette) {
   const std::string state_entity = action_card_state_entity(config);
+  auto colors = action_card_color_rules(config, state_entity);
+  const bool conditional = !colors.rules.empty();
+  if (conditional) {
+    uint32_t background = palette.custom_background ? palette.off_val : UINT32_MAX;
+    if (colors.fallback) {
+      const bool theme = *colors.fallback == UINT32_MAX;
+      background = theme ? UINT32_MAX : current_grid_correct_color(*colors.fallback);
+      apply_sensor_background(slot.btn,
+        theme ? current_grid_correct_color(current_theme().surface_card) : background, !theme);
+    }
+    subscribe_sensor_color_rules(slot.btn, std::move(colors), background, false);
+  }
   if (state_entity.empty()) return;
   ActionCardStateCtx *state = basic_action_driver_track(
     context, slot.btn, create_action_card_state_context(slot, config));
-  subscribe_action_card_display_state(state, state_entity);
+  subscribe_action_card_display_state(state, state_entity, !conditional);
 }
 
 inline bool basic_action_driver_bind_main(
@@ -219,7 +232,7 @@ inline bool basic_action_driver_bind_main(
       basic_action_driver_bind_toggle(slot, config, context, toggle_state);
       break;
     case Driver::ACTION:
-      basic_action_driver_bind_action_state(slot, config, context);
+      basic_action_driver_bind_action_state(slot, config, context, palette);
       break;
     case Driver::ALARM_ACTION:
       basic_action_driver_bind_alarm_action(
@@ -327,7 +340,7 @@ inline bool basic_action_driver_bind_subpage(
       break;
     }
     case Driver::ACTION: {
-      basic_action_driver_bind_action_state(slot, config, context);
+      basic_action_driver_bind_action_state(slot, config, context, environment.palette);
       if (!config.entity.empty() &&
           (config.type == "local" || !config.sensor.empty())) {
         ParsedCfg *click = grid_delete_with_owner(slot.btn, new ParsedCfg(config));

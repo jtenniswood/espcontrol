@@ -17,7 +17,7 @@
 #include "artwork_image.h"
 #include "image_pipeline_policy.h"
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
-#include "driver/jpeg_decode.h"
+#include "p4_jpeg_layout.h"
 #include "driver/ppa.h"
 #endif
 static const char *const TAG = "artwork_image.jpeg";
@@ -50,10 +50,6 @@ static jpeg_decoder_handle_t p4_jpeg_decoder() {
     }
   }
   return decoder;
-}
-
-static uint32_t align_up(uint32_t value, uint32_t alignment) {
-  return (value + alignment - 1) / alignment * alignment;
 }
 
 // Scratch belongs to one synchronous decode. Keeping the largest source image
@@ -218,16 +214,39 @@ int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
     return 0;
   }
 
-  // The ESP32-P4 decoder reports an output surface aligned to 16 pixels in
-  // both dimensions, independently of the JPEG's chroma sampling mode.
-  uint32_t padded_width = align_up(info.width, 16);
-  uint32_t padded_height = align_up(info.height, 16);
-  size_t requested_output_size = static_cast<size_t>(padded_width) * padded_height * 2;
+  const auto layout = p4::jpeg_layout(info);
+  if (!layout.bytes) return 0;
+  const uint32_t padded_width = layout.stride;
+  const uint64_t requested_output_size = layout.bytes;
+  const int target_width = this->image_->get_fixed_width();
+  const int target_height = this->image_->get_fixed_height();
+  const bool fixed_target = target_width > 0 && target_height > 0;
+  const uint64_t target_pixels = fixed_target ? static_cast<uint64_t>(target_width) * target_height
+                                              : static_cast<uint64_t>(info.width) * info.height;
+  const bool scale_cover = fixed_target && this->image_->get_resize_mode() == ImageResizeMode::COVER &&
+                           (target_width != static_cast<int>(info.width) ||
+                            target_height != static_cast<int>(info.height));
+
+  // The downloaded bytes and current visible frame are already outside free
+  // PSRAM. Budget the DMA input copy, padded source, optional PPA surface and
+  // new display frame before committing to a full-resolution hardware decode.
+  const uint64_t display_bytes = target_pixels * (this->image_->get_bpp() / 8);
+  const uint64_t scaled_bytes = scale_cover ? (target_pixels * 2 + 63) / 64 * 64 : 0;
+  const uint64_t required = size + requested_output_size + scaled_bytes + display_bytes +
+                            IMAGE_PIPELINE_PSRAM_HEADROOM_BYTES;
+  multi_heap_info_t psram{};
+  heap_caps_get_info(&psram, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  if (required > psram.total_free_bytes ||
+      std::max({uint64_t{size}, requested_output_size, scaled_bytes, display_bytes}) > psram.largest_free_block) {
+    ESP_LOGD(TAG, "Using software JPEG for %ux%u source and %dx%d target under PSRAM pressure",
+             static_cast<unsigned>(info.width), static_cast<unsigned>(info.height), target_width, target_height);
+    return 0;
+  }
 
   P4JpegWorkspace workspace;
   if (!p4_ensure_jpeg_buffer(workspace.input, workspace.input_capacity, size,
                              JPEG_DEC_ALLOC_INPUT_BUFFER) ||
-      !p4_ensure_jpeg_buffer(workspace.output, workspace.output_capacity, requested_output_size,
+      !p4_ensure_jpeg_buffer(workspace.output, workspace.output_capacity, layout.bytes,
                              JPEG_DEC_ALLOC_OUTPUT_BUFFER)) {
     ESP_LOGW(TAG, "ESP32-P4 JPEG workspace allocation failed; using software decoder");
     return 0;
@@ -247,33 +266,40 @@ int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
   uint32_t started_at = millis();
   esp_err_t err = jpeg_decoder_process(decoder, &decode_config, workspace.input, size,
                                        workspace.output, workspace.output_capacity, &output_size);
-  if (err != ESP_OK || output_size < requested_output_size) {
+  if (err != ESP_OK || output_size != layout.bytes) {
     if (err == ESP_ERR_NOT_SUPPORTED) {
       ESP_LOGD(TAG, "ESP32-P4 JPEG format is not hardware-supported; using software decoder");
     } else {
-      ESP_LOGW(TAG, "ESP32-P4 JPEG hardware rejected image (error %d); using software decoder", err);
+      ESP_LOGW(TAG, "ESP32-P4 JPEG decode error=%d output=%u expected=%zu; using software decoder", err,
+               static_cast<unsigned>(output_size), layout.bytes);
     }
     return 0;
   }
 
-  int target_width = this->image_->get_fixed_width();
-  int target_height = this->image_->get_fixed_height();
+  // The blocking decoder has finished reading its DMA copy of the JPEG.
+  free(workspace.input);
+  workspace.input = nullptr;
+
   bool ppa_scaled = false;
-  if (target_width > 0 && target_height > 0 &&
-      this->image_->get_resize_mode() == ImageResizeMode::COVER &&
-      (target_width != static_cast<int>(info.width) ||
-       target_height != static_cast<int>(info.height))) {
+  if (scale_cover) {
     ppa_scaled = p4_scale_rgb565(workspace.output, padded_width, info.width, info.height,
                                  target_width, target_height, workspace.scaled,
                                  workspace.scaled_capacity);
   }
   if (ppa_scaled) {
+    // The blocking scaler finished with the full-resolution frame. Keep only
+    // the scaled pixels while allocating and populating the display buffer.
+    free(workspace.output);
+    workspace.output = nullptr;
     if (!this->set_size(target_width, target_height)) {
       return DECODE_ERROR_OUT_OF_MEMORY;
     }
     this->draw_rgb565_frame(target_width, target_height,
                             static_cast<size_t>(target_width) * 2, workspace.scaled);
   } else {
+    // A failed scale may already have allocated its destination.
+    heap_caps_free(workspace.scaled);
+    workspace.scaled = nullptr;
     if (!this->set_size(info.width, info.height)) {
       return DECODE_ERROR_OUT_OF_MEMORY;
     }

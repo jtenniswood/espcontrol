@@ -1,5 +1,6 @@
 import type { AppState } from "../state/types";
 import type { UiRuntimeState } from "./state";
+import { DIAGNOSTICS_CARD_ID, DIAGNOSTICS_HASH } from "./settings_diagnostics";
 
 export function renderPanelBrand(brand: Element, document: Document, name?: string): void {
     brand.textContent = "";
@@ -120,7 +121,10 @@ export function createControlsShellFeature(
             document.body.insertBefore(root, document.body.firstChild);
         }
         els.root = root;
-        switchTab("screen");
+        const openDiagnostics = document.defaultView?.location.hash === DIAGNOSTICS_HASH;
+        switchTab(openDiagnostics ? "device" : "screen");
+        if (openDiagnostics)
+            root.querySelector(`#${DIAGNOSTICS_CARD_ID} .card-header`)?.click();
     }
     function buildHeader(this: any, parent?: any) {
         var header: any = document.createElement("div");

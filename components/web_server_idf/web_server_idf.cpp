@@ -440,7 +440,10 @@ esp_err_t AsyncWebServer::request_handler_(AsyncWebServerRequest *request) const
     this->on_not_found_(request);
     return ESP_OK;
   }
-  return ESP_ERR_NOT_FOUND;
+  // The wildcard URI handler must answer probes for optional entity domains.
+  // Returning an IDF error here closes the connection without an HTTP response.
+  request->send(404);
+  return ESP_OK;
 }
 
 AsyncWebServerRequest::~AsyncWebServerRequest() {

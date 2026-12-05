@@ -48,32 +48,35 @@ inline std::string weather_daily_modal_number(float value, bool percent = false)
   }
   return text;
 }
+inline std::string weather_daily_modal_labeled_value(const char *label, const std::string &value,
+    const lv_font_t *font, int width) {
+  auto text = espcontrol_i18n(std::string(label)) + " " + value;
+  lv_point_t measured;
+  lv_text_get_size(&measured, text.c_str(), font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  // Keep the value and provider units intact when the translated label is too wide.
+  return measured.x > width ? value : text;
+}
 inline std::string weather_daily_modal_conditions(const WeatherDailyModal &ui,
     const espcontrol::weather::Day &day, int width) {
   const auto &forecast = ui.source->forecast;
   std::string result;
-  auto append = [&](const char *key, std::string value) {
-    auto text = espcontrol_i18n(std::string(key)) + " " + value;
-    lv_point_t measured;
-    lv_text_get_size(&measured, text.c_str(), ui.temperature_font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    // Keep the value and provider units intact when a translated label is too wide.
-    if (measured.x > width) text = std::move(value);
+  auto append = [&](const char *label, const std::string &value) {
     if (!result.empty()) result += "\n";
-    result += text;
+    result += weather_daily_modal_labeled_value(label, value, ui.temperature_font, width);
   };
-  std::string rain;
-  if (std::isfinite(day.rain_probability)) rain = weather_daily_modal_number(day.rain_probability, true);
+  std::string precipitation;
+  if (std::isfinite(day.rain_probability)) precipitation = weather_daily_modal_number(day.rain_probability, true);
   if (std::isfinite(day.precipitation)) {
-    if (!rain.empty()) rain += " / ";
-    rain += weather_daily_modal_number(day.precipitation);
-    if (forecast.precipitation_unit[0]) rain += " " + std::string(forecast.precipitation_unit);
+    if (!precipitation.empty()) precipitation += " / ";
+    precipitation += weather_daily_modal_number(day.precipitation);
+    if (forecast.precipitation_unit[0]) precipitation += " " + std::string(forecast.precipitation_unit);
   }
   if (std::isfinite(day.wind)) {
     auto value = weather_daily_modal_number(day.wind);
     if (forecast.wind_unit[0]) value += " " + std::string(forecast.wind_unit);
     append("Wind", value);
   }
-  if (!rain.empty()) append("Rain", rain);
+  if (!precipitation.empty()) append("Precipitation", precipitation);
   return result;
 }
 inline void weather_daily_modal_refresh_status(WeatherDailyModal &ui) {
@@ -165,7 +168,9 @@ inline void weather_daily_refresh_modal() {
     auto date = weather_daily_date_label(day, forecast);
     lv_point_t measured;
     lv_text_get_size(&measured, date.c_str(), ui.font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    if (measured.x > column_width - ui.day_padding * 2 - (ui.side_header ? static_cast<int>(lv_font_get_line_height(ui.icon_font)) + 4 : 0))
+    const int content_width = column_width - ui.day_padding * 2;
+    const int header_width = content_width - (ui.side_header ? static_cast<int>(lv_font_get_line_height(ui.icon_font)) + 4 : 0);
+    if (measured.x > header_width)
       date = weather_daily_weekday_label(day);
     lv_label_set_display_text(col.day, date.c_str());
     lv_obj_set_style_text_color(col.day, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
@@ -173,8 +178,10 @@ inline void weather_daily_refresh_modal() {
     for (auto *data : {col.temperature, col.conditions})
       lv_obj_set_style_text_color(data, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
     lv_label_set_display_text(col.icon, weather_icon_for_state(day.condition));
-    lv_label_set_display_text(col.temperature, weather_daily_temperature_range(day, forecast.temperature_unit).c_str());
-    const auto info = weather_daily_modal_conditions(ui, day, column_width - ui.day_padding * 2);
+    const auto temperature = weather_daily_modal_labeled_value("Temp.",
+      weather_daily_temperature_range(day, forecast.temperature_unit), ui.temperature_font, header_width);
+    lv_label_set_display_text(col.temperature, temperature.c_str());
+    const auto info = weather_daily_modal_conditions(ui, day, content_width);
     lv_label_set_display_text(col.conditions, info.c_str());
     if (info.empty()) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(col.conditions, true);
     else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(col.conditions, false);

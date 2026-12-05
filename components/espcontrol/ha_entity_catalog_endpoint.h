@@ -11,6 +11,7 @@
 #include <esp_http_server.h>
 
 #include "button_grid_ha.h"
+#include "ha_catalog_contract.h"
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/network/ip_address.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
@@ -20,14 +21,7 @@ namespace espcontrol {
 
 // The browser uses a short-polling endpoint because ESP-IDF's request object
 // cannot safely be retained while an ESPHome action is travelling to HA.
-constexpr size_t HA_ENTITY_CATALOG_MAX_PENDING = 2;
-constexpr uint32_t HA_ENTITY_CATALOG_TIMEOUT_MS = 15000;
 constexpr uint32_t HA_ENTITY_CATALOG_RESULT_RETENTION_MS = 60000;
-constexpr size_t HA_ENTITY_CATALOG_MAX_QUERY = 120;
-constexpr size_t HA_ENTITY_CATALOG_MAX_FILTER = 120;
-constexpr size_t HA_ENTITY_CATALOG_MAX_BODY = 24000;
-constexpr uint32_t HA_ENTITY_CATALOG_MAX_LIMIT = 50;
-constexpr uint32_t HA_ENTITY_CATALOG_MAX_CURSOR = 10000;
 
 struct HaEntityCatalogPending {
   enum class State : uint8_t { FREE, PENDING, COMPLETE, ERROR };
@@ -39,9 +33,9 @@ struct HaEntityCatalogPending {
   std::string error;
 };
 
-inline std::array<HaEntityCatalogPending, HA_ENTITY_CATALOG_MAX_PENDING> &
+inline std::array<HaEntityCatalogPending, catalog_contract::MAX_PENDING> &
 ha_entity_catalog_pending() {
-  static std::array<HaEntityCatalogPending, HA_ENTITY_CATALOG_MAX_PENDING> slots;
+  static std::array<HaEntityCatalogPending, catalog_contract::MAX_PENDING> slots;
   return slots;
 }
 
@@ -109,7 +103,7 @@ inline void ha_entity_catalog_complete(uint32_t request_id,
     slot->error = "Home Assistant returned an empty catalog response";
     return;
   }
-  if (slot->body.size() > HA_ENTITY_CATALOG_MAX_BODY) {
+  if (slot->body.size() > catalog_contract::MAX_RESPONSE_BYTES) {
     slot->body.clear();
     slot->state = HaEntityCatalogPending::State::ERROR;
     slot->created_ms = esphome::millis();
@@ -305,7 +299,7 @@ class HaEntityCatalogHandler final
         status = 404;
         body = "{\"error\":\"unknown catalog request\"}";
       } else if (slot->state == HaEntityCatalogPending::State::PENDING &&
-                 esphome::millis() - slot->created_ms > HA_ENTITY_CATALOG_TIMEOUT_MS) {
+                 esphome::millis() - slot->created_ms > catalog_contract::TIMEOUT_MS) {
         cancel_call_id = slot->call_id;
         status = 504;
         body = ha_entity_catalog_json_status(
@@ -332,7 +326,7 @@ class HaEntityCatalogHandler final
 
   static void start_request(esphome::web_server_idf::AsyncWebServerRequest *request) {
     const std::string query = request->arg("query");
-    if (query.size() > HA_ENTITY_CATALOG_MAX_QUERY) {
+    if (query.size() > catalog_contract::MAX_QUERY_LENGTH) {
       request->send(400, "application/json", "{\"error\":\"query too long\"}");
       return;
     }
@@ -344,11 +338,13 @@ class HaEntityCatalogHandler final
                                 request->arg("include_hidden") == "true";
     const bool include_disabled = request->arg("include_disabled") == "1" ||
                                   request->arg("include_disabled") == "true";
-    const std::string limit = request->arg("limit").empty() ? "25" : request->arg("limit");
+    const std::string limit = request->arg("limit").empty()
+        ? std::to_string(catalog_contract::DEFAULT_LIMIT) : request->arg("limit");
     const std::string cursor = request->arg("cursor").empty() ? "0" : request->arg("cursor");
-    if (field.size() > HA_ENTITY_CATALOG_MAX_FILTER || area.size() > HA_ENTITY_CATALOG_MAX_FILTER ||
-        device_id.size() > HA_ENTITY_CATALOG_MAX_FILTER ||
-        capabilities.size() > HA_ENTITY_CATALOG_MAX_FILTER) {
+    if (field.size() > catalog_contract::MAX_FIELD_LENGTH ||
+        area.size() > catalog_contract::MAX_AREA_LENGTH ||
+        device_id.size() > catalog_contract::MAX_DEVICE_ID_LENGTH ||
+        capabilities.size() > catalog_contract::MAX_FILTER) {
       request->send(400, "application/json", "{\"error\":\"filter too long\"}");
       return;
     }
@@ -357,13 +353,13 @@ class HaEntityCatalogHandler final
     const unsigned long parsed_limit = std::strtoul(limit.c_str(), &limit_end, 10);
     const unsigned long parsed_cursor = std::strtoul(cursor.c_str(), &cursor_end, 10);
     if (limit_end == limit.c_str() || *limit_end != '\0' || parsed_limit < 1 ||
-        parsed_limit > HA_ENTITY_CATALOG_MAX_LIMIT || cursor_end == cursor.c_str() ||
-        *cursor_end != '\0' || parsed_cursor > HA_ENTITY_CATALOG_MAX_CURSOR) {
+        parsed_limit > catalog_contract::MAX_LIMIT || cursor_end == cursor.c_str() ||
+        *cursor_end != '\0' || parsed_cursor > catalog_contract::MAX_CURSOR) {
       request->send(400, "application/json", "{\"error\":\"invalid pagination\"}");
       return;
     }
     HaEntityCatalogPending *slot = nullptr;
-    std::array<uint32_t, HA_ENTITY_CATALOG_MAX_PENDING> stale_call_ids{};
+    std::array<uint32_t, catalog_contract::MAX_PENDING> stale_call_ids{};
     size_t stale_count = 0;
     uint32_t request_id = 0;
     {
@@ -377,7 +373,7 @@ class HaEntityCatalogHandler final
           candidate.error.clear();
         }
         if (candidate.state == HaEntityCatalogPending::State::PENDING &&
-            esphome::millis() - candidate.created_ms > HA_ENTITY_CATALOG_TIMEOUT_MS) {
+            esphome::millis() - candidate.created_ms > catalog_contract::TIMEOUT_MS) {
           stale_call_ids[stale_count++] = candidate.call_id;
           candidate = {};
         }

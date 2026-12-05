@@ -122,7 +122,10 @@ export interface AppState {
   onColor: string;
   selectedSlots: number[];
   lastClickedSlot: number;
-  clockBarSelectedItem: string;
+  clockBarLayout: import("../model/clock_bar").ClockBarLayout | null;
+  clockBarLayoutSupported: boolean;
+  clockBarLayoutSaving: boolean;
+  clockBarSelectedItems: string[];
   activeTab: string;
   _indoorOn: boolean;
   _outdoorOn: boolean;
@@ -207,6 +210,7 @@ export interface AppState {
   themeMode: string;
   cardCurve: string;
   cardCurveSupported: boolean;
+  volumeIncrement?: string;
   themeAutoMethod: string;
   themeActive: string;
   themeLightStart: string;

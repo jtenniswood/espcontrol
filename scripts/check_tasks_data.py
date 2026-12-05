@@ -77,6 +77,11 @@ WEB_BUNDLE_BUILD_HELPERS = (
 
 # Declaration order is the stable tie-breaker used by the planner.
 TASKS = (
+    task("ha-catalog-contract", ("python3", "scripts/sync_ha_catalog_contract.py"),
+         profiles=FAST + RELEASE, domains=("firmware", "web"),
+         inputs=("scripts/sync_ha_catalog_contract.py", "product/ha_catalog/**",
+                 "components/espcontrol/ha_catalog_contract.h",
+                 "src/webserver/generated/ha_catalog_contract.ts"), parallel_safe=True),
     task("wifi-setup", ("python3", "scripts/build.py", "portal", "--check"),
          ("python3", "scripts/test_captive_portal_dns.py"),
          ("python3", "tests/firmware/wifi_reset_override_test.py"),
@@ -140,7 +145,7 @@ TASKS = (
              "components/espcontrol/page_runtime_resources.h",
              "scripts/generate_page_store_goldens.py",
              "components/espcontrol/button_grid_subpage_parser.h",
-             "components/espcontrol/clock_bar.h",
+             "components/espcontrol/*clock_bar*.h",
              "components/espcontrol/button_grid_modal.h",
              "components/espcontrol/button_grid_limits.h",
              "components/espcontrol/device_ui_limits*.h",
@@ -352,7 +357,7 @@ TASKS = (
          domains=("firmware", "product"), inputs=("common/assets/**", "devices/**", "product/v2/device_catalog.json", "scripts/device_profiles.py", "product/v2/card_contract.json", "scripts/generate_device_slots.py", "scripts/device_ui_limits.py", "scripts/panel_config_navigation_policy.py", "product/release_contract.json"), generated_inputs=("devices/*/packages.yaml", "devices/*/device/sensors.yaml", "components/espcontrol/device_ui_limits_generated.h"), parallel_safe=True),
     task("status-icon-glyphs", ("python3", "scripts/check_status_icon_glyphs.py"), profiles=FAST,
          domains=("firmware",),
-         inputs=("common/assets/network_status_glyphs.yaml", "components/espcontrol/*_status.h", "scripts/check_status_icon_glyphs.py"), parallel_safe=True),
+         inputs=("common/assets/network_status_glyphs.yaml", "common/assets/icon_glyphs.yaml", "devices/*/device/fonts.yaml", "components/espcontrol/*_status.h", "scripts/check_status_icon_glyphs.py"), parallel_safe=True),
     task("timezones", ("python3", "scripts/check_timezones.py"),
          ("python3", "scripts/check_timezones.py", "--self-test"), profiles=FAST,
          domains=("firmware", "web"), inputs=("common/**", "src/webserver/**", "components/espcontrol/sun_calc.h", "scripts/check_timezones.py"),

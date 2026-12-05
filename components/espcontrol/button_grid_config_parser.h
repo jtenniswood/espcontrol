@@ -926,18 +926,22 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
   return std::nullopt;
 }
 
+inline bool append_card_color_rules(std::string &out, const std::string &options,
+                                    bool extended = false) {
+  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  if (parse_sensor_color_rules(advanced).rules.empty()) return false;
+  if (extended && advanced[0] == '1') {
+    advanced[0] = '2';
+    advanced.insert(advanced.find('/', 2) + 1, "/");
+  }
+  if (!out.empty()) out += ",";
+  out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
+  return true;
+}
+
 inline void append_sensor_color_options(std::string &out, const std::string &options,
                                          const std::string &precision) {
-  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
-  if (!parse_sensor_color_rules(advanced).rules.empty()) {
-    if ((precision == "icon" || precision == "time") && advanced[0] == '1') {
-      advanced[0] = '2';
-      advanced.insert(advanced.find('/', 2) + 1, "/");
-    }
-    if (!out.empty()) out += ",";
-    out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
-    return;
-  }
+  if (append_card_color_rules(out, options, precision == "icon" || precision == "time")) return;
   const auto thresholds = normalized_sensor_threshold_colors(options, precision);
   if (!thresholds.empty()) {
     if (!out.empty()) out += ",";
@@ -1360,6 +1364,8 @@ inline std::string action_card_options_normalized(const std::string &options,
       append_config_token(out, "confirm_no=" + encode_compact_field(no));
     }
   }
+  if (action != "local" && !action_card_option_select_action(action))
+    append_card_color_rules(out, options);
   return out;
 }
 
@@ -1717,6 +1723,16 @@ inline bool media_control_card_show_volume_number(const ParsedCfg &p) {
 inline std::string action_card_state_entity(const ParsedCfg &p) {
   if (action_card_local_action(p)) return "";
   return p.type == "action" ? cfg_option_value(p.options, "state_entity") : "";
+}
+
+inline SensorColorRules action_card_color_rules(const ParsedCfg &p,
+                                                const std::string &state_entity) {
+  if (p.type != "action" || action_card_local_action(p) || action_card_option_select(p)) return {};
+  auto rules = parse_sensor_color_rules(cfg_option_value(p.options, SENSOR_COLOR_RULES_OPTION));
+  if (rules.rules.empty()) return {};
+  if (rules.entity.empty()) rules.entity = state_entity.empty() ? p.entity : state_entity;
+  if (rules.entity.empty() || !valid_sensor_color_entity(rules.entity)) return {};
+  return rules;
 }
 
 inline std::string action_card_state_unit(const ParsedCfg &p) {

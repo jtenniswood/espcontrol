@@ -17,6 +17,7 @@ import {
     normalizeHomeAssistantArtworkEndpointMode,
     normalizeHour,
     normalizeLanguage,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeNtpServer,
     normalizeScheduleClockBrightness,
     normalizeScheduleDimmedBrightness,
@@ -448,17 +449,11 @@ export function createAppStateEventHandlersFeature(
             },
             "number-screen__daytime_brightness": function (this: any, val?: any) {
                 state.brightnessDayVal = parseFloat(val) || 100;
-                if (els.setDayBrightness) {
-                    els.setDayBrightness.value = state.brightnessDayVal;
-                    els.setDayBrightnessVal.textContent = Math.round(state.brightnessDayVal) + "%";
-                }
+                els.setDayBrightness?.(state.brightnessDayVal);
             },
             "number-screen__nighttime_brightness": function (this: any, val?: any) {
                 state.brightnessNightVal = parseFloat(val) || 75;
-                if (els.setNightBrightness) {
-                    els.setNightBrightness.value = state.brightnessNightVal;
-                    els.setNightBrightnessVal.textContent = Math.round(state.brightnessNightVal) + "%";
-                }
+                els.setNightBrightness?.(state.brightnessNightVal);
             },
             "select-screen__brightness_mode": function (this: any, val?: any, d?: any) {
                 state.brightnessMode = normalizeBrightnessMode(d.value || val);
@@ -507,10 +502,7 @@ export function createAppStateEventHandlersFeature(
                 var brightness: any = parseFloat(d && d.brightness);
                 if (isFinite(brightness)) {
                     state.manualBrightnessVal = Math.max(1, Math.min(100, Math.round(brightness / 2.55)));
-                    if (els.setManualBrightness) {
-                        els.setManualBrightness.value = state.manualBrightnessVal;
-                        els.setManualBrightnessVal.textContent = state.manualBrightnessVal + "%";
-                    }
+                    els.setManualBrightness?.(state.manualBrightnessVal);
                 }
             },
             "text-screen__brightness_dawn_time": function (this: any, val?: any) {
@@ -605,6 +597,15 @@ export function createAppStateEventHandlersFeature(
                 }
                 syncLanguageSelect(runtime);
                 renderPreview();
+            },
+            "select-screen__volume_increment": function (val?: unknown, d?: { value?: unknown }) {
+                const value = String(d?.value ?? val ?? "");
+                if (!VOLUME_INCREMENT_OPTIONS.includes(value)) return;
+                state.volumeIncrement = value;
+                if (els.setVolumeIncrement) {
+                    els.setVolumeIncrement.value = value;
+                    els.setVolumeIncrement.disabled = false;
+                }
             },
             "select-screen__clock_format": function (this: any, val?: any, d?: any) {
                 state.clockFormat = d.value || val || state.clockFormat;

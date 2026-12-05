@@ -70,6 +70,7 @@ BACKUP_FIELDS = (
     ('screen', 'brightness_night', 'screen_nighttime_brightness', 'number', 'Screen: Nighttime Brightness'),
     ('screen', 'brightness_mode', 'screen_brightness_mode', 'select', 'Screen: Brightness Mode'),
     ('screen', 'theme_mode', 'screen_theme_mode', 'select', 'Screen: Theme Mode'),
+    ('screen', 'volume_increment', 'screen_volume_increment', 'select', 'Screen: Volume Increment'),
     ('screen', 'card_curve', 'screen_card_curve', 'select', 'Screen: Card Curve'),
     ('screen', 'theme_auto_method', 'screen_theme_auto_method', 'select', 'Screen: Theme Auto Method'),
     ('screen', 'theme_light_start', 'screen_theme_light_start', 'text', 'Screen: Theme Light Start'),

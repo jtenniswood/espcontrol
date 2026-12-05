@@ -993,6 +993,25 @@
               "operator": "present"
             }
           ]
+        },
+        {
+          "name": "color_rules",
+          "label": "Conditional colours",
+          "kind": "text",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "sensor",
+              "operator": "in",
+              "value": [
+                "local",
+                "input_select.select_option",
+                "select.select_option"
+              ],
+              "negate": true
+            }
+          ]
         }
       ],
       "normalization": {
@@ -1042,7 +1061,8 @@
           "confirm_on",
           "confirm_message",
           "confirm_yes",
-          "confirm_no"
+          "confirm_no",
+          "color_rules"
         ],
         "optionHook": "normalize_action_options",
         "migrationActions": [

@@ -11,7 +11,7 @@ Set your timezone first. Use **Apply Configuration** for changes that require a 
 
 ## Preferences
 
-Open **System > Preferences** for language, local time, temperature units, and forecast order.
+Open **System > Preferences** for language, local time, temperature units, forecast order, and volume increments.
 
 ### Language
 
@@ -64,6 +64,12 @@ The order updates immediately in the Today, Tomorrow and Week cards, their setup
 3. Turn **Show Degree Symbol** off if you want numbers without the `°C` or `°F` suffix.
 
 The bar shows one temperature sensor. Hiding its preview item keeps the sensor saved. **Screen > Appearance > Clock Bar > Show Clock Bar** controls visibility of the entire bar.
+
+### Media
+
+Open **System > Preferences > Media** and set **Volume Increment** to **1%**, **5%**, or **10%**. The default is **1%**. A 5% step takes a player from 30% to 35% with one tap.
+
+The setting applies to the panel’s volume +/− buttons, including group and individual speaker controls. Players that only support volume up/down use the step provided by their Home Assistant integration. The setting takes effect immediately and is included in backups.
 
 <span id="system"></span>
 
@@ -188,6 +194,10 @@ Because of this, the feature is off by default and only appears in **System > Ba
 - **Enable battery support** - turns battery readings and the battery icon in the top bar on or off. While this setting is off, the "Battery" diagnostic entity in Home Assistant is unavailable. When enabled, its percentage is estimated from the raw ADC voltage using a linear approximation between an empty and full voltage.
 
 If the icon shows the wrong level, or your unit does not have the battery add-on, leave this setting off. The "Battery Voltage Raw" and "Battery Voltage" diagnostic sensors in Home Assistant can help you verify or recalibrate the readings against a multimeter. There is currently no way to detect charging state from firmware alone, so the icon only ever shows a charge level, never a "charging" state.
+
+## Diagnostics
+
+Open **System > Diagnostics** to save a screenshot of the physical display or download recent device logs. [Enable and use Diagnostics](/settings/diagnostics)
 
 ## Factory Reset {#reset-the-display}
 

@@ -60,8 +60,8 @@
     }
   },
   {
-    "name": "script action preserves fields before confirmation",
-    "input": "script.turn_on;Run Script;Flash;Auto;script.turn_on;;action;;script_fields=level%3A%204,confirm_on,confirm_message=Run%20level?,confirm_yes=Run,confirm_no=Cancel,ignored=1",
+    "name": "script action preserves fields, confirmation and conditional colours",
+    "input": "script.turn_on;Run Script;Flash;Auto;script.turn_on;;action;;script_fields=level%3A%204,confirm_on,confirm_message=Run%20level?,confirm_yes=Run,confirm_no=Cancel,color_rules=2/climate.office//eq/cool/3C64DE/na/999999,ignored=1",
     "expected": {
       "entity": "script.turn_on",
       "label": "Run Script",
@@ -71,7 +71,7 @@
       "unit": "",
       "type": "action",
       "precision": "",
-      "options": "script_fields=level%3A 4,confirm_on,confirm_message=Run level?,confirm_yes=Run,confirm_no=Cancel"
+      "options": "script_fields=level%3A 4,confirm_on,confirm_message=Run level?,confirm_yes=Run,confirm_no=Cancel,color_rules=2/climate.office//eq/cool/3C64DE/na/999999"
     }
   },
   {

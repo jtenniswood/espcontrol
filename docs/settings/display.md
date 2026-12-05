@@ -21,7 +21,7 @@ For dimmed or overnight brightness, use [Sleep & Schedule](/settings/sleep).
 Open **Screen > Display > Backlight** on your [device setup page](/features/setup).
 
 1. Choose a mode from the table below.
-2. Set the visible brightness sliders (10%–100%).
+2. Use the slider or type a whole percentage from 1% to 100%. Press Enter or leave the field to apply a typed value.
 3. For **Timed**, enter **Dawn** and **Dusk**. For **Automatic**, check the displayed sunrise and sunset times and your [timezone](/settings/system#time).
 
 | Mode | What to set |

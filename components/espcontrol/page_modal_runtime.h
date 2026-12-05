@@ -17,6 +17,7 @@ struct PageModalToken {
   uint64_t opening{0};
   CardId card{NO_CARD};
   ControlModalKind kind{ControlModalKind::NONE};
+  bool preload{false};
 };
 enum class PageModalClose : uint8_t { USER, SWITCH, DISCONNECTED, REPLACED, TAKEOVER, FAILED, SHUTDOWN };
 struct PageModalRetirement {

@@ -399,7 +399,7 @@ if 'if (err == ESP_ERR_NOT_SUPPORTED) {' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unsupported-format fallback must be handled explicitly")
 if 'ESP_LOGD(TAG, "ESP32-P4 JPEG format is not hardware-supported; using software decoder");' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unsupported-format fallback must be debug-level")
-if 'ESP_LOGW(TAG, "ESP32-P4 JPEG hardware rejected image (error %d); using software decoder", err);' not in jpeg_decoder:
+if 'ESP_LOGW(TAG, "ESP32-P4 JPEG decode error=%d output=%u expected=%zu; using software decoder"' not in jpeg_decoder:
     raise SystemExit("P4 JPEG unexpected hardware failures must remain warnings")
 
 image_cards = (ROOT / "components" / "espcontrol" / "button_grid_image.h").read_text(encoding="utf-8")

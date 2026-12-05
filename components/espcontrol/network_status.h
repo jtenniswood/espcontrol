@@ -4,6 +4,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "modal_page_cover.h"
 
 #include "button_grid_limits.h"
 #include "display_text.h"
@@ -233,6 +234,7 @@ inline void network_status_open_modal(const std::string &device_name,
                                   : 8;
 
   ui.overlay = lv_obj_create(lv_layer_top());
+  espcontrol::modal_page_cover::attach(ui.overlay);
   lv_obj_update_layout(page);
   const lv_coord_t top = lv_obj_get_style_pad_top(page, LV_PART_MAIN);
   lv_obj_set_size(ui.overlay, lv_pct(100), lv_obj_get_height(page) - top);

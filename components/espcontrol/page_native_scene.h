@@ -56,6 +56,8 @@ public:
   // Read-only current display/wake policy. Critical alarm presentation may
   // update that policy synchronously, so the scene samples it after callbacks.
   virtual bool grid_active() const = 0;
+  virtual bool grid_dimmed() const = 0;
+  virtual bool grid_screen_off() const { return false; }
   virtual bool input_allowed() const = 0;
   virtual std::string_view base_url() const = 0;
   virtual uint32_t endpoint_generation() const = 0;
@@ -64,7 +66,7 @@ public:
   virtual uint16_t maximum_source_side(bool modal) const = 0;
   virtual bool retain_cache(uint16_t width, uint16_t height) const = 0;
   virtual uint32_t cache_ttl_ms() const = 0;
-  virtual bool cache_skips_open_refresh() const = 0;
+  virtual PageImageTargetSize image_modal_size(int) const { return {}; }
   virtual void critical(bool active) = 0;
   virtual void alarm_failure(PageAlarmFailure) = 0;
   // Called from safe maintenance only, after the current view/panel settles.
@@ -98,14 +100,26 @@ class PageNativeScene final : public ApplicationSceneRuntime,
                               public ApplicationSceneNavigation,
                               public PageImageOrigin,
                               public PageQrOrigin {
+  enum class GridDisplay { ACTIVE, DIMMED, SCREEN_OFF, TAKEOVER };
+  static bool grid_renders_cards(GridDisplay display) {
+    return display == GridDisplay::ACTIVE || display == GridDisplay::DIMMED;
+  }
   class ModalOrigin final : public PageModalImageOrigin {
   public:
     explicit ModalOrigin(PageNativeScene &scene) : scene_(scene) {}
     bool valid(PageModalToken t) const override {
+      if (t.preload) {
+        for (size_t i = 0; i < Slots; ++i) {
+          const auto tile = scene_.renderer_.binding(i);
+          if (tile.binding == t.opening && tile.configuration == t.configuration && tile.card == t.card)
+            return scene_.visible(tile);
+        }
+        return false;
+      }
       return !scene_.stopped_ && scene_.modals_.runtime().valid(t);
     }
     bool visible(PageModalToken t) const override {
-      return valid(t) && scene_.platform_.grid_active() &&
+      return !t.preload && valid(t) && scene_.platform_.grid_active() &&
              scene_.modals_.runtime().interactive(t);
     }
     bool connected() const override { return scene_.connected(); }
@@ -171,8 +185,11 @@ class PageNativeScene final : public ApplicationSceneRuntime,
     uint32_t cache_ttl_ms() const override {
       return scene_.platform_.cache_ttl_ms();
     }
-    bool cache_skips_open_refresh() const override {
-      return scene_.platform_.cache_skips_open_refresh();
+    PageImageTargetSize preload_size(PageModalToken token, uint32_t& background) const override {
+      PageExpandedImageModalEnvironment style;
+      if (!scene_.styles_.resolve(scene_.active(), scene_.renderer_.active_page(), token, {}, style)) return {};
+      background = style.background;
+      return scene_.platform_.image_modal_size(style.width_compensation_percent);
     }
 
   private:
@@ -361,7 +378,7 @@ public:
       // Empty startup has no suspended renderer yet; replacement/appearance
       // activation preserves the renderer's previous suspension. Sample its
       // actual state before reconciling the current display owner.
-      suspended_ = renderer_.suspended();
+      grid_display_ = renderer_.suspended() ? GridDisplay::TAKEOVER : GridDisplay::ACTIVE;
       reconcile_display();
     }
     return activated;
@@ -403,7 +420,7 @@ public:
     renderer_.activate_prepared(store_.active());
     if (ui_request_.kind == UiKind::ACTIVATE)
       ui_request_ = {};
-    suspended_ = renderer_.suspended();
+    grid_display_ = renderer_.suspended() ? GridDisplay::TAKEOVER : GridDisplay::ACTIVE;
     origin_ = {};
     advance_chrome();
     chrome_dirty_ = layout_dirty_ = true;
@@ -463,7 +480,7 @@ public:
     reconcile_cover();
     input_.settle();
     process_ui_request();
-    if (layout_dirty_ && !suspended_) {
+    if (layout_dirty_ && grid_renders_cards(grid_display_)) {
       layout_dirty_ = false;
       view_.settle_layout();
       renderer_.refresh();
@@ -481,7 +498,7 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
-    renderer_.update_visible();
+    if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;
       platform_.chrome(store_.active(), renderer_.active_page(), settings_);
@@ -496,6 +513,7 @@ public:
   bool visible(PageBindingToken t) const override {
     return valid(t) && !covered_ && platform_.grid_active();
   }
+  void redraw_frame(PageBindingToken t) override { view_.redraw_frame(t); }
   bool screen_active(PageBindingToken t) const override { return visible(t); }
   bool connected() const override {
     return !stopped_ && ha_api_state_connected();
@@ -738,7 +756,7 @@ private:
   void process_image_refresh() {
     const auto requested = image_refresh_requested_;
     image_refresh_requested_ = 0;
-    if (!requested || stopped_ || suspended_ || !platform_.grid_active()) return;
+    if (!requested || stopped_ || !platform_.grid_active()) return;
     const auto modal = modals_.runtime().token();
     if (modal.kind == ControlModalKind::IMAGE_CARD && modals_.runtime().valid(modal)) {
       expanded_.refresh();
@@ -904,7 +922,7 @@ private:
       return;
     }
     const auto memory = modals_.runtime().memory();
-    if (suspended_ || memory.pending_requests || memory.active_contexts ||
+    if (grid_display_ != GridDisplay::ACTIVE || memory.pending_requests || memory.active_contexts ||
         memory.retired_contexts)
       return;
     const auto request = ui_request_;
@@ -981,27 +999,40 @@ private:
       ++chrome_binding_;
   }
   void reconcile_display() {
-    const bool takeover =
-        !platform_.grid_active() || espcontrol::screensaver_pin().locked();
-    if (takeover == suspended_)
-      return;
+    auto next = GridDisplay::TAKEOVER;
+    // Dim keeps the dashboard visible behind the wake guard.
+    if (platform_.grid_dimmed()) {
+      next = GridDisplay::DIMMED;
+    } else if (!espcontrol::screensaver_pin().locked()) {
+      if (platform_.grid_active())
+        next = GridDisplay::ACTIVE;
+      else if (platform_.grid_screen_off() && grid_display_ != GridDisplay::TAKEOVER)
+        next = GridDisplay::SCREEN_OFF;
+    }
+    if (next == grid_display_) return;
     advance_chrome();
     commands_.cancel();
-    if (takeover) {
+    if (grid_renders_cards(next) && renderer_.suspended())
+      renderer_.resume();
+    if (next != GridDisplay::ACTIVE) {
       input_.cover(true);
       modals_.runtime().display_takeover(true);
-      renderer_.suspend();
-      // Full display ownership must release dashboard surfaces, including a
-      // parked expanded-image cache, before screensaver pipeline replacements.
-      image_resources_.retire_active();
-    } else
-      renderer_.resume();
-    suspended_ = takeover;
+      if (next == GridDisplay::TAKEOVER) {
+        renderer_.suspend();
+        image_resources_.retire_active();
+      } else {
+        // Dim and Screen Off keep the bound dashboard pixels and source
+        // state. Visibility already pauses GIF playback.
+        expanded_.retire();
+        modal_images_.retire();
+      }
+    }
+    grid_display_ = next;
     chrome_dirty_ = layout_dirty_ = true;
   }
   void reconcile_cover() {
     const auto memory = modals_.runtime().memory();
-    const bool cover = suspended_ || !platform_.input_allowed() ||
+    const bool cover = grid_display_ != GridDisplay::ACTIVE || !platform_.input_allowed() ||
                        memory.active_contexts || memory.retired_contexts;
     if (covered_ != cover) {
       covered_ = cover;
@@ -1278,11 +1309,12 @@ private:
     uint64_t opening{0};
     PageBindingToken binding;
   } origin_;
+  GridDisplay grid_display_{GridDisplay::ACTIVE};
   uint64_t chrome_binding_{1};
   uint8_t image_refresh_requested_{0};
   bool preparation_allocation_failed_{false}, preparation_capacity_exceeded_{false};
   bool configured_{false}, initialized_{false}, running_{false},
-      changing_{false}, stopped_{false}, destroying_{false}, suspended_{false},
+      changing_{false}, stopped_{false}, destroying_{false},
       covered_{false}, settings_{false}, chrome_dirty_{true},
       layout_dirty_{true}, forecast_refresh_requested_{false};
 };

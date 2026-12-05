@@ -135,6 +135,8 @@ jobs:
             sudo rm -rf "${GITHUB_WORKSPACE:?}/"* "${GITHUB_WORKSPACE:?}/".[!.]* "${GITHUB_WORKSPACE:?}/"..?*
 
       - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
       - run: git sparse-checkout disable || true
 
       - uses: actions/setup-node@v7
@@ -191,6 +193,24 @@ jobs:
           npm ci --prefer-offline --cache "${NPM_CACHE}"
           bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
 
+      - name: Check legacy Pages redirects
+        if: github.event_name != 'push'
+        shell: bash
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]] &&
+             git diff --quiet HEAD^1 HEAD -- docs \
+               ':(exclude)docs/generated/**' ':(exclude)docs/public/webserver/**' \
+               common/assets/fonts/espcontrol-icons.ttf product/v2/icons.json \
+               scripts/check_docs_site.py scripts/check_docs_installer.js \
+               scripts/fixtures/docs_seo_baseline_2026_09_22.json \
+               scripts/redirect_published_docs.py package.json package-lock.json \
+               .github/workflows/ci.yml .github/workflows/pages.yml; then
+            echo "Legacy Pages inputs did not change."
+            exit 0
+          fi
+          npm run docs:build
+          python3 scripts/redirect_published_docs.py docs/.vitepress/dist
+
       - name: Install Chromium for browser checks
         run: npx playwright install --with-deps chromium
 
@@ -205,53 +225,16 @@ jobs:
           path: check-task-summary.json
           if-no-files-found: warn
 
-  docs:
-    name: Build Docs
-    needs: sync-icons
-    if: >-
-      always() &&
-      (github.event_name == 'pull_request' || needs.sync-icons.outputs.changed != 'true')
-    runs-on: ${{ github.event_name == 'pull_request' && 'ubuntu-latest' || 'self-hosted' }}
-    steps:
-      - name: Prepare self-hosted workspace
-        run: |
-          rm -rf "${GITHUB_WORKSPACE:?}/"* "${GITHUB_WORKSPACE:?}/".[!.]* "${GITHUB_WORKSPACE:?}/"..?* 2>/dev/null ||
-            sudo rm -rf "${GITHUB_WORKSPACE:?}/"* "${GITHUB_WORKSPACE:?}/".[!.]* "${GITHUB_WORKSPACE:?}/"..?*
-
-      - uses: actions/checkout@v7.0.1
-      - run: git sparse-checkout disable || true
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 26
-
-      - name: Install dependencies
-        run: |
-          NPM_CACHE="${HOME}/.cache/espcontrol-actions/npm"
-          mkdir -p "${NPM_CACHE}"
-          npm ci --prefer-offline --cache "${NPM_CACHE}"
-          bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
-
-      - run: npm run docs:build
-
-      - name: Install Chromium for installer checks
-        run: npx playwright install --with-deps chromium
-
-      - name: Check browser USB installer
-        run: npm run docs:check-installer
-
   ci-gate:
     name: CI Gate
-    needs: [validate, docs]
+    needs: validate
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Verify required CI jobs passed
         run: |
-          if [ "${{ needs.validate.result }}" != "success" ] ||
-             [ "${{ needs.docs.result }}" != "success" ]; then
+          if [ "${{ needs.validate.result }}" != "success" ]; then
             echo "::error::Required CI jobs did not pass."
             echo "Validate Generated Files: ${{ needs.validate.result }}"
-            echo "Build Docs: ${{ needs.docs.result }}"
             exit 1
           fi
