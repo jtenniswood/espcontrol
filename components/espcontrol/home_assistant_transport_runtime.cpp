@@ -23,7 +23,8 @@
 static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 2) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2),
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0),
               "Audit owned HA subscription removal for the new ESPHome version");
 
 namespace espcontrol::ha {
@@ -53,6 +54,26 @@ struct NativeBackend {
     return 0;
 #endif
   }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  template<typename F>
+  static void subscribe(const char *entity, const char *attribute, F callback) {
+    native_lookup::runtime_subscriptions().push_back({
+        entity, attribute, esphome::Callback<void(State)>::create(callback),
+        false, static_cast<uint16_t>(std::strlen(entity))});
+  }
+
+  template<typename Predicate>
+  static bool remove_if(Predicate predicate) {
+    auto &entries = native_lookup::runtime_subscriptions();
+    const auto removed = std::erase_if(entries, [&](const auto &entry) {
+      return predicate(entry.entity_id, entry.attribute, entry.once);
+    });
+    if (removed != 0 && (entries.empty() || entries.capacity() > std::max(size_t{8}, entries.size() * 2))) {
+      entries.shrink_to_fit();
+    }
+    return removed != 0;
+  }
+#else
   static void subscribe(const char *entity, const char *attribute, Callback callback) {
     esphome::api::global_api_server->subscribe_home_assistant_state(
         entity, attribute, std::move(callback));
@@ -77,6 +98,7 @@ struct NativeBackend {
     }
     return true;
   }
+#endif
   static void reannounce() {
     // Replaying a live HA session adds duplicate remote listeners. The native
     // protocol has no remote unsubscribe; reconnect HA so its peer removes the
@@ -103,11 +125,16 @@ void finish_state_refresh() {
 }
 void refresh_one_state() {
   if (!refresh_pending || !NativeBackend::available()) return;
-  const auto &subscriptions = esphome::api::global_api_server->get_state_subs();
-  if (refresh_cursor >= subscriptions.size()) { finish_state_refresh(); return; }
-  const auto &entry = subscriptions[refresh_cursor];
+  const size_t count = upstream_subscription_count();
+  if (refresh_cursor >= count) { finish_state_refresh(); return; }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  // Calls the wrapped enumerator, the same order used by APIConnection.
+  const auto &entry = *esphome::api::global_api_server->get_state_sub(refresh_cursor);
+#else
+  const auto &entry = native_lookup::runtime_subscriptions()[refresh_cursor];
+#endif
   if (entry.entity_id == nullptr || *entry.entity_id == '\0') {
-    if (++refresh_cursor == subscriptions.size()) finish_state_refresh();
+    if (++refresh_cursor == count) finish_state_refresh();
     return; // Match native enumeration's handling of unconfigured wizard IDs.
   }
   esphome::api::SubscribeHomeAssistantStateResponse request;
@@ -123,7 +150,7 @@ void refresh_one_state() {
     accepted = client->send_message(request) && accepted;
   }
   // Backpressure retries the same one-shot pair; it never adds remote listeners.
-  if (sent && accepted && ++refresh_cursor == subscriptions.size()) finish_state_refresh();
+  if (sent && accepted && ++refresh_cursor == count) finish_state_refresh();
 }
 }  // namespace
 
@@ -132,6 +159,15 @@ uint32_t subscribe_owned(const std::string &entity, const std::string &attribute
   return Registry::instance().subscribe(entity, attribute, std::move(callback));
 }
 void unsubscribe_owned(uint32_t token) { Registry::instance().unsubscribe(token); }
+size_t upstream_subscription_count() {
+  auto *server = esphome::api::global_api_server;
+  if (server == nullptr) return 0;
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  return native_lookup::stock_subscription_count(*server) + native_lookup::runtime_subscriptions().size();
+#else
+  return native_lookup::runtime_subscriptions().size();
+#endif
+}
 void set_subscription_maintenance(void (*maintenance)()) { maintenance_callback = maintenance; }
 void request_state_refresh() {
   // Coalesce requests before the sweep starts. Once it has visited a pair,
@@ -153,12 +189,11 @@ void maintain_subscriptions() {
   }
   native_lookup::maintain(esphome::millis());
   if (changed) {
-    ESP_LOGD("ha_transport", "Native subscriptions: owned=%u pending=%u registry_bytes=%u lookup_bytes=%u upstream=%u capacity=%u heap_internal=%u heap_largest=%u psram_free=%u",
+    ESP_LOGD("ha_transport", "Native subscriptions: owned=%u pending=%u registry_bytes=%u lookup_bytes=%u upstream=%u heap_internal=%u heap_largest=%u psram_free=%u",
              static_cast<unsigned>(registry.size()), static_cast<unsigned>(registry.pending_count()),
              static_cast<unsigned>(registry.storage_bytes()),
              static_cast<unsigned>(native_lookup::owner().bytes()),
-             static_cast<unsigned>(esphome::api::global_api_server->get_state_subs().size()),
-             static_cast<unsigned>(esphome::api::global_api_server->get_state_subs().capacity()),
+             static_cast<unsigned>(upstream_subscription_count()),
              static_cast<unsigned>(NativeBackend::internal_free()),
              static_cast<unsigned>(NativeBackend::internal_largest()),
              static_cast<unsigned>(NativeBackend::psram_free()));

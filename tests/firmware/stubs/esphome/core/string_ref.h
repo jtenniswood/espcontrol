@@ -15,6 +15,10 @@ class StringRef {
 
   const char *c_str() const { return value_; }
   size_t size() const { return size_; }
+  bool empty() const { return size_ == 0; }
+  bool operator==(const char *other) const {
+    return size_ == std::strlen(other) && std::memcmp(value_, other, size_) == 0;
+  }
 
  private:
   const char *value_;

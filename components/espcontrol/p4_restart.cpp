@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 EspControl contributors
 // SPDX-License-Identifier: Apache-2.0
 //
-// ESP-IDF v5.5.6 components/esp_system/port/soc/esp32p4/system_internal.c,
+// ESP-IDF v5.5.6 and v6.1.1 components/esp_system/port/soc/esp32p4/system_internal.c,
 // adapted for https://github.com/espressif/esp-idf/issues/19171.
 // Preserve the SDK reset path; stall the other core without resetting it and
 // wait for an in-flight cache sync before starting writeback. Review/remove
@@ -23,6 +23,12 @@
 #include "esp_rom_sys.h"
 #include "esp32p4/rom/cache.h"
 #include "esp32p4/rom/rtc.h"
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 1, 1)
+#include "esp32p4/rom/ets_sys.h"
+#if CONFIG_ESP_SYSTEM_HW_STACK_GUARD && CONFIG_COMPILER_ENABLE_RISCV_ZCMP
+#include "esp_private/hw_stack_guard.h"
+#endif
+#endif
 #include "hal/wdt_hal.h"
 #include "riscv/rv_utils.h"
 #include "soc/cache_reg.h"
@@ -32,7 +38,7 @@
 #include "soc/rtc_periph.h"
 #include "soc/soc.h"
 
-#if ESP_IDF_VERSION != ESP_IDF_VERSION_VAL(5, 5, 6)
+#if ESP_IDF_VERSION != ESP_IDF_VERSION_VAL(5, 5, 6) && ESP_IDF_VERSION != ESP_IDF_VERSION_VAL(6, 1, 1)
 #error "Review the P4 restart workaround against the newly pinned ESP-IDF reset path"
 #endif
 
@@ -113,6 +119,11 @@ extern "C" void IRAM_ATTR __attribute__((noreturn)) __wrap_esp_restart_noos() {
 
 #ifdef CONFIG_FREERTOS_TASK_CREATE_ALLOW_EXT_MEM
   if (esp_ptr_external_ram(esp_cpu_get_sp())) {
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 1, 1) && CONFIG_ESP_SYSTEM_HW_STACK_GUARD && \
+    CONFIG_COMPILER_ENABLE_RISCV_ZCMP
+    // The replacement stack pointer is outside the task's guarded stack.
+    esp_hw_stack_guard_monitor_stop();
+#endif
     const uintptr_t new_sp = reinterpret_cast<uintptr_t>(&_bss_end) & ~uintptr_t{15};
     rv_utils_set_sp(reinterpret_cast<void *>(new_sp));
   }

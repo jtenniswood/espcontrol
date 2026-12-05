@@ -44,7 +44,7 @@ RELEASE_SKILL = (
     / "release"
     / "SKILL.md"
 )
-ESPHOME_ENV_RE = re.compile(r"^ESPHOME_VERSION=20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}$")
+ESPHOME_ENV_RE = re.compile(r"^ESPHOME_VERSION=20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}(?:b[1-9][0-9]*)?$")
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
@@ -124,8 +124,8 @@ def validate_esphome_env(path: Path) -> None:
     lines = path.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1, f"{path}: expected exactly one ESPHOME_VERSION line"
     assert ESPHOME_ENV_RE.fullmatch(lines[0]), (
-        f"{path}: expected ESPHOME_VERSION to be a stable numeric ESPHome release, "
-        "for example ESPHOME_VERSION=2026.8.1"
+        f"{path}: expected ESPHOME_VERSION to be an ESPHome release or beta, "
+        "for example ESPHOME_VERSION=2026.8.1 or ESPHOME_VERSION=2026.12.0b1"
     )
 
 
@@ -135,6 +135,8 @@ def test_esphome_env_format() -> None:
         base = Path(tmp)
         valid = base / "valid.env"
         valid.write_text("ESPHOME_VERSION=2026.8.1\n", encoding="utf-8")
+        validate_esphome_env(valid)
+        valid.write_text("ESPHOME_VERSION=2026.12.0b1\n", encoding="utf-8")
         validate_esphome_env(valid)
 
         for value in (
