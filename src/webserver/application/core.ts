@@ -4,6 +4,7 @@ import type { AppState } from "../state/types";
 import type { UiRuntimeState } from "./state";
 import { syncPreviewCorners } from "./preview_corners";
 import { cardCurveRadius } from "../model/settings";
+import { subpageKind, subpageSensorPrecision } from "./config_subpage_options";
 
 export interface CoreFeatureDependencies {
     readonly state: AppState;
@@ -179,7 +180,10 @@ export function createCoreFeature(
             return "off";
         if (b.sensor === "indicator")
             return "icon";
-        return b.precision === "text" ? "text" : "numeric";
+        const precision = subpageKind(b) === "sensor"
+            ? subpageSensorPrecision(b.sensor, b.precision)
+            : b.precision;
+        return precision === "text" ? "text" : "numeric";
     }
     var WEBSERVER_MOCK_NOW_ISO: any = "2026-01-01T09:00:00Z";
     var webserverUseMockNowForTest: any = false;

@@ -1577,10 +1577,11 @@ inline void normalize_saved_config_subpage_fields(CardConfig &p) {
   p.icon_on = "Auto";
   if (kind == "sensor") {
     if (p.sensor.empty() || p.sensor == "indicator") {
-      const bool text_sensor = p.entity.rfind("binary_sensor.", 0) == 0 ||
-                               p.entity.rfind("text_sensor.", 0) == 0;
-      p.sensor = text_sensor || p.entity.rfind("sensor.", 0) == 0 ? p.entity : "";
-      if (text_sensor) p.precision = "text";
+      p.sensor = p.entity;
+    }
+    if (p.precision.empty() &&
+        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0)) {
+      p.precision = "text";
     }
     p.entity.clear();
     return;

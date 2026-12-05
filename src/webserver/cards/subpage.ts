@@ -14,6 +14,7 @@ import {
     subpageKind,
     subpageKindOptions,
     subpagePresetDefaults,
+    subpageSensorPrecision,
 } from "../application/config_subpage_options";
 export function registerSubpageCardTypes(
     registry: CardRegistry,
@@ -158,30 +159,44 @@ export function registerSubpageCardTypes(
                 }),
             });
             if (kind === "sensor") {
-                const isNumeric = () => b.precision !== "text";
+                const isNumeric = () => subpageSensorPrecision(b.sensor, b.precision) !== "text";
                 helpers.renderCardTextField(panel, b, helpers, SUBPAGE_CARD_METADATA.labelField);
-                helpers.renderCardEntityField(panel, b, helpers, {
+                const sensorField = helpers.renderCardEntityField(panel, b, helpers, {
                     entity: {
                         ...SUBPAGE_CARD_METADATA.sensorEntity,
                         bindName: "sensor",
                         requiredMessage: "Add a sensor entity before saving.",
                     },
                 });
-                helpers.renderCardSegmentControl(panel, b, helpers, {
+                const valueDisplay = helpers.renderCardSegmentControl(panel, b, helpers, {
                     label: "Value Display",
                     options: [["numeric", "Numeric"], ["text", "Text"]],
                     value: () => isNumeric() ? "numeric" : "text",
                     onSelect: (_button: any, _helpers: any, value: string) => {
-                        b.precision = value === "text" ? "text" : "";
+                        // An empty precision lets the entity decide the default mode.
+                        const numericPrecision = isNumeric() ? (b.precision || "0") : "0";
+                        b.precision = value === "text" ? "text" : numericPrecision;
+                        precisionSelect.value = numericPrecision;
                         helpers.saveField("precision", b.precision);
-                        renderButtonSettings();
+                        syncValueDisplay();
                     },
                 });
-                if (isNumeric()) {
-                    renderNumericFields(panel, b, helpers, isNumeric);
-                } else {
-                    helpers.renderCardIconPicker(panel, b, helpers, SUBPAGE_CARD_METADATA.icon);
+                const numericSection = condField();
+                const { precisionSelect } = renderNumericFields(numericSection, b, helpers, isNumeric, "0");
+                const textSection = condField();
+                helpers.renderCardIconPicker(textSection, b, helpers, SUBPAGE_CARD_METADATA.icon);
+                panel.appendChild(numericSection);
+                panel.appendChild(textSection);
+                function syncValueDisplay() {
+                    const numeric = isNumeric();
+                    valueDisplay.buttons.numeric.classList.toggle("active", numeric);
+                    valueDisplay.buttons.text.classList.toggle("active", !numeric);
+                    numericSection.classList.toggle("sp-visible", numeric);
+                    textSection.classList.toggle("sp-visible", !numeric);
                 }
+                sensorField.input.addEventListener("input", syncValueDisplay);
+                sensorField.input.addEventListener("change", syncValueDisplay);
+                syncValueDisplay();
                 appendEditSubpageButton(panel, slot);
                 return;
             }
@@ -378,13 +393,14 @@ export function registerSubpageCardTypes(
             helpers.addCtxItem("cog", "Edit Subpage", function (this: any) { enterChildSubpage(parent, slot); });
         },
     });
-    function renderNumericFields(panel: HTMLElement, button: any, helpers: any, isNumeric: () => boolean) {
+    function renderNumericFields(panel: HTMLElement, button: any, helpers: any, isNumeric: () => boolean,
+                                 zeroPrecision = "") {
         const unitField = helpers.renderCardTextField(panel, button, helpers, SUBPAGE_CARD_METADATA.unitField);
         const precisionField = helpers.precisionField(helpers.idPrefix + "precision",
             isNumeric() ? (button.precision || "0") : "0", function (this: HTMLSelectElement) {
                 if (!isNumeric())
                     return;
-                button.precision = this.value === "0" ? "" : this.value;
+                button.precision = this.value === "0" ? zeroPrecision : this.value;
                 helpers.saveField("precision", button.precision);
             });
         panel.appendChild(precisionField.field);

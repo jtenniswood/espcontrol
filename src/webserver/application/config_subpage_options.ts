@@ -50,6 +50,15 @@ import {
         }
         return null;
     }
+    function subpageSensorPrecision(sensor: string, precision: string): string {
+        return precision || (/^(binary_sensor|text_sensor)\./.test(sensor) ? "text" : "");
+    }
+    function savedSubpageEntity(button?: { type?: string; options?: string; entity?: string; sensor?: string }): string {
+        // Older firmware reads the entity field and treats Sensor presets as indicators.
+        return button?.type === "subpage" && subpageKind(button) === "sensor"
+            ? (button.sensor || "")
+            : (button?.entity || "");
+    }
     function applySubpagePresetConfig(this: any, b?: any, forceDisplayDefaults?: any) {
         if (!b)
             return;
@@ -64,10 +73,12 @@ import {
         b.icon_on = "Auto";
         if (kind === "sensor") {
             if (!b.sensor || b.sensor === "indicator") {
-                b.sensor = /^(sensor|binary_sensor|text_sensor)\./.test(b.entity || "") ? b.entity : "";
-                if (/^(binary_sensor|text_sensor)\./.test(b.sensor))
-                    b.precision = "text";
+                // A type change can inherit another preset's entity. Saved Sensor
+                // presets may contain a manually entered entity from any domain.
+                b.sensor = !forceDisplayDefaults || /^(sensor|binary_sensor|text_sensor)\./.test(b.entity || "")
+                    ? (b.entity || "") : "";
             }
+            b.precision = subpageSensorPrecision(b.sensor, b.precision);
             b.entity = "";
             return;
         }
@@ -92,6 +103,8 @@ export {
     SUBPAGE_KIND_PRESET_DEFINITIONS,
     subpageKindOptions,
     subpagePresetDefaults,
+    subpageSensorPrecision,
+    savedSubpageEntity,
     applySubpagePresetConfig,
     normalizeSubpageOptions,
 };
