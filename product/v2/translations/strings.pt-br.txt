@@ -55,6 +55,7 @@ dry=Secar
 drying=Secando
 dust=Poeira
 enter_pin=Inserir PIN
+checking_pin=Verificando PIN
 error=Erro
 exceptional=Excepcional
 fan=Ventilador

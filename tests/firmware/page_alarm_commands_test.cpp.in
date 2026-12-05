@@ -190,7 +190,11 @@ void modes_and_pin_policy(const DeviceUiLimits& limits) {
     Harness h(limits);
     h.publish(f, 0);
     auto origin = h.grid();
-    // Action cards retain initially enabled behaviour before the first report.
+    // Legacy options cannot suppress a prompt before policy is reported.
+    assert(!h.commands.queue(origin, alarm::action(modes[i])));
+    h.report(i == 4 ? "armed_away" : "disarmed");
+    h.transport.send("alarm_control_panel.home", "code_arm_required", "off");
+    h.transport.send("alarm_control_panel.home", "code_format", "None");
     assert(h.commands.queue(origin, alarm::action(modes[i])));
     assert(h.port.sends == 0 && h.commands.memory().pending == 1);
     assert(h.commands.loop() == PageAlarmCommandResult::SENT && h.port.sends == 1);
@@ -238,8 +242,7 @@ void configured_modes(const DeviceUiLimits& limits) {
         auto origin = h.modal();
         assert(h.commands.queue(origin, alarm::action(mode), "1234") == allowed);
         h.commands.cancel();
-        assert(h.commands.queue(origin, alarm::action(mode)) ==
-               (allowed && !legacy::alarm_action_requires_pin(normalized, mode)));
+        assert(!h.commands.queue(origin, alarm::action(mode)));
         h.commands.cancel();
       }
       h.report("triggered");
