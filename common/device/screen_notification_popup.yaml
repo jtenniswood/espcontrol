@@ -175,6 +175,17 @@ lvgl:
                       hidden: true
 
 script:
+  - id: notification_ready_after_connect
+    mode: restart
+    then:
+      # Allow Home Assistant to finish registering and subscribing to actions.
+      - delay: 3s
+      - lambda: |-
+          if (!ha_api_state_connected()) return;
+          esphome::api::HomeassistantActionRequest request;
+          if (ha_action_begin(request, "esphome.notification_panel_ready", true, 0))
+            ha_action_send(request);
+
   - id: notification_receive
     mode: restart
     parameters:
@@ -419,6 +430,10 @@ script:
           id(display_takeover_end).execute(static_cast<int>(espcontrol::DisplayTakeoverKind::INTERACTIVE));
 
 api:
+  on_client_connected:
+    - lambda: |-
+        if (client_info.find("Home Assistant") != std::string::npos)
+          id(notification_ready_after_connect).execute();
   actions:
     - action: send_notification
       description: Show a text notification using the panel's Notification timeout setting.
