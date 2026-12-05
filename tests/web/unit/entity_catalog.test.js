@@ -162,3 +162,22 @@ test("one page resolves without fetching the next and the cursor can be resumed 
   assert.equal(next.entities[0].entity_id, "light.next");
   assert.equal(next.next_cursor, null);
 });
+
+test("room lookup shares one request and does not filter with an older companion", async () => {
+  for (const room of ["Kitchen", null, undefined]) {
+    const calls = [];
+    const client = createEntityCatalogClient(undefined, async (url) => {
+      calls.push(String(url));
+      return calls.length === 1
+        ? response(200, { status: "pending", request_id: 5 })
+        : response(200, { protocol_version: 1, entities: [], next_cursor: null, panel_area: room });
+    });
+    const [first, second] = await Promise.all([client.panelRoom(), client.panelRoom()]);
+    assert.equal(first, room ?? null);
+    assert.equal(second, first);
+    assert.equal(await client.panelRoom(), first);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /field=panel_room&limit=1/);
+    assert.doesNotMatch(calls[0], /device_id=/);
+  }
+});

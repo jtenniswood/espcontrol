@@ -2,9 +2,10 @@
 #pragma once
 
 namespace espcontrol::catalog_contract {
-inline constexpr char VERSION[] = "1.0.0";
-inline constexpr char SHA256[] = "b67fceeb7f9c9c207c1cf63585debd7b4adf655f8e5d46acb954a35f36fd0234";
+inline constexpr char VERSION[] = "1.1.0";
+inline constexpr char SHA256[] = "49a07c96ffe8f38fb106e18f58ce2a0a4471f88e404839d3792b1806f0a1e2a4";
 inline constexpr int PROTOCOL_VERSION = 1;
+inline constexpr char PANEL_ROOM_FIELD[] = "panel_room";
 inline constexpr int DEFAULT_LIMIT = 25;
 inline constexpr int MAX_LIMIT = 50;
 inline constexpr int MAX_CURSOR = 10000;
