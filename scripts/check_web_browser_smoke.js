@@ -4235,8 +4235,8 @@ async function assertAlarmSettingsPanels(page, label) {
   const armPin = pinSettings.getByText("PIN required for arming", { exact: true });
   const disarmPin = pinSettings.getByText("PIN required for disarming", { exact: true });
   assert(await divider.isVisible(), `${label}: a divider separates alarm actions from PIN settings`);
-  assert(await armPin.isVisible(), `${label}: arming PIN control is visible without expanding PIN settings`);
-  assert(await disarmPin.isVisible(), `${label}: disarming PIN control is visible without expanding PIN settings`);
+  assert.strictEqual(await armPin.count(), 0, `${label}: arming PIN requirement comes from Home Assistant`);
+  assert.strictEqual(await disarmPin.count(), 0, `${label}: disarming PIN requirement comes from Home Assistant`);
   const scrambleLabel = pinSettings.getByText("Scramble PIN keypad", { exact: true });
   const scramble = pinSettings.getByLabel("Scramble PIN keypad", { exact: true });
   assert(!(await scramble.isChecked()), `${label}: alarm PIN scrambling is off by default`);
