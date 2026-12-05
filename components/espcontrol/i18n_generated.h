@@ -68,6 +68,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Vysouší";
   if (std::strcmp(text, "Dust") == 0) return "Prach";
   if (std::strcmp(text, "Enter Pin") == 0) return "Zadejte PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Ověřování PINu";
   if (std::strcmp(text, "Error") == 0) return "Chyba";
   if (std::strcmp(text, "Exceptional") == 0) return "Výjimečné";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -371,6 +372,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Tørrer";
   if (std::strcmp(text, "Dust") == 0) return "Støv";
   if (std::strcmp(text, "Enter Pin") == 0) return "Indtast PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Tjekker PIN";
   if (std::strcmp(text, "Error") == 0) return "Fejl";
   if (std::strcmp(text, "Exceptional") == 0) return "Ekstraordinær";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -668,6 +670,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Trocknet";
   if (std::strcmp(text, "Dust") == 0) return "Staub";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN eingeben";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN wird geprüft";
   if (std::strcmp(text, "Error") == 0) return "Fehler";
   if (std::strcmp(text, "Exceptional") == 0) return "Außergewöhnlich";
   if (std::strcmp(text, "Fan") == 0) return "Lüfter";
@@ -959,6 +962,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Secando";
   if (std::strcmp(text, "Dust") == 0) return "Polvo";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introducir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificando PIN";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepcional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilador";
   if (std::strcmp(text, "Fog") == 0) return "Niebla";
@@ -1262,6 +1266,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Kuivaa";
   if (std::strcmp(text, "Dust") == 0) return "Pöly";
   if (std::strcmp(text, "Enter Pin") == 0) return "Syötä PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Tarkistetaan PIN";
   if (std::strcmp(text, "Error") == 0) return "Virhe";
   if (std::strcmp(text, "Exceptional") == 0) return "Poikkeuksellinen";
   if (std::strcmp(text, "Fan") == 0) return "Tuuletin";
@@ -1562,6 +1567,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Déshumidification";
   if (std::strcmp(text, "Dust") == 0) return "Poussière";
   if (std::strcmp(text, "Enter Pin") == 0) return "Saisir le PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Vérification du PIN";
   if (std::strcmp(text, "Error") == 0) return "Erreur";
   if (std::strcmp(text, "Exceptional") == 0) return "Exceptionnel";
   if (std::strcmp(text, "Fan") == 0) return "Ventilateur";
@@ -1861,6 +1867,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "מייבש";
   if (std::strcmp(text, "Dust") == 0) return "אבק";
   if (std::strcmp(text, "Enter Pin") == 0) return "הזינו קוד";
+  if (std::strcmp(text, "Checking PIN") == 0) return "בדיקת קוד PIN";
   if (std::strcmp(text, "Error") == 0) return "שגיאה";
   if (std::strcmp(text, "Exceptional") == 0) return "חריג";
   if (std::strcmp(text, "Fan") == 0) return "מאוורר";
@@ -2168,6 +2175,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Szárítás folyamatban";
   if (std::strcmp(text, "Dust") == 0) return "Por";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN megadása";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN ellenőrzése";
   if (std::strcmp(text, "Error") == 0) return "Hiba";
   if (std::strcmp(text, "Exceptional") == 0) return "Rendkívüli";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -2471,6 +2479,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Deumidificazione";
   if (std::strcmp(text, "Dust") == 0) return "Polvere";
   if (std::strcmp(text, "Enter Pin") == 0) return "Inserisci PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verifica PIN";
   if (std::strcmp(text, "Error") == 0) return "Errore";
   if (std::strcmp(text, "Exceptional") == 0) return "Eccezionale";
   if (std::strcmp(text, "Fan") == 0) return "Ventola";
@@ -2767,6 +2776,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Tørker";
   if (std::strcmp(text, "Dust") == 0) return "Støv";
   if (std::strcmp(text, "Enter Pin") == 0) return "Skriv inn PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Sjekker PIN";
   if (std::strcmp(text, "Error") == 0) return "Feil";
   if (std::strcmp(text, "Exceptional") == 0) return "Eksepsjonelt";
   if (std::strcmp(text, "Fan") == 0) return "Vifte";
@@ -3068,6 +3078,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Drogen";
   if (std::strcmp(text, "Dust") == 0) return "Stof";
   if (std::strcmp(text, "Enter Pin") == 0) return "Voer pincode in";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Pincode controleren";
   if (std::strcmp(text, "Error") == 0) return "Fout";
   if (std::strcmp(text, "Exceptional") == 0) return "Uitzonderlijk";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -3363,6 +3374,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Osusza";
   if (std::strcmp(text, "Dust") == 0) return "Pył";
   if (std::strcmp(text, "Enter Pin") == 0) return "Wpisz PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Sprawdzanie PIN-u";
   if (std::strcmp(text, "Error") == 0) return "Błąd";
   if (std::strcmp(text, "Exceptional") == 0) return "Wyjątkowe";
   if (std::strcmp(text, "Fan") == 0) return "Wentylator";
@@ -3663,6 +3675,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Secando";
   if (std::strcmp(text, "Dust") == 0) return "Poeira";
   if (std::strcmp(text, "Enter Pin") == 0) return "Inserir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificando PIN";
   if (std::strcmp(text, "Error") == 0) return "Erro";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepcional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilador";
@@ -3965,6 +3978,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "A secar";
   if (std::strcmp(text, "Dust") == 0) return "Pó";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introduzir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "A verificar PIN";
   if (std::strcmp(text, "Error") == 0) return "Erro";
   if (std::strcmp(text, "Exceptional") == 0) return "Excecional";
   if (std::strcmp(text, "Fan") == 0) return "Ventoinha";
@@ -4269,6 +4283,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Se usucă";
   if (std::strcmp(text, "Dust") == 0) return "Praf";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introdu PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificare PIN";
   if (std::strcmp(text, "Error") == 0) return "Eroare";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepțional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -4572,6 +4587,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Осушается";
   if (std::strcmp(text, "Dust") == 0) return "Пыль";
   if (std::strcmp(text, "Enter Pin") == 0) return "Введите PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Проверка PIN";
   if (std::strcmp(text, "Error") == 0) return "Ошибка";
   if (std::strcmp(text, "Exceptional") == 0) return "Особые условия";
   if (std::strcmp(text, "Fan") == 0) return "Вентилятор";
@@ -4876,6 +4892,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Suší";
   if (std::strcmp(text, "Dust") == 0) return "Prach";
   if (std::strcmp(text, "Enter Pin") == 0) return "Zadajte PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Overovanie PIN-u";
   if (std::strcmp(text, "Error") == 0) return "Chyba";
   if (std::strcmp(text, "Exceptional") == 0) return "Výnimočné";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -5182,6 +5199,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Suši";
   if (std::strcmp(text, "Dust") == 0) return "Prah";
   if (std::strcmp(text, "Enter Pin") == 0) return "Vnesi PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Preverjanje PIN-a";
   if (std::strcmp(text, "Error") == 0) return "Napaka";
   if (std::strcmp(text, "Exceptional") == 0) return "Izjemno";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -5481,6 +5499,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Torkar";
   if (std::strcmp(text, "Dust") == 0) return "Damm";
   if (std::strcmp(text, "Enter Pin") == 0) return "Ange PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Kontrollerar PIN";
   if (std::strcmp(text, "Error") == 0) return "Fel";
   if (std::strcmp(text, "Exceptional") == 0) return "Exceptionellt";
   if (std::strcmp(text, "Fan") == 0) return "Fläkt";
@@ -5781,6 +5800,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Kurutuyor";
   if (std::strcmp(text, "Dust") == 0) return "Toz";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN gir";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN kontrolü";
   if (std::strcmp(text, "Error") == 0) return "Hata";
   if (std::strcmp(text, "Exceptional") == 0) return "Olağanüstü";
   if (std::strcmp(text, "Fog") == 0) return "Sis";
@@ -6087,6 +6107,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Осушується";
   if (std::strcmp(text, "Dust") == 0) return "Пил";
   if (std::strcmp(text, "Enter Pin") == 0) return "Введіть PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Перевірка PIN";
   if (std::strcmp(text, "Error") == 0) return "Помилка";
   if (std::strcmp(text, "Exceptional") == 0) return "Винятково";
   if (std::strcmp(text, "Fan") == 0) return "Вентилятор";
@@ -6394,6 +6415,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Drying";
   if (std::strcmp(key, "dust") == 0) return "Dust";
   if (std::strcmp(key, "enter_pin") == 0) return "Enter Pin";
+  if (std::strcmp(key, "checking_pin") == 0) return "Checking PIN";
   if (std::strcmp(key, "error") == 0) return "Error";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptional";
   if (std::strcmp(key, "fan") == 0) return "Fan";
@@ -6707,6 +6729,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Vysouší";
   if (std::strcmp(key, "dust") == 0) return "Prach";
   if (std::strcmp(key, "enter_pin") == 0) return "Zadejte PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Ověřování PINu";
   if (std::strcmp(key, "error") == 0) return "Chyba";
   if (std::strcmp(key, "exceptional") == 0) return "Výjimečné";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -7018,6 +7041,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Tørrer";
   if (std::strcmp(key, "dust") == 0) return "Støv";
   if (std::strcmp(key, "enter_pin") == 0) return "Indtast PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Tjekker PIN";
   if (std::strcmp(key, "error") == 0) return "Fejl";
   if (std::strcmp(key, "exceptional") == 0) return "Ekstraordinær";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -7321,6 +7345,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Trocknet";
   if (std::strcmp(key, "dust") == 0) return "Staub";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN eingeben";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN wird geprüft";
   if (std::strcmp(key, "error") == 0) return "Fehler";
   if (std::strcmp(key, "exceptional") == 0) return "Außergewöhnlich";
   if (std::strcmp(key, "fan") == 0) return "Lüfter";
@@ -7618,6 +7643,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Secando";
   if (std::strcmp(key, "dust") == 0) return "Polvo";
   if (std::strcmp(key, "enter_pin") == 0) return "Introducir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificando PIN";
   if (std::strcmp(key, "exceptional") == 0) return "Excepcional";
   if (std::strcmp(key, "fan") == 0) return "Ventilador";
   if (std::strcmp(key, "fog") == 0) return "Niebla";
@@ -7928,6 +7954,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Kuivaa";
   if (std::strcmp(key, "dust") == 0) return "Pöly";
   if (std::strcmp(key, "enter_pin") == 0) return "Syötä PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Tarkistetaan PIN";
   if (std::strcmp(key, "error") == 0) return "Virhe";
   if (std::strcmp(key, "exceptional") == 0) return "Poikkeuksellinen";
   if (std::strcmp(key, "fan") == 0) return "Tuuletin";
@@ -8236,6 +8263,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Déshumidification";
   if (std::strcmp(key, "dust") == 0) return "Poussière";
   if (std::strcmp(key, "enter_pin") == 0) return "Saisir le PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Vérification du PIN";
   if (std::strcmp(key, "error") == 0) return "Erreur";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptionnel";
   if (std::strcmp(key, "fan") == 0) return "Ventilateur";
@@ -8542,6 +8570,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "מייבש";
   if (std::strcmp(key, "dust") == 0) return "אבק";
   if (std::strcmp(key, "enter_pin") == 0) return "הזינו קוד";
+  if (std::strcmp(key, "checking_pin") == 0) return "בדיקת קוד PIN";
   if (std::strcmp(key, "error") == 0) return "שגיאה";
   if (std::strcmp(key, "exceptional") == 0) return "חריג";
   if (std::strcmp(key, "fan") == 0) return "מאוורר";
@@ -8857,6 +8886,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Szárítás folyamatban";
   if (std::strcmp(key, "dust") == 0) return "Por";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN megadása";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN ellenőrzése";
   if (std::strcmp(key, "error") == 0) return "Hiba";
   if (std::strcmp(key, "exceptional") == 0) return "Rendkívüli";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -9168,6 +9198,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Deumidificazione";
   if (std::strcmp(key, "dust") == 0) return "Polvere";
   if (std::strcmp(key, "enter_pin") == 0) return "Inserisci PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verifica PIN";
   if (std::strcmp(key, "error") == 0) return "Errore";
   if (std::strcmp(key, "exceptional") == 0) return "Eccezionale";
   if (std::strcmp(key, "fan") == 0) return "Ventola";
@@ -9471,6 +9502,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Tørker";
   if (std::strcmp(key, "dust") == 0) return "Støv";
   if (std::strcmp(key, "enter_pin") == 0) return "Skriv inn PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Sjekker PIN";
   if (std::strcmp(key, "error") == 0) return "Feil";
   if (std::strcmp(key, "exceptional") == 0) return "Eksepsjonelt";
   if (std::strcmp(key, "fan") == 0) return "Vifte";
@@ -9779,6 +9811,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Drogen";
   if (std::strcmp(key, "dust") == 0) return "Stof";
   if (std::strcmp(key, "enter_pin") == 0) return "Voer pincode in";
+  if (std::strcmp(key, "checking_pin") == 0) return "Pincode controleren";
   if (std::strcmp(key, "error") == 0) return "Fout";
   if (std::strcmp(key, "exceptional") == 0) return "Uitzonderlijk";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -10078,6 +10111,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Osusza";
   if (std::strcmp(key, "dust") == 0) return "Pył";
   if (std::strcmp(key, "enter_pin") == 0) return "Wpisz PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Sprawdzanie PIN-u";
   if (std::strcmp(key, "error") == 0) return "Błąd";
   if (std::strcmp(key, "exceptional") == 0) return "Wyjątkowe";
   if (std::strcmp(key, "fan") == 0) return "Wentylator";
@@ -10386,6 +10420,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Secando";
   if (std::strcmp(key, "dust") == 0) return "Poeira";
   if (std::strcmp(key, "enter_pin") == 0) return "Inserir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificando PIN";
   if (std::strcmp(key, "error") == 0) return "Erro";
   if (std::strcmp(key, "exceptional") == 0) return "Excepcional";
   if (std::strcmp(key, "fan") == 0) return "Ventilador";
@@ -10695,6 +10730,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "A secar";
   if (std::strcmp(key, "dust") == 0) return "Pó";
   if (std::strcmp(key, "enter_pin") == 0) return "Introduzir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "A verificar PIN";
   if (std::strcmp(key, "error") == 0) return "Erro";
   if (std::strcmp(key, "exceptional") == 0) return "Excecional";
   if (std::strcmp(key, "fan") == 0) return "Ventoinha";
@@ -11006,6 +11042,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Se usucă";
   if (std::strcmp(key, "dust") == 0) return "Praf";
   if (std::strcmp(key, "enter_pin") == 0) return "Introdu PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificare PIN";
   if (std::strcmp(key, "error") == 0) return "Eroare";
   if (std::strcmp(key, "exceptional") == 0) return "Excepțional";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -11317,6 +11354,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Осушается";
   if (std::strcmp(key, "dust") == 0) return "Пыль";
   if (std::strcmp(key, "enter_pin") == 0) return "Введите PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Проверка PIN";
   if (std::strcmp(key, "error") == 0) return "Ошибка";
   if (std::strcmp(key, "exceptional") == 0) return "Особые условия";
   if (std::strcmp(key, "fan") == 0) return "Вентилятор";
@@ -11629,6 +11667,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Suší";
   if (std::strcmp(key, "dust") == 0) return "Prach";
   if (std::strcmp(key, "enter_pin") == 0) return "Zadajte PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Overovanie PIN-u";
   if (std::strcmp(key, "error") == 0) return "Chyba";
   if (std::strcmp(key, "exceptional") == 0) return "Výnimočné";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -11943,6 +11982,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Suši";
   if (std::strcmp(key, "dust") == 0) return "Prah";
   if (std::strcmp(key, "enter_pin") == 0) return "Vnesi PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Preverjanje PIN-a";
   if (std::strcmp(key, "error") == 0) return "Napaka";
   if (std::strcmp(key, "exceptional") == 0) return "Izjemno";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -12250,6 +12290,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Torkar";
   if (std::strcmp(key, "dust") == 0) return "Damm";
   if (std::strcmp(key, "enter_pin") == 0) return "Ange PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Kontrollerar PIN";
   if (std::strcmp(key, "error") == 0) return "Fel";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptionellt";
   if (std::strcmp(key, "fan") == 0) return "Fläkt";
@@ -12556,6 +12597,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Kurutuyor";
   if (std::strcmp(key, "dust") == 0) return "Toz";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN gir";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN kontrolü";
   if (std::strcmp(key, "error") == 0) return "Hata";
   if (std::strcmp(key, "exceptional") == 0) return "Olağanüstü";
   if (std::strcmp(key, "fog") == 0) return "Sis";
@@ -12870,6 +12912,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Осушується";
   if (std::strcmp(key, "dust") == 0) return "Пил";
   if (std::strcmp(key, "enter_pin") == 0) return "Введіть PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Перевірка PIN";
   if (std::strcmp(key, "error") == 0) return "Помилка";
   if (std::strcmp(key, "exceptional") == 0) return "Винятково";
   if (std::strcmp(key, "fan") == 0) return "Вентилятор";

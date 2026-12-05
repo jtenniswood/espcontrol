@@ -20,6 +20,7 @@ export interface EntityCatalogClient {
 }
 
 export interface EntityCatalogSearchOptions {
+    signal?: AbortSignal;
     area?: string;
     deviceId?: string;
     includeHidden?: boolean;
@@ -98,9 +99,11 @@ export function createEntityCatalogClient(
         if (options.includeHidden) params.set("include_hidden", "1");
         if (options.includeDisabled) params.set("include_disabled", "1");
         if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
+        const cancellation = options.signal ? { signal: options.signal } : {};
         const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
             credentials: "same-origin",
             cache: "no-store",
+            ...cancellation,
         });
         const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
         // Older firmware used 202 for this response, while the ESP-IDF
@@ -114,10 +117,12 @@ export function createEntityCatalogClient(
         }
         let page: HomeAssistantEntityPage | null = null;
         for (let poll = 0; poll < MAX_POLLS; poll += 1) {
+            options.signal?.throwIfAborted();
             await wait(POLL_DELAY_MS);
             const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
                 credentials: "same-origin",
                 cache: "no-store",
+                ...cancellation,
             });
             const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
                 Partial<HomeAssistantEntityPage> & { error?: string };

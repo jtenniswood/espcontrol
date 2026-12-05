@@ -55,6 +55,7 @@ dry=Déshumidifier
 drying=Déshumidification
 dust=Poussière
 enter_pin=Saisir le PIN
+checking_pin=Vérification du PIN
 error=Erreur
 exceptional=Exceptionnel
 fan=Ventilateur

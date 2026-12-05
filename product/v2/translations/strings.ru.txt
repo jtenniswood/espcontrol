@@ -55,6 +55,7 @@ dry=Осушение
 drying=Осушается
 dust=Пыль
 enter_pin=Введите PIN
+checking_pin=Проверка PIN
 error=Ошибка
 exceptional=Особые условия
 fan=Вентилятор

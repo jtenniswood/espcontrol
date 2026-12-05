@@ -55,6 +55,7 @@ dry=Sušenje
 drying=Suši
 dust=Prah
 enter_pin=Vnesi PIN
+checking_pin=Preverjanje PIN-a
 error=Napaka
 exceptional=Izjemno
 fan=Ventilator

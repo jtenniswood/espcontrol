@@ -292,7 +292,7 @@ struct Platform : PageNativeScenePlatform {
   bool retain_cache(uint16_t,uint16_t) const override { return false; }
   uint32_t cache_ttl_ms() const override { return 0; }
   void critical(bool on) override { critical_active=on; }
-  void alarm_failure(PageAlarmFailure) override {}
+  void alarm_failure(PageAlarmFailure, const lv_font_t*) override {}
   void chrome(const PageStore&,PageId p,bool active) override { ++chrome_updates; page=p; settings=active; }
 };
 struct Document {
@@ -911,6 +911,13 @@ void source_styles() {
   assert(control.label_font==&child_font && fan.label_font==&child_font && volume.label_font==&child_font &&
     media.label_font==&child_font && weather.font==&child_font && alarm.label_font==&child_font &&
     image.label_font==&child_font && wifi.label_font==&child_font);
+  assert(alarm.pin_font==&child_font);
+
+  lv_font_t key_font=lv_font_montserrat_14;
+  profile.display.fonts.media_title=&key_font;
+  styles.profile(profile);
+  assert(styles.resolve(store,1,token,config,alarm));
+  assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
 void slider_input() {
   Document doc(DEVICE_UI_PROFILES[8],"fan.room;Fan;Auto;Auto;;;fan_speed;;");
@@ -1256,6 +1263,47 @@ template <size_t ProfileIndex> void subpage_card_modes() {
   }
   unsigned count = 0;
   uint32_t generation = 20;
+  {
+    // Use the legacy Sensor preset encoding on both levels.
+    auto records = test::authored_nested(h.scene_limits);
+    test::Row options;
+    options.kind = test::K::STRING;
+    options.id = 79;
+    options.text = "subpage_kind=sensor";
+    records.push_back(options);
+    test::Row indicator = options;
+    indicator.id = 80;
+    indicator.text = "indicator";
+    records.push_back(indicator);
+    test::Row indicator_entity;
+    indicator_entity.kind = test::K::ENTITY;
+    indicator_entity.id = 65001;
+    indicator_entity.first = indicator.id;
+    records.push_back(indicator_entity);
+    for (auto &record : records) {
+      if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
+      record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
+      record.fields[0] = 65000;
+      record.fields[4] = indicator_entity.id;
+      record.fields[8] = options.id;
+    }
+    const auto bytes = test::wire(std::move(records));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.temperature", "", "42");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "42");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    coordinator.report("sensor.temperature", "", "53");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[1].value)) == "53");
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+  }
   for (const auto &mode : card_modes) {
     const auto type = mode.fields[6];
     if (type == "subpage" || !h.scene_limits.supports_card_type(type.data(), true)) continue;

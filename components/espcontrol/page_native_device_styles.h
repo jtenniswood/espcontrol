@@ -181,8 +181,8 @@ public:
     e.grid_columns = profile_.columns;
     e.grid_page = profile_.grid;
     e.label_font = fonts(page).label;
-    e.pin_font = display_sensor_font(d);
     e.key_font = display_optional_media_title_font(d);
+    e.pin_font = e.key_font ? e.key_font : e.label_font;
     e.icon_font = display_icon_font(d);
     e.title_font = display_media_title_font_or(d, e.label_font);
     return true;

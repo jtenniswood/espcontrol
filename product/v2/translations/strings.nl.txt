@@ -55,6 +55,7 @@ dry=Droog
 drying=Drogen
 dust=Stof
 enter_pin=Voer pincode in
+checking_pin=Pincode controleren
 error=Fout
 exceptional=Uitzonderlijk
 fan=Ventilator

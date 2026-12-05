@@ -990,7 +990,7 @@ function main() {
   assert.match(firmware, /normalize_saved_config_webhook\(\s*p, normalize_saved_config_webhook_fields, normalize_saved_config_webhook_options\)/);
   assert.doesNotMatch(normalizeParser, /if \(p\.type == "webhook"\)/);
   assert.match(firmware, /#include "button_grid_saved_config_subpage_generated\.h"/);
-  assert.match(firmware, /normalize_saved_config_subpage\(\s*p, normalize_saved_config_subpage_fields, normalize_saved_config_subpage_options\)/);
+  assert.match(firmware, /normalize_saved_config_subpage\(\s*p, normalize_saved_config_subpage_fields<ParsedCfg>, normalize_saved_config_subpage_options\)/);
   assert.doesNotMatch(normalizeParser, /if \(p\.type == "subpage"\)/);
   assert.match(firmware, /#include "button_grid_saved_config_switch_generated\.h"/);
   assert.match(firmware, /normalize_saved_config_switch\(p, switch_card_options_normalized\)/);

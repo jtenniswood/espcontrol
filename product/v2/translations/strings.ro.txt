@@ -55,6 +55,7 @@ dry=Uscare
 drying=Se usucă
 dust=Praf
 enter_pin=Introdu PIN
+checking_pin=Verificare PIN
 error=Eroare
 exceptional=Excepțional
 fan=Ventilator

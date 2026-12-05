@@ -196,6 +196,9 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
     b.options = light_control_card_options_normalized(b.options);
   }
   if (b.type == "subpage") {
+    if (normalize_subpage_kind(cfg_option_value(b.options, "subpage_kind")) == "sensor") {
+      normalize_saved_config_subpage_fields(b);
+    }
     b.options = subpage_card_options_normalized(b.options, b.sensor, b.precision);
   }
   if (b.type == "option_select") {

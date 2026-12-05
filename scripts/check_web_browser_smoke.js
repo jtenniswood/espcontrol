@@ -4235,8 +4235,8 @@ async function assertAlarmSettingsPanels(page, label) {
   const armPin = pinSettings.getByText("PIN required for arming", { exact: true });
   const disarmPin = pinSettings.getByText("PIN required for disarming", { exact: true });
   assert(await divider.isVisible(), `${label}: a divider separates alarm actions from PIN settings`);
-  assert(await armPin.isVisible(), `${label}: arming PIN control is visible without expanding PIN settings`);
-  assert(await disarmPin.isVisible(), `${label}: disarming PIN control is visible without expanding PIN settings`);
+  assert.strictEqual(await armPin.count(), 0, `${label}: arming PIN requirement comes from Home Assistant`);
+  assert.strictEqual(await disarmPin.count(), 0, `${label}: disarming PIN requirement comes from Home Assistant`);
   const scrambleLabel = pinSettings.getByText("Scramble PIN keypad", { exact: true });
   const scramble = pinSettings.getByLabel("Scramble PIN keypad", { exact: true });
   assert(!(await scramble.isChecked()), `${label}: alarm PIN scrambling is off by default`);
@@ -8596,6 +8596,72 @@ async function assertCameraScreensaverDimming(browser, testCase) {
 }
 
 
+async function assertSensorSubpageEditor(browser) {
+  const slug = "guition-esp32-p4-jc1060p470";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "input_number.power;Energy;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor";
+  nativeState.document.subpages[1] = "~B";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await installRoutes(context, slug, { nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  const modal = page.locator(".sp-settings-modal");
+  const sensor = modal.locator('input[id$="-sensor"]');
+  const cardSettings = modal.getByRole("button", { name: "Card Settings", exact: true });
+  const numeric = modal.getByRole("button", { name: "Numeric", exact: true });
+  const text = modal.getByRole("button", { name: "Text", exact: true });
+  const unit = modal.getByLabel("Unit", { exact: true });
+  const fields = slot => {
+    const value = nativeState.document.buttons[slot];
+    return value.startsWith("~") ? value.slice(1).split(",").map(decodeConfigField) : value.split(";");
+  };
+  async function edit(slot) {
+    await page.locator(`.sp-main [data-slot="${slot}"]`).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible");
+  }
+  async function save() {
+    await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+  }
+  try {
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    await edit(1);
+    assert.strictEqual(await sensor.inputValue(), "input_number.power", "legacy helper is still selected");
+    await cardSettings.click();
+    await modal.getByLabel("Label", { exact: true }).fill("Power");
+    await save();
+    await waitForNativeState(nativeState, () => fields(1)[1] === "Power", "Sensor helper saved");
+    assert.strictEqual(fields(1)[0], "input_number.power", "older firmware can still read the saved entity");
+    assert.strictEqual(fields(1)[4], "input_number.power", "current firmware uses the same sensor");
+
+    await edit(3);
+    await modal.locator('select[id$="-subpage-kind"]').selectOption("sensor");
+    await cardSettings.click();
+    await sensor.fill("binary_sensor.door");
+    await text.and(modal.locator(".active")).waitFor();
+    assert(!(await unit.isVisible()), "automatic Text mode hides numeric formatting");
+    await save();
+    await waitForNativeState(nativeState, () => fields(3)[7] === "text", "binary sensor default saved");
+    assert.strictEqual(fields(3)[4], "binary_sensor.door");
+
+    await edit(3);
+    await cardSettings.click();
+    await numeric.click();
+    await unit.waitFor();
+    await sensor.fill("binary_sensor.window");
+    await numeric.and(modal.locator(".active")).waitFor();
+    await save();
+    await waitForNativeState(nativeState, () => fields(3)[4] === "binary_sensor.window", "explicit Numeric mode saved");
+    assert.strictEqual(fields(3)[0], "binary_sensor.window", "changing the sensor also updates the old entity field");
+    assert.strictEqual(fields(3)[7], "0", "explicit Numeric mode survives with zero decimals");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertWindSensorEditor(browser) {
   const slug = "guition-esp32-p4-jc1060p470";
   const nativeState = nativeConfigState(slug);
@@ -10646,6 +10712,8 @@ async function assertEditableClockBar(browser, testCase) {
       await assertRainfallEditor(browser);
       return;
     }
+    await assertSensorSubpageEditor(browser);
+    if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
     if (process.env.ESPCONTROL_WIND_ONLY === "1") return;
     if (process.env.ESPCONTROL_RAINFALL_ONLY === "1") { await assertRainfallEditor(browser); return; }

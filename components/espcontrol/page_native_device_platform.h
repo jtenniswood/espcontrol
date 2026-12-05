@@ -151,13 +151,13 @@ public:
     else
       hooks_.end_takeover(DisplayTakeoverKind::CRITICAL);
   }
-  void alarm_failure(PageAlarmFailure failure) override {
+  void alarm_failure(PageAlarmFailure failure, const lv_font_t *label_font) override {
     if (!failure.valid)
       return;
     // One shared toast, independent of any current pooled shell/card widget.
-    alarm_show_failure(nullptr, failure.reason == PageAlarmFailureReason::CODE
-                                    ? "PIN was not accepted"
-                                    : "Alarm did not change");
+    alarm_show_failure(nullptr,
+                       failure.reason == PageAlarmFailureReason::CODE ? "PIN was not accepted" : "Alarm did not change",
+                       label_font);
   }
   void chrome(const PageStore &store, PageId page, bool settings) override {
     std::string title;

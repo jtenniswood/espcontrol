@@ -78,11 +78,9 @@ class PageAlarmModalPort final : public PageModalPort {
     const auto type = PageAlarmStateRuntime::classify(store, handle.index);
     if (type == PageAlarmSourceKind::CONTROL) return ControlModalKind::ALARM_CONTROL;
     if (type != PageAlarmSourceKind::ACTION) return ControlModalKind::NONE;
-    const auto mode = store.field(*store.card(handle), CardField::SENSOR);
-    const auto options = PageAlarmStateRuntime::effective_options(store, handle.index);
-    return admission::option_equals_ascii(options, mode == "disarm" ? "pin_disarm" : "pin_arm", '0')
-               ? ControlModalKind::NONE
-               : ControlModalKind::ALARM_PIN;
+    const auto mode = alarm::action(store.field(*store.card(handle), CardField::SENSOR));
+    if (commands_.already_selected(handle, mode)) return ControlModalKind::NONE;
+    return commands_.requires_pin(handle, mode) ? ControlModalKind::ALARM_PIN : ControlModalKind::NONE;
   }
   ControlModalKind kind(const PageStore& store, ConfigurationHandle handle,
                         ControlModalKind requested) const override {
@@ -200,8 +198,21 @@ class PageAlarmModalPort final : public PageModalPort {
       else
         set_clock_bar_modal_label(record.context.label);
     }
-    if (record.awaiting_submission && commands_.memory().pending == 0 && current(this, &record.context))
-      alarm_pin_hide_modal();
+    if (!record.awaiting_submission || !current(this, &record.context) || !pin_overlay(record)) return;
+    const auto result = commands_.pin_result(record.token);
+    if (result == PageAlarmPinResult::WAITING) return;
+    record.awaiting_submission = false;
+    if (result == PageAlarmPinResult::CONFIRMED) {
+      if (record.pin_mode != alarm::Action::DISARM && record.context.state == "arming")
+        runtime_->notify_closed(record.token, PageModalClose::TAKEOVER);
+      else
+        alarm_pin_hide_modal();
+      return;
+    }
+    auto& pin = alarm_pin_modal_ui();
+    pin.waiting = false;
+    pin.status = result == PageAlarmPinResult::UNCONFIRMED ? "Incorrect PIN" : "Alarm action failed";
+    alarm_pin_update_display();
   }
   ControlModalDismissPolicy dismiss_policy(void* pointer) const override {
     const auto& record = *static_cast<Record*>(pointer);
@@ -361,8 +372,9 @@ class PageAlarmModalPort final : public PageModalPort {
     const auto selected = alarm::action(mode);
     if (selected == alarm::Action::NONE) return false;
     if (submit_pin) {
-      if (record.pin_mode != selected || !pin_overlay(record) || code.empty()) return false;
-      const bool queued = port.commands_.queue({{}, record.token, record.connection}, selected, code);
+      if (record.awaiting_submission || record.pin_mode != selected || !pin_overlay(record) || code.empty())
+        return false;
+      const bool queued = port.commands_.queue({{}, record.token, record.connection}, selected, code, true);
       if (queued) record.awaiting_submission = true;
       return queued;
     }
@@ -373,7 +385,8 @@ class PageAlarmModalPort final : public PageModalPort {
           takeover.origin.index != record.card.index)
         return false;
     }
-    if (alarm_action_requires_pin(record.context.options, std::string(mode))) {
+    if (port.commands_.already_selected(record.card, selected)) return false;
+    if (port.commands_.requires_pin(record.card, selected)) {
       record.pin_mode = selected;
       record.open_pin = true;
       return true;
