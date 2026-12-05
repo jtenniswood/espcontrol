@@ -10,6 +10,7 @@ import type { HomeAssistantEntityPage, HomeAssistantEntityRecord } from "../mode
 export class UnsupportedEntityCatalogProtocolError extends Error {}
 
 export interface EntityCatalogClient {
+    searchPage(query: string, domains?: string[], options?: EntityCatalogSearchOptions, cursor?: number): Promise<HomeAssistantEntityPage>;
     /** Search the HA catalog through the display's native ESPHome connection. */
     search(
         query: string,
@@ -75,66 +76,67 @@ export function createEntityCatalogClient(
     ): Promise<HomeAssistantEntityRecord[]> {
         const entities: HomeAssistantEntityRecord[] = [];
         let cursor = 0;
-        let complete = false;
         for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber += 1) {
-            const params = new URLSearchParams({
-                query,
-                field: fieldForDomains(domains),
-                limit: String(PAGE_LIMIT),
-                cursor: String(cursor),
-            });
-            if (options.area) params.set("area", options.area);
-            if (options.deviceId) params.set("device_id", options.deviceId);
-            if (options.includeHidden) params.set("include_hidden", "1");
-            if (options.includeDisabled) params.set("include_disabled", "1");
-            if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
-            const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
+            const page = await searchPage(query, domains, options, cursor);
+            entities.push(...page.entities);
+            if (page.next_cursor === null) return entities;
+            cursor = page.next_cursor;
+        }
+        throw new Error("Entity catalog exceeded the page limit");
+    }
+    async function searchPage(
+        query: string, domains: string[] = [], options: EntityCatalogSearchOptions = {}, cursor = 0,
+    ): Promise<HomeAssistantEntityPage> {
+        const params = new URLSearchParams({
+            query,
+            field: fieldForDomains(domains),
+            limit: String(PAGE_LIMIT),
+            cursor: String(cursor),
+        });
+        if (options.area) params.set("area", options.area);
+        if (options.deviceId) params.set("device_id", options.deviceId);
+        if (options.includeHidden) params.set("include_hidden", "1");
+        if (options.includeDisabled) params.set("include_disabled", "1");
+        if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
+        const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
+            credentials: "same-origin",
+            cache: "no-store",
+        });
+        const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
+        // Older firmware used 202 for this response, while the ESP-IDF
+        // web-server adapter can surface that as 500. The JSON state is
+        // authoritative, so accept a pending response from either form.
+        if (!start.ok && start.status !== 202 && pending.status !== "pending") {
+            throw new Error(pending.error || `Entity catalog request failed (${start.status})`);
+        }
+        if (typeof pending.request_id !== "number") {
+            throw new Error(pending.error || "Entity catalog did not return a request ID");
+        }
+        let page: HomeAssistantEntityPage | null = null;
+        for (let poll = 0; poll < MAX_POLLS; poll += 1) {
+            await wait(POLL_DELAY_MS);
+            const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
                 credentials: "same-origin",
                 cache: "no-store",
             });
-            const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
-            // Older firmware used 202 for this response, while the ESP-IDF
-            // web-server adapter can surface that as 500. The JSON state is
-            // authoritative, so accept a pending response from either form.
-            if (!start.ok && start.status !== 202 && pending.status !== "pending") {
-                throw new Error(pending.error || `Entity catalog request failed (${start.status})`);
+            const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
+                Partial<HomeAssistantEntityPage> & { error?: string };
+            if (response.status === 202 || payload.status === "pending") continue;
+            if (!response.ok) {
+                throw new Error(payload.error || `Entity catalog request failed (${response.status})`);
             }
-            if (typeof pending.request_id !== "number") {
-                throw new Error(pending.error || "Entity catalog did not return a request ID");
-            }
-            let page: HomeAssistantEntityPage | null = null;
-            for (let poll = 0; poll < MAX_POLLS; poll += 1) {
-                await wait(POLL_DELAY_MS);
-                const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
-                    credentials: "same-origin",
-                    cache: "no-store",
-                });
-                const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
-                    Partial<HomeAssistantEntityPage> & { error?: string };
-                if (response.status === 202 || payload.status === "pending") continue;
-                if (!response.ok) {
-                    throw new Error(payload.error || `Entity catalog request failed (${response.status})`);
-                }
-                page = payload as HomeAssistantEntityPage;
-                break;
-            }
-            if (!page || !Array.isArray(page.entities)) throw new Error("Home Assistant entity catalog timed out");
-            if (page.protocol_version !== CATALOG_PROTOCOL_VERSION) {
-                throw new UnsupportedEntityCatalogProtocolError("Home Assistant entity catalog uses an unsupported protocol version");
-            }
-            entities.push(...page.entities);
-            if (page.next_cursor === null) {
-                complete = true;
-                break;
-            }
-            if (!Number.isInteger(page.next_cursor) || page.next_cursor <= cursor ||
-                page.next_cursor > CATALOG_TRANSPORTS.native.max_cursor) {
-                throw new Error("Home Assistant entity catalog returned invalid pagination");
-            }
-            cursor = page.next_cursor;
+            page = payload as HomeAssistantEntityPage;
+            break;
         }
-        if (!complete) throw new Error("Home Assistant entity catalog exceeded the page limit");
-        return entities;
+        if (!page || !Array.isArray(page.entities)) throw new Error("Home Assistant entity catalog timed out");
+        if (page.protocol_version !== CATALOG_PROTOCOL_VERSION) {
+            throw new UnsupportedEntityCatalogProtocolError("Home Assistant entity catalog uses an unsupported protocol version");
+        }
+        if (page.next_cursor !== null && (!Number.isInteger(page.next_cursor) || page.next_cursor <= cursor ||
+            page.next_cursor > CATALOG_TRANSPORTS.native.max_cursor)) {
+            throw new Error("Home Assistant entity catalog returned invalid pagination");
+        }
+        return page;
     }
-    return { search };
+    return { search, searchPage };
 }
