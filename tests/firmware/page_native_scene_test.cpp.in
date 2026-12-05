@@ -1230,6 +1230,47 @@ template <size_t ProfileIndex> void subpage_card_modes() {
   }
   unsigned count = 0;
   uint32_t generation = 20;
+  {
+    // Use the legacy Sensor preset encoding on both levels.
+    auto records = test::authored_nested(h.scene_limits);
+    test::Row options;
+    options.kind = test::K::STRING;
+    options.id = 79;
+    options.text = "subpage_kind=sensor";
+    records.push_back(options);
+    test::Row indicator = options;
+    indicator.id = 80;
+    indicator.text = "indicator";
+    records.push_back(indicator);
+    test::Row indicator_entity;
+    indicator_entity.kind = test::K::ENTITY;
+    indicator_entity.id = 65001;
+    indicator_entity.first = indicator.id;
+    records.push_back(indicator_entity);
+    for (auto &record : records) {
+      if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
+      record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
+      record.fields[0] = 65000;
+      record.fields[4] = indicator_entity.id;
+      record.fields[8] = options.id;
+    }
+    const auto bytes = test::wire(std::move(records));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.temperature", "", "42");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "42");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    coordinator.report("sensor.temperature", "", "53");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[1].value)) == "53");
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+  }
   for (const auto &mode : card_modes) {
     const auto type = mode.fields[6];
     if (type == "subpage" || !h.scene_limits.supports_card_type(type.data(), true)) continue;

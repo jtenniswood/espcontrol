@@ -53,7 +53,8 @@ import {
     function applySubpagePresetConfig(this: any, b?: any, forceDisplayDefaults?: any) {
         if (!b)
             return;
-        var defaults: any = subpagePresetDefaults(subpageKind(b));
+        const kind = subpageKind(b);
+        var defaults: any = subpagePresetDefaults(kind);
         if (!defaults)
             return;
         if (forceDisplayDefaults || !b.label)
@@ -61,6 +62,15 @@ import {
         if (forceDisplayDefaults || !b.icon || b.icon === "Auto")
             b.icon = defaults.icon;
         b.icon_on = "Auto";
+        if (kind === "sensor") {
+            if (!b.sensor || b.sensor === "indicator") {
+                b.sensor = /^(sensor|binary_sensor|text_sensor)\./.test(b.entity || "") ? b.entity : "";
+                if (/^(binary_sensor|text_sensor)\./.test(b.sensor))
+                    b.precision = "text";
+            }
+            b.entity = "";
+            return;
+        }
         b.sensor = "indicator";
         b.unit = "";
         b.precision = "";
