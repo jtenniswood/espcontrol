@@ -2,6 +2,7 @@ import {
     CATALOG_FIELD_DOMAINS,
     CATALOG_PICKER_FIELDS,
     CATALOG_PICKER_GROUPS,
+    CATALOG_PANEL_ROOM_FIELD,
     CATALOG_PROTOCOL_VERSION,
     CATALOG_TRANSPORTS,
 } from "../generated/ha_catalog_contract";
@@ -10,6 +11,7 @@ import type { HomeAssistantEntityPage, HomeAssistantEntityRecord } from "../mode
 export class UnsupportedEntityCatalogProtocolError extends Error {}
 
 export interface EntityCatalogClient {
+    panelRoom(): Promise<string | null>;
     searchPage(query: string, domains?: string[], options?: EntityCatalogSearchOptions, cursor?: number): Promise<HomeAssistantEntityPage>;
     /** Search the HA catalog through the display's native ESPHome connection. */
     search(
@@ -20,6 +22,7 @@ export interface EntityCatalogClient {
 }
 
 export interface EntityCatalogSearchOptions {
+    signal?: AbortSignal;
     area?: string;
     deviceId?: string;
     includeHidden?: boolean;
@@ -54,6 +57,8 @@ const PAGE_LIMIT = CATALOG_TRANSPORTS.native.default_limit;
 const MAX_PAGES = Math.floor(CATALOG_TRANSPORTS.native.max_cursor / PAGE_LIMIT) + 1;
 const POLL_DELAY_MS = 100;
 const MAX_POLLS = 150;
+const ROOM_CACHE_MS = 30_000;
+const ROOM_TIMEOUT_MS = 1_400;
 
 interface PendingCatalogResponse {
     status?: string;
@@ -69,6 +74,21 @@ export function createEntityCatalogClient(
     _storage?: Storage,
     fetchImpl: typeof fetch = fetch,
 ): EntityCatalogClient {
+    let room: Promise<string | null> | undefined;
+    let roomExpires = 0;
+
+    function panelRoom(): Promise<string | null> {
+        if (room && Date.now() < roomExpires) return room;
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), ROOM_TIMEOUT_MS);
+        const params = new URLSearchParams({ field: CATALOG_PANEL_ROOM_FIELD, limit: "1", cursor: "0" });
+        roomExpires = Date.now() + ROOM_CACHE_MS;
+        room = requestPage(params, 0, controller.signal)
+            .then((page) => typeof page.panel_area === "string" && page.panel_area ? page.panel_area : null)
+            .catch(() => null)
+            .finally(() => clearTimeout(timeout));
+        return room;
+    }
     async function search(
         query: string,
         domains: string[] = [],
@@ -98,9 +118,17 @@ export function createEntityCatalogClient(
         if (options.includeHidden) params.set("include_hidden", "1");
         if (options.includeDisabled) params.set("include_disabled", "1");
         if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
+        return requestPage(params, cursor, options.signal);
+    }
+
+    async function requestPage(
+        params: URLSearchParams, cursor: number, signal?: AbortSignal,
+    ): Promise<HomeAssistantEntityPage> {
+        const cancellation = signal ? { signal } : {};
         const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
             credentials: "same-origin",
             cache: "no-store",
+            ...cancellation,
         });
         const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
         // Older firmware used 202 for this response, while the ESP-IDF
@@ -115,9 +143,11 @@ export function createEntityCatalogClient(
         let page: HomeAssistantEntityPage | null = null;
         for (let poll = 0; poll < MAX_POLLS; poll += 1) {
             await wait(POLL_DELAY_MS);
+            signal?.throwIfAborted();
             const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
                 credentials: "same-origin",
                 cache: "no-store",
+                ...cancellation,
             });
             const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
                 Partial<HomeAssistantEntityPage> & { error?: string };
@@ -138,5 +168,5 @@ export function createEntityCatalogClient(
         }
         return page;
     }
-    return { search, searchPage };
+    return { search, searchPage, panelRoom };
 }
