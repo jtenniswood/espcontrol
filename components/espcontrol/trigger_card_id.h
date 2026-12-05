@@ -10,3 +10,8 @@ inline bool valid_trigger_card_id(std::string_view value) {
       value.substr(0, prefix.size()) == prefix &&
       value.find_first_not_of("0123456789abcdef", prefix.size()) == std::string_view::npos;
 }
+
+// Existing entity-based push cards keep their entity-specific presentation.
+inline bool uses_trigger_card_visuals(std::string_view type, std::string_view entity) {
+  return type == "push" && (entity.empty() || valid_trigger_card_id(entity));
+}
