@@ -297,9 +297,11 @@ def main() -> int:
         if reset not in media_header:
             raise SystemExit("Media route changes must clear stale speaker discovery data")
     for empty in ("discovery ? discovery->members : empty_members",
-                  "discovery ? discovery->items : empty_items", "discovery && discovery->available"):
+                  "discovery ? discovery->items : std::vector<MediaGroupDiscoveryItem>{}", "discovery && discovery->available"):
         if empty not in legacy_control:
             raise SystemExit("A missing legacy discovery owner must supply empty snapshot data")
+    if "media_playback_subscribe_group_member(state, member)" not in media_header:
+        raise SystemExit("Grouped speakers must report their own volume without a discovery sensor")
     if 'media_control_set_speaker_status(espcontrol_i18n("Updating speakers"), false, true);' in media_header:
         raise SystemExit("Pending speaker group changes must not show temporary status text")
     if "media_control_refresh_speaker_state(ctx, row);" in media_header:
