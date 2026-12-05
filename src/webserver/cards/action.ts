@@ -339,7 +339,7 @@ export function registerActionCardTypes(
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, ACTION_CARD_METADATA);
             panel.appendChild(numericSection);
             function saveStateOptions(this: any) {
-                stateEntity = stateEntityInp.value;
+                stateEntity = helpers.entityValue(stateEntityInp);
                 stateUnit = stateUnitInp.value;
                 helpers.saveField("options", setActionCardStateOptions(b, stateEntity, stateMode, stateUnit, statePrecision));
             }
