@@ -207,7 +207,7 @@ class PageAlarmModalPort final : public PageModalPort {
     }
     auto& pin = alarm_pin_modal_ui();
     pin.waiting = false;
-    pin.status = result == PageAlarmPinResult::UNCONFIRMED ? "PIN was not accepted" : "Alarm action failed";
+    pin.status = result == PageAlarmPinResult::UNCONFIRMED ? "Incorrect PIN" : "Alarm action failed";
     alarm_pin_update_display();
   }
   ControlModalDismissPolicy dismiss_policy(void* pointer) const override {

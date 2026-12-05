@@ -897,7 +897,8 @@ void home_assistant_pin_policy(const DeviceUiLimits& limits) {
   assert(h.commands.loop() == PageAlarmCommandResult::SENT && h.sender.code == "1234");
   h.modal.loop();
   auto& waiting_pin = alarm_pin_modal_ui();
-  assert(waiting_pin.active && waiting_pin.waiting && waiting_pin.pin.empty());
+  assert(waiting_pin.active && waiting_pin.waiting && waiting_pin.pin.empty() &&
+         std::strcmp(lv_label_get_text(waiting_pin.pin_lbl), espcontrol_i18n("Checking PIN")) == 0);
   enter_pin();
   click(keys[11]);
   assert(waiting_pin.pin.empty() && h.commands.memory().pending == 0);
@@ -908,7 +909,7 @@ void home_assistant_pin_policy(const DeviceUiLimits& limits) {
   lv_tick_inc(1);
   h.modal.loop();
   assert(waiting_pin.active && !waiting_pin.waiting &&
-         std::strcmp(lv_label_get_text(waiting_pin.pin_lbl), espcontrol_i18n("PIN was not accepted")) == 0);
+         std::strcmp(lv_label_get_text(waiting_pin.pin_lbl), espcontrol_i18n("Incorrect PIN")) == 0);
   assert(!h.ack.take_failure().valid);
 
   enter_pin();

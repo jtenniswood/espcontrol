@@ -1029,7 +1029,7 @@ inline void alarm_pin_submit() {
   AlarmActionCtx *action = ui.active;
   if (alarm_modal_managed(action->card)) {
     ui.waiting = alarm_modal_defer(action->card, action->mode, ui.pin, true);
-    ui.status = ui.waiting ? "Waiting for Home Assistant" : "Alarm action failed";
+    ui.status = ui.waiting ? "Checking PIN" : "Alarm action failed";
     alarm_clear_pin(ui.pin);
     alarm_pin_update_display();
     return;
