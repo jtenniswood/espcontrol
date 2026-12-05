@@ -4,6 +4,7 @@
 #include "clock_bar.h"
 #include "clock_bar_layout.h"
 #include "clock_bar_configuration.h"
+#include "lvgl_object_flags.h"
 #include "weather_condition.h"
 
 // Included after button_grid.h: uses its shared HA binding and numeric parsing helpers.
@@ -98,7 +99,7 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
   lv_obj_t *layer = lv_obj_get_parent(state.settings);
   if (!state.title) {
     state.title = lv_label_create(layer);
-    lv_obj_clear_flag(state.title, LV_OBJ_FLAG_CLICKABLE);
+    lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(state.title, false);
     lv_label_set_long_mode(state.title, LV_LABEL_LONG_DOT);
   }
   state.widgets.reserve(items.size());
@@ -116,22 +117,22 @@ inline void rebuild(const std::string &serialized, const std::vector<Element> &i
     widget.box = lv_obj_create(layer);
     lv_obj_remove_style_all(widget.box);
     lv_obj_set_style_bg_opa(widget.box, LV_OPA_TRANSP, 0);
-    lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(widget.box, LV_OBJ_FLAG_CLICKABLE);
+    lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(widget.box, false);
+    lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widget.box, false);
     widget.label = lv_label_create(widget.box);
     if (item.subtle) lv_obj_set_style_text_opa(widget.label, LV_OPA_60, LV_PART_MAIN);
     lv_label_set_long_mode(widget.label, LV_LABEL_LONG_DOT);
-    lv_obj_clear_flag(widget.label, LV_OBJ_FLAG_CLICKABLE);
+    lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widget.label, false);
     lv_obj_set_width(widget.label, lv_pct(100));
     lv_obj_align(widget.label, LV_ALIGN_CENTER, 0, 0);
     if (sensor_type(item.type) && item.type != "battery" && !item.icon.empty()) {
       widget.sensor_icon = lv_label_create(widget.box);
       if (item.subtle) lv_obj_set_style_text_opa(widget.sensor_icon, LV_OPA_60, LV_PART_MAIN);
-      lv_obj_clear_flag(widget.sensor_icon, LV_OBJ_FLAG_CLICKABLE);
+      lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widget.sensor_icon, false);
       lv_label_set_display_text(widget.sensor_icon, find_icon(item.icon.c_str()));
     }
     if (item.type == "network") {
-      lv_obj_add_flag(widget.box, LV_OBJ_FLAG_CLICKABLE);
+      lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(widget.box, true);
       lv_obj_add_event_cb(widget.box, [](lv_event_t *) {
         // Preserve the established Settings navigation, including modal dismissal.
         lv_obj_send_event(runtime().settings, LV_EVENT_PRESSED, nullptr);
