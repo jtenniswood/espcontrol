@@ -7,6 +7,8 @@ import {
 } from "../generated/ha_catalog_contract";
 import type { HomeAssistantEntityPage, HomeAssistantEntityRecord } from "../model/entity_catalog";
 
+export class UnsupportedEntityCatalogProtocolError extends Error {}
+
 export interface EntityCatalogClient {
     /** Search the HA catalog through the display's native ESPHome connection. */
     search(
@@ -117,7 +119,7 @@ export function createEntityCatalogClient(
             }
             if (!page || !Array.isArray(page.entities)) throw new Error("Home Assistant entity catalog timed out");
             if (page.protocol_version !== CATALOG_PROTOCOL_VERSION) {
-                throw new Error("Home Assistant entity catalog uses an unsupported protocol version");
+                throw new UnsupportedEntityCatalogProtocolError("Home Assistant entity catalog uses an unsupported protocol version");
             }
             entities.push(...page.entities);
             if (page.next_cursor === null) {

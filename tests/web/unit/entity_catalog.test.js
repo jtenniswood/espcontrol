@@ -4,7 +4,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { loadTypescriptTest } = require("./helpers/load_typescript_test");
 
-const { createEntityCatalogClient } = loadTypescriptTest("src/webserver/application/entity_catalog.ts");
+const { createEntityCatalogClient, UnsupportedEntityCatalogProtocolError } = loadTypescriptTest("src/webserver/application/entity_catalog.ts");
 
 function response(status, body) {
   return {
@@ -102,6 +102,9 @@ test("entity catalog rejects unsupported protocols and malformed pagination", as
   ]) {
     const client = createEntityCatalogClient(undefined, async (url) =>
       String(url).includes("request_id=") ? response(200, page) : response(200, { status: "pending", request_id: 1 }));
-    await assert.rejects(client.search(""), /unsupported protocol|invalid pagination/);
+    await assert.rejects(
+      client.search(""),
+      page.protocol_version === 99 ? UnsupportedEntityCatalogProtocolError : /invalid pagination/,
+    );
   }
 });

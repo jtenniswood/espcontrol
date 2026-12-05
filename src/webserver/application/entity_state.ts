@@ -2,7 +2,7 @@ import { state } from "../state/app_instance";
 import { ENTITY_CATALOG } from "../generated/entity_catalog";
 import { entityStateKeys } from "../state/event_state";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
-import type { EntityCatalogClient } from "./entity_catalog";
+import { UnsupportedEntityCatalogProtocolError, type EntityCatalogClient } from "./entity_catalog";
 
 type EntityDefinition = {
     readonly domain?: string;
@@ -395,7 +395,9 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                         input._remoteEntityRetryRequired = true;
                         input._remoteEntityQuery = "";
                         input._remoteEntityCompleteQuery = null;
-                        input._remoteEntityError = "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
+                        input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                            ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
+                            : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
                         refreshEntityDatalist(input);
                     });
                     refreshEntityDatalist(input);
