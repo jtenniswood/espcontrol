@@ -4,16 +4,56 @@
 #include <cstdint>
 #include <string>
 
+#include "display_mode_controller.h"
+
+inline bool valid_tracked_notification(const std::string &title, const std::string &message,
+    const std::string &id, int timeout_sec) {
+  return title.size() <= 96 && !message.empty() && message.size() <= 384 &&
+      id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos &&
+      timeout_sec > 0 && timeout_sec <= 3600;
+}
+
+inline bool notification_display_allowed(const espcontrol::DisplayModeController &display,
+    bool wake, bool locked, bool alarm, bool setup, bool loading) {
+  using namespace espcontrol;
+  return !locked && !alarm && !setup && !loading &&
+      !display.takeover_active(DisplayTakeoverKind::CRITICAL) &&
+      !display.target_schedule_inactive() &&
+      (wake || (display.current_mode_is(DisplayMode::ACTIVE) &&
+                display.target_mode_is(DisplayMode::ACTIVE)));
+}
+
 struct NotificationPopup {
   std::string title, message, message_id;
   uint32_t timeout_ms{0};
   bool fit{false};
+
+  bool tracked() const { return tracked_ && phase_ != Phase::IDLE; }
+
+  void track(uint32_t now) {
+    tracked_ = true;
+    started_ = now;
+  }
+
+  uint32_t remaining_ms(uint32_t now) const {
+    if (!tracked_) return timeout_ms;
+    const uint32_t elapsed = now - started_;
+    return elapsed < timeout_ms ? timeout_ms - elapsed : 0;
+  }
+
+  bool take_displayed() {
+    if (!tracked() || displayed_) return false;
+    displayed_ = true;
+    return true;
+  }
 
   // Returns true when the caller must acquire the display hold. Replacing a
   // pending or visible popup transfers its existing hold to the new message.
   bool begin(const std::string &heading, const std::string &body, const std::string &id,
              int seconds, bool image) {
     const bool acquire = phase_ == Phase::IDLE;
+    tracked_ = false;
+    displayed_ = false;
     title = heading;
     message = body.find_first_not_of(" \t\r\n\f\v") == std::string::npos ? "" : body;
     message_id = id;
@@ -39,6 +79,9 @@ struct NotificationPopup {
  private:
   enum class Phase { IDLE, LOADING, TEXT, IMAGE, FALLBACK };
   Phase phase_{Phase::IDLE};
+  bool tracked_{false};
+  bool displayed_{false};
+  uint32_t started_{0};
 
   bool finish_loading(Phase next) {
     if (phase_ != Phase::LOADING) return false;
