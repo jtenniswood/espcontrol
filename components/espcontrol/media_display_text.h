@@ -9,6 +9,11 @@
 #include "media_emoji_ranges.h"
 
 namespace espcontrol::media {
+
+inline bool missing_now_playing_text(std::string_view text) {
+  return text.empty() || text == "None" || text == "unknown" || text == "unavailable";
+}
+
 namespace text_detail {
 
 struct Character {
