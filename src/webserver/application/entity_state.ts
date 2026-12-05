@@ -248,6 +248,19 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (input && input._entityDropdown)
             input._entityDropdown.classList.remove("sp-open");
     }
+    function resetEntitySearch(input: any): void {
+        input._remoteEntityError = null;
+        input._remoteEntityRetryRequired = false;
+        input._remoteEntityCompleteQuery = null;
+        input._remoteEntityNextCursor = null;
+        input._entityVisibleCount = 12;
+        if (input._remoteEntityTimer) {
+            clearTimeout(input._remoteEntityTimer);
+            input._remoteEntityTimer = null;
+            input._remoteEntityLoading = false;
+        }
+        input._remoteEntityQuery = "";
+    }
     function refreshEntityDatalist(this: any, input?: any) {
         if (!input)
             return;
@@ -282,8 +295,9 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             room.value = area;
             room.addEventListener("change", () => {
                 input._entityArea = room.value;
-                input.dispatchEvent(new Event("input"));
-                input.focus();
+                resetEntitySearch(input);
+                if (document.activeElement === input) refreshEntityDatalist(input);
+                else input.focus();
             });
             dropdown.appendChild(room);
         }
@@ -420,17 +434,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             refreshEntityDatalist(input);
         });
         input.addEventListener("input", function (this: any) {
-            input._remoteEntityError = null;
-            input._remoteEntityRetryRequired = false;
-            input._remoteEntityCompleteQuery = null;
-            input._remoteEntityNextCursor = null;
-            input._entityVisibleCount = 12;
-            if (input._remoteEntityTimer) {
-                clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = null;
-                input._remoteEntityLoading = false;
-            }
-            input._remoteEntityQuery = "";
+            resetEntitySearch(input);
             rememberEntityName(input.value, optionLabelForEntity(input.value));
             refreshEntityDatalist(input);
         });
