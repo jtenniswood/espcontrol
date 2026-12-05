@@ -261,20 +261,40 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         var dropdown: any = input._entityDropdown;
         if (!dropdown)
             return;
+        if (dropdown.contains(document.activeElement)) return;
         if (input._entitySuppressDropdown) {
             closeEntityDropdown(input);
             return;
         }
         dropdown.innerHTML = "";
         var query: any = String(input.value || "").trim().toLowerCase();
-        var items: any = entitySuggestions(input._entityDomains || []).filter(function (this: any, item?: any) {
+        const area = input._entityArea || "";
+        var queryMatches: any = entitySuggestions(input._entityDomains || []).filter(function (this: any, item?: any) {
             if (!query)
                 return true;
             return item.value.toLowerCase().indexOf(query) !== -1 ||
                 item.label.toLowerCase().indexOf(query) !== -1 ||
                 item.location.toLowerCase().indexOf(query) !== -1;
         });
-        items.slice(0, 12).forEach(function (this: any, item?: any) {
+        const items = area ? queryMatches.filter((item: { location: string }) => item.location === area) : queryMatches;
+        const areas = [...new Set<string>(queryMatches.map((item: { location: string }) => item.location).filter(Boolean))].sort();
+        if (area && !areas.includes(area)) areas.unshift(area);
+        if (entityCatalog && areas.length) {
+            const room = document.createElement("select");
+            room.setAttribute("aria-label", "Filter Home Assistant entities by room");
+            room.className = "sp-entity-catalog-retry";
+            room.add(new Option("All rooms", ""));
+            areas.forEach((name) => room.add(new Option(name, name)));
+            room.value = area;
+            room.addEventListener("change", () => {
+                input._entityArea = room.value;
+                input.dispatchEvent(new Event("input"));
+                input.focus();
+            });
+            dropdown.appendChild(room);
+        }
+        var visibleCount = input._entityVisibleCount || 12;
+        items.slice(0, visibleCount).forEach(function (this: any, item?: any) {
             var option: any = document.createElement("button");
             option.type = "button";
             option.className = "sp-entity-option";
@@ -337,81 +357,70 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
+        const currentQuery = String(input.value || "").trim();
+        const hasNextPage = input._remoteEntityCompleteQuery === currentQuery &&
+            Number.isInteger(input._remoteEntityNextCursor);
+        if (!input._remoteEntityLoading && !input._remoteEntityError &&
+            (items.length > visibleCount || hasNextPage)) {
+            const more = document.createElement("button");
+            more.type = "button";
+            more.className = "sp-entity-catalog-retry";
+            more.textContent = "More results";
+            more.addEventListener("mousedown", function (event) {
+                event.preventDefault();
+                input._entityVisibleCount = visibleCount + 12;
+                if (items.length <= visibleCount && hasNextPage) {
+                    input._remoteEntityLoadMore = true;
+                }
+                refreshEntityDatalist(input);
+            });
+            dropdown.appendChild(more);
+        }
         var remoteQuery: any = String(input.value || "").trim();
         var remoteQueryComplete: any = remoteQuery && input._remoteEntityCompleteQuery === remoteQuery;
-        dropdown.classList.toggle("sp-open", document.activeElement === input &&
-            (items.length > 0 || input._remoteEntityLoading || !!input._remoteEntityError || remoteQueryComplete));
-        if (!remoteQuery) {
-            if (input._remoteEntityTimer) {
-                clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = null;
-            }
-            input._remoteEntityQuery = "";
-            input._remoteEntityCompleteQuery = "";
-            return;
-        }
-        if (document.activeElement === input && entityCatalog && !input._remoteEntityRetryRequired &&
-            input._remoteEntityQuery !== remoteQuery && !input._remoteEntityRequest &&
-            !input._remoteEntityTimer) {
-            input._remoteEntityQuery = remoteQuery;
-            input._remoteEntityCompleteQuery = null;
-            input._remoteEntityLoading = true;
-            input._remoteEntityError = null;
-            input._remoteEntityGeneration = (input._remoteEntityGeneration || 0) + 1;
-            var generation: any = input._remoteEntityGeneration;
-            var domains: any[] = (input._entityDomains || []).slice();
-            var cacheKey: any = JSON.stringify([remoteQuery, domains]);
-            var cached: any = input._entityCatalogCache && input._entityCatalogCache[cacheKey];
-            if (cached) {
-                cached.forEach(function (this: any, record?: any) { rememberEntityRecord(record); });
-                input._remoteEntityLoading = false;
-                input._remoteEntityCompleteQuery = remoteQuery;
-                refreshEntityDatalist(input);
-            } else {
-                if (input._remoteEntityTimer)
-                    clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = setTimeout(function (this: any) {
-                    input._remoteEntityTimer = null;
-                    input._remoteEntityRequest = entityCatalog.search(remoteQuery, domains).then(function (this: any, records?: any[]) {
-                        if (generation !== input._remoteEntityGeneration)
-                            return;
-                        input._remoteEntityRequest = null;
-                        input._remoteEntityLoading = false;
-                        input._remoteEntityError = null;
-                        input._remoteEntityCompleteQuery = remoteQuery;
-                        var result: any[] = records || [];
-                        if (!input._entityCatalogCache)
-                            input._entityCatalogCache = {};
-                        input._entityCatalogCache[cacheKey] = result;
-                        result.forEach(function (this: any, record?: any) {
-                            rememberEntityRecord(record);
-                        });
-                        refreshEntityDatalist(input);
-                    }).catch(function (this: any, error?: any) {
-                        if (generation !== input._remoteEntityGeneration)
-                            return;
-                        input._remoteEntityRequest = null;
-                        input._remoteEntityLoading = false;
-                        input._remoteEntityRetryRequired = true;
-                        input._remoteEntityQuery = "";
-                        input._remoteEntityCompleteQuery = null;
-                        input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                            ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
-                            : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
-                        refreshEntityDatalist(input);
-                    });
+        dropdown.classList.toggle("sp-open", (document.activeElement === input || dropdown.contains(document.activeElement)) &&
+            (areas.length || items.length > 0 || input._remoteEntityLoading || !!input._remoteEntityError || remoteQueryComplete));
+        if (!remoteQuery || document.activeElement !== input || !entityCatalog ||
+            input._remoteEntityRetryRequired || input._remoteEntityRequest || input._remoteEntityTimer ||
+            (input._remoteEntityQuery === remoteQuery && !input._remoteEntityLoadMore)) return;
+        const cursor = input._remoteEntityLoadMore ? input._remoteEntityNextCursor : 0;
+        input._remoteEntityLoadMore = false;
+        input._remoteEntityQuery = remoteQuery;
+        input._remoteEntityLoading = true;
+        input._remoteEntityError = null;
+        const domains = (input._entityDomains || []).slice();
+        input._remoteEntityTimer = setTimeout(() => {
+            input._remoteEntityTimer = null;
+            const isCurrent = () => String(input.value || "").trim() === remoteQuery &&
+                (input._entityArea || "") === area;
+            input._remoteEntityRequest = entityCatalog.searchPage(remoteQuery, domains, { area }, cursor)
+                .then((page) => {
+                    if (!isCurrent()) return;
+                    input._remoteEntityCompleteQuery = remoteQuery;
+                    input._remoteEntityNextCursor = page.next_cursor;
+                    page.entities.forEach(rememberEntityRecord);
+                })
+                .catch((error) => {
+                    if (!isCurrent()) return;
+                    input._remoteEntityRetryRequired = true;
+                    input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                        ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
+                        : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
+                })
+                .finally(() => {
+                    input._remoteEntityRequest = null;
+                    input._remoteEntityLoading = false;
+                    if (!isCurrent()) input._remoteEntityQuery = "";
                     refreshEntityDatalist(input);
-                }, 180);
-            }
-        }
+                });
+            refreshEntityDatalist(input);
+        }, 180);
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any) {
         if (!input || input._entitySuggestionsAttached)
             return input;
         input._entityDomains = domains || [];
         input._entitySuggestionsAttached = true;
-        input._entityCatalogCache = {};
-        input._remoteEntityGeneration = 0;
         input._remoteEntityQuery = "";
         input._remoteEntityCompleteQuery = "";
         input._remoteEntityRetryRequired = false;
@@ -431,11 +440,22 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             input._remoteEntityError = null;
             input._remoteEntityRetryRequired = false;
             input._remoteEntityCompleteQuery = null;
+            input._remoteEntityNextCursor = null;
+            input._entityVisibleCount = 12;
+            if (input._remoteEntityTimer) {
+                clearTimeout(input._remoteEntityTimer);
+                input._remoteEntityTimer = null;
+                input._remoteEntityLoading = false;
+            }
+            input._remoteEntityQuery = "";
             rememberEntityName(input.value, optionLabelForEntity(input.value));
             refreshEntityDatalist(input);
         });
         input.addEventListener("blur", function (this: any) {
-            setTimeout(function (this: any) { closeEntityDropdown(input); }, 120);
+            setTimeout(function (this: any) {
+                if (document.activeElement !== input && !input._entityDropdown?.contains(document.activeElement))
+                    closeEntityDropdown(input);
+            }, 120);
             setTimeout(function (this: any) { showSelectedEntityLabel(input); }, 0);
         });
         input.addEventListener("keydown", function (this: any, e?: any) {
