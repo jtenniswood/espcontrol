@@ -202,7 +202,10 @@ class PageAlarmModalPort final : public PageModalPort {
     if (result == PageAlarmPinResult::WAITING) return;
     record.awaiting_submission = false;
     if (result == PageAlarmPinResult::CONFIRMED) {
-      alarm_pin_hide_modal();
+      if (record.pin_mode != alarm::Action::DISARM && record.context.state == "arming")
+        runtime_->notify_closed(record.token, PageModalClose::TAKEOVER);
+      else
+        alarm_pin_hide_modal();
       return;
     }
     auto& pin = alarm_pin_modal_ui();

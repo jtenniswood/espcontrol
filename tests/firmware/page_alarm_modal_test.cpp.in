@@ -328,15 +328,17 @@ struct Fixture {
   PageStore store;
   Fixture(uint32_t generation, const char* entity = "alarm_control_panel.home",
           const DeviceUiLimits& limits = DEVICE_UI_PROFILES[8], bool empty = false,
-          const std::string& options = "", const std::string& action_mode = "away") {
+          const std::string& options = "", const std::string& action_mode = "away",
+          const char* action_entity = nullptr) {
     PanelConfigWriter writer(document.data(), document.size());
     assert(writer.begin() == PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
                                         std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+    const std::string action_source = action_entity ? action_entity : entity;
     const std::string cards[] = {
         std::string(entity) + ";;Auto;Auto;;;alarm;;" + options,
-        std::string(entity) + ";;Auto;Auto;" + action_mode + ";;alarm_action;;" + options,
-        std::string(entity) + ";Alarms;Auto;Auto;indicator;;subpage;;subpage_kind=alarm"};
+        action_source + ";;Auto;Auto;" + action_mode + ";;alarm_action;;" + options,
+        action_source + ";Alarms;Auto;Auto;indicator;;subpage;;subpage_kind=alarm"};
     for (size_t i = 0; i < 3; ++i) {
       const auto card = empty ? std::string(";;;;sensor.empty;;sensor;1;") : cards[i];
       assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(card.data()), card.size()) ==
@@ -657,33 +659,85 @@ void hidden_action_critical_panel(const DeviceUiLimits& limits) {
   h.modal.dismiss(PageModalClose::SHUTDOWN);
   h.modal.loop();
 }
+struct DisplayPort : PageAlarmPresentationPort {
+  Harness& h;
+  bool active{false};
+  size_t failures{0};
+  PageAlarmFailureReason reason{PageAlarmFailureReason::NONE};
+  explicit DisplayPort(Harness& owner) : h(owner) {}
+  bool ready() const override {
+    return !modal_callback_dispatching() && !page_lvgl_dispatching();
+  }
+  bool connected() const override {
+    return connected_value;
+  }
+  uint32_t connection_generation() const override {
+    return h.transport.connection;
+  }
+  void critical(bool value) override {
+    active = value;
+  }
+  void failure(PageAlarmFailure event) override {
+    ++failures;
+    reason = event.reason;
+  }
+};
+void arming_countdown_after_pin(const DeviceUiLimits& limits) {
+  struct Case {
+    CardId opening;
+    bool switch_display;
+  };
+  const Case cases[] = {{0, true}, {0, false}, {1, true}};
+  for (const auto& scenario : cases) {
+    Fixture f(17, "alarm_control_panel.home", limits, false, "", "away",
+              scenario.opening == 0 ? "alarm_control_panel.other" : nullptr);
+    Harness h(limits);
+    h.publish(f);
+    DisplayPort display(h);
+    PageAlarmPresentation presentation(h.state, h.ack, h.modal, display);
+    assert(presentation.prepare(h.publication.active()));
+    presentation.activate_prepared(h.publication.active());
+    const auto frame = [&]() {
+      const bool was_critical = display.active;
+      presentation.loop();
+      if (scenario.switch_display && !was_critical && display.active) h.modal.display_takeover(true);
+      h.modal.loop();
+    };
+    h.report();
+    h.open(scenario.opening);
+    if (scenario.opening == 0) {
+      click(alarm_control_modal_ui().mode_btn[0]);
+      frame();
+    }
+    assert(alarm_pin_modal_ui().active);
+    enter_pin();
+    click(keys[11]);
+    assert(h.commands.loop() == PageAlarmCommandResult::SENT);
+    frame();
+    assert(alarm_pin_modal_ui().waiting && !display.active);
+
+    h.transport.send("alarm_control_panel.home", "delay", "15");
+    h.report("arming");
+    frame();
+    frame();
+    const auto& control = alarm_control_modal_ui();
+    assert(display.active && !alarm_pin_modal_ui().active && control.active);
+    assert(h.modal.token().kind == ControlModalKind::ALARM_CONTROL &&
+           alarm_remaining_delay_seconds(control.active) == 15);
+    lv_tick_inc(1000);
+    frame();
+    assert(alarm_remaining_delay_seconds(control.active) == 14);
+
+    h.report("armed_away");
+    frame();
+    assert(!display.active && !alarm_control_modal_ui().active);
+  }
+}
 void critical_scene_and_pin_completion(const DeviceUiLimits& limits) {
   Fixture f(17, "alarm_control_panel.home", limits);
   Harness h(limits);
   h.publish(f);
-  struct DisplayPort : PageAlarmPresentationPort {
-    Harness& h;
-    bool active{false};
-    size_t failures{0};
-    PageAlarmFailureReason reason{PageAlarmFailureReason::NONE};
-    explicit DisplayPort(Harness& owner) : h(owner) {}
-    bool ready() const override {
-      return !modal_callback_dispatching() && !page_lvgl_dispatching();
-    }
-    bool connected() const override {
-      return connected_value;
-    }
-    uint32_t connection_generation() const override {
-      return h.transport.connection;
-    }
-    void critical(bool value) override {
-      active = value;
-    }
-    void failure(PageAlarmFailure event) override {
-      ++failures;
-      reason = event.reason;
-    }
-  } display(h);
+  DisplayPort display(h);
   PageAlarmPresentation presentation(h.state, h.ack, h.modal, display);
   assert(presentation.prepare(h.publication.active()));
   presentation.activate_prepared(h.publication.active());
@@ -944,6 +998,7 @@ int main() {
     capacity_failure(limits);
     hidden_action_critical_panel(limits);
     critical_scene_and_pin_completion(limits);
+    arming_countdown_after_pin(limits);
     stale_panel_pin_admission(limits);
     home_assistant_pin_policy(limits);
     std::printf("%s: demanded alarm/PIN lifetime and 1000 cycles passed\n", limits.device_profile);
