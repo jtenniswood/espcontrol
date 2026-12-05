@@ -186,6 +186,8 @@ export interface AppState {
   homeAssistantArtworkProtocol: string;
   homeAssistantArtworkHost: string;
   coverArtHomeAssistantPort: number;
+  notificationTimeout: number | null;
+  notificationImageFit: "Fit" | "Fill" | null;
   homeAssistantArtworkEndpointMode: string;
   homeAssistantArtworkEndpointStatus: string;
   homeAssistantArtworkEndpointHealth: string;

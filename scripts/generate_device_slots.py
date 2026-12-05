@@ -258,6 +258,14 @@ def package_file_text(device: dict) -> str:
                 if image_card_package is not None
                 else []
             ),
+            include_line(
+                "screen_notification",
+                "!include ../../common/device/screen_notification_popup.yaml",
+            ),
+            include_line(
+                "screen_image_notification",
+                "!include ../../common/device/screen_image_notification.yaml",
+            ),
             "  # ---------------------------------------------------------------------------",
             "  # Main page and dynamic sensor subscriptions (after setup screens)",
             "  # ---------------------------------------------------------------------------",

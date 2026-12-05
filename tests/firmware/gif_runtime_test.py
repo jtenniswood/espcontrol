@@ -14,7 +14,7 @@ methods = []
 for name in ("retain_animation_", "pause_animation_for_refresh_", "replace_animation_",
              "end_connection_", "stop_animation_", "loop_animation_",
              "suspend_animation_workspace_", "suspend_hidden_animations_"):
-    match = re.search(rf"^void ArtworkImage::{name}\(\) \{{\n.*?^\}}", artwork, re.M | re.S)
+    match = re.search(rf"^void ArtworkImage::{name}\([^\n]*\) \{{\n.*?^\}}", artwork, re.M | re.S)
     assert match, name
     methods.append(match[0])
 match = re.search(r"^bool ArtworkImage::animation_needs_reload\(\) const \{\n.*?^\}", artwork, re.M | re.S)
@@ -94,7 +94,10 @@ class ArtworkImage {
   int prepare_animation_slot_(bool replacing = false);
   void pause_animation_for_refresh_();
   void replace_animation_();
-  void end_connection_();
+  enum class JpegRefinement { DISABLED, READY };
+  JpegRefinement jpeg_refinement_ = JpegRefinement::DISABLED;
+  size_t retained_jpeg_bytes_ = 0;
+  void end_connection_(bool retain_jpeg = false);
   void cancel_s3_transfer_() { s3_transfer_pending_ = false; }
   void cancel_p4_pipeline_() { p4_pipeline_pending_ = false; }
   void stop_animation_();

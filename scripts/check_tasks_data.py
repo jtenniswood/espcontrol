@@ -114,6 +114,7 @@ TASKS = (
              "components/espcontrol/backlight.h",
              "components/espcontrol/theme_settings.h",
              "components/espcontrol/display_mode_controller.h",
+             "components/espcontrol/notification_popup.h",
              "components/espcontrol/screensaver_pin.*",
              "components/espcontrol/pin_keypad*.h",
              "components/espcontrol/device_reset.*",

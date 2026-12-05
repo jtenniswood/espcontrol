@@ -90,6 +90,12 @@ class ArtworkImage : public PollingComponent,
   }
   /** Set the URL and start an update, returning the effective URL after any downloader rewrite. */
   std::string request_update_url(const std::string &url, int max_source_dim = 0);
+  // Opt in before an update. Only a complete, successfully decoded JPEG can
+  // be reused for one larger decode, while the first frame remains displayed.
+  void retain_jpeg_for_refinement() { this->jpeg_refinement_ = JpegRefinement::RETAIN; }
+  bool has_refinable_jpeg() const { return this->jpeg_refinement_ == JpegRefinement::READY; }
+  bool request_jpeg_refinement(int width, int height);
+  void discard_refinable_jpeg();
   // Exclusive pooled-slot API. Claim only an idle component with no legacy
   // download/animation callbacks, and retain the observer until release_owner.
   // Start on loop maintenance: URL/queue/transfer work may allocate. Navigation
@@ -172,7 +178,9 @@ class ArtworkImage : public PollingComponent,
   bool animation_needs_reload() const;
 
   bool is_big_endian() const { return this->is_big_endian_; }
-  bool hardware_acceleration_enabled() const { return this->hardware_acceleration_enabled_; }
+  bool hardware_acceleration_enabled() const {
+    return this->hardware_acceleration_enabled_ && this->jpeg_refinement_ != JpegRefinement::DECODING;
+  }
   void set_hardware_acceleration(bool enabled) { this->hardware_acceleration_enabled_ = enabled; }
   int get_fixed_width() const { return this->fixed_width_; }
   int get_fixed_height() const { return this->fixed_height_; }
@@ -213,6 +221,7 @@ class ArtworkImage : public PollingComponent,
   void queue_pending_update_(const std::string &url);
   bool start_service_update_(uint32_t generation);
   void start_update_();
+  void start_jpeg_refinement_();
   void complete_service_request_();
   void cancel_service_request_();
   void notify_result_(bool success, bool cached);
@@ -289,7 +298,7 @@ class ArtworkImage : public PollingComponent,
   void draw_pixel_(int x, int y, Color color);
   void draw_pixel_to_buffer_(uint8_t *buffer, int width, int x, int y, Color color);
 
-  void end_connection_();
+  void end_connection_(bool retain_jpeg = false);
 
   CallbackManager<void(bool)> download_finished_callback_{};
   CallbackManager<void()> download_error_callback_{};
@@ -401,6 +410,9 @@ class ArtworkImage : public PollingComponent,
   bool p4_pipeline_pending_{false};
   uint32_t p4_pipeline_generation_{0};
   size_t completed_transfer_bytes_{0};
+  enum class JpegRefinement : uint8_t { DISABLED, RETAIN, READY, QUEUED, DECODING };
+  JpegRefinement jpeg_refinement_{JpegRefinement::DISABLED};
+  size_t retained_jpeg_bytes_{0};
   static constexpr uint32_t DOWNLOAD_STALL_TIMEOUT_MS = 10000;
 
   friend bool ImageDecoder::set_size(int width, int height);

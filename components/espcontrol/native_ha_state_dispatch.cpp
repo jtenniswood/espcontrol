@@ -3,6 +3,7 @@
 // Unprepared/nonmember connections retain the unchanged SDK method. The
 // generated authentication/decoding gate and all native subscriptions stay intact.
 #include "native_ha_state_dispatch.h"
+#include "home_assistant_transport_runtime.h"
 #ifdef USE_API_HOMEASSISTANT_STATES
 #include "esphome/components/api/api_connection.h"
 #include "esphome/core/version.h"
@@ -20,6 +21,7 @@ static_assert(std::is_same<decltype(&NativeConnection::on_home_assistant_state_r
 extern "C" void __real__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(NativeConnection *, const NativeStateMessage &);
 extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(NativeConnection *self, const NativeStateMessage &message) {
   auto guard = espcontrol::ha::native_lookup::owner().delivery();
+  espcontrol::ha::deliver_state_read(self, message.entity_id, message.attribute, message.state);
   if (espcontrol::ha::native_lookup::dispatch(self, message)) return;
   ++espcontrol::ha::native_lookup::stock_frames;
   __real__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(self, message);

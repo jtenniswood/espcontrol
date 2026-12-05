@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "bundles": [
     {
-      "id": "5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d",
-      "sha256": "5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d",
-      "path": "bundles/5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d/www.js",
+      "id": "8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f",
+      "sha256": "8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f",
+      "path": "bundles/8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -23,9 +23,9 @@
       "webAssetVersion": 2
     },
     {
-      "id": "5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d",
-      "sha256": "5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d",
-      "path": "bundles/5b0c0437cc7e412b1748898659e1eaa34f379ca38ee08f81aacde5c97ef1d60d/www.js",
+      "id": "8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f",
+      "sha256": "8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f",
+      "path": "bundles/8331b0268060203195bd02859e112c8b6d654f7942c95f89bf59c5ba1e36062f/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",

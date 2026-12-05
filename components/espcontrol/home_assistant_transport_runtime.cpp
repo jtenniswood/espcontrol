@@ -1,6 +1,8 @@
 #include "home_assistant_transport_runtime.h"
 
 #include <cstring>
+#include <optional>
+#include <string_view>
 
 #include "esphome/core/defines.h"
 
@@ -92,6 +94,15 @@ struct NativeBackend {
   }
 };
 using Registry = OwnedHaSubscriptions<NativeBackend, EspControlExternalAllocator<std::byte>>;
+struct StateRead {
+  void *owner;
+  const void *connection;
+  std::string entity;
+  std::string attribute;
+  StateCallback callback;
+};
+std::optional<StateRead> pending_read;
+
 void (*maintenance_callback)() = nullptr;
 bool refresh_pending = false;
 bool refresh_again = false;
@@ -132,6 +143,37 @@ uint32_t subscribe_owned(const std::string &entity, const std::string &attribute
   return Registry::instance().subscribe(entity, attribute, std::move(callback));
 }
 void unsubscribe_owned(uint32_t token) { Registry::instance().unsubscribe(token); }
+bool read_state_once(void *owner, std::string entity, std::string attribute, StateCallback callback) {
+  if (!owner || !callback || entity.empty() || pending_read || !NativeBackend::available()) return false;
+  esphome::api::SubscribeHomeAssistantStateResponse request;
+  request.entity_id = esphome::StringRef(entity);
+  request.attribute = esphome::StringRef(attribute);
+  request.once = true;
+  for (const auto &client : esphome::api::global_api_server->active_clients()) {
+    if (!client || client->is_marked_for_removal() || !client->is_authenticated()) continue;
+    const char *name = client->get_name();
+    if (!name || std::strstr(name, "Home Assistant") == nullptr || !client->send_message(request)) continue;
+    pending_read.emplace(StateRead{owner, client.get(), std::move(entity), std::move(attribute),
+                                   std::move(callback)});
+    return true;
+  }
+  return false;
+}
+
+void cancel_state_read(void *owner) {
+  if (pending_read && pending_read->owner == owner) pending_read.reset();
+}
+
+void deliver_state_read(const void *connection, esphome::StringRef entity,
+                        esphome::StringRef attribute, esphome::StringRef state) {
+  if (!pending_read || pending_read->connection != connection ||
+      std::string_view(entity.c_str(), entity.size()) != pending_read->entity ||
+      std::string_view(attribute.c_str(), attribute.size()) != pending_read->attribute) return;
+  auto callback = std::move(pending_read->callback);
+  pending_read.reset();
+  callback(state);
+}
+
 void set_subscription_maintenance(void (*maintenance)()) { maintenance_callback = maintenance; }
 void request_state_refresh() {
   // Coalesce requests before the sweep starts. Once it has visited a pair,
@@ -170,6 +212,8 @@ void maintain_subscriptions() {
 namespace espcontrol::ha {
 uint32_t subscribe_owned(const std::string &, const std::string &, StateCallback) { return 0; }
 void unsubscribe_owned(uint32_t) {}
+bool read_state_once(void *, std::string, std::string, StateCallback) { return false; }
+void cancel_state_read(void *) {}
 void set_subscription_maintenance(void (*)()) {}
 void request_state_refresh() {}
 void maintain_subscriptions() {}

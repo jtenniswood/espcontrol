@@ -47,6 +47,7 @@ struct Decoder {
   ~Decoder() { --decoders_alive; }
   int prepare(size_t) { return prepare_result; }
   int decode(uint8_t*, size_t) { return decode_result; }
+  bool is_finished() const { return decode_result == 8; }
 };
 using GifDecoder = Decoder;
 using JpegDecoder = Decoder;
@@ -69,6 +70,9 @@ struct Allocator {
 };
 struct ArtworkImage {
   bool gif_decoding_ = false;
+  enum class JpegRefinement { DISABLED, RETAIN };
+  JpegRefinement jpeg_refinement_ = JpegRefinement::DISABLED;
+  size_t retained_jpeg_bytes_ = 0;
   uint32_t decode_started_ms_ = 0;
   std::unique_ptr<Decoder> decoder_;
   DownloadBuffer download_buffer_;
@@ -145,6 +149,17 @@ int main() {
     }
   }
   assert(decoders_alive == 0);
+  for (auto format : {ImageFormat::JPEG, ImageFormat::PNG}) {
+    ArtworkImage preview;
+    preview.jpeg_refinement_ = ArtworkImage::JpegRefinement::RETAIN;
+    prepare_result = 0;
+    assert(preview.create_decoder_(format, 8));
+    decode_result = 0;
+    assert(preview.decode_buffered_data_() && preview.retained_jpeg_bytes_ == 0);
+    decode_result = 8;
+    assert(preview.decode_buffered_data_());
+    assert(preview.retained_jpeg_bytes_ == (format == ImageFormat::JPEG ? 8U : 0U));
+  }
   ArtworkImage empty;
   assert(empty.decode_buffered_data_());
   assert(!empty.create_decoder_(ImageFormat::HEIC, 8));
