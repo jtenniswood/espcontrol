@@ -42,7 +42,7 @@ Start here: **[Choose your screen](/screens/)** or **[install EspControl](/getti
 
 EspControl includes card types for common Home Assistant controls and display-only information:
 
-Switch, Lights, Action, Local Action, Option Select, Webhook, Trigger, Sensor, Local Sensor, Doors & Windows, Presence, Slider, Fans, Vacuum, Lawn Mower, Cover, Garage Door, Lock, Alarm, Date & Time, World Clock, [Calendar](/card-types/agenda), Weather, Camera, Media, Climate, Internal Switches, Screen Lock, and Subpage.
+Switch, Lights, Action, Local Action, Option Select, Webhook, Trigger, Sensor, Local Sensor, Doors & Windows, Presence, Slider, Fans, Vacuum, Lawn Mower, Cover, Garage Door, Lock, Alarm, Date & Time, World Clock, Weather, Camera, Media, Climate, Internal Switches, Screen Lock, and Subpage.
 
 See [Card Types](/card-types/) for examples and setup notes.
 
