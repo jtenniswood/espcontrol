@@ -885,6 +885,13 @@ void source_styles() {
   assert(control.label_font==&child_font && fan.label_font==&child_font && volume.label_font==&child_font &&
     media.label_font==&child_font && weather.font==&child_font && alarm.label_font==&child_font &&
     image.label_font==&child_font && wifi.label_font==&child_font);
+  assert(alarm.pin_font==&child_font);
+
+  lv_font_t key_font=lv_font_montserrat_14;
+  profile.display.fonts.media_title=&key_font;
+  styles.profile(profile);
+  assert(styles.resolve(store,1,token,config,alarm));
+  assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
 void slider_input() {
   Document doc(DEVICE_UI_PROFILES[8],"fan.room;Fan;Auto;Auto;;;fan_speed;;");
