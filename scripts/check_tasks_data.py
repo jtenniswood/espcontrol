@@ -77,6 +77,11 @@ WEB_BUNDLE_BUILD_HELPERS = (
 
 # Declaration order is the stable tie-breaker used by the planner.
 TASKS = (
+    task("ha-catalog-contract", ("python3", "scripts/sync_ha_catalog_contract.py"),
+         profiles=FAST + RELEASE, domains=("firmware", "web"),
+         inputs=("scripts/sync_ha_catalog_contract.py", "product/ha_catalog/**",
+                 "components/espcontrol/ha_catalog_contract.h",
+                 "src/webserver/generated/ha_catalog_contract.ts"), parallel_safe=True),
     task("wifi-setup", ("python3", "scripts/build.py", "portal", "--check"),
          ("python3", "scripts/test_captive_portal_dns.py"),
          ("python3", "tests/firmware/wifi_reset_override_test.py"),
