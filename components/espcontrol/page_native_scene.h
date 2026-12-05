@@ -972,7 +972,7 @@ private:
   }
   // Keep a key usable across unrelated edits, but do not reuse a slot key
   // for a folder renamed or moved since the automation selected it.
-  std::array<char, 23> dashboard_page_key(PageId id) const {
+  std::array<char, 29> dashboard_page_key(PageId id) const {
     std::array<uint16_t, 2> slots{};
     size_t count = 0;
     uint64_t signature = 14695981039346656037ULL;
@@ -989,7 +989,8 @@ private:
       add_byte(0xff);
       id = page->parent;
     }
-    std::array<char, 23> key{};
+    // Allow two full-width uint16 slots, the hash and delimiters.
+    std::array<char, 29> key{};
     const auto hash = static_cast<unsigned long long>(signature);
     if (count == 2) {
       std::snprintf(key.data(), key.size(), "%u/%u-%016llx",
