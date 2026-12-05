@@ -209,7 +209,9 @@ jobs:
             exit 0
           fi
           npm run docs:build
-          python3 scripts/redirect_published_docs.py docs/.vitepress/dist
+          legacy_site=$(mktemp -d)
+          trap 'rm -rf "$legacy_site"' EXIT
+          python3 scripts/redirect_published_docs.py docs/.vitepress/dist "$legacy_site"
 
       - name: Install Chromium for browser checks
         run: npx playwright install --with-deps chromium
