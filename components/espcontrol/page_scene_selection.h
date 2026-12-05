@@ -1,13 +1,24 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "device_ui_limits.h"
 
 namespace espcontrol {
 // One application-lifetime destination for the existing navigation/settings
 // entry points. Queries borrow immutable model data only for the current call.
+struct PanelPageChoice {
+  std::string key;
+  std::string path;
+};
+struct PanelPageChoices {
+  static constexpr size_t PAGE_SIZE = 12;
+  std::vector<PanelPageChoice> pages;
+  bool more{false};
+};
 class ApplicationSceneNavigation {
 public:
   virtual ~ApplicationSceneNavigation() = default;
@@ -17,6 +28,9 @@ public:
   virtual std::string_view subpage_label() const = 0;
   // Empty when the dashboard is not being presented.
   virtual std::string visible_page_path() const { return {}; }
+  virtual bool list_panel_pages(size_t, PanelPageChoices &) const { return false; }
+  virtual bool can_open_page_key(std::string_view) const { return false; }
+  virtual bool open_page_key(std::string_view) { return false; }
   virtual bool critical_active() const = 0;
   virtual bool can_open_modal(std::string_view) const = 0;
   virtual bool open_modal(std::string_view) = 0;
