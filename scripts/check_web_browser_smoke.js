@@ -750,7 +750,7 @@ function seededEvents() {
 function nativeDocumentEvents(document) {
   const events = seededEvents().filter((event) =>
     event.id !== "text-button_order" &&
-    !/^text-button_\d+_config$/.test(event.id),
+    !/^text-(?:button|subpage)_\d+_config$/.test(event.id),
   );
   events.push({
     id: "text-button_order",
@@ -9810,9 +9810,15 @@ async function assertNestedBackup(browser,testCase) {
     const olderProfile=target==="older-editor"?CASES.find(row=>row.slots===testCase.slots&&frozenSource.includes(row.slug)):null;
     if(target==="older-editor")assert(olderProfile,"frozen editor has a supported profile for this grid");
     const targetSlug=olderProfile?.slug??slug;
+    const flatDocument = {
+      deviceProfile: targetSlug,
+      buttons: { 1: "light.original;Original" },
+      subpages: {},
+      settings: { button_order: "1" },
+    };
     const stateForTarget=target==="legacy"?null:{...nativeConfigState(slug),documentVersions:[1,2],
       readDepth:nested?2:1,writeDepth:1,durableVersion:1,
-      document:nested?JSON.parse(JSON.stringify(original)):{deviceProfile:targetSlug,buttons:{1:"light.original;Original"},subpages:{},settings:{button_order:"1"}}};
+      document:nested?JSON.parse(JSON.stringify(original)):flatDocument};
     const before=JSON.stringify(stateForTarget?.document),posts=[];
     const options={...(stateForTarget?{nativeState:stateForTarget}:{}),
       ...(target==="older-editor"?{bundlePath:olderBundle}: {})};
@@ -9822,15 +9828,14 @@ async function assertNestedBackup(browser,testCase) {
     try {
       await restrictedPage.goto(`http://espcontrol.test/${targetSlug}?events=1`,{waitUntil:"domcontentloaded"});
       await restrictedPage.waitForFunction(()=>window.__eventSources?.length>0);
-      const initialEvents=target==="older-editor"?nativeDocumentEvents(stateForTarget.document).filter(event=>
-        !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
-        seededEvents().map(event=>{
-          if (event.id==="text-button_order") return {...event,state:"1"};
-          // Keep startup's legacy climate migration out of the import write log.
-          if (target==="legacy" && event.id==="text-button_3_config")
-            return {...event,state:"climate.hall;Hall;Thermostat;Auto;;;climate_control"};
-          return event;
-        });
+      // Startup events must describe the same configuration as the native
+      // document so background migrations cannot write unrelated fixture cards.
+      let initialEvents = nativeDocumentEvents(stateForTarget?.document ?? flatDocument);
+      if (target === "older-editor") {
+        initialEvents = initialEvents.filter(event =>
+          !/^text-subpage_\d+_/.test(event.id) &&
+          !["text-button_off_color", "text-sensor_card_color"].includes(event.id));
+      }
       await restrictedPage.evaluate(events=>window.__seedEspState(events),initialEvents);
       if(nested) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
