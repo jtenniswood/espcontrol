@@ -1161,9 +1161,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.kind == BasicCardKind::FAN_CONTROL || definition.kind == BasicCardKind::LIGHT ||
           definition.kind == BasicCardKind::LIGHT_TEMPERATURE ||
           definition.kind == BasicCardKind::COVER || definition.action_display == BasicActionDisplay::ICON ||
-          definition.folder_mode == BasicFolderMode::ENTITY ||
-          definition.folder_mode == BasicFolderMode::CLIMATE ||
-          definition.folder_mode == BasicFolderMode::MOWER ||
+          folder_tracks_entity(definition.folder_mode) ||
           definition.folder_mode == BasicFolderMode::CHILDREN;
       if (definition.kind == BasicCardKind::ALARM && value.alarm.dynamic_icon)
         glyph = active_.alarm->glyphs[static_cast<size_t>(value.alarm.glyph)];

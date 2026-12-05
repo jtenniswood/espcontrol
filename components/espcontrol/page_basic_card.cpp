@@ -13,6 +13,7 @@
 #include "climate_state_logic.h"
 #include "i18n_generated.h"
 #include "media_playlist_match.h"
+#include "page_alarm_policy.h"
 #include "page_fan_mode.h"
 #include "page_media_group.h"
 #include "page_modal_admission.h"
@@ -556,7 +557,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if(out.entity.empty())out.folder_mode=BasicFolderMode::CHILDREN;
       else {
         const auto kind=normalize_subpage_kind(cfg_option_value(options,"subpage_kind"));
-        out.folder_mode=kind=="climate"?BasicFolderMode::CLIMATE:kind=="lawn_mower"?BasicFolderMode::MOWER:BasicFolderMode::ENTITY;
+        out.folder_mode = BasicFolderMode::ENTITY;
+        if (kind == "climate") out.folder_mode = BasicFolderMode::CLIMATE;
+        if (kind == "lawn_mower") out.folder_mode = BasicFolderMode::MOWER;
+        if (kind == "alarm" && out.entity.find("alarm_control_panel.") == 0)
+          out.folder_mode = BasicFolderMode::ALARM;
       }
       out.active_color=true;
     } else if(!out.sensor.empty())out.folder_mode=precision=="text"?BasicFolderMode::TEXT:BasicFolderMode::NUMBER;
@@ -671,6 +676,8 @@ std::string_view basic_folder_child_indicator(const PageStore &store,CardId id) 
 }
 bool read_basic_indicator(ConfigurationHandle handle,std::string_view entity,PageEntityStateRuntime &state,BasicFolderMode mode) {
   const auto primary=find(state,handle,entity);if(!available(primary))return false;
+  if (mode == BasicFolderMode::ALARM)
+    return alarm::active(primary.value) || primary.value == "triggered";
   if (mode == BasicFolderMode::TIMER) return primary.value == "active";
   if(mode==BasicFolderMode::MOWER)return equal_state(primary.value,"mowing")||equal_state(primary.value,"returning");
   if(mode==BasicFolderMode::CLIMATE) {
@@ -1411,8 +1418,8 @@ BasicCardState read_basic_card(
   if(card.kind==BasicCardKind::STATUS&&card.presence&&available(primary))result.on|=equal_state(primary.value,"detected");
   if(action_number)result.on=false;
   if(card.kind==BasicCardKind::FOLDER) {
-    result.on=card.folder_mode==BasicFolderMode::ENTITY||card.folder_mode==BasicFolderMode::CLIMATE||card.folder_mode==BasicFolderMode::MOWER?
-      read_basic_indicator(handle,card.entity,state,card.folder_mode):false;
+    result.on = folder_tracks_entity(card.folder_mode) &&
+                read_basic_indicator(handle, card.entity, state, card.folder_mode);
   }
   if(!action&&result.label.empty()&&!source.empty()) {
     const auto friendly=find(state,handle,source,"friendly_name");
