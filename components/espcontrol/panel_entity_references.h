@@ -22,7 +22,10 @@ bool visit_panel_entity_references(const PanelConfigV2Reader &reader, Emit emit)
     if (card.kind != PanelConfigV2Kind::CARD || (card.flags & PANEL_CONFIG_V2_ABSENT_IMPORT))
       continue;
     const auto label = reader.string(card.fields[size_t(Field::LABEL)]);
+    const bool action_card = reader.string(card.fields[size_t(Field::TYPE)]) == "action";
     for (const auto field : {Field::ENTITY, Field::SENSOR}) {
+      // Action cards use the sensor field for a service name such as script.turn_on.
+      if (action_card && field == Field::SENSOR) continue;
       const auto entity = reader.entity(card.fields[size_t(field)]);
       if (is_ha_reference(entity) && !emit(card.first, card.id, card.second,
           label, field == Field::ENTITY ? "entity" : "sensor", entity))
