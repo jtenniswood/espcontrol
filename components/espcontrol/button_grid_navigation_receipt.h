@@ -18,6 +18,10 @@ inline espcontrol::RemoteNavigationStatus remote_navigation_check(
     return Status::NOT_READY;
   if (intent == Intent::SUBPAGE && !espcontrol_can_open_subpage(value, true))
     return Status::UNKNOWN_PAGE;
+  if (intent == Intent::PAGE_KEY) {
+    const auto *scene = espcontrol::application_scene_navigation();
+    if (!scene || !scene->can_open_page_key(value)) return Status::UNKNOWN_PAGE;
+  }
   if (intent == Intent::CONTROL && !espcontrol_can_open_modal(value, true))
     return Status::MISSING_CONTROL;
   return Status::READY;
@@ -57,6 +61,11 @@ inline void espcontrol_apply_remote_navigation(
   bool accepted = false;
   switch (intent) {
     case Intent::SUBPAGE: accepted = espcontrol_open_subpage(value, true, home); break;
+    case Intent::PAGE_KEY: {
+      auto *scene = espcontrol::application_scene_navigation();
+      accepted = scene && scene->open_page_key(value);
+      break;
+    }
     case Intent::CONTROL: accepted = espcontrol_open_modal(value, true); break;
     case Intent::HOME: accepted = espcontrol_navigate("home", home); break;
   }
