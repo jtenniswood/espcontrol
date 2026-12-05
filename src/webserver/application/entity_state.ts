@@ -224,11 +224,16 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             var label: any = record && record.name ? String(record.name) : optionLabelForEntity(id);
             var location: any = record && record.area_name ? String(record.area_name) : "";
             var key: any = (label + "\u0000" + location).toLowerCase();
+            const source = record?.mirror_source_entity_id;
+            const context = [record?.device_name, location].filter((name) => name && name !== label);
+            if (typeof source === "string" && source !== id && parseHomeAssistantEntity(source)) {
+                context.push(`EspControl mirror of ${source}`);
+            }
             return {
                 value: id,
                 label: label,
                 location: location,
-                context: [record?.device_name, location].filter((name) => name && name !== label).join(" · "),
+                context: context.join(" · "),
                 showValue: presentationCounts[key] > 1,
             };
         });

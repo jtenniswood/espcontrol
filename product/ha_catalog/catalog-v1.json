@@ -1,5 +1,5 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "wire_version": 1,
   "transports": {
     "native": {
@@ -118,6 +118,9 @@
       "script",
       "select"
     ]
+  },
+  "optional_metadata": {
+    "mirror_source_entity_id": "string"
   },
   "metadata": {
     "entity_id": "string",
