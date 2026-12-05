@@ -245,6 +245,7 @@ struct Arena : PageArenaAllocator {
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
   const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Music") return "M";
     if (name == "Lightbulb Off") return "I";
     if (name == "Lightbulb") return "W";
     return "X";
@@ -664,6 +665,31 @@ void queued_producer_forecast_refresh() {
     assert(native_forecast_start_calls==initial+2);h.arena.fail=false;
   }
   tick=previous_tick;
+}
+
+void now_playing_empty_state() {
+  Document doc(DEVICE_UI_PROFILES[8], "media_player.lounge;;Auto;Auto;now_playing;;media;;");
+  Harness h;
+  h.apply(doc);
+  const auto& card = h.widgets[8];
+  const auto check = [&](std::string_view icon, std::string_view label) {
+    h.scene->loop();
+    assert(!lv_obj_has_flag(card.icon, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(card.label, LV_OBJ_FLAG_HIDDEN));
+    assert(std::string_view(lv_label_get_text(card.icon)) == icon);
+    assert(std::string_view(lv_label_get_text(card.label)) == label);
+  };
+  check("M", "media_player.lounge");
+  coordinator.report("media_player.lounge", "friendly_name", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "Track");
+  coordinator.report("media_player.lounge", "media_artist", "Artist");
+  check("Track", "Artist");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
 }
 
 void elastic_state_scene_transactions() {
@@ -1781,7 +1807,7 @@ int main(int argc,char** argv) {
     queued_image_refresh<8>();
     queued_producer_content_refresh<8>();queued_producer_forecast_refresh<8>();
     maximum_climate_cache_replacements<8>();
-    auto_light_icons();navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
+    auto_light_icons();navigation_and_state();live_temperature_policy();now_playing_empty_state();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
     assert(!application_scene_navigation());
     remote_selection_order();qr_images_and_transactions();
   }

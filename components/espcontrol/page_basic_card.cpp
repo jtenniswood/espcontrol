@@ -1180,6 +1180,10 @@ BasicCardState read_basic_card(
     PageMediaRouteSnapshot route;
     if (cover && (!media_owner || !media_owner->cover_route(handle, route))) return result;
     const auto entity = cover ? route.entity : card.entity;
+    if (!cover) {
+      const auto name = find(state, handle, entity, "friendly_name");
+      result.label = available(name) ? name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN) : entity;
+    }
     result.media_idle = cover && route.idle_placeholder;
     result.media_source_title = cover && route.external_fallback;
     const auto primary = find(state, handle, entity);
