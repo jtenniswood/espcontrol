@@ -25,6 +25,7 @@ const clockBarTypeTiles: Record<ClockBarType, { icon: string; description: strin
 
 export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBarFeature, dependencies: {
   entityInput(id: string, value: string, placeholder: string, domains: string[]): HTMLInputElement;
+  entityValue(input: HTMLInputElement): string;
   fields: Pick<ControlsFieldsFeature, "selectField" | "fieldWithControl" | "textInput">;
   createActionButton: ControlsShellFeature["createActionButton"];
   locked(): boolean;
@@ -121,7 +122,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const save = button(editing ? "Save" : "Add element", "sp-save-btn", async () => {
       const current = clockBar.layout();
       if (!editing && current.items.length >= CLOCK_BAR_MAX_ITEMS) { showError("A clock bar supports up to 12 elements."); return; }
-      const sensorEntity = entity.value.trim();
+      const sensorEntity = dependencies.entityValue(entity).trim();
       // Retain a saved local binding until its owner chooses a Home Assistant replacement.
       const source = draft.source === "local" && sensorEntity === draft.entity ? "local" : "ha";
       const id = editing ? draft.id : createClockBarElement(draft.type, draft.group, current.items).id;

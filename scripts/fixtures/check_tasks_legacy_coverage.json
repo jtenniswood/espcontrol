@@ -7,6 +7,7 @@
     "public-firmware-script"
   ],
   "fast": [
+    "ha-catalog-contract",
     "wifi-setup",
     "firmware-tests", "web-unit", "native-document-projection", "generated", "device-manifest", "device-manifest-output", "product-schema", "product-model-v2",
     "product-snapshot", "local-artifacts", "local-esphome", "device-web-transport-tests", "ci-tooling", "pr-process",
@@ -18,6 +19,7 @@
     "device-slots", "status-icon-glyphs", "timezones", "public-firmware-script"
   ],
   "ci": [
+    "ha-catalog-contract",
     "wifi-setup",
     "firmware-tests", "web-unit", "native-document-projection", "generated", "device-manifest", "device-manifest-output", "product-schema", "product-model-v2",
     "product-snapshot", "local-artifacts", "local-esphome", "device-web-transport-tests", "ci-tooling", "pr-process",
@@ -29,6 +31,7 @@
     "device-slots", "status-icon-glyphs", "timezones", "public-firmware-script"
   ],
   "all": [
+    "ha-catalog-contract",
     "wifi-setup",
     "firmware-tests", "web-unit", "native-document-projection", "generated", "device-manifest", "device-manifest-output", "product-schema", "product-model-v2",
     "product-snapshot", "local-artifacts", "local-esphome", "device-web-transport-tests", "ci-tooling", "pr-process",
@@ -41,6 +44,7 @@
     "docs-build"
   ],
   "release": [
+    "ha-catalog-contract",
     "wifi-setup",
     "firmware-tests", "web-unit", "native-document-projection", "generated", "device-manifest-output", "product-schema", "product-model-v2", "product-snapshot",
     "backup-contract", "model-contract", "state-contract", "device-api", "preview-features",
