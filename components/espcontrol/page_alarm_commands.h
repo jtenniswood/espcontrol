@@ -47,6 +47,7 @@ class PageAlarmCommands final : public PageRuntimeResources {
   void discard_prepared() override;
   void activate_prepared(const PageStore&) override;
   void retire_active() override;
+  bool requires_pin(ConfigurationHandle, alarm::Action);
   // PIN entry belongs to the demanded UI. Queue only a completed code. A valid
   // later command replaces the previous one; invalid input leaves it intact.
   bool queue(PageAlarmCommandOrigin, alarm::Action, std::string_view code = {});

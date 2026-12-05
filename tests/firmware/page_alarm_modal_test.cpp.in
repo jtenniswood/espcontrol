@@ -789,6 +789,7 @@ void optional_hidden_and_failures(const DeviceUiLimits& limits) {
   Harness h(limits);
   h.publish(f);
   h.report();
+  h.transport.send("alarm_control_panel.home", "code_arm_required", "off");
   h.open();
   click(alarm_control_modal_ui().mode_btn[0]);
   h.modal.loop();
@@ -845,6 +846,48 @@ void draw_retirement(const DeviceUiLimits& limits) {
   h.open(1);
   assert_panel_draw_retirement(h.modal, alarm_pin_modal_ui().overlay);
 }
+void home_assistant_pin_policy(const DeviceUiLimits& limits) {
+  Fixture f(17, "alarm_control_panel.home", limits, false, "pin_disarm=0");
+  Harness h(limits);
+  h.publish(f);
+  h.report();
+  h.transport.send("alarm_control_panel.home", "code_arm_required", "off");
+  assert(!h.commands.requires_pin({0, 1}, alarm::Action::AWAY));
+  h.open();
+  click(alarm_control_modal_ui().mode_btn[0]);
+  h.modal.loop();
+  assert(!alarm_pin_modal_ui().active);
+  assert(h.commands.loop() == PageAlarmCommandResult::SENT && h.sender.code.empty());
+  h.modal.dismiss();
+  h.modal.loop();
+
+  h.report("armed_away");
+  assert(h.commands.requires_pin({0, 0}, alarm::Action::DISARM));
+  h.transport.send("alarm_control_panel.home", "code_format", "number");
+  assert(h.commands.requires_pin({0, 0}, alarm::Action::DISARM));
+  h.open();
+  auto& control = alarm_control_modal_ui();
+  for (size_t i = 0; i < ALARM_MAX_ACTIONS; ++i) {
+    if (control.actions[i].mode == "disarm") {
+      click(control.mode_btn[i]);
+      break;
+    }
+  }
+  h.modal.loop();
+  assert(alarm_pin_modal_ui().active && alarm_pin_modal_ui().active->mode == "disarm");
+  enter_pin();
+  click(keys[11]);
+  assert(h.commands.loop() == PageAlarmCommandResult::SENT && h.sender.code == "1234");
+  h.modal.loop();
+  h.transport.send("alarm_control_panel.home", "code_arm_required", "on");
+  assert(h.commands.requires_pin({0, 0}, alarm::Action::HOME));
+  h.transport.send("alarm_control_panel.home", "code_format", "None");
+  assert(!h.commands.requires_pin({0, 0}, alarm::Action::DISARM));
+  h.open();
+  assert(h.commands.queue({{}, h.modal.token(), h.transport.connection}, alarm::Action::DISARM));
+  h.transport.send("alarm_control_panel.home", "code_format", "number");
+  assert(h.commands.loop() == PageAlarmCommandResult::CANCELLED);
+}
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
@@ -861,6 +904,7 @@ int main() {
     hidden_action_critical_panel(limits);
     critical_scene_and_pin_completion(limits);
     stale_panel_pin_admission(limits);
+    home_assistant_pin_policy(limits);
     std::printf("%s: demanded alarm/PIN lifetime and 1000 cycles passed\n", limits.device_profile);
   }
   lv_display_delete(display);

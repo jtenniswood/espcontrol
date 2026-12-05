@@ -78,11 +78,8 @@ class PageAlarmModalPort final : public PageModalPort {
     const auto type = PageAlarmStateRuntime::classify(store, handle.index);
     if (type == PageAlarmSourceKind::CONTROL) return ControlModalKind::ALARM_CONTROL;
     if (type != PageAlarmSourceKind::ACTION) return ControlModalKind::NONE;
-    const auto mode = store.field(*store.card(handle), CardField::SENSOR);
-    const auto options = PageAlarmStateRuntime::effective_options(store, handle.index);
-    return admission::option_equals_ascii(options, mode == "disarm" ? "pin_disarm" : "pin_arm", '0')
-               ? ControlModalKind::NONE
-               : ControlModalKind::ALARM_PIN;
+    const auto mode = alarm::action(store.field(*store.card(handle), CardField::SENSOR));
+    return commands_.requires_pin(handle, mode) ? ControlModalKind::ALARM_PIN : ControlModalKind::NONE;
   }
   ControlModalKind kind(const PageStore& store, ConfigurationHandle handle,
                         ControlModalKind requested) const override {
@@ -373,7 +370,7 @@ class PageAlarmModalPort final : public PageModalPort {
           takeover.origin.index != record.card.index)
         return false;
     }
-    if (alarm_action_requires_pin(record.context.options, std::string(mode))) {
+    if (port.commands_.requires_pin(record.card, selected)) {
       record.pin_mode = selected;
       record.open_pin = true;
       return true;

@@ -1170,9 +1170,7 @@ private:
           alarm::action(s.active().field(*card, CardField::SENSOR));
       if (PageAlarmStateRuntime::classify(s.active(), t.card) ==
               PageAlarmSourceKind::ACTION &&
-          admission::option_equals_ascii(
-              PageAlarmStateRuntime::effective_options(s.active(), t.card),
-              action == alarm::Action::DISARM ? "pin_disarm" : "pin_arm", '0'))
+          !s.modals_.alarm_commands().requires_pin({t.configuration, t.card}, action))
         s.modals_.alarm_commands().queue({t, {}, s.connection_generation()},
                                          action);
       else

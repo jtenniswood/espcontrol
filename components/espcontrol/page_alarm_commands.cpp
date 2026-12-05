@@ -131,6 +131,23 @@ bool PageAlarmCommands::current(const Pending& pending) {
   const auto primary = graph_.read_attribute(handle, snapshot.entity, {});
   return primary.status != PageEntityStatus::EXHAUSTED && primary.status != PageEntityStatus::STALE;
 }
+bool PageAlarmCommands::requires_pin(ConfigurationHandle handle, alarm::Action action) {
+  const auto snapshot = state_.read(handle);
+  const bool disarm = action == alarm::Action::DISARM;
+  if (snapshot.valid && snapshot.available && snapshot.reported) {
+    if (disarm && snapshot.state != "disarmed") {
+      // Home Assistant exposes the disarm requirement as the code format
+      // while armed. An explicit None is different from a missing report.
+      const auto format = graph_.read_attribute(handle, snapshot.entity, "code_format");
+      if (format.status == PageEntityStatus::AVAILABLE && format.value == "None") return false;
+    } else if (!disarm) {
+      // Alarmo publishes the mode-change requirement here once armed.
+      const auto required = graph_.read_attribute(handle, snapshot.entity, "code_arm_required");
+      if (required.status == PageEntityStatus::AVAILABLE && required.value == "off") return false;
+    }
+  }
+  return true;
+}
 bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action action, std::string_view code) {
   Pending next;
   next.origin = origin;
@@ -159,9 +176,7 @@ bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action actio
       return reject();
   } else
     return reject();
-  if (cfg_option_value(options, action == alarm::Action::DISARM ? "pin_disarm" : "pin_arm") != "0" &&
-      code.empty())
-    return reject();
+  if (code.empty() && requires_pin(handle, action)) return reject();
   next.code_size = code.size();
   if (!code.empty()) std::memcpy(next.code, code.data(), code.size());
   wipe(pending_);
@@ -171,7 +186,7 @@ bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action actio
 }
 PageAlarmCommandResult PageAlarmCommands::loop() {
   if (dispatching_ || !pending_.present) return PageAlarmCommandResult::NONE;
-  if (!current(pending_)) {
+  if (!current(pending_) || (!pending_.code_size && requires_pin(pending_.origin.card(), pending_.action))) {
     cancel();
     return PageAlarmCommandResult::CANCELLED;
   }
