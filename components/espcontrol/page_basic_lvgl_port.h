@@ -675,6 +675,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.kind == BasicCardKind::TEXT || view.kind == BasicCardKind::CLIMATE ||
             view.kind == BasicCardKind::FAN_DIRECTION || view.kind == BasicCardKind::FAN_PRESET ||
             view.text_overlay || view.folder_mode == BasicFolderMode::TEXT ||
+            view.folder_mode == BasicFolderMode::MOWER || view.folder_mode == BasicFolderMode::STATUS ||
+            view.folder_mode == BasicFolderMode::ALARM ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
         if (view.kind == BasicCardKind::FLIGHTS)
@@ -1055,7 +1057,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::WIFI_QR ||
           (s.definition->definition.kind == BasicCardKind::CLEANING &&
            s.definition->definition.cleaning.mode != cleaning::Mode::STATUS) ||
-          s.definition->definition.kind == BasicCardKind::FOLDER ||
+          s.definition->definition.opens_subpage() ||
           s.definition->definition.kind == BasicCardKind::CLIMATE ||
           s.definition->definition.kind == BasicCardKind::PERCENT_SLIDER ||
           s.definition->definition.kind == BasicCardKind::ACTION ||
@@ -1150,7 +1152,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.kind == BasicCardKind::DURATION ||
                definition.kind == BasicCardKind::MEDIA_POSITION ||
                (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) ||
-               definition.folder_mode == BasicFolderMode::NUMBER ||
+               definition.folder_mode == BasicFolderMode::NUMBER || definition.folder_mode == BasicFolderMode::POSITION ||
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
@@ -2902,7 +2904,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     shell->pressed = shell->token;
     if (shell->token.back ||
-        (shell->definition && shell->definition->definition.kind == BasicCardKind::FOLDER)) {
+        (shell->definition && shell->definition->definition.opens_subpage())) {
       // Queue navigation on touch-down. Waiting for CLICKED first renders the
       // pressed old page and then waits for release before preparing the new one.
       // click() consumes the captured token, so release cannot navigate twice.
@@ -3065,7 +3067,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->actions_.slider_toggle(port->actions_.owner, origin, shell->button_press_connection);
       return;
     }
-    if(definition.kind==BasicCardKind::FOLDER) {
+    if(definition.opens_subpage()) {
       const auto target=port->store_.card(origin.card)->target;
       if(port->actions_.open&&target!=NO_PAGE)port->actions_.open(port->actions_.owner,origin,target);
     } else if ((definition.kind == BasicCardKind::FAN_DIRECTION ||

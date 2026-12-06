@@ -7,6 +7,8 @@
 #include <limits>
 
 #include "bounded_sensor_text.h"
+#include "bounded_percent_state.h"
+#include "page_alarm_policy.h"
 #include "button_grid_contract_generated.h"
 #include "button_grid_subpage_parser.h"
 #include "calendar_card_text.h"
@@ -15,6 +17,7 @@
 #include "media_playlist_match.h"
 #include "page_fan_mode.h"
 #include "page_media_group.h"
+#include "page_image_tile_policy.h"
 #include "page_modal_admission.h"
 #include "page_toggle_state.h"
 #include "timer_state_policy.h"
@@ -556,7 +559,25 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if(out.entity.empty())out.folder_mode=BasicFolderMode::CHILDREN;
       else {
         const auto kind=normalize_subpage_kind(cfg_option_value(options,"subpage_kind"));
-        out.folder_mode=kind=="climate"?BasicFolderMode::CLIMATE:kind=="lawn_mower"?BasicFolderMode::MOWER:BasicFolderMode::ENTITY;
+        if (kind == "weather") {
+          out.kind = BasicCardKind::WEATHER;
+          out.weather = {BasicWeatherMode::CURRENT, false};
+          out.folder_mode = BasicFolderMode::PREVIEW;
+        } else if (kind == "image" && page_image_entity_kind(out.entity) != PageImageEntityKind::UNSUPPORTED) {
+          out.kind = BasicCardKind::IMAGE;
+          out.image = {};
+          out.image.label = true;
+          out.folder_mode = BasicFolderMode::PREVIEW;
+        } else if (kind == "cover" && precision == "position") {
+          out.folder_mode = BasicFolderMode::POSITION;
+          out.unit = "%";
+        } else if (kind == "alarm" || kind == "cover") {
+          out.folder_mode = kind == "alarm" ? BasicFolderMode::ALARM : BasicFolderMode::STATUS;
+        } else if (kind == "lawn_mower") {
+          out.folder_mode = BasicFolderMode::MOWER;
+        } else {
+          out.folder_mode = kind == "climate" ? BasicFolderMode::CLIMATE : BasicFolderMode::ENTITY;
+        }
       }
       out.active_color=true;
     } else if(!out.sensor.empty())out.folder_mode=precision=="text"?BasicFolderMode::TEXT:BasicFolderMode::NUMBER;
@@ -601,6 +622,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     default:
       break;
   }
+  if (out.opens_subpage()) out.ha_input = false;
   out.confirmation = page_confirmation_policy(store, {store.generation(), id}).flags();
   if(out.kind==BasicCardKind::TEXT&&cfg_option_enabled(options,SENSOR_STATE_LABELS_OPTION)) {
     auto input=cfg_option_value(options,SENSOR_STATE_INPUT_OPTION),output=cfg_option_value(options,SENSOR_STATE_OUTPUT_OPTION);
@@ -1442,6 +1464,20 @@ BasicCardState read_basic_card(
     else {format_sensor_text(result.text,sizeof(result.text),primary.value,HA_STATE_TEXT_MAX_LEN);result.formatted_label=true;}
     return result;
   }
+  if (card.folder_mode == BasicFolderMode::ALARM || card.folder_mode == BasicFolderMode::STATUS ||
+      card.folder_mode == BasicFolderMode::MOWER) {
+    text_value(primary, false);
+    result.on |= available(primary) && on(primary.value);
+    if (card.folder_mode == BasicFolderMode::ALARM && primary.status == PageEntityStatus::AVAILABLE) {
+      result.on |= alarm::active(primary.value) || primary.value == "triggered";
+      if (const auto *caption = alarm::state_label(primary.value)) {
+        const auto *localized = translate ? translate(caption) : nullptr;
+        result.label = localized ? localized : caption;
+        result.formatted_label = false;
+      }
+    }
+    return result;
+  }
   if(card.kind==BasicCardKind::TEXT||folder_text){text_value(primary,!folder_text);return result;}
   if(card.kind==BasicCardKind::TOGGLE&&card.text_overlay) {
     result.unit={};if(result.on)text_value(find(state,handle,card.sensor),false);return result;
@@ -1456,6 +1492,17 @@ BasicCardState read_basic_card(
       while(end<input+primary.value.size()&&std::isspace(static_cast<unsigned char>(*end)))++end;
       if(end!=input&&end==input+primary.value.size())result.numeric=format_duration_value(result.number,sizeof(result.number),value,card.time_unit.empty()?unit.value:card.time_unit,duration_components);
     }
+    return result;
+  }
+  if (card.folder_mode == BasicFolderMode::POSITION) {
+    const auto position = card.entity.substr(0, 6) == "cover."
+        ? find(state, handle, card.entity, "current_position") : primary;
+    result.numeric = true;
+    uint8_t percent;
+    if (available(primary) && available(position) && parse_bounded_percent(position.value, percent))
+      std::snprintf(result.number, sizeof(result.number), "%u", percent);
+    else
+      std::snprintf(result.number, sizeof(result.number), "--");
     return result;
   }
   const auto number=action_number||card.kind==BasicCardKind::NUMBER||folder_number?primary:find(state,handle,card.sensor);
