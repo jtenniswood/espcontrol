@@ -18,7 +18,8 @@ inline std::string flights_driver_configured_title(const ParsedCfg &config) {
   if (config.label.empty() && cfg_option_value(config.options, "title_source") == "sensor") return {};
   const auto area = cfg_option_value(config.options, "area");
   const char *key = area == "entered" ? "flights_entered_area"
-    : area == "exited" ? "flights_exited_area" : "flights_current_in_area";
+    : area == "exited" ? "flights_exited_area"
+    : area == "radar_view" ? "flights_radar" : "flights_current_in_area";
   return config.label.empty() || config.label == espcontrol_i18n_key_en(key)
     ? espcontrol_i18n_key(key) : config.label;
 }

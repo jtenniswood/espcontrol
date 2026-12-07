@@ -4387,7 +4387,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "current",
           "entered",
-          "exited"
+          "exited",
+          "radar_view"
         ],
         "defaultValue": "current",
         "omitDefault": true
@@ -4410,6 +4411,21 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "auto",
           "custom"
+        ],
+        "defaultValue": "auto",
+        "omitDefault": true
+      },
+      {
+        "name": "range",
+        "label": "Radar range",
+        "kind": "choice",
+        "values": [
+          "auto",
+          "5",
+          "10",
+          "25",
+          "50",
+          "100"
         ],
         "defaultValue": "auto",
         "omitDefault": true
@@ -4452,7 +4468,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "area",
         "title_source",
-        "icon_source"
+        "icon_source",
+        "range"
       ]
     },
     "default": {
@@ -5229,6 +5246,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
   "rainfall_source": "rainfall_source",
+  "range": "range",
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",

@@ -264,6 +264,7 @@ flights=טיסות
 flights_current_in_area=כעת באזור
 flights_entered_area=נכנסו לאזור
 flights_exited_area=יצאו מהאזור
+flights_radar=מכ"ם
 flights_none=אין טיסות
 flights_unavailable=נתוני טיסה אינם זמינים
 flights_unknown_aircraft=מטוס לא ידוע

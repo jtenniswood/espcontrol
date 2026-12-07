@@ -263,6 +263,7 @@ flights=Рейси
 flights_current_in_area=Зараз у зоні
 flights_entered_area=Увійшли в зону
 flights_exited_area=Покинули зону
+flights_radar=Радар
 flights_none=Немає рейсів
 flights_unavailable=Дані про рейси недоступні
 flights_unknown_aircraft=Невідомий літак

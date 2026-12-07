@@ -6716,7 +6716,8 @@
             "values": [
               "current",
               "entered",
-              "exited"
+              "exited",
+              "radar_view"
             ],
             "defaultValue": "current",
             "omitDefault": true
@@ -6739,6 +6740,21 @@
             "values": [
               "auto",
               "custom"
+            ],
+            "defaultValue": "auto",
+            "omitDefault": true
+          },
+          {
+            "name": "range",
+            "label": "Radar range",
+            "kind": "choice",
+            "values": [
+              "auto",
+              "5",
+              "10",
+              "25",
+              "50",
+              "100"
             ],
             "defaultValue": "auto",
             "omitDefault": true
@@ -6781,7 +6797,8 @@
           "canonicalOptionOrder": [
             "area",
             "title_source",
-            "icon_source"
+            "icon_source",
+            "range"
           ]
         },
         "default": {

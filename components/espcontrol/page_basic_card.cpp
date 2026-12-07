@@ -353,8 +353,14 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.unit = {};
     out.sensor = {};
     const auto area = cfg_option_value(options, "area");
+    const bool radar = area == "radar_view";
+    const auto range = cfg_option_value(options, "range");
+    out.flights = {radar, static_cast<uint8_t>(
+        radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")
+            ? std::atoi(range.c_str()) : 0)};
     const char *title_key = area == "entered" ? "flights_entered_area"
-                            : area == "exited" ? "flights_exited_area" : "flights_current_in_area";
+                            : area == "exited" ? "flights_exited_area"
+                            : radar ? "flights_radar" : "flights_current_in_area";
     const bool sensor_title = out.label.empty() && cfg_option_value(options, "title_source") == "sensor";
     if (sensor_title) {
       out.default_label = "Flights";

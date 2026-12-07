@@ -78,6 +78,11 @@ struct BasicWeatherOptions {
   BasicWeatherMode mode;
   bool provider;
 };
+// Radar view of the Flights card; range_km 0 picks the range automatically.
+struct BasicFlightsOptions {
+  bool radar;
+  uint8_t range_km;
+};
 struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
@@ -93,6 +98,7 @@ struct BasicCardDefinition {
     BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
+    BasicFlightsOptions flights;
     cleaning::Options cleaning;
     bool calendar_time;
     ClockCardOptions clock;

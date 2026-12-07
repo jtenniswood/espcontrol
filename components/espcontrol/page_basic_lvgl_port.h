@@ -24,6 +24,7 @@
 #include "cover_art.h"
 #include "display_color.h"
 #include "display_utf8_case.h"
+#include "flights_radar_data.h"
 #include "light_temperature_color.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
@@ -104,6 +105,8 @@ struct PageBasicActions {
   bool (*bound)(void*, PageBindingToken){nullptr};
   void (*image)(void*, PageBindingToken){nullptr};
   void (*wifi_qr)(void*, PageBindingToken){nullptr};
+  // Optional flight list for the Flights card's Radar view.
+  void (*flights)(void*, PageBindingToken){nullptr};
   // Allocation-free admission into the demanded confirmation owner. The epoch
   // belongs to PRESSED and the selected direction is captured before opening.
   void (*confirmation)(void*, PageBindingToken, uint32_t pressed_connection, bool currently_on){nullptr};
@@ -173,6 +176,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     for(size_t i=0;i<Slots;++i){shells_[i].port=this;shells_[i].index=i;}
   }
   ~PageBasicLvglPort()override {
+    if (radar_timer_) lv_timer_delete(radar_timer_);
+    radar_timer_ = nullptr;
     retire_active();discard_prepared();
     for(size_t i=0;i<callbacks_;++i)
       lv_obj_remove_event_cb_with_user_data(widgets_[i].button,event,&shells_[i]);
@@ -923,6 +928,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     s.dragging=false;s.pending_target=-1;if(w.slider){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, true);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);}
     s.frame=nullptr;if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
+    radar_[index] = {};
     s.fill_percent=0;if(w.fill){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);lv_obj_set_size(w.fill,0,0);}
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
@@ -1055,6 +1061,8 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::ALARM ||
           s.definition->definition.kind == BasicCardKind::IMAGE ||
           s.definition->definition.kind == BasicCardKind::WIFI_QR ||
+          (s.definition->definition.kind == BasicCardKind::FLIGHTS &&
+           s.definition->definition.flights.radar && actions_.flights) ||
           (s.definition->definition.kind == BasicCardKind::CLEANING &&
            s.definition->definition.cleaning.mode != cleaning::Mode::STATUS) ||
           s.definition->definition.opens_subpage() ||
@@ -1432,6 +1440,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       update_image(s, value);
     else if (inline_qr)
       update_qr(s);
+    else if (flights_radar(s))
+      update_radar(s);
     else if (w.forecast && definition.kind != BasicCardKind::MEDIA_COVER_ART)
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     if (!commit_seen) return;
@@ -2466,6 +2476,204 @@ class PageBasicLvglPort final:public PageRendererPort {
         shell.definition->definition.qr_tile && qr_tiles_)
       qr_tiles_->unbind(token);
   }
+  // Flights radar: drawn on the slot's spare canvas behind the count and
+  // title. Aircraft move along their heading every second between updates.
+  struct RadarSlot {
+    std::vector<flights_radar::Plane> planes;
+    uint32_t revision{0};
+    bool loaded{false};
+    float range_km{10.0f};
+    uint32_t last_tick_ms{0};
+  };
+  static constexpr uint32_t RADAR_TICK_MS = 1000;
+  bool flights_radar(const Shell& shell) const {
+    return shell.token.binding && shell.definition &&
+           shell.definition->definition.kind == BasicCardKind::FLIGHTS &&
+           shell.definition->definition.flights.radar;
+  }
+  void update_radar(Shell& shell) {
+    const auto& w = widgets_[shell.index];
+    if (!w.forecast) return;
+    auto& radar = radar_[shell.index];
+    const auto& definition = shell.definition->definition;
+    const ConfigurationHandle handle{shell.token.configuration, shell.token.card};
+    PageEntityValue data;
+    for (size_t ordinal = 0; ordinal < state_.dependency_count(handle); ++ordinal) {
+      const auto value = state_.dependency(handle, ordinal);
+      if (value.entity == definition.entity && value.attribute == "radar") data = value;
+    }
+    const bool available = data.status == PageEntityStatus::AVAILABLE;
+    if (!radar.loaded || radar.revision != data.revision) {
+      auto fresh = available ? flights_radar::parse(std::string(
+          data.value.substr(0, flights_radar::MAX_INPUT_LEN))) : std::vector<flights_radar::Plane>{};
+      flights_radar::carry_tracks(radar.planes, fresh);
+      flights_radar::assign_colors(radar.planes, fresh);
+      radar.planes = std::move(fresh);
+      flights_radar::shared_colors().publish(definition.entity, radar.planes);
+      radar.range_km = definition.flights.range_km
+          ? static_cast<float>(definition.flights.range_km) : flights_radar::auto_range_km(radar.planes);
+      radar.revision = data.revision;
+      radar.loaded = true;
+      radar.last_tick_ms = lv_tick_get();
+#ifdef ESP_LOGD
+      ESP_LOGD("flights", "%.*s radar: %u aircraft", static_cast<int>(definition.entity.size()),
+               definition.entity.data(), static_cast<unsigned>(radar.planes.size()));
+#endif
+    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
+    lv_obj_update_layout(w.button);
+    const auto content_width = lv_obj_get_content_width(w.button);
+    const auto content_height = lv_obj_get_content_height(w.button);
+    const auto side = std::max<int32_t>(1, std::min(content_width, content_height));
+    lv_obj_set_style_bg_opa(w.forecast, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_radius(w.forecast, 0, LV_PART_MAIN);
+    lv_obj_set_size(w.forecast, side, side);
+    lv_obj_set_pos(w.forecast, (content_width - side) / 2, (content_height - side) / 2);
+    lv_obj_move_background(w.forecast);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
+    lv_obj_invalidate(w.forecast);
+    if (!radar_timer_) radar_timer_ = lv_timer_create(radar_tick, RADAR_TICK_MS, this);
+  }
+  static void radar_tick(lv_timer_t* timer) {
+    auto* port = static_cast<PageBasicLvglPort*>(lv_timer_get_user_data(timer));
+    bool any = false;
+    const uint32_t now = lv_tick_get();
+    for (size_t i = 0; i < Slots; ++i) {
+      auto& shell = port->shells_[i];
+      if (!port->flights_radar(shell)) continue;
+      any = true;
+      auto& radar = port->radar_[i];
+      const float seconds = static_cast<float>(now - radar.last_tick_ms) / 1000.0f;
+      radar.last_tick_ms = now;
+      // Skip large gaps (for example after the screen was busy) instead of jumping.
+      if (radar.planes.empty() || seconds > 10.0f) continue;
+      for (auto& plane : radar.planes) flights_radar::advance(plane, seconds);
+      if (port->widgets_[i].forecast) lv_obj_invalidate(port->widgets_[i].forecast);
+    }
+    if (!any) {
+      port->radar_timer_ = nullptr;
+      lv_timer_delete(timer);
+    }
+  }
+  void radar_event(Shell& shell, lv_event_t* event) {
+    if (lv_event_get_code(event) != LV_EVENT_DRAW_MAIN) return;
+    auto* canvas = widgets_[shell.index].forecast;
+    auto* layer = lv_event_get_layer(event);
+    lv_area_t area;
+    lv_obj_get_coords(canvas, &area);
+    const int32_t side = std::min(lv_area_get_width(&area), lv_area_get_height(&area));
+    if (side < 8) return;
+    const auto color = lv_obj_get_style_text_color(widgets_[shell.index].button, LV_PART_MAIN);
+    const auto circle = [&](float cx, float cy, int32_t size, lv_opa_t fill, lv_opa_t border) {
+      lv_draw_rect_dsc_t dsc;
+      lv_draw_rect_dsc_init(&dsc);
+      dsc.radius = LV_RADIUS_CIRCLE;
+      dsc.bg_color = color;
+      dsc.bg_opa = fill;
+      dsc.border_color = color;
+      dsc.border_width = border ? 1 : 0;
+      dsc.border_opa = border;
+      const int32_t x = area.x1 + static_cast<int32_t>(cx) - size / 2;
+      const int32_t y = area.y1 + static_cast<int32_t>(cy) - size / 2;
+      const lv_area_t box{x, y, x + size - 1, y + size - 1};
+      lv_draw_rect(layer, &dsc, &box);
+    };
+    const float half = static_cast<float>(side) / 2.0f;
+    circle(half, half, side, LV_OPA_TRANSP, LV_OPA_30);
+    circle(half, half, side / 2, LV_OPA_TRANSP, LV_OPA_30);
+    circle(half, half, 4, LV_OPA_50, LV_OPA_TRANSP);
+    const auto& radar = radar_[shell.index];
+    const float side_f = static_cast<float>(side);
+    const auto project = [&](float east_km, float north_km) {
+      return flights_radar::project(east_km, north_km, radar.range_km, side_f);
+    };
+    lv_draw_line_dsc_t line;
+    lv_draw_line_dsc_init(&line);
+    line.color = color;
+    line.width = std::max<int32_t>(1, side / 110);
+    line.round_start = 1;
+    line.round_end = 1;
+    lv_draw_triangle_dsc_t shape;
+    lv_draw_triangle_dsc_init(&shape);
+    shape.color = color;
+    shape.opa = LV_OPA_COVER;
+    // A small plane pointing north, as triangles in units of its length.
+    static constexpr float PLANE[][6] = {
+        {0.0f, -0.5f, -0.07f, -0.3f, 0.07f, -0.3f},     // nose
+        {-0.07f, -0.3f, 0.07f, -0.3f, -0.07f, 0.35f},   // body
+        {0.07f, -0.3f, 0.07f, 0.35f, -0.07f, 0.35f},
+        {0.0f, -0.15f, -0.5f, 0.12f, 0.5f, 0.12f},      // wings
+        {0.0f, 0.2f, -0.2f, 0.45f, 0.2f, 0.45f},        // tail
+    };
+    const float plane_size = static_cast<float>(std::max<int32_t>(10, side / 12));
+    // A helicopter pointing north: tail boom and tail rotor as triangles; the
+    // round cabin and crossed main rotor are drawn separately.
+    static constexpr float HELI[][6] = {
+        {-0.05f, 0.05f, 0.05f, 0.05f, -0.03f, 0.48f},  // tail boom
+        {0.05f, 0.05f, 0.03f, 0.48f, -0.03f, 0.48f},
+        {-0.14f, 0.42f, 0.14f, 0.42f, 0.14f, 0.5f},    // tail rotor
+        {-0.14f, 0.42f, 0.14f, 0.5f, -0.14f, 0.5f},
+    };
+    for (const auto& plane : radar.planes) {
+      const auto head = project(plane.east_km, plane.north_km);
+      const auto plane_color = lv_color_hex(correct_display_color(
+          flights_radar::PLANE_COLORS[plane.color % flights_radar::PLANE_COLOR_COUNT],
+          theme_.red_percent, theme_.green_percent, theme_.blue_percent));
+      line.color = plane_color;
+      shape.color = plane_color;
+      // Track: the reported positions, fading out towards the oldest.
+      const size_t points = plane.track.size();
+      for (size_t i = 0; i < points; ++i) {
+        const auto from = project(plane.track[i].east_km, plane.track[i].north_km);
+        const auto to = i + 1 < points ? project(plane.track[i + 1].east_km, plane.track[i + 1].north_km) : head;
+        if (!from.visible && !to.visible) continue;
+        line.opa = static_cast<lv_opa_t>(LV_OPA_20 + (LV_OPA_60 - LV_OPA_20) * (i + 1) / points);
+        line.p1 = {static_cast<lv_value_precise_t>(area.x1 + from.x), static_cast<lv_value_precise_t>(area.y1 + from.y)};
+        line.p2 = {static_cast<lv_value_precise_t>(area.x1 + to.x), static_cast<lv_value_precise_t>(area.y1 + to.y)};
+        lv_draw_line(layer, &line);
+      }
+      if (!head.visible) continue;
+      const auto at = [&](float x, float y) {
+        const auto offset = flights_radar::rotate_to_heading(x * plane_size, y * plane_size, plane.heading_deg);
+        return lv_point_precise_t{static_cast<lv_value_precise_t>(area.x1 + head.x + offset.x),
+                                  static_cast<lv_value_precise_t>(area.y1 + head.y + offset.y)};
+      };
+      if (plane.helicopter) {
+        for (const auto& triangle : HELI) {
+          for (int corner = 0; corner < 3; ++corner) shape.p[corner] = at(triangle[corner * 2], triangle[corner * 2 + 1]);
+          lv_draw_triangle(layer, &shape);
+        }
+        const auto cabin = at(0.0f, -0.1f);
+        lv_draw_rect_dsc_t body;
+        lv_draw_rect_dsc_init(&body);
+        body.radius = LV_RADIUS_CIRCLE;
+        body.bg_color = plane_color;
+        body.bg_opa = LV_OPA_COVER;
+        const int32_t d = std::max<int32_t>(4, static_cast<int32_t>(plane_size * 0.4f));
+        const int32_t bx = static_cast<int32_t>(cabin.x) - d / 2, by = static_cast<int32_t>(cabin.y) - d / 2;
+        const lv_area_t box{bx, by, bx + d - 1, by + d - 1};
+        lv_draw_rect(layer, &body, &box);
+        line.opa = LV_OPA_COVER;
+        line.p1 = at(-0.36f, -0.46f);
+        line.p2 = at(0.36f, 0.26f);
+        lv_draw_line(layer, &line);
+        line.p1 = at(0.36f, -0.46f);
+        line.p2 = at(-0.36f, 0.26f);
+        lv_draw_line(layer, &line);
+        continue;
+      }
+      for (const auto& triangle : PLANE) {
+        for (int corner = 0; corner < 3; ++corner) {
+          const auto offset = flights_radar::rotate_to_heading(triangle[corner * 2] * plane_size,
+                                                                triangle[corner * 2 + 1] * plane_size,
+                                                                plane.heading_deg);
+          shape.p[corner] = {static_cast<lv_value_precise_t>(area.x1 + head.x + offset.x),
+                             static_cast<lv_value_precise_t>(area.y1 + head.y + offset.y)};
+        }
+        lv_draw_triangle(layer, &shape);
+      }
+    }
+  }
   void update_qr(Shell& shell) {
     if (!shell.definition || shell.definition->definition.kind != BasicCardKind::WIFI_QR ||
         !shell.definition->definition.qr_tile || !qr_tiles_)
@@ -2836,6 +3044,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->cover_event(*shell, event);
       return;
     }
+    if (port->flights_radar(*shell)) {
+      port->radar_event(*shell, event);
+      return;
+    }
     if (lv_event_get_code(event) != LV_EVENT_DRAW_MAIN || !shell->frame) return;
     const auto token = shell->token;
     const auto count = shell->frame->count;
@@ -2976,6 +3188,11 @@ class PageBasicLvglPort final:public PageRendererPort {
           return;
         }
       }
+    }
+    if (definition.kind == BasicCardKind::FLIGHTS) {
+      if (definition.flights.radar && port->actions_.flights)
+        port->actions_.flights(port->actions_.owner, origin);
+      return;
     }
     if (definition.kind == BasicCardKind::WIFI_QR) {
       if (!definition.qr_payload().empty() && port->actions_.wifi_qr)
@@ -3135,6 +3352,8 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageQrTileView* qr_tiles_{nullptr};
   uint64_t seen_qr_tiles_{0};
   std::array<Shell, Slots> shells_{};
+  std::array<RadarSlot, Slots> radar_{};
+  lv_timer_t* radar_timer_{nullptr};
   Arena active_, staged_;
   PageStore store_;
   bool initialized_{false}, media_layout_dirty_{false}, media_finishing_{false}, seen_screen_locked_{false};

@@ -2289,3 +2289,8 @@ add_test(NAME clock_bar_subscription_test COMMAND
 add_test(NAME clock_bar_sensor_icon_test COMMAND
   ${CMAKE_COMMAND} -E env CXX=${CMAKE_CXX_COMPILER}
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/clock_bar_sensor_icon_test.py)
+add_executable(flights_radar_data_test flights_radar_data_test.cpp)
+target_compile_features(flights_radar_data_test PRIVATE cxx_std_17)
+target_compile_options(flights_radar_data_test PRIVATE -Wall -Wextra -Werror)
+target_include_directories(flights_radar_data_test PRIVATE ../../components/espcontrol)
+add_test(NAME flights_radar_data_test COMMAND flights_radar_data_test)
