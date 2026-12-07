@@ -1720,7 +1720,9 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
     const auto area = cfg_option_value(p.options, "area");
     const bool sensor_title = cfg_option_value(p.options, "title_source") == "sensor";
     const bool custom_icon = cfg_option_value(p.options, "icon_source") == "custom";
-    p.options = area == "entered" || area == "exited" ? "area=" + area : "";
+    const bool radar = area == "radar_view";
+    const auto range = cfg_option_value(p.options, "range");
+    p.options = area == "entered" || area == "exited" || radar ? "area=" + area : "";
     if (sensor_title) {
       if (!p.options.empty()) p.options += ",";
       p.options += "title_source=sensor";
@@ -1728,6 +1730,9 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
     if (custom_icon) {
       if (!p.options.empty()) p.options += ",";
       p.options += "icon_source=custom";
+    }
+    if (radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")) {
+      p.options += ",range=" + range;
     }
   } else if (p.type == "timer") {
     p.options = card_supporting_information_options("timer", p.options);

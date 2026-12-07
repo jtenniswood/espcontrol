@@ -60,6 +60,21 @@
     }
   },
   {
+    "name": "flights: radar view with fixed range",
+    "input": "~sensor.espcontrol_flight_radar,Current%20in%20area,Travel,Auto,,,flights,,area%3Dradar_view%2Crange%3D25",
+    "expected": {
+      "entity": "sensor.espcontrol_flight_radar",
+      "label": "Current in area",
+      "icon": "Travel",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "flights",
+      "precision": "",
+      "options": "area=radar_view,range=25"
+    }
+  },
+  {
     "name": "timer: countdown",
     "input": "~timer.example,,Auto,Auto,,3,timer,,",
     "expected": {

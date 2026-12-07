@@ -130,6 +130,38 @@
       }
     },
     {
+      "name": "flights: radar view with fixed range",
+      "sourceKind": "contract",
+      "sourceType": "flights",
+      "mode": "radar view with fixed range",
+      "canonicalType": "flights",
+      "web": {
+        "registration": "flights",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "1d154cf95e9c13bf"
+        }
+      },
+      "firmware": {
+        "family": "FLIGHTS"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
       "name": "timer: countdown",
       "sourceKind": "contract",
       "sourceType": "timer",

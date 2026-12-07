@@ -1,0 +1,167 @@
+#include <cassert>
+#include <cmath>
+#include <string>
+
+#include "flights_radar_data.h"
+
+using namespace espcontrol::flights_radar;
+
+static bool near(float a, float b, float tolerance = 0.01f) { return std::fabs(a - b) <= tolerance; }
+
+static void parses_template_output() {
+  const auto planes = parse("BAW123|3.5|-4.25|270|450|35000;N123AB|-1|2|0|90|1500");
+  assert(planes.size() == 2);
+  assert(planes[0].id == "BAW123");
+  assert(near(planes[0].east_km, 3.5f));
+  assert(near(planes[0].north_km, -4.25f));
+  assert(near(planes[0].heading_deg, 270.0f));
+  assert(near(planes[0].speed_kt, 450.0f));
+  assert(near(planes[0].altitude_ft, 35000.0f));
+  assert(planes[1].id == "N123AB");
+  assert(planes[0].origin.empty() && planes[0].destination.empty());
+  const auto routed = parse("BAW123|1|2|90|400|30000|London|M\xC3\xA1laga;X|1|1|0|0|0||JFK;"
+                            "Y|1|1|0|0|0|ABCDEFGHIJKLMNOPQRSTUVWXYZ01234\xC3\xA9xyz");
+  assert(routed[0].origin == "London" && routed[0].destination == "M\xC3\xA1laga");
+  assert(routed[1].origin.empty() && routed[1].destination == "JFK");
+  const auto climbing = parse("A|1|1|0|0|0|||1200;B|1|1|0|0|0|||-900;C|1|1|0|0|0|||100;D|1|1|0|0|0");
+  assert(climb_direction(climbing[0]) == 1 && climb_direction(climbing[1]) == -1);
+  assert(climb_direction(climbing[2]) == 0 && climb_direction(climbing[3]) == 0);
+  const auto kinds = parse("A|1|1|0|0|0||||h;B|1|1|0|0|0||||;C|1|1|0|0|0");
+  assert(kinds[0].helicopter && !kinds[1].helicopter && !kinds[2].helicopter);
+  // 31 ASCII bytes + "é" would split at 32, so the cut lands before the "é".
+  assert(routed[2].origin == "ABCDEFGHIJKLMNOPQRSTUVWXYZ01234" && routed[2].destination.empty());
+}
+
+static void skips_rows_without_position() {
+  assert(parse("").empty());
+  assert(parse(";;").empty());
+  assert(parse("X|None|2|0|0|0").empty());
+  assert(parse("X|1").empty());
+  const auto planes = parse("X|1|2;Y|bad|2;Z|0|0|None|-5|abc");
+  assert(planes.size() == 2);
+  assert(planes[0].speed_kt == 0.0f);
+  assert(planes[1].id == "Z");
+  assert(planes[1].speed_kt == 0.0f);
+  assert(planes[1].heading_deg == 0.0f);
+}
+
+static void caps_planes_and_ids() {
+  std::string text;
+  for (int i = 0; i < 30; ++i) text += "P" + std::to_string(i) + "|1|1|0|0|0;";
+  assert(parse(text).size() == MAX_PLANES);
+  assert(parse("ABCDEFGHIJKLMNOPQRSTUVWXYZ|1|1")[0].id.size() == MAX_ID_LEN);
+}
+
+static void picks_ranges() {
+  assert(auto_range_km({}) == 5.0f);
+  assert(auto_range_km(parse("A|3|4")) == 10.0f);  // 5 km away needs a little margin
+  assert(auto_range_km(parse("A|0|20;B|0|-9")) == 25.0f);
+  assert(auto_range_km(parse("A|0|1000")) == 400.0f);
+  assert(configured_range_km("") == 0.0f);
+  assert(configured_range_km("auto") == 0.0f);
+  assert(configured_range_km("-3") == 0.0f);
+  assert(configured_range_km("25") == 25.0f);
+}
+
+static void moves_along_heading() {
+  auto planes = parse("A|0|0|90|360|0;B|0|0|0|0|0");
+  advance(planes[0], 10.0f);  // 360 kt = 0.1852 km/s east
+  assert(near(planes[0].east_km, 1.852f));
+  assert(near(planes[0].north_km, 0.0f));
+  advance(planes[1], 10.0f);  // no speed, no movement
+  assert(planes[1].east_km == 0.0f && planes[1].north_km == 0.0f);
+}
+
+static void projects_north_up() {
+  const auto centre = project(0, 0, 10, 100);
+  assert(centre.visible && near(centre.x, 50) && near(centre.y, 50));
+  const auto north_east = project(5, 5, 10, 100);
+  assert(north_east.visible && near(north_east.x, 75) && near(north_east.y, 25));
+  assert(!project(10, 10, 10, 100).visible);  // outside the outer ring
+  assert(!project(0, 0, 0, 100).visible);
+}
+
+static void keeps_tracks_by_id() {
+  auto first = parse("A|0|0|90|0|0;B|5|5|0|0|0");
+  assert(first[0].track.size() == 1);
+  auto second = parse("B|5|6|0|0|0;A|1|0|90|0|0;C|2|2|0|0|0");
+  carry_tracks(first, second);
+  assert(second[0].track.size() == 2 && near(second[0].track[0].north_km, 5) && near(second[0].track[1].north_km, 6));
+  assert(second[1].track.size() == 2 && near(second[1].track[1].east_km, 1));
+  assert(second[2].track.size() == 1);  // new aircraft starts a fresh track
+  auto repeat = parse("A|1|0|90|0|0");
+  carry_tracks(second, repeat);
+  assert(repeat[0].track.size() == 2);  // an unchanged report adds no point
+  std::vector<Plane> previous = repeat;
+  for (int i = 0; i < 30; ++i) {
+    auto next = parse("A|" + std::to_string(i + 2) + "|0|90|0|0");
+    carry_tracks(previous, next);
+    previous = next;
+  }
+  assert(previous[0].track.size() == MAX_TRACK_POINTS);
+  assert(near(previous[0].track.back().east_km, 31));
+  auto unnamed = parse("|1|1;|2|2");
+  auto unnamed_next = parse("|1|2;|2|3");
+  carry_tracks(unnamed, unnamed_next);
+  assert(unnamed_next[0].track.size() == 1);
+}
+
+static void rotates_plane_shape() {
+  const auto east = rotate_to_heading(0, -10, 90);  // nose of a plane flying east
+  assert(near(east.x, 10) && near(east.y, 0));
+  const auto south = rotate_to_heading(0, -10, 180);
+  assert(near(south.x, 0) && near(south.y, 10));
+}
+
+static void assigns_stable_distinct_colors() {
+  std::vector<Plane> none;
+  auto first = parse("A|0|0;B|1|1;C|2|2;D|3|3");
+  carry_tracks(none, first);
+  assign_colors(none, first);
+  for (size_t i = 0; i < first.size(); ++i)
+    for (size_t j = i + 1; j < first.size(); ++j) assert(first[i].color != first[j].color);
+  auto second = parse("C|2|3;E|4|4;A|0|1");
+  carry_tracks(first, second);
+  assign_colors(first, second);
+  assert(second[0].color == first[2].color);
+  assert(second[2].color == first[0].color);
+  assert(second[1].color != second[0].color && second[1].color != second[2].color);
+  std::string many;
+  for (int i = 0; i < 15; ++i) many += "P" + std::to_string(i) + "|1|1;";
+  auto crowded = parse(many);
+  assign_colors(none, crowded);
+  for (const auto &plane : crowded) assert(plane.color < PLANE_COLOR_COUNT);
+  for (size_t i = 0; i < PLANE_COLOR_COUNT; ++i)
+    for (size_t j = i + 1; j < PLANE_COLOR_COUNT; ++j) assert(crowded[i].color != crowded[j].color);
+}
+
+static void shares_colors_with_the_list() {
+  ColorBook book;
+  auto planes = parse("A|0|0;B|1|1;|2|2");
+  assign_colors({}, planes);
+  book.publish("sensor.radar", planes);
+  const auto revision = book.revision;
+  assert(book.color("sensor.radar", "A", 5) == planes[0].color);
+  assert(book.color("sensor.radar", "B", 5) == planes[1].color);
+  assert(book.color("sensor.radar", "", 2) == 2);
+  assert(book.color("sensor.other", "A", 3) == 3);
+  book.publish("sensor.radar", planes);
+  assert(book.revision == revision);  // unchanged colours keep the revision
+  book.publish("sensor.radar", parse("C|0|0"));
+  assert(book.revision != revision);
+  assert(book.color("sensor.radar", "A", 4) == 4);
+}
+
+int main() {
+  shares_colors_with_the_list();
+  assigns_stable_distinct_colors();
+  keeps_tracks_by_id();
+  rotates_plane_shape();
+  parses_template_output();
+  skips_rows_without_position();
+  caps_planes_and_ids();
+  picks_ranges();
+  moves_along_heading();
+  projects_north_up();
+  return 0;
+}

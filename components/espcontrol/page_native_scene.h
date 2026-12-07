@@ -1292,6 +1292,9 @@ private:
     a.wifi_qr = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::WIFI_QR);
     };
+    a.flights = [](void *o, PageBindingToken t) {
+      self(o).open(t, ControlModalKind::FLIGHTS);
+    };
     a.media = [](void *o, PageBindingToken t, uint32_t c) {
       auto &s = self(o);
       s.prioritize_tap(s.commands_.request_media(t, c));
@@ -1396,6 +1399,7 @@ private:
     PAGE_NATIVE_RESOLVER(alarm, PageAlarmModalEnvironment);
     PAGE_NATIVE_RESOLVER(image, PageExpandedImageModalEnvironment);
     PAGE_NATIVE_RESOLVER(wifi, PageWifiQrModalEnvironment);
+    PAGE_NATIVE_RESOLVER(flights, PageWifiQrModalEnvironment);
 #undef PAGE_NATIVE_RESOLVER
     s.media.owner = this;
     s.media.resolve = [](void *o, PageModalToken t, const ParsedCfg &c,

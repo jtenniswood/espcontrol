@@ -3,9 +3,10 @@
   "allowInSubpage": true,
   "domains": ["sensor"],
   "options": [
-    {"name": "area", "label": "Area view", "kind": "choice", "values": ["current", "entered", "exited"], "defaultValue": "current", "omitDefault": true},
+    {"name": "area", "label": "Area view", "kind": "choice", "values": ["current", "entered", "exited", "radar_view"], "defaultValue": "current", "omitDefault": true},
     {"name": "title_source", "label": "Title source", "kind": "choice", "values": ["view", "sensor"], "defaultValue": "view", "omitDefault": true},
-    {"name": "icon_source", "label": "Icon source", "kind": "choice", "values": ["auto", "custom"], "defaultValue": "auto", "omitDefault": true}
+    {"name": "icon_source", "label": "Icon source", "kind": "choice", "values": ["auto", "custom"], "defaultValue": "auto", "omitDefault": true},
+    {"name": "range", "label": "Radar range", "kind": "choice", "values": ["auto", "5", "10", "25", "50", "100"], "defaultValue": "auto", "omitDefault": true}
   ],
   "normalization": {
     "fields": {
@@ -20,7 +21,7 @@
       "options": {"policy": "keep"}
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["area", "title_source", "icon_source"]
+    "canonicalOptionOrder": ["area", "title_source", "icon_source", "range"]
   },
   "default": {
     "entity": "", "label": "Current in area", "icon": "Travel", "icon_on": "Auto",

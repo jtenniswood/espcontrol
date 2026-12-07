@@ -10,13 +10,37 @@ import {
   cardContractDomains,
 } from "../generated/card_contract";
 
-// Shows a flight count from a Home Assistant sensor.
+// Shows a flight count from a Home Assistant sensor, or a live radar of
+// nearby aircraft from the template sensor described in the docs.
 
 const AREA_VIEWS = {
   current: { sensor: "sensor.flightradar24_current_in_area", template: "sensor.espcontrol_flights", icon: "material-symbol-travel" },
   entered: { sensor: "sensor.flightradar24_entered_area", template: "sensor.espcontrol_flights_entered", icon: "material-symbol-connecting-airports" },
   exited: { sensor: "sensor.flightradar24_exited_area", template: "sensor.espcontrol_flights_exited", icon: "material-symbol-airplanemode-inactive" },
+  radar_view: { sensor: "sensor.espcontrol_flight_radar", template: "sensor.espcontrol_flight_radar", icon: "material-symbol-travel" },
 };
+
+const RADAR_RANGES: [string, string][] = [
+  ["auto", "Automatic"], ["5", "5 km"], ["10", "10 km"], ["25", "25 km"], ["50", "50 km"], ["100", "100 km"],
+];
+
+// Static sample for the setup-page preview, drawn like the panel: one colour per
+// plane (the panel's first three), a fading track behind each, nose on heading.
+const RADAR_PLANE_SHAPE = "0,-4.5 .8,-2.5 .8,-.8 4.5,1 4.5,1.8 .8,1 .8,3 2,4 2,4.6 0,4.1 " +
+  "-2,4.6 -2,4 -.8,3 -.8,1 -4.5,1.8 -4.5,1 -.8,-.8 -.8,-2.5";
+const RADAR_PREVIEW_PLANES = [
+  { color: "#FF9F43", x: 68, y: 30, heading: 240, track: "87,22 82,23 75,26" },
+  { color: "#2ED8C3", x: 28, y: 62, heading: 30, track: "22,79 23,73 25,67" },
+  { color: "#FF6B9D", x: 57, y: 78, heading: 100, track: "34,72 41,74 49,77" },
+];
+const RADAR_PREVIEW_HTML = '<svg class="sp-flights-radar" viewBox="0 0 100 100" aria-hidden="true">' +
+  '<circle cx="50" cy="50" r="48"/><circle cx="50" cy="50" r="24"/>' +
+  '<circle class="sp-flights-radar-home" cx="50" cy="50" r="2"/>' +
+  RADAR_PREVIEW_PLANES.map((p) =>
+    '<polyline class="sp-flights-radar-track" style="stroke:' + p.color + '" points="' + p.track + " " + p.x + "," + p.y + '"/>' +
+    '<polygon class="sp-flights-radar-plane" style="fill:' + p.color + '" points="' + RADAR_PLANE_SHAPE +
+    '" transform="translate(' + p.x + " " + p.y + ") rotate(" + p.heading + ') scale(.9)"/>').join("") +
+  "</svg>";
 
 function flightsViewTitles() {
   return FLIGHTS_TITLES[state.language as keyof typeof FLIGHTS_TITLES] ?? FLIGHTS_TITLES.en;
@@ -28,7 +52,7 @@ function usesViewTitle(label: string, options: string, area: keyof typeof AREA_V
 
 function flightsArea(options: string): keyof typeof AREA_VIEWS {
   const area = configOptionValue(options, "area");
-  return area === "entered" || area === "exited" ? area : "current";
+  return area === "entered" || area === "exited" || area === "radar_view" ? area : "current";
 }
 
 function flightsCustomIcon(icon: string, options: string): string {
@@ -91,6 +115,17 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
       });
       helpers.requireEntityDomain(entity.input, ["sensor"], "Choose a sensor entity (sensor.*).");
 
+      if (area === "radar_view") {
+        const range = configOptionValue(b.options, "range");
+        const rangeField = helpers.selectField("Radar Range", helpers.idPrefix + "flights-range", RADAR_RANGES,
+          RADAR_RANGES.some(([value]) => value === range) ? range : "auto",
+          function (this: HTMLSelectElement) {
+            b.options = setConfigOptionValue(b.options, "range", this.value === "auto" ? "" : this.value);
+            helpers.saveField("options", b.options);
+          });
+        panel.appendChild(rangeField.field);
+      }
+
       helpers.renderCardIconPicker(panel, b, helpers, {
         value: flightsCustomIcon(b.icon, b.options) || "Auto",
         onChange(button: typeof b, cardHelpers: typeof helpers, icon: string) {
@@ -125,6 +160,16 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
       const name = usesViewTitle(b.label, b.options, area) ? flightsViewTitles()[area] : b.label || (entityName
         ? entityName[0].toUpperCase() + entityName.slice(1)
         : "Flights");
+      if (area === "radar_view") {
+        return {
+          buttonClass: "sp-flights-card sp-flights-card-radar",
+          iconHtml: RADAR_PREVIEW_HTML + '<span class="sp-flights-reading">' +
+            '<span class="sp-flights-count">3</span>' +
+            '<span class="sp-flights-sublabel sp-card-sublabel">' + helpers.escHtml(name) + '</span></span>',
+          labelHtml: "",
+          labelEditable: false,
+        };
+      }
       return {
         buttonClass: "sp-flights-card",
         iconHtml: '<span class="sp-flights-reading">' +

@@ -161,7 +161,8 @@ class CardEmitter {
                (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
-               (pair(config.entity) && pair(config.entity, "friendly_name"));
+               (pair(config.entity) && pair(config.entity, "friendly_name") &&
+                (cfg_option_value(config.options, "area") != "radar_view" || pair(config.entity, "radar")));
       case Driver::SENSOR: {
         if (sensor_card_local_sensor(config) || context.runtime.type == Type::LOCAL_SENSOR) return true;
         if (config.sensor.empty()) return true;
