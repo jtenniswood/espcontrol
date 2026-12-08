@@ -15,9 +15,7 @@ class PageExpandedImageEnvironment : public PageImageEnvironment {
   virtual uint32_t cache_ttl_ms() const {
     return 0;
   }
-  virtual bool cache_skips_open_refresh() const {
-    return false;
-  }
+  virtual PageImageTargetSize preload_size(PageModalToken, uint32_t&) const { return {}; }
 };
 struct PageExpandedImageSnapshot {
   bool bound{false}, pending{false};
@@ -65,6 +63,10 @@ class PageExpandedImageSource final : public PageEntityObserver {
     if (same(record_.token, token)) return true;
     if (record_.token.opening) unbind(record_.token);
     if (record_.token.opening) return false;
+    const bool claimed = preload_.opening && preload_.configuration == token.configuration &&
+        preload_.card == token.card && images_.claim_preload(0, preload_, token);
+    cancel_preload();
+    preferred_ = {token.configuration, token.card};
     if (images_.acquire(token) != 0) return false;
     if (!origin_.valid(token)) {
       if (images_.bound_to(0, token)) images_.unbind(0);
@@ -73,6 +75,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
     reset();
     auto& r = record_;
     r.token = token;
+    r.check_preload = claimed;
     r.source = source;
     r.kind = page_image_entity_kind(source.entity);
     r.started = now_();
@@ -131,6 +134,9 @@ class PageExpandedImageSource final : public PageEntityObserver {
   void retire() {
     if (retiring_) return;
     retiring_ = true;
+    cancel_preload();
+    attempted_asset_ = 0;
+    preferred_ = {};
     if (record_.token.opening) unbind(record_.token);
     purge_cache();
     retiring_ = false;
@@ -167,7 +173,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
         r.endpoint != environment_.endpoint_generation())
       return result;
     const bool healthy = !r.stale_unavailable && !r.policy.camera_errors && !image.failed;
-    if (healthy && image.ready && image.asset) {
+    if (healthy && !r.check_preload && image.ready && image.asset) {
       result.status = PageImageTileStatus::READY;
       result.asset = image.asset;
       return result;
@@ -265,7 +271,11 @@ class PageExpandedImageSource final : public PageEntityObserver {
   void loop() {
     maintain_cache();
     auto& r = record_;
-    if (!now_ || !r.token.opening) return;
+    if (!now_) return;
+    if (!r.token.opening) {
+      maintain_preload();
+      return;
+    }
     const auto token = r.token;
     const auto serial = r.serial;
     if (!images_.owns(0, token)) {
@@ -297,9 +307,26 @@ class PageExpandedImageSource final : public PageEntityObserver {
       }
       return;
     }
+    if (r.check_preload && r.options.width && r.options.height) {
+      r.check_preload = false;
+      const auto url = page_image_select_source(graph_, {token.configuration, token.card}, r.source.entity,
+                                                r.kind, r.policy.picture_event, environment_.base_url());
+      const auto frame = images_.snapshot(0, token);
+      if (matches_cache_key() && url == cache_.url && (frame.pending || frame.ready) && !frame.failed) {
+        r.selected = url;
+        r.source_version = r.requested_source = 1;
+        r.policy.picture.modal_requested = r.policy.picture.latest;
+        r.policy.schedule.started();
+        r.dirty = r.forced = false;
+      } else {
+        images_.cancel_request(0, token, false);
+        if (!current(serial, token)) return;
+      }
+    }
     if (cache_.lease && r.options.width && r.options.height) try_cache();
     const auto image = images_.snapshot(0, token);
     if (image.ready && !image.pending && !image.failed && image.asset != r.handled_asset) {
+      cache_.fetched_at = now;
       r.handled_asset = image.asset;
       r.policy.picture.modal_applied = r.policy.picture.modal_requested;
       r.policy.expanded_finished(now, true);
@@ -356,8 +383,8 @@ class PageExpandedImageSource final : public PageEntityObserver {
           return;
         }
         if (!scheduled && !image_dirty && !changed && !r.policy.camera_errors &&
-            r.policy.last_tile_completed &&
-            static_cast<uint32_t>(now - r.policy.last_tile_completed) < 30000) {
+            ((r.policy.last_tile_completed && now - r.policy.last_tile_completed < 30000) ||
+             (image.ready && r.handled_asset == image.asset && now - cache_.fetched_at < 30000))) {
           r.dirty = false;
           return;
         }
@@ -384,6 +411,9 @@ class PageExpandedImageSource final : public PageEntityObserver {
     r.queued = r.retry = r.dirty = r.forced = r.failure_seen = false;
     r.policy.picture.modal_requested = r.policy.picture.latest;
     r.requested_source = r.source_version;
+#ifdef USE_ESP32
+    ESP_LOGD("image_cache", "foreground fetch");
+#endif
     r.policy.schedule.started();
     images_.request(0, token, url, r.options);
     // Transport callbacks can replace the scene; no borrowed state is used now.
@@ -396,9 +426,81 @@ class PageExpandedImageSource final : public PageEntityObserver {
     PageModalToken candidate;
     uint64_t lease{0}, asset{0};
     uint16_t width{0}, height{0};
-    uint32_t background{0}, endpoint{0}, connection{0}, closed_at{0};
+    uint32_t background{0}, endpoint{0}, connection{0}, closed_at{0}, fetched_at{0};
     bool fit{false};
   };
+  void cancel_preload() {
+    const auto token = preload_;
+    preload_ = {};
+    if (token.opening && images_.bound_to(0, token)) images_.unbind(0);
+  }
+  void maintain_preload() {
+    const auto now = now_();
+    if (!preload_.opening && static_cast<uint32_t>(now - preload_check_) < 250) return;
+    preload_check_ = now;
+    const auto tile = tiles_.preload_candidate(preferred_);
+    const PageModalToken token{tile.token.configuration, tile.token.binding, tile.token.card,
+                               ControlModalKind::IMAGE_CARD, true};
+    if (preload_.opening) {
+      if (!same(token, preload_) || !images_.current_binding(0, token) ||
+          tile.asset != attempted_asset_ || cache_.endpoint != environment_.endpoint_generation() ||
+          cache_.url != tile.url || cache_.picture.timestamp() != tile.picture->timestamp()) {
+        cancel_preload();
+        return;
+      }
+      const auto frame = images_.snapshot(0, token);
+      if (frame.pending) return;
+      if (frame.ready && !frame.failed && environment_.retain_cache(cache_.width, cache_.height)) {
+        cache_.asset = frame.asset;
+        cache_.fetched_at = cache_.closed_at = now;
+        images_.park(0, token, cache_.lease);
+      }
+      cancel_preload();
+      return;
+    }
+    if (!tile.asset || tile.asset == attempted_asset_ || !origin_.valid(token)) return;
+    uint32_t background = 0;
+    const auto size = environment_.preload_size(token, background);
+    const auto target = page_image_limit_size(size.width, size.height, environment_.maximum_source_side());
+    if (!target.width || !target.height) return;
+    if (cache_.lease && cache_.entity == tile.entity && cache_.url == tile.url &&
+        cache_.picture.timestamp() == tile.picture->timestamp() && cache_.width == target.width &&
+        cache_.height == target.height && cache_.fit == tile.fit && (!tile.fit || cache_.background == background) &&
+        (page_image_entity_kind(tile.entity) == PageImageEntityKind::IMAGE ||
+         now - cache_.fetched_at <= now - tile.completed_at)) {
+      attempted_asset_ = tile.asset;
+      return;
+    }
+    if (!environment_.retain_cache(target.width, target.height) ||
+        !environment_.request_allowed(target.width, target.height) ||
+        !images_.requestable() || !images_.vacant(0)) return;
+
+    // Copy tile-owned metadata before acquisition can cancel an old lease.
+    Cache next;
+    next.entity = tile.entity;
+    next.url = tile.url;
+    next.picture = *tile.picture;
+    next.fit = tile.fit;
+    next.width = target.width;
+    next.height = target.height;
+    next.background = background;
+    next.connection = graph_.connection_generation();
+    next.endpoint = environment_.endpoint_generation();
+    if (images_.acquire(token) != 0) return;
+    cache_ = std::move(next);  // request() replaces any previously parked surface.
+    preload_ = token;
+    attempted_asset_ = tile.asset;
+    PageImageOptions options;
+    options.width = target.width;
+    options.height = target.height;
+    options.background = background;
+    options.cover = !tile.fit;
+    options.priority = PageImagePriority::BACKGROUND;
+    std::string url(cache_.url);
+    options.max_source_dimension = page_image_size_source(url, target.width, target.height,
+                                                         environment_.maximum_source_side());
+    images_.request(0, token, url, options);
+  }
   void maintain_cache() {
     if (!cache_.lease) return;
     const auto ttl = environment_.cache_ttl_ms();
@@ -423,15 +525,19 @@ class PageExpandedImageSource final : public PageEntityObserver {
     cache_.connection = frame.connection;
     cache_.picture = record_.policy.picture;
   }
-  void try_cache() {
-    auto& r = record_;
-    const bool key =
+  bool matches_cache_key() const {
+    const auto& r = record_;
+    return cache_.endpoint == environment_.endpoint_generation() &&
+        cache_.connection == graph_.connection_generation() &&
         cache_.entity == r.source.entity && cache_.width == r.options.width &&
         cache_.height == r.options.height && cache_.fit == r.source.fit &&
         (!r.source.fit || cache_.background == r.options.background) && !r.policy.unavailable &&
         !r.stale_unavailable && !r.policy.camera_errors && r.policy.primary_seeded &&
         (r.kind != PageImageEntityKind::IMAGE || cache_.picture.timestamp() == r.policy.picture.timestamp());
-    if (!key) {
+  }
+  void try_cache() {
+    auto& r = record_;
+    if (!matches_cache_key()) {
       purge_cache();
       return;
     }
@@ -446,8 +552,21 @@ class PageExpandedImageSource final : public PageEntityObserver {
     r.source_version = r.requested_source = r.applied_source = 1;
     r.handled_asset = images_.snapshot(0, r.token).asset;
     r.policy.picture.modal_requested = r.policy.picture.modal_applied = r.policy.picture.latest;
-    if (environment_.cache_skips_open_refresh()) r.dirty = r.forced = false;
-    // A cached result is not a new network completion and cannot reset cadence.
+    const auto now = now_();
+    const auto& schedule = r.policy.schedule;
+    const uint32_t age = now - cache_.fetched_at;
+    const bool newer_tile = r.policy.last_tile_completed && now - r.policy.last_tile_completed < age;
+    const uint32_t lifetime = schedule.mode == camera::RefreshMode::OFF ? 30000u : schedule.interval();
+    const bool waiting_for_activity = schedule.mode == camera::RefreshMode::ACTIVITY && !schedule.enabled(now);
+    const bool fresh = r.kind == PageImageEntityKind::IMAGE ||
+                       (!newer_tile && (waiting_for_activity || age < lifetime));
+#ifdef USE_ESP32
+    ESP_LOGD("image_cache", "adopt fresh=%d age=%lu newer_tile=%d", fresh, (unsigned long)age, newer_tile);
+#endif
+    r.dirty = r.forced = !fresh;
+    // Keep the frame's original completion time when resuming either schedule.
+    if (fresh && schedule.mode != camera::RefreshMode::OFF)
+      r.policy.schedule.finished(cache_.fetched_at, true);
     ++revision_;
   }
   struct Record {
@@ -462,7 +581,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
     uint32_t started{0}, wake{0}, endpoint{0};
     bool dirty{false}, forced{false}, queued{false}, waiting{false}, retry{false}, failure_seen{false},
         geometry_stale{false}, stale_unavailable{false}, cancelled_unavailable{false}, exhausted{false},
-        resource_wait{false};
+        resource_wait{false}, check_preload{false};
   };
   static bool same(PageModalToken a, PageModalToken b) {
     return PageModalImageIdentity::same(a, b);
@@ -525,6 +644,10 @@ class PageExpandedImageSource final : public PageEntityObserver {
   PageModalImageOrigin& origin_;
   PageExpandedImageEnvironment& environment_;
   Now now_;
+  ConfigurationHandle preferred_;
+  PageModalToken preload_;
+  uint64_t attempted_asset_{0};
+  uint32_t preload_check_{0};
   Record record_;
   Cache cache_;
   bool retiring_{false};

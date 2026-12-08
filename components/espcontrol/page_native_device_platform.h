@@ -42,6 +42,7 @@ struct PageDeviceDisplayHooks {
   std::function<bool()> ready;
   std::function<bool()> touch_allowed;
   std::function<void(DisplayTakeoverKind)> begin_takeover, end_takeover;
+  lv_obj_t *screen_off_page{nullptr};
 };
 
 class PageNativeDevicePlatform final : public PageNativeScenePlatform {
@@ -63,6 +64,19 @@ public:
     return ready() && hooks_.ready() &&
            app_.display().target_mode_is(DisplayMode::ACTIVE) &&
            lv_screen_active() == grid_;
+  }
+  bool grid_dimmed() const override {
+    return ready() && hooks_.ready() &&
+           app_.display().target_mode_is(DisplayMode::DIMMED) &&
+           lv_screen_active() == grid_;
+  }
+  bool grid_screen_off() const override {
+    if (!ready() || !hooks_.ready()) return false;
+    auto *page = lv_screen_active();
+    const auto mode = app_.display().target_mode();
+    // Wake targets ACTIVE before the black page is replaced by the grid.
+    return (mode == DisplayMode::DISPLAY_OFF && (page == grid_ || page == hooks_.screen_off_page)) ||
+           (mode == DisplayMode::ACTIVE && page == hooks_.screen_off_page);
   }
   bool input_allowed() const override {
     return grid_active() && hooks_.touch_allowed() &&
@@ -124,7 +138,10 @@ public:
   uint32_t cache_ttl_ms() const override {
     return constrained() ? IMAGE_CARD_CONSTRAINED_MODAL_CACHE_TTL_MS : 0;
   }
-  bool cache_skips_open_refresh() const override { return constrained(); }
+  PageImageTargetSize image_modal_size(int compensation) const override {
+    const auto layout = control_modal_calc_layout(compensation);
+    return {static_cast<uint16_t>(layout.panel_w), static_cast<uint16_t>(layout.panel_h)};
+  }
   void critical(bool active) override {
     if (!ready() || active == critical_)
       return;
@@ -134,13 +151,13 @@ public:
     else
       hooks_.end_takeover(DisplayTakeoverKind::CRITICAL);
   }
-  void alarm_failure(PageAlarmFailure failure) override {
+  void alarm_failure(PageAlarmFailure failure, const lv_font_t *label_font) override {
     if (!failure.valid)
       return;
     // One shared toast, independent of any current pooled shell/card widget.
-    alarm_show_failure(nullptr, failure.reason == PageAlarmFailureReason::CODE
-                                    ? "PIN was not accepted"
-                                    : "Alarm did not change");
+    alarm_show_failure(nullptr,
+                       failure.reason == PageAlarmFailureReason::CODE ? "PIN was not accepted" : "Alarm did not change",
+                       label_font);
   }
   void chrome(const PageStore &store, PageId page, bool settings) override {
     std::string title;

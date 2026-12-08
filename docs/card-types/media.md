@@ -39,6 +39,8 @@ Add your Sonos, Spotify, Apple TV, Plex, Music Assistant, or other player integr
 - All Controls hides tabs that the selected player does not support. Its speaker tab appears only when compatible speakers are available.
 - For **Track, Album or Playlist**, choose the speaker, then provide the content ID or URI. You can also set the player source or input when the integration uses one.
 
+To change how much the volume +/− buttons adjust per tap, use **System > Preferences > Media > Volume Increment**. [Media preferences](/settings/system#media)
+
 ## Modal Settings
 
 For **All Controls** and **Cover Art**, open **Modal Settings** to reorder the popup tabs by dragging or using the up/down arrows, and switch off tabs you do not want. The popup opens the first available tab in your order. Unsupported tabs stay hidden; if none of your selected tabs is available, Controls remains available as a fallback.

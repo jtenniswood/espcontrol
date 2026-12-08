@@ -78,6 +78,10 @@ export class NativePanelConfigController {
     return this.client_?.supportsSensorColorRules() ?? false;
   }
 
+  supportsActionColorRules(): boolean {
+    return this.client_?.supportsActionColorRules() ?? false;
+  }
+
   supportsExtendedSensorColorRules(): boolean {
     return this.client_?.supportsExtendedSensorColorRules() ?? false;
   }

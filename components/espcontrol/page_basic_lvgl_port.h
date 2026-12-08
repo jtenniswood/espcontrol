@@ -8,6 +8,7 @@
 #include <cstring>
 #include <limits>
 #include <new>
+#include <optional>
 
 #include "lvgl.h"
 
@@ -22,6 +23,7 @@
 #include "calendar_card_text.h"
 #include "cover_art.h"
 #include "display_color.h"
+#include "display_utf8_case.h"
 #include "light_temperature_color.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
@@ -673,6 +675,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.kind == BasicCardKind::TEXT || view.kind == BasicCardKind::CLIMATE ||
             view.kind == BasicCardKind::FAN_DIRECTION || view.kind == BasicCardKind::FAN_PRESET ||
             view.text_overlay || view.folder_mode == BasicFolderMode::TEXT ||
+            view.folder_mode == BasicFolderMode::MOWER || view.folder_mode == BasicFolderMode::STATUS ||
+            view.folder_mode == BasicFolderMode::ALARM ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
         if (view.kind == BasicCardKind::FLIGHTS)
@@ -816,14 +820,14 @@ class PageBasicLvglPort final:public PageRendererPort {
           return false;
         }
         const auto &d=view.definition;
-        // Metadata titles reuse the icon label but never display a glyph.
+        // These cards reuse the icon label for text.
         if (d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR ||
-            d.kind == BasicCardKind::TIMER || d.kind == BasicCardKind::MEDIA_NOW_PLAYING ||
+            d.kind == BasicCardKind::TIMER ||
             (d.kind == BasicCardKind::MEDIA_CONTROL && d.media.volume_number)) {
           view.off = view.on = "";
           continue;
         }
-        if (d.kind == BasicCardKind::MEDIA_COVER_ART) {
+        if (media_text(d.kind)) {
           view.off = view.on = actions_.icon(actions_.owner, "Music", {});
           if (!view.off) {
             discard_prepared();
@@ -952,7 +956,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_text_font(w.unit, theme_.child_unit_font,
                                    LV_PART_MAIN);
     }
-    if (theme_.label_lines > 0) {
+    s.definition=cell.back?nullptr:prepared(active_)+cell.card;
+    if (s.definition && s.definition->definition.kind == BasicCardKind::TEXT) {
+      lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
+      lv_obj_set_size(w.label, lv_pct(100), LV_SIZE_CONTENT);
+      lv_obj_set_style_max_height(w.label, lv_pct(100), LV_PART_MAIN);
+      lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    } else if (theme_.label_lines > 0) {
       const int lines = cell.row_span > 1 && theme_.label_lines_tall > 0
                             ? theme_.label_lines_tall
                             : theme_.label_lines;
@@ -973,7 +983,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(w.value) != s.value_mode) lv_label_set_long_mode(w.value, s.value_mode);
     if (w.slider) lv_slider_set_range(w.slider, 0, 100);
     s.token=token;s.pressed={};s.cell=cell;s.back=back;
-    s.definition=cell.back?nullptr:prepared(active_)+cell.card;
     // USER_1 selects alarm-only pressed colors without masking another family's existing press style.
     if (s.definition && s.definition->definition.kind == BasicCardKind::ALARM)
       lv_obj_add_state(w.button, LV_STATE_USER_1);
@@ -1048,7 +1057,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::WIFI_QR ||
           (s.definition->definition.kind == BasicCardKind::CLEANING &&
            s.definition->definition.cleaning.mode != cleaning::Mode::STATUS) ||
-          s.definition->definition.kind == BasicCardKind::FOLDER ||
+          s.definition->definition.opens_subpage() ||
           s.definition->definition.kind == BasicCardKind::CLIMATE ||
           s.definition->definition.kind == BasicCardKind::PERCENT_SLIDER ||
           s.definition->definition.kind == BasicCardKind::ACTION ||
@@ -1066,6 +1075,12 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::MEDIA_CONTROL));
     if(clickable)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     // Do not read the new state graph here: its activation may follow ours.
+  }
+  void redraw_frame(PageBindingToken token) {
+    if (token.shell >= Slots) return;
+    const auto& shell = shells_[token.shell];
+    if (same(shell.token, token) && shell.cover_asset && widgets_[token.shell].forecast)
+      lv_obj_invalidate(widgets_[token.shell].forecast);
   }
   void update(size_t index, PageBindingToken token) override {
     paint(index, token, true);
@@ -1126,7 +1141,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
       if(definition.kind==BasicCardKind::FOLDER&&definition.folder_mode==BasicFolderMode::NUMBER&&value.label.empty())value.label=theme_.folder_label;
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
-      checked=value.on&&(definition.kind==BasicCardKind::TOGGLE||definition.active_color);
+      checked = definition.color_rules.empty() && value.on &&
+                (definition.kind == BasicCardKind::TOGGLE || definition.active_color);
       number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
                definition.kind == BasicCardKind::TIMER ||
                (definition.kind == BasicCardKind::CLIMATE &&
@@ -1136,7 +1152,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.kind == BasicCardKind::DURATION ||
                definition.kind == BasicCardKind::MEDIA_POSITION ||
                (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) ||
-               definition.folder_mode == BasicFolderMode::NUMBER ||
+               definition.folder_mode == BasicFolderMode::NUMBER || definition.folder_mode == BasicFolderMode::POSITION ||
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
@@ -1145,6 +1161,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||
           definition.kind == BasicCardKind::ICON || definition.kind == BasicCardKind::STATUS ||
           definition.kind == BasicCardKind::FAN_CONTROL || definition.kind == BasicCardKind::LIGHT ||
+          definition.kind == BasicCardKind::LIGHT_TEMPERATURE ||
           definition.kind == BasicCardKind::COVER || definition.action_display == BasicActionDisplay::ICON ||
           definition.folder_mode == BasicFolderMode::ENTITY ||
           definition.folder_mode == BasicFolderMode::CLIMATE ||
@@ -1221,8 +1238,15 @@ class PageBasicLvglPort final:public PageRendererPort {
             value.numeric ? std::string_view(definition.kind == BasicCardKind::OPTION_SELECT ? value.text
                                                                                              : value.number)
                           : std::string_view{});
-      if(std::strcmp(lv_label_get_text(w.icon),glyph)!=0)lv_label_set_text_static(w.icon,glyph);
       if(theme_.icon_font)lv_obj_set_style_text_font(w.icon,theme_.icon_font,LV_PART_MAIN);
+      set_card_icon(w.icon, glyph, s.icon_layout.left);
+      if (definition.kind == BasicCardKind::TEXT) {
+        const auto* icon_font = glyph[0] ? lv_obj_get_style_text_font(w.icon, LV_PART_MAIN) : nullptr;
+        // LVGL subtracts the margin from the parent height when resolving the percentage limit.
+        const lv_coord_t margin = icon_font ? icon_font->line_height : s.label_layout.margin_top;
+        if (lv_obj_get_style_margin_top(w.label, LV_PART_MAIN) != margin)
+          lv_obj_set_style_margin_top(w.label, margin, LV_PART_MAIN);
+      }
       const auto *label_font = s.token.page != 0 && theme_.child_label_font
                                    ? theme_.child_label_font
                                    : theme_.label_font;
@@ -1459,7 +1483,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     for (auto& shell : shells_)
       if (shell.definition && media_text(shell.definition->definition.kind)) {
         const auto& w = widgets_[shell.index];
-        if (shell.media_idle) continue;
+        if (shell.media_placeholder) continue;
         // Native DOTS retains the full text's measured height after truncation.
         lv_obj_set_height(w.icon, lv_obj_get_height(w.icon));
         write_media_label(w.icon, shell.number, active_.number_capacity, shell.number,
@@ -1490,13 +1514,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (cover_toggle_) cover_toggle_->loop();
     if (access_) access_->loop();
     if (alarm_) alarm_->loop();
+    entity_update_since_.reset();
     if (media_layout_dirty_) return true;
     if (media_)
       for (const auto& shell : shells_)
         if (shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell) &&
             static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
           return true;
-    return (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
+    const bool global_change = (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
            (alarm_ && alarm_->revision() != seen_alarm_) ||
            (timezone_ && timezone_->revision() != seen_timezone_) ||
            (calendar_ && calendar_->revision() != seen_calendar_) ||
@@ -1510,26 +1535,30 @@ class PageBasicLvglPort final:public PageRendererPort {
            (percent_slider_ && percent_slider_->revision() != seen_percent_slider_) ||
            (fan_status_ && fan_status_->revision() != seen_fan_status_) ||
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
-           visible_state_changed() || theme_.revision != seen_theme_ ||
+           theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
+    if (global_change) return true;
+    if (state_.revision() == seen_state_) return false;
+    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
+    entity_update_since_ = seen_state_;
+    for (size_t index = 0; index < Slots; ++index)
+      if (shell_changed(index)) return true;
+    seen_state_ = state_.revision();
+    return false;
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
-  bool visible_state_changed() const {
-    const auto revision = state_.revision();
-    if (revision == seen_state_) return false;
-    for (const auto &shell : shells_) {
-      if (!shell.definition || !shell.token.binding) continue;
-      if (state_.changed_since({shell.token.configuration, shell.token.card}, seen_state_)) return true;
-      // Child-indicator folders intentionally depend on their descendants.
-      for (size_t child = 0; child < shell.definition->summary_count; ++child)
-        if (state_.changed_since({shell.token.configuration, shell.definition->summary[child]}, seen_state_))
-          return true;
-    }
-    // Nothing visible changed. Remember this check without dirtying LVGL.
-    seen_state_ = revision;
+  bool shell_changed(size_t index) const override {
+    if (!entity_update_since_) return true;
+    const auto& shell = shells_[index];
+    if (!shell.definition || !shell.token.binding) return false;
+    const auto generation = shell.token.configuration;
+    if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
+    for (size_t child = 0; child < shell.definition->summary_count; ++child)
+      if (state_.changed_since({generation, shell.definition->summary[child]}, *entity_update_since_))
+        return true;
     return false;
   }
   bool collect_summary(const PageStore &store,PageId page_id,CardId *cards,size_t capacity,size_t &used)const {
@@ -1613,7 +1642,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const lv_font_t* font{nullptr};
     lv_coord_t x{0}, y{0}, width{0}, height{0}, maximum{0}, line_space{0}, letter_space{0}, scale_x{256},
         scale_y{256};
-    lv_coord_t left{0}, top{0}, right{0}, bottom{0};
+    lv_coord_t left{0}, top{0}, right{0}, bottom{0}, margin_top{0};
     lv_align_t align{LV_ALIGN_DEFAULT};
     lv_text_align_t text_align{LV_TEXT_ALIGN_AUTO};
     lv_label_long_mode_t mode{LV_LABEL_LONG_WRAP};
@@ -1633,6 +1662,7 @@ class PageBasicLvglPort final:public PageRendererPort {
             lv_obj_get_style_pad_top(label, LV_PART_MAIN),
             lv_obj_get_style_pad_right(label, LV_PART_MAIN),
             lv_obj_get_style_pad_bottom(label, LV_PART_MAIN),
+            lv_obj_get_style_margin_top(label, LV_PART_MAIN),
             lv_obj_get_style_align(label, LV_PART_MAIN),
             lv_obj_get_style_text_align(label, LV_PART_MAIN),
             lv_label_get_long_mode(label)};
@@ -1652,6 +1682,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_pad_top(label, layout.top, LV_PART_MAIN);
     lv_obj_set_style_pad_right(label, layout.right, LV_PART_MAIN);
     lv_obj_set_style_pad_bottom(label, layout.bottom, LV_PART_MAIN);
+    if (lv_obj_get_style_margin_top(label, LV_PART_MAIN) != layout.margin_top)
+      lv_obj_set_style_margin_top(label, layout.margin_top, LV_PART_MAIN);
     if (lv_label_get_long_mode(label) != layout.mode) lv_label_set_long_mode(label, layout.mode);
   }
   struct Shell {
@@ -1695,7 +1727,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint64_t cover_asset{0};
       uint32_t seek_revision;
     };
-    bool media_idle{false};
+    bool media_placeholder{false};
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
@@ -1710,6 +1742,23 @@ class PageBasicLvglPort final:public PageRendererPort {
     memory_.text_truncations += result.truncated;
     memory_.invalid_text += result.invalid;
     if(changed||lv_label_get_text(label)!=buffer)lv_label_set_text_static(label,buffer);
+  }
+  static void set_card_icon(lv_obj_t* label, const char* glyph, lv_coord_t base_padding) {
+    const std::string_view text(glyph);
+    uint32_t codepoint = 0;
+    size_t length = 0;
+    lv_font_glyph_dsc_t metrics{};
+    const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
+    // Cancel the glyph's left bearing inside the label so width compensation
+    // scales the correction and the artwork together.
+    auto padding = base_padding;
+    if (font && decode_utf8_codepoint(text, 0, codepoint, length) == Utf8DecodeStatus::VALID &&
+        length == text.size() && lv_font_get_glyph_dsc(font, &metrics, codepoint, 0) &&
+        metrics.box_w > 0)
+      padding -= metrics.ofs_x;
+    if (lv_obj_get_style_pad_left(label, LV_PART_MAIN) != padding)
+      lv_obj_set_style_pad_left(label, padding, LV_PART_MAIN);
+    if (std::strcmp(lv_label_get_text(label), glyph) != 0) lv_label_set_text_static(label, glyph);
   }
   static void contrast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
@@ -2409,7 +2458,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         shell.definition && shell.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART;
     shell.cover = {};
     shell.cover_asset = 0;
-    shell.media_idle = false;
+    shell.media_placeholder = false;
     if (owned && artwork_) artwork_->unbind(token);
     if (shell.definition && shell.definition->definition.kind == BasicCardKind::IMAGE && image_tiles_)
       image_tiles_->unbind(token);
@@ -2565,8 +2614,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       write(w.label, shell.label, active_.label_capacity, caption ? caption : key);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
-      if (std::strcmp(lv_label_get_text(w.icon), shell.definition->on) != 0)
-        lv_label_set_text_static(w.icon, shell.definition->on);
+      set_card_icon(w.icon, shell.definition->on, shell.icon_layout.left);
       const auto color = d.custom_off ? display_text_color_for_bg(shell.background) : theme_.text;
       for (auto* label : {w.icon, w.label})
         lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
@@ -2622,9 +2670,26 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto& w = widgets_[shell.index];
     const auto& definition = shell.definition->definition;
     const bool cover = definition.kind == BasicCardKind::MEDIA_COVER_ART;
-    shell.media_idle = cover && value.media_idle;
+    char decoded_title[HA_STATE_TEXT_MAX_LEN + 1];
+    char decoded_artist[HA_STATE_TEXT_MAX_LEN + 1];
+    auto title = value.media_source_title
+                     ? std::string_view(value.text)
+                     : decode_html_entities_bounded(decoded_title, sizeof(decoded_title), value.media_title);
+    if (title == "unknown" || title == "unavailable") title = {};
+    title = media::normalize_media_display_text_bounded(decoded_title, sizeof(decoded_title), title);
+    auto artist = decode_html_entities_bounded(decoded_artist, sizeof(decoded_artist), value.media_artist);
+    if (artist == "unknown" || artist == "unavailable") artist = {};
+    artist = media::normalize_media_display_text_bounded(decoded_artist, sizeof(decoded_artist), artist);
+    if (!cover) {
+      if (media::missing_now_playing_text(title)) title = {};
+      if (media::missing_now_playing_text(artist)) artist = {};
+    }
+    shell.media_placeholder = cover ? value.media_idle
+                                    : title.empty() && (artist.empty() || value.media_external_input);
     if (cover) update_cover(shell);
-    if (shell.media_idle) {
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, cover || definition.media.play_pause_background);
+    if (shell.media_placeholder) {
       restore_label(w.icon, shell.icon_layout);
       restore_label(w.label, shell.label_layout);
       if (theme_.icon_font) lv_obj_set_style_text_font(w.icon, theme_.icon_font, LV_PART_MAIN);
@@ -2633,9 +2698,15 @@ class PageBasicLvglPort final:public PageRendererPort {
                                    : theme_.label_font;
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
-      lv_label_set_text_static(w.icon, shell.definition->off);
-      const auto* idle = theme_.translate ? theme_.translate("Idle") : nullptr;
-      write(w.label, shell.label, active_.label_capacity, idle ? idle : "Idle");
+      set_card_icon(w.icon, shell.definition->off, shell.icon_layout.left);
+      if (cover) {
+        const auto* idle = theme_.translate ? theme_.translate("Idle") : nullptr;
+        write(w.label, shell.label, active_.label_capacity, idle ? idle : "Idle");
+      } else {
+        const auto name = decode_html_entities_bounded(decoded_title, sizeof(decoded_title), value.label);
+        write(w.label, shell.label, active_.label_capacity,
+              media::missing_now_playing_text(name) ? definition.entity : name);
+      }
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_set_width(w.label, lv_pct(100));
@@ -2688,23 +2759,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     lv_obj_set_width(w.icon, width);
     lv_obj_set_width(w.label, width);
-    char decoded[257];
-    auto title = value.media_source_title
-                     ? std::string_view(value.text)
-                     : decode_html_entities_bounded(decoded, sizeof(decoded), value.media_title);
-    if (title == "unknown" || title == "unavailable") title = {};
-    title = media::normalize_media_display_text_bounded(decoded, sizeof(decoded), title);
     write(w.icon, shell.number, active_.number_capacity, title.empty() ? std::string_view("--") : title);
     if (lv_label_get_long_mode(w.icon) != LV_LABEL_LONG_WRAP)
       lv_label_set_long_mode(w.icon, LV_LABEL_LONG_WRAP);
-    std::string_view artist;
     if (value.media_external_input) {
       const auto* translated = theme_.translate ? theme_.translate("Source") : nullptr;
       artist = translated ? translated : "Source";
-    } else {
-      artist = decode_html_entities_bounded(decoded, sizeof(decoded), value.media_artist);
-      if (artist == "unknown" || artist == "unavailable") artist = {};
-      artist = media::normalize_media_display_text_bounded(decoded, sizeof(decoded), artist);
     }
     write(w.label, shell.label, active_.label_capacity, artist);
     if (lv_label_get_long_mode(w.label) != LV_LABEL_LONG_WRAP)
@@ -2717,11 +2777,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, true);
     else
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.label, false);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
-    if (cover || definition.media.play_pause_background)
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);
-    else
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
   }
   void update_forecast(Shell& shell) {
     if (!shell.frame || !shell.definition || shell.definition->definition.kind != BasicCardKind::FORECAST ||
@@ -2755,8 +2810,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                        active_.weather->loading);
     write(w.label, shell.label, active_.label_capacity, shell.frame->caption);
     if (shell.frame->placeholder) {
-      if (std::strcmp(lv_label_get_text(w.icon), shell.frame->placeholder) != 0)
-        lv_label_set_text_static(w.icon, shell.frame->placeholder);
+      set_card_icon(w.icon, shell.frame->placeholder, shell.icon_layout.left);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     } else {
@@ -2850,7 +2904,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     shell->pressed = shell->token;
     if (shell->token.back ||
-        (shell->definition && shell->definition->definition.kind == BasicCardKind::FOLDER)) {
+        (shell->definition && shell->definition->definition.opens_subpage())) {
       // Queue navigation on touch-down. Waiting for CLICKED first renders the
       // pressed old page and then waits for release before preparing the new one.
       // click() consumes the captured token, so release cannot navigate twice.
@@ -3013,7 +3067,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->actions_.slider_toggle(port->actions_.owner, origin, shell->button_press_connection);
       return;
     }
-    if(definition.kind==BasicCardKind::FOLDER) {
+    if(definition.opens_subpage()) {
       const auto target=port->store_.card(origin.card)->target;
       if(port->actions_.open&&target!=NO_PAGE)port->actions_.open(port->actions_.owner,origin,target);
     } else if ((definition.kind == BasicCardKind::FAN_DIRECTION ||
@@ -3091,6 +3145,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
       seen_media_{0}, seen_artwork_{0};
   mutable uint64_t seen_state_{0};
+  mutable std::optional<uint64_t> entity_update_since_;
   PageBasicMemory memory_;
 };
 }  // namespace espcontrol::pages

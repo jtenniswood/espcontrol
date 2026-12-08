@@ -22,15 +22,13 @@ PREPARE = (
     (PYTHON, "scripts/generate_device_slots.py"),
     (PYTHON, "scripts/build.py"),
     (PYTHON, "scripts/check_product_snapshot.py", "--update"),
+    ("npx", "playwright", "install", "chromium"),
 )
 CHECKS = (
     (PYTHON, "scripts/check_mipi_rgb_models.py"),
     (PYTHON, "scripts/check_tasks.py", "run", "ci", "--no-cache",
      "--summary-json", ".cache/prepare-ci-summary.json"),
 )
-DOCS_BUILD = ("npm", "run", "docs:build")
-BROWSER_INSTALL = ("npx", "playwright", "install", "chromium")
-BROWSER_CHECK = ("npm", "run", "docs:check-installer")
 
 
 def prepare(run=run_command) -> int:
@@ -46,24 +44,6 @@ def prepare(run=run_command) -> int:
             return code
         if code:
             failures.append(command)
-    code = run(DOCS_BUILD, ROOT)
-    if code == 130:
-        return code
-    if code:
-        failures.append(DOCS_BUILD)
-        print("Browser installer check skipped because the docs build failed.")
-    else:
-        code = run(BROWSER_INSTALL, ROOT)
-        if code == 130:
-            return code
-        if code:
-            failures.append(BROWSER_INSTALL)
-        else:
-            code = run(BROWSER_CHECK, ROOT)
-            if code == 130:
-                return code
-            if code:
-                failures.append(BROWSER_CHECK)
     if failures:
         print("\nChecks requiring attention:")
         for command in failures:
@@ -84,7 +64,7 @@ def self_test() -> None:
         assert prepare(fake_run) == expected_code
         assert calls == expected, calls
 
-    all_commands = list(PREPARE + CHECKS) + [DOCS_BUILD, BROWSER_INSTALL, BROWSER_CHECK]
+    all_commands = list(PREPARE + CHECKS)
     check({}, all_commands, 0)
     # An invalid lockfile or authored-source conflict stops before generators.
     check({PREPARE[0]: 1}, [PREPARE[0]], 1)
@@ -92,8 +72,7 @@ def self_test() -> None:
     # Validation failures are collected, while cancellation always stops work.
     check({CHECKS[0]: 1, CHECKS[1]: 1}, all_commands, 1)
     check({CHECKS[0]: 130}, list(PREPARE) + [CHECKS[0]], 130)
-    check({BROWSER_INSTALL: 1}, all_commands[:-1], 1)
-    check({DOCS_BUILD: 1}, all_commands[:-2], 1)
+    check({PREPARE[-1]: 1}, list(PREPARE), 1)
     print("CI preparation self-test passed.")
 
 

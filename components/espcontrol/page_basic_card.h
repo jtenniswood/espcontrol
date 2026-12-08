@@ -71,7 +71,7 @@ enum class BasicCardKind : uint8_t {
   SCREEN_LOCK
 };
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
-enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
+enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT, STATUS, ALARM, POSITION, PREVIEW };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
 enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMIDITY, VISIBILITY, TEMPERATURE };
 struct BasicWeatherOptions {
@@ -85,6 +85,7 @@ struct BasicAccessOptions {
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
+  bool opens_subpage() const { return kind == BasicCardKind::FOLDER || folder_mode == BasicFolderMode::PREVIEW; }
   ClimateCardOptions climate;
   MediaActionOptions media;
   union {
@@ -133,8 +134,8 @@ class BasicCardTextSink {
   virtual bool copy_metadata(std::string_view value,std::string_view &stored){return copy(value,stored);}
   virtual bool copy_unit(std::string_view value,std::string_view &stored){return copy(value,stored);}
 };
-// Preparation only: reject not-yet-ported variants instead of showing a partial
-// interpretation. Fields borrow PageStore; decoded mapping/unit strings borrow
+// Preparation only: unknown types get inert placeholders. Known variants still
+// require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,

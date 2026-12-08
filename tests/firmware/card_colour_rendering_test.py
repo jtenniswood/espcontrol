@@ -526,6 +526,25 @@ int main() {
       }
     }
   }
+  // A conditional Action card uses the normal Action surface and retains its pressed colour.
+  {
+    lv_obj_t button, label;
+    button.children = {&label};
+    apply_button_colors(&button, true, 0xFFAA00, true, current_theme().surface_card);
+    const auto config = parse_cfg("script.ac;AC;Flash;Auto;script.turn_on;;action;;"
+      "color_rules=1/climate.office/eq/cool/3C64DE/na/888888");
+    auto rules = action_card_color_rules(config, action_card_state_entity(config));
+    assert(rules.entity == "climate.office");
+    subscribe_sensor_color_rules(&button, std::move(rules), UINT32_MAX, false);
+    const auto &update = subscriptions.at("climate.office");
+    for (const auto &[state, background] : std::vector<std::pair<const char *, uint32_t>>{
+        {"cool", 0x3C64DE}, {"off", current_theme().surface_card}, {"unavailable", 0x888888}}) {
+      update(esphome::StringRef(state));
+      assert(button.background[0] == background);
+      assert(button.background[LV_STATE_PRESSED] == 0xFFAA00);
+    }
+    subscriptions.erase("climate.office");
+  }
   // Colour the unrounded reading, while keeping the value, unit and foreground in sync.
   const auto threshold_config = parse_cfg(
     "sensor.room;Room;Auto;Auto;sensor.room;%;sensor;;"

@@ -14,6 +14,7 @@ import {
     subpageKind,
     subpageKindOptions,
     subpagePresetDefaults,
+    subpageSensorPrecision,
 } from "../application/config_subpage_options";
 export function registerSubpageCardTypes(
     registry: CardRegistry,
@@ -146,6 +147,7 @@ export function registerSubpageCardTypes(
                         applySubpagePresetConfig(button, true);
                         button.options = normalizeSubpageOptions(button.options, button.sensor, button.precision);
                         cardHelpers.saveField("options", button.options);
+                        cardHelpers.saveField("entity", button.entity || "");
                         cardHelpers.saveField("label", button.label || "");
                         cardHelpers.saveField("icon", button.icon || "Auto");
                         cardHelpers.saveField("icon_on", button.icon_on || "Auto");
@@ -156,12 +158,65 @@ export function registerSubpageCardTypes(
                     },
                 }),
             });
+            if (kind === "sensor") {
+                const isNumeric = () => subpageSensorPrecision(b.sensor, b.precision) !== "text";
+                helpers.renderCardTextField(panel, b, helpers, SUBPAGE_CARD_METADATA.labelField);
+                const sensorField = helpers.renderCardEntityField(panel, b, helpers, {
+                    entity: {
+                        ...SUBPAGE_CARD_METADATA.sensorEntity,
+                        bindName: "sensor",
+                        requiredMessage: "Add a sensor entity before saving.",
+                    },
+                });
+                const valueDisplay = helpers.renderCardSegmentControl(panel, b, helpers, {
+                    label: "Value Display",
+                    options: [["numeric", "Numeric"], ["text", "Text"]],
+                    value: () => isNumeric() ? "numeric" : "text",
+                    onSelect: (_button: any, _helpers: any, value: string) => {
+                        // An empty precision lets the entity decide the default mode.
+                        const numericPrecision = isNumeric() ? (b.precision || "0") : "0";
+                        b.precision = value === "text" ? "text" : numericPrecision;
+                        precisionSelect.value = numericPrecision;
+                        helpers.saveField("precision", b.precision);
+                        syncValueDisplay();
+                    },
+                });
+                const numericSection = condField();
+                const { precisionSelect } = renderNumericFields(numericSection, b, helpers, isNumeric, "0");
+                const textSection = condField();
+                helpers.renderCardIconPicker(textSection, b, helpers, SUBPAGE_CARD_METADATA.icon);
+                panel.appendChild(numericSection);
+                panel.appendChild(textSection);
+                function syncValueDisplay() {
+                    const numeric = isNumeric();
+                    valueDisplay.buttons.numeric.classList.toggle("active", numeric);
+                    valueDisplay.buttons.text.classList.toggle("active", !numeric);
+                    numericSection.classList.toggle("sp-visible", numeric);
+                    textSection.classList.toggle("sp-visible", !numeric);
+                }
+                sensorField.input.addEventListener("input", syncValueDisplay);
+                sensorField.input.addEventListener("change", syncValueDisplay);
+                syncValueDisplay();
+                appendEditSubpageButton(panel, slot);
+                return;
+            }
             if (subpagePresetDefaults(kind)) {
                 helpers.renderCardTextField(panel, b, helpers, SUBPAGE_CARD_METADATA.labelField);
                 helpers.renderCardIconPicker(panel, b, helpers, SUBPAGE_CARD_METADATA.icon);
                 helpers.renderCardEntityField(panel, b, helpers, {
                     entity: SUBPAGE_CARD_METADATA.presetEntity,
                 });
+                if (kind === "cover") {
+                    helpers.renderCardSegmentControl(panel, b, helpers, {
+                        label: "Value Display",
+                        options: [["state", "State"], ["position", "Position (%)"]],
+                        value: () => b.precision === "position" ? "position" : "state",
+                        onSelect: (_button: any, _helpers: any, value: string) => {
+                            b.precision = value === "position" ? "position" : "";
+                            helpers.saveField("precision", b.precision);
+                        },
+                    });
+                }
                 appendEditSubpageButton(panel, slot);
                 return;
             }
@@ -230,17 +285,7 @@ export function registerSubpageCardTypes(
                 }
             });
             var numericSection: any = condField();
-            var unitField: any = helpers.renderCardTextField(numericSection, b, helpers, SUBPAGE_CARD_METADATA.unitField);
-            var unitInp: any = unitField.input;
-            var precisionField: any = helpers.precisionField(helpers.idPrefix + "precision", mode === "numeric" ? (b.precision || "0") : "0", function (this: any) {
-                if (mode !== "numeric")
-                    return;
-                b.precision = this.value === "0" ? "" : this.value;
-                helpers.saveField("precision", b.precision);
-            });
-            var precisionSelect: any = precisionField.select;
-            numericSection.appendChild(precisionField.field);
-            helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SUBPAGE_CARD_METADATA);
+            const { unitInp, precisionSelect } = renderNumericFields(numericSection, b, helpers, () => mode === "numeric");
             sensorField.appendChild(numericSection);
             stateCond.appendChild(sensorField);
             panel.appendChild(stateCond);
@@ -359,6 +404,20 @@ export function registerSubpageCardTypes(
             helpers.addCtxItem("cog", "Edit Subpage", function (this: any) { enterChildSubpage(parent, slot); });
         },
     });
+    function renderNumericFields(panel: HTMLElement, button: any, helpers: any, isNumeric: () => boolean,
+                                 zeroPrecision = "") {
+        const unitField = helpers.renderCardTextField(panel, button, helpers, SUBPAGE_CARD_METADATA.unitField);
+        const precisionField = helpers.precisionField(helpers.idPrefix + "precision",
+            isNumeric() ? (button.precision || "0") : "0", function (this: HTMLSelectElement) {
+                if (!isNumeric())
+                    return;
+                button.precision = this.value === "0" ? zeroPrecision : this.value;
+                helpers.saveField("precision", button.precision);
+            });
+        panel.appendChild(precisionField.field);
+        helpers.renderCardLargeNumbersToggle(panel, button, helpers, SUBPAGE_CARD_METADATA);
+        return { unitInp: unitField.input, precisionSelect: precisionField.select };
+    }
     function subpageBadgeLabelHtml(this: any, helpers?: any, label?: any) {
         return '<span class="sp-btn-label-row"><span class="sp-btn-label">' +
             helpers.escHtml(label) +

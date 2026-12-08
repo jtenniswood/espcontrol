@@ -50,6 +50,7 @@ export function createAppEventsFeature(
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion" | "refreshScreensaverTimeout" | "eventStreamEnabled" | "loadInitialState">,
     gridMigration: Pick<GridMigrationFeature, "schedule">,
     nativePages?: Pick<NativePageEditorLoader, "refresh" | "invalidate" | "refreshAfterChange">,
+    refreshClockBar: () => void = () => {},
 ): AppEventsFeature {
     const { rememberEntityPostPath } = entityState;
     const { setConfigLocked, showBanner } = shell;
@@ -79,6 +80,7 @@ export function createAppEventsFeature(
             stateLoader.refreshFirmwareVersion();
             stateLoader.refreshScreensaverTimeout();
             void nativePages?.refresh();
+            refreshClockBar();
         }
         function handleDisconnected(this: any) {
             nativePages?.invalidate();

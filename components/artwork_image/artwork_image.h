@@ -186,6 +186,7 @@ class ArtworkImage : public PollingComponent,
     return this->data_start_ != nullptr && this->buffer_width_ > 0 &&
            this->buffer_height_ > 0;
   }
+  bool image_is_animated() const { return this->buffer_is_animated_; }
   bool request_is_active() const {
     return ImageService::instance().is_active(this);
   }
@@ -241,6 +242,7 @@ class ArtworkImage : public PollingComponent,
    */
   size_t resize_(int width, int height);
   size_t get_decode_buffer_size_() const { return get_buffer_size_(this->decode_buffer_width_, this->decode_buffer_height_); }
+  void initialize_decode_buffer_();
   void fill_fit_background_();
   bool fill_fit_background_(uint8_t *buffer, int width, int height,
                             int content_width, int content_height,
@@ -299,6 +301,7 @@ class ArtworkImage : public PollingComponent,
   std::unique_ptr<GifDecoder> animation_{nullptr};
 #endif
   bool gif_decoding_{false};
+  bool buffer_is_animated_{false};
   bool animation_reload_pending_{false};
   bool animation_fullscreen_{false};
   bool animation_frame_pending_{false};

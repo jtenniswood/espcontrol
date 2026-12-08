@@ -447,7 +447,10 @@ esp_err_t AsyncWebServer::request_handler_(AsyncWebServerRequest *request) const
     this->on_not_found_(request);
     return ESP_OK;
   }
-  return ESP_ERR_NOT_FOUND;
+  // The wildcard URI handler must answer probes for optional entity domains.
+  // Returning an IDF error here closes the connection without an HTTP response.
+  request->send(404);
+  return ESP_OK;
 }
 
 AsyncWebServerRequest::~AsyncWebServerRequest() {
@@ -498,14 +501,25 @@ void AsyncWebServerRequest::redirect(const std::string &url) {
 }
 
 void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code, const char *content_type) {
-  // Set status code - use constants for common codes, default to 500 for unknown codes
+  // Set status code. Keep the complete set used by custom handlers here; the
+  // old adapter silently converted every less-common status to HTTP 500,
+  // which made structured catalog errors indistinguishable from server bugs.
   const char *status;
   switch (code) {
     case 200:
       status = HTTPD_200;
       break;
+    case 400:
+      status = "400 Bad Request";
+      break;
+    case 401:
+      status = "401 Unauthorized";
+      break;
     case 403:
       status = "403 Forbidden";
+      break;
+    case 408:
+      status = "408 Request Timeout";
       break;
     case 404:
       status = HTTPD_404;
@@ -513,8 +527,17 @@ void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code
     case 409:
       status = HTTPD_409;
       break;
+    case 429:
+      status = "429 Too Many Requests";
+      break;
+    case 502:
+      status = "502 Bad Gateway";
+      break;
     case 503:
       status = "503 Service Unavailable";
+      break;
+    case 504:
+      status = "504 Gateway Timeout";
       break;
     default:
       status = HTTPD_500;

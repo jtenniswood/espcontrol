@@ -1,6 +1,9 @@
 #pragma once
 
+#include <algorithm>
+#include <charconv>
 #include <string>
+#include <string_view>
 
 namespace esphome {
 namespace artwork_image {
@@ -40,7 +43,7 @@ inline std::string decode_url_param(const std::string &value) {
 /// The HA media_player_proxy serves whatever format the integration provides,
 /// so Apple Music CDN URLs are fetched directly as concrete JPEGs where
 /// possible. URLs that don't match a known pattern are returned unchanged.
-inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
+inline std::string cap_apple_artwork_url(const std::string &url, int max_dim) {
   std::string dim = std::to_string(max_dim) + "x" + std::to_string(max_dim);
 
   // Apple Music via HA proxy: extract CDN URL from cache= parameter,
@@ -119,6 +122,88 @@ inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
     return url;
 
   return url.substr(0, slash_pos + 1) + dim + "bb.jpg";
+}
+
+// The modern Music Assistant proxy accepts only these thumbnail sizes.
+// 0 requests the original when no thumbnail can cover the view.
+inline int music_assistant_thumbnail_size(int target) {
+  for (int size : {80, 160, 256, 512, 1024}) {
+    if (size >= target) return size;
+  }
+  return 0;
+}
+
+inline bool subsonic_cover_parameter(std::string_view key) {
+  // Standard Subsonic authentication, client and response format fields.
+  return key == "u" || key == "p" || key == "t" || key == "s" || key == "v" ||
+         key == "c" || key == "f" || key == "apiKey";
+}
+
+inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
+  if (max_dim <= 0) return url;
+  const std::string_view full(url);
+  const auto end = full.find('#');
+  const auto request = full.substr(0, end);
+  const auto query = request.find('?');
+  const auto location = request.substr(0, query);
+  const auto scheme = location.find("://");
+  const auto slash = location.find('/', scheme == location.npos ? 0 : scheme + 3);
+  const auto path = slash == location.npos ? std::string_view{} : location.substr(slash);
+
+  const bool legacy_proxy = path == "/imageproxy";
+  const std::string_view proxy_prefix = "/imageproxy/";
+  auto id = path.substr(std::min(path.size(), proxy_prefix.size()));
+  if (!id.empty() && id.back() == '/') id.remove_suffix(1);
+  const bool id_proxy = path.substr(0, proxy_prefix.size()) == proxy_prefix && id.size() == 64 &&
+                        std::all_of(id.begin(), id.end(), [](char c) { return hex_value(c) >= 0; });
+  const auto rest = path.rfind("/rest/");
+  const bool subsonic = rest != path.npos && (path.substr(rest) == "/rest/getCoverArt" ||
+                                               path.substr(rest) == "/rest/getCoverArt.view");
+  if (!id_proxy && !legacy_proxy && !subsonic) return cap_apple_artwork_url(url, max_dim);
+
+  const int target = id_proxy ? music_assistant_thumbnail_size(max_dim) : max_dim;
+  if (!target) return url;
+  // Edit only the size value. Keep encoded paths, credentials and fragments
+  // byte-for-byte, and leave unrecognised (e.g. signed) query formats alone.
+  bool has_identity = id_proxy;
+  size_t size_start = request.npos, size_length = 0;
+  size_t pos = query == request.npos ? request.size() : query + 1;
+  while (pos < request.size()) {
+    const auto next = request.find('&', pos);
+    const auto param = request.substr(pos, next - pos);
+    const auto eq = param.find('=');
+    if (eq == param.npos) return url;
+    const auto key = param.substr(0, eq);
+    const auto value = param.substr(eq + 1);
+    if (key == "size") {
+      int current = 0;
+      const auto parsed = std::from_chars(value.data(), value.data() + value.size(), current);
+      if (size_start != request.npos || parsed.ec != std::errc{} ||
+          parsed.ptr != value.data() + value.size() || current < 0 ||
+          (current > 0 && current <= target)) return url;
+      size_start = pos + eq + 1;
+      size_length = value.size();
+    } else if ((legacy_proxy && key == "path") || (subsonic && key == "id")) {
+      has_identity = !value.empty();
+    } else {
+      const bool recognized = subsonic ? subsonic_cover_parameter(key)
+                                       : key == "fmt" || (legacy_proxy && key == "provider");
+      if (!recognized) return url;
+    }
+    if (next == request.npos) break;
+    pos = next + 1;
+  }
+  if (!has_identity) return url;
+  std::string result = url;
+  if (size_start != request.npos) {
+    result.replace(size_start, size_length, std::to_string(target));
+    return result;
+  }
+  std::string_view separator = "&";
+  if (query == request.npos) separator = "?";
+  else if (query + 1 == request.size() || request.back() == '&') separator = "";
+  result.insert(request.size(), std::string(separator) + "size=" + std::to_string(target));
+  return result;
 }
 
 }  // namespace artwork_image

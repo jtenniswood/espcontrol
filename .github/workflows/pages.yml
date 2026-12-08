@@ -1,19 +1,15 @@
-name: Deploy Docs
+name: Deploy Legacy Firmware Assets
 
 on:
   push:
     branches: [main]
     paths:
-      - 'docs/**'
       - 'devices/manifest.json'
       - 'scripts/check_public_firmware.py'
-      - 'scripts/check_docs_site.py'
-      - 'scripts/check_docs_installer.js'
+      - 'scripts/redirect_published_docs.py'
       - 'scripts/build.py'
       - 'scripts/prepare_release_web_assets.py'
       - 'scripts/prune_actions_cache.sh'
-      - 'package.json'
-      - 'package-lock.json'
       - '.github/workflows/pages.yml'
   workflow_run:
     workflows: ["Build Release"]
@@ -35,8 +31,8 @@ env:
   ESPCONTROL_NPM_CACHE_MAX_MB: 512
 
 jobs:
-  build-docs:
-    name: Build Docs
+  build-legacy-site:
+    name: Prepare legacy redirects and web assets
     if: >-
       github.event_name != 'workflow_run' ||
       github.event.workflow_run.conclusion == 'success'
@@ -92,16 +88,22 @@ jobs:
           python3 scripts/build.py www --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
           python3 scripts/build.py www --check --retain-current-bundle "${LEGACY_WEB_ARGS[@]}"
 
-      - name: Build docs
-        env:
-          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+      - name: Build legacy documentation routes
         run: npm run docs:build
 
-      - name: Upload docs artifact
+      - name: Stage legacy redirects and web assets
+        id: legacy-site
+        run: |
+          legacy_site=$(mktemp -d "$RUNNER_TEMP/legacy-site.XXXXXX")
+          python3 scripts/redirect_published_docs.py docs/.vitepress/dist "$legacy_site"
+          echo "path=$legacy_site" >> "$GITHUB_OUTPUT"
+
+      - name: Upload legacy site artifact
         uses: actions/upload-artifact@v7
         with:
-          name: docs-dist
-          path: docs/.vitepress/dist
+          name: legacy-site
+          path: ${{ steps.legacy-site.outputs.path }}
+          if-no-files-found: error
 
   download-firmware:
     name: Download Firmware
@@ -379,7 +381,7 @@ jobs:
 
   deploy:
     name: Deploy to Pages
-    needs: [build-docs, download-firmware]
+    needs: [build-legacy-site, download-firmware]
     runs-on: self-hosted
     environment:
       name: github-pages
@@ -392,10 +394,10 @@ jobs:
             scripts/check_public_firmware.py
           sparse-checkout-cone-mode: false
 
-      - name: Download docs artifact
+      - name: Download legacy site artifact
         uses: actions/download-artifact@v8
         with:
-          name: docs-dist
+          name: legacy-site
           path: dist
 
       - name: Download firmware artifact
@@ -450,3 +452,26 @@ jobs:
           --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86
           --retries 5
           --delay 20
+
+  refresh-public-docs:
+    name: Request public docs refresh
+    if: >-
+      github.repository == 'jtenniswood/espcontrol' &&
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Notify the docs repository
+        env:
+          GH_TOKEN: ${{ secrets.DOCS_DEPLOY_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "The docs repository will pick up the release on its next scheduled check."
+            exit 0
+          fi
+
+          if ! gh workflow run pages.yml --repo jtenniswood/espcontrol-docs --ref main \
+            -f check_for_new_release=true; then
+            echo "::warning::Could not notify the docs repository. Its scheduled release check will retry."
+          fi

@@ -182,6 +182,7 @@ inline bool normalize_saved_config_action_shadow(Config &config) {
       if (!no.empty() && no != "No") saved_config_shadow_append_option(out, "confirm_no", no);
     }
   }
+  append_card_color_rules(out, source);
   config.options = out; return true;
 }
 

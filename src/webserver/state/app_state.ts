@@ -29,7 +29,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
   const buttons = Array.from({ length: deviceConfig.slots }, emptyCardConfig);
   return {
     grid, sizes: {}, buttons, onColor: WEB_UI_COLORS.primary, cardCurve: "Medium", cardCurveSupported: false,
-    selectedSlots: [], lastClickedSlot: -1, clockBarSelectedItem: "", activeTab: "screen",
+    selectedSlots: [], lastClickedSlot: -1, clockBarLayout: null, clockBarLayoutSupported: false, clockBarLayoutSaving: false, clockBarSelectedItems: [], activeTab: "screen",
     _indoorOn: false, _outdoorOn: false, _indoorVal: null, _outdoorVal: null,
     indoorEntity: "", outdoorEntity: "", clockBarTemperatureEntities: [],
     _clockBarTemperatureEntitiesReceived: false, _clockBarTemperatureVisibilityReceived: false,
@@ -88,6 +88,6 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     clockBarDragItem: "", clockBarTempRestoreIndoor: false, clockBarTempRestoreOutdoor: true,
     clockBarTempRestoreEntities: [], nativePanelDocument: null, nativePageSnapshotLoaded: false, nativeHasNestedPages: false, nativeConfigReadOnly: false, nativeConfigLoading: false, nativeTransferActive: false, subpages: {}, subpageRaw: {}, subpageSavePending: {}, editingSubpage: null,
     subpageSelectedSlots: [], subpageLastClicked: -1, clipboard: null, settingsDraft: null,
-    entityPostPaths: {}, entityNames: {},
+    entityPostPaths: {}, entityNames: {}, entityCatalogRecords: {},
   };
 }

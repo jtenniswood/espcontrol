@@ -92,3 +92,4 @@
 #include "page_internal_relay_provider.h"
 
 #include "page_native_modal_bank.h"
+#include "editable_clock_bar.h"

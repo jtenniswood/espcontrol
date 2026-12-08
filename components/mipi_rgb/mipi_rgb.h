@@ -50,6 +50,10 @@ class MipiRgb : public display::Display {
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
   void begin_frame();
   void end_frame();
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  // Call on the application loop, where the front buffer is presented.
+  bool copy_presented_frame(uint8_t *output, size_t size) const;
+#endif
 #endif
 
   display::ColorOrder get_color_mode() { return this->color_mode_; }
@@ -94,6 +98,7 @@ class MipiRgb : public display::Display {
                                        const esp_lcd_rgb_panel_event_data_t *event, void *context);
   struct FrameSubmission {
     MipiRgb *display;
+    const uint16_t *pixels;
     esp_err_t result{ESP_FAIL};
   };
   static void submit_frame_(void *context);
@@ -101,6 +106,9 @@ class MipiRgb : public display::Display {
   uint32_t frame_isr_core_{0};
   bool double_buffered_{false};
   bool frame_active_{false};
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  bool frame_presented_{false};
+#endif
   FrameBufferPair frames_;
   StaticSemaphore_t frame_done_storage_{};
   SemaphoreHandle_t frame_done_{nullptr};

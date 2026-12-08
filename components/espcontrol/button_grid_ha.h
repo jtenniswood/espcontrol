@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "esphome/components/api/homeassistant_service.h"
+#include "esphome/components/lvgl/lvgl_esphome.h"
 #include "ha_read_coordinator.h"
 #include "home_assistant_binding_service.h"
 #include "external_memory_allocator.h"
@@ -238,9 +240,13 @@ inline void ha_reannounce_state_subscriptions() {
 }
 
 template<typename String>
+inline void ha_set_action_string(String &field, std::string_view value) {
+  field = String(value.data() != nullptr ? value.data() : "", value.size());
+}
+
+template<typename String>
 inline void ha_set_action_string(String &field, const char *value) {
-  const char *text = value != nullptr ? value : "";
-  field = String(text, std::strlen(text));
+  ha_set_action_string(field, std::string_view(value != nullptr ? value : ""));
 }
 
 inline bool ha_action_begin(esphome::api::HomeassistantActionRequest &req,
@@ -256,12 +262,19 @@ inline bool ha_action_begin(esphome::api::HomeassistantActionRequest &req,
   return true;
 }
 
+// Request fields may borrow their bytes until ha_action_send() returns.
 inline void ha_action_add_data(esphome::api::HomeassistantActionRequest &req,
                                const char *key,
-                               const char *value) {
+                               std::string_view value) {
   auto &kv = req.data.emplace_back();
   ha_set_action_string(kv.key, key);
   ha_set_action_string(kv.value, value);
+}
+
+inline void ha_action_add_data(esphome::api::HomeassistantActionRequest &req,
+                               const char *key,
+                               const char *value) {
+  ha_action_add_data(req, key, std::string_view(value != nullptr ? value : ""));
 }
 
 inline void ha_action_add_data_template(esphome::api::HomeassistantActionRequest &req,

@@ -1,4 +1,7 @@
 import { editorPageOwner } from "../features/page_editor";
+import { CLOCK_BAR_CATALOG, isClockBarSensor } from "../model/clock_bar";
+import { clockBarPreviewReading, parseClockBarPreview, placeClockBarItems, type ClockBarPreview } from "../model/clock_bar_layout";
+import { mdiIcon } from "./ui_primitives";
 import { state } from "../state/app_instance";
 import { normalizeBrightnessMode } from "../model/settings";
 import type { UiRuntimeState } from "./state";
@@ -47,7 +50,6 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         clockBarTemperatureUnitSymbol,
         temperatureVisible: clockBarTemperatureVisible,
         visibleInPreview: clockBarVisibleInPreview,
-        primaryTemperatureEntity: primaryClockBarTemperatureEntity,
     } = clockBar;
     // ── Clock (minute-aligned) ─────────────────────────────────────────────
     function getTzId(this: any, tz?: any) {
@@ -102,6 +104,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         o.textContent = formatTimezoneOption(opt);
         select.appendChild(o);
     }
+    let previewClockText = "--:--";
     function updateClockText(this: any) {
         if (!els.clock)
             return;
@@ -126,6 +129,11 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             var hr: any = now.getUTCHours();
             var mn: any = String(now.getUTCMinutes()).padStart(2, "0");
             els.clock.textContent = String(hr).padStart(2, "0") + ":" + mn;
+        }
+        previewClockText = els.clock.textContent;
+        if (state.clockBarLayoutSupported && els.clock) {
+            els.topbar?.querySelectorAll(".sp-clockbar-clock").forEach((el: HTMLElement) => { el.textContent = els.clock.textContent; });
+            refitClockBar?.();
         }
     }
     function updateClock(this: any) {
@@ -152,6 +160,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         return ["temperature"];
     }
     function clockBarItems(this: any) {
+        if (state.clockBarLayoutSupported) return clockBar.layout().items.map(item => item.id);
         var items: any = ["temperature", "time"];
         if (voiceServicesUiState().clockBarItemVisible)
             items.push("voice");
@@ -170,6 +179,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         return "left";
     }
     function clockBarItemActive(this: any, item?: any) {
+        if (state.clockBarLayoutSupported) return clockBar.layout().items.some(entry => entry.id === item);
         var tempIndex: any = clockBarTemperatureItemIndex(item);
         if (tempIndex >= 0)
             return clockBarTemperatureVisible();
@@ -185,6 +195,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         return els.clockBarItems && els.clockBarItems[item] || null;
     }
     function clockBarItemLabel(this: any, item?: any) {
+        const custom = state.clockBarLayoutSupported && clockBar.layout().items.find(entry => entry.id === item);
+        if (custom) return custom.label || CLOCK_BAR_CATALOG[custom.type].label;
         if (isClockBarTemperatureItem(item))
             return "Temperature";
         if (item === "time")
@@ -233,7 +245,200 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         }
         return button;
     }
+    let resizeObserver: ResizeObserver | null = null;
+    let refitClockBar: (() => void) | null = null;
+    let liveFrame: ClockBarPreview | null = null;
+    let liveFrameKey = "";
+    let previewTimer: number | undefined;
+    let previewLoading = false;
+    let previewUnsupported = false;
+    async function refreshLivePreview() {
+        if (previewTimer !== undefined || previewLoading || previewUnsupported || !state.clockBarLayout) return;
+        previewLoading = true;
+        try {
+            if (!document.hidden) {
+                const response = await clockBar.readPreview();
+                previewUnsupported = response === undefined;
+                const frame = parseClockBarPreview(response);
+                if (frame) {
+                    const key = JSON.stringify(frame);
+                    if (key !== liveFrameKey) {
+                        liveFrame = frame;
+                        liveFrameKey = key;
+                        refitClockBar?.();
+                    }
+                }
+            }
+        } catch {
+            // Keep the last readings during a temporary connection loss.
+        } finally {
+            previewLoading = false;
+            if (!previewUnsupported) previewTimer = window.setTimeout(() => {
+                previewTimer = undefined;
+                void refreshLivePreview();
+            }, 5000);
+        }
+    }
+    function renderEditableClockBar() {
+        if (!els.topbar || !els.clockBarSections) return;
+        els.topbar.classList.add("sp-clockbar-editable");
+        els.topbar.tabIndex = 0;
+        els.topbar.setAttribute("role", "group");
+        els.topbar.setAttribute("aria-label", "Clock bar");
+        refitClockBar = null;
+        const elements: Record<string, HTMLDivElement> = Object.create(null);
+        els.clockBarItems = elements;
+        els.temps = {};
+        els.clock = null;
+        els.networkPreview = null;
+        els.voicePreview = null;
+        for (const group of ["left", "middle", "right"] as const) els.clockBarSections[group].innerHTML = "";
+        const items = clockBar.layout().items;
+        const placeholders = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
+        let title: HTMLElement | null = null;
+        if (state.editingSubpage != null) {
+            title = document.createElement("span");
+            title.className = "sp-clockbar-subpage-title";
+            const owner = editorPageOwner(state.editingSubpage, state.buttons, state.subpages);
+            title.textContent = String(owner?.label || "").trim() || "Subpage";
+            els.clockBarSections.left.appendChild(title);
+        }
+        for (const item of items) {
+            const element = document.createElement("div");
+            element.className = "sp-clockbar-item sp-clockbar-custom";
+            if (item.prominence === "subtle") element.classList.add("sp-clockbar-subtle");
+            element.dataset.clockbarItem = item.id;
+            element.dataset.clockbarSection = item.group;
+            element.setAttribute("role", "button");
+            element.tabIndex = 0;
+            element.draggable = !state.configLocked && !state.clockBarLayoutSaving;
+            element.setAttribute("aria-label", clockBarItemLabel(item.id));
+            const content = document.createElement("span");
+            if (item.type === "battery" || item.type === "device_battery") {
+                content.className = "mdi mdi-battery-unknown";
+                element.classList.add("sp-clockbar-battery");
+                content.setAttribute("aria-hidden", "true");
+            } else if (isClockBarSensor(item.type)) {
+                if (item.icon) element.appendChild(mdiIcon(item.icon, "sp-clockbar-sensor-icon mdi"));
+                content.textContent = (item.label ? item.label + " " : "") + "--" + item.unit;
+                content.className = "sp-clockbar-value";
+                element.classList.add("sp-clockbar-reading");
+            } else if (item.type === "time") {
+                content.textContent = "--:--";
+                content.className = "sp-clockbar-clock";
+                if (!els.clock) els.clock = content;
+            } else {
+                const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) :
+                    item.type === "weather" ? "weather-sunny-off" : "weather-night";
+                content.className = "mdi mdi-" + icon;
+                if (item.type === "network") content.setAttribute("data-clockbar-network", "");
+            }
+            placeholders.set(item.id, { element: content, text: content.textContent || "", className: content.className });
+            element.appendChild(content);
+            els.clockBarSections[item.group].appendChild(element);
+            elements[item.id] = element;
+        }
+        updateClockText();
+        const fit = () => {
+            if (els.clockBarItems !== elements) return;
+            const barWidth = els.topbar.clientWidth;
+            if (!barWidth) return;
+            const frame = state.clockBarLayout ? liveFrame : null;
+            const readings = frame ? items.map(item => clockBarPreviewReading(frame, item)) : [];
+            const scale = frame ? barWidth / frame.screenWidth : 1;
+            const margin = 6 * scale;
+            const width = Math.max(0, (frame?.screenWidth ?? barWidth) - 12);
+            const gap = Math.max(4, frame ? Math.floor(width * .006) : width * .006);
+            els.topbar.classList.toggle("sp-clockbar-live", !!frame);
+            if (frame) {
+                els.topbar.style.setProperty("--clockbar-live-inset", margin + "px");
+                els.topbar.style.setProperty("--clockbar-live-icon-gap", 4 * scale + "px");
+            }
+            for (const [index, item] of items.entries()) {
+                const placeholder = placeholders.get(item.id)!;
+                const reading = readings[index];
+                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time";
+                const className = icon && reading ? "mdi" : item.type === "network"
+                    ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
+                    : placeholder.className;
+                const text = reading?.text ?? (item.type === "time" ? previewClockText : placeholder.text);
+                if (placeholder.element.className !== className) placeholder.element.className = className;
+                if (placeholder.element.textContent !== text) placeholder.element.textContent = text;
+            }
+            for (const element of Object.values(elements)) {
+                element.style.display = "";
+                element.style.width = "max-content";
+            }
+            if (title) { title.style.width = ""; title.style.display = ""; }
+            const measured = items.map(({ id, group }, index) => {
+                const deviceWidth = readings[index]?.width;
+                // The browser font can be wider than the panel's LVGL font.
+                // Reserve enough room for the browser text before placing items.
+                const browserWidth = Math.ceil(elements[id]!.getBoundingClientRect().width / scale);
+                return { id, group, width: deviceWidth === 0 ? 0 : Math.max(deviceWidth ?? 0, browserWidth) };
+            }).filter(item => item.width > 0 && item.width <= width);
+            let titleWidth = 0;
+            if (title) {
+                const range = document.createRange();
+                range.selectNodeContents(title);
+                const measuredTitleWidth = range.getBoundingClientRect().width / scale;
+                titleWidth = Math.min(width, Math.ceil(measuredTitleWidth) + (frame ? 0 : 2));
+            }
+            const result = placeClockBarItems(measured, width, gap, titleWidth);
+            const groups = new Map(items.map(item => [item.id, item.group]));
+            let leftEnd = result.titleWidth ? result.titleWidth * scale + margin : 0;
+            let rightStart = barWidth;
+            let middleStart = Infinity;
+            let middleEnd = 0;
+            for (const item of result.items) {
+                const start = item.x * scale + margin;
+                const end = start + item.width * scale;
+                switch (groups.get(item.id)) {
+                    case "left": leftEnd = Math.max(leftEnd, end); break;
+                    case "right": rightStart = Math.min(rightStart, start); break;
+                    case "middle":
+                        middleStart = Math.min(middleStart, start);
+                        middleEnd = Math.max(middleEnd, end);
+                }
+            }
+            if (middleStart === Infinity) {
+                middleStart = middleEnd = Math.max(leftEnd, Math.min(barWidth / 2, rightStart));
+            }
+            // Keep the hit areas outside adjacent content and leave space for
+            // the add shortcut next to each outer group when possible.
+            const boundary = (preferred: number, start: number, end: number) => {
+                const reserve = Math.min(36, (end - start) / 2);
+                return Math.max(start + reserve, Math.min(preferred, end - reserve));
+            };
+            const leftBoundary = boundary(barWidth / 3, leftEnd, middleStart);
+            const rightBoundary = boundary(barWidth * 2 / 3, middleEnd, rightStart);
+            els.topbar.style.gridTemplateColumns = `${leftBoundary}px ${rightBoundary - leftBoundary}px ${barWidth - rightBoundary}px`;
+            const visible = new Set(result.items.map(item => item.id));
+            for (const item of items) {
+                const el = els.clockBarItems[item.id];
+                el.style.display = visible.has(item.id) ? "" : "none";
+                el.dataset.overflow = visible.has(item.id) ? "false" : "true";
+            }
+            for (const item of result.items) {
+                const el = els.clockBarItems[item.id];
+                el.style.left = (item.x * scale + margin) + "px";
+                el.style.width = item.width * scale + "px";
+            }
+            if (title) { title.style.width = result.titleWidth * scale + "px"; title.style.left = margin + "px"; }
+        };
+        refitClockBar = fit;
+        fit();
+        resizeObserver?.disconnect();
+        resizeObserver = typeof ResizeObserver === "function" ? new ResizeObserver(fit) : null;
+        resizeObserver?.observe(els.topbar);
+        void document.fonts?.ready.then(fit);
+        void refreshLivePreview();
+    }
     function renderClockBarLayout(this: any) {
+        if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }
+        els.topbar?.classList.remove("sp-clockbar-editable");
+        els.topbar?.style.removeProperty("grid-template-columns");
+        for (const attribute of ["tabindex", "role", "aria-label"]) els.topbar?.removeAttribute(attribute);
         if (!els.clockBarSections)
             return;
         var layout: any = {
@@ -285,10 +490,10 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             .replace(/\s?sp-selected/g, "");
         if (!active)
             el.className += " sp-clockbar-hidden";
-        if (state.clockBarSelectedItem === item)
+        if (state.clockBarSelectedItems.includes(item))
             el.className += " sp-selected";
         el.setAttribute("title", clockBarItemLabel(item));
-        el.setAttribute("aria-pressed", state.clockBarSelectedItem === item ? "true" : "false");
+        el.setAttribute("aria-pressed", state.clockBarSelectedItems.includes(item) ? "true" : "false");
     }
     function updateClockBarItemUi(this: any) {
         renderClockBarLayout();
@@ -320,20 +525,15 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             return;
         var show: any = clockBarVisibleInPreview();
         var unit: any = clockBarTemperatureUnitSymbol();
-        var sampleValues: any = ["17", "24", "21", "19", "22", "18"];
         clockBarTemperatureItemIds().forEach(function (this: any, item?: any, index?: any) {
             var el: any = els.temps[item];
             if (!el)
                 return;
-            var configured: any = primaryClockBarTemperatureEntity();
-            var value: any = configured ? (sampleValues[index] || "--") : "--";
-            if (index === 0 && state._outdoorVal != null)
-                value = state._outdoorVal;
+            const value = index === 0 ? state._outdoorVal : null;
             el.className = "sp-temp" + (show ? " sp-visible" : "");
-            var numericValue = Number(value);
-            el.textContent = (Number.isFinite(numericValue)
-                ? numericValue.toFixed(state.clockBarTemperaturePrecision)
-                : value) + unit;
+            el.textContent = (value != null && Number.isFinite(value)
+                ? value.toFixed(state.clockBarTemperaturePrecision)
+                : "--") + unit;
         });
     }
     function normalizeNetworkTransport(this: any, value?: any) {
@@ -363,6 +563,15 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         return "wifi-strength-4";
     }
     function updateNetworkPreview(this: any) {
+        const customIcons = els.topbar?.querySelectorAll("[data-clockbar-network]") as NodeListOf<HTMLElement> | undefined;
+        const networkClass = "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent);
+        let changed = false;
+        customIcons?.forEach((icon: HTMLElement) => {
+            if (icon.className === networkClass) return;
+            icon.className = networkClass;
+            changed = true;
+        });
+        if (changed) refitClockBar?.();
         if (!els.networkPreview)
             return;
         var show: any = clockBarVisibleInPreview();

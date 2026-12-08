@@ -31,7 +31,7 @@
     "firmware": {
       "package": {
         "backlightPwmFrequency": {
-          "wifi": "1000Hz",
+          "wifi": "20000Hz",
           "ethernet": "20000Hz"
         }
       }
