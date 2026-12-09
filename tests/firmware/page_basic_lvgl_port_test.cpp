@@ -4884,7 +4884,8 @@ void number_slider_profile(const DeviceUiLimits& limits) {
       assert(lv_slider_get_max_value(widgets[slot].slider) == 200 &&
              lv_slider_get_value(widgets[slot].slider) == 150);
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
-      assert(lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(!lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(std::strcmp(lv_label_get_text(widgets[slot].value), "5") == 0);
       percent_geometry_reference(widgets[slot], 75, false);
     }
     vertical_pointer(device, input, widgets[1].slider, 0, true);
@@ -4893,7 +4894,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(std::strcmp(lv_label_get_text(widgets[1].unit), "kWh") == 0);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.numeric_target == -10 && actions.numeric_metadata.step == 0.1);
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 100, true);
     vertical_pointer(device, input, widgets[1].slider, 100, false);
     assert(actions.seeks == 2 && actions.numeric_target == 10);
@@ -4921,7 +4922,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(lv_slider_get_value(widgets[1].slider) == thumb);  // State preserves numeric drag.
     subscriptions.send("number.room", "step", "0.1");
     renderer.update_visible();
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 75, false);
     assert(actions.seeks == 3);  // Equivalent metadata keeps the physical release valid.
     vertical_pointer(device, input, widgets[1].slider, 75, true);
