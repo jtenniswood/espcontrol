@@ -173,7 +173,19 @@ static void decodes_the_four_map_opacity_levels() {
   assert(!decode_map(encoded, mask, palette));
 }
 
+static void keeps_covered_maps_centred_at_the_radar_scale() {
+  const auto centre = project_in_card(0, 0, 25, 400, 250, 400);
+  const auto east = project_in_card(12.5f, 0, 25, 400, 250, 400);
+  const auto north = project_in_card(0, 12.5f, 25, 400, 250, 400);
+  assert(centre.visible && near(centre.x, 200) && near(centre.y, 125));
+  assert(east.visible && near(east.x, 300));
+  assert(north.visible && near(north.y, 25));
+  assert(!project_in_card(0, 20, 25, 400, 250, 400).visible);
+  assert(!project_in_card(-20, 0, 25, 250, 400, 400).visible);
+}
+
 int main() {
+  keeps_covered_maps_centred_at_the_radar_scale();
   decodes_the_four_map_opacity_levels();
   shares_colors_with_the_list();
   assigns_stable_distinct_colors();

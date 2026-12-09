@@ -46,6 +46,8 @@ Set **Radar Range** to **25 km** and choose an image or camera under **Home Assi
 
 You can also choose a file under **Map background**. Use a square, north-up PNG, JPEG, or WebP with a light background. Centre it on your Home Assistant home zone and crop it to 50 km across and 50 km high. The card saves a small dimmed copy of the image and draws the range rings and flight tracks above it.
 
+The card fills the available space with the map, cropping the edges on wide or tall layouts. Turn on **OpenStreetMap attribution** when using an OpenStreetMap image so its credit stays visible after cropping.
+
 The card shows the image at 25 km. You can change the range and return to 25 km later to see the same map, or use **Remove map** in the card settings to clear it.
 
 The radar looks best on a card that is 2×2 or larger. On a 3×3 screen it can also fill the whole screen: choose **Extra Large (3x3)** from the card's size menu.

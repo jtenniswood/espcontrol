@@ -136,6 +136,12 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
           b.options = setConfigOptionValue(b.options, "radar_map_entity", mapEntity.input.value.trim());
           helpers.saveField("options", b.options);
         });
+        const credit = helpers.toggleRow("OpenStreetMap attribution", helpers.idPrefix + "radar-osm-credit",
+          configOptionValue(b.options, "radar_osm_credit") === "1");
+        credit.input.addEventListener("change", () => {
+          b.options = setConfigOptionValue(b.options, "radar_osm_credit", credit.input.checked ? "1" : "");
+          helpers.saveField("options", b.options);
+        });
         const mapInput = document.createElement("input");
         mapInput.type = "file";
         mapInput.accept = "image/png,image/jpeg,image/webp";
@@ -182,7 +188,7 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         });
         const syncMapField = () => { mapField.hidden = rangeField.select.value !== RADAR_MAP_RANGE; };
         rangeField.select.addEventListener("change", syncMapField);
-        mapField.append(mapEntity.field, mapLabel, mapInput, hint, mapStatus, remove);
+        mapField.append(mapEntity.field, mapLabel, mapInput, hint, credit.row, mapStatus, remove);
         panel.appendChild(mapField);
         syncMapField();
       }
@@ -228,8 +234,8 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
           ? '<span class="sp-flights-radar-map" aria-hidden="true" style="mask-image:url(' + map + ')"></span>'
           : "";
         return {
-          buttonClass: "sp-flights-card sp-flights-card-radar",
-          iconHtml: background + RADAR_PREVIEW_HTML + '<span class="sp-flights-reading">' +
+          buttonClass: "sp-flights-card sp-flights-card-radar" + (map ? " sp-flights-card-radar-cover" : ""),
+          iconHtml: background + (map ? RADAR_PREVIEW_HTML.replace('aria-hidden="true"', 'aria-hidden="true" preserveAspectRatio="xMidYMid slice"') : RADAR_PREVIEW_HTML) + '<span class="sp-flights-reading">' +
             '<span class="sp-flights-count">3</span>' +
             '<span class="sp-flights-sublabel sp-card-sublabel">' + helpers.escHtml(name) + '</span></span>',
           labelHtml: "",
