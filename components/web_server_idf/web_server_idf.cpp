@@ -240,14 +240,14 @@ void AsyncWebServer::begin() {
   // P4 panels can overflow the ESP-IDF default while serving entity details.
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  // Keep the smaller stack for artwork and networking. Two live editors
-  // each need one event stream and one socket for serialized panel reads.
+  // Keep the smaller S3 stack for artwork and networking.
   config.stack_size = 12288;
-  config.max_open_sockets = 4;
 #else
   config.stack_size = 16384;
-  config.max_open_sockets = 5;
 #endif
+  // Two live tabs each use a stream and a read socket. A reload can open
+  // a replacement connection before the previous one has closed.
+  config.max_open_sockets = 5;
   config.backlog_conn = 2;
   ESP_LOGI(TAG, "HTTP server policy: stack=%u sockets=%u", (unsigned) config.stack_size,
            (unsigned) config.max_open_sockets);
