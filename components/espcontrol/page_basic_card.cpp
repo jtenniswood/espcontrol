@@ -363,6 +363,9 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       const auto map = cfg_option_value(options, "radar_map");
       if (flights_radar::valid_map(map) && (!strings || !strings->copy_metadata(map, out.time_unit)))
         return false;
+      const auto map_entity = cfg_option_value(options, "radar_map_entity");
+      if (flights_radar::valid_map_entity(map_entity) && (!strings || !strings->copy_metadata(map_entity, out.text_input)))
+        return false;
     }
     const char *title_key = area == "entered" ? "flights_entered_area"
                             : area == "exited" ? "flights_exited_area"

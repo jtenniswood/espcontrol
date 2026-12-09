@@ -2,7 +2,7 @@ import type { CardRegistry, CardUiServices } from "../application/card_registry"
 import { iconSlug } from "../application/ui_primitives";
 import { FLIGHTS_TITLES } from "../generated/flights_titles";
 import { state } from "../state/app_instance";
-import { RADAR_MAP_RANGE, radarMapPreview, readRadarMap, validRadarMap } from "../model/flights_radar_map";
+import { RADAR_MAP_RANGE, radarMapPreview, readRadarMap, validRadarMap, validRadarMapEntity } from "../model/flights_radar_map";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
   cardContractAllowInSubpage,
@@ -128,6 +128,14 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         panel.appendChild(rangeField.field);
 
         const mapField = document.createElement("div");
+        const mapEntity = helpers.entityField("Home Assistant map", helpers.idPrefix + "radar-map-entity",
+          configOptionValue(b.options, "radar_map_entity"), "e.g. image.home_basemap_25km", ["image", "camera"]);
+        helpers.requireField(mapEntity.input, "Choose an image or camera entity.",
+          () => rangeField.select.value === RADAR_MAP_RANGE && !!mapEntity.input.value.trim(), validRadarMapEntity);
+        mapEntity.input.addEventListener("change", () => {
+          b.options = setConfigOptionValue(b.options, "radar_map_entity", mapEntity.input.value.trim());
+          helpers.saveField("options", b.options);
+        });
         const mapInput = document.createElement("input");
         mapInput.type = "file";
         mapInput.accept = "image/png,image/jpeg,image/webp";
@@ -174,7 +182,7 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         });
         const syncMapField = () => { mapField.hidden = rangeField.select.value !== RADAR_MAP_RANGE; };
         rangeField.select.addEventListener("change", syncMapField);
-        mapField.append(mapLabel, mapInput, hint, mapStatus, remove);
+        mapField.append(mapEntity.field, mapLabel, mapInput, hint, mapStatus, remove);
         panel.appendChild(mapField);
         syncMapField();
       }

@@ -4,6 +4,10 @@ export const RADAR_MAP_RANGE = "25";
 const SIDE = 72;
 const ENCODED_LENGTH = SIDE * SIDE / 3;
 
+export function validRadarMapEntity(value: string): boolean {
+  return value.length <= 128 && /^(image|camera)\.[a-z0-9_]+$/.test(value);
+}
+
 export function validRadarMap(value: string): boolean {
   return value.length === ENCODED_LENGTH && /^[A-Za-z0-9_-]+$/.test(value);
 }

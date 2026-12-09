@@ -42,7 +42,9 @@ The card centres on the Home Assistant home zone and plots up to 15 aircraft, ne
 
 #### Add a Map Background
 
-Set **Radar Range** to **25 km** and choose a map image under **Map background**. Use a square, north-up PNG, JPEG, or WebP with a light background. Centre it on your Home Assistant home zone and crop it to 50 km across and 50 km high. The card saves a small dimmed copy of the image and draws the range rings and flight tracks above it.
+Set **Radar Range** to **25 km** and choose an image or camera under **Home Assistant map**. Use a square, north-up image covering 50 × 50 km around the Home Assistant home zone. EspControl loads the image through Home Assistant and draws the live aircraft above it.
+
+You can also choose a file under **Map background**. Use a square, north-up PNG, JPEG, or WebP with a light background. Centre it on your Home Assistant home zone and crop it to 50 km across and 50 km high. The card saves a small dimmed copy of the image and draws the range rings and flight tracks above it.
 
 The card shows the image at 25 km. You can change the range and return to 25 km later to see the same map, or use **Remove map** in the card settings to clear it.
 

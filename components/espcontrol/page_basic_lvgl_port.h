@@ -1038,6 +1038,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
     }
+    if (flights_radar(s) && image_tiles_ && !s.definition->definition.radar_map_entity().empty())
+      image_tiles_->bind(token, {s.definition->definition.radar_map_entity(), {}, camera::RefreshMode::OFF, 0, true});
     s.frame=nullptr;
     if(s.definition&&s.definition->definition.kind==BasicCardKind::FORECAST) {
       for(size_t frame=0;frame<active_.frame_count&&!s.frame;++frame) {
@@ -2472,7 +2474,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.cover_asset = 0;
     shell.media_placeholder = false;
     if (owned && artwork_) artwork_->unbind(token);
-    if (shell.definition && shell.definition->definition.kind == BasicCardKind::IMAGE && image_tiles_)
+    if (image_tiles_ && shell.definition &&
+        (shell.definition->definition.kind == BasicCardKind::IMAGE ||
+         (flights_radar(shell) && !shell.definition->definition.radar_map_entity().empty())))
       image_tiles_->unbind(token);
     if (shell.definition && shell.definition->definition.kind == BasicCardKind::WIFI_QR &&
         shell.definition->definition.qr_tile && qr_tiles_)
@@ -2576,6 +2580,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_bg_opa(w.forecast, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_radius(w.forecast, 0, LV_PART_MAIN);
     lv_obj_set_size(w.forecast, side, side);
+    if (image_tiles_ && side <= UINT16_MAX && !definition.radar_map_entity().empty())
+      image_tiles_->size(shell.token, side, side, shell.background);
     lv_obj_set_pos(w.forecast, (content_width - side) / 2, (content_height - side) / 2);
     lv_obj_move_background(w.forecast);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
@@ -2616,7 +2622,24 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (side < 8) return;
     const auto color = lv_obj_get_style_text_color(widgets_[shell.index].button, LV_PART_MAIN);
     const auto& radar = radar_[shell.index];
-    if (radar.map) radar.map->draw(canvas, layer, area, side);
+    bool map_drawn = false;
+    if (image_tiles_ && !shell.definition->definition.radar_map_entity().empty()) {
+      const auto map = image_tiles_->surface(shell.token);
+      if (map.source && map.policy.status == PageImageTileStatus::READY) {
+        PageCoverArtFrame frame;
+        frame.source = map.source;
+        frame.fit = true;
+        map_drawn = frame.draw_image(canvas, layer);
+        if (map_drawn) {
+          lv_draw_rect_dsc_t tint;
+          lv_draw_rect_dsc_init(&tint);
+          tint.bg_color = lv_color_hex(shell.background);
+          tint.bg_opa = LV_OPA_30;
+          lv_draw_rect(layer, &tint, &area);
+        }
+      }
+    }
+    if (!map_drawn && radar.map) radar.map->draw(canvas, layer, area, side);
     const auto circle = [&](float cx, float cy, int32_t size, lv_opa_t fill, lv_opa_t border) {
       lv_draw_rect_dsc_t dsc;
       lv_draw_rect_dsc_init(&dsc);

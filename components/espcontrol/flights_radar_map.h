@@ -13,6 +13,14 @@ constexpr size_t MAP_SIDE = 72;
 constexpr size_t MAP_PIXELS = MAP_SIDE * MAP_SIDE;
 constexpr size_t MAP_OPTION_SIZE = MAP_PIXELS / 3;
 
+inline bool valid_map_entity(std::string_view value) {
+  const size_t prefix = value.substr(0, 7) == "camera." ? 7 : value.substr(0, 6) == "image." ? 6 : 0;
+  return prefix && value.size() > prefix && value.size() <= 128 &&
+         std::all_of(value.begin() + prefix, value.end(), [](char ch) {
+           return (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_';
+         });
+}
+
 inline int map_digit(char ch) {
   constexpr std::string_view alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
   const auto offset = alphabet.find(ch);

@@ -1,4 +1,5 @@
 #include "page_card_dependencies.h"
+#include "flights_radar_map.h"
 
 #include <initializer_list>
 #include <string>
@@ -156,10 +157,16 @@ class CardEmitter {
       case Driver::LIGHT_CONTROL:
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"});
-      case Driver::FLIGHTS:
-        return !starts(config.entity, "sensor.") ||
-               (pair(config.entity) && pair(config.entity, "friendly_name") &&
-                (cfg_option_value(config.options, "area") != "radar_view" || pair(config.entity, "radar")));
+      case Driver::FLIGHTS: {
+        if (!starts(config.entity, "sensor.")) return true;
+        if (!pair(config.entity) || !pair(config.entity, "friendly_name")) return false;
+        if (cfg_option_value(config.options, "area") != "radar_view") return true;
+        if (!pair(config.entity, "radar")) return false;
+        if (cfg_option_value(config.options, "range") != "25") return true;
+        const auto map = cfg_option_value(config.options, "radar_map_entity");
+        return !flights_radar::valid_map_entity(map) ||
+            (pair(map) && attributes(map, {"entity_picture", "access_token"}));
+      }
       case Driver::SENSOR: {
         if (sensor_card_local_sensor(config) || context.runtime.type == Type::LOCAL_SENSOR) return true;
         if (config.sensor.empty()) return true;

@@ -4435,6 +4435,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Radar map",
         "kind": "text",
         "omitDefault": true
+      },
+      {
+        "name": "radar_map_entity",
+        "label": "Home Assistant map",
+        "kind": "text",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -4476,7 +4482,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "title_source",
         "icon_source",
         "range",
-        "radar_map"
+        "radar_map",
+        "radar_map_entity"
       ]
     },
     "default": {
@@ -5253,6 +5260,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
   "radar_map": "radar_map",
+  "radar_map_entity": "radar_map_entity",
   "rainfall_source": "rainfall_source",
   "range": "range",
   "screensaver_on_lock": "screensaver_on_lock",

@@ -6764,6 +6764,12 @@
             "label": "Radar map",
             "kind": "text",
             "omitDefault": true
+          },
+          {
+            "name": "radar_map_entity",
+            "label": "Home Assistant map",
+            "kind": "text",
+            "omitDefault": true
           }
         ],
         "normalization": {
@@ -6805,7 +6811,8 @@
             "title_source",
             "icon_source",
             "range",
-            "radar_map"
+            "radar_map",
+            "radar_map_entity"
           ]
         },
         "default": {

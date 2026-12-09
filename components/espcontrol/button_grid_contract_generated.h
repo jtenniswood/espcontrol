@@ -360,6 +360,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_PLAYLIST_PLAYER_SOURCE = "playli
 constexpr const char *CARD_CONTRACT_OPTION_NAME_POWER_ENTITY = "power_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PRESSURE_SOURCE = "pressure_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_RADAR_MAP = "radar_map";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_RADAR_MAP_ENTITY = "radar_map_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_RAINFALL_SOURCE = "rainfall_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_RANGE = "range";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SCREENSAVER_ON_LOCK = "screensaver_on_lock";
