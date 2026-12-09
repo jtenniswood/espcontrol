@@ -2484,6 +2484,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool loaded{false};
     float range_km{10.0f};
     uint32_t last_tick_ms{0};
+    float prediction_seconds{0.0f};
   };
   static constexpr uint32_t RADAR_TICK_MS = 1000;
   bool flights_radar(const Shell& shell) const {
@@ -2515,6 +2516,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       radar.revision = data.revision;
       radar.loaded = true;
       radar.last_tick_ms = lv_tick_get();
+      radar.prediction_seconds = 0.0f;
 #ifdef ESP_LOGD
       ESP_LOGD("flights", "%.*s radar: %u aircraft", static_cast<int>(definition.entity.size()),
                definition.entity.data(), static_cast<unsigned>(radar.planes.size()));
@@ -2547,7 +2549,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       radar.last_tick_ms = now;
       // Skip large gaps (for example after the screen was busy) instead of jumping.
       if (radar.planes.empty() || seconds > 10.0f) continue;
-      for (auto& plane : radar.planes) flights_radar::advance(plane, seconds);
+      const float step = std::min(seconds, flights_radar::MAX_PREDICTION_SECONDS - radar.prediction_seconds);
+      if (step <= 0.0f) continue;
+      radar.prediction_seconds += step;
+      for (auto& plane : radar.planes) flights_radar::advance(plane, step);
       if (port->widgets_[i].forecast) lv_obj_invalidate(port->widgets_[i].forecast);
     }
     if (!any) {
