@@ -37,6 +37,11 @@ static void skips_rows_without_position() {
   assert(parse(";;").empty());
   assert(parse("X|None|2|0|0|0").empty());
   assert(parse("X|1").empty());
+  assert(parse("X|1junk|2").empty());
+  assert(parse("X|1e30|2").empty());
+  const auto outliers = parse("X|1|2|450|1e30|1e30");
+  assert(outliers[0].heading_deg == 90.0f);
+  assert(outliers[0].speed_kt == 0.0f && outliers[0].altitude_ft == 0.0f);
   const auto planes = parse("X|1|2;Y|bad|2;Z|0|0|None|-5|abc");
   assert(planes.size() == 2);
   assert(planes[0].speed_kt == 0.0f);
@@ -139,6 +144,7 @@ static void shares_colors_with_the_list() {
   ColorBook book;
   auto planes = parse("A|0|0;B|1|1;|2|2");
   assign_colors({}, planes);
+  book.publish("sensor.other", parse("Z|0|0"));
   book.publish("sensor.radar", planes);
   const auto revision = book.revision;
   assert(book.color("sensor.radar", "A", 5) == planes[0].color);

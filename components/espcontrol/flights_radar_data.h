@@ -23,6 +23,8 @@ constexpr size_t MAX_ID_LEN = 12;
 constexpr size_t MAX_PLACE_LEN = 32;  // bytes; city names, cut on a whole UTF-8 character
 constexpr size_t MAX_INPUT_LEN = 3072;
 constexpr size_t MAX_TRACK_POINTS = 12;
+constexpr float MAX_POSITION_KM = 40000.0f;
+constexpr float MAX_PREDICTION_SECONDS = 60.0f;
 // Plane colours (RGB) shared by the radar and the flight list.
 constexpr uint32_t PLANE_COLORS[] = {0xFF9F43, 0x2ED8C3, 0xFF6B9D, 0xFECA57,
                                      0x54A0FF, 0x9BE564, 0xB388FF, 0xFF6B6B};
@@ -64,7 +66,7 @@ inline bool parse_float(const std::string &text, float &out) {
   if (text.empty()) return false;
   char *end = nullptr;
   const float value = std::strtof(text.c_str(), &end);
-  if (end == text.c_str() || !std::isfinite(value)) return false;
+  if (end != text.c_str() + text.size() || !std::isfinite(value)) return false;
   out = value;
   return true;
 }
@@ -102,7 +104,8 @@ inline std::vector<Plane> parse(const std::string &input) {
     if (fields.size() < 3) continue;
     Plane plane;
     if (!parse_float(fields[1], plane.east_km) || !parse_float(fields[2], plane.north_km)) continue;
-    plane.id = fields[0].substr(0, MAX_ID_LEN);
+    if (std::fabs(plane.east_km) > MAX_POSITION_KM || std::fabs(plane.north_km) > MAX_POSITION_KM) continue;
+    plane.id = utf8_prefix(fields[0], MAX_ID_LEN);
     if (fields.size() > 3) parse_float(fields[3], plane.heading_deg);
     if (fields.size() > 4) parse_float(fields[4], plane.speed_kt);
     if (fields.size() > 5) parse_float(fields[5], plane.altitude_ft);
@@ -110,7 +113,9 @@ inline std::vector<Plane> parse(const std::string &input) {
     if (fields.size() > 7) plane.destination = utf8_prefix(fields[7], MAX_PLACE_LEN);
     if (fields.size() > 8) parse_float(fields[8], plane.vertical_fpm);
     if (fields.size() > 9) plane.helicopter = fields[9] == "h" || fields[9] == "H";
-    if (plane.speed_kt < 0.0f) plane.speed_kt = 0.0f;
+    if (plane.speed_kt < 0.0f || plane.speed_kt > 5000.0f) plane.speed_kt = 0.0f;
+    if (plane.altitude_ft < 0.0f || plane.altitude_ft > 200000.0f) plane.altitude_ft = 0.0f;
+    plane.heading_deg = std::fmod(plane.heading_deg, 360.0f);
     plane.track.push_back({plane.east_km, plane.north_km});
     planes.push_back(plane);
   }
@@ -216,8 +221,8 @@ struct ColorBook {
   uint32_t revision = 0;
   void publish(std::string_view entity, const std::vector<Plane> &planes) {
     std::vector<Entry> next;
-    for (auto &entry : entries)
-      if (entry.entity != entity) next.push_back(std::move(entry));
+    for (const auto &entry : entries)
+      if (entry.entity != entity) next.push_back(entry);
     for (const auto &plane : planes)
       if (!plane.id.empty()) next.push_back({std::string(entity), plane.id, plane.color});
     bool same = next.size() == entries.size();
