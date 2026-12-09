@@ -420,6 +420,11 @@ void explicit_cover_refresh() {
   f.tick();assert(f.requests.starts==starts);f.tick(75);assert(f.requests.starts==starts+1);
   f.requests.deliveries[0].reply();f.tick();
   f.cover.retire();f.cover.refresh();f.tick();assert(f.requests.starts==starts+1);
+  for (int i = 0; i < 1000; ++i) f.tick(10);
+  assert(f.bind(f.token()) == 0);
+  f.tick();
+  f.tick(75);
+  assert(f.requests.starts == starts + 2);
 }
 
 int main() {

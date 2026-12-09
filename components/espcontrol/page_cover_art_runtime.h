@@ -136,7 +136,12 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     }
   }
   void loop() {
-    for (size_t slot = 0; slot < Slots; ++slot) maintain(slot);
+    if (!maintenance_pending_) return;
+    maintenance_pending_ = false;
+    for (size_t slot = 0; slot < Slots; ++slot) {
+      if (records_[slot].token.binding) maintenance_pending_ = true;
+      maintain(slot);
+    }
   }
 
  private:
@@ -159,6 +164,9 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     return static_cast<int32_t>(now - deadline) >= 0;
   }
   void reset(Record& record) {
+    // Binding and unbinding both pass through reset, including when a
+    // request callback replaces a slot already visited by loop().
+    maintenance_pending_ = true;
     // Keep capacity through allocation-free navigation; release unused URL
     // storage from ordinary maintenance, after all page owners activate.
     auto selected = std::move(record.selected);
@@ -190,7 +198,7 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     auto& record = records_[slot];
     const auto token = record.token;
     if (!token.binding) {
-      if (record.selected.capacity()) std::string().swap(record.selected);
+      if (record.selected.capacity() > std::string{}.capacity()) std::string().swap(record.selected);
       return;
     }
     if (!images_.owns(slot, token)) {
@@ -327,5 +335,6 @@ class PageCoverArtRuntime final : public PageEntityObserver {
   PageCoverArtEnvironment& environment_;
   std::array<Record, Slots> records_{};
   uint64_t revision_{0};
+  bool maintenance_pending_{false};
 };
 }  // namespace espcontrol::pages

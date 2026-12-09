@@ -471,9 +471,7 @@ public:
       close_requested_ = false;
       modals_.runtime().dismiss(PageModalClose::USER);
     }
-    const auto memory = modals_.runtime().memory();
-    if (memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (modals_.runtime().needs_maintenance())
       commands_.cancel();
     else
       commands_.loop();
@@ -928,9 +926,7 @@ private:
       ui_request_ = {};
       return;
     }
-    const auto memory = modals_.runtime().memory();
-    if (grid_display_ != GridDisplay::ACTIVE || memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (grid_display_ != GridDisplay::ACTIVE || modals_.runtime().needs_maintenance())
       return;
     const auto request = ui_request_;
     ui_request_ = {};
@@ -1038,9 +1034,8 @@ private:
     chrome_dirty_ = layout_dirty_ = true;
   }
   void reconcile_cover() {
-    const auto memory = modals_.runtime().memory();
     const bool cover = grid_display_ != GridDisplay::ACTIVE || !platform_.input_allowed() ||
-                       memory.active_contexts || memory.retired_contexts;
+                       modals_.runtime().has_context();
     if (covered_ != cover) {
       covered_ = cover;
       input_.cover(cover);
