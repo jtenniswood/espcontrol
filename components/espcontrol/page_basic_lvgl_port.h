@@ -689,12 +689,15 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.folder_mode == BasicFolderMode::ALARM ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
-        if (view.kind == BasicCardKind::FLIGHTS)
-          label_capacity = std::max<size_t>(label_capacity, HA_FRIENDLY_NAME_MAX_LEN + 1);
-        if(view.default_label) {
-          label_capacity=std::max(label_capacity,std::strlen(basic_card_default_label(view,theme_.translate))+1);
-        }
-        label_capacity=std::max(label_capacity,view.label.size()+1);unit_capacity=std::max(unit_capacity,view.unit.size()+1);
+        // Flights uses the supporting line for its configured or translated caption.
+        const bool flights = view.kind == BasicCardKind::FLIGHTS;
+        auto& caption_capacity = flights ? number_capacity : label_capacity;
+        if (flights && view.label.empty() && !view.default_label_is_key)
+          caption_capacity = std::max<size_t>(caption_capacity, HA_FRIENDLY_NAME_MAX_LEN + 1);
+        if (view.default_label)
+          caption_capacity = std::max(caption_capacity, std::strlen(basic_card_default_label(view, theme_.translate)) + 1);
+        caption_capacity = std::max(caption_capacity, view.label.size() + 1);
+        unit_capacity = std::max(unit_capacity, view.unit.size() + 1);
       }
     }
     if(has_forecast)for(PageId page=0;page<store.page_count();++page) {
@@ -1327,33 +1330,26 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_width(w.label, lv_pct(100));
       ellipsize(w.label);
     }
-    if (s.stacked_reading || definition.kind == BasicCardKind::FLIGHTS) {
+    if (s.stacked_reading) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
-      if (!s.stacked_reading) {
-        lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-        lv_obj_set_width(w.label, lv_pct(100));
-        ellipsize(w.label);
+      lv_obj_set_style_text_font(w.unit, sublabel_font, LV_PART_MAIN);
+      lv_obj_set_style_pad_bottom(w.unit, 0, LV_PART_MAIN);
+      if (weather_reading)
+        lv_obj_set_style_pad_column(w.sensor_container,
+                                   lv_font_get_glyph_width(sublabel_font, ' ', 0), LV_PART_MAIN);
+      for (auto* reading : {w.value, w.unit})
+        lv_obj_set_style_text_opa(reading, value.alarm.history.triggered ? LV_OPA_COVER : LV_OPA_70,
+                                  LV_PART_MAIN);
+      int detail_height = sublabel_font->line_height;
+      if (definition.kind == BasicCardKind::FLIGHTS && s.cell.row_span > 1)
+        detail_height += sublabel_font->line_height + lv_obj_get_style_text_line_space(w.value, LV_PART_MAIN);
+      lv_obj_set_style_max_height(w.value, detail_height, LV_PART_MAIN);
+      if (text_reading || percent_value) {
+        lv_obj_set_width(w.sensor_container, lv_pct(100));
+        lv_obj_set_width(w.value, lv_pct(100));
+        ellipsize(w.value);
       }
-      if (s.stacked_reading) {
-        lv_obj_set_style_text_font(w.unit, sublabel_font, LV_PART_MAIN);
-        lv_obj_set_style_pad_bottom(w.unit, 0, LV_PART_MAIN);
-        if (weather_reading)
-          lv_obj_set_style_pad_column(w.sensor_container,
-                                     lv_font_get_glyph_width(sublabel_font, ' ', 0), LV_PART_MAIN);
-        for (auto* reading : {w.value, w.unit})
-          lv_obj_set_style_text_opa(reading, value.alarm.history.triggered ? LV_OPA_COVER : LV_OPA_70,
-                                    LV_PART_MAIN);
-        lv_obj_set_style_max_height(w.value, sublabel_font->line_height, LV_PART_MAIN);
-        if (text_reading || percent_value) {
-          lv_obj_set_width(w.sensor_container, lv_pct(100));
-          lv_obj_set_width(w.value, lv_pct(100));
-          ellipsize(w.value);
-        }
-        lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-      } else {
-        lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0,
-                     -lv_obj_get_height(w.label) - CARD_SUBLABEL_GAP);
-      }
+      lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (s.numeric_sublabel) {

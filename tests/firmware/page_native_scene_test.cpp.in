@@ -252,6 +252,9 @@ struct Arena : PageArenaAllocator {
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
   const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Travel") return "T";
+    if (name == "Connecting Airports") return "A";
+    if (name == "Airplane Mode Inactive") return "E";
     if (name == "Music") return "M";
     if (name == "Lightbulb Off") return "I";
     if (name == "Lightbulb") return "W";
@@ -1734,6 +1737,69 @@ template <size_t ProfileIndex> void subpage_sublabel_updates() {
               h.scene_limits.device_profile, std::size(subpage_sublabels));
 }
 
+template <size_t ProfileIndex> void flights_layout(int width, int height) {
+  ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  lv_obj_set_size(h.root, width, height);
+  static const lv_font_t small = lv_font_montserrat_14;
+  h.theme.forecast_small_font = &small;
+  assert(h.scene->reconfigure({h.limits.slot_count, h.limits.grid_columns}, h.theme));
+  for (const auto& widget : h.widgets) {
+    lv_obj_set_height(widget.sensor_container, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(widget.sensor_container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(widget.sensor_container, 0, LV_PART_MAIN);
+  }
+  const auto check = [&](size_t slot, const char* icon, const char* count, const char* caption) {
+    const auto& w = h.widgets[slot];
+    lv_obj_update_layout(w.button);
+    assert(std::string_view(lv_label_get_text(w.icon)) == icon);
+    assert(std::string_view(lv_label_get_text(w.label)) == count);
+    assert(std::string_view(lv_label_get_text(w.value)) == caption);
+    assert(lv_obj_get_style_text_font(w.label, LV_PART_MAIN) == h.theme.label_font);
+    assert(lv_obj_get_style_text_font(w.value, LV_PART_MAIN) == &small);
+    assert(!lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_text_opa(w.value, LV_PART_MAIN) == LV_OPA_70);
+    lv_area_t glyph{}, title{}, detail{};
+    lv_obj_get_coords(w.icon, &glyph);
+    lv_obj_get_coords(w.label, &title);
+    lv_obj_get_coords(w.sensor_container, &detail);
+    assert(glyph.y2 < title.y1 && title.y2 + CARD_SUBLABEL_GAP + 1 == detail.y1);
+    assert(glyph.x1 == title.x1 && title.x1 == detail.x1);
+  };
+  h.apply(Document(h.scene_limits, "sensor.planes;;Travel;Auto;;;flights;;", "1d,9",
+                   "sensor.planes;A long custom flight area caption that wraps onto two lines;Travel;Auto;;;flights;;"));
+  const auto& tall = h.widgets[0];
+  lv_obj_update_layout(tall.button);
+  const int two_lines = 2 * small.line_height + lv_obj_get_style_text_line_space(tall.value, LV_PART_MAIN);
+  assert(lv_obj_get_height(tall.value) == two_lines);
+  check(1, "T", "--", "Current in area");
+  coordinator.report("sensor.planes", "", "12");
+  h.scene->loop();
+  check(1, "T", "12", "Current in area");
+
+  uint32_t generation = 20;
+  struct View { const char *options, *icon, *caption; };
+  for (const View view : {View{"area=entered", "A", "Entered area"},
+                          View{"area=exited", "E", "Exited area"},
+                          View{"area=exited,title_source=sensor,icon_source=custom", "M", "Departures"}}) {
+    const CardModeFixture card{"Flights", {"sensor.planes", "", "Music", "Auto", "", "", "flights", "", view.options}};
+    const auto bytes = test::wire(card_mode_graph(h.scene_limits, card));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.planes", "", "0");
+    coordinator.report("sensor.planes", "friendly_name", "Departures");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    check(2, view.icon, "0", view.caption);
+    click(h.widgets[1].button);
+    h.scene->loop();
+    coordinator.report("sensor.planes", "", "5");
+    h.scene->loop();
+    check(1, view.icon, "5", view.caption);
+  }
+}
+
 void compact_sublabel_layout() {
   ProfileHarness<7> h(false, true, nullptr, true);
   uint32_t generation = 40;
@@ -2200,6 +2266,8 @@ int main(int argc,char** argv) {
     subpage_sublabel_updates<6>();
     subpage_sublabel_updates<7>();
     subpage_sublabel_updates<8>();
+    flights_layout<6>(1280, 800);
+    flights_layout<7>(480, 480);
     compact_sublabel_layout();
   } else if(nested) {
     nested_remote_navigation();

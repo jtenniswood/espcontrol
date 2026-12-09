@@ -140,6 +140,15 @@ void profile(const DeviceUiLimits &limits) {
   }
 
   {
+    // Compact subpages omit trailing defaults and may encode the option separators.
+    const auto children = parse_subpage_config(
+        "~B,1,2,3|FL,sensor.current,,Travel|FL,sensor.entered,,Travel,,,,,area=entered"
+        "|FL,sensor.exited,,Home,,,,,area%3Dexited%2Ctitle_source%3Dsensor%2Cicon_source%3Dcustom");
+    assert(children.size() == 3);
+    assert(parsed_cfg_from_subpage_btn(children[0]).options.empty());
+    assert(parsed_cfg_from_subpage_btn(children[1]).options == "area=entered");
+    assert(parsed_cfg_from_subpage_btn(children[2]).options == "area=exited,title_source=sensor,icon_source=custom");
+
     const Fixture flights(limits, "sensor.flights;;Auto;Auto;;;flights;;area=exited,title_source=sensor");
     PageCardDependencies dependencies;
     Arena arena;
@@ -151,11 +160,11 @@ void profile(const DeviceUiLimits &limits) {
     assert(prepare_basic_card(flights.store, 0, card));
     assert(card.kind == BasicCardKind::FLIGHTS && card.icon == "Airplane Mode Inactive" && !card.ha_input);
     auto reading = read_basic_card(card, {17, 0}, state);
-    assert(std::strcmp(reading.number, "--") == 0 && reading.label == "Flights");
+    assert(reading.label == "--" && reading.supporting_text() == "Flights");
     subscriptions.send("sensor.flights", "", "7");
     subscriptions.send("sensor.flights", "friendly_name", "Planes leaving");
     reading = read_basic_card(card, {17, 0}, state);
-    assert(std::strcmp(reading.number, "7") == 0 && reading.label == "Planes leaving");
+    assert(reading.label == "7" && reading.supporting_text() == "Planes leaving");
 
     const Fixture colors(limits,
         ";;Gauge;Gauge;sensor.temp;C;sensor;1;active_color,color_rules=1/sensor.other/lt/5/123456/na/ABCDEF");

@@ -1449,16 +1449,14 @@ static BasicCardState read_basic_card_base(
   }
   if (card.kind == BasicCardKind::FLIGHTS) {
     const auto count = find(state, handle, card.entity);
-    const auto text = available(count) && !count.value.empty()
-        ? count.value.substr(0, 8) : std::string_view("--");
-    std::memcpy(result.number, text.data(), text.size());
-    result.numeric = true;
-    result.label = card.label;
-    if (result.label.empty() && !card.default_label_is_key) {
+    // Flights use the count as the title, with the area or sensor name below it.
+    result.label = available(count) && !count.value.empty() ? count.value.substr(0, 8) : std::string_view("--");
+    result.sublabel = card.label;
+    if (result.sublabel.empty() && !card.default_label_is_key) {
       const auto name = find(state, handle, card.entity, "friendly_name");
-      if (available(name)) result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+      if (available(name)) result.sublabel = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
     }
-    if (result.label.empty()) result.label = basic_card_default_label(card, translate);
+    if (result.sublabel.empty()) result.sublabel = basic_card_default_label(card, translate);
     return result;
   }
   if (card.kind == BasicCardKind::WEATHER) {
