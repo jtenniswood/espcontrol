@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
+#include <string>
 
 #include "family_calendar_cache.h"
 #include "family_calendar_colours.h"
@@ -15,6 +16,46 @@
 #include "family_calendar_write.h"
 
 using namespace espcontrol::family_calendar;
+
+static void calendar_source_storage() {
+  static_assert(sizeof(CalendarSources) <= 840, "Stay within the previous 32-bit modal source budget");
+  CalendarSources sources;
+  assert(valid_calendar_entity("calendar.family_events"));
+  assert(!valid_calendar_entity("calendar."));
+  assert(!valid_calendar_entity("calendar.family'"));
+  assert(!valid_calendar_entity("sensor.date"));
+  for (size_t length : {96, 97, 127, 128}) {
+    const auto id = "calendar." + std::string(length - 9, 'a');
+    assert(valid_calendar_entity(id) == (length <= 127));
+    assert(sources.load(id) == valid_calendar_entity(id));
+    if (length <= 127) {
+      assert(sources.size() == 1 && sources[0] == id);
+      assert(sources[0].data()[length] == '\0');
+    } else assert(sources.size() == 0);
+  }
+
+  // The decoded options go out of scope before the modal sends an action.
+  const auto primary = "calendar." + std::string(118, 'a');
+  std::string extras;
+  for (unsigned i = 1; i < MAX_SOURCES; ++i) {
+    if (i > 1) extras += '|';
+    extras += "calendar." + std::string(87, 'a' + i);
+  }
+  assert(sources.load(primary, std::string(extras)));
+  assert(sources.size() == MAX_SOURCES && sources[0] == primary);
+  for (unsigned i = 1; i < MAX_SOURCES; ++i) {
+    assert(sources[i] == "calendar." + std::string(87, 'a' + i));
+    assert(std::strlen(sources[i].data()) == sources[i].size());
+  }
+  assert(!sources.load(primary, extras + "|calendar.extra") && sources.size() == 0);
+  assert(!sources.load(primary, "calendar." + std::string(88, 'b')));
+  assert(!sources.load("calendar.home", "calendar.school|calendar.home") && !sources.size());
+  assert(!sources.load("calendar.home|calendar.other"));
+  assert(!sources.load("", "calendar.school"));
+  assert(sources.load_preview(" calendar.home, calendar.school ") && sources.size() == 2);
+  assert(sources[0] == "calendar.home" && sources[1] == "calendar.school");
+  assert(sources.load_preview("") && sources.size() == 0);
+}
 
 static Event parse(std::string_view start, std::string_view end, uint8_t profiles = 0) {
   Event event;
@@ -739,6 +780,7 @@ static void dense_day_pages() {
 }
 
 int main() {
+  calendar_source_storage();
   civil_dates_and_instants();
   local_days();
   month_tile_summaries();

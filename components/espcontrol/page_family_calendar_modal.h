@@ -77,16 +77,13 @@ class PageFamilyCalendarModal final : public PageModalPort {
     if (!view) return nullptr;
     const auto main_calendar = store.field(*row, CardField::ENTITY);
     const auto more = cfg_option_value(options, "calendar_sources");
-    if (!family_calendar::ui::configure_sources(*view, main_calendar, '|') ||
-        (!main_calendar.empty() && !family_calendar::ui::configure_sources(*view, more, '|'))) {
-      view->source_count = 0;
-    }
+    view->sources.load(main_calendar, more);
 #if defined(ESPCONTROL_FAMILY_CALENDAR_EDITOR) && LV_USE_KEYBOARD && LV_USE_TEXTAREA && LV_USE_DROPDOWN && LV_USE_CHECKBOX
     const auto writable = cfg_option_value(options, "calendar_writable_sources");
-    std::array<std::string_view, family_calendar::MAX_SOURCES> picked{};
+    family_calendar::SourceViews picked;
     uint8_t picked_count = 0;
     if (family_calendar::append_sources(picked, picked_count, writable, '|'))
-      for (uint8_t i = 0; i < view->source_count; ++i)
+      for (uint8_t i = 0; i < view->sources.size(); ++i)
         if (std::find(picked.begin(), picked.begin() + picked_count, view->sources[i]) != picked.begin() + picked_count)
           view->write_sources |= 1u << i;
 #endif

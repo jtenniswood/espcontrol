@@ -7,34 +7,13 @@
 #include <string_view>
 
 #include "bounded_display_text.h"
+#include "calendar_sources.h"
 #include "family_calendar_time.h"
 
 namespace espcontrol::family_calendar {
 
-constexpr uint8_t MAX_SOURCES = 8;
-constexpr size_t MAX_SOURCE_BYTES = 96;
 constexpr size_t MAX_TITLE_BYTES = 96;
 constexpr size_t MAX_VIEW_DAYS = 42;
-
-inline bool append_sources(std::array<std::string_view, MAX_SOURCES> &sources, uint8_t &count,
-                           std::string_view list, char delimiter) {
-  while (!list.empty()) {
-    const auto separator = list.find(delimiter);
-    auto name = list.substr(0, separator);
-    const auto first = name.find_first_not_of(" \t");
-    if (first == name.npos) return false;
-    name = name.substr(first, name.find_last_not_of(" \t") - first + 1);
-    if (name.substr(0, 9) != "calendar." || name.size() <= 9 || name.size() > MAX_SOURCE_BYTES ||
-        name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", 9) != name.npos || count == MAX_SOURCES) return false;
-    const auto end = sources.begin() + count;
-    if (std::find(sources.begin(), end, name) != end) return false;
-    sources[count++] = name;
-    if (separator == list.npos) return true;
-    list.remove_prefix(separator + 1);
-    if (list.empty()) return false;
-  }
-  return true;
-}
 
 struct Event {
   Interval interval;

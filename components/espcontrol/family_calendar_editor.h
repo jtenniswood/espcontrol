@@ -249,7 +249,7 @@ inline bool build_editor_form(View &view) {
     lv_obj_set_style_text_font(editor.destination, view.secondary_font, LV_PART_MAIN);
     std::string names;
     uint8_t count = 0;
-    for (uint8_t source = 0; source < view.source_count; ++source) {
+    for (uint8_t source = 0; source < view.sources.size(); ++source) {
       if (!(view.create_sources & (1u << source))) continue;
       if (count) names += '\n';
       editor.destinations[count++] = source;
@@ -260,7 +260,7 @@ inline bool build_editor_form(View &view) {
   } else {
     auto *source = label(view, row, lv_pct(100));
     if (!source) return false;
-    lv_label_set_text_static(source, view.source_names[editor.source]);
+    lv_label_set_text_static(source, view.sources[editor.source].data());
   }
   if (!editor_field(view, EditField::TITLE, "Title", nullptr, EDIT_TITLE_BYTES)) return false;
   editor.all_day = lv_checkbox_create(editor.fields);
@@ -535,7 +535,7 @@ inline bool send_write(View &view, WriteIntent intent, uint8_t source) {
   esphome::api::HomeassistantActionRequest request;
   if (!ha_action_begin(request, "espcontrol_calendar.panel", false, fields[kind], call)) return false;
   ha_action_add_data(request, "command", commands[kind]);
-  ha_action_add_data(request, "entity_id", view.source_names[source]);
+  ha_action_add_data(request, "entity_id", view.sources[source].data());
   // The native action stores references to its fields until launch_write sends it.
   char start[24], end[24];
   std::string wire;
@@ -610,7 +610,7 @@ inline void update_editor(View &view) {
     return;
   }
   if (view.slices_remaining || view.preview_state == PreviewState::PENDING) return;
-  for (uint8_t source = 0; source < view.source_count; ++source) {
+  for (uint8_t source = 0; source < view.sources.size(); ++source) {
     const uint8_t bit = 1u << source;
     if (!(view.write_sources & bit) || view.write_checked & bit) continue;
     if (!send_write(view, WriteIntent::CAPABILITIES, source)) view.write_checked |= bit;

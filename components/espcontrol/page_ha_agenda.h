@@ -5,6 +5,7 @@
 #include <new>
 
 #include "button_grid_limits.h"
+#include "calendar_sources.h"
 #include "page_agenda.h"
 #include "page_store_runtime.h"
 
@@ -77,7 +78,7 @@ class PageHaAgenda {
   // A visible card shares an entry with any other view of the same calendar.
   const AgendaSnapshot* view(std::string_view entity, bool request, bool& loading) {
     loading = false;
-    if (!agenda_entity_valid(entity) || !ha_api_state_connected()) return nullptr;
+    if (!family_calendar::valid_calendar_entity(entity) || !ha_api_state_connected()) return nullptr;
     auto* entry = find(entity);
     if (request && !entry) entry = acquire(entity);
     if (!entry) return nullptr;
@@ -158,7 +159,7 @@ class PageHaAgenda {
 
  private:
   struct Entry {
-    char entity[AGENDA_ENTITY_BYTES + 1]{};
+    char entity[family_calendar::MAX_CALENDAR_ENTITY_BYTES + 1]{};
     AgendaSnapshot data;
     uint64_t used{0};
     uint32_t refresh{0}, expires{0}, repaint{0};
