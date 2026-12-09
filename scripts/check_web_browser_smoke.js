@@ -3543,13 +3543,9 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
     );
   }
 
-  async function cardSettingsSectionCount() {
-    return page
-      .locator(".sp-settings-modal .sp-panel > .sp-disclosure > .sp-disclosure-button > span:first-child")
-      .evaluateAll((labels) =>
-        labels.filter((label) => String(label.textContent || "").trim() === "Card Settings").length,
-      );
-  }
+  const cardSettings = page.locator(".sp-settings-modal .sp-panel > .sp-disclosure").filter({
+    has: page.locator(':scope > .sp-disclosure-button > span:first-child:text-is("Card Settings")'),
+  });
 
   const cardOptions = await page
     .locator(".sp-card-type-option:not([disabled])")
@@ -3588,18 +3584,20 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
         `${label}: Screen Lock should not show an unused Entity field`,
       );
       assert.strictEqual(
-        await cardSettingsSectionCount(),
-        0,
-        `${label}: Screen Lock uses dedicated Pin Protection and Screensaver panels`,
+        await cardSettings.count(),
+        1,
+        `${label}: ${cardOption.label} groups its supporting detail in Card Settings`,
       );
+      assert.strictEqual(await cardSettings.locator("#sp-inp-screen-lock-show-status").count(), 1);
     }
 
     if (cardOption.value === "weather") {
       assert.strictEqual(
-        await cardSettingsSectionCount(),
-        0,
-        `${label}: Weather current conditions should not show empty Card Settings`,
+        await cardSettings.count(),
+        1,
+        `${label}: ${cardOption.label} groups its supporting detail in Card Settings`,
       );
+      assert.strictEqual(await cardSettings.locator("#sp-inp-supporting-information").count(), 1);
     }
 
     const primaryType = page.locator('.sp-settings-modal .sp-panel > [data-sp-card-primary="type"]');
@@ -3622,7 +3620,7 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
         await assertGrouped(`${cardOption.label} / ${typeValue || "default"}`);
         if (cardOption.value === "weather" && typeValue) {
           assert.strictEqual(
-            await cardSettingsSectionCount(),
+            await cardSettings.count(),
             0,
             `${label}: Weather ${typeValue} forecast should not show empty Card Settings`,
           );

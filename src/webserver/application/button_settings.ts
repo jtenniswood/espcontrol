@@ -883,13 +883,19 @@ export function createButtonSettingsFeature(
         }
         retainSupportingInformation();
         const supportingInformationPanel = document.createElement("div");
-        panel.appendChild(supportingInformationPanel);
+        let groupedSettings: ReturnType<typeof groupCardSettingsFields> | undefined;
         let supportingModes = "";
         syncSupportingInformation = () => {
             const modes = additionalSupportingModes(b).join(",");
             if (supportingModes === modes) return;
             supportingModes = modes;
             supportingInformationPanel.replaceChildren();
+            if (!modes) {
+                supportingInformationPanel.remove();
+                return;
+            }
+            if (!supportingInformationPanel.parentElement)
+                (groupedSettings?.section ?? panel).appendChild(supportingInformationPanel);
             renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, mode => {
                 addedInformation = mode;
                 retainSupportingInformation();
@@ -1157,7 +1163,7 @@ export function createButtonSettingsFeature(
                 updateThresholds();
             };
         }
-        groupCardSettingsFields(panel, idPrefix);
+        groupedSettings = groupCardSettingsFields(panel, idPrefix);
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
