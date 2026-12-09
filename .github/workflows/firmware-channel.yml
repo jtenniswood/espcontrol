@@ -28,7 +28,7 @@ permissions:
 jobs:
   stage:
     name: Verify firmware channel packaging
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - uses: actions/checkout@v7.0.1
         with:

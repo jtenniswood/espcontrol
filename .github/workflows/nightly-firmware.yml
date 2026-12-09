@@ -54,7 +54,7 @@ jobs:
 
   browser-smoke:
     name: Browser Smoke Validation
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     # The full browser suite can take close to 15 minutes before setup time.
     timeout-minutes: 30
     steps:

@@ -21,7 +21,7 @@ concurrency:
 jobs:
   detect-changes:
     name: Detect Firmware Changes
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     outputs:
       compile_required: ${{ steps.filter.outputs.compile_required }}
     steps:
@@ -50,7 +50,7 @@ jobs:
     name: Prepare Device Matrix
     needs: detect-changes
     if: needs.detect-changes.outputs.compile_required == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -90,7 +90,7 @@ jobs:
     name: Compile Firmware (${{ matrix.slug }})
     needs: [detect-changes, device-matrix]
     if: needs.detect-changes.outputs.compile_required == 'true'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     strategy:
       fail-fast: false
       # Keep firmware compiles serialized to limit concurrent GitHub-hosted
@@ -223,7 +223,7 @@ jobs:
     name: Firmware Compile Gate
     needs: [detect-changes, device-matrix, compile]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Verify firmware compile result
         run: |
