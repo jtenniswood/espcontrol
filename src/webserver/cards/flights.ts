@@ -11,13 +11,13 @@ import {
 } from "../generated/card_contract";
 
 // Shows a flight count from a Home Assistant sensor, or a live radar of
-// nearby aircraft from the template sensor described in the docs.
+// nearby aircraft from the Flightradar24 sensor.
 
 const AREA_VIEWS = {
   current: { sensor: "sensor.flightradar24_current_in_area", template: "sensor.espcontrol_flights", icon: "material-symbol-travel" },
   entered: { sensor: "sensor.flightradar24_entered_area", template: "sensor.espcontrol_flights_entered", icon: "material-symbol-connecting-airports" },
   exited: { sensor: "sensor.flightradar24_exited_area", template: "sensor.espcontrol_flights_exited", icon: "material-symbol-airplanemode-inactive" },
-  radar_view: { sensor: "sensor.espcontrol_flight_radar", template: "sensor.espcontrol_flight_radar", icon: "material-symbol-travel" },
+  radar_view: { sensor: "sensor.flightradar24_current_in_area", template: "sensor.espcontrol_flight_radar", icon: "material-symbol-travel" },
 };
 
 const RADAR_RANGES: [string, string][] = [
@@ -90,7 +90,7 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
             }
             const previousEntity = button.entity;
             if (previousEntity === AREA_VIEWS[area].template) {
-              button.entity = AREA_VIEWS[nextArea].template;
+              button.entity = nextArea === "radar_view" ? AREA_VIEWS[nextArea].sensor : AREA_VIEWS[nextArea].template;
             } else if (!previousEntity || previousEntity === AREA_VIEWS[area].sensor) {
               button.entity = AREA_VIEWS[nextArea].sensor;
             }
