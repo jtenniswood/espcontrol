@@ -315,6 +315,17 @@ bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink 
       if (!CardEmitter(sink,card_id,policy_.low_heap_media_control).emit(config,page_id!=0,aggregate)) return false;
     }
   }
+  // A metadata-only media card can learn playback state from another card
+  // displaying the same player. Declaration order must not affect freshness.
+  for (PageId id = 0; id < store.page_count(); ++id) {
+    const auto *page = store.page(id);
+    if (!page->navigable) continue;
+    for (const auto card_id : page->runtime_cards()) {
+      const auto &card = *store.card(card_id);
+      if (store.field(card, CardField::TYPE) == "media")
+        sink.observe_existing_state(store.field(card, CardField::ENTITY), page_observers::MEDIA);
+    }
+  }
   return true;
 }
 }  // namespace espcontrol::pages

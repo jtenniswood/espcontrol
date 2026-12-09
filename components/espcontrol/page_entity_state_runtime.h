@@ -13,6 +13,9 @@ class PageDependencySink {
  public:
   virtual ~PageDependencySink() = default;
   virtual bool add(CardId card, std::string_view entity, std::string_view attribute) = 0;
+  // After enumeration, observers may follow an already-declared state without
+  // granting another card a dependency or creating a transport subscription.
+  virtual void observe_existing_state(std::string_view, uint16_t) {}
 };
 
 // A driver enumerates its dependencies without constructing widgets. Both

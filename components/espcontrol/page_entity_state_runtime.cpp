@@ -224,11 +224,7 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
        : slot(slot), store(store), count_limit(count), names_limit(names),
          channels_limit(channels), lookup(lookup), lookup_size(lookup_size),
          edge_lookup(edge_lookup), edge_lookup_size(edge_lookup_size) {}
-   bool add(CardId card, std::string_view entity,
-            std::string_view attribute) override {
-     if (!valid || card >= store.card_count() ||
-         entity.empty() || !valid_name(entity) || !valid_name(attribute))
-       return valid = false;
+   size_t find_channel(std::string_view entity, std::string_view attribute, size_t &bucket) const {
      const auto matches = [&](size_t channel) {
        const auto &entry = slot.channels[channel];
        return std::string_view(slot.names + entry.entity_offset,
@@ -236,7 +232,7 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
               std::string_view(slot.names + entry.attribute_offset(),
                                entry.attribute_size) == attribute;
      };
-     size_t channel = slot.channel_count, bucket = 0;
+     size_t channel = slot.channel_count;
      if (lookup != nullptr) {
        bucket = channel_hash(entity, attribute) & (lookup_size - 1);
        while (lookup[bucket] != UINT32_MAX) {
@@ -251,6 +247,20 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
          if (matches(channel))
            break;
      }
+     return channel;
+   }
+   void observe_existing_state(std::string_view entity, uint16_t mask) override {
+     size_t bucket = 0;
+     const auto channel = find_channel(entity, {}, bucket);
+     if (channel != slot.channel_count) slot.channels[channel].observers |= mask;
+   }
+   bool add(CardId card, std::string_view entity,
+            std::string_view attribute) override {
+     if (!valid || card >= store.card_count() ||
+         entity.empty() || !valid_name(entity) || !valid_name(attribute))
+       return valid = false;
+     size_t bucket = 0;
+     const auto channel = find_channel(entity, attribute, bucket);
      if (channel == slot.channel_count) {
        size_t bytes = entity.size();
        if (channel >= channels_limit || !add_size(bytes, attribute.size()) ||
