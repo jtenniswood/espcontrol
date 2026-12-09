@@ -2350,6 +2350,6 @@ add_test(NAME panel_entity_references_test COMMAND panel_entity_references_test)
 
 add_executable(flights_radar_data_test flights_radar_data_test.cpp)
 target_compile_features(flights_radar_data_test PRIVATE cxx_std_17)
-target_compile_options(flights_radar_data_test PRIVATE -Wall -Wextra -Werror)
+target_compile_options(flights_radar_data_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(flights_radar_data_test PRIVATE ../../components/espcontrol)
 add_test(NAME flights_radar_data_test COMMAND flights_radar_data_test)

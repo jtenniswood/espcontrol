@@ -14,6 +14,7 @@
 
 #include "flights_radar_data.h"
 #include "page_lvgl_dispatch.h"
+#include "page_modal_admission.h"
 #include "page_modal_gestures.h"
 #include "page_wifi_qr_modal.h"
 
@@ -22,6 +23,7 @@ namespace espcontrol::pages {
 struct PageFlightsModalStyle {
   void* owner{nullptr};
   bool (*resolve)(void*, PageModalToken, const ParsedCfg&, PageWifiQrModalEnvironment&){nullptr};
+  const flights_radar::Report* (*report)(void*, ConfigurationHandle){nullptr};
 };
 
 // "London › Madrid"; empty when the template sends no route.
@@ -35,7 +37,7 @@ inline std::string flights_modal_route(const flights_radar::Plane& plane) {
 
 // "4.2 km · 35,000 ft · 450 kt"
 inline std::string flights_modal_details(const flights_radar::Plane& plane) {
-  const float km = std::sqrt(plane.east_km * plane.east_km + plane.north_km * plane.north_km);
+  const float km = flights_radar::distance_km(plane);
   char distance[16];
   if (km < 10.0f)
     std::snprintf(distance, sizeof(distance), "%.1f km", static_cast<double>(km));
@@ -77,7 +79,7 @@ class PageFlightsModalPort final : public PageModalPort {
     const auto* row = store.card(card);
     if (!runtime_ || installed_ != this || !style_.resolve || !row) return ControlModalKind::NONE;
     if (store.field(*row, CardField::TYPE) != "flights" ||
-        cfg_option_value(std::string(store.field(*row, CardField::OPTIONS)), "area") != "radar_view")
+        admission::encoded_option(store.field(*row, CardField::OPTIONS), "area") != "radar_view")
       return ControlModalKind::NONE;
     return ControlModalKind::FLIGHTS;
   }
@@ -144,17 +146,15 @@ class PageFlightsModalPort final : public PageModalPort {
     auto& r = *static_cast<Record*>(pointer);
     if (r.retired || !runtime_->valid(token)) return;
     const auto data = graph_.read_attribute({token.configuration, token.card}, r.config.entity, "radar");
-    const auto colors = flights_radar::shared_colors().revision;
     const auto layout = control_modal_calc_layout(r.environment.width_compensation_percent);
     const bool layout_changed = !r.seeded || r.palette != &current_theme() || r.layout_w != layout.panel_w ||
                                 r.layout_h != layout.panel_h;
-    if (!layout_changed && r.data_revision == data.revision && r.color_revision == colors) return;
+    if (!layout_changed && r.data_revision == data.revision) return;
     r.seeded = true;
     r.palette = &current_theme();
     r.layout_w = layout.panel_w;
     r.layout_h = layout.panel_h;
     r.data_revision = data.revision;
-    r.color_revision = colors;
     if (layout_changed) {
       const lv_coord_t radius = control_modal_card_radius(nullptr);
       control_modal_apply_panel_layout(r.overlay, r.panel, layout, radius);
@@ -167,7 +167,22 @@ class PageFlightsModalPort final : public PageModalPort {
       lv_obj_set_style_pad_row(r.list, std::max<lv_coord_t>(8, layout.title_gap), LV_PART_MAIN);
       lv_obj_move_foreground(r.close);
     }
-    rebuild(r, data);
+    const auto* report = style_.report ? style_.report(style_.owner, {token.configuration, token.card}) : nullptr;
+    // The modal can run before the grid sees a new revision, or be opened
+    // remotely without a bound card. Match the same colours in either case.
+    const auto scroll = lv_obj_get_scroll_y(r.list);
+    if (report && report->loaded && report->revision == data.revision) {
+      rebuild(r, data.status, report->planes);
+    } else {
+      auto fresh = flights_radar::parse(data.status == PageEntityStatus::AVAILABLE ? data.value : std::string_view{});
+      if (report) flights_radar::carry_tracks(report->planes, fresh);
+      else flights_radar::carry_tracks({}, fresh);
+      rebuild(r, data.status, fresh);
+    }
+    if (scroll > 0) {
+      lv_obj_update_layout(r.list);
+      lv_obj_scroll_to_y(r.list, scroll, LV_ANIM_OFF);
+    }
   }
   ControlModalDismissPolicy dismiss_policy(void*) const override {
     return ControlModalDismissPolicy::DISMISS;
@@ -200,7 +215,7 @@ class PageFlightsModalPort final : public PageModalPort {
     lv_obj_t *overlay{nullptr}, *panel{nullptr}, *close{nullptr}, *list{nullptr};
     const void* palette{nullptr};
     lv_coord_t layout_w{0}, layout_h{0};
-    uint32_t data_revision{0}, color_revision{0};
+    uint32_t data_revision{0};
     bool seeded{false}, retired{false};
   };
   static bool fonts(const PageWifiQrModalEnvironment& e) {
@@ -224,24 +239,19 @@ class PageFlightsModalPort final : public PageModalPort {
     lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
     return label;
   }
-  void rebuild(Record& r, const PageEntityValue& data) {
+  void rebuild(Record& r, PageEntityStatus status, const std::vector<flights_radar::Plane>& planes) {
     lv_obj_clean(r.list);
     const auto& theme = current_theme();
-    const auto planes = data.status == PageEntityStatus::AVAILABLE
-                            ? flights_radar::parse(std::string(data.value.substr(0, flights_radar::MAX_INPUT_LEN)))
-                            : std::vector<flights_radar::Plane>{};
     if (planes.empty()) {
       // Shared translations: "No flights" / "Flight data unavailable".
-      const char* message = espcontrol_i18n_key(data.status == PageEntityStatus::AVAILABLE ? "flights_none"
+      const char* message = espcontrol_i18n_key(status == PageEntityStatus::AVAILABLE ? "flights_none"
                                                                                        : "flights_unavailable");
       auto* empty = text(r.list, message, r.environment.heading_font, theme.text_muted);
       if (empty) lv_obj_set_style_text_align(empty, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
       return;
     }
-    const auto& book = flights_radar::shared_colors();
     const lv_coord_t dot = std::max<lv_coord_t>(10, lv_font_get_line_height(r.environment.heading_font) / 2);
-    for (size_t i = 0; i < planes.size(); ++i) {
-      const auto& plane = planes[i];
+    for (const auto& plane : planes) {
       auto* row = lv_obj_create(r.list);
       if (!row) return;
       lv_obj_remove_style_all(row);
@@ -258,7 +268,7 @@ class PageFlightsModalPort final : public PageModalPort {
       lv_obj_set_style_radius(swatch, LV_RADIUS_CIRCLE, LV_PART_MAIN);
       lv_obj_set_style_bg_opa(swatch, LV_OPA_COVER, LV_PART_MAIN);
       lv_obj_set_style_bg_color(
-          swatch, lv_color_hex(theme_display_color(flights_radar::PLANE_COLORS[book.color(r.config.entity, plane.id, i)])),
+          swatch, lv_color_hex(theme_display_color(flights_radar::PLANE_COLORS[plane.color])),
           LV_PART_MAIN);
       auto* column = lv_obj_create(row);
       if (!column) return;
