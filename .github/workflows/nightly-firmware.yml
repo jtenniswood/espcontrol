@@ -1,59 +1,38 @@
-name: Nightly Firmware Test Build
+name: Nightly Firmware
 
 on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
 
-env:
-  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  ESPCONTROL_DOCKER_BUILD_CACHE_KEEP: 2GB
+permissions:
+  contents: read
 
 concurrency:
   group: nightly-firmware
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  device-matrix:
-    name: Prepare Device Matrix
-    runs-on: self-hosted
+  changes:
+    name: Check for unreleased commits
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.matrix.outputs.matrix }}
+      build: ${{ steps.check.outputs.build }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          sparse-checkout: |
-            builds/*.yaml
-            common/assets/*.yaml
-            common/assets/fonts/*
-            common/assets/icons.json
-            common/device/screen_clock.yaml
-            product/v2/card_contract.json
-            common/config/entity_names.json
-            common/config/strings.*.txt
-            compatibility/fixtures/product_compatibility.json
-            product/v2/device_catalog.json
-            devices/manifest.json
-            devices/*/device/fonts.yaml
-            product/model_v2.json
-            product/v2/icons.json
-            product/v2/entity_names.json
-            product/v2/translations/strings.*.txt
-            product/v2/product_compatibility.json
-            product/v2/**
-            scripts/device_matrix.py
-            scripts/device_profiles.py
-            scripts/product_model_v2.py
-          sparse-checkout-cone-mode: false
-
-      - name: Generate device matrix
-        id: matrix
-        run: |
-          MATRIX=$(python3 scripts/device_matrix.py nightly)
-          echo "matrix=${MATRIX}" >> "$GITHUB_OUTPUT"
+          fetch-depth: 0
+          persist-credentials: false
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/nightly_firmware.py
 
   browser-smoke:
     name: Browser Smoke Validation
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     # The full browser suite can take close to 15 minutes before setup time.
     timeout-minutes: 30
@@ -73,190 +52,11 @@ jobs:
       - name: Run browser smoke validation
         run: npm run check:web-browser-smoke
 
-  compile:
-    name: Compile Firmware
-    needs: device-matrix
-    runs-on: self-hosted
-    steps:
-      - name: Prepare self-hosted workspace
-        run: |
-          rm -rf "${GITHUB_WORKSPACE:?}/"* "${GITHUB_WORKSPACE:?}/".[!.]* "${GITHUB_WORKSPACE:?}/"..?* 2>/dev/null ||
-            sudo rm -rf "${GITHUB_WORKSPACE:?}/"* "${GITHUB_WORKSPACE:?}/".[!.]* "${GITHUB_WORKSPACE:?}/"..?*
-
-      - uses: actions/checkout@v7.0.1
-        with:
-          path: espcontrol-nightly
-
-      - name: Normalize checkout
-        working-directory: espcontrol-nightly
-        run: |
-          git sparse-checkout disable || true
-          git reset --hard HEAD
-
-      - name: Prepare compile plan
-        working-directory: espcontrol-nightly
-        env:
-          MATRIX_JSON: ${{ needs.device-matrix.outputs.matrix }}
-        run: |
-          python3 - <<'PY' > nightly-slugs.txt
-          import json
-          import os
-          import sys
-
-          matrix = json.loads(os.environ["MATRIX_JSON"])
-          slugs = [entry.get("slug") for entry in matrix.get("include", [])]
-          if not slugs or any(not slug for slug in slugs):
-              print("Invalid nightly device matrix", file=sys.stderr)
-              sys.exit(1)
-
-          for entry in matrix["include"]:
-              slug = entry["slug"]
-              print(f"{slug}.factory.yaml")
-              if entry.get("recovery"):
-                  print(f"{slug}.recovery.yaml")
-          PY
-          echo "Nightly compile order:"
-          sed 's/^/- /' nightly-slugs.txt
-
-      - name: Load ESPHome version
-        working-directory: espcontrol-nightly
-        run: cat .github/esphome.env >> "$GITHUB_ENV"
-
-      - name: Select Docker command
-        run: |
-          if docker info >/dev/null 2>&1; then
-            echo "DOCKER=docker" >> "$GITHUB_ENV"
-          elif sudo -n docker info >/dev/null 2>&1; then
-            echo "DOCKER=sudo docker" >> "$GITHUB_ENV"
-          else
-            echo "::error::Docker is not available to the self-hosted runner user"
-            exit 1
-          fi
-
-      - name: Reclaim runner disk
-        working-directory: espcontrol-nightly
-        run: bash scripts/reclaim_actions_disk.sh
-
-      - name: Pull ESPHome image
-        working-directory: espcontrol-nightly
-        run: |
-          ESPHOME_IMAGE="ghcr.io/esphome/esphome:${ESPHOME_VERSION}"
-          LOCK_FILE="/tmp/espcontrol-esphome-image.lock"
-          if command -v flock >/dev/null 2>&1; then
-            flock "${LOCK_FILE}" ${DOCKER} pull "${ESPHOME_IMAGE}"
-          else
-            ${DOCKER} pull "${ESPHOME_IMAGE}"
-          fi
-          echo "ESPHOME_IMAGE=${ESPHOME_IMAGE}" >> "$GITHUB_ENV"
-
-      - name: Compile firmware targets
-        working-directory: espcontrol-nightly
-        run: |
-          SOURCE_DIR="${PWD}"
-          python3 scripts/prepare_c6_firmware.py
-          # Keep the shared toolchain on the Docker host, independent of
-          # runner temporary-directory cleanup and anonymous volume pruning
-          # (NET-108: host bind leaks that `rm -rf` cannot remove).
-          cache_volume="espcontrol-nightly-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          ${DOCKER} volume create "${cache_volume}"
-          ${DOCKER} run --rm --user 0:0 --entrypoint /bin/chown \
-            -v "${cache_volume}:/cache" "${ESPHOME_IMAGE}" "$(id -u):$(id -g)" /cache
-          set +e
-
-          compile_one() {
-            target="$1"
-            build_file="builds/${target}"
-            if [ ! -f "${build_file}" ]; then
-              echo "::error::Expected firmware build file is missing: ${build_file}"
-              echo "Available build files:"
-              find builds -maxdepth 1 -type f -print | sort || true
-              return 1
-            fi
-
-            build_input_dir=".firmware-builds"
-            rm -rf "${build_input_dir}" || return 1
-            mkdir -p "${build_input_dir}" || return 1
-            cp builds/*.yaml "${build_input_dir}/" || return 1
-
-            container=$(${DOCKER} create \
-              --user "$(id -u):$(id -g)" \
-              -e HOME=/config \
-              -e PLATFORMIO_CORE_DIR=/cache/platformio \
-              -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
-              -v "${cache_volume}:/cache" \
-              --entrypoint /bin/sh \
-              "${ESPHOME_IMAGE}" -c '
-                /entrypoint.sh compile "$1"
-                compile_status=$?
-                python3 /config/scripts/report_firmware_size.py \
-                  --target "$2" --build-root "$3" \
-                  --compile-status "$compile_status" \
-                  --summary "$3/firmware-size-summary.md"
-              ' sh "/config/${build_input_dir}/${target}" "${target}" \
-              "/config/${build_input_dir}/.esphome")
-            create_status=$?
-            if [ "${create_status}" -ne 0 ]; then
-              return "${create_status}"
-            fi
-            cleanup_container() {
-              ${DOCKER} rm -fv "${container}" >/dev/null 2>&1 || true
-              rm -rf "${build_input_dir}" || true
-            }
-            trap cleanup_container EXIT
-
-            ${DOCKER} cp -a "${SOURCE_DIR}/." "${container}:/config"
-            copy_status=$?
-            if [ "${copy_status}" -ne 0 ]; then
-              cleanup_container
-              trap - EXIT
-              return "${copy_status}"
-            fi
-
-            ${DOCKER} start -a "${container}"
-            compile_status=$?
-            # Copy the report out before deleting this target's build files.
-            size_summary="${build_input_dir}/firmware-size-summary.md"
-            if ${DOCKER} cp "${container}:/config/${build_input_dir}/.esphome/firmware-size-summary.md" "${size_summary}"; then
-              if [ -f "$GITHUB_STEP_SUMMARY" ] && grep -Fq '## Firmware size and headroom' "$GITHUB_STEP_SUMMARY"; then
-                tail -n +5 "${size_summary}" >> "$GITHUB_STEP_SUMMARY"
-              else
-                cat "${size_summary}" >> "$GITHUB_STEP_SUMMARY"
-              fi
-            else
-              echo "::error::Could not retrieve firmware size report for ${target}"
-              compile_status=1
-            fi
-            cleanup_container
-            trap - EXIT
-            bash scripts/reclaim_actions_disk.sh
-            return "${compile_status}"
-          }
-
-          failures=""
-          while IFS= read -r target; do
-            [ -n "${target}" ] || continue
-            echo "::group::Compile firmware (${target})"
-            if compile_one "${target}"; then
-              echo "Firmware compile passed for ${target}"
-            else
-              echo "::error::Firmware compile failed for ${target}"
-              failures="${failures} ${target}"
-            fi
-            echo "::endgroup::"
-          done < nightly-slugs.txt
-
-          if [ -n "${failures}" ]; then
-            echo "::error::Firmware compile failures:${failures}"
-            exit 1
-          fi
-
-      - name: Clean firmware caches
-        if: always() && env.DOCKER != ''
-        working-directory: espcontrol-nightly
-        run: |
-          cache_volume="espcontrol-nightly-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          if ${DOCKER} volume inspect "${cache_volume}" >/dev/null 2>&1; then
-            ${DOCKER} volume rm "${cache_volume}"
-          fi
-          rm -rf .firmware-builds
-          bash scripts/reclaim_actions_disk.sh
+  release:
+    needs: browser-smoke
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      nightly: true
+      release_tag: v0.0.0-nightly.${{ github.run_id }}

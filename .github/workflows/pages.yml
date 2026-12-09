@@ -74,8 +74,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASE_TAG=$(gh release list --limit 30 --json tagName,isDraft \
-            --jq '[.[] | select(.isDraft == false) | .tagName][0] // ""')
+          RELEASE_TAG=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("v0.0.0-nightly.") | not)) | .tag_name' | sed -n '1p')
           if [ -z "${RELEASE_TAG}" ]; then
             echo "No published release exists yet; keeping the checked-in web asset compatibility list."
             exit 0
@@ -131,10 +131,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASES_JSON=$(curl -fsSL \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=30")
+          RELEASES_JSON=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.tag_name | startswith("v0.0.0-nightly.") | not)' | jq -sc '.[0:30]')
           STABLE_RELEASES_JSON=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and (.prerelease | not))][0:5]')
           # Older firmware and its immutable editor need the read/import-only
           # release even after it rolls out of the normal version history.

@@ -47,21 +47,19 @@ def release_catalog() -> list[dict]:
     try:
         result = subprocess.run(
             [
-                "gh", "release", "list", "--limit", "30",
-                "--json", "tagName,isDraft,isPrerelease,publishedAt",
+                "gh", "api", "--paginate", "repos/{owner}/{repo}/releases?per_page=100",
+                "--jq", ".[] | {tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease} | @json",
             ],
             check=True,
             capture_output=True,
             text=True,
         )
-        data = json.loads(result.stdout)
+        data = [json.loads(line) for line in result.stdout.splitlines() if line]
     except (OSError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         raise PrepareReleaseWebAssetsError(
             "Could not read the published release catalogue with gh"
         ) from exc
-    if not isinstance(data, list):
-        raise PrepareReleaseWebAssetsError("GitHub release catalogue is not a list")
-    return [release for release in data if isinstance(release, dict)]
+    return data
 
 
 def supported_versions(tag: str, releases: list[dict]) -> list[str]:
@@ -69,7 +67,8 @@ def supported_versions(tag: str, releases: list[dict]) -> list[str]:
         release
         for release in releases
         if release.get("isDraft") is False and isinstance(release.get("tagName"), str)
-    ]
+        and not release["tagName"].startswith("v0.0.0-nightly.")
+    ][:30]
     stable = [
         release["tagName"]
         for release in published

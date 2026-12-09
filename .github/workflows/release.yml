@@ -1,6 +1,14 @@
 name: Build Release
 
 on:
+  workflow_call:
+    inputs:
+      nightly:
+        required: true
+        type: boolean
+      release_tag:
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       release_tag:
@@ -23,6 +31,10 @@ concurrency:
 jobs:
   preflight:
     name: Product Preflight
+    if: >-
+      (inputs.nightly && github.ref == 'refs/heads/main' &&
+       inputs.release_tag == format('v0.0.0-nightly.{0}', github.run_id)) ||
+      (!inputs.nightly && !startsWith(inputs.release_tag, 'v0.0.0-nightly.'))
     runs-on: self-hosted
     outputs:
       source_sha: ${{ steps.source.outputs.sha }}
@@ -34,7 +46,7 @@ jobs:
 
       - uses: actions/checkout@v7.0.1
         with:
-          ref: ${{ inputs.release_tag }}
+          ref: ${{ inputs.nightly && github.sha || inputs.release_tag }}
       - run: git sparse-checkout disable || true
 
       - name: Checkout release validation tooling
@@ -48,6 +60,7 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Require private draft release
+        if: ${{ !inputs.nightly }}
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -424,7 +437,13 @@ jobs:
       - name: Include release web assets in distribution
         run: cp -a release-web-assets dist/release-web-assets
 
+      - name: Generate nightly notes
+        if: inputs.nightly
+        run: |
+          echo "Experimental Nightly build from ${GITHUB_SHA}. Choose the exact asset for your display." > dist/release-notes.md
+
       - name: Generate release notes
+        if: ${{ !inputs.nightly }}
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: python3 scripts/release_changelog.py "${RELEASE_TAG}" --output dist/release-notes.md
@@ -487,6 +506,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ needs.preflight.outputs.source_sha }}
+          fetch-depth: 0
 
       - name: Download verified release distribution
         uses: actions/download-artifact@v8
@@ -496,6 +516,12 @@ jobs:
 
       - name: Use release web assets
         run: cp -a dist/release-web-assets/. docs/public/webserver/
+
+      - name: Prepare isolated nightly draft
+        if: inputs.nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/nightly_firmware.py --draft
 
       - name: Upload, verify, and publish draft release
         env:

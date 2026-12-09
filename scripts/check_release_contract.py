@@ -138,10 +138,17 @@ def github_release_history(repository: str) -> list[dict]:
         with urlopen(request, timeout=20) as response:  # nosec B310: URLs are checked below.
             return json.loads(response.read().decode("utf-8"))
 
-    releases = fetch_json(f"https://api.github.com/repos/{repository}/releases?per_page=100")
-    assert isinstance(releases, list), "GitHub releases response was not a list"
+    releases = []
+    page = 1
+    while len(releases) < 100:
+        batch = fetch_json(f"https://api.github.com/repos/{repository}/releases?per_page=100&page={page}")
+        assert isinstance(batch, list), "GitHub releases response was not a list"
+        releases.extend(item for item in batch if not item["tag_name"].startswith("v0.0.0-nightly."))
+        if len(batch) < 100:
+            break
+        page += 1
     history = []
-    for release in releases:
+    for release in releases[:100]:
         if release.get("draft") or release.get("prerelease"):
             continue
         asset = next((item for item in release.get("assets", []) if item.get("name") == "release-manifest.json"), None)
