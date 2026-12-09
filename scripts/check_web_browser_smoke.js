@@ -9503,7 +9503,9 @@ async function assertNestedPageEditor(browser, testCase) {
     await page.getByRole("button",{name:"Switch card type",exact:true}).click();
     if (!await page.getByLabel("Entity", {exact:true}).isVisible())
       await page.getByRole("button", {name:"Card Settings",exact:true}).click();
-    await page.getByLabel("Entity",{exact:true}).fill("light.deep");
+    const entity = page.getByLabel("Entity", { exact: true });
+    await entity.fill("light.deep");
+    await entity.press("Tab");
     if (!await page.getByLabel("Label", {exact:true}).isVisible())
       await page.getByRole("button", {name:"Card Settings",exact:true}).click();
     await page.getByLabel("Label",{exact:true}).fill("Deep");
