@@ -1,4 +1,4 @@
-import { customIconCodepoint, iconOptions as ICON_OPTIONS, iconSlug, mdiIcon, normalizeCustomIcon, textSpan } from "./ui_primitives";
+import { customIconCodepoint, hiddenIconNames, iconOptions as ICON_OPTIONS, iconSlug, mdiIcon, normalizeCustomIcon, textSpan } from "./ui_primitives";
 
 function sameCustomIcon(a: unknown, b: unknown): boolean {
     var codepoint = customIconCodepoint(a);
@@ -54,7 +54,10 @@ export function createButtonSettingsIconPickerFeature(
                     selectOpt(customEl._optName);
             });
             frag.appendChild(customEl);
-            ICON_OPTIONS.forEach(function (this: any, opt?: any) {
+            // Keep the existing choice visible when editing a card using a retired icon.
+            const options = hiddenIconNames.has(currentIcon)
+                ? [currentIcon, ...ICON_OPTIONS] : ICON_OPTIONS;
+            options.forEach(function (this: any, opt?: any) {
                 var row: any = document.createElement("div");
                 row.className = "sp-icon-option" + (opt === currentIcon ? " sp-active" : "");
                 row.appendChild(mdiIcon(opt, "sp-icon-option-icon mdi"));
