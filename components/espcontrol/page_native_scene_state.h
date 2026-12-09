@@ -14,7 +14,6 @@
 #include "page_entity_coordinator_adapter.h"
 #include "page_entity_observer_set.h"
 #include "page_fan_status_runtime.h"
-#include "page_flights_radar_requests.h"
 #include "page_light_temperature_runtime.h"
 #include "page_local_relay_runtime.h"
 #include "page_local_sensor_runtime.h"
