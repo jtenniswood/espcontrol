@@ -6657,8 +6657,9 @@ void now_playing_profile(const DeviceUiLimits& limits) {
     }
     ++subscriptions.generation;
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "--") == 0 &&
-           lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
+    assert(std::strcmp(lv_label_get_text(widgets[1].label), "media_player.room") == 0 &&
+           !lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
+           !lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_state(widgets[2].button, LV_STATE_CHECKED));
     // Replace a large-title arena with an ordinary one, then return. No label
     // may retain the released title storage or its media-specific geometry.
