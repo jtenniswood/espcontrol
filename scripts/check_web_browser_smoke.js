@@ -9438,6 +9438,15 @@ async function assertFlightsPreviewLayout(browser) {
       value => typeof value === "string" && value.includes("radar_view") && value.includes("radar_map_entity=image.home_basemap_25km")),
     "The Radar map is saved with its card");
     await page.locator(".sp-flights-radar-map").first().waitFor();
+    await page.locator('.sp-main [data-slot="1"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    if (!(await range.isVisible())) await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    await page.getByText("Use OpenStreetMap", { exact: true }).click();
+    assert(!(await mapEntity.isVisible()) && !(await mapInput.isVisible()));
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("radar_osm=1"),
+      "Direct OpenStreetMap survives saving the radar card");
+    assert(nativeState.document.buttons[1].includes("radar_map_entity=image.home_basemap_25km"));
     await page.evaluate(() => window.__seedEspState([
       { id: "select-screen__language", state: "fr", value: "fr" },
     ]));
