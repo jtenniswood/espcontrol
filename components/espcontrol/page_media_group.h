@@ -182,9 +182,10 @@ inline bool media_group_has_multiple(std::string_view primary, std::string_view 
   });
 }
 
+inline constexpr size_t MEDIA_GROUP_COUNT_LIMIT = 16;
 inline size_t media_group_member_count(std::string_view primary, std::string_view members) {
   using group_card_detail::Entity;
-  std::array<Entity, 16> seen{};
+  std::array<Entity, MEDIA_GROUP_COUNT_LIMIT> seen{};
   const auto anchor = Entity::literal(primary);
   size_t count = anchor.valid() ? 1 : 0;
   if (count) seen[0] = anchor;

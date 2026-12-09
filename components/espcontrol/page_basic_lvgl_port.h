@@ -1242,7 +1242,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool slider_value = definition.supporting_information != BasicSupportingInformation::HIDE &&
         ((percent_value && !definition.hide_sublabel) || definition.kind == BasicCardKind::NUMBER_SLIDER ||
          definition.kind == BasicCardKind::LIGHT_TEMPERATURE);
-    const auto supporting_text = value.formatted_sublabel ? std::string_view(value.text) : value.sublabel;
+    const auto supporting_text = value.supporting_text();
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
         (definition.kind == BasicCardKind::CLIMATE ||
          definition.supporting_information == BasicSupportingInformation::STATUS ||

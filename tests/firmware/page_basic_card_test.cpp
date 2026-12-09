@@ -1725,6 +1725,26 @@ void weather_profile(const DeviceUiLimits &limits) {
   for(const auto raw:{"unknown","unavailable","custom__weather","mdi:weather-sunny"}){transport.send("weather.home","",raw);value=read_basic_card(definition,{17,0},state);assert(!value.numeric&&!value.on);}
   const auto before=allocations;for(size_t i=0;i<1000;++i)value=read_basic_card(definition,{17,0},state);assert(allocations==before);
   ++transport.generation;assert(read_basic_card(definition,{17,0},state).label=="Unavailable");
+  Fixture detailed(limits, "weather.home;;;;;;weather;;supporting_information=temperature");
+  assert(prepare_basic_card(detailed.store, 0, definition) && state.prepare(detailed.store));
+  state.activate_prepared(detailed.store);
+  transport.send("weather.home", "", "partly-cloudy-night");
+  transport.send("weather.home", "temperature", "-2.500000000000000000000000");
+  transport.send("weather.home", "temperature_unit", "°C");
+  value = read_basic_card(definition, {17, 0}, state);
+  assert(value.formatted_label && std::string_view(value.text) == "Partly Cloudy Night");
+  assert(value.supporting_text() == "-2.5 °C");
+  const auto reading_allocations = allocations;
+  for (size_t i = 0; i < 1000; ++i)
+    value = read_basic_card(definition, {17, 0}, state);
+  assert(allocations == reading_allocations);
+  transport.send("weather.home", "temperature", "18.1250000000000000000000000000000000000000");
+  value = read_basic_card(definition, {17, 0}, state);
+  assert(value.supporting_text() == "18.125 °C");
+  transport.send("weather.home", "temperature", "unavailable");
+  value = read_basic_card(definition, {17, 0}, state);
+  assert(value.formatted_label && std::string_view(value.text) == "Partly Cloudy Night");
+  assert(value.supporting_text() == "--");
   Fixture empty(limits,";;;;;;weather;0;");assert(prepare_basic_card(empty.store,0,definition));assert(state.prepare(empty.store));state.activate_prepared(empty.store);value=read_basic_card(definition,{17,0},state);assert(value.label=="Cloudy");
   Fixture forecast(limits,"weather.home;;;;;;weather;daily;");
   if (card_runtime_weather_forecast_supported()) {
@@ -2070,6 +2090,19 @@ void speaker_group_profile(const DeviceUiLimits& limits) {
   const auto before = allocations;
   for (int n = 0; n < 1000; ++n) assert(read_basic_card(card, {17, 0}, state).on);
   assert(allocations == before);
+  card.supporting_information = BasicSupportingInformation::GROUP;
+  subscriptions.send("media_player.room", "group_members", "['media_player.other','media_player.other']");
+  value = read_basic_card(card, {17, 0}, state);
+  assert(value.on && value.supporting_text() == "2 Speakers");
+  std::string many = "[";
+  for (int i = 0; i < 17; ++i) many += "'media_player.room_" + std::to_string(i) + "',";
+  subscriptions.send("media_player.room", "group_members", many + "]");
+  value = read_basic_card(card, {17, 0}, state);
+  assert(value.on && value.supporting_text() == "16+ Speakers");
+  subscriptions.send("media_player.room", "", "");
+  value = read_basic_card(card, {17, 0}, state);
+  assert(!value.on && value.supporting_text() == "--");
+  subscriptions.send("media_player.room", "", "paused");
   subscriptions.send("media_player.room", "group_members", std::string(5000, 'x'));
   assert(!read_basic_card(card, {17, 0}, state).on);
   subscriptions.send("media_player.room", "group_members", "['media_player.other']");
@@ -2140,7 +2173,20 @@ void image_profile(const DeviceUiLimits& limits) {
               limits.device_profile, cases, sizeof(d));
 }
 
+void supporting_option_lookup() {
+  const std::string options = "supporting_information_extra=off,supporting_information=track_title,"
+                              "playlist_player_label=Office%2C%20Sonos";
+  const auto before = allocations;
+  for (size_t i = 0; i < 1000; ++i) {
+    assert(cfg_option_value(options, "supporting_information") == "track_title");
+    assert(cfg_option_value(options, "nonexistent_long_option_name").empty());
+  }
+  assert(allocations == before);
+  assert(cfg_option_value(options, "playlist_player_label") == "Office, Sonos");
+  assert(cfg_option_value("supporting_information=,supporting_information=off", "supporting_information").empty());
+}
 int main() {
+  supporting_option_lookup();
   display_text();
   temperature_colors();
   bounded_html_metadata();

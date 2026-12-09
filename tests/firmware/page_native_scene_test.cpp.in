@@ -1594,6 +1594,8 @@ constexpr SubpageSublabelFixture subpage_sublabels[] = {
      {{"", "docked"}, {"battery_level", "60"}}, "battery_level", "85", "60%", "85%", ""},
     {{"Feels Like", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=apparent_temperature"}}, "weather.example",
      {{"", "cloudy"}, {"apparent_temperature", "16"}, {"temperature_unit", "°C"}}, "", "unavailable", "16 °C", "--", ""},
+    {{"Custom condition", {"weather.example", "Partly Cloudy Night", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
+     {{"", "partly-cloudy-night"}, {"humidity", "62"}}, "humidity", "unknown", "62 %", "--", ""},
     {{"Room Humidity", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
      {{"", "cloudy"}, {"humidity", "65"}}, "humidity", "70", "65 %", "70 %", ""},
     {{"Cloudy", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=temperature"}}, "weather.example",

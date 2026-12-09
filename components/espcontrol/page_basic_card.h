@@ -188,6 +188,13 @@ struct BasicCardState {
   uint8_t fill_percent{0},weather_condition{0};
   int8_t wind_direction{-1};
   char number[48]{},text[257]{};
+
+  // A custom weather condition and its reading both need formatting. The
+  // icon leaves the number buffer free, so no extra storage or self-view is needed.
+  std::string_view supporting_text() const {
+    if (!formatted_sublabel) return sublabel;
+    return formatted_label ? number : text;
+  }
 };
 // Pull only from the configuration-owned cache. It neither registers a callback
 // nor owns a copy of HA state. The result's views last until the next delivery.

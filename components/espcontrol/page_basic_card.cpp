@@ -59,11 +59,7 @@ bool available(const PageEntityValue &value) {
 }
 PageEntityValue find(PageEntityStateRuntime &state,ConfigurationHandle handle,
                      std::string_view entity,std::string_view attribute={}) {
-  for(size_t ordinal=0;ordinal<state.dependency_count(handle);++ordinal) {
-    auto value=state.dependency(handle,ordinal);
-    if(value.entity==entity && value.attribute==attribute)return value;
-  }
-  return {};
+  return state.read_attribute(handle, entity, attribute);
 }
 }
 void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool tilt, PageCardTranslate translate) {
@@ -1023,13 +1019,12 @@ static BasicCardState read_basic_card_base(
       result.sublabel = !exhausted && history.available && !history.status.empty()
           ? history.status : std::string_view(unavailable ? unavailable : "Unavailable");
     }
-    if (!card.label.empty())
-      result.label = card.label;
-    else if (!card.access.command &&
-             find(state, handle, card.entity, "friendly_name").status == PageEntityStatus::AVAILABLE)
-      result.label =
-          find(state, handle, card.entity, "friendly_name").value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
-    else {
+    result.label = card.label;
+    if (result.label.empty() && !card.access.command) {
+      const auto name = find(state, handle, card.entity, "friendly_name");
+      if (available(name)) result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+    }
+    if (result.label.empty()) {
       const auto* caption = translate ? translate(card.default_label) : nullptr;
       result.label = caption ? caption : card.default_label;
     }
@@ -1219,9 +1214,9 @@ static BasicCardState read_basic_card_base(
     const auto snapshot = fan_status ? fan_status->read(handle) : PageFanStatusSnapshot{};
     result.on = snapshot.on;
     const auto primary = find(state, handle, card.entity);
-    const auto oscillation = find(state, handle, card.entity, "oscillating");
     if (primary.status == PageEntityStatus::EXHAUSTED ||
-        (card.kind == BasicCardKind::FAN_OSCILLATE && oscillation.status == PageEntityStatus::EXHAUSTED)) {
+        (card.kind == BasicCardKind::FAN_OSCILLATE &&
+         find(state, handle, card.entity, "oscillating").status == PageEntityStatus::EXHAUSTED)) {
       result.on = false;
       const char* key = primary.status == PageEntityStatus::EXHAUSTED ? "Unavailable" : "Unsupported";
       const auto* translated = translate ? translate(key) : nullptr;
@@ -1349,7 +1344,7 @@ static BasicCardState read_basic_card_base(
     // media owner; previous/next never acquire a checked background.
     const bool playing=playback.status==PageEntityStatus::AVAILABLE&&playback.value=="playing";
     if(card.media.kind==MediaActionKind::PLAY_PAUSE)result.on=playing;
-    else if(card.media.kind==MediaActionKind::PLAYLIST) {
+    else if (card.media.kind == MediaActionKind::PLAYLIST && playing) {
       const auto content=find(state,handle,card.entity,"media_content_id");
       const auto type=find(state,handle,card.entity,"media_content_type");
       char id_text[HA_STATE_TEXT_MAX_LEN+1],type_text[HA_SHORT_STATE_MAX_LEN+1];
@@ -1364,7 +1359,7 @@ static BasicCardState read_basic_card_base(
       const bool id_current = media_owner && media_owner->current(handle, card.entity, "media_content_id");
       const bool type_current =
           media_owner && media_owner->current(handle, card.entity, "media_content_type");
-      result.on = playing && id_current && !id.empty() &&
+      result.on = id_current && !id.empty() &&
                   media::playlist_content_id_matches(card.media.playlist_id, id) &&
                   type.status != PageEntityStatus::EXHAUSTED &&
                   (!type_current || content_type.empty() ||
@@ -1373,10 +1368,29 @@ static BasicCardState read_basic_card_base(
     if (card.kind == BasicCardKind::MEDIA_CONTROL) {
       if (card.media.kind == MediaActionKind::SPEAKER_GROUP) {
         const auto members = find(state, handle, card.entity, "group_members");
-        result.on = playback.status == PageEntityStatus::AVAILABLE &&
-                    media_group_source_available(playback.value.substr(0, HA_SHORT_STATE_MAX_LEN)) &&
-                    members.status == PageEntityStatus::AVAILABLE &&
-                    media_group_has_multiple(card.entity, members.value);
+        const bool show_count = card.supporting_information == BasicSupportingInformation::GROUP;
+        if (playback.status != PageEntityStatus::AVAILABLE ||
+            !media_group_source_available(playback.value.substr(0, HA_SHORT_STATE_MAX_LEN)) ||
+            !available(members) || members.value.empty()) {
+          if (show_count) result.sublabel = "--";
+          return result;
+        }
+        if (!show_count) {
+          result.on = media_group_has_multiple(card.entity, members.value);
+          return result;
+        }
+        const auto count = media_group_member_count(card.entity, members.value);
+        result.on = count > 1;
+        const char* key = result.on ? "Speakers" : "Ungrouped";
+        const auto* caption = translate ? translate(key) : nullptr;
+        if (result.on) {
+          std::snprintf(result.text, sizeof(result.text), "%u%s %s",
+                        static_cast<unsigned>(std::min(count, MEDIA_GROUP_COUNT_LIMIT)),
+                        count > MEDIA_GROUP_COUNT_LIMIT ? "+" : "", caption ? caption : key);
+          result.formatted_sublabel = true;
+        } else {
+          result.sublabel = caption ? caption : key;
+        }
         return result;
       }
       result.on = card.media.kind == MediaActionKind::CONTROL_MODAL && playing;
@@ -1461,6 +1475,26 @@ static BasicCardState read_basic_card_base(
       result.weather_condition = condition.index;
       result.formatted_label = condition.label == nullptr;
       if (condition.label) label(condition.label);
+      using Detail = BasicSupportingInformation;
+      const auto detail = card.supporting_information;
+      const bool humidity = detail == Detail::HUMIDITY;
+      if (!humidity && detail != Detail::TEMPERATURE && detail != Detail::APPARENT_TEMPERATURE)
+        return result;
+      const char* attribute = humidity ? "humidity" : detail == Detail::APPARENT_TEMPERATURE
+                                                        ? "apparent_temperature" : "temperature";
+      double reading = available(primary) ? weather_reading::value(report(card.entity, attribute)) : NAN;
+      if (humidity && reading > 100) reading = NAN;
+      char buffer[40];
+      const auto amount = weather_reading::format_amount(buffer, reading, !humidity);
+      const auto suffix = amount == "--" ? std::string_view{} : humidity ? std::string_view("%")
+                            : report(card.entity, "temperature_unit").substr(0, 16);
+      auto write_reading = [&](auto& output) {
+        std::snprintf(output, sizeof(output), "%.*s%s%.*s", static_cast<int>(amount.size()), amount.data(),
+                      suffix.empty() ? "" : " ", static_cast<int>(suffix.size()), suffix.empty() ? "" : suffix.data());
+      };
+      if (result.formatted_label) write_reading(result.number);
+      else write_reading(result.text);
+      result.formatted_sublabel = true;
       return result;
     }
     result.numeric = true;
@@ -1486,7 +1520,7 @@ static BasicCardState read_basic_card_base(
       label(label_key);
       if (!card.weather.provider || available(primary)) {
         const auto text = report(card.entity, card.weather.provider ? value_key : "");
-        double amount = weather_reading::value(std::string(text));
+        double amount = weather_reading::value(text);
         if (mode == BasicWeatherMode::HUMIDITY && amount > 100) amount = NAN;
         reading = weather_reading::amount(amount, "", mode == BasicWeatherMode::TEMPERATURE);
         if (mode == BasicWeatherMode::HUMIDITY) {
@@ -1935,33 +1969,16 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
     stable_title(card.entity, "Cover");
   } else if (detail == Detail::BATTERY) {
     const auto battery = card.time_unit.empty() ? PageEntityValue{} : find(state, handle, card.time_unit);
-    const auto legacy = find(state, handle, card.entity, "battery_level");
     uint8_t percent;
     const auto reading = [&](const PageEntityValue& value) {
       return available(value) && parse_percent_slider_level(PagePercentSliderKind::FAN, value.value, percent);
     };
-    if (reading(battery) || reading(legacy)) {
+    if (reading(battery) || reading(find(state, handle, card.entity, "battery_level"))) {
       std::snprintf(result.text, sizeof(result.text), "%u%%", static_cast<unsigned>(percent));
       result.formatted_sublabel = true;
     } else {
       result.sublabel = "--";
       result.formatted_sublabel = false;
-    }
-  } else if (detail == Detail::GROUP) {
-    const auto playback = find(state, handle, card.entity);
-    const auto members = find(state, handle, card.entity, "group_members");
-    if (available(playback) && available(members) && !members.value.empty()) {
-      const auto size = media_group_member_count(card.entity, members.value);
-      if (size > 1) {
-        std::snprintf(result.text, sizeof(result.text), "%u%s %s",
-                      static_cast<unsigned>(std::min<size_t>(size, 16)), size > 16 ? "+" : "",
-                      translated("Speakers"));
-        result.formatted_sublabel = true;
-      } else {
-        result.sublabel = translated("Ungrouped");
-      }
-    } else {
-      result.sublabel = "--";
     }
   } else if (kind == BasicCardKind::CLIMATE &&
              (detail == Detail::FAN_MODE || detail == Detail::PRESET)) {
@@ -1972,27 +1989,6 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       const char* caption = translated(result.text);
       if (caption != result.text) std::snprintf(result.text, sizeof(result.text), "%s", caption);
     }
-  } else if (kind == BasicCardKind::WEATHER &&
-             (detail == Detail::TEMPERATURE || detail == Detail::APPARENT_TEMPERATURE || detail == Detail::HUMIDITY)) {
-    const auto primary = find(state, handle, card.entity);
-    const bool humidity = detail == Detail::HUMIDITY;
-    const auto reading = find(state, handle, card.entity, humidity ? "humidity" :
-        detail == Detail::APPARENT_TEMPERATURE ? "apparent_temperature" : "temperature");
-    const auto unit = find(state, handle, card.entity, "temperature_unit");
-    double number = available(primary) && available(reading)
-                        ? weather_reading::value(std::string(reading.value)) : NAN;
-    if (humidity && (number < 0 || number > 100)) number = NAN;
-    const auto amount = weather_reading::amount(number, "", !humidity);
-    if (result.formatted_label) {
-      // The condition can be unknown to the icon map. Keep its text when the extra reading shares storage.
-      result.label = translated("Currently");
-      result.formatted_label = false;
-    }
-    const auto suffix = amount == "--" ? std::string_view{} : humidity ? std::string_view("%")
-                          : available(unit) ? unit.value.substr(0, 16) : std::string_view{};
-    std::snprintf(result.text, sizeof(result.text), "%s%s%.*s", amount.c_str(), suffix.empty() ? "" : " ",
-                  static_cast<int>(suffix.size()), suffix.empty() ? "" : suffix.data());
-    result.formatted_sublabel = true;
   }
 }
 }  // namespace

@@ -174,13 +174,15 @@ inline bool cfg_option_token_present(const std::string &options, const char *nam
 
 inline std::string cfg_option_value(const std::string &options, const char *name) {
   if (!name || !*name || options.empty()) return "";
-  std::string prefix = std::string(name) + "=";
+  const size_t length = std::string_view(name).size();
   size_t start = 0;
-  while (start <= options.length()) {
+  while (start < options.size()) {
     size_t end = options.find(',', start);
-    if (end == std::string::npos) end = options.length();
-    if (options.compare(start, prefix.length(), prefix) == 0) {
-      return decode_compact_field(options.substr(start + prefix.length(), end - start - prefix.length()));
+    if (end == std::string::npos) end = options.size();
+    if (end - start > length && options[start + length] == '=' &&
+        options.compare(start, length, name, length) == 0) {
+      const size_t value_start = start + length + 1;
+      return decode_compact_field(options, value_start, end - value_start);
     }
     start = end + 1;
   }
