@@ -4429,6 +4429,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         ],
         "defaultValue": "auto",
         "omitDefault": true
+      },
+      {
+        "name": "radar_map",
+        "label": "Radar map",
+        "kind": "text",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -4469,7 +4475,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "area",
         "title_source",
         "icon_source",
-        "range"
+        "range",
+        "radar_map"
       ]
     },
     "default": {
@@ -5245,6 +5252,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "playlist_player_source": "playlist_player_source",
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
+  "radar_map": "radar_map",
   "rainfall_source": "rainfall_source",
   "range": "range",
   "screensaver_on_lock": "screensaver_on_lock",

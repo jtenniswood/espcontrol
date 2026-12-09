@@ -1,5 +1,6 @@
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
 import { state } from "../state/app_instance";
+import { validRadarMap } from "../model/flights_radar_map";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
@@ -465,10 +466,12 @@ export function createConfigCodecFeature(
         const area = configOptionValue(options, "area");
         const radar = area === "radar_view";
         const range = configOptionValue(options, "range");
+        const map = configOptionValue(options, "radar_map");
         return [area === "entered" || area === "exited" || radar ? "area=" + area : "",
             configOptionValue(options, "title_source") === "sensor" ? "title_source=sensor" : "",
             configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : "",
-            radar && ["5", "10", "25", "50", "100"].includes(range) ? "range=" + range : ""].filter(Boolean).join(",");
+            radar && ["5", "10", "25", "50", "100"].includes(range) ? "range=" + range : "",
+            radar && validRadarMap(map) ? "radar_map=" + map : ""].filter(Boolean).join(",");
     }
     function normalizeButtonConfig(this: any, b?: any) {
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";

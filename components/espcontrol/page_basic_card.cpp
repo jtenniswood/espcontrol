@@ -1,4 +1,5 @@
 #include "page_basic_card.h"
+#include "flights_radar_map.h"
 
 #include <cmath>
 #include <cstdio>
@@ -358,6 +359,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.flights = {radar, static_cast<uint8_t>(
         radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")
             ? std::atoi(range.c_str()) : 0)};
+    if (out.flights.range_km == flights_radar::MAP_RANGE_KM) {
+      const auto map = cfg_option_value(options, "radar_map");
+      if (flights_radar::valid_map(map) && (!strings || !strings->copy_metadata(map, out.time_unit)))
+        return false;
+    }
     const char *title_key = area == "entered" ? "flights_entered_area"
                             : area == "exited" ? "flights_exited_area"
                             : radar ? "flights_radar" : "flights_current_in_area";

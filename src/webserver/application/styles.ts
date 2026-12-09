@@ -144,6 +144,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-weather-day[hidden]{display:none}.sp-weather-day .mdi,.sp-flights-reading .mdi{font-size:var(--btn-icon);line-height:1;margin-bottom:auto}" +
         ".sp-flights-reading{flex:1;line-height:1.2}.sp-flights-count{flex-shrink:0}" +
         ".sp-flights-card-radar{position:relative}.sp-flights-card-radar .sp-flights-reading{position:relative;justify-content:flex-end}" +
+        ".sp-flights-radar-map{position:absolute;inset:0;margin:auto;aspect-ratio:1;height:100%;max-width:100%;background:currentColor;opacity:.3;mask-size:100% 100%;mask-repeat:no-repeat}" +
         ".sp-flights-radar{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;fill:none;stroke:currentColor;stroke-opacity:.3;stroke-width:1}" +
         ".sp-flights-radar-home,.sp-flights-radar-plane{fill:currentColor;stroke:none}.sp-flights-radar-home{opacity:.5}" +
         ".sp-flights-radar-track{stroke-opacity:.5;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}" +
