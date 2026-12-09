@@ -64,8 +64,7 @@ struct View {
   CalendarView mode{CalendarView::DAY};
   CalendarView return_view{CalendarView::DAY};
   const lv_font_t *font{nullptr}, *secondary_font{nullptr};
-  std::array<std::string_view, MAX_SOURCES> sources;
-  char source_names[MAX_SOURCES][97]{};
+  CalendarSources sources;
   CalendarProfiles profiles;
   SourceColours source_colours;
   void *owner{nullptr};
@@ -87,7 +86,7 @@ struct View {
   uint8_t write_probe{MAX_SOURCES};
   lv_timer_t *timeout{nullptr};
   uint32_t request{0}, last_read{0}, read_connection{0};
-  uint8_t source_count{0}, source_index{0}, slice{0}, slices_remaining{0};
+  uint8_t source_index{0}, slice{0}, slices_remaining{0};
   uint8_t read_timeouts{0};
   bool background_refresh{false};
   int agenda_scroll{0};
@@ -318,8 +317,8 @@ inline ReadState coverage(const View &view, DateRange range, uint8_t step) {
   if (!view.cache) return ReadState::READY;
   size_t expected = 0, loaded = 0, complete = 0, failed = 0;
   for (int day = range.first.day; day < range.end().day; day += step) {
-    expected += view.source_count;
-    for (uint8_t source = 0; source < view.source_count; ++source) {
+    expected += view.sources.size();
+    for (uint8_t source = 0; source < view.sources.size(); ++source) {
       const auto status = view.cache->status({day}, source);
       if (!status.seen) continue;
       ++loaded;
@@ -350,7 +349,7 @@ inline ReadState coverage(const View &view) {
 inline uint8_t incomplete_day_sources(const View &view) {
   if (!view.cache || view.mode != CalendarView::DAY || view.slices_remaining) return 0;
   uint8_t sources = 0;
-  for (uint8_t source = 0; source < view.source_count; ++source) {
+  for (uint8_t source = 0; source < view.sources.size(); ++source) {
     const auto status = view.cache->status(view.date, source);
     if (status.partial && !status.failed) sources |= 1u << source;
   }
@@ -525,8 +524,8 @@ inline void render_event_text(View &view) {
   if (event.tentative) append_line(espcontrol_i18n("Tentative"));
   for (uint8_t index = 0; index < view.profiles.count; ++index)
     if (event.profiles & (1u << index)) append_line(view.profiles.entries[index].name);
-  if (event.source < view.source_count) {
-    append_line(view.source_names[event.source]);
+  if (event.source < view.sources.size()) {
+    append_line(view.sources[event.source].data());
     if (!ha_api_state_connected() || !((view.edit_sources | view.delete_sources) & (1u << event.source)))
       append_line(espcontrol_i18n("Read-only"));
   }
@@ -618,7 +617,7 @@ inline void render(View &view, uint8_t changed_slices = UINT8_MAX) {
   const bool paging = view.pager.active();
   const bool connected = ha_api_state_connected();
   const bool add_event = paint_write_controls(view);
-  const char *heading = detail_open ? espcontrol_i18n("Event details") : paging ? view.source_names[view.pager.source] :
+  const char *heading = detail_open ? espcontrol_i18n("Event details") : paging ? view.sources[view.pager.source].data() :
       view.time_valid ? view.heading_text : espcontrol_i18n("Calendar");
   lv_obj_set_width(view.heading, view.heading_width -
       (add_event && !view.wide_toolbar ? view.heading_action_width : 0));
@@ -737,7 +736,7 @@ inline bool format_utc(int64_t seconds, char (&text)[24]) {
 inline void read_next(View &view, bool navigating = false);
 
 inline void advance_read(View &view) {
-  if (++view.source_index == view.source_count && --view.slices_remaining) {
+  if (++view.source_index == view.sources.size() && --view.slices_remaining) {
     view.slice = (view.slice + 1) % view.window.slice_count();
     view.source_index = 0;
   }
@@ -995,7 +994,7 @@ inline void pager_action(View &view, Action action) {
   if (!ha_api_state_connected()) return;
   if (action == Action::TODAY) {
     uint8_t source = pager.source;
-    do { source = (source + 1) % view.source_count; } while (!(pager.source_mask & (1u << source)));
+    do { source = (source + 1) % view.sources.size(); } while (!(pager.source_mask & (1u << source)));
     pager.restart(source);
   } else if (action == Action::LATER && pager.state != AgendaPageState::LOADING) {
     if (pager.state == AgendaPageState::CHANGED) pager.restart(pager.source);
@@ -1091,7 +1090,7 @@ inline void open_event(View &view, size_t index) {
       view.selection.select(view.cache ? view.cache->snapshot() : *view.fixture, index);
   if (!selected) return;
   view.preview = {};
-  view.preview_state = view.cache && view.selection.event.source < view.source_count ? PreviewState::PENDING : PreviewState::NONE;
+  view.preview_state = view.cache && view.selection.event.source < view.sources.size() ? PreviewState::PENDING : PreviewState::NONE;
   render_event_text(view);
   render(view);
   lv_obj_scroll_to_y(view.detail_panel, 0, LV_ANIM_OFF);
@@ -2016,19 +2015,6 @@ inline bool build_widgets(View &view, int width, int height, int nav_height) {
   return true;
 }
 
-inline bool configure_sources(View &view, std::string_view list, char delimiter) {
-  const auto previous = view.source_count;
-  if (!append_sources(view.sources, view.source_count, list, delimiter)) return false;
-  for (uint8_t index = previous; index < view.source_count; ++index) {
-    const auto name = view.sources[index];
-    auto *storage = view.source_names[index];
-    std::memcpy(storage, name.data(), name.size());
-    storage[name.size()] = '\0';
-    view.sources[index] = {storage, name.size()};
-  }
-  return true;
-}
-
 inline int clock_bar_height() {
   auto *page = lv_screen_active();
   return page && clock_bar_left_text_state().bar_visible ? lv_obj_get_style_pad_top(page, LV_PART_MAIN) : 0;
@@ -2064,7 +2050,7 @@ inline bool initialize(View &view, bool fixture, CompactEventCache::Bank **warm 
                      layout.panel_h - 2 * view.panel_padding, layout.back_size)) return false;
   if (view.automatic_view && view.roomy_grid) view.mode = CalendarView::SCHEDULE;
   if (shows_timeline(view)) center_schedule(view);
-  if (view.source_count) {
+  if (view.sources.size()) {
     const bool reuse = warm && *warm;
     auto *published = reuse ? *warm : allocate<CompactEventCache::Bank>();
     if (!published) return false;
@@ -2098,7 +2084,7 @@ inline void open(Date today, const lv_font_t *font, bool use_12h, const char *so
   auto *storage = allocate<View>();
   if (!storage) return;
   auto &view = *storage;
-  if (!configure_sources(view, sources, ',')) {
+  if (!view.sources.load_preview(sources)) {
     ESP_LOGW("family_calendar", "Expected up to eight distinct calendar entity IDs");
     return release(storage);
   }

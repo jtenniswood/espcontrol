@@ -149,10 +149,9 @@ class PageFamilyCalendarNext {
     const auto primary = store.field(*config, CardField::ENTITY);
     if (primary.empty()) return;
     const auto extras = cfg_option_value(std::string(store.field(*config, CardField::OPTIONS)), "calendar_sources");
-    std::array<std::string_view, family_calendar::MAX_SOURCES> sources;
-    uint8_t count = 0;
-    if (!family_calendar::append_sources(sources, count, primary, '|') || count != 1 ||
-        !family_calendar::append_sources(sources, count, extras, '|')) return;
+    family_calendar::SourceViews sources;
+    uint8_t count;
+    if (!family_calendar::card_sources(sources, count, primary, extras)) return;
     const auto *warm = calendar.cached_range(card);
     family_calendar::NextEvent preview;
     int64_t oldest;
@@ -167,7 +166,7 @@ class PageFamilyCalendarNext {
     char start[24], end[24];
     if (!family_calendar::ui::format_utc(window.today.instants.start, start) ||
         !family_calendar::ui::format_utc(window.tomorrow.instants.end, end)) return;
-    char ids[family_calendar::MAX_SOURCES * (family_calendar::MAX_SOURCE_BYTES + 1)];
+    char ids[family_calendar::SOURCE_LIST_BYTES];
     size_t used = 0;
     for (uint8_t index = 0; index < count; ++index) {
       if (index) ids[used++] = ',';

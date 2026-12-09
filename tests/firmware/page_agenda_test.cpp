@@ -69,8 +69,4 @@ int main() {
   assert(std::strcmp(detail, "16:00 - 17:00") == 0);
   agenda_format_detail(detail, sizeof(detail), agenda.next, AgendaDetail::OFF, false, 0, 0, nullptr);
   assert(detail[0] == 0);
-  assert(agenda_entity_valid("calendar.family_events"));
-  assert(!agenda_entity_valid("calendar."));
-  assert(!agenda_entity_valid("calendar.family'"));
-  assert(!agenda_entity_valid("sensor.date"));
 }

@@ -148,4 +148,14 @@ int main() {
   assert(reply && sent == 5);
   agenda.clear();
   assert(!reply && !counted.memory().reserved_bytes && !counted.memory().accounting_errors);
+
+  const std::string longest = "calendar." + std::string(118, 'x');
+  assert(!agenda.view(longest + "x", true, loading) && !loading);
+  assert(!agenda.view(longest, true, loading) && loading);
+  agenda.loop();
+  assert(sent == 6 && entity_sent == longest);
+  espcontrol::family_calendar::CalendarSources modal;
+  assert(modal.load(entity_sent) && modal.size() == 1 && modal[0] == longest);
+  agenda.clear();
+  assert(!reply && !counted.memory().reserved_bytes && !counted.memory().accounting_errors);
 }

@@ -1078,7 +1078,7 @@ def main() -> int:
         shutil.copy2(PARSER_HEADER, tmp_path / "button_grid_config_parser.h")
         shutil.copy2(PARSER_HEADER.parent / "config_field_decode.h", tmp_path / "config_field_decode.h")
         for header in ("family_calendar_colours.h", "family_calendar_profiles.h", "family_calendar_events.h", "family_calendar_time.h",
-                       "bounded_display_text.h"):
+                       "bounded_display_text.h", "calendar_sources.h"):
             shutil.copy2(PARSER_HEADER.with_name(header), tmp_path / header)
         shutil.copy2(PARSER_HEADER.with_name("sensor_colour_casefold_generated.h"), tmp_path / "sensor_colour_casefold_generated.h")
         shutil.copy2(PARSER_HEADER.with_name("i18n_generated.h"), tmp_path / "i18n_generated.h")
