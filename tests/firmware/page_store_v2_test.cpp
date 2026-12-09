@@ -357,6 +357,34 @@ void nested_write_admission() {
   }
 }
 
+void scratch_follows_import_provenance() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  auto records = authored_nested(limits);
+  Row raw;
+  raw.kind = K::STRING;
+  raw.id = 80;
+  raw.text = "~,,,,,,sub%70age";
+  records.push_back(raw);
+  const auto native = wire(records);
+  records[3].flags = PANEL_CONFIG_V2_RAW_SOURCE;
+  records[3].raw_source = raw.id;
+  const auto imported = wire(records);
+
+  size_t native_bytes = 0, imported_bytes = 0;
+  assert(PageStore::v2_workspace_bytes(native.data(), native.size(), &native_bytes) == PageStoreStatus::OK);
+  assert(PageStore::v2_workspace_bytes(imported.data(), imported.size(), &imported_bytes) == PageStoreStatus::OK);
+  assert(imported_bytes == native_bytes + PANEL_CONFIG_V2_MAX_STRING_BYTES);
+
+  Arena arena(16384), other(16384), scratch;
+  PageStore first, second;
+  assert(stage(native, limits, arena, scratch, first) == PageStoreStatus::OK);
+  assert(PageStore::stage_v2(imported.data(), imported.size(), limits, 7, other.data(),
+      other.size() * 8, scratch.data(), native_bytes, &second) == PageStoreStatus::BUFFER_TOO_SMALL);
+  assert(stage(imported, limits, other, scratch, second) == PageStoreStatus::OK);
+  equal_store(first, second);
+  ++cases;
+}
+
 void hostile_and_bounds() {
   const auto &limits = DEVICE_UI_PROFILES[8]; const auto source = wire(authored(limits));
   Arena arena(16384), other(arena.size()), scratch; PageStore store;
@@ -423,6 +451,7 @@ void dormant_and_owned_source() {
 }
 } // namespace
 int main() {
+  scratch_follows_import_provenance();
   nested_siblings_follow_owner_slots();
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();
   retained_off_grid_subpage_cards();
