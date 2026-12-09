@@ -56,11 +56,7 @@ bool available(const PageEntityValue &value) {
 }
 PageEntityValue find(PageEntityStateRuntime &state,ConfigurationHandle handle,
                      std::string_view entity,std::string_view attribute={}) {
-  for(size_t ordinal=0;ordinal<state.dependency_count(handle);++ordinal) {
-    auto value=state.dependency(handle,ordinal);
-    if(value.entity==entity && value.attribute==attribute)return value;
-  }
-  return {};
+  return state.read_attribute(handle, entity, attribute);
 }
 }
 bool basic_card_is_forecast(const PageStore &store,CardId id) {

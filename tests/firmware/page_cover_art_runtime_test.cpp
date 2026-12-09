@@ -58,6 +58,7 @@ struct Subscriptions final : PageEntitySubscriptions {
   std::array<Entry, 128> entries{};
   size_t used{0};
   uint32_t generation{1};
+  mutable size_t checks{0};
   bool subscribe(const char* entity, const char* attribute, void* owner, uint32_t revision, uint32_t channel,
                  Deliver deliver) override {
     assert(used < entries.size());
@@ -69,6 +70,7 @@ struct Subscriptions final : PageEntitySubscriptions {
       if (entry.owner == owner) entry.owner = nullptr;
   }
   uint32_t connection_generation() const override {
+    ++checks;
     return generation;
   }
   void send(const char* entity, const char* attribute, std::string_view value) {
@@ -191,7 +193,7 @@ struct Fixture {
     assert(writer.finish(&bytes) == PanelConfigStatus::OK);
     assert(PageStore::stage_v1(document.data(), bytes, limits, 17, storage.data(), storage.size(), &store) ==
            PageStoreStatus::OK);
-    assert(observers.add(media) && observers.add(cover));
+    assert(observers.add(media, page_observers::MEDIA) && observers.add(cover, page_observers::ARTWORK));
     assert(media.prepare(store) && state.prepare(store));
     media.activate_prepared(store);
     state.activate_prepared(store);
@@ -416,6 +418,22 @@ void explicit_cover_refresh() {
 }
 
 int main() {
+  {
+    Fixture<2> f(DEVICE_UI_PROFILES[8]);
+    f.send("", "playing");
+    f.send("media_title", "Title");
+    assert(f.bind(f.token()) == 0);
+    f.tick();
+    f.tick(75);
+    const auto checks = f.subscriptions.checks;
+    for (int i = 0; i < 1000; ++i) f.tick(10);
+    assert(f.subscriptions.checks == checks && f.requests.starts == 0);
+    f.send("entity_picture", "/art");
+    f.tick();
+    f.tick(75);
+    f.tick(300);
+    assert(f.requests.starts == 1 && f.requests.url == "https://ha/art");
+  }
   explicit_cover_refresh();
   for (const auto& limits : DEVICE_UI_PROFILES) {
     lifecycle<2>(limits);

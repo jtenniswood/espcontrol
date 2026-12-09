@@ -124,6 +124,9 @@ void PageLocalSensorRuntime::Subscriptions::release(void* owner) {
   }
 }
 void PageLocalSensorRuntime::Subscriptions::loop() {
+  const auto epoch = provider.report_epoch();
+  if (epoch && epoch == seen_epoch) return;
+  seen_epoch = epoch;  // A report during the scan must wake the next pass.
   for (auto& batch : batches)
     for (size_t i = 0; i < batch.capacity; ++i) {
       auto& binding = batch.bindings[i];

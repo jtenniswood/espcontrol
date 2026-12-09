@@ -252,15 +252,6 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       record.deadline = now;
     }
     if (!record.dirty) return;
-    const auto signature =
-        PageCoverArtSignature::make(attribute(card, route.entity, "media_content_id", true),
-                                    attribute(card, route.entity, "media_title", true),
-                                    attribute(card, route.entity, "media_artist", true),
-                                    route.state.state_known, attribute(card, route.entity, ""));
-    if (record.signature != signature) {
-      record.signature = signature;
-      record.forced = true;
-    }
     if (!record.waiting) {
       record.waiting = true;
       record.deadline = now + 75;
@@ -268,7 +259,11 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     }
     if (!due(now, record.deadline)) return;
     const auto remote_raw = state_.read_attribute(card, route.entity, "entity_picture");
-    if (remote_raw.status != PageEntityStatus::AVAILABLE) return;
+    if (remote_raw.status != PageEntityStatus::AVAILABLE) {
+      // A picture report, route change, reconnect or refresh will wake this binding.
+      record.dirty = record.waiting = false;
+      return;
+    }
     const auto base = environment_.base_url();
     const auto remote = PageArtworkUrl::join(base, remote_raw.value.substr(0, 4096));
     if (remote.empty()) {
@@ -280,6 +275,15 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     if (!record.retry_selected && local_raw.status != PageEntityStatus::AVAILABLE &&
         !due(now, record.deadline + 300))
       return;
+    const auto signature =
+        PageCoverArtSignature::make(attribute(card, route.entity, "media_content_id", true),
+                                    attribute(card, route.entity, "media_title", true),
+                                    attribute(card, route.entity, "media_artist", true),
+                                    route.state.state_known, attribute(card, route.entity, ""));
+    if (record.signature != signature) {
+      record.signature = signature;
+      record.forced = true;
+    }
     const auto local = PageArtworkUrl::join(base, local_raw.status == PageEntityStatus::AVAILABLE
                                                       ? local_raw.value.substr(0, 4096)
                                                       : std::string_view{});

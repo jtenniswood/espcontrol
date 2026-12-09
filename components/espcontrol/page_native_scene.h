@@ -301,11 +301,13 @@ public:
         resources_({{&modals_, &image_resources_, &renderer_, &commands_,
                      &alarm_, &state_}}),
         store_(limits, allocator, budget.document_arena, &resources_) {
+    view_.use_scene_maintenance();
     configured_ =
         limits.slot_count == Slots && limits.image_slot_count == ImageSlots &&
         budget.document_arena && controls_.ready() &&
-        state_.observers.add(cover_) && state_.observers.add(tiles_) &&
-        state_.observers.add(expanded_);
+        state_.observers.add(cover_, page_observers::ARTWORK) &&
+        state_.observers.add(tiles_, page_observers::IMAGE) &&
+        state_.observers.add(expanded_, page_observers::IMAGE);
   }
   ~PageNativeScene() override {
     if (application_scene_navigation() == this)
@@ -457,7 +459,7 @@ public:
     if (stopped_)
       return;
     reconcile_display();
-    alarm_.loop();
+    alarm_.present();
     if (stopped_)
       return;
     reconcile_display();
