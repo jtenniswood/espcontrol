@@ -2,14 +2,17 @@
 
 // Include after the shared Home Assistant action helpers.
 #include <algorithm>
-#include <string>
+#include <new>
 
+#include "button_grid_limits.h"
 #include "page_agenda.h"
+#include "page_store_runtime.h"
 
 namespace espcontrol::pages {
-inline std::string agenda_response_template(const std::string& entity) {
-  // Keep calendar descriptions, locations and long event lists on Home Assistant.
-  return "{% set items = response['" + entity + "']['events'] %}"
+// Each request targets one calendar. Keep the projection in flash and send
+// the entity only as action data, so no template is built on the device.
+inline constexpr char AGENDA_RESPONSE_TEMPLATE[] =
+    "{% set items = (response.values() | first)['events'] %}"
     "{% set local_now = now() %}"
     "{% set now_ts = as_timestamp(local_now) %}"
     "{% set tomorrow = local_now.date() + timedelta(days=1) %}"
@@ -62,11 +65,10 @@ inline std::string agenda_response_template(const std::string& entity) {
         "{{ time ~ '|' ~ row.title ~ '\\n' }}"
       "{% endfor %}"
     "{% endfor %}";
-}
 
 class PageHaAgenda {
  public:
-  PageHaAgenda() = default;
+  explicit PageHaAgenda(PageArenaAllocator& allocator) : allocator_(allocator) {}
   PageHaAgenda(const PageHaAgenda&) = delete;
   PageHaAgenda& operator=(const PageHaAgenda&) = delete;
   ~PageHaAgenda() { clear(); }
@@ -77,21 +79,14 @@ class PageHaAgenda {
     loading = false;
     if (!agenda_entity_valid(entity) || !ha_api_state_connected()) return nullptr;
     auto* entry = find(entity);
-    if (request && !entry) {
-      for (auto& candidate : entries_) {
-        if (&candidate == pending_) continue;
-        if (!entry || candidate.entity.empty() || candidate.used < entry->used) entry = &candidate;
-        if (candidate.entity.empty()) break;
-      }
-      if (!entry) return nullptr;
-      *entry = {};
-      entry->entity = entity;
-      entry->due = true;
-    }
+    if (request && !entry) entry = acquire(entity);
     if (!entry) return nullptr;
     if (request) {
       entry->used = ++use_;
-      if (entry->due) entry->queued = true;
+      if (entry->due && !entry->queued) {
+        entry->queued = true;
+        rescan_ = true;
+      }
     }
     loading = !entry->valid && (entry->queued || entry == pending_);
     if (!entry->valid) return nullptr;
@@ -101,7 +96,12 @@ class PageHaAgenda {
 
   void clear() {
     if (call_id_) cancel("agenda reset");
-    for (auto& entry : entries_) entry = {};
+    while (count_) {
+      auto* entry = entries_[--count_];
+      entry->~Entry();
+      allocator_.release(entry, sizeof(Entry));
+    }
+    allocation_failed_ = false;
     ++revision_;
   }
 
@@ -111,13 +111,24 @@ class PageHaAgenda {
       generation_ = generation;
       clear();
     }
+    if (!count_ && !allocation_failed_) return;
     const uint32_t now = esphome::millis();
-    if (pending_ && now - started_ >= 15000) {
+    if (!rescan_ && !reached(now, next_check_)) return;
+    rescan_ = false;
+    if (allocation_failed_ && reached(now, retry_at_)) {
+      allocation_failed_ = false;
+      ++revision_;  // Let visible cards request their entry again.
+    }
+    if (pending_ && now - started_ >= TIMEOUT_MS) {
       finish(*pending_, nullptr);
       cancel("agenda timeout");
     }
-    for (auto& entry : entries_) {
-      if (entry.entity.empty()) continue;
+    // Sleep until the nearest deadline. A newly queued card or action
+    // response wakes the loop immediately, including across tick rollover.
+    uint32_t delay = allocation_failed_ ? retry_at_ - now : 900000;
+    Entry* queued = nullptr;
+    for (size_t i = 0; i < count_; ++i) {
+      auto& entry = *entries_[i];
       if (entry.valid && reached(now, entry.expires)) {
         entry.valid = false;
         ++revision_;
@@ -130,20 +141,24 @@ class PageHaAgenda {
         entry.due = true;
         ++revision_;
       }
-    }
-    if (pending_ || !ha_api_state_connected()) return;
-    for (auto& entry : entries_) {
-      if (entry.queued) {
-        entry.queued = false;
-        start(entry);
-        return;
+      if (entry.valid) {
+        delay = std::min(delay, entry.expires - now);
+        if (entry.repaint_pending) delay = std::min(delay, entry.repaint - now);
       }
+      if (&entry != pending_ && !entry.due) delay = std::min(delay, entry.refresh - now);
+      if (entry.queued && !queued) queued = &entry;
+    }
+    if (pending_) delay = std::min(delay, started_ + TIMEOUT_MS - now);
+    next_check_ = now + delay;
+    if (!pending_ && queued && ha_api_state_connected()) {
+      queued->queued = false;
+      start(*queued);
     }
   }
 
  private:
   struct Entry {
-    std::string entity;
+    char entity[AGENDA_ENTITY_BYTES + 1]{};
     AgendaSnapshot data;
     uint64_t used{0};
     uint32_t refresh{0}, expires{0}, repaint{0};
@@ -153,8 +168,33 @@ class PageHaAgenda {
     return static_cast<int32_t>(now - due) >= 0;
   }
   Entry* find(std::string_view entity) {
-    for (auto& entry : entries_) if (entry.entity == entity) return &entry;
+    for (size_t i = 0; i < count_; ++i)
+      if (entries_[i]->entity == entity) return entries_[i];
     return nullptr;
+  }
+  Entry* acquire(std::string_view entity) {
+    Entry* entry = nullptr;
+    if (count_ < entries_.size()) {
+      if (allocation_failed_) return nullptr;
+      auto* memory = allocator_.allocate(sizeof(Entry));
+      if (!memory) {
+        allocation_failed_ = rescan_ = true;
+        retry_at_ = esphome::millis() + 60000;
+        return nullptr;
+      }
+      entry = new (memory) Entry{};
+      entries_[count_++] = entry;
+    } else {
+      // One extra slot allows a full page to replace a page with a request
+      // still in flight. Never reuse the entry owned by that callback.
+      for (auto* candidate : entries_)
+        if (candidate != pending_ && (!entry || candidate->used < entry->used)) entry = candidate;
+      if (!entry) return nullptr;
+      *entry = {};
+    }
+    std::memcpy(entry->entity, entity.data(), entity.size());
+    entry->due = true;
+    return entry;
   }
   static void schedule_repaint(Entry& entry, uint32_t now) {
     const auto& data = entry.data;
@@ -173,6 +213,7 @@ class PageHaAgenda {
     entry.expires = now + (entry.valid ? entry.data.seconds_to_boundary * 1000 : 0);
     entry.refresh = now + (entry.valid ? std::min<uint32_t>(900000, entry.expires - now) : 60000);
     entry.due = false;
+    rescan_ = true;
     ++revision_;
   }
   void cancel(const char* reason) {
@@ -186,20 +227,19 @@ class PageHaAgenda {
     // IDs share the allocator used by both forecast request paths.
     const auto id = next_ha_read_action_call_id();
     esphome::api::HomeassistantActionRequest req;
-    if (!ha_internal_heap_available("agenda request") ||
+    if (!id || !ha_internal_heap_available("agenda request") ||
         !ha_action_begin(req, "calendar.get_events", false, 1, id)) {
       finish(entry, nullptr);
       return;
     }
     req.wants_response = true;
-    ha_action_add_entity(req, entry.entity);
+    ha_action_add_data(req, "entity_id", entry.entity);
     req.data_template.init(1);
     // The action defaults to now and includes events whose exclusive end is later.
     // Include the next 30 full local days for the Next card.
     ha_action_add_data_template(req, "end_date_time",
       "{{ (today_at() + timedelta(days=31)).isoformat() }}");
-    const std::string response_template = agenda_response_template(entry.entity);
-    req.response_template = decltype(req.response_template)(response_template);
+    ha_set_action_string(req.response_template, AGENDA_RESPONSE_TEMPLATE);
     if (!ha_register_action_response_callback(id, [this, id](const esphome::api::ActionResponse& response) {
           if (call_id_ != id || !pending_) return;
           auto* entry = pending_;
@@ -219,14 +259,20 @@ class PageHaAgenda {
     call_id_ = id;
     pending_ = &entry;
     started_ = esphome::millis();
+    rescan_ = true;
     if (!ha_action_send(req) && call_id_ == id) {
       finish(entry, nullptr);
       cancel("agenda send failed");
     }
   }
-  std::array<Entry, MAX_GRID_SLOTS + 1> entries_{};
+  static constexpr uint32_t TIMEOUT_MS = 15000;
+  PageArenaAllocator& allocator_;
+  std::array<Entry*, MAX_GRID_SLOTS + 1> entries_{};
+  size_t count_{0};
   Entry* pending_{nullptr};
   uint64_t use_{0};
   uint32_t call_id_{0}, started_{0}, generation_{0}, revision_{0};
+  uint32_t next_check_{0}, retry_at_{0};
+  bool rescan_{false}, allocation_failed_{false};
 };
 }  // namespace espcontrol::pages

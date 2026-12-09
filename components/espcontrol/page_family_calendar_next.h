@@ -76,7 +76,6 @@ class PageFamilyCalendarNext {
     const auto now = std::time(nullptr);
     family_calendar::Date date;
     if (!family_calendar::local_date(now, date) || family_calendar::civil_fields(date).year < 2019) return changed;
-    const family_calendar::NextWindow window{family_calendar::local_day(date), family_calendar::local_day({date.day + 1}), now};
     const auto connection = ha_read_coordinator().connection_generation();
     const bool new_connection = connection != connection_;
     if (new_connection) { cancel(); connection_ = connection; }
@@ -88,7 +87,7 @@ class PageFamilyCalendarNext {
         entry->known = false;
         entry->attempted = false;
         if (pending_ == entry) cancel();
-      } else if (entry->preview.found && family_calendar::next_time(entry->preview.event, window) == family_calendar::NO_NEXT_TIME) {
+      } else if (entry->preview.expired(now)) {
         entry->preview = {};
         entry->known = false;
         entry->attempted = false;
@@ -108,7 +107,7 @@ class PageFamilyCalendarNext {
       if (entry->attempted && tick - entry->last_attempt < REFRESH_MILLISECONDS) continue;
       if (!due || (due->attempted && (!entry->attempted || tick - entry->last_attempt > tick - due->last_attempt))) due = entry;
     }
-    if (due) request(store, calendar, *due, window, tick, connected);
+    if (due) request(store, calendar, *due, family_calendar::next_window(date, now), tick, connected);
     return std::exchange(changed_, false) || changed;
   }
 
@@ -212,7 +211,7 @@ class PageFamilyCalendarNext {
     const auto now = std::time(nullptr);
     family_calendar::Date date;
     if (!family_calendar::local_date(now, date) || date.day != entry->day.day) return;
-    const family_calendar::NextWindow window{family_calendar::local_day(date), family_calendar::local_day({date.day + 1}), now};
+    const auto window = family_calendar::next_window(date, now);
     const auto json = response.get_json();
     const auto *payload = json["response"].as<const char *>();
     if (!payload) return;

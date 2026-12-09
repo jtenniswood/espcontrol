@@ -103,16 +103,30 @@ class EventRangeCache {
     const bool same_window = window == published.window;
     const auto membership = static_cast<uint8_t>(1u << slice);
     auto &status = published.coverage[slice][source];
-    if (empty && !same_window) {
-      // A complete empty reply replaces the old range without copying its bank.
-      published.events.clear();
-      published.coverage = {};
-      published.window = window;
-      status = {updated, true, false, false};
+    uint8_t changed = same_window ? membership : UINT8_MAX;
+    // Decoding has finished. A new range has no retained rows, and the
+    // first reply for a source/slice can only add or extend occurrences.
+    // Reserve for the worst case (no shared rows) before changing live data.
+    if (!same_window || (!status.seen && incoming &&
+        published.events.can_append(incoming->count(), incoming->text_bytes()))) {
+      if (!same_window) {
+        published.events.clear();
+        published.coverage = {};
+        published.window = window;
+      }
+      if (incoming) {
+        if (!merge_incoming(published.events, membership, *incoming, changed)) result = Coverage::PARTIAL;
+        published.events.sort();
+      }
+      status = {updated, true, result == Coverage::PARTIAL, false};
+      if (changed_slices) *changed_slices = changed;
       return result;
     }
     const bool was_complete = status.seen && !status.partial && !status.failed;
-    if (same_window && result == Coverage::COMPLETE && (empty || was_complete) &&
+    // HA may interleave all-day and timed events. Compare in the same order
+    // as the published bank so an unchanged refresh needs no spare bank.
+    if (was_complete && incoming && result == Coverage::COMPLETE) incoming->sort();
+    if (result == Coverage::COMPLETE && (empty || was_complete) &&
         matches_published(source, membership, incoming)) {
       status = {updated, true, false, false};
       if (changed_slices) *changed_slices = was_complete ? 0 : membership;
@@ -123,21 +137,19 @@ class EventRangeCache {
       mark_failure(window, slice, source);
       return Coverage::MALFORMED;
     }
-    uint8_t changed = same_window ? membership : UINT8_MAX;
     auto &candidate = *storage_.spare;
     candidate.events.clear();
-    if (same_window) copy_retained(candidate.events, source, membership, result == Coverage::COMPLETE);
+    copy_retained(candidate.events, source, membership, result == Coverage::COMPLETE);
     bool fits = !incoming || merge_incoming(candidate.events, membership, *incoming, changed);
-    if (same_window) candidate.coverage = storage_.published->coverage;
-    else candidate.coverage = {};
+    candidate.coverage = published.coverage;
     // Day keeps nearby dates for navigation. They must not crowd out the day
     // being opened. On pressure keep its other sources, then retry in the same bank.
-    if (!fits && same_window && window.days_per_slice == 1 && window.slice_count() > 1) {
+    if (!fits && window.days_per_slice == 1 && window.slice_count() > 1) {
       candidate.events.clear();
       copy_retained(candidate.events, source, membership, result == Coverage::COMPLETE, membership);
       fits = merge_incoming(candidate.events, membership, *incoming, changed);
       candidate.coverage = {};
-      candidate.coverage[slice] = storage_.published->coverage[slice];
+      candidate.coverage[slice] = published.coverage[slice];
       changed = UINT8_MAX;
     }
     if (!fits) result = Coverage::PARTIAL;
@@ -184,12 +196,13 @@ class EventRangeCache {
     // same time and visible title they still occupy two rows. A multi-day row
     // returned by adjacent slices is shown once with multiple membership bits.
     std::bitset<Snapshot::CAPACITY> matched;
+    const size_t retained = candidate.count();
     bool complete = true;
     for (size_t index = 0; index < incoming.count(); ++index) {
       auto event = incoming.event(index);
       const char *title = incoming.title(event);
       size_t match = 0;
-      for (; match < candidate.count(); ++match) {
+      for (; match < retained; ++match) {
         auto &cached = candidate.event(match);
         if (matched[match] || cached.source != event.source || cached.all_day != event.all_day ||
             cached.interval.start != event.interval.start || cached.interval.end != event.interval.end ||
@@ -200,14 +213,10 @@ class EventRangeCache {
         cached.profiles = event.profiles;
         break;
       }
-      if (match == candidate.count()) {
+      if (match == retained) {
         event.slices = membership;
-        if (candidate.append(event, title) != AppendResult::ADDED) {
-          complete = false;
-          continue;
-        }
-      }
-      matched[match] = true;
+        if (candidate.append(event, title) != AppendResult::ADDED) complete = false;
+      } else matched[match] = true;
     }
     return complete;
   }

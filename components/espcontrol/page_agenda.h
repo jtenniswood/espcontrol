@@ -46,8 +46,10 @@ struct AgendaSnapshot {
   uint32_t seconds_to_boundary{0};
 };
 
+inline constexpr size_t AGENDA_ENTITY_BYTES = 127;
+
 inline bool agenda_entity_valid(std::string_view value) {
-  if (value.size() <= 9 || value.size() > 127 || value.substr(0, 9) != "calendar.") return false;
+  if (value.size() <= 9 || value.size() > AGENDA_ENTITY_BYTES || value.substr(0, 9) != "calendar.") return false;
   for (const auto c : value.substr(9))
     if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_') return false;
   return true;

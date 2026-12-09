@@ -52,6 +52,7 @@ public:
                        PageAlarmStateRuntime::Translate translate)
       : subscriptions(ha_read_coordinator(), SUBSCRIPTION_SCOPE),
         graph(dependencies, allocator, subscriptions, budget.ha, &observers),
+        agenda(allocator),
         media(allocator, media_transport),
         forecasts(allocator, forecast_requests),
         local(allocator, local_provider, budget.local),

@@ -1177,15 +1177,16 @@ private:
     if (grid_renders_cards(next) && renderer_.suspended())
       renderer_.resume();
     if (next != GridDisplay::ACTIVE) {
-      next_calendar_.clear();
       input_.cover(true);
       modals_.runtime().display_takeover(true);
       if (next == GridDisplay::TAKEOVER) {
+        next_calendar_.clear();
         renderer_.suspend();
         image_resources_.retire_active();
       } else {
         // Dim and Screen Off keep the bound dashboard pixels and source
         // state. Visibility already pauses GIF playback.
+        // The calendar preview also pauses requests while the display is covered.
         expanded_.retire();
         modal_images_.retire();
       }
