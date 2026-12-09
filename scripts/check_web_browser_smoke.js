@@ -7091,13 +7091,15 @@ async function assertCardIconsTopLeft(page, label) {
       const cardRect = card.getBoundingClientRect();
       const iconRect = icon.getBoundingClientRect();
       const iconStyle = getComputedStyle(icon);
+      const cardStyle = getComputedStyle(card);
+      const inFlow = iconStyle.position === "relative";
       const sliderPreview = card.querySelector(".sp-slider-preview");
       return {
         visible: iconRect.width > 0 && iconRect.height > 0,
         leftGap: iconRect.left - cardRect.left,
         topGap: iconRect.top - cardRect.top,
-        leftInset: parseFloat(iconStyle.left) || 0,
-        topInset: parseFloat(iconStyle.top) || 0,
+        leftInset: parseFloat(inFlow ? cardStyle.paddingLeft : iconStyle.left) || 0,
+        topInset: parseFloat(inFlow ? cardStyle.paddingTop : iconStyle.top) || 0,
         iconZIndex: parseInt(iconStyle.zIndex, 10) || 0,
         sliderZIndex: sliderPreview
           ? (parseInt(getComputedStyle(sliderPreview).zIndex, 10) || 0)

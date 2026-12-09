@@ -1261,6 +1261,7 @@ template<size_t Slots>void control_profile(const DeviceUiLimits &limits) {
     renderer.update_visible();
     assert(!lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED));
     subscriptions.send("fan.room", "", "on");
+    subscriptions.send("fan.room", "percentage", "60");
     subscriptions.send("light.room", "", "on");
     subscriptions.send("cover.room", "", "open");
     subscriptions.send("cover.room", "current_position", "25");
@@ -1273,7 +1274,8 @@ template<size_t Slots>void control_profile(const DeviceUiLimits &limits) {
     assert(lv_obj_has_state(widgets[0].button,LV_STATE_CHECKED));
     assert(std::strcmp(lv_label_get_text(widgets[3].icon),"FAN")==0 &&
            std::strcmp(lv_label_get_text(widgets[3].label),"Room Fan")==0 &&
-           lv_obj_has_flag(widgets[3].sensor_container,LV_OBJ_FLAG_HIDDEN));
+           !lv_obj_has_flag(widgets[3].sensor_container, LV_OBJ_FLAG_HIDDEN) &&
+           std::strcmp(lv_label_get_text(widgets[3].value), "60%") == 0);
     click(widgets[3].button);assert(actions.commands==1&&renderer.valid(actions.last));
     const auto fan_token=renderer.binding(3);
     lv_obj_send_event(widgets[3].button,LV_EVENT_PRESSED,nullptr);
@@ -3036,10 +3038,11 @@ void alarm_profile(const DeviceUiLimits& limits) {
                                          fixture.size));
     renderer.update_visible();
 
-    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != 8)
+    constexpr size_t expected_bindings = 12;  // Includes Home Assistant’s alarm PIN attributes.
+    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != expected_bindings)
       std::fprintf(stderr, "alarm fixture %s: sources=%zu channels=%zu\n", limits.device_profile,
                    alarm.memory().active_sources, subscriptions.bindings.size());
-    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == 8);
+    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == expected_bindings);
     assert(std::strcmp(lv_label_get_text(widgets[1].value), "Unavailable") == 0 &&
            std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_INITIAL") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Configured") == 0 &&
