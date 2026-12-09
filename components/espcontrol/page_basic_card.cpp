@@ -360,12 +360,13 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
         radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")
             ? std::atoi(range.c_str()) : 0), radar && cfg_option_value(options, "radar_osm_credit") == "1"};
     if (out.flights.range_km == flights_radar::MAP_RANGE_KM) {
-      const auto map = cfg_option_value(options, "radar_map");
-      if (flights_radar::valid_map(map) && (!strings || !strings->copy_metadata(map, out.time_unit)))
-        return false;
-      const auto map_entity = cfg_option_value(options, "radar_map_entity");
-      if (flights_radar::valid_map_entity(map_entity) && (!strings || !strings->copy_metadata(map_entity, out.text_input)))
-        return false;
+      // Both fields use a normalized ASCII alphabet. Borrow the PageStore
+      // text directly instead of retaining a second copy of the encoded map.
+      const auto saved = store.field(*card, CardField::OPTIONS);
+      const auto map = admission::encoded_option(saved, "radar_map");
+      const auto entity = admission::encoded_option(saved, "radar_map_entity");
+      if (flights_radar::valid_map(map)) out.time_unit = map;
+      if (flights_radar::valid_map_entity(entity)) out.text_input = entity;
     }
     const char *title_key = area == "entered" ? "flights_entered_area"
                             : area == "exited" ? "flights_exited_area"

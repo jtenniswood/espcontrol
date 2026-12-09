@@ -108,7 +108,6 @@ class PageFlightsModalPort final : public PageModalPort {
     r->config.entity = std::string(store.field(*row, CardField::ENTITY));
     r->config.label = std::string(store.field(*row, CardField::LABEL));
     r->config.type = std::string(store.field(*row, CardField::TYPE));
-    r->config.options = std::string(store.field(*row, CardField::OPTIONS));
     if (!style_.resolve(style_.owner, token, r->config, r->environment) || !fonts(r->environment)) {
       release(r);
       return nullptr;

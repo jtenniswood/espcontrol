@@ -7,7 +7,6 @@
 #include <cassert>
 #include <cstring>
 #include <limits>
-#include <memory>
 #include <new>
 #include <optional>
 
@@ -500,12 +499,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     TextCounter strings;
     size_t summary_count = 0;
     bool has_weather = false, has_forecast = false, has_wind = false, has_cleaning = false, has_alarm = false;
-    size_t forecast_frames = 0;
+    size_t forecast_frames = 0, radar_maps = 0;
     size_t number_capacity=48,label_capacity=std::max<size_t>(65,std::max({theme_.back_label.size(),theme_.empty_label.size(),theme_.folder_label.size()})+1),unit_capacity=1;
     // Back labels are decoded by the layout compiler; their source order size
     // is a conservative, profile-bounded upper bound on decoded text bytes.
     for(PageId page=0;page<store.page_count();++page) {
       const auto *p=store.page(page);if(!p->navigable)continue;
+      uint32_t mapped_cards = 0;
       label_capacity=std::max(label_capacity,store.string(p->order).size()+1);
       for(CardId card=p->first_card;card<p->first_card+p->card_count;++card) {
         BasicCardDefinition view;
@@ -687,20 +687,32 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.folder_mode == BasicFolderMode::ALARM ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
-        if (view.kind == BasicCardKind::FLIGHTS)
+        if (view.kind == BasicCardKind::FLIGHTS) {
           label_capacity = std::max<size_t>(label_capacity, HA_FRIENDLY_NAME_MAX_LEN + 1);
+          if (view.flights.radar && p->includes_runtime_card(card) && !view.radar_map().empty())
+            mapped_cards |= uint32_t{1} << (card - p->first_card);
+        }
         if(view.default_label) {
           label_capacity=std::max(label_capacity,std::strlen(basic_card_default_label(view,theme_.translate))+1);
         }
         label_capacity=std::max(label_capacity,view.label.size()+1);unit_capacity=std::max(unit_capacity,view.unit.size()+1);
       }
-    }
-    if(has_forecast)for(PageId page=0;page<store.page_count();++page) {
-      if(!store.page(page)->navigable)continue;
-      std::array<PageCellLayout,Slots>cells{};PageBackAppearance back;
-      if(!compile_page_layout(store,page,geometry_,cells.data(),Slots,&back))return false;
-      size_t count=0;for(const auto &cell:cells)if(cell.visible&&!cell.back&&basic_card_is_forecast(store,cell.card))++count;
-      forecast_frames=std::max(forecast_frames,count);
+      // Only one page is bound at once. Count visible cells so a repeated
+      // subpage reference has its own frame and a hidden map costs nothing.
+      if (has_forecast || mapped_cards) {
+        std::array<PageCellLayout, Slots> cells{};
+        PageBackAppearance back;
+        if (!compile_page_layout(store, page, geometry_, cells.data(), Slots, &back)) return false;
+        size_t forecasts = 0, maps = 0;
+        for (const auto& cell : cells) {
+          if (!cell.visible || cell.back) continue;
+          if (has_forecast && basic_card_is_forecast(store, cell.card)) ++forecasts;
+          if (p->includes_runtime_card(cell.card) && (mapped_cards & (uint32_t{1} << (cell.card - p->first_card))))
+            ++maps;
+        }
+        forecast_frames = std::max(forecast_frames, forecasts);
+        radar_maps = std::max(radar_maps, maps);
+      }
     }
     for(PageId page=1;page<store.page_count();++page) {
       size_t used=0;
@@ -770,8 +782,20 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(padding>SIZE_MAX-bytes||forecast_frames>(SIZE_MAX-bytes-padding)/sizeof(PageForecastFrame))return false;
       frame_offset=bytes+padding;bytes=frame_offset+forecast_frames*sizeof(PageForecastFrame);
     }
+    size_t map_offset = 0;
+    if (radar_maps) {
+      const size_t padding = (alignof(RadarMapFrame) - bytes % alignof(RadarMapFrame)) % alignof(RadarMapFrame);
+      if (padding > SIZE_MAX - bytes || radar_maps > (SIZE_MAX - bytes - padding) / sizeof(RadarMapFrame)) return false;
+      map_offset = bytes + padding;
+      bytes = map_offset + radar_maps * sizeof(RadarMapFrame);
+    }
     void *memory=allocator_.allocate(bytes);if(memory==nullptr)return false;
     staged_={memory,bytes,label_capacity,unit_capacity,stride,store.card_count()};staged_.number_capacity=number_capacity;
+    if (radar_maps) {
+      staged_.maps = reinterpret_cast<RadarMapFrame*>(static_cast<char*>(memory) + map_offset);
+      staged_.map_count = radar_maps;
+      for (size_t i = 0; i < radar_maps; ++i) new (staged_.maps + i) RadarMapFrame;
+    }
     if (has_alarm) {
       staged_.alarm = new (static_cast<char*>(memory) + alarm_offset) AlarmGlyphs{};
       for (size_t index = 0; index < static_cast<size_t>(AlarmCardGlyph::COUNT); ++index) {
@@ -904,6 +928,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.label = shell.unit = shell.number = nullptr;
       shell.fill_percent = 0;
       shell.frame = nullptr;
+      clear_radar(shell.index);
       shell.dragging = false;
       shell.pending_target = -1;
     }
@@ -931,7 +956,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
     s.dragging=false;s.pending_target=-1;if(w.slider){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, true);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);}
     s.frame=nullptr;if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
-    radar_[index] = {};
+    clear_radar(index);
     s.fill_percent=0;if(w.fill){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);lv_obj_set_size(w.fill,0,0);}
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
@@ -1039,8 +1064,21 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
     }
-    if (flights_radar(s) && image_tiles_ && !s.definition->definition.radar_map_entity().empty())
-      image_tiles_->bind(token, {s.definition->definition.radar_map_entity(), {}, camera::RefreshMode::OFF, 0, true});
+    if (flights_radar(s)) {
+      const auto& d = s.definition->definition;
+      if (image_tiles_ && !d.radar_map_entity().empty())
+        image_tiles_->bind(token, {d.radar_map_entity(), {}, camera::RefreshMode::OFF, 0, true});
+      if (!d.radar_map().empty()) {
+        for (size_t i = 0; i < active_.map_count; ++i) {
+          auto& frame = active_.maps[i];
+          if (frame.bound) continue;
+          frame.bound = true;
+          radar_[index].map = &frame;
+          break;
+        }
+        assert(radar_[index].map);
+      }
+    }
     s.frame=nullptr;
     if(s.definition&&s.definition->definition.kind==BasicCardKind::FORECAST) {
       for(size_t frame=0;frame<active_.frame_count&&!s.frame;++frame) {
@@ -1653,6 +1691,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     std::array<const char*, 8> wind{};
     const char* loading{nullptr};
   };
+  struct RadarMapFrame;
   struct Arena {
     void* arena{nullptr};
     size_t bytes{0}, label_capacity{0}, unit_capacity{0}, stride{0}, cards{0};
@@ -1661,6 +1700,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     size_t frame_count{0}, number_capacity{48};
     CleaningGlyphs* cleaning{nullptr};
     AlarmGlyphs* alarm{nullptr};
+    RadarMapFrame* maps{nullptr};
+    size_t map_count{0};
   };
   struct LabelLayout {
     const lv_font_t* font{nullptr};
@@ -2495,17 +2536,23 @@ class PageBasicLvglPort final:public PageRendererPort {
   // Flights radar: drawn on the slot's spare canvas behind the count and
   // title. Aircraft move along their heading every second between updates.
   struct RadarMapFrame {
-    std::array<uint16_t, flights_radar::MAP_PIXELS> pixels{};
+    std::array<uint16_t, flights_radar::MAP_PIXELS> pixels;
     lv_image_dsc_t descriptor{};
     uint32_t background{0}, foreground{0};
-    ~RadarMapFrame() { lv_image_cache_drop(&descriptor); }
-    bool load(std::string_view value, uint32_t bg, uint32_t fg) {
+    bool bound{false};
+    void invalidate() {
+      if (descriptor.data) lv_image_cache_drop(&descriptor);
+      descriptor = {};
+    }
+    void load(std::string_view value, uint32_t bg, uint32_t fg) {
+      if (descriptor.data && background == bg && foreground == fg) return;
+      invalidate();
       std::array<uint16_t, 4> shades{};
       for (size_t ink = 0; ink < shades.size(); ++ink) {
         shades[ink] = lv_color_to_u16(lv_color_mix(lv_color_hex(fg), lv_color_hex(bg),
                                                  static_cast<lv_opa_t>(ink * LV_OPA_30 / 3)));
       }
-      if (!flights_radar::decode_map(value, pixels, shades)) return false;
+      if (!flights_radar::decode_map(value, pixels, shades)) return;
       background = bg;
       foreground = fg;
       descriptor.header.magic = LV_IMAGE_HEADER_MAGIC;
@@ -2514,15 +2561,20 @@ class PageBasicLvglPort final:public PageRendererPort {
       descriptor.header.stride = flights_radar::MAP_SIDE * sizeof(pixels[0]);
       descriptor.data = reinterpret_cast<const uint8_t*>(pixels.data());
       descriptor.data_size = sizeof(pixels);
-      return true;
     }
-
   };
   struct RadarSlot {
     flights_radar::Report report;
-    std::unique_ptr<RadarMapFrame> map;
+    RadarMapFrame* map{nullptr};
     float range_km{10.0f};
   };
+  void clear_radar(size_t index) {
+    if (auto* map = radar_[index].map) {
+      map->invalidate();
+      map->bound = false;
+    }
+    radar_[index] = {};
+  }
   static constexpr uint32_t RADAR_TICK_MS = 1000;
   bool flights_radar(const Shell& shell) const {
     return shell.token.binding && shell.definition &&
@@ -2535,12 +2587,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto& radar = radar_[shell.index];
     const auto& definition = shell.definition->definition;
     const ConfigurationHandle handle{shell.token.configuration, shell.token.card};
-    if (!definition.radar_map().empty() &&
-        (!radar.map || radar.map->background != shell.background || radar.map->foreground != shell.foreground)) {
-      std::unique_ptr<RadarMapFrame> image(new (std::nothrow) RadarMapFrame);
-      if (image && image->load(definition.radar_map(), shell.background, shell.foreground))
-        radar.map = std::move(image);
-    }
+    if (radar.map) radar.map->load(definition.radar_map(), shell.background, shell.foreground);
     const auto data = state_.read_attribute(handle, definition.entity, "radar");
     auto& report = radar.report;
     if (!report.loaded || report.revision != data.revision) {
