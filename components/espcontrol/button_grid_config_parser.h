@@ -1726,6 +1726,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
     const auto range = cfg_option_value(p.options, "range");
     const auto map = radar ? cfg_option_value(p.options, "radar_map") : std::string{};
     const auto map_entity = radar ? cfg_option_value(p.options, "radar_map_entity") : std::string{};
+    const bool direct_osm = radar && cfg_option_value(p.options, "radar_osm") == "1";
     const bool osm_credit = radar && cfg_option_value(p.options, "radar_osm_credit") == "1";
     p.options = area == "entered" || area == "exited" || radar ? "area=" + area : "";
     if (sensor_title) {
@@ -1741,6 +1742,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
     }
     if (espcontrol::flights_radar::valid_map(map)) p.options += ",radar_map=" + map;
     if (espcontrol::flights_radar::valid_map_entity(map_entity)) p.options += ",radar_map_entity=" + map_entity;
+    if (direct_osm) p.options += ",radar_osm=1";
     if (osm_credit) p.options += ",radar_osm_credit=1";
   } else if (p.type == "timer") {
     p.options = card_supporting_information_options("timer", p.options);

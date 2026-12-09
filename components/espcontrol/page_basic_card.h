@@ -82,7 +82,7 @@ struct BasicWeatherOptions {
 struct BasicFlightsOptions {
   bool radar;
   uint8_t range_km;
-  bool osm_credit;
+  bool osm_credit, direct_osm;
 };
 struct BasicAccessOptions {
   BasicAccessKind kind;
