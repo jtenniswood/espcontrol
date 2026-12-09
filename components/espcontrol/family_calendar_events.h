@@ -51,6 +51,13 @@ struct Event {
     const int64_t civil = day.date.day;
     return interval.overlaps(all_day ? Interval{civil, civil + 1} : day.instants);
   }
+
+  int compare_slot(const Event &other) const {
+    if (all_day != other.all_day) return all_day ? -1 : 1;
+    if (interval.start != other.interval.start) return interval.start < other.interval.start ? -1 : 1;
+    if (interval.end != other.interval.end) return interval.end < other.interval.end ? -1 : 1;
+    return 0;
+  }
 };
 static_assert(sizeof(Event) <= 24, "Family Calendar summary record exceeds its memory budget");
 
@@ -127,22 +134,32 @@ class EventSnapshot {
     if (count_ == EventCapacity) return AppendResult::NO_SPACE;
     char name[MAX_TITLE_BYTES + 1];
     const auto result = pages::copy_display_text(name, sizeof(name), title);
-    const size_t bytes = result.bytes + 1;
-    if (bytes > TextCapacity - text_used_) return AppendResult::NO_SPACE;
-    event.title_offset = static_cast<uint16_t>(text_used_);
-    std::copy_n(name, bytes, text_.data() + text_used_);
-    text_used_ += bytes;
-    events_[count_++] = event;
-    return AppendResult::ADDED;
+    return store(event, name, result.bytes + 1);
+  }
+
+  // Snapshot titles are already validated, bounded UTF-8. Moving a row
+  // between banks only changes its title offset and slice membership.
+  template<size_t Rows, size_t Bytes>
+  AppendResult copy_row(const EventSnapshot<Rows, Bytes> &source, size_t index, uint8_t slices) {
+    auto event = source.event(index);
+    event.slices = slices;
+    const char *name = source.title(event);
+    return store(event, name, std::char_traits<char>::length(name) + 1);
   }
 
   void sort() {
-    std::sort(events_.begin(), events_.begin() + count_, [](const Event &a, const Event &b) {
-      if (a.all_day != b.all_day) return a.all_day;
-      if (a.interval.start != b.interval.start) return a.interval.start < b.interval.start;
-      if (a.interval.end != b.interval.end) return a.interval.end < b.interval.end;
-      return a.title_offset < b.title_offset;
-    });
+    const auto before = [](const Event &a, const Event &b) {
+      const int order = a.compare_slot(b);
+      return order ? order < 0 : a.title_offset < b.title_offset;
+    };
+    const auto end = events_.begin() + count_;
+    if (!std::is_sorted(events_.begin(), end, before)) std::sort(events_.begin(), end, before);
+  }
+
+  // Only the retained prefix is sorted while a reply is being merged.
+  size_t first_slot(const Event &target, size_t retained) const {
+    const auto before = [](const Event &a, const Event &b) { return a.compare_slot(b) < 0; };
+    return std::lower_bound(events_.begin(), events_.begin() + retained, target, before) - events_.begin();
   }
 
   const Event &event(size_t index) const { return events_[index]; }
@@ -166,6 +183,15 @@ class EventSnapshot {
   }
 
  private:
+  AppendResult store(Event event, const char *name, size_t bytes) {
+    if (!can_append(1, bytes)) return AppendResult::NO_SPACE;
+    event.title_offset = static_cast<uint16_t>(text_used_);
+    std::copy_n(name, bytes, text_.data() + text_used_);
+    text_used_ += bytes;
+    events_[count_++] = event;
+    return AppendResult::ADDED;
+  }
+
   std::array<Event, EventCapacity> events_;
   std::array<char, TextCapacity> text_;
   size_t count_{0}, text_used_{0};

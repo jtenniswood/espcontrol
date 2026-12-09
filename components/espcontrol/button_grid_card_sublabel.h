@@ -1,7 +1,7 @@
 #pragma once
 
 constexpr int CARD_SUBLABEL_GAP = 2;
-constexpr lv_opa_t CARD_SUBLABEL_OPACITY = LV_OPA_70;
+constexpr auto CARD_SUBLABEL_OPACITY = LV_OPA_70;
 
 inline void apply_card_sublabel_style(lv_obj_t *label, lv_obj_t *card,
                                       const lv_font_t *font) {
