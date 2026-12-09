@@ -258,8 +258,8 @@ def test_s3_low_heap_policy() -> None:
     )
     conditional = server.split("#if defined(CONFIG_IDF_TARGET_ESP32S3)", 1)[1].split("#endif", 1)[0]
     s3_server, p4_server = conditional.split("#else", 1)
-    assert "config.stack_size = 12288;" in s3_server and "config.max_open_sockets = 3;" in s3_server, (
-        "S3 web server policy must use the reduced stack and socket count"
+    assert "config.stack_size = 12288;" in s3_server and "config.max_open_sockets = 4;" in s3_server, (
+        "S3 must retain the reduced stack and four sockets for two live editors"
     )
     assert "config.stack_size = 16384;" in p4_server and "config.max_open_sockets = 5;" in p4_server, (
         "P4 web server policy must remain unchanged"

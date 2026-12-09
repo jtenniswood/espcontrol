@@ -240,16 +240,12 @@ void AsyncWebServer::begin() {
   // P4 panels can overflow the ESP-IDF default while serving entity details.
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  // The S3 display has a much smaller internal-heap margin than P4 panels.
-  // Keep the configuration UI available while returning 4 KiB to the
-  // artwork/networking paths.
+  // Keep the smaller stack for artwork and networking. Two live editors
+  // each need one event stream and one socket for serialized panel reads.
   config.stack_size = 12288;
-  config.max_open_sockets = 3;
+  config.max_open_sockets = 4;
 #else
   config.stack_size = 16384;
-  // Keep browser bursts from opening several web sessions at once. The config
-  // UI fetches details sequentially, so two client sockets are enough and leave
-  // more internal heap available for LVGL/display work on P4 panels.
   config.max_open_sockets = 5;
 #endif
   config.backlog_conn = 2;
@@ -1116,7 +1112,7 @@ bool AsyncEventSource::loop() {
   for (size_t i = 0; i < this->sessions_.size();) {
     auto *ses = this->sessions_[i];
     // If the session has a dead socket (marked by destroy callback)
-    if (ses->fd_.load() == 0 && !ses->close_work_pending_.load()) {
+    if (ses->fd_.load() == 0 && !ses->close_work_pending_.load() && !ses->lru_work_pending_.load()) {
       ESP_LOGD(TAG, "Removing dead event source session");
       delete ses;  // NOLINT(cppcoreguidelines-owning-memory)
       // Remove by swapping with last element (O(1) removal, order doesn't matter for sessions)
@@ -1244,7 +1240,7 @@ json::SerializationBuffer<> AsyncEventSourceResponse::generate_state_json_(void 
 }
 
 void AsyncEventSourceResponse::process_deferred_queue_() {
-  for (size_t sent = 0; sent < MAX_DEFERRED_PER_LOOP && !deferred_queue_.empty() && ready_to_send_(); ++sent) {
+  for (size_t sent = 0; sent < MAX_STATES_PER_LOOP && !deferred_queue_.empty() && ready_to_send_(); ++sent) {
     const DeferredEvent item = deferred_queue_[deferred_head_];
     auto message = generate_state_json_(item.source_, item.message_generator_);
     if (!try_send_nodefer(message.c_str(), message.size(), "state"))
@@ -1254,6 +1250,27 @@ void AsyncEventSourceResponse::process_deferred_queue_() {
       deferred_head_ = 0;
     }
   }
+}
+
+// IDF tracks incoming requests, so a healthy stream otherwise ages out
+// before an idle keep-alive connection. Only httpd may touch its session table.
+void AsyncEventSourceResponse::refresh_lru_() {
+  const uint32_t now = millis();
+  if (now - last_lru_refresh_ms_ < LRU_REFRESH_INTERVAL_MS || lru_work_pending_.load())
+    return;
+  last_lru_refresh_ms_ = now;
+  lru_work_pending_.store(true);
+  if (httpd_queue_work(hd_, refresh_lru_callback_, this) != ESP_OK)
+    lru_work_pending_.store(false);
+}
+
+void AsyncEventSourceResponse::refresh_lru_callback_(void *arg) {
+  auto *rsp = static_cast<AsyncEventSourceResponse *>(arg);
+  const int fd = rsp->fd_.load();
+  if (fd != 0 && httpd_sess_get_ctx(rsp->hd_, fd) == rsp)
+    httpd_sess_update_lru_counter(rsp->hd_, fd);
+  // The main loop may delete the response as soon as this flag clears.
+  rsp->lru_work_pending_.store(false);
 }
 
 void AsyncEventSourceResponse::close_() {
@@ -1347,12 +1364,19 @@ void AsyncEventSourceResponse::loop() {
   process_buffer_();
   if (!ready_to_send_())
     return;
-  process_deferred_queue_();
-  if (!ready_to_send_())
-    return;
+  // Leave blocked clients eligible for eviction.
+  refresh_lru_();
+  if (!deferred_queue_.empty()) {
+    process_deferred_queue_();
+    if (!ready_to_send_() || !entities_iterator_.completed())
+      return;
+  }
   if (!entities_iterator_.completed()) {
+    // Slow display loops otherwise stretch a full listing over tens of seconds.
+    // Stop between individual entries as soon as the socket stops accepting data.
     server_->listing_session_ = this;
-    entities_iterator_.try_advance(1);
+    for (size_t step = 0; step < MAX_STATES_PER_LOOP && ready_to_send_() && !entities_iterator_.completed(); ++step)
+      entities_iterator_.try_advance(1);
     server_->listing_session_ = nullptr;
     return;
   }

@@ -344,6 +344,8 @@ class AsyncEventSourceResponse {
   void process_deferred_queue_();
   bool ready_to_send_() const { return fd_.load() != 0 && !close_requested_ && event_buffer_.empty(); }
   void process_buffer_();
+  void refresh_lru_();
+  static void refresh_lru_callback_(void *arg);
   void close_();
   static void close_callback_(void *arg);
 
@@ -353,8 +355,8 @@ class AsyncEventSourceResponse {
   std::atomic<int> fd_{};
   std::vector<DeferredEvent> deferred_queue_;
   size_t deferred_head_{0};
-  // Limit catch-up work so a recovering browser cannot monopolize a display frame.
-  static constexpr size_t MAX_DEFERRED_PER_LOOP = 4;
+  // Bound listing and catch-up work per connection so the display can keep rendering.
+  static constexpr size_t MAX_STATES_PER_LOOP = 4;
   esphome::web_server::WebServer *web_server_;
   esphome::web_server::ListEntitiesIterator entities_iterator_;
   std::string event_buffer_{""};
@@ -365,6 +367,9 @@ class AsyncEventSourceResponse {
   bool close_requested_{false};
   bool close_queued_{false};
   std::atomic<bool> close_work_pending_{false};
+  std::atomic<bool> lru_work_pending_{false};
+  uint32_t last_lru_refresh_ms_{0};
+  static constexpr uint32_t LRU_REFRESH_INTERVAL_MS = 1000;
   static constexpr uint16_t MAX_CONSECUTIVE_SEND_FAILURES = 2500;  // ~20 seconds at 125Hz loop rate
 };
 
