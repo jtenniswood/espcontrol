@@ -86,6 +86,13 @@ class PageHaForecastRequests : public PageForecastRequests {
   }
   void cancel(void*, PageForecastToken) override {}
 };
+class PageFlightsRadarRequests {
+ public:
+  explicit PageFlightsRadarRequests(PageEntityStateRuntime&) {}
+  void activate(const PageStore&) {}
+  void retire() {}
+  void loop() {}
+};
 constexpr size_t LOCAL_NUMERIC_PRODUCERS = 1, LOCAL_TEXT_PRODUCERS = 0;
 template <size_t, size_t>
 class PageESPHomeLocalSensorProvider : public PageLocalSensorProvider {
