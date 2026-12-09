@@ -4189,8 +4189,9 @@ void timer_profile(const DeviceUiLimits& limits) {
     report();
     subscriptions.send("timer.room", "", "idle");
     renderer.update_visible();
-    assert(lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
+    assert(!lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "Idle") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[1].value), "5:00") == 0);
     tap(widgets[1].button);
     assert(actions.commands == 1 && actions.timer_action == PageTimerAction::START);
