@@ -904,6 +904,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     detach_text();for(const auto &w:widgets_){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);}
     release(active_);store_={};
     dirty_.reset();
+    progress_dirty_.reset();
     media_layout_dirty_.reset();
   }
   void unbind(size_t index,PageBindingToken)override {
@@ -929,6 +930,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     s.frame=nullptr;if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     s.fill_percent=0;if(w.fill){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);lv_obj_set_size(w.fill,0,0);}
     dirty_[index] = false;
+    progress_dirty_[index] = false;
     media_layout_dirty_[index] = false;
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
@@ -1091,7 +1093,16 @@ class PageBasicLvglPort final:public PageRendererPort {
   void update(size_t index, PageBindingToken token) override {
     if (index >= Slots || !same(shells_[index].token, token)) return;
     dirty_[index] = false;
+    progress_dirty_[index] = false;
     paint(index, token);
+  }
+  void update_changed(size_t index, PageBindingToken token) override {
+    if (index >= Slots) return;
+    // A simultaneous state, theme or resize event always needs a full paint.
+    if (dirty_[index]) return update(index, token);
+    if (!progress_dirty_[index] || !same(shells_[index].token, token)) return;
+    progress_dirty_[index] = false;
+    paint_position_feedback(shells_[index]);
   }
 
  private:
@@ -1532,18 +1543,21 @@ class PageBasicLvglPort final:public PageRendererPort {
     seen_screen_locked_ = locked;
 
     const auto media_revision = media_ ? media_->revision() : 0;
-    const bool progress = media_ && media_revision != seen_media_;
-    if (progress && media_->state_revision() != seen_media_state_) {
-      kinds |= bit(Kind::MEDIA_ACTION) | bit(Kind::MEDIA_CONTROL) |
-               bit(Kind::MEDIA_NOW_PLAYING) | bit(Kind::MEDIA_COVER_ART);
-      seen_media_state_ = media_->state_revision();
+    bool playback_tick = false;
+    if (media_ && media_revision != seen_media_) {
+      const auto media_state = media_->state_revision();
+      playback_tick = media_state == seen_media_state_;
+      if (!playback_tick)
+        kinds |= bit(Kind::MEDIA_ACTION) | bit(Kind::MEDIA_CONTROL) | bit(Kind::MEDIA_POSITION) |
+                 bit(Kind::MEDIA_NOW_PLAYING) | bit(Kind::MEDIA_COVER_ART);
+      seen_media_state_ = media_state;
+      seen_media_ = media_revision;
     }
-    seen_media_ = media_revision;
     const auto state = state_.revision();
     const auto local = local_ ? local_->revision() : 0;
     const bool theme = theme_.revision != seen_theme_;
-    const bool changed = theme || kinds || progress || state != seen_state_ || local != seen_local_;
-    if (!changed && !timed_feedback_) return dirty_.any();
+    const bool changed = theme || kinds || playback_tick || state != seen_state_ || local != seen_local_;
+    if (!changed && !timed_feedback_) return dirty_.any() || progress_dirty_.any();
     timed_feedback_ = false;
     for (const auto& shell : shells_) {
       if (!shell.token.binding) continue;
@@ -1561,7 +1575,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (!shell.definition) continue;  // Back only depends on the theme.
       const auto kind = shell.definition->definition.kind;
       const ConfigurationHandle card{shell.token.configuration, shell.token.card};
-      if ((kinds & bit(kind)) || (progress && seek_card(shell)) ||
+      if (playback_tick && seek_card(shell)) progress_dirty_[shell.index] = true;
+      if ((kinds & bit(kind)) ||
           (local != seen_local_ && (kind == Kind::LOCAL_NUMBER || kind == Kind::LOCAL_TEXT) &&
            local_->changed_since(card, seen_local_)) ||
           (state != seen_state_ && state_.changed_since(card, seen_state_))) {
@@ -1583,12 +1598,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     seen_theme_ = theme_.revision;
     seen_state_ = state;
     seen_local_ = local;
-    return dirty_.any();
+    return dirty_.any() || progress_dirty_.any();
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
   bool shell_changed(size_t index) const override {
-    return index < Slots && dirty_[index];
+    return index < Slots && (dirty_[index] || progress_dirty_[index]);
   }
   bool collect_summary(const PageStore &store,PageId page_id,CardId *cards,size_t capacity,size_t &used)const {
     used=0;const auto *page=store.page(page_id);if(!page||!page->navigable)return true;
@@ -2324,16 +2339,17 @@ class PageBasicLvglPort final:public PageRendererPort {
     std::snprintf(value.number, sizeof(value.number), "%d", static_cast<int>(shell.pending_target));
     value.numeric = true;
   }
-  void position_feedback(Shell& shell, BasicCardState& value) {
+  void position_feedback(Shell& shell, BasicCardState& value, bool progress_only = false) {
     const auto& w = widgets_[shell.index];
     PageMediaPlaybackSnapshot snapshot;
+    const bool current = position_snapshot(shell, snapshot);
     if ((shell.dragging || shell.pending_target >= 0) &&
-        (shell.gesture_connection != media_->connection_generation() || !position_snapshot(shell, snapshot) ||
+        (shell.gesture_connection != media_->connection_generation() || !current ||
          shell.seek_revision != snapshot.seek_revision)) {
       cancel_position_gesture(shell);
       shell.pending_target = -1;
     }
-    const bool interactive = position_snapshot(shell, snapshot) && seek_available(snapshot);
+    const bool interactive = current && seek_available(snapshot);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (interactive)
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
@@ -2363,25 +2379,23 @@ class PageBasicLvglPort final:public PageRendererPort {
       pending.playing = snapshot.playing;
       value.fill_percent = pending.percent(now);
       media::format_playback_time(pending.seconds(now), value.number, sizeof(value.number));
+    } else if (progress_only) {
+      value.fill_percent = snapshot.percent;
+      if (shell.definition->definition.kind == BasicCardKind::MEDIA_POSITION)
+        media::format_playback_time(snapshot.seconds, value.number, sizeof(value.number));
     }
     if (!shell.dragging) lv_slider_set_value(w.slider, value.fill_percent, LV_ANIM_OFF);
-    update_fill_geometry(shell);
   }
   void paint_position_feedback(Shell& shell) {
-    if (!shell.definition) return;
-    auto value = read_basic_card(shell.definition->definition, {shell.token.configuration, shell.token.card},
-                                 state_, 2, theme_.temperature_unit, theme_.translate, media_);
-    position_feedback(shell, value);
+    if (!seek_card(shell)) return;
+    BasicCardState value;
+    position_feedback(shell, value, true);
     const auto& w = widgets_[shell.index];
-    if(shell.definition->definition.kind==BasicCardKind::MEDIA_POSITION)write(w.value, shell.number, active_.number_capacity, value.number);
+    if (shell.definition->definition.kind == BasicCardKind::MEDIA_POSITION)
+      write(w.value, shell.number, active_.number_capacity, value.number);
     shell.fill_percent = value.fill_percent;
-    if (seek_card(shell)) {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
-      update_fill_geometry(shell);
-    } else {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
-      lv_obj_set_size(w.fill, 0, 0);
-    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
+    update_fill_geometry(shell);
   }
   // Capture/cancel the binding before LVGL can update the slider. Commands read
   // the final value in the ordinary callback, after the class has handled release.
@@ -3170,7 +3184,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageStore store_;
   bool initialized_{false}, media_finishing_{false};
   mutable bool seen_screen_locked_{false}, timed_feedback_{false};
-  mutable std::bitset<Slots> dirty_;
+  mutable std::bitset<Slots> dirty_, progress_dirty_;
   std::bitset<Slots> media_layout_dirty_;
   bool input_covered_{false}, input_cancel_pending_{false}, input_settling_{false};
   size_t callbacks_{0};

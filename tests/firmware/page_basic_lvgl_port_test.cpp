@@ -5354,6 +5354,12 @@ void media_position_profile(const DeviceUiLimits& limits) {
            std::strcmp(lv_label_get_text(widgets[1].label), "Playing") == 0 &&
            lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_get_width(widgets[1].slider) > lv_obj_get_height(widgets[1].slider));
+    transport.now += 3000;
+    media.loop();
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "1:03") == 0 &&
+           std::strcmp(lv_label_get_text(widgets[1].label), "Playing") == 0 &&
+           lv_slider_get_value(widgets[1].slider) == 21);
     pointer(device, input, widgets[1].slider, 90, true);
     assert(actions.seeks == 0);
     pointer(device, input, widgets[1].slider, 90, false);
@@ -6423,7 +6429,13 @@ template <size_t Slots>
 void now_playing_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, false, false, false, false, false, false, false, false, true);
   Arena arena;
-  Subscriptions subscriptions;
+  struct CountingSubscriptions : Subscriptions {
+    mutable size_t reads{0};
+    uint32_t connection_generation() const override {
+      ++reads;
+      return generation;
+    }
+  } subscriptions;
   PageCardDependencies dependencies;
   struct Transport : PageMediaTransport {
     Subscriptions& subscriptions;
@@ -6545,8 +6557,40 @@ void now_playing_profile(const DeviceUiLimits& limits) {
     transport.now += 1000;
     media.loop();
     expect_updates(port, renderer, {3});
+    const auto before_tick = subscriptions.reads;
+    const auto before_allocations = lv_allocations;
     renderer.update_visible();
+    const auto tick_reads = subscriptions.reads - before_tick;
+    const auto tick_allocations = lv_allocations - before_allocations;
+    if (tick_reads > 4 || tick_allocations)
+      std::printf("Playback tick: %zu connection checks, %zu LVGL allocations\n", tick_reads,
+                  tick_allocations);
+    // One graph poll and the three seek availability checks. A playback
+    // tick must leave title and artist layout alone.
+    assert(tick_reads <= 4 && tick_allocations == 0);
     expect_updates(port, renderer, {});
+    transport.now += 3000;
+    media.loop();
+    renderer.update_visible();
+    assert(lv_slider_get_value(widgets[3].slider) == 21);
+    now_playing_geometry(widgets[3], theme, true, false, "Sade", "ART");
+    // A forced layout refresh must still paint the whole tile on a tick.
+    transport.now += 1000;
+    media.loop();
+    expect_updates(port, renderer, {3});
+    lv_label_set_text_static(widgets[3].label, "");
+    renderer.refresh();
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].label), "ART") == 0);
+    // Metadata arriving after a tick was polled must still win.
+    transport.now += 1000;
+    media.loop();
+    expect_updates(port, renderer, {3});
+    subscriptions.send("media_player.room", "media_artist", "Live");
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].label), "Live") == 0);
+    subscriptions.send("media_player.room", "media_artist", "ART");
+    renderer.update_visible();
     assert(!lv_obj_has_flag(widgets[1].button, LV_OBJ_FLAG_CLICKABLE) &&
            lv_obj_has_flag(widgets[2].button, LV_OBJ_FLAG_CLICKABLE) &&
            !lv_obj_has_flag(widgets[3].button, LV_OBJ_FLAG_CLICKABLE));
