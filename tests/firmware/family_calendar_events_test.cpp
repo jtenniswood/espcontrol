@@ -486,22 +486,52 @@ static void retained_calendar_bank() {
     assert(open.accept(window, slice, 0, 1, "FC1C\n2026-12-02|2026-12-03|-|Family event\n.", 42) == Coverage::COMPLETE);
     assert(open.storage().published == &cached);
   }
-  Cache::Bank spare;
   Cache::Incoming scratch;
   Cache reopened(cached);
   assert(visible(reopened, date, {1, false}) == 1);
   const Date following{date.day + 1};
   assert(reopened.last_update({date, 1}) == 42 && reopened.last_update({following, 1}) == 0);
-  assert(reopened.accept(window, slice, 0, 1, "FC1C\n.", 43) == Coverage::MALFORMED);
+  assert(reopened.accept(window, slice, 0, 1, "FC1C\ntruncated", 43) == Coverage::MALFORMED);
   assert(reopened.status(date, 0).failed && visible(reopened, date, {1, false}) == 1);
-  reopened.set_working_buffers(&spare, &scratch);
+  reopened.set_working_buffers(nullptr, &scratch);
   assert(reopened.accept(window, slice, 0, 1, "FC1C\nmalformed\n.", 44) == Coverage::MALFORMED);
   assert(reopened.storage().published == &cached && reopened.last_update({date, 1}) == 42);
   assert(reopened.accept(window, slice, 0, 1, "FC1C\n.", 45) == Coverage::COMPLETE);
-  assert(reopened.storage().published == &spare && reopened.last_update({date, 1}) == 45);
-  assert(reopened.storage().spare == &cached && !reopened.status(date, 0).failed);
+  assert(reopened.storage().published == &cached && reopened.last_update({date, 1}) == 45);
+  assert(!reopened.storage().spare && !reopened.status(date, 0).failed);
   reopened.set_working_buffers(nullptr, nullptr);
   assert(visible(reopened, date) == 0);
+}
+
+static void refresh_without_spare_bank() {
+  CompactEventCache::Bank bank;
+  CompactEventCache::Incoming scratch;
+  CompactEventCache cache(bank);
+  cache.set_working_buffers(nullptr, &scratch);
+  const auto date = civil_date(2026, 12, 7);
+  const auto window = view_window(date, CalendarView::SCHEDULE, true, 5);
+  constexpr auto empty = "FC1C\n.";
+  constexpr auto original = "FC1C\n2026-12-07|2026-12-08|-|First\n.";
+  constexpr auto updated = "FC1C\n2026-12-07T10:00:00Z|2026-12-07T11:00:00Z|-|Meeting\n"
+                           "2026-12-07|2026-12-08|T|Trip\n.";
+  uint8_t changed;
+  assert(cache.accept(window, 0, 0, 0, original, 1) == Coverage::COMPLETE);
+  assert(cache.accept(window, 0, 1, 0, empty, 2) == Coverage::COMPLETE);
+  assert(cache.accept(window, 0, 0, 0, updated, 3, &changed) == Coverage::COMPLETE && changed == 1);
+  assert(cache.snapshot().count() == 2 && cache.snapshot().event(0).all_day);
+  assert(cache.status(date, 1).seen && cache.status(date, 1).updated == 2);
+  assert(cache.accept(window, 0, 1, 0, original, 4, &changed) == Coverage::COMPLETE && changed == 1);
+  assert(visible(cache, date) == 3);
+  cache.mark_failure(window, 0, 0);
+  assert(cache.accept(window, 0, 0, 0, updated, 5, &changed) == Coverage::COMPLETE && changed == 1);
+  assert(!cache.status(date, 0).failed && cache.status(date, 1).updated == 4);
+  // Recovery must not move a same-time event behind a different calendar's row.
+  assert(cache.snapshot().event(0).source == 0 && cache.snapshot().event(1).source == 1);
+  assert(std::strcmp(cache.snapshot().title(cache.snapshot().event(0)), "Trip") == 0);
+  assert(cache.accept(window, 0, 0, 0, updated, 6, &changed) == Coverage::COMPLETE && changed == 0);
+  // Deleting one source still needs a transaction when other rows must survive.
+  assert(cache.accept(window, 0, 1, 0, empty, 7) == Coverage::MALFORMED);
+  assert(visible(cache, date) == 3 && cache.storage().published == &bank);
 }
 
 static void first_reads_without_spare_bank() {
@@ -595,19 +625,20 @@ static void agenda_layout() {
   assert(agenda.rows() == 0 && agenda.event_index(0) == -1);
 }
 
-static void week_spanning_events() {
-  WeekBand band;
-  band.place(0, 0b0001110);
-  band.place(1, 0b0011000);  // This overlaps the first span.
-  band.place(2, 0b1100000);
-  band.place(3, 0b0010001);  // Isolated dates remain in their own cells.
-  assert(band.end() - band.begin() == 2);
-  assert(!band.at(0) && !band.at(4));
-  assert(band.at(1) && band.at(1)->event == 0 && band.at(1)->first == 1 && band.at(1)->end == 4);
-  assert(band.at(3) == band.at(1));
-  assert(band.at(6) && band.at(6)->event == 2);
+static void multi_day_spanning_events() {
+  ScheduleAllDayBand band;
+  band.place(0, 0b0001110, 2);
+  band.place(1, 0b0011000, 2);  // Overlap uses the second lane.
+  band.place(2, 0b1100000, 2);
+  band.place(3, 0b0010001, 2);  // Non-adjacent dates need separate tap targets.
+  assert(band.end() - band.begin() == 5);
+  assert(band.at(3, 0) && band.at(4, 1) && band.at(0, 0) && band.at(4, 0));
+  assert(band.at(1, 0) == band.at(3, 0) && band.at(3, 0)->event == 0);
+  assert(band.at(3, 1) == band.at(4, 1) && band.at(4, 1)->event == 1);
+  assert(band.at(6, 0) && band.at(6, 0)->event == 2);
+  assert(band.at(0, 0)->event == 3 && band.at(4, 0)->event == 3 && band.at(0, 0) != band.at(4, 0));
   band.clear();
-  assert(band.empty() && !band.at(1));
+  assert(band.begin() == band.end() && !band.at(1, 0) && !band.visible(3));
 }
 
 static void launcher_next_event() {
@@ -722,12 +753,13 @@ int main() {
   schedule_timeline();
   profile_assignments();
   retained_calendar_bank();
+  refresh_without_spare_bank();
   first_reads_without_spare_bank();
   event_details_after_refresh();
   bounded_event_preview();
   source_colours();
   agenda_layout();
-  week_spanning_events();
+  multi_day_spanning_events();
   launcher_next_event();
   write_times();
   dense_day_pages();

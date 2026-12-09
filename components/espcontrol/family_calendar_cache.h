@@ -104,32 +104,36 @@ class EventRangeCache {
     const auto membership = static_cast<uint8_t>(1u << slice);
     auto &status = published.coverage[slice][source];
     uint8_t changed = same_window ? membership : UINT8_MAX;
-    // Decoding has finished. A new range has no retained rows, and the
-    // first reply for a source/slice can only add or extend occurrences.
-    // Reserve for the worst case (no shared rows) before changing live data.
-    if (!same_window || (!status.seen && incoming &&
-        published.events.can_append(incoming->count(), incoming->text_bytes()))) {
-      if (!same_window) {
-        published.events.clear();
-        published.coverage = {};
-        published.window = window;
-      }
+    // Decide what has to survive before touching the published snapshot.
+    auto update = Update::MERGE;
+    if (!same_window) {
+      update = Update::REPLACE;
+    } else if (!status.seen) {
+      update = Update::APPEND;
+    } else if (result == Coverage::COMPLETE) {
+      // HA can interleave all-day and timed events. Compare in published order
+      // even after a failed read, when the previous rows are still valid.
+      if (incoming) incoming->sort();
+      update = compare_published(source, membership, incoming);
+    }
+    if (update == Update::UNCHANGED) {
+      if (changed_slices) *changed_slices = (status.partial || status.failed) ? membership : 0;
+      status = {updated, true, false, false};
+      return result;
+    }
+    // An append must fit even if no rows are shared. A complete replacement
+    // can reuse the entire bank because decoding has already succeeded.
+    if (update == Update::REPLACE || (update == Update::APPEND &&
+        (!incoming || published.events.can_append(incoming->count(), incoming->text_bytes())))) {
+      if (update == Update::REPLACE) published.events.clear();
+      if (!same_window) published.coverage = {};
+      published.window = window;
       if (incoming) {
         if (!merge_incoming(published.events, membership, *incoming, changed)) result = Coverage::PARTIAL;
         published.events.sort();
       }
       status = {updated, true, result == Coverage::PARTIAL, false};
       if (changed_slices) *changed_slices = changed;
-      return result;
-    }
-    const bool was_complete = status.seen && !status.partial && !status.failed;
-    // HA may interleave all-day and timed events. Compare in the same order
-    // as the published bank so an unchanged refresh needs no spare bank.
-    if (was_complete && incoming && result == Coverage::COMPLETE) incoming->sort();
-    if (result == Coverage::COMPLETE && (empty || was_complete) &&
-        matches_published(source, membership, incoming)) {
-      status = {updated, true, false, false};
-      if (changed_slices) *changed_slices = was_complete ? 0 : membership;
       return result;
     }
     if (!storage_.spare && allocate_spare) storage_.spare = allocate_spare();
@@ -162,22 +166,29 @@ class EventRangeCache {
   }
 
  private:
-  // A complete repeat in published order needs only a new freshness timestamp.
-  // Compare occurrences individually so identical titles retain their multiplicity.
-  bool matches_published(uint8_t source, uint8_t membership, const Incoming *incoming) const {
+  enum class Update { UNCHANGED, APPEND, REPLACE, MERGE };
+
+  // A row shared with another date slice must survive a replacement.
+  // Compare occurrences individually so duplicate titles keep their multiplicity.
+  Update compare_published(uint8_t source, uint8_t membership, const Incoming *incoming) const {
     const size_t count = incoming ? incoming->count() : 0;
     const auto &published = snapshot();
     size_t next = 0;
+    bool identical = true, retain = false;
     for (size_t i = 0; i < published.count(); ++i) {
       const auto &old = published.event(i);
+      if (old.source != source || old.slices != membership) retain = true;
       if (old.source != source || !(old.slices & membership)) continue;
-      if (next == count) return false;
-      const auto &event = incoming->event(next++);
-      if (old.interval.start != event.interval.start || old.interval.end != event.interval.end ||
-          old.all_day != event.all_day || old.tentative != event.tentative || old.profiles != event.profiles ||
-          std::strcmp(published.title(old), incoming->title(event)) != 0) return false;
+      if (next < count && identical) {
+        const auto &event = incoming->event(next);
+        identical = old.compare_slot(event) == 0 && old.tentative == event.tentative && old.profiles == event.profiles &&
+            std::strcmp(published.title(old), incoming->title(event)) == 0;
+      }
+      ++next;
     }
-    return next == count;
+    if (identical && next == count) return Update::UNCHANGED;
+    if (!next) return Update::APPEND;
+    return retain ? Update::MERGE : Update::REPLACE;
   }
 
   void copy_retained(Snapshot &candidate, uint8_t source, uint8_t membership, bool complete,
@@ -187,7 +198,7 @@ class EventRangeCache {
       auto event = previous.event(index);
       event.slices &= keep;
       if (event.source == source && complete) event.slices &= ~membership;
-      if (event.slices != 0) candidate.append(event, previous.title(event));
+      if (event.slices != 0) candidate.copy_row(previous, index, event.slices);
     }
   }
 
@@ -199,24 +210,23 @@ class EventRangeCache {
     const size_t retained = candidate.count();
     bool complete = true;
     for (size_t index = 0; index < incoming.count(); ++index) {
-      auto event = incoming.event(index);
+      const auto &event = incoming.event(index);
       const char *title = incoming.title(event);
-      size_t match = 0;
-      for (; match < retained; ++match) {
+      bool found = false;
+      for (size_t match = candidate.first_slot(event, retained); match < retained; ++match) {
         auto &cached = candidate.event(match);
-        if (matched[match] || cached.source != event.source || cached.all_day != event.all_day ||
-            cached.interval.start != event.interval.start || cached.interval.end != event.interval.end ||
+        if (event.compare_slot(cached) != 0) break;
+        if (matched[match] || cached.source != event.source ||
             std::strcmp(candidate.title(cached), title) != 0) continue;
         if (cached.tentative != event.tentative || cached.profiles != event.profiles) changed |= cached.slices;
         cached.slices |= membership;
         cached.tentative = event.tentative;
         cached.profiles = event.profiles;
+        matched[match] = true;
+        found = true;
         break;
       }
-      if (match == retained) {
-        event.slices = membership;
-        if (candidate.append(event, title) != AppendResult::ADDED) complete = false;
-      } else matched[match] = true;
+      if (!found && candidate.copy_row(incoming, index, membership) != AppendResult::ADDED) complete = false;
     }
     return complete;
   }
