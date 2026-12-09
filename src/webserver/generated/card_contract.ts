@@ -4387,7 +4387,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "values": [
           "current",
           "entered",
-          "exited"
+          "exited",
+          "radar_view"
         ],
         "defaultValue": "current",
         "omitDefault": true
@@ -4412,6 +4413,40 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "custom"
         ],
         "defaultValue": "auto",
+        "omitDefault": true
+      },
+      {
+        "name": "range",
+        "label": "Radar range",
+        "kind": "choice",
+        "values": [
+          "auto",
+          "5",
+          "10",
+          "25",
+          "50",
+          "100"
+        ],
+        "defaultValue": "auto",
+        "omitDefault": true
+      },
+      {
+        "name": "radar_map",
+        "label": "Radar map",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "radar_map_entity",
+        "label": "Home Assistant map",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "radar_osm_credit",
+        "label": "OpenStreetMap attribution",
+        "kind": "flag",
+        "defaultValue": "0",
         "omitDefault": true
       }
     ],
@@ -4452,7 +4487,11 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "area",
         "title_source",
-        "icon_source"
+        "icon_source",
+        "range",
+        "radar_map",
+        "radar_map_entity",
+        "radar_osm_credit"
       ]
     },
     "default": {
@@ -5228,7 +5267,11 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "playlist_player_source": "playlist_player_source",
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
+  "radar_map": "radar_map",
+  "radar_map_entity": "radar_map_entity",
+  "radar_osm_credit": "radar_osm_credit",
   "rainfall_source": "rainfall_source",
+  "range": "range",
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",

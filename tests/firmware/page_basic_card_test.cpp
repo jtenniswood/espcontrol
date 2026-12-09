@@ -13,6 +13,7 @@
 #include "basic_number_layout.h"
 #include "bounded_display_text.h"
 #include "i18n_generated.h"
+#include "flights_radar_map.h"
 #include "button_grid_subpage_parser.h"
 #include "light_temperature_color.h"
 #include "page_card_dependencies.h"
@@ -156,6 +157,29 @@ void profile(const DeviceUiLimits &limits) {
     subscriptions.send("sensor.flights", "friendly_name", "Planes leaving");
     reading = read_basic_card(card, {17, 0}, state);
     assert(std::strcmp(reading.number, "7") == 0 && reading.label == "Planes leaving");
+
+    const Fixture direct(limits, "sensor.flights;;Auto;Auto;;;flights;;area=radar_view,range=25,radar_osm=1,radar_map_entity=image.old");
+    assert(prepare_basic_card(direct.store, 0, card) && card.flights.direct_osm && card.radar_map_entity().empty());
+    assert(state.prepare(direct.store));
+    state.activate_prepared(direct.store);
+    subscriptions.send("zone.home", "latitude", "-33.87");
+    subscriptions.send("zone.home", "longitude", "151.21");
+    assert(state.read_attribute({17, 0}, "zone.home", "latitude").value == "-33.87");
+    assert(state.read_attribute({17, 0}, "zone.home", "longitude").value == "151.21");
+    for (const auto& b : subscriptions.bindings) assert(std::strcmp(b.entity, "image.old") != 0);
+    const std::string map(flights_radar::MAP_OPTION_SIZE, 'A');
+    for (const auto range : {"25", "50"}) {
+      const Fixture radar(limits, std::string("sensor.flights;;Auto;Auto;;;flights;;area=radar_view,range=") +
+                          range + ",radar_map=" + map + ",radar_map_entity=image.basemap");
+      assert(prepare_basic_card(radar.store, 0, card) && card.flights.radar);
+      if (card.flights.range_km == 25) {
+        assert(card.radar_map() == map && card.radar_map_entity() == "image.basemap");
+        const auto options = radar.store.field(*radar.store.card(0), CardField::OPTIONS);
+        assert(card.radar_map().data() == options.data() + options.find(map));
+      } else {
+        assert(card.flights.range_km == 50 && card.radar_map().empty() && card.radar_map_entity().empty());
+      }
+    }
 
     const Fixture colors(limits,
         ";;Gauge;Gauge;sensor.temp;C;sensor;1;active_color,color_rules=1/sensor.other/lt/5/123456/na/ABCDEF");

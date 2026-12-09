@@ -9252,6 +9252,7 @@ async function assertActionConditionalColours(browser) {
 async function assertFlightsPreviewLayout(browser) {
   const slug = "guition-esp32-p4-jc8012p4a1-v3";
   const nativeState = nativeConfigState(slug);
+  nativeState.maxRecordBodyBytes = 4096;
   nativeState.document.buttons[1] = "sensor.espcontrol_flights;;Travel;Auto;;;flights;;units=imperial";
   const longTitle = "FlightRadar24 Entered the monitored area this afternoon";
   nativeState.document.buttons[2] = `sensor.espcontrol_flights_entered;${longTitle};Travel;Auto;;;flights;;area=entered`;
@@ -9399,6 +9400,53 @@ async function assertFlightsPreviewLayout(browser) {
     await area.selectOption("entered");
     await checkDraftTitle("");
     await page.locator(".sp-settings-close").click();
+    await page.locator('.sp-main [data-slot="1"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await area.selectOption("radar_view");
+    const range = page.locator('select[id$="flights-range"]');
+    const mapInput = page.getByLabel("Map background");
+    if (!(await range.isVisible())) await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    assert(!(await mapInput.isVisible()), "Automatic range hides the fixed-scale map control");
+    await range.selectOption("25");
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 72;
+      const context = canvas.getContext("2d");
+      context.fillStyle = "white";
+      context.fillRect(0, 0, 72, 72);
+      context.fillStyle = "black";
+      context.fillRect(30, 12, 10, 48);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await mapInput.setInputFiles({
+      name: "test-map.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(image, "base64"),
+    });
+    await page.getByText("Map ready to save.").waitFor();
+    const removeMap = page.getByRole("button", { name: "Remove map", exact: true });
+    await removeMap.waitFor();
+    await range.selectOption("50");
+    assert(!(await mapInput.isVisible()), "A differently scaled range hides the map");
+    await range.selectOption("25");
+    await removeMap.waitFor();
+    const mapEntity = page.getByLabel("Home Assistant map");
+    await mapEntity.fill("image.home_basemap_25km");
+    await mapEntity.press("Tab");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => Object.values(nativeState.document.buttons).some(
+      value => typeof value === "string" && value.includes("radar_view") && value.includes("radar_map_entity=image.home_basemap_25km")),
+    "The Radar map is saved with its card");
+    await page.locator(".sp-flights-radar-map").first().waitFor();
+    await page.locator('.sp-main [data-slot="1"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    if (!(await range.isVisible())) await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    await page.getByText("Use OpenStreetMap", { exact: true }).click();
+    assert(!(await mapEntity.isVisible()) && !(await mapInput.isVisible()));
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("radar_osm=1"),
+      "Direct OpenStreetMap survives saving the radar card");
+    assert(nativeState.document.buttons[1].includes("radar_map_entity=image.home_basemap_25km"));
     await page.evaluate(() => window.__seedEspState([
       { id: "select-screen__language", state: "fr", value: "fr" },
     ]));

@@ -265,6 +265,7 @@ flights=Flights
 flights_current_in_area=Current in area
 flights_entered_area=Entered area
 flights_exited_area=Exited area
+flights_radar=Radar
 flights_none=No flights
 flights_unavailable=Flight data unavailable
 flights_unknown_aircraft=Unknown aircraft

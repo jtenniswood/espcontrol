@@ -263,6 +263,7 @@ flights=Fly
 flights_current_in_area=I området nå
 flights_entered_area=Kommet inn i området
 flights_exited_area=Forlatt området
+flights_radar=Radar
 flights_none=Ingen flyvninger
 flights_unavailable=Flydata er ikke tilgjengelig
 flights_unknown_aircraft=Ukjent fly

@@ -45,6 +45,7 @@ public:
   PAGE_NATIVE_STYLE(PageAlarmModalEnvironment);
   PAGE_NATIVE_STYLE(PageExpandedImageModalEnvironment);
   PAGE_NATIVE_STYLE(PageWifiQrModalEnvironment);
+  PAGE_NATIVE_STYLE(PageFlightsModalEnvironment);
 #undef PAGE_NATIVE_STYLE
   virtual bool resolve(const PageStore &, PageLocalModalOrigin, PageModalToken,
                        PageNetworkStatusEnvironment &) const = 0;
@@ -503,7 +504,10 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
-    if (grid_renders_cards(grid_display_)) renderer_.update_visible();
+    if (grid_renders_cards(grid_display_)) {
+      renderer_.update_visible();
+      view_.poll_radar_map();
+    }
     if (chrome_dirty_) {
       chrome_dirty_ = false;
       platform_.chrome(store_.active(), renderer_.active_page(), settings_);
@@ -1124,6 +1128,9 @@ private:
     a.wifi_qr = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::WIFI_QR);
     };
+    a.flights = [](void *o, PageBindingToken t) {
+      self(o).open(t, ControlModalKind::FLIGHTS);
+    };
     a.media = [](void *o, PageBindingToken t, uint32_t c) {
       self(o).commands_.request_media(t, c);
     };
@@ -1224,7 +1231,9 @@ private:
     PAGE_NATIVE_RESOLVER(alarm, PageAlarmModalEnvironment);
     PAGE_NATIVE_RESOLVER(image, PageExpandedImageModalEnvironment);
     PAGE_NATIVE_RESOLVER(wifi, PageWifiQrModalEnvironment);
+    PAGE_NATIVE_RESOLVER(flights, PageFlightsModalEnvironment);
 #undef PAGE_NATIVE_RESOLVER
+    s.flights.report = [](void *o, ConfigurationHandle card) { return self(o).view_.radar_report(card); };
     s.media.owner = this;
     s.media.resolve = [](void *o, PageModalToken t, const ParsedCfg &c,
                          PageMediaControlModalEnvironment &e) {

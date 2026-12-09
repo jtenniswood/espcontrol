@@ -1,4 +1,5 @@
 #include "page_basic_card.h"
+#include "flights_radar_map.h"
 
 #include <cmath>
 #include <cstdio>
@@ -353,8 +354,24 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.unit = {};
     out.sensor = {};
     const auto area = cfg_option_value(options, "area");
+    const bool radar = area == "radar_view";
+    const auto range = cfg_option_value(options, "range");
+    out.flights = {radar, static_cast<uint8_t>(
+        radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")
+            ? std::atoi(range.c_str()) : 0), radar && cfg_option_value(options, "radar_osm_credit") == "1",
+        radar && range == "25" && cfg_option_value(options, "radar_osm") == "1"};
+    if (out.flights.range_km == flights_radar::MAP_RANGE_KM) {
+      // Both fields use a normalized ASCII alphabet. Borrow the PageStore
+      // text directly instead of retaining a second copy of the encoded map.
+      const auto saved = store.field(*card, CardField::OPTIONS);
+      const auto map = admission::encoded_option(saved, "radar_map");
+      const auto entity = admission::encoded_option(saved, "radar_map_entity");
+      if (flights_radar::valid_map(map)) out.time_unit = map;
+      if (!out.flights.direct_osm && flights_radar::valid_map_entity(entity)) out.text_input = entity;
+    }
     const char *title_key = area == "entered" ? "flights_entered_area"
-                            : area == "exited" ? "flights_exited_area" : "flights_current_in_area";
+                            : area == "exited" ? "flights_exited_area"
+                            : radar ? "flights_radar" : "flights_current_in_area";
     const bool sensor_title = out.label.empty() && cfg_option_value(options, "title_source") == "sensor";
     if (sensor_title) {
       out.default_label = "Flights";

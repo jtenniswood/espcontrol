@@ -143,6 +143,12 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-weather-day,.sp-flights-reading{min-width:0;min-height:0;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:.2em;font-size:var(--btn-label);white-space:nowrap}" +
         ".sp-weather-day[hidden]{display:none}.sp-weather-day .mdi,.sp-flights-reading .mdi{font-size:var(--btn-icon);line-height:1;margin-bottom:auto}" +
         ".sp-flights-reading{flex:1;line-height:1.2}.sp-flights-count{flex-shrink:0}" +
+        ".sp-flights-card-radar{position:relative}.sp-flights-card-radar .sp-flights-reading{position:relative;justify-content:flex-end}" +
+        ".sp-flights-radar-map{position:absolute;inset:0;background:currentColor;opacity:.3;mask-size:cover;mask-position:center;mask-repeat:no-repeat}" +
+        ".sp-flights-card-radar-cover .sp-flights-radar{width:100%;height:100%}" +
+        ".sp-flights-radar{position:absolute;inset:0;margin:auto;height:100%;max-width:100%;fill:none;stroke:currentColor;stroke-opacity:.3;stroke-width:1}" +
+        ".sp-flights-radar-home,.sp-flights-radar-plane{fill:currentColor;stroke:none}.sp-flights-radar-home{opacity:.5}" +
+        ".sp-flights-radar-track{stroke-opacity:.5;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}" +
         ".sp-weather-grid .sp-weather-day{justify-content:center}.sp-weather-grid .sp-weather-day .mdi{margin-bottom:var(--weather-icon-gap)}" +
         ".sp-card-sublabel{font-size:var(--btn-small-text);color:var(--card-text-color,var(--preview-text-primary));opacity:.7}" +
         ".sp-card-sublabel{white-space:nowrap}" +

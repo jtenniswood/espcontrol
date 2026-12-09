@@ -86,6 +86,31 @@ class PageHaForecastRequests : public PageForecastRequests {
   }
   void cancel(void*, PageForecastToken) override {}
 };
+// Only the transport is doubled. Exercise real request scheduling, source
+// admission, graph delivery and cancellation in the native scene tests.
+class PageFlightsRadarRequests {
+ public:
+  using Receive = void (*)(void*, std::string_view);
+  inline static std::vector<std::string> queries;
+  inline static std::function<void(std::string_view)> reply;
+  bool pending() const { return owner_ != nullptr; }
+  void start(std::string_view entity, void* owner, Receive receive) {
+    assert(!pending());
+    queries.emplace_back(entity);
+    owner_ = owner;
+    reply = [this, owner, receive](std::string_view payload) {
+      if (!pending()) return;
+      owner_ = nullptr;
+      receive(owner, payload);
+    };
+  }
+  void cancel() {
+    if (pending()) reply = {};
+    owner_ = nullptr;
+  }
+ private:
+  void* owner_{nullptr};
+};
 constexpr size_t LOCAL_NUMERIC_PRODUCERS = 1, LOCAL_TEXT_PRODUCERS = 0;
 template <size_t, size_t>
 class PageESPHomeLocalSensorProvider : public PageLocalSensorProvider {

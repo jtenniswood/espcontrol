@@ -263,6 +263,7 @@ flights=Flyg
 flights_current_in_area=I området nu
 flights_entered_area=Anlänt till området
 flights_exited_area=Lämnat området
+flights_radar=Radar
 flights_none=Inga flyg
 flights_unavailable=Flygdata är inte tillgängliga
 flights_unknown_aircraft=Okänt flygplan

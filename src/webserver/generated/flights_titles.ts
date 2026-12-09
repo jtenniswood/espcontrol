@@ -3,111 +3,133 @@ export const FLIGHTS_TITLES = {
   "cs": {
     "current": "Aktuálně v oblasti",
     "entered": "Vstoupily do oblasti",
-    "exited": "Opustily oblast"
+    "exited": "Opustily oblast",
+    "radar_view": "Radar"
   },
   "da": {
     "current": "I området nu",
     "entered": "Ankommet til området",
-    "exited": "Forladt området"
+    "exited": "Forladt området",
+    "radar_view": "Radar"
   },
   "de": {
     "current": "Derzeit im Gebiet",
     "entered": "Ins Gebiet eingeflogen",
-    "exited": "Aus dem Gebiet ausgeflogen"
+    "exited": "Aus dem Gebiet ausgeflogen",
+    "radar_view": "Radar"
   },
   "en": {
     "current": "Current in area",
     "entered": "Entered area",
-    "exited": "Exited area"
+    "exited": "Exited area",
+    "radar_view": "Radar"
   },
   "es": {
     "current": "Ahora en la zona",
     "entered": "Entraron en la zona",
-    "exited": "Salieron de la zona"
+    "exited": "Salieron de la zona",
+    "radar_view": "Radar"
   },
   "fi": {
     "current": "Nyt alueella",
     "entered": "Saapuneet alueelle",
-    "exited": "Poistuneet alueelta"
+    "exited": "Poistuneet alueelta",
+    "radar_view": "Tutka"
   },
   "fr": {
     "current": "Dans la zone",
     "entered": "Entrés dans la zone",
-    "exited": "Sortis de la zone"
+    "exited": "Sortis de la zone",
+    "radar_view": "Radar"
   },
   "he": {
     "current": "כעת באזור",
     "entered": "נכנסו לאזור",
-    "exited": "יצאו מהאזור"
+    "exited": "יצאו מהאזור",
+    "radar_view": "מכ\"ם"
   },
   "hu": {
     "current": "Jelenleg a területen",
     "entered": "Beléptek a területre",
-    "exited": "Elhagyták a területet"
+    "exited": "Elhagyták a területet",
+    "radar_view": "Radar"
   },
   "it": {
     "current": "Ora nell’area",
     "entered": "Entrati nell’area",
-    "exited": "Usciti dall’area"
+    "exited": "Usciti dall’area",
+    "radar_view": "Radar"
   },
   "nb": {
     "current": "I området nå",
     "entered": "Kommet inn i området",
-    "exited": "Forlatt området"
+    "exited": "Forlatt området",
+    "radar_view": "Radar"
   },
   "nl": {
     "current": "Nu in het gebied",
     "entered": "Gebied binnengekomen",
-    "exited": "Gebied verlaten"
+    "exited": "Gebied verlaten",
+    "radar_view": "Radar"
   },
   "pl": {
     "current": "Obecnie w obszarze",
     "entered": "Wleciały do obszaru",
-    "exited": "Wyleciały z obszaru"
+    "exited": "Wyleciały z obszaru",
+    "radar_view": "Radar"
   },
   "pt-br": {
     "current": "Agora na área",
     "entered": "Entraram na área",
-    "exited": "Saíram da área"
+    "exited": "Saíram da área",
+    "radar_view": "Radar"
   },
   "pt": {
     "current": "Agora na área",
     "entered": "Entraram na área",
-    "exited": "Saíram da área"
+    "exited": "Saíram da área",
+    "radar_view": "Radar"
   },
   "ro": {
     "current": "Acum în zonă",
     "entered": "Au intrat în zonă",
-    "exited": "Au ieșit din zonă"
+    "exited": "Au ieșit din zonă",
+    "radar_view": "Radar"
   },
   "ru": {
     "current": "Сейчас в зоне",
     "entered": "Вошли в зону",
-    "exited": "Покинули зону"
+    "exited": "Покинули зону",
+    "radar_view": "Радар"
   },
   "sk": {
     "current": "Aktuálne v oblasti",
     "entered": "Vstúpili do oblasti",
-    "exited": "Opustili oblasť"
+    "exited": "Opustili oblasť",
+    "radar_view": "Radar"
   },
   "sl": {
     "current": "Trenutno na območju",
     "entered": "Vstopili na območje",
-    "exited": "Zapustili območje"
+    "exited": "Zapustili območje",
+    "radar_view": "Radar"
   },
   "sv": {
     "current": "I området nu",
     "entered": "Anlänt till området",
-    "exited": "Lämnat området"
+    "exited": "Lämnat området",
+    "radar_view": "Radar"
   },
   "tr": {
     "current": "Şu anda bölgede",
     "entered": "Bölgeye girenler",
-    "exited": "Bölgeden çıkanlar"
+    "exited": "Bölgeden çıkanlar",
+    "radar_view": "Radar"
   },
   "uk": {
     "current": "Зараз у зоні",
     "entered": "Увійшли в зону",
-    "exited": "Покинули зону"
+    "exited": "Покинули зону",
+    "radar_view": "Радар"
   }
 } as const;

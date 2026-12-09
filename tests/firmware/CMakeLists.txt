@@ -1826,7 +1826,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   set(NATIVE_SCENE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/page_native_scene_test.cpp)
   set(NATIVE_SCENE_STYLE_INPUTS)
   foreach(family light_cover fan_control option_select media_volume media_control weather
-      confirmation alarm expanded_image wifi_qr network_status)
+      confirmation alarm expanded_image wifi_qr flights network_status)
     list(APPEND NATIVE_SCENE_STYLE_INPUTS ../../components/espcontrol/page_${family}_modal.h)
   endforeach()
   add_custom_command(OUTPUT ${NATIVE_SCENE_SOURCE}
@@ -2289,3 +2289,8 @@ add_test(NAME clock_bar_subscription_test COMMAND
 add_test(NAME clock_bar_sensor_icon_test COMMAND
   ${CMAKE_COMMAND} -E env CXX=${CMAKE_CXX_COMPILER}
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/clock_bar_sensor_icon_test.py)
+add_executable(flights_radar_data_test flights_radar_data_test.cpp)
+target_compile_features(flights_radar_data_test PRIVATE cxx_std_17)
+target_compile_options(flights_radar_data_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(flights_radar_data_test PRIVATE ../../components/espcontrol)
+add_test(NAME flights_radar_data_test COMMAND flights_radar_data_test)

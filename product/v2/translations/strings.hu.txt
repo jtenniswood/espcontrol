@@ -263,6 +263,7 @@ flights=Járatok
 flights_current_in_area=Jelenleg a területen
 flights_entered_area=Beléptek a területre
 flights_exited_area=Elhagyták a területet
+flights_radar=Radar
 flights_none=Nincsenek járatok
 flights_unavailable=A járatadatok nem érhetők el
 flights_unknown_aircraft=Ismeretlen repülőgép

@@ -6716,7 +6716,8 @@
             "values": [
               "current",
               "entered",
-              "exited"
+              "exited",
+              "radar_view"
             ],
             "defaultValue": "current",
             "omitDefault": true
@@ -6741,6 +6742,40 @@
               "custom"
             ],
             "defaultValue": "auto",
+            "omitDefault": true
+          },
+          {
+            "name": "range",
+            "label": "Radar range",
+            "kind": "choice",
+            "values": [
+              "auto",
+              "5",
+              "10",
+              "25",
+              "50",
+              "100"
+            ],
+            "defaultValue": "auto",
+            "omitDefault": true
+          },
+          {
+            "name": "radar_map",
+            "label": "Radar map",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "radar_map_entity",
+            "label": "Home Assistant map",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "radar_osm_credit",
+            "label": "OpenStreetMap attribution",
+            "kind": "flag",
+            "defaultValue": "0",
             "omitDefault": true
           }
         ],
@@ -6781,7 +6816,11 @@
           "canonicalOptionOrder": [
             "area",
             "title_source",
-            "icon_source"
+            "icon_source",
+            "range",
+            "radar_map",
+            "radar_map_entity",
+            "radar_osm_credit"
           ]
         },
         "default": {

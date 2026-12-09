@@ -263,6 +263,7 @@ flights=Loty
 flights_current_in_area=Obecnie w obszarze
 flights_entered_area=Wleciały do obszaru
 flights_exited_area=Wyleciały z obszaru
+flights_radar=Radar
 flights_none=Brak lotów
 flights_unavailable=Dane lotów niedostępne
 flights_unknown_aircraft=Nieznany samolot

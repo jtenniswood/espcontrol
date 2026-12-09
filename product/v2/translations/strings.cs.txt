@@ -263,6 +263,7 @@ flights=Lety
 flights_current_in_area=Aktuálně v oblasti
 flights_entered_area=Vstoupily do oblasti
 flights_exited_area=Opustily oblast
+flights_radar=Radar
 flights_none=Žádné lety
 flights_unavailable=Data o letech nejsou k dispozici
 flights_unknown_aircraft=Neznámé letadlo

@@ -263,6 +263,7 @@ flights=Uçuşlar
 flights_current_in_area=Şu anda bölgede
 flights_entered_area=Bölgeye girenler
 flights_exited_area=Bölgeden çıkanlar
+flights_radar=Radar
 flights_none=Uçuş yok
 flights_unavailable=Uçuş verileri kullanılamıyor
 flights_unknown_aircraft=Bilinmeyen uçak

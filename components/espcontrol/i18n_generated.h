@@ -1469,6 +1469,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Current in area") == 0) return "Nyt alueella";
   if (std::strcmp(text, "Entered area") == 0) return "Saapuneet alueelle";
   if (std::strcmp(text, "Exited area") == 0) return "Poistuneet alueelta";
+  if (std::strcmp(text, "Radar") == 0) return "Tutka";
   if (std::strcmp(text, "No flights") == 0) return "Ei lentoja";
   if (std::strcmp(text, "Flight data unavailable") == 0) return "Lentotiedot eivät ole saatavilla";
   if (std::strcmp(text, "Unknown aircraft") == 0) return "Tuntematon kone";
@@ -2072,6 +2073,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Current in area") == 0) return "כעת באזור";
   if (std::strcmp(text, "Entered area") == 0) return "נכנסו לאזור";
   if (std::strcmp(text, "Exited area") == 0) return "יצאו מהאזור";
+  if (std::strcmp(text, "Radar") == 0) return "מכ\"ם";
   if (std::strcmp(text, "No flights") == 0) return "אין טיסות";
   if (std::strcmp(text, "Flight data unavailable") == 0) return "נתוני טיסה אינם זמינים";
   if (std::strcmp(text, "Unknown aircraft") == 0) return "מטוס לא ידוע";
@@ -4792,6 +4794,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Current in area") == 0) return "Сейчас в зоне";
   if (std::strcmp(text, "Entered area") == 0) return "Вошли в зону";
   if (std::strcmp(text, "Exited area") == 0) return "Покинули зону";
+  if (std::strcmp(text, "Radar") == 0) return "Радар";
   if (std::strcmp(text, "No flights") == 0) return "Нет рейсов";
   if (std::strcmp(text, "Flight data unavailable") == 0) return "Данные о рейсах недоступны";
   if (std::strcmp(text, "Unknown aircraft") == 0) return "Неизвестный самолёт";
@@ -6312,6 +6315,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Current in area") == 0) return "Зараз у зоні";
   if (std::strcmp(text, "Entered area") == 0) return "Увійшли в зону";
   if (std::strcmp(text, "Exited area") == 0) return "Покинули зону";
+  if (std::strcmp(text, "Radar") == 0) return "Радар";
   if (std::strcmp(text, "No flights") == 0) return "Немає рейсів";
   if (std::strcmp(text, "Flight data unavailable") == 0) return "Дані про рейси недоступні";
   if (std::strcmp(text, "Unknown aircraft") == 0) return "Невідомий літак";
@@ -6622,6 +6626,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "flights_current_in_area") == 0) return "Current in area";
   if (std::strcmp(key, "flights_entered_area") == 0) return "Entered area";
   if (std::strcmp(key, "flights_exited_area") == 0) return "Exited area";
+  if (std::strcmp(key, "flights_radar") == 0) return "Radar";
   if (std::strcmp(key, "flights_none") == 0) return "No flights";
   if (std::strcmp(key, "flights_unavailable") == 0) return "Flight data unavailable";
   if (std::strcmp(key, "flights_unknown_aircraft") == 0) return "Unknown aircraft";
@@ -8158,6 +8163,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "flights_current_in_area") == 0) return "Nyt alueella";
   if (std::strcmp(key, "flights_entered_area") == 0) return "Saapuneet alueelle";
   if (std::strcmp(key, "flights_exited_area") == 0) return "Poistuneet alueelta";
+  if (std::strcmp(key, "flights_radar") == 0) return "Tutka";
   if (std::strcmp(key, "flights_none") == 0) return "Ei lentoja";
   if (std::strcmp(key, "flights_unavailable") == 0) return "Lentotiedot eivät ole saatavilla";
   if (std::strcmp(key, "flights_unknown_aircraft") == 0) return "Tuntematon kone";
@@ -8776,6 +8782,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "flights_current_in_area") == 0) return "כעת באזור";
   if (std::strcmp(key, "flights_entered_area") == 0) return "נכנסו לאזור";
   if (std::strcmp(key, "flights_exited_area") == 0) return "יצאו מהאזור";
+  if (std::strcmp(key, "flights_radar") == 0) return "מכ\"ם";
   if (std::strcmp(key, "flights_none") == 0) return "אין טיסות";
   if (std::strcmp(key, "flights_unavailable") == 0) return "נתוני טיסה אינם זמינים";
   if (std::strcmp(key, "flights_unknown_aircraft") == 0) return "מטוס לא ידוע";
@@ -11560,6 +11567,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "flights_current_in_area") == 0) return "Сейчас в зоне";
   if (std::strcmp(key, "flights_entered_area") == 0) return "Вошли в зону";
   if (std::strcmp(key, "flights_exited_area") == 0) return "Покинули зону";
+  if (std::strcmp(key, "flights_radar") == 0) return "Радар";
   if (std::strcmp(key, "flights_none") == 0) return "Нет рейсов";
   if (std::strcmp(key, "flights_unavailable") == 0) return "Данные о рейсах недоступны";
   if (std::strcmp(key, "flights_unknown_aircraft") == 0) return "Неизвестный самолёт";
@@ -13118,6 +13126,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "flights_current_in_area") == 0) return "Зараз у зоні";
   if (std::strcmp(key, "flights_entered_area") == 0) return "Увійшли в зону";
   if (std::strcmp(key, "flights_exited_area") == 0) return "Покинули зону";
+  if (std::strcmp(key, "flights_radar") == 0) return "Радар";
   if (std::strcmp(key, "flights_none") == 0) return "Немає рейсів";
   if (std::strcmp(key, "flights_unavailable") == 0) return "Дані про рейси недоступні";
   if (std::strcmp(key, "flights_unknown_aircraft") == 0) return "Невідомий літак";

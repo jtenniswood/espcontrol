@@ -49,6 +49,13 @@
             "icon": "Airplane",
             "options": "area=exited,units=imperial,title_source=sensor,icon_source=custom"
           }
+        },
+        {
+          "name": "radar view with fixed range",
+          "config": {
+            "entity": "sensor.espcontrol_flight_radar",
+            "options": "area=radar_view,range=25"
+          }
         }
       ]
     },

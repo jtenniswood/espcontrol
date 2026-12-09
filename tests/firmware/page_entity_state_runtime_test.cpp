@@ -1175,7 +1175,29 @@ void card_change_queries_ignore_unrelated_channels() {
   assert(!page_entity_channel_changed_since(3,wrap+3,wrap+3));
 }
 
+void publishes_only_declared_attributes_to_the_active_configuration() {
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  Source source;
+  source.items = {{0, "sensor.flights", "radar"}, {1, "sensor.flights", "radar"}};
+  PageEntityStateRuntime state(source, arena, transport, {8, 4, 128});
+  assert(state.prepare(fixture.store));
+  assert(!state.publish_attribute({17, 0}, "sensor.flights", "radar", "FR1"));
+  state.activate_prepared(17);
+
+  const auto original = state.revision();
+  assert(!state.publish_attribute({18, 0}, "sensor.flights", "radar", "FR1"));
+  assert(!state.publish_attribute({17, 2}, "sensor.flights", "radar", "FR1"));
+  assert(!state.publish_attribute({17, 0}, "sensor.flights", "flights", "FR1"));
+  assert(state.revision() == original);
+  assert(state.publish_attribute({17, 0}, "sensor.flights", "radar", "FR1"));
+  assert(state.changed_since({17, 1}, original));
+  assert(state.read_attribute({17, 1}, "sensor.flights", "radar").value == "FR1");
+}
+
 int main() {
+  publishes_only_declared_attributes_to_the_active_configuration();
   card_change_queries_ignore_unrelated_channels();
   unique_dependency_graph_sizing_is_bounded();
   shared_exhaustion_survives_replacement();

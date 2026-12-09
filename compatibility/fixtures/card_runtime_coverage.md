@@ -5,11 +5,11 @@ It records the declared runtime surface; it does not move executable behaviour i
 
 - Contract types: 45
 - Runtime-only types: 3
-- Baseline cases: 111
+- Baseline cases: 112
 
 | Contract type | Classification | Runtime driver | Capabilities | Canonical saved type | Web registration | Firmware family | Cases |
 |---|---|---|---|---|---|---|---:|
-| flights | canonical | flights | informationOnly, subscriptions, runtimeAllocation, subpage | flights | flights | FLIGHTS | 4 |
+| flights | canonical | flights | informationOnly, subscriptions, runtimeAllocation, subpage | flights | flights | FLIGHTS | 5 |
 | timer | canonical | timer | subscriptions, actions, runtimeAllocation, subpage | timer | timer | TIMER | 2 |
 | (switch) | canonical | toggle | subscriptions, actions, subpage | (switch) | (switch) | TOGGLE | 1 |
 | action | canonical | action | subscriptions, actions, runtimeAllocation, subpage | action | action | ACTION | 2 |

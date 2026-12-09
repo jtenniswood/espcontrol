@@ -1,5 +1,6 @@
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
 import { state } from "../state/app_instance";
+import { validRadarMap, validRadarMapEntity } from "../model/flights_radar_map";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
@@ -198,8 +199,11 @@ export function createConfigCodecFeature(
             layout.deviceId === "guition-esp32-p4-jc8012p4a1-v3"
         );
     }
+    function cardIsFlightsRadar(this: any, b?: any) {
+        return !!(b && b.type === "flights" && configOptionValue(b.options || "", "area") === "radar_view");
+    }
     function cardSupportsExtraLargeSize(this: any, b?: any) {
-        return cardIsWifiSharing(b) || cardSupportsMaxSize(b);
+        return cardIsWifiSharing(b) || cardSupportsMaxSize(b) || cardIsFlightsRadar(b);
     }
     function cardSupportsMaxSize(this: any, b?: any) {
         return !!(b && (b.type === "image" ||
@@ -460,9 +464,18 @@ export function createConfigCodecFeature(
     }
     function normalizeFlightsOptions(options: string): string {
         const area = configOptionValue(options, "area");
-        return [area === "entered" || area === "exited" ? "area=" + area : "",
+        const radar = area === "radar_view";
+        const range = configOptionValue(options, "range");
+        const map = configOptionValue(options, "radar_map");
+        const mapEntity = configOptionValue(options, "radar_map_entity");
+        return [area === "entered" || area === "exited" || radar ? "area=" + area : "",
             configOptionValue(options, "title_source") === "sensor" ? "title_source=sensor" : "",
-            configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : ""].filter(Boolean).join(",");
+            configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : "",
+            radar && ["5", "10", "25", "50", "100"].includes(range) ? "range=" + range : "",
+            radar && validRadarMap(map) ? "radar_map=" + map : "",
+            radar && validRadarMapEntity(mapEntity) ? "radar_map_entity=" + mapEntity : "",
+            radar && configOptionValue(options, "radar_osm") === "1" ? "radar_osm=1" : "",
+            radar && configOptionValue(options, "radar_osm_credit") === "1" ? "radar_osm_credit=1" : ""].filter(Boolean).join(",");
     }
     function normalizeButtonConfig(this: any, b?: any) {
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
