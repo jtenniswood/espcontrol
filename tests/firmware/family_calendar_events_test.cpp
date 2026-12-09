@@ -480,10 +480,9 @@ static void retained_calendar_bank() {
   const auto window = view_window(date, CalendarView::DAY, true);
   const auto slice = window.slice_for(date);
   {
-    Cache::Bank empty;
     Cache::Incoming scratch;
-    Cache open(empty);
-    open.set_working_buffers(&cached, &scratch);
+    Cache open(cached);
+    open.set_working_buffers(nullptr, &scratch);
     assert(open.accept(window, slice, 0, 1, "FC1C\n2026-12-02|2026-12-03|-|Family event\n.", 42) == Coverage::COMPLETE);
     assert(open.storage().published == &cached);
   }
@@ -503,6 +502,33 @@ static void retained_calendar_bank() {
   assert(reopened.storage().spare == &cached && !reopened.status(date, 0).failed);
   reopened.set_working_buffers(nullptr, nullptr);
   assert(visible(reopened, date) == 0);
+}
+
+static void first_reads_without_spare_bank() {
+  CompactEventCache::Bank published;
+  CompactEventCache::Incoming scratch;
+  CompactEventCache cache(published);
+  cache.set_working_buffers(nullptr, &scratch);
+  const auto date = civil_date(2026, 12, 7);
+  const auto window = view_window(date, CalendarView::DAY, true);
+  constexpr auto mixed = "FC1C\n2026-12-07T09:00:00Z|2026-12-07T10:00:00Z|-|Class\n"
+                         "2026-12-07|2026-12-09|-|Trip\n2026-12-07|2026-12-09|-|Trip\n.";
+  constexpr auto trip = "FC1C\n2026-12-07|2026-12-09|-|Trip\n2026-12-07|2026-12-09|-|Trip\n.";
+  uint8_t changed;
+  assert(cache.accept(window, 0, 0, 0, mixed, 1, &changed) == Coverage::COMPLETE && changed == UINT8_MAX);
+  assert(cache.accept(window, 0, 1, 0, mixed, 2, &changed) == Coverage::COMPLETE && changed == 1);
+  assert(cache.accept(window, 1, 0, 0, trip, 3, &changed) == Coverage::COMPLETE && changed == 2);
+  assert(cache.snapshot().count() == 6 && visible(cache, date) == 6 && visible(cache, {date.day + 1}) == 2);
+  assert(cache.accept(window, 0, 0, 0, mixed, 4, &changed) == Coverage::COMPLETE && changed == 0);
+  assert(cache.status(date, 0).updated == 4 && !cache.storage().spare);
+  // Replacing an existing source needs a transactional copy. An allocation
+  // failure or a malformed new window must leave the last good data intact.
+  assert(cache.accept(window, 0, 1, 0, trip, 5) == Coverage::MALFORMED);
+  const auto next = view_window({date.day + 7}, CalendarView::DAY, true);
+  assert(cache.accept(next, 0, 0, 0, "FC1C\n2026-12-14|2026-12-15|-|OK\nbad\n.", 6) == Coverage::MALFORMED);
+  assert(cache.window() == window && visible(cache, date) == 6);
+  assert(cache.accept(next, 0, 0, 0, "FC1C\n2026-12-14|2026-12-15|-|OK\n.", 7) == Coverage::COMPLETE);
+  assert(cache.snapshot().count() == 1 && visible(cache, next.range.first) == 1 && !cache.status(date, 0).seen);
 }
 
 static void event_details_after_refresh() {
@@ -587,7 +613,8 @@ static void week_spanning_events() {
 static void launcher_next_event() {
   const auto today = local_day(civil_date(2026, 12, 2));
   const auto tomorrow = local_day({today.date.day + 1});
-  const NextWindow window{today, tomorrow, today.instants.start + 12 * 3600};
+  const auto window = next_window(today.date, today.instants.start + 12 * 3600);
+  assert(window.tomorrow.instants.start == tomorrow.instants.start && window.tomorrow.instants.end == tomorrow.instants.end);
   const auto event = [](std::string_view start, std::string_view end) { return parse(start, end); };
   assert(next_time(event("2026-12-02T11:00:00Z", "2026-12-02T13:00:00Z"), window) == NO_NEXT_TIME);
   assert(next_time(event("2026-12-02T12:00:00Z", "2026-12-02T13:00:00Z"), window) == window.now);
@@ -600,6 +627,9 @@ static void launcher_next_event() {
   assert(!next_result("FCN1\nbroken\n.", window, next));
   assert(next_result("FCN1\n2026-12-02T12:00:00Z|2026-12-02T13:00:00Z|Lunch | family\n.", window, next));
   assert(next.found && std::strcmp(next.title, "Lunch | family") == 0);
+  assert(!next.expired(window.now) && next.expired(window.now + 1));
+  assert(next_result("FCN1\n2026-12-02|2026-12-03|Trip\n.", window, next));
+  assert(next.found && !next.expired(window.now));
   assert(next_result("FCN1\n.", window, next) && !next.found);
 
   using Snapshot = EventSnapshot<8, 200>;
@@ -692,6 +722,7 @@ int main() {
   schedule_timeline();
   profile_assignments();
   retained_calendar_bank();
+  first_reads_without_spare_bank();
   event_details_after_refresh();
   bounded_event_preview();
   source_colours();

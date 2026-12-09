@@ -15,10 +15,19 @@ struct NextWindow {
   int64_t now;
 };
 
+inline NextWindow next_window(Date date, int64_t now) {
+  const auto today = local_day(date);
+  return {today, {{date.day + 1}, {today.instants.end, local_midnight({date.day + 2})}}, now};
+}
+
 struct NextEvent {
   Event event;
   char title[MAX_TITLE_BYTES + 1]{};
   bool found{false};
+
+  // The owner resets all previews when the local date changes. Within
+  // the same day only a timed event can stop qualifying.
+  bool expired(int64_t now) const { return found && !event.all_day && event.interval.start < now; }
 };
 
 inline int64_t next_time(const Event &event, const NextWindow &window) {

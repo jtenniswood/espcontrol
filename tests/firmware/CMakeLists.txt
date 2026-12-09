@@ -1751,6 +1751,16 @@ target_compile_options(page_agenda_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(page_agenda_test PRIVATE ../../components/espcontrol)
 add_test(NAME page_agenda_test COMMAND page_agenda_test)
 
+add_executable(page_ha_agenda_test page_ha_agenda_test.cpp)
+target_compile_features(page_ha_agenda_test PRIVATE cxx_std_17)
+target_compile_options(page_ha_agenda_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(page_ha_agenda_test PRIVATE stubs ../../components/espcontrol)
+if(ESPCONTROL_HAS_DOCUMENT_SANITIZERS)
+  target_compile_options(page_ha_agenda_test PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
+  target_link_options(page_ha_agenda_test PRIVATE -fsanitize=address,undefined)
+endif()
+add_test(NAME page_ha_agenda_test COMMAND page_ha_agenda_test)
+
 add_executable(page_forecast_runtime_test page_forecast_runtime_test.cpp
   ../../components/espcontrol/page_forecast_runtime.cpp ../../components/espcontrol/page_store.cpp)
 target_compile_features(page_forecast_runtime_test PRIVATE cxx_std_17)

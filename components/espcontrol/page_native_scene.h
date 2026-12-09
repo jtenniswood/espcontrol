@@ -1004,15 +1004,16 @@ private:
     if (next == GridDisplay::ACTIVE) {
       if (renderer_.suspended()) renderer_.resume();
     } else {
-      next_calendar_.clear();
       input_.cover(true);
       modals_.runtime().display_takeover(true);
       if (next == GridDisplay::TAKEOVER) {
+        next_calendar_.clear();
         renderer_.suspend();
         image_resources_.retire_active();
       } else {
         // Screen Off has no replacement artwork. Keep the bound dashboard
-        // pixels and source state. Visibility already pauses GIF playback.
+        // pixels and source state. The preview loop pauses its requests
+        // while covered. Waking resumes these same bindings without a rebind.
         expanded_.retire();
         modal_images_.retire();
       }

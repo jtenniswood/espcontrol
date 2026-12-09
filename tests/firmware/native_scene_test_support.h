@@ -74,6 +74,7 @@ inline bool (*native_dispatch_safe)() = nullptr;
 inline bool page_native_command_ready() { return !busy && (!native_dispatch_safe || native_dispatch_safe()); }
 class PageHaAgenda {
  public:
+  explicit PageHaAgenda(PageArenaAllocator&) {}
   void clear() {}
   void loop() {}
   uint32_t revision() const { return 0; }

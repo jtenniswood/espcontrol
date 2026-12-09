@@ -114,11 +114,21 @@ struct PageNativeModalOrigins {
 class PageFamilyCalendarModal {};
 class PageFamilyCalendarNext {
  public:
-  void bind(PageBindingToken) {}
-  void unbind(PageBindingToken) {}
-  void clear() {}
-  bool loop(const PageStore&, const PageFamilyCalendarModal&, bool) { return false; }
-  bool label(PageBindingToken, char*, size_t) const { return false; }
+  inline static bool exposed = false;
+  void bind(PageBindingToken token) { bound_ = token.binding; }
+  void unbind(PageBindingToken token) { if (bound_ == token.binding) clear(); }
+  void clear() { bound_ = 0; }
+  bool loop(const PageStore&, const PageFamilyCalendarModal&, bool visible) {
+    exposed = visible && bound_;
+    return false;
+  }
+  bool label(PageBindingToken token, char* text, size_t size) const {
+    if (!bound_ || bound_ != token.binding) return false;
+    copy_display_text(text, size, "10:00 Meeting");
+    return true;
+  }
+ private:
+  uint32_t bound_{0};
 };
 class PageNativeModalBank : public PageRuntimeResources {
  public:
@@ -1506,6 +1516,28 @@ void selected_scene_write_admission() {
   assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
 }
 
+void calendar_preview_after_screen_off() {
+  Harness h;
+  Document doc(h.limits, "calendar.home;Calendar;Auto;Auto;;;family_calendar;;calendar_show_next", "9w");
+  h.apply(doc);
+  const auto preview = [&] { return std::string_view(lv_label_get_text(h.widgets[0].label)); };
+  assert(PageFamilyCalendarNext::exposed && preview() == "Calendar\n10:00 Meeting");
+  h.platform.shown = false;
+  h.platform.screen_off = true;
+  h.scene->loop();
+  assert(!PageFamilyCalendarNext::exposed);
+  h.platform.screen_off = false;
+  h.platform.shown = true;
+  h.scene->loop();
+  assert(PageFamilyCalendarNext::exposed && preview() == "Calendar\n10:00 Meeting");
+  h.platform.shown = false;  // Full takeover releases the renderer's bindings.
+  h.scene->loop();
+  assert(!PageFamilyCalendarNext::exposed);
+  h.platform.shown = true;
+  h.scene->loop();
+  assert(PageFamilyCalendarNext::exposed && preview() == "Calendar\n10:00 Meeting");
+}
+
 void radar_frames_and_screen_off() {
   ProfileHarness<0> h;  // 7-inch P4, 1024 x 600
   Document doc(h.limits);
@@ -1764,6 +1796,7 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    calendar_preview_after_screen_off();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);

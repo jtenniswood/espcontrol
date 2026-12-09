@@ -118,6 +118,9 @@ class EventSnapshot {
   void clear() { count_ = text_used_ = 0; }
   size_t count() const { return count_; }
   size_t text_bytes() const { return text_used_; }
+  bool can_append(size_t events, size_t bytes) const {
+    return events <= EventCapacity - count_ && bytes <= TextCapacity - text_used_;
+  }
 
   AppendResult append(Event event, std::string_view title) {
     if (event.source >= MAX_SOURCES || !event.interval.valid()) return AppendResult::INVALID;
