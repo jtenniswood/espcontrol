@@ -1228,6 +1228,107 @@ async function assertRotationStartupOrdering(browser) {
   }
 }
 
+async function assertConfiguratorEfficiency(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  try {
+    await installRoutes(context, testCase.slug);
+    const searches = [];
+    let finishOldSearch;
+    const oldSearch = new Promise(resolve => { finishOldSearch = resolve; });
+    await context.route("**/api/v1/ha/entities/search?*", async route => {
+      const query = new URL(route.request().url()).searchParams.get("query");
+      if (query) {
+        searches.push(query);
+        if (query === "old") {
+          await oldSearch;
+          return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+        }
+        return route.fulfill({ status: 202, json: { status: "pending", request_id: 1 } });
+      }
+      return route.fulfill({ json: {
+        protocol_version: 1, next_cursor: null,
+        entities: [
+          { entity_id: "light.desk", name: "Desk", area_name: "Office" },
+          { entity_id: "light.other", name: "Desk", area_name: "Office" },
+          { entity_id: "light.hidden", name: "Desk", hidden: true },
+          { entity_id: "sensor.desk", name: "Desk" },
+        ],
+      } });
+    });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.waitForSelector('.sp-main [data-slot="1"]');
+    const tab = name => page.getByRole("tab", { name, exact: true });
+    await tab("Layout").press("ArrowRight");
+    assert.equal(await tab("Screen").getAttribute("aria-selected"), "true");
+    await page.keyboard.press("End");
+    assert.equal(await tab("System").getAttribute("aria-selected"), "true");
+    const time = page.getByRole("button", { name: "Time", exact: true });
+    const zones = page.locator("#sp-set-timezone");
+    assert.equal(await zones.locator("option").count(), 0, "Closed Time settings defer the zone list");
+    await time.press("Enter");
+    assert.equal(await time.getAttribute("aria-expanded"), "true");
+    assert.equal(await zones.inputValue(), "Europe/London (GMT+0)");
+    await time.press("Space");
+    assert.equal(await time.getAttribute("aria-expanded"), "false");
+    assert(await page.evaluate(() => {
+      const card = document.querySelector('.sp-main [data-slot="1"]');
+      window.__seedEspState([
+        { id: "select-screen__timezone", state: "UTC (GMT+0)", option: ["UTC (GMT+0)"] },
+        { id: "select-screen__language", state: "fr" },
+        { id: "text-button_on_color", state: "112233" },
+      ]);
+      return card.isConnected;
+    }), "Device events leave the hidden layout alone");
+    await time.click();
+    assert.equal(await zones.inputValue(), "UTC (GMT+0)", "Reopening uses the latest device options");
+    await tab("System").press("Home");
+    const first = page.locator('.sp-main [data-slot="1"]');
+    assert.equal(await first.evaluate(el => el.style.getPropertyValue("--card-active-color")), "#112233");
+    await first.locator(".sp-btn-icon").click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    assert(await page.locator("#sp-inp-label").evaluate(input => {
+      const neighbour = document.querySelector('.sp-main [data-slot="2"]');
+      const clock = document.querySelector(".sp-topbar").firstElementChild.firstElementChild;
+      for (const value of ["A", "AB", "ABC"]) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return neighbour.isConnected && clock.isConnected &&
+        document.querySelector('.sp-main [data-slot="1"] .sp-btn-label').textContent === "ABC";
+    }), "Typing changes just the edited card");
+    const entity = page.locator("#sp-inp-entity");
+    const started = page.waitForRequest(request => new URL(request.url()).searchParams.get("query") === "old");
+    await entity.fill("old");
+    await started;
+    await entity.evaluate(input => {
+      for (const value of ["d", "de", "des", "desk"]) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    finishOldSearch();
+    const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
+    await options.first().waitFor();
+    assert.deepStrictEqual(searches, ["old", "desk"], "Superseded failures do not block the latest search");
+    assert.deepStrictEqual(await options.locator(".sp-entity-option-id").allTextContents(),
+      ["light.desk", "light.other"], "Duplicate names keep IDs and respect domain and visibility");
+    await entity.press("Escape");
+    assert.equal(await options.count(), 0);
+    assert(await entity.isVisible(), "Dismissing suggestions keeps the draft open");
+    await entity.fill("pending");
+    await entity.blur();
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "Blur cancels a pending lookup");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertSettingsPage(page, label, options = {}, posts = []) {
   await page.getByRole("tab", { name: "Screen" }).click();
   await page.waitForSelector("#sp-settings.sp-page.active");
@@ -5189,7 +5290,7 @@ async function entitySuggestionValues(
         ),
       );
       if (!options.length) return false;
-      const values = options.map((option) => String(option.textContent || ""));
+      const values = options.map(option => option.querySelector(".sp-entity-option-id")?.textContent || option.textContent);
       if (
         !options.every((option) =>
           String(option.textContent || "")
@@ -5232,6 +5333,7 @@ async function assertEditSmoke(page, posts, errors) {
     !switchSuggestions.includes("media_player.living"),
     "switch card suggestions exclude recently used media players",
   );
+  await page.locator("#sp-inp-entity").press("Escape");
   await page
     .locator(".sp-settings-modal .sp-disclosure")
     .filter({ hasText: "Card Settings" })
@@ -10835,6 +10937,8 @@ async function assertEditableClockBar(browser, testCase) {
       console.log(`Card curve preset checks passed for ${ACTIVE_CASES.length} generated layouts.`);
       return;
     }
+    const editorCase = ACTIVE_CASES.find(testCase => testCase.exerciseInteractions);
+    if (editorCase) await assertConfiguratorEfficiency(browser, editorCase);
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
     await assertClockBarBackupDiscovery(browser);

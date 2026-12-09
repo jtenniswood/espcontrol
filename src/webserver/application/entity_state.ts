@@ -174,63 +174,31 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return titleFromEntityId(entityId);
         return names.join(" / ");
     }
-    function entitySuggestions(this: any, domains?: any) {
+    function entitySuggestions(domains: readonly string[] = [], query = "") {
         rememberConfiguredEntities();
-        var allowed: any = {};
-        (domains || []).forEach(function (this: any, domain?: any) { allowed[domain] = true; });
-        var ids: any = [];
-        for (var id in state.entityNames) {
-            var parsed: any = parseHomeAssistantEntity(id);
-            if (!parsed)
-                continue;
-            if (domains && domains.length && !allowed[parsed.domain])
-                continue;
-            ids.push(id);
+        const records = state.entityCatalogRecords;
+        const ids = new Set([...Object.keys(state.entityNames), ...Object.keys(records)]);
+        const counts = new Map<string, number>();
+        const suggestions = [];
+        for (const id of ids) {
+            const parsed = parseHomeAssistantEntity(id);
+            if (!parsed || (domains.length && !domains.includes(parsed.domain))) continue;
+            const record = records[id];
+            if (record?.hidden || record?.disabled) continue;
+            const name = optionLabelForEntity(id);
+            const label = String(record?.name || name);
+            const location = String(record?.area_name || "");
+            const key = (label + "\u0000" + location).toLowerCase();
+            counts.set(key, (counts.get(key) || 0) + 1);
+            const matchedById = !!query && !key.includes(query);
+            if (matchedById && !id.toLowerCase().includes(query)) continue;
+            suggestions.push({ value: id, label, location, key, matchedById, order: name.toLowerCase() });
         }
-        ids.sort(function (this: any, a?: any, b?: any) {
-            var al: any = optionLabelForEntity(a).toLowerCase();
-            var bl: any = optionLabelForEntity(b).toLowerCase();
-            if (al === bl)
-                return a.localeCompare(b);
-            return al.localeCompare(bl);
-        });
-        var records: any = state.entityCatalogRecords || {};
-        Object.keys(records).forEach(function (this: any, id?: any) {
-            var parsed: any = parseHomeAssistantEntity(id);
-            if (!parsed || (domains && domains.length && !allowed[parsed.domain]) || ids.indexOf(id) !== -1)
-                return;
-            var record: any = records[id];
-            // Hidden and disabled entities are available through an explicit
-            // manual ID, but should not crowd the normal picker results.
-            if (record && (record.hidden || record.disabled))
-                return;
-            ids.push(id);
-        });
-        ids.sort(function (this: any, a?: any, b?: any) {
-            var al: any = optionLabelForEntity(a).toLowerCase();
-            var bl: any = optionLabelForEntity(b).toLowerCase();
-            return al === bl ? a.localeCompare(b) : al.localeCompare(bl);
-        });
-        var presentationCounts: any = {};
-        ids.forEach(function (this: any, id?: any) {
-            var record: any = records[id];
-            var label: any = record && record.name ? String(record.name) : optionLabelForEntity(id);
-            var location: any = record && record.area_name ? String(record.area_name) : "";
-            var key: any = (label + "\u0000" + location).toLowerCase();
-            presentationCounts[key] = (presentationCounts[key] || 0) + 1;
-        });
-        return ids.map(function (this: any, id?: any) {
-            var record: any = records[id];
-            var label: any = record && record.name ? String(record.name) : optionLabelForEntity(id);
-            var location: any = record && record.area_name ? String(record.area_name) : "";
-            var key: any = (label + "\u0000" + location).toLowerCase();
-            return {
-                value: id,
-                label: label,
-                location: location,
-                showValue: presentationCounts[key] > 1,
-            };
-        });
+        suggestions.sort((a, b) => a.order === b.order
+            ? a.value.localeCompare(b.value) : a.order.localeCompare(b.order));
+        return suggestions.map(({ value, label, location, key, matchedById }) => ({
+            value, label, location, showValue: matchedById || counts.get(key)! > 1,
+        }));
     }
     function ensureEntityDropdown(this: any, input?: any) {
         if (!input || input._entityDropdown || !input.parentNode)
@@ -244,13 +212,55 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         wrap.appendChild(dropdown);
         input._entityDropdown = dropdown;
     }
-    function closeEntityDropdown(this: any, input?: any) {
-        if (input && input._entityDropdown)
-            input._entityDropdown.classList.remove("sp-open");
+    function closeEntityDropdown(input: any) {
+        if (!input) return;
+        input._entityDropdown?.classList.remove("sp-open");
+        clearTimeout(input._remoteEntityTimer);
+        input._remoteEntityTimer = null;
+        input._remoteEntityKey = "";
+        input._remoteEntityError = null;
+        input._remoteEntityLoading = false;
+    }
+    function scheduleEntitySearch(input: any, query: string) {
+        if (!entityCatalog) return;
+        const domains = input._entityDomains.slice();
+        const key = query ? JSON.stringify([query, domains]) : "";
+        if (input._remoteEntityKey === key) return;
+        clearTimeout(input._remoteEntityTimer);
+        input._remoteEntityTimer = null;
+        input._remoteEntityKey = key;
+        input._remoteEntityError = null;
+        input._remoteEntityLoading = false;
+        if (!query) return;
+        const cached = input._entityCatalogCache[key];
+        if (cached) {
+            cached.forEach(rememberEntityRecord);
+            return;
+        }
+        // Wait for the previous lookup before sending the latest query. A
+        // superseded response (including an error) must not replace newer input.
+        input._remoteEntityLoading = true;
+        const timer = input._remoteEntityTimer = setTimeout(async () => {
+            await input._remoteEntityRequest;
+            if (input._remoteEntityTimer !== timer || document.activeElement !== input) return;
+            input._remoteEntityRequest = entityCatalog.search(query, domains).then(records => {
+                if (input._remoteEntityTimer !== timer) return;
+                input._entityCatalogCache[key] = records;
+                records.forEach(rememberEntityRecord);
+            }).catch(error => {
+                if (input._remoteEntityTimer !== timer) return;
+                input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                    ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
+                    : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
+            });
+            await input._remoteEntityRequest;
+            if (input._remoteEntityTimer !== timer) return;
+            input._remoteEntityLoading = false;
+            refreshEntityDatalist(input);
+        }, 180);
     }
     function refreshEntityDatalist(this: any, input?: any) {
-        if (!input)
-            return;
+        if (!input || document.activeElement !== input) return;
         ensureEntityDropdown(input);
         var dropdown: any = input._entityDropdown;
         if (!dropdown)
@@ -260,15 +270,11 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return;
         }
         dropdown.innerHTML = "";
-        var query: any = String(input.value || "").trim().toLowerCase();
-        var items: any = entitySuggestions(input._entityDomains || []).filter(function (this: any, item?: any) {
-            if (!query)
-                return true;
-            return item.value.toLowerCase().indexOf(query) !== -1 ||
-                item.label.toLowerCase().indexOf(query) !== -1 ||
-                item.location.toLowerCase().indexOf(query) !== -1;
-        });
-        items.slice(0, 12).forEach(function (this: any, item?: any) {
+        const remoteQuery = input.value.trim();
+        scheduleEntitySearch(input, remoteQuery);
+        const query = remoteQuery.toLowerCase();
+        const items = entitySuggestions(input._entityDomains, query);
+        items.slice(0, 12).forEach(item => {
             var option: any = document.createElement("button");
             option.type = "button";
             option.className = "sp-entity-option";
@@ -317,8 +323,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             retry.textContent = "Retry search";
             retry.addEventListener("mousedown", function (this: any, e?: any) {
                 e.preventDefault();
-                input._remoteEntityRetryRequired = false;
-                input._remoteEntityQuery = "";
+                input._remoteEntityKey = "";
                 refreshEntityDatalist(input);
             });
             dropdown.appendChild(retry);
@@ -328,103 +333,40 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
-        var remoteQuery: any = String(input.value || "").trim();
-        var remoteQueryComplete: any = remoteQuery && input._remoteEntityCompleteQuery === remoteQuery;
-        dropdown.classList.toggle("sp-open", document.activeElement === input &&
-            (items.length > 0 || input._remoteEntityLoading || !!input._remoteEntityError || remoteQueryComplete));
-        if (!remoteQuery) {
-            if (input._remoteEntityTimer) {
-                clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = null;
-            }
-            input._remoteEntityQuery = "";
-            input._remoteEntityCompleteQuery = "";
-            return;
-        }
-        if (document.activeElement === input && entityCatalog && !input._remoteEntityRetryRequired &&
-            input._remoteEntityQuery !== remoteQuery && !input._remoteEntityRequest &&
-            !input._remoteEntityTimer) {
-            input._remoteEntityQuery = remoteQuery;
-            input._remoteEntityCompleteQuery = null;
-            input._remoteEntityLoading = true;
-            input._remoteEntityError = null;
-            input._remoteEntityGeneration = (input._remoteEntityGeneration || 0) + 1;
-            var generation: any = input._remoteEntityGeneration;
-            var domains: any[] = (input._entityDomains || []).slice();
-            var cacheKey: any = JSON.stringify([remoteQuery, domains]);
-            var cached: any = input._entityCatalogCache && input._entityCatalogCache[cacheKey];
-            if (cached) {
-                cached.forEach(function (this: any, record?: any) { rememberEntityRecord(record); });
-                input._remoteEntityLoading = false;
-                input._remoteEntityCompleteQuery = remoteQuery;
-                refreshEntityDatalist(input);
-            } else {
-                if (input._remoteEntityTimer)
-                    clearTimeout(input._remoteEntityTimer);
-                input._remoteEntityTimer = setTimeout(function (this: any) {
-                    input._remoteEntityTimer = null;
-                    input._remoteEntityRequest = entityCatalog.search(remoteQuery, domains).then(function (this: any, records?: any[]) {
-                        if (generation !== input._remoteEntityGeneration)
-                            return;
-                        input._remoteEntityRequest = null;
-                        input._remoteEntityLoading = false;
-                        input._remoteEntityError = null;
-                        input._remoteEntityCompleteQuery = remoteQuery;
-                        var result: any[] = records || [];
-                        if (!input._entityCatalogCache)
-                            input._entityCatalogCache = {};
-                        input._entityCatalogCache[cacheKey] = result;
-                        result.forEach(function (this: any, record?: any) {
-                            rememberEntityRecord(record);
-                        });
-                        refreshEntityDatalist(input);
-                    }).catch(function (this: any, error?: any) {
-                        if (generation !== input._remoteEntityGeneration)
-                            return;
-                        input._remoteEntityRequest = null;
-                        input._remoteEntityLoading = false;
-                        input._remoteEntityRetryRequired = true;
-                        input._remoteEntityQuery = "";
-                        input._remoteEntityCompleteQuery = null;
-                        input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                            ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
-                            : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
-                        refreshEntityDatalist(input);
-                    });
-                    refreshEntityDatalist(input);
-                }, 180);
-            }
-        }
+        dropdown.classList.toggle("sp-open", !!(items.length || input._remoteEntityKey));
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any) {
-        if (!input || input._entitySuggestionsAttached)
-            return input;
+        if (!input || input._entitySuggestionsAttached) return input;
         input._entityDomains = domains || [];
         input._entitySuggestionsAttached = true;
         input._entityCatalogCache = {};
-        input._remoteEntityGeneration = 0;
-        input._remoteEntityQuery = "";
-        input._remoteEntityCompleteQuery = "";
-        input._remoteEntityRetryRequired = false;
-        input._remoteEntityLoading = false;
-        input.addEventListener("focus", function (this: any) {
+        input._remoteEntityKey = "";
+        // Build the wrapper after the caller attaches the field. Moving an
+        // already focused input into it would interrupt the first keystroke.
+        queueMicrotask(() => ensureEntityDropdown(input));
+        input.addEventListener("focus", () => {
+            ensureEntityDropdown(input);
+            const modal = input.closest(".sp-settings-modal");
+            if (modal) {
+                const field = input.getBoundingClientRect();
+                const bounds = modal.getBoundingClientRect();
+                const actions = modal.querySelector(".sp-btn-row--save")?.getBoundingClientRect();
+                const below = Math.min(bounds.bottom, actions?.top ?? Infinity) - field.bottom;
+                const above = field.top - bounds.top;
+                const openAbove = below < 230 && above > below;
+                input._entityDropdown.classList.toggle("sp-above", openAbove);
+                input._entityDropdown.style.maxHeight = Math.max(64, Math.min(220, (openAbove ? above : below) - 10)) + "px";
+            }
             refreshEntityDatalist(input);
         });
-        input.addEventListener("input", function (this: any) {
-            input._remoteEntityError = null;
-            input._remoteEntityRetryRequired = false;
-            input._remoteEntityCompleteQuery = null;
-            rememberEntityName(input.value, optionLabelForEntity(input.value));
-            refreshEntityDatalist(input);
-        });
-        input.addEventListener("blur", function (this: any) {
-            setTimeout(function (this: any) { closeEntityDropdown(input); }, 120);
-        });
-        input.addEventListener("keydown", function (this: any, e?: any) {
-            if (e.key === "Escape")
+        input.addEventListener("input", () => refreshEntityDatalist(input));
+        input.addEventListener("blur", () => closeEntityDropdown(input));
+        input.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.key === "Escape" && input._entityDropdown?.classList.contains("sp-open")) {
+                event.preventDefault();
                 closeEntityDropdown(input);
+            }
         });
-        refreshEntityDatalist(input);
         return input;
     }
     function entityInput(this: any, id?: any, value?: any, placeholder?: any, domains?: any) {
