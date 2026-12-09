@@ -42,18 +42,25 @@ std::string subpage_order(const std::string &value) {
 struct V2StageState {
   std::array<uint16_t, PANEL_CONFIG_MAX_SLOT_COUNT> roots{};
   std::array<PageId, PANEL_CONFIG_MAX_SLOT_COUNT> first_level_pages{};
-  std::array<char, PANEL_CONFIG_V2_MAX_STRING_BYTES> decoded{};
+  char *decoded{nullptr};
 };
 constexpr size_t V2_STAGE_FIXED = (sizeof(V2StageState) + 7) & ~size_t(7);
-using V2Position = panel_config_projection_detail::Position;
+struct V2Position {
+  uint16_t page, slot, card;
+};
 
 // Runtime order is Home, then first-level pages by slot, then nested pages
 // by their parent's Home slot and their own slot. Home has both slots zero.
 struct V2PagePosition {
   uint16_t page, parent_slot, owner_slot;
 };
-static_assert(sizeof(V2PagePosition) <= sizeof(V2Position));
-static_assert(alignof(V2PagePosition) <= alignof(V2Position));
+static_assert(alignof(V2PagePosition) == alignof(V2Position));
+
+size_t staging_bytes(const PanelConfigV2Reader::Layout &layout) {
+  return V2_STAGE_FIXED + layout.index_bytes + layout.child_cards * sizeof(V2Position) +
+      layout.pages * sizeof(V2PagePosition) +
+      (layout.has_raw_cards ? PANEL_CONFIG_V2_MAX_STRING_BYTES : 0);
+}
 
 }  // namespace
 
@@ -162,23 +169,18 @@ class PageStoreBuilder {
   }
 
   PageStoreStatus build_v2(const uint8_t *document, size_t size,
-      const DeviceUiLimits &limits, void *workspace, size_t workspace_size,
+      const DeviceUiLimits &limits, void *workspace, const PanelConfigV2Reader::Layout &layout,
       PageStore *output) {
     auto *state = new (workspace) V2StageState{};
-    const size_t index_size = (workspace_size - V2_STAGE_FIXED) / 2;
     auto *index = static_cast<uint8_t *>(workspace) + V2_STAGE_FIXED;
     PanelConfigV2Reader reader(document, size);
-    if (reader.validate(index, index_size) != PanelConfigStatus::OK)
+    if (reader.validate(index, layout.index_bytes) != PanelConfigStatus::OK)
       return PageStoreStatus::INVALID_DOCUMENT;
-    PanelConfigV2Record row;
-    for (size_t i = 0; i < reader.record_count(); ++i) {
-      reader.record(i, &row);
-      if (row.kind == PanelConfigV2Kind::PAGE && row.id &&
-          limits.max_navigation_depth < (row.first ? 2 : 1))
-        return PageStoreStatus::INVALID_DOCUMENT;
-    }
-    auto *positions = reinterpret_cast<V2Position *>(index + index_size);
-    return build_v2_pages(reader, document, size, limits, *state, positions, output);
+
+    auto *positions = reinterpret_cast<V2Position *>(index + layout.index_bytes);
+    auto *pages = reinterpret_cast<V2PagePosition *>(positions + layout.child_cards);
+    if (layout.has_raw_cards) state->decoded = reinterpret_cast<char *>(pages + layout.pages);
+    return build_v2_pages(reader, document, size, limits, *state, positions, pages, output);
   }
 
  private:
@@ -213,8 +215,8 @@ class PageStoreBuilder {
     const auto fields=saved_fields(reader,card,child);
     if(card.flags==PANEL_CONFIG_V2_RAW_SOURCE) {
       Fields raw;
-      if(!raw_fields(reader.string(card.raw_source),child,compact,state.decoded.data(),
-                     state.decoded.size(),&raw) || raw!=fields)return false;
+      if(!raw_fields(reader.string(card.raw_source),child,compact,state.decoded,
+                     PANEL_CONFIG_V2_MAX_STRING_BYTES,&raw) || raw!=fields)return false;
     }
     ParsedCfg saved{std::string(fields[0]),std::string(fields[1]),std::string(fields[2]),
       std::string(fields[3]),std::string(fields[4]),std::string(fields[5]),
@@ -227,44 +229,41 @@ class PageStoreBuilder {
     return true;
   }
 
-  PageStoreStatus build_v2_pages(PanelConfigV2Reader &reader,const uint8_t *document,size_t size,
-      const DeviceUiLimits &limits,V2StageState &state,V2Position *positions,PageStore *output) {
-    using Kind=PanelConfigV2Kind;
-    using Row=PanelConfigV2Record;
-    using namespace panel_config_projection_detail;
-    size_t position_count=0,page_count=0,root_count=limits.slot_count;
-    Row row,root;reader.record(Kind::PAGE,0,&root);
-    for(size_t i=0;i<reader.record_count();++i) {
-      reader.record(i,&row);
-      if(row.kind==Kind::DEVICE_PROFILE && row.text!=limits.device_profile)
+  PageStoreStatus build_v2_pages(PanelConfigV2Reader &reader, const uint8_t *document, size_t size,
+      const DeviceUiLimits &limits, V2StageState &state, V2Position *positions,
+      V2PagePosition *page_positions, PageStore *output) {
+    using Kind = PanelConfigV2Kind;
+    using Row = PanelConfigV2Record;
+    size_t position_count = 0, page_count = 0, root_count = limits.slot_count;
+    Row row, root;
+    reader.record(Kind::PAGE, 0, &root);
+    for (size_t i = 0; i < reader.record_count(); ++i) {
+      reader.record(i, &row);
+      if (row.kind == Kind::DEVICE_PROFILE && row.text != limits.device_profile)
         return PageStoreStatus::PROFILE_MISMATCH;
-      if(row.kind==Kind::CARD) {
-        // The reader checks every navigation record points back to a folder.
-        // Runtime admission also requires every folder to have that record.
+      if (row.kind == Kind::SETTING && reader.string(row.id) == "button_order" &&
+          reader.string(row.first) != reader.string(root.third))
+        return PageStoreStatus::INVALID_DOCUMENT;
+      if (row.kind == Kind::CARD) {
+        // The reader checks navigation targets. Every folder also needs a link.
         if (reader.string(row.fields[size_t(PanelConfigV2Field::TYPE)]) == "subpage") {
           Row navigation;
           if (!reader.record(Kind::NAVIGATION, row.id, &navigation))
             return PageStoreStatus::INVALID_DOCUMENT;
         }
-        new(positions+position_count++)V2Position{row.first,row.second,row.id,NO_CARD};
-        if(!row.first) {
-          if(row.second>state.roots.size() || state.roots[row.second-1])return PageStoreStatus::INVALID_DOCUMENT;
-          state.roots[row.second-1]=row.id;root_count=std::max(root_count,size_t(row.second));
+        if (row.first) {
+          new (positions + position_count++) V2Position{row.first, row.second, row.id};
+        } else {
+          if (row.second > state.roots.size()) return PageStoreStatus::INVALID_DOCUMENT;
+          state.roots[row.second - 1] = row.id;
+          root_count = std::max(root_count, size_t(row.second));
         }
-      } else if(row.kind==Kind::PAGE)++page_count;
-      else if(row.kind==Kind::SETTING && reader.string(row.id)=="button_order" &&
-              reader.string(row.first)!=reader.string(root.third))return PageStoreStatus::INVALID_DOCUMENT;
-    }
-    if(page_count>=NO_PAGE)return PageStoreStatus::INVALID_DOCUMENT;
-    // Each CARD and PAGE consumes at most one eight-byte entry in the existing
-    // second index window. No full identity-space table or retained lookup is added.
-    auto *page_positions = reinterpret_cast<V2PagePosition *>(positions + position_count);
-    size_t next = 0;
-    for (size_t i = 0; i < reader.record_count(); ++i) {
-      reader.record(i, &row);
+      }
       if (row.kind != Kind::PAGE) continue;
       uint16_t parent_slot = 0, owner_slot = 0;
       if (row.id) {
+        if (limits.max_navigation_depth < (row.first ? 2 : 1))
+          return PageStoreStatus::INVALID_DOCUMENT;
         Row owner;
         reader.record(Kind::CARD, row.second, &owner);
         owner_slot = owner.second;
@@ -275,8 +274,9 @@ class PageStoreBuilder {
           parent_slot = root_owner.second;
         }
       }
-      new (page_positions + next++) V2PagePosition{row.id, parent_slot, owner_slot};
+      new (page_positions + page_count++) V2PagePosition{row.id, parent_slot, owner_slot};
     }
+    if (page_count >= NO_PAGE) return PageStoreStatus::INVALID_DOCUMENT;
     std::sort(page_positions, page_positions + page_count, [](const auto &a, const auto &b) {
       return std::tie(a.parent_slot, a.owner_slot) < std::tie(b.parent_slot, b.owner_slot);
     });
@@ -311,7 +311,7 @@ class PageStoreBuilder {
     store_.memory_.record_bytes=page_count*sizeof(PageDefinition)+card_count*sizeof(CardDefinition);
     store_.memory_.source_bytes=size;
     pages[0].card_count=root_count;
-    pages[0].navigable=true;pages[0].order=intern(std::string(reader.string(root.third)));
+    pages[0].navigable=true;pages[0].order=intern(reader.string(root.third));
     set_runtime_cards(pages[0],limits,true);
     for(size_t slot=0;slot<root_count;++slot) {
       ParsedCfg parsed;
@@ -327,7 +327,7 @@ class PageStoreBuilder {
       const auto &position=page_positions[index];Row page;
       reader.record(Kind::PAGE,position.page,&page);
       auto &target=pages[index];
-      target.first_card=next_card;target.order=intern(std::string(reader.string(page.third)));
+      target.first_card=next_card;target.order=intern(reader.string(page.third));
       const auto children=range(position.page);target.card_count=children.second-children.first;
       for(auto *child=children.first;child!=children.second;++child) {
         ParsedCfg parsed;reader.record(Kind::CARD,child->card,&row);
@@ -366,7 +366,7 @@ class PageStoreBuilder {
     return result;
   }
 
-  StringId intern(const std::string &value) {
+  StringId intern(std::string_view value) {
     if (value.empty() || failed_) return EMPTY_STRING;
     for (size_t cursor = store_.strings_begin_; cursor < offset_;) {
       uint32_t length;
@@ -427,11 +427,9 @@ PageStoreStatus PageStore::v2_workspace_bytes(const uint8_t *document,
     size_t size, size_t *bytes) {
   if (!bytes || overlaps(document, size, bytes, sizeof(*bytes)))
     return PageStoreStatus::INVALID_ARGUMENT;
-  *bytes = 0;
-  size_t index_bytes = 0;
-  if (PanelConfigV2Reader(document, size).workspace_bytes(&index_bytes) != PanelConfigStatus::OK)
-    return PageStoreStatus::INVALID_DOCUMENT;
-  *bytes = V2_STAGE_FIXED + index_bytes * 2;
+  const auto layout = PanelConfigV2Reader(document, size).measure();
+  *bytes = layout.index_bytes ? staging_bytes(layout) : 0;
+  if (!layout.index_bytes) return PageStoreStatus::INVALID_DOCUMENT;
   return PageStoreStatus::OK;
 }
 
@@ -451,12 +449,11 @@ PageStoreStatus PageStore::stage_v2(const uint8_t *document, size_t size,
       overlaps(output->arena_, output->arena_capacity_, arena, capacity) ||
       overlaps(output->arena_, output->arena_capacity_, workspace, workspace_capacity))
     return PageStoreStatus::INVALID_ARGUMENT;
-  size_t needed = 0;
-  const auto sized = v2_workspace_bytes(document, size, &needed);
-  if (sized != PageStoreStatus::OK) return sized;
-  if (workspace_capacity < needed) return PageStoreStatus::BUFFER_TOO_SMALL;
+  const auto layout = PanelConfigV2Reader(document, size).measure();
+  if (!layout.index_bytes) return PageStoreStatus::INVALID_DOCUMENT;
+  if (workspace_capacity < staging_bytes(layout)) return PageStoreStatus::BUFFER_TOO_SMALL;
   return PageStoreBuilder(static_cast<uint8_t *>(arena), capacity, generation)
-      .build_v2(document, size, limits, workspace, needed, output);
+      .build_v2(document, size, limits, workspace, layout, output);
 }
 
 std::string_view PageStore::string(StringId id) const {
