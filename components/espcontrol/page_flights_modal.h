@@ -1,5 +1,6 @@
 #pragma once
 
+#include "button_grid_card_sublabel.h"
 #include "lvgl_object_flags.h"
 
 // Include after common config, HA and control-modal shell helpers.
@@ -16,13 +17,15 @@
 #include "page_lvgl_dispatch.h"
 #include "page_modal_admission.h"
 #include "page_modal_gestures.h"
-#include "page_wifi_qr_modal.h"
 
 namespace espcontrol::pages {
-// Fonts come from the same resolver as the Wi-Fi sharing pop-up.
+struct PageFlightsModalEnvironment {
+  const lv_font_t *label_font{nullptr}, *sublabel_font{nullptr}, *heading_font{nullptr}, *icon_font{nullptr};
+  int width_compensation_percent{100};
+};
 struct PageFlightsModalStyle {
   void* owner{nullptr};
-  bool (*resolve)(void*, PageModalToken, const ParsedCfg&, PageWifiQrModalEnvironment&){nullptr};
+  bool (*resolve)(void*, PageModalToken, const ParsedCfg&, PageFlightsModalEnvironment&){nullptr};
   const flights_radar::Report* (*report)(void*, ConfigurationHandle){nullptr};
 };
 
@@ -209,7 +212,7 @@ class PageFlightsModalPort final : public PageModalPort {
         : token(t), gestures(p.allocator_, 8, t, &p, gesture_valid) {}
     PageModalToken token;
     ParsedCfg config;
-    PageWifiQrModalEnvironment environment;
+    PageFlightsModalEnvironment environment;
     PageModalGestures gestures;
     lv_obj_t *overlay{nullptr}, *panel{nullptr}, *close{nullptr}, *list{nullptr};
     const void* palette{nullptr};
@@ -217,8 +220,8 @@ class PageFlightsModalPort final : public PageModalPort {
     uint32_t data_revision{0};
     bool seeded{false}, retired{false};
   };
-  static bool fonts(const PageWifiQrModalEnvironment& e) {
-    return e.label_font && e.heading_font && e.icon_font;
+  static bool fonts(const PageFlightsModalEnvironment& e) {
+    return e.label_font && e.sublabel_font && e.heading_font && e.icon_font;
   }
   static bool gesture_valid(void* owner, PageModalToken token) {
     auto& port = *static_cast<PageFlightsModalPort*>(owner);
@@ -228,15 +231,21 @@ class PageFlightsModalPort final : public PageModalPort {
     auto* p = installed_;
     if (p && p->record_ && p->runtime_->interactive(p->record_->token)) p->runtime_->notify_closed(p->record_->token);
   }
-  static lv_obj_t* text(lv_obj_t* parent, const char* value, const lv_font_t* font, uint32_t color) {
+  static lv_obj_t* text(lv_obj_t* parent, const char* value) {
     auto* label = lv_label_create(parent);
     if (!label) return nullptr;
     lv_label_set_display_text(label, value);
     lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
     lv_obj_set_width(label, lv_pct(100));
-    lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
-    lv_obj_set_style_text_color(label, lv_color_hex(color), LV_PART_MAIN);
     return label;
+  }
+  static lv_obj_t* label(lv_obj_t* parent, const char* value, const lv_font_t* font, uint32_t color) {
+    auto* line = text(parent, value);
+    if (line) {
+      lv_obj_set_style_text_font(line, font, LV_PART_MAIN);
+      lv_obj_set_style_text_color(line, lv_color_hex(color), LV_PART_MAIN);
+    }
+    return line;
   }
   void rebuild(Record& r, PageEntityStatus status, const std::vector<flights_radar::Plane>& planes) {
     lv_obj_clean(r.list);
@@ -245,7 +254,7 @@ class PageFlightsModalPort final : public PageModalPort {
       // Shared translations: "No flights" / "Flight data unavailable".
       const char* message = espcontrol_i18n_key(status == PageEntityStatus::AVAILABLE ? "flights_none"
                                                                                        : "flights_unavailable");
-      auto* empty = text(r.list, message, r.environment.heading_font, theme.text_muted);
+      auto* empty = label(r.list, message, r.environment.heading_font, theme.text_muted);
       if (empty) lv_obj_set_style_text_align(empty, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
       return;
     }
@@ -276,14 +285,17 @@ class PageFlightsModalPort final : public PageModalPort {
       lv_obj_set_height(column, LV_SIZE_CONTENT);
       lv_obj_set_flex_grow(column, 1);
       lv_obj_set_flex_flow(column, LV_FLEX_FLOW_COLUMN);
+      lv_obj_set_style_pad_row(column, CARD_SUBLABEL_GAP, LV_PART_MAIN);
       // The route leads; the callsign joins the small details line. Without a
       // route the callsign stays the main line.
       const auto route = flights_modal_route(plane);
       const std::string id = plane.id.empty() ? "?" : plane.id;
-      text(column, (route.empty() ? id : route).c_str(), r.environment.heading_font, theme.text_primary);
+      auto* title = label(column, (route.empty() ? id : route).c_str(), r.environment.label_font, theme.text_primary);
+      if (!title) return;
       const auto details = flights_modal_details(plane);
-      text(column, (route.empty() ? details : id + " \xC2\xB7 " + details).c_str(), r.environment.label_font,
-           theme.text_muted);
+      auto* subtitle = text(column, (route.empty() ? details : id + " \xC2\xB7 " + details).c_str());
+      if (!subtitle) return;
+      apply_card_sublabel_style(subtitle, title, r.environment.sublabel_font);
       // Climbing / descending arrow on the right; nothing for level flight.
       if (const int climb = flights_radar::climb_direction(plane)) {
         auto* arrow = lv_label_create(row);
