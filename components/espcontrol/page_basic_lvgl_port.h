@@ -2481,27 +2481,33 @@ class PageBasicLvglPort final:public PageRendererPort {
   // Flights radar: drawn on the slot's spare canvas behind the count and
   // title. Aircraft move along their heading every second between updates.
   struct RadarMapFrame {
-    std::array<uint8_t, flights_radar::MAP_PIXELS> pixels{};
+    std::array<uint16_t, flights_radar::MAP_PIXELS> pixels{};
     lv_image_dsc_t descriptor{};
+    uint32_t background{0}, foreground{0};
     ~RadarMapFrame() { lv_image_cache_drop(&descriptor); }
-    bool load(std::string_view value) {
-      if (!flights_radar::decode_map(value, pixels)) return false;
+    bool load(std::string_view value, uint32_t bg, uint32_t fg) {
+      std::array<uint16_t, 4> shades{};
+      for (size_t ink = 0; ink < shades.size(); ++ink) {
+        shades[ink] = lv_color_to_u16(lv_color_mix(lv_color_hex(fg), lv_color_hex(bg),
+                                                 static_cast<lv_opa_t>(ink * LV_OPA_30 / 3)));
+      }
+      if (!flights_radar::decode_map(value, pixels, shades)) return false;
+      background = bg;
+      foreground = fg;
       descriptor.header.magic = LV_IMAGE_HEADER_MAGIC;
-      descriptor.header.cf = LV_COLOR_FORMAT_A8;
-      descriptor.header.w = descriptor.header.h = descriptor.header.stride = flights_radar::MAP_SIDE;
-      descriptor.data = pixels.data();
-      descriptor.data_size = pixels.size();
+      descriptor.header.cf = LV_COLOR_FORMAT_RGB565;
+      descriptor.header.w = descriptor.header.h = flights_radar::MAP_SIDE;
+      descriptor.header.stride = flights_radar::MAP_SIDE * sizeof(pixels[0]);
+      descriptor.data = reinterpret_cast<const uint8_t*>(pixels.data());
+      descriptor.data_size = sizeof(pixels);
       return true;
     }
-    void draw(lv_obj_t* canvas, lv_layer_t* layer, const lv_area_t& area,
-              int32_t side, lv_color_t color) const {
+    void draw(lv_obj_t* canvas, lv_layer_t* layer, const lv_area_t& area, int32_t side) const {
       lv_draw_image_dsc_t draw;
       lv_draw_image_dsc_init(&draw);
       draw.base.layer = layer;
       lv_obj_init_draw_image_dsc(canvas, LV_PART_MAIN, &draw);
       draw.src = &descriptor;
-      draw.opa = LV_OPA_30;
-      draw.recolor = color;
       draw.scale_x = draw.scale_y = side * LV_SCALE_NONE / flights_radar::MAP_SIDE;
       draw.pivot = {0, 0};
       draw.antialias = true;
@@ -2532,9 +2538,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto& radar = radar_[shell.index];
     const auto& definition = shell.definition->definition;
     const ConfigurationHandle handle{shell.token.configuration, shell.token.card};
-    if (!radar.loaded && !definition.radar_map().empty()) {
+    if (!definition.radar_map().empty() &&
+        (!radar.map || radar.map->background != shell.background || radar.map->foreground != shell.foreground)) {
       std::unique_ptr<RadarMapFrame> image(new (std::nothrow) RadarMapFrame);
-      if (image && image->load(definition.radar_map())) radar.map = std::move(image);
+      if (image && image->load(definition.radar_map(), shell.background, shell.foreground))
+        radar.map = std::move(image);
     }
     PageEntityValue data;
     for (size_t ordinal = 0; ordinal < state_.dependency_count(handle); ++ordinal) {
@@ -2608,7 +2616,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (side < 8) return;
     const auto color = lv_obj_get_style_text_color(widgets_[shell.index].button, LV_PART_MAIN);
     const auto& radar = radar_[shell.index];
-    if (radar.map) radar.map->draw(canvas, layer, area, side, color);
+    if (radar.map) radar.map->draw(canvas, layer, area, side);
     const auto circle = [&](float cx, float cy, int32_t size, lv_opa_t fill, lv_opa_t border) {
       lv_draw_rect_dsc_t dsc;
       lv_draw_rect_dsc_init(&dsc);

@@ -163,13 +163,14 @@ static void decodes_the_four_map_opacity_levels() {
   std::string encoded(MAP_OPTION_SIZE, 'A');
   encoded.replace(0, 4, "Gxsb");  // three bytes of 00011011
   std::array<uint8_t, MAP_PIXELS> mask{};
-  assert(decode_map(encoded, mask));
+  const std::array<uint8_t, 4> palette{0, 85, 170, 255};
+  assert(decode_map(encoded, mask, palette));
   for (size_t index = 0; index < 12; ++index)
     assert(mask[index] == (index % 4) * 85);
   assert(mask[12] == 0 && mask.back() == 0);
-  assert(!decode_map(encoded.substr(1), mask));
+  assert(!decode_map(encoded.substr(1), mask, palette));
   encoded[0] = ';';
-  assert(!decode_map(encoded, mask));
+  assert(!decode_map(encoded, mask, palette));
 }
 
 int main() {
