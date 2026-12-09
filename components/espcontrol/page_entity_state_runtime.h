@@ -148,14 +148,7 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
   // A named query still follows this card's declared edges; another card
   // sharing the same channel cannot grant access to an undeclared attribute.
   PageEntityValue read_attribute(ConfigurationHandle card, std::string_view entity,
-                                 std::string_view attribute) {
-    const auto count = dependency_count(card);
-    for (size_t ordinal = 0; ordinal < count; ++ordinal) {
-      const auto value = dependency(card, ordinal);
-      if (value.entity == entity && value.attribute == attribute) return value;
-    }
-    return {};
-  }
+                                 std::string_view attribute);
   std::optional<uint8_t> last_percent(ConfigurationHandle card,size_t ordinal);
   size_t dependency_count(ConfigurationHandle card) const;
   PageEntityMemory memory() const;
@@ -197,6 +190,7 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
     size_t channel_count{0}, edge_count{0}, names_used{0}, values_used{0};
     uint32_t revision{0}, generation{0};
   };
+  static PageEntityValue channel_value(const Slot& slot, const Channel& entry);
   class Counter;
   class Builder;
   static void deliver(void *owner, uint32_t revision, uint32_t channel, std::string_view value);

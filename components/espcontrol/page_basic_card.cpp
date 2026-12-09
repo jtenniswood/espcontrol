@@ -56,11 +56,7 @@ bool available(const PageEntityValue &value) {
 }
 PageEntityValue find(PageEntityStateRuntime &state,ConfigurationHandle handle,
                      std::string_view entity,std::string_view attribute={}) {
-  for(size_t ordinal=0;ordinal<state.dependency_count(handle);++ordinal) {
-    auto value=state.dependency(handle,ordinal);
-    if(value.entity==entity && value.attribute==attribute)return value;
-  }
-  return {};
+  return state.read_attribute(handle, entity, attribute);
 }
 }
 bool basic_card_is_forecast(const PageStore &store,CardId id) {
@@ -958,11 +954,14 @@ BasicCardState read_basic_card(
       result.label = "--";
     else if (!card.label.empty())
       result.label = card.label;
-    else if (!card.access.command &&
-             find(state, handle, card.entity, "friendly_name").status == PageEntityStatus::AVAILABLE)
-      result.label =
-          find(state, handle, card.entity, "friendly_name").value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
     else {
+      if (!card.access.command) {
+        const auto name = find(state, handle, card.entity, "friendly_name");
+        if (name.status == PageEntityStatus::AVAILABLE) {
+          result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+          return result;
+        }
+      }
       const auto* caption = translate ? translate(card.default_label) : nullptr;
       result.label = caption ? caption : card.default_label;
     }

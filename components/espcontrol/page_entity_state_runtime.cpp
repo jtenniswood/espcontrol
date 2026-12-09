@@ -772,7 +772,28 @@ PageEntityValue PageEntityStateRuntime::dependency(ConfigurationHandle card, siz
   if (card.index >= slot.card_count || slot.edge_count == 0) return {};
   const size_t begin = slot.card_offsets[card.index], end = slot.card_offsets[card.index + 1];
   if (ordinal >= end - begin) return {};
-  const auto &entry = slot.channels[slot.edges[begin + ordinal].channel];
+  return channel_value(slot, slot.channels[slot.edges[begin + ordinal].channel]);
+}
+PageEntityValue PageEntityStateRuntime::read_attribute(ConfigurationHandle card, std::string_view entity,
+                                                       std::string_view attribute) {
+  // The graph is stable on the application loop. Check the connection once
+  // per lookup and only construct a borrowed value for the matching edge.
+  if (active_ < 0 || slots_[active_].generation != card.generation) return {};
+  const auto& slot = slots_[active_];
+  if (card.index >= slot.card_count || !slot.edge_count) return {};
+  const auto begin = slot.card_offsets[card.index], end = slot.card_offsets[card.index + 1];
+  if (begin == end) return {};
+  synchronize_connection();
+  for (size_t edge = begin; edge < end; ++edge) {
+    const auto& entry = slot.channels[slot.edges[edge].channel];
+    if (entry.attribute_size == attribute.size() && entry.entity_size == entity.size() &&
+        std::string_view(slot.names + entry.attribute_offset, entry.attribute_size) == attribute &&
+        std::string_view(slot.names + entry.entity_offset, entry.entity_size) == entity)
+      return channel_value(slot, entry);
+  }
+  return {};
+}
+PageEntityValue PageEntityStateRuntime::channel_value(const Slot& slot, const Channel& entry) {
   return {entry.status, {slot.names + entry.entity_offset, entry.entity_size},
       {slot.names + entry.attribute_offset, entry.attribute_size},
       {slot.values + entry.value_offset, entry.value_size}, entry.revision};
