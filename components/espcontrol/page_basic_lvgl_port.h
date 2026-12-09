@@ -616,21 +616,13 @@ class PageBasicLvglPort final:public PageRendererPort {
           has_weather=true;has_forecast=true;if(!forecasts_||!actions_.forecast)return false;
           for(const auto &w:widgets_)if(!w.forecast)return false;
         }
-        if (view.kind == BasicCardKind::CLIMATE) {
-          if (!actions_.climate) return false;
-          if (view.climate.number != ClimateCardNumber::ICON) numeric_sublabel_capacity = 97;
-        }
+        if (view.kind == BasicCardKind::CLIMATE && !actions_.climate) return false;
+        if (uses_numeric_sublabel(view)) numeric_sublabel_capacity = HA_STATE_TEXT_MAX_LEN + 1;
         if (view.supporting_information == BasicSupportingInformation::READING ||
             view.supporting_information == BasicSupportingInformation::MEDIA_PLAYER ||
             view.supporting_information == BasicSupportingInformation::MEDIA_SOURCE ||
             view.supporting_information == BasicSupportingInformation::MEDIA_TYPE)
           number_capacity = std::max(number_capacity, sizeof(BasicCardState::text));
-        if (view.supporting_information == BasicSupportingInformation::STATUS ||
-            view.supporting_information == BasicSupportingInformation::FINISHES_AT ||
-            view.supporting_information == BasicSupportingInformation::TRACK_TITLE ||
-            (view.supporting_information == BasicSupportingInformation::STATE &&
-             (view.media.volume_number || view.kind == BasicCardKind::MEDIA_POSITION)))
-          numeric_sublabel_capacity = 97;
         if(view.kind==BasicCardKind::ACTION&&actions_.action==nullptr)return false;
         if ((view.kind == BasicCardKind::FAN_SWITCH || view.kind == BasicCardKind::FAN_OSCILLATE)) {
           if (!fan_status_ || (!actions_.action && !actions_.device)) return false;
@@ -646,13 +638,15 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (view.kind == BasicCardKind::FAN_DIRECTION && !actions_.action && !actions_.device) return false;
         if (view.kind == BasicCardKind::FAN_PRESET) {
           if (!actions_.control) return false;
-          number_capacity = std::max<size_t>(number_capacity, 257);
+          if (view.supporting_information != BasicSupportingInformation::HIDE)
+            number_capacity = std::max(number_capacity, sizeof(BasicCardState::text));
         }
         if (view.kind == BasicCardKind::ACCESS || view.kind == BasicCardKind::ALARM)
           number_capacity = std::max<size_t>(number_capacity, 97);
         if (view.kind == BasicCardKind::OPTION_SELECT) {
           if (!actions_.control) return false;
-          number_capacity = std::max<size_t>(HA_STATE_TEXT_MAX_LEN + 1, number_capacity);
+          if (view.supporting_information != BasicSupportingInformation::HIDE)
+            number_capacity = std::max(HA_STATE_TEXT_MAX_LEN + 1, number_capacity);
           label_capacity = std::max(label_capacity, view.entity.size() + 1);
         }
         if (view.kind == BasicCardKind::MEDIA_CONTROL &&
@@ -1126,6 +1120,30 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_event_stop_processing(event);
     return true;
   }
+  static void ellipsize(lv_obj_t* label) {
+    // LVGL resets the text offset and schedules a refresh even for the same mode.
+    if (lv_label_get_long_mode(label) != LV_LABEL_LONG_DOT)
+      lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
+  }
+  // Only a large number and a supporting line shown together need two text buffers.
+  // Keep reservation and rendering in sync across all pages sharing these slots.
+  static bool uses_numeric_sublabel(const BasicCardDefinition& card) {
+    using Detail = BasicSupportingInformation;
+    const auto detail = card.supporting_information;
+    switch (card.kind) {
+      case BasicCardKind::CLIMATE:
+        return card.climate.number != ClimateCardNumber::ICON &&
+               (card.climate.label != ClimateCardLabel::OFF || detail == Detail::FAN_MODE || detail == Detail::PRESET);
+      case BasicCardKind::TIMER:
+        return detail == Detail::STATUS || detail == Detail::FINISHES_AT;
+      case BasicCardKind::MEDIA_POSITION:
+        return detail == Detail::STATE || detail == Detail::TRACK_TITLE;
+      case BasicCardKind::MEDIA_CONTROL:
+        return card.media.volume_number && detail == Detail::STATE;
+      default:
+        return false;
+    }
+  }
   void paint(size_t index, PageBindingToken token, bool commit_seen) {
     if(index>=Slots||!same(shells_[index].token,token)||!active_.arena)return;
     auto &s=shells_[index];const auto &w=widgets_[index];
@@ -1244,11 +1262,7 @@ class PageBasicLvglPort final:public PageRendererPort {
          definition.kind == BasicCardKind::LIGHT_TEMPERATURE);
     const auto supporting_text = value.supporting_text();
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
-        (definition.kind == BasicCardKind::CLIMATE ||
-         definition.supporting_information == BasicSupportingInformation::STATUS ||
-         definition.supporting_information == BasicSupportingInformation::STATE ||
-         definition.supporting_information == BasicSupportingInformation::FINISHES_AT ||
-         definition.supporting_information == BasicSupportingInformation::TRACK_TITLE);
+                                  uses_numeric_sublabel(definition);
     const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
@@ -1311,15 +1325,14 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_align(w.label, LV_ALIGN_BOTTOM_LEFT);
       lv_obj_set_x(w.label, 0);
       lv_obj_set_width(w.label, lv_pct(100));
-      if (lv_label_get_long_mode(w.label) != LV_LABEL_LONG_DOT)
-        lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
+      ellipsize(w.label);
     }
     if (s.stacked_reading || definition.kind == BasicCardKind::FLIGHTS) {
       lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
       if (!s.stacked_reading) {
         lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
         lv_obj_set_width(w.label, lv_pct(100));
-        lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
+        ellipsize(w.label);
       }
       if (s.stacked_reading) {
         lv_obj_set_style_text_font(w.unit, sublabel_font, LV_PART_MAIN);
@@ -1334,7 +1347,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (text_reading || percent_value) {
           lv_obj_set_width(w.sensor_container, lv_pct(100));
           lv_obj_set_width(w.value, lv_pct(100));
-          lv_label_set_long_mode(w.value, LV_LABEL_LONG_DOT);
+          ellipsize(w.value);
         }
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       } else {
@@ -1350,7 +1363,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
       lv_obj_set_height(w.icon, height);
-      lv_label_set_long_mode(w.icon, LV_LABEL_LONG_DOT);
+      ellipsize(w.icon);
       write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
       lv_obj_align(w.icon, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
@@ -1361,13 +1374,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     } else {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
-    }
-    const bool option = definition.kind == BasicCardKind::OPTION_SELECT;
-    if (option) {
-      lv_obj_set_width(w.sensor_container, lv_pct(100));
-      lv_obj_set_width(w.value, lv_pct(100));
-      if (lv_label_get_long_mode(w.value) != LV_LABEL_LONG_DOT)
-        lv_label_set_long_mode(w.value, LV_LABEL_LONG_DOT);
     }
     if (s.bound_title) position_reading_title(s);
     const auto clock_layout =
@@ -1615,19 +1621,22 @@ class PageBasicLvglPort final:public PageRendererPort {
            (temperature_ && temperature_->revision() != seen_temperature_) ||
            (number_slider_ && number_slider_->revision() != seen_number_slider_) ||
            (percent_slider_ && percent_slider_->revision() != seen_percent_slider_) ||
-           (fan_status_ && fan_status_->revision() != seen_fan_status_) ||
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
            theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
            (media_ && media_->revision() != seen_media_) ||
            (artwork_ && artwork_->revision() != seen_artwork_);
     if (global_change) return true;
-    if (state_.revision() == seen_state_) return false;
-    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
+    // Entity changes already cover persistent fan captions. Only temporary fan
+    // titles need an extra repaint when the three-second status message expires.
+    fan_titles_changed_ = fan_status_ && fan_status_->revision() != seen_fan_status_;
+    if (!fan_titles_changed_ && state_.revision() == seen_state_) return false;
+    // Keep both change indicators stable while the first paint advances the revisions.
     entity_update_since_ = seen_state_;
     for (size_t index = 0; index < Slots; ++index)
       if (shell_changed(index)) return true;
     seen_state_ = state_.revision();
+    if (fan_status_) seen_fan_status_ = fan_status_->revision();
     return false;
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
@@ -1636,6 +1645,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!entity_update_since_) return true;
     const auto& shell = shells_[index];
     if (!shell.definition || !shell.token.binding) return false;
+    const auto& card = shell.definition->definition;
+    if (fan_titles_changed_ && (card.kind == BasicCardKind::FAN_SWITCH || card.kind == BasicCardKind::FAN_OSCILLATE) &&
+        card.supporting_information != BasicSupportingInformation::STATUS) return true;
     const auto generation = shell.token.configuration;
     if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
     for (size_t child = 0; child < shell.definition->summary_count; ++child)
@@ -2711,8 +2723,8 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_width(w.sensor_container, lv_pct(100));
         lv_obj_set_width(w.value, lv_pct(100));
         lv_obj_set_style_max_height(w.value, font->line_height, LV_PART_MAIN);
-        lv_label_set_long_mode(w.value, LV_LABEL_LONG_DOT);
-        lv_label_set_long_mode(w.label, LV_LABEL_LONG_DOT);
+        ellipsize(w.value);
+        ellipsize(w.label);
         write(w.unit, shell.unit, active_.unit_capacity, {});
         write(w.value, shell.number, active_.number_capacity, age);
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
@@ -3295,12 +3307,13 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageStore store_;
   bool initialized_{false}, media_layout_dirty_{false}, media_finishing_{false}, seen_screen_locked_{false};
   bool input_covered_{false}, input_cancel_pending_{false}, input_settling_{false};
+  mutable bool fan_titles_changed_{false};
   size_t callbacks_{0};
   uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
       seen_timer_{0}, seen_temperature_{0}, seen_number_slider_{0}, seen_percent_slider_{0},
-      seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
+      seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
       seen_media_{0}, seen_artwork_{0};
-  mutable uint64_t seen_state_{0};
+  mutable uint64_t seen_state_{0}, seen_fan_status_{0};
   mutable std::optional<uint64_t> entity_update_since_;
   PageBasicMemory memory_;
 };

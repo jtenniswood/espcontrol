@@ -290,14 +290,15 @@ struct Fixture {
                                         std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
     const std::string cards[] = {";Modes;Auto;Auto;indicator;;subpage;;",
                                  "fan.room;;Auto;Auto;;;fan_switch;;",
-                                 "fan.room;;Auto;Auto;;;fan_oscillate;;"};
-    for (size_t i = 0; i < 3; ++i)
+                                 "fan.room;;Auto;Auto;;;fan_oscillate;;",
+                                 "fan.room;Fan power;Auto;Auto;;;fan_switch;;supporting_information=status"};
+    for (size_t i = 0; i < std::size(cards); ++i)
       assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
                                   cards[i].size()) == PanelConfigStatus::OK);
     const std::string child = "~B,1,2|B,fan.room,,Auto,Auto,,,,|O,fan.room,,Auto,Auto,,,,";
     assert(writer.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
            PanelConfigStatus::OK);
-    const std::string key = "button_order", order = "1,2,3";
+    const std::string key = "button_order", order = "1,2,3,4";
     assert(writer.append_setting(reinterpret_cast<const uint8_t*>(key.data()), key.size(),
                                  reinterpret_cast<const uint8_t*>(order.data()),
                                  order.size()) == PanelConfigStatus::OK);
@@ -1725,6 +1726,17 @@ void fan_status_profile(const DeviceUiLimits& limits) {
     PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
                                   actions.callbacks(), nullptr, nullptr, nullptr, nullptr, nullptr, &fan);
     assert(port.initialize());
+    // An icon card uses the existing value label. It needs no second numeric text buffer.
+    const auto prepared_bytes = [&](std::string_view config) {
+      Fixture sample(limits, config);
+      assert(port.prepare(sample.store, Slots));
+      const auto bytes = port.memory().staged_bytes;
+      port.discard_prepared();
+      return bytes;
+    };
+    const auto plain = prepared_bytes("fan.room;Fan;Auto;Auto;;;fan_oscillate;;");
+    const auto detailed = prepared_bytes("fan.room;Fan;Auto;Auto;;;fan_oscillate;;supporting_information=status");
+    assert(plain == detailed);
     std::array<lv_obj_t*, Slots * 4> labels{};
     size_t index = 0;
     for (const auto& w : widgets)
@@ -1748,6 +1760,25 @@ void fan_status_profile(const DeviceUiLimits& limits) {
            lv_obj_has_state(widgets[2].button, LV_STATE_CHECKED));
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "On") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Oscillating") == 0);
+    assert(std::string_view(lv_label_get_text(widgets[3].label)) == "Fan power");
+    assert(std::string_view(lv_label_get_text(widgets[3].value)) == "On");
+    // When the temporary titles expire, only the two temporary titles need repainting.
+    fan_status_tick += 3000;
+    const PageRendererPort& updates = port;
+    assert(updates.state_changed());
+    assert(!updates.shell_changed(0) && updates.shell_changed(1) && updates.shell_changed(2) &&
+           !updates.shell_changed(3));
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[1].label)) == "Bedroom");
+    assert(std::string_view(lv_label_get_text(widgets[2].label)) == "Bedroom");
+    assert(!updates.state_changed());
+    subscriptions.send("fan.room", "", "off");
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[3].value)) == "Off");
+    subscriptions.send("fan.room", "", "on");
+    subscriptions.send("fan.room", "oscillating", "no");
+    subscriptions.send("fan.room", "oscillating", "yes");
+    renderer.update_visible();
     click(widgets[1].button);
     click(widgets[2].button);
     assert(actions.commands == 2 && renderer.valid(actions.last));

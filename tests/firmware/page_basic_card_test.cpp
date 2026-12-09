@@ -1615,6 +1615,27 @@ void fan_status_profile(const DeviceUiLimits& limits) {
     fan_status_tick += 3000;
     fan.loop();
     assert(read().label == "Bedroom");
+    // Persistent status must agree with the fan runtime, even after the temporary title expires.
+    definition.supporting_information = BasicSupportingInformation::STATUS;
+    const auto check_status = [&](std::string_view expected) {
+      const auto value = read();
+      assert(value.label == "Bedroom" && value.supporting_text() == expected);
+    };
+    check_status(power ? "On" : "Oscillating");
+    transport.send("fan.room", "oscillating", "yes");
+    check_status(power ? "On" : "Oscillating");
+    transport.send("fan.room", "oscillating", "not reported");
+    check_status(power ? "On" : "Unsupported");
+    transport.send("fan.room", "oscillating", "no");
+    check_status(power ? "On" : "Still");
+    transport.send("fan.room", "", "unavailable");
+    check_status("Unavailable");
+    transport.send("fan.room", "", "on");
+    transport.send("fan.room", "oscillating", "true");
+    fan_status_tick += 3000;
+    fan.loop();
+    check_status(power ? "On" : "Oscillating");
+    definition.supporting_information = BasicSupportingInformation::OFF;
     transport.send("fan.room", "friendly_name", "");
     assert(read().label.empty());
     transport.send("fan.room", "oscillating", "unavailable");

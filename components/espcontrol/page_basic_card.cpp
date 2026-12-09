@@ -1200,6 +1200,7 @@ static BasicCardState read_basic_card_base(
       const auto* text = translate ? translate("Option") : nullptr;
       result.label = text ? text : "Option";
     }
+    if (card.supporting_information == BasicSupportingInformation::HIDE) return result;
     const auto primary = find(state, handle, card.entity);
     const auto value = available(primary) && !equal_state(primary.value, {})
                            ? primary.value.substr(0, HA_STATE_TEXT_MAX_LEN)
@@ -1213,51 +1214,55 @@ static BasicCardState read_basic_card_base(
   if (card.kind == BasicCardKind::FAN_SWITCH || card.kind == BasicCardKind::FAN_OSCILLATE) {
     const auto snapshot = fan_status ? fan_status->read(handle) : PageFanStatusSnapshot{};
     result.on = snapshot.on;
-    const auto primary = find(state, handle, card.entity);
-    if (primary.status == PageEntityStatus::EXHAUSTED ||
-        (card.kind == BasicCardKind::FAN_OSCILLATE &&
-         find(state, handle, card.entity, "oscillating").status == PageEntityStatus::EXHAUSTED)) {
-      result.on = false;
-      const char* key = primary.status == PageEntityStatus::EXHAUSTED ? "Unavailable" : "Unsupported";
-      const auto* translated = translate ? translate(key) : nullptr;
-      result.label = translated ? translated : key;
-      return result;
+    const bool exhausted = find(state, handle, card.entity).status == PageEntityStatus::EXHAUSTED;
+    const bool oscillation_exhausted = !exhausted && card.kind == BasicCardKind::FAN_OSCILLATE &&
+        find(state, handle, card.entity, "oscillating").status == PageEntityStatus::EXHAUSTED;
+    if (exhausted || oscillation_exhausted) result.on = false;
+    const bool persistent = card.supporting_information == BasicSupportingInformation::STATUS;
+    if (persistent || exhausted || oscillation_exhausted || snapshot.showing) {
+      // Use the same interpretation of HA values for the button and its caption.
+      const auto status = exhausted ? PageFanStatus::UNAVAILABLE
+                        : oscillation_exhausted ? PageFanStatus::UNSUPPORTED : snapshot.status;
+      const auto* key = PageFanStatusRuntime::text(status);
+      const auto* caption = translate ? translate(key) : nullptr;
+      (persistent ? result.sublabel : result.label) = caption ? caption : key;
+      if (!persistent) return result;
     }
-    const char* key = snapshot.showing ? PageFanStatusRuntime::text(snapshot.status) : card.default_label;
     result.label = card.label;
-    if (snapshot.showing || result.label.empty()) {
+    if (result.label.empty()) {
       const auto name = find(state, handle, card.entity, "friendly_name");
-      if (!snapshot.showing && card.label.empty() && name.status == PageEntityStatus::AVAILABLE)
+      const bool use_name = persistent ? available(name) && !name.value.empty()
+                                       : name.status == PageEntityStatus::AVAILABLE;
+      if (use_name)
         result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
-      else {
-        const auto* translated = translate && key ? translate(key) : nullptr;
-        result.label = translated ? translated : key ? key : "";
-      }
+      else if (card.default_label)
+        result.label = basic_card_default_label(card, translate);
     }
     return result;
   }
   if (card.kind == BasicCardKind::FAN_DIRECTION || card.kind == BasicCardKind::FAN_PRESET) {
     const bool direction = card.kind == BasicCardKind::FAN_DIRECTION;
-    const auto primary = find(state, handle, card.entity);
+    const bool direction_title = direction && card.supporting_information == BasicSupportingInformation::OFF;
     const auto field = find(state, handle, card.entity, direction ? "direction" : "preset_mode");
     const auto value = field.status == PageEntityStatus::AVAILABLE
                            ? field.value.substr(0, HA_SHORT_STATE_MAX_LEN)
                            : std::string_view{};
     result.on = direction ? fan_mode_equal(value, "reverse") : fan_mode_preset_active(value);
-    if (!direction || card.supporting_information == BasicSupportingInformation::HIDE) {
+    if (!direction_title) {
       result.label = card.label;
       if (result.label.empty()) {
         const auto name = find(state, handle, card.entity, "friendly_name");
-        if (name.status == PageEntityStatus::AVAILABLE)
+        if (available(name))
           result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
       }
       if (result.label.empty()) result.label = basic_card_default_label(card, translate);
     }
+    if (card.supporting_information == BasicSupportingInformation::HIDE) return result;
     const auto label = [&](const char* key) {
       const auto* translated = translate ? translate(key) : nullptr;
-      (direction ? result.label : result.sublabel) = translated ? translated : key;
+      (direction_title ? result.label : result.sublabel) = translated ? translated : key;
     };
-    if (direction && card.supporting_information == BasicSupportingInformation::HIDE) return result;
+    const auto primary = find(state, handle, card.entity);
     if (!available(primary) || equal_state(primary.value, {})) {
       label("Unavailable");
       return result;
@@ -1286,8 +1291,8 @@ static BasicCardState read_basic_card_base(
       std::memmove(result.text, translated, length);
       result.text[length] = '\0';
     }
-    result.formatted_label = direction;
-    result.formatted_sublabel = !direction;
+    result.formatted_label = direction_title;
+    result.formatted_sublabel = !direction_title;
     return result;
   }
   if (card.kind == BasicCardKind::MEDIA_NOW_PLAYING || card.kind == BasicCardKind::MEDIA_COVER_ART) {
@@ -1905,7 +1910,8 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
     const auto source = kind == BasicCardKind::TOGGLE || kind == BasicCardKind::ACTION ? card.entity : card.sensor;
     stable_title(source, kind == BasicCardKind::FOLDER ? "Subpage" : kind == BasicCardKind::ACTION ? "Action" : "Sensor");
   } else if (detail == Detail::STATUS) {
-    if (kind == BasicCardKind::TIMER) return;
+    if (kind == BasicCardKind::TIMER || kind == BasicCardKind::FAN_SWITCH ||
+        kind == BasicCardKind::FAN_OSCILLATE || kind == BasicCardKind::FAN_DIRECTION) return;
     if (kind == BasicCardKind::SCREEN_LOCK) {
       result.label = translated("Screen Lock");
       result.sublabel = translated(screen_locked ? "Locked" : "Unlocked");
@@ -1929,21 +1935,10 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
     }
     if (kind == BasicCardKind::CLEANING && card.cleaning.mode == cleaning::Mode::STATUS) return;
     const auto primary = find(state, handle, card.entity);
-    const auto attr = kind == BasicCardKind::FAN_DIRECTION ? "direction" : "oscillating";
     if (!available(primary) || primary.value.empty()) {
       result.sublabel = translated("Unavailable");
       result.formatted_sublabel = false;
-    } else if (kind == BasicCardKind::FAN_DIRECTION || kind == BasicCardKind::FAN_OSCILLATE) {
-      const auto reading = find(state, handle, card.entity, attr);
-      if (!available(reading) || reading.value.empty()) {
-        result.sublabel = translated("Unsupported");
-      } else if (kind == BasicCardKind::FAN_DIRECTION) {
-        result.formatted_sublabel = result.formatted_label;
-        if (!result.formatted_sublabel) result.sublabel = result.label;
-      } else {
-        result.sublabel = translated(on(reading.value) ? "Oscillating" : "Still");
-      }
-    } else if (kind == BasicCardKind::FAN_SWITCH || kind == BasicCardKind::TOGGLE) {
+    } else if (kind == BasicCardKind::TOGGLE) {
       result.sublabel = translated(result.on ? "On" : "Off");
     } else if (kind == BasicCardKind::CLEANING) {
       const auto* caption = cleaning::state_label(primary.value, card.cleaning.mower);
