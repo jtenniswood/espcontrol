@@ -2,6 +2,7 @@ import type { CardRegistry, CardUiServices } from "../application/card_registry"
 import { iconSlug } from "../application/ui_primitives";
 import { FLIGHTS_TITLES } from "../generated/flights_titles";
 import { state } from "../state/app_instance";
+import { RADAR_MAP_RANGE, radarMapPreview, readRadarMap, validRadarMap } from "../model/flights_radar_map";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
   cardContractAllowInSubpage,
@@ -122,8 +123,60 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
           function (this: HTMLSelectElement) {
             b.options = setConfigOptionValue(b.options, "range", this.value === "auto" ? "" : this.value);
             helpers.saveField("options", b.options);
+            cardUi.renderPreview();
           });
         panel.appendChild(rangeField.field);
+
+        const mapField = document.createElement("div");
+        const mapInput = document.createElement("input");
+        mapInput.type = "file";
+        mapInput.accept = "image/png,image/jpeg,image/webp";
+        mapInput.id = helpers.idPrefix + "radar-map";
+        const mapLabel = document.createElement("label");
+        mapLabel.htmlFor = mapInput.id;
+        mapLabel.textContent = "Map background";
+        const hint = document.createElement("p");
+        hint.className = "sp-setting-note";
+        hint.textContent = "Use a square, north-up map covering 50 × 50 km around Home Assistant’s home zone.";
+        const mapStatus = document.createElement("p");
+        mapStatus.className = "sp-setting-note";
+        mapStatus.setAttribute("role", "status");
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove map";
+        remove.className = "sp-btn-secondary";
+        const saveMap = (map: string) => {
+          b.options = setConfigOptionValue(b.options, "radar_map", map);
+          helpers.saveField("options", b.options);
+          remove.hidden = !map;
+          cardUi.renderPreview();
+        };
+        remove.hidden = !validRadarMap(configOptionValue(b.options, "radar_map"));
+        remove.addEventListener("click", () => {
+          saveMap("");
+          mapStatus.textContent = "";
+        });
+        mapInput.addEventListener("change", async () => {
+          const file = mapInput.files?.[0];
+          if (!file) return;
+          mapInput.disabled = true;
+          try {
+            const map = await readRadarMap(file);
+            if (!mapField.isConnected) return;
+            saveMap(map);
+            mapStatus.textContent = "Map ready to save.";
+          } catch (error) {
+            mapStatus.textContent = error instanceof Error ? error.message : "Could not read the map image.";
+          } finally {
+            mapInput.disabled = false;
+            mapInput.value = "";
+          }
+        });
+        const syncMapField = () => { mapField.hidden = rangeField.select.value !== RADAR_MAP_RANGE; };
+        rangeField.select.addEventListener("change", syncMapField);
+        mapField.append(mapLabel, mapInput, hint, mapStatus, remove);
+        panel.appendChild(mapField);
+        syncMapField();
       }
 
       helpers.renderCardIconPicker(panel, b, helpers, {
@@ -161,9 +214,14 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         ? entityName[0].toUpperCase() + entityName.slice(1)
         : "Flights");
       if (area === "radar_view") {
+        const map = configOptionValue(b.options, "range") === RADAR_MAP_RANGE
+          ? radarMapPreview(configOptionValue(b.options, "radar_map")) : "";
+        const background = map
+          ? '<span class="sp-flights-radar-map" aria-hidden="true" style="mask-image:url(' + map + ')"></span>'
+          : "";
         return {
           buttonClass: "sp-flights-card sp-flights-card-radar",
-          iconHtml: RADAR_PREVIEW_HTML + '<span class="sp-flights-reading">' +
+          iconHtml: background + RADAR_PREVIEW_HTML + '<span class="sp-flights-reading">' +
             '<span class="sp-flights-count">3</span>' +
             '<span class="sp-flights-sublabel sp-card-sublabel">' + helpers.escHtml(name) + '</span></span>',
           labelHtml: "",
