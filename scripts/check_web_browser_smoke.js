@@ -1233,10 +1233,36 @@ async function assertConfiguratorEfficiency(browser, testCase) {
   try {
     await installRoutes(context, testCase.slug);
     const searches = [];
+    const browseCursors = [];
+    const lights = Array.from({ length: 91 }, (_, index) => ({
+      entity_id: "light.fixture_" + index,
+      name: "Fixture " + String(index).padStart(2, "0"),
+      area_name: index === 90 ? null : index < 42 ? "Hall" : "Office",
+      device_name: index === 89 ? "Reading corner" : null,
+    }));
     let finishOldSearch;
     const oldSearch = new Promise(resolve => { finishOldSearch = resolve; });
     await context.route("**/api/v1/ha/entities/search?*", async route => {
-      const query = new URL(route.request().url()).searchParams.get("query");
+      const params = new URL(route.request().url()).searchParams;
+      const query = params.get("query");
+      if (query === "") {
+        const cursor = Number(params.get("cursor"));
+        browseCursors.push(cursor);
+        if (browseCursors.length === 1) return route.fulfill({ status: 503, json: { error: "Offline" } });
+        return route.fulfill({ json: { status: "pending", request_id: 100 + cursor } });
+      }
+      if (Number(params.get("request_id")) >= 100) {
+        const cursor = Number(params.get("request_id")) - 100;
+        const entities = lights.slice(cursor, cursor + 25);
+        if (cursor === 75) entities.push(
+          { entity_id: "light.hidden", name: "Hidden", hidden: true },
+          { entity_id: "light.disabled", name: "Disabled", disabled: true },
+          { entity_id: "sensor.other", name: "Wrong type" },
+          lights[0],
+        );
+        return route.fulfill({ json: { protocol_version: 1, entities,
+          next_cursor: cursor + 25 < lights.length ? cursor + 25 : null } });
+      }
       if (query) {
         searches.push(query);
         if (query === "old") {
@@ -1324,6 +1350,36 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await entity.blur();
     await page.waitForTimeout(250);
     assert.deepStrictEqual(searches, ["old", "desk"], "Blur cancels a pending lookup");
+
+    await entity.focus();
+    const list = page.locator(".sp-entity-dropdown.sp-open");
+    await list.locator(".sp-entity-catalog-error").waitFor();
+    assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
+    assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
+    await list.getByText("Retry search", { exact: true }).click();
+    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
+    await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await options.nth(90).waitFor({ state: "attached" });
+    assert.equal(await options.count(), 91, "Scrolling reaches every compatible, visible entity once");
+    assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
+    assert.equal(await options.last().getAttribute("title"), "light.fixture_90");
+    await entity.fill("office");
+    assert.equal(await options.count(), 48, "Area filtering includes results beyond the old cap");
+    assert.equal(await list.evaluate(el => el.scrollTop), 0);
+    await entity.fill("reading corner");
+    assert.equal(await options.count(), 1, "Filter by the Home Assistant device name");
+    await entity.press("ArrowDown");
+    await entity.press("Enter");
+    assert.equal(await entity.inputValue(), "light.fixture_89");
+    assert.equal(await entity.getAttribute("aria-expanded"), "false");
+    await entity.click();
+    assert.equal(await entity.inputValue(), "light.fixture_89");
+    await options.nth(18).click();
+    assert.equal(await entity.inputValue(), "light.fixture_18", "Reopen a filled field and choose another entity");
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "A loaded list filters locally");
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75], "Reopening reuses the complete list");
   } finally {
     await context.close();
   }
