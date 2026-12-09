@@ -10,6 +10,7 @@
 namespace espcontrol::pages {
 namespace {
 constexpr uint8_t REQUIRE_METADATA = 1, REQUIRE_PROGRESS = 2, REQUIRE_DETAILS = 4, REQUIRE_PRIMARY_COVER = 8, REQUIRE_TITLE = 16;
+constexpr uint8_t TITLE_ROLES = REQUIRE_DETAILS | REQUIRE_TITLE;
 constexpr uint16_t TITLE_BIT = 1u << 2, ARTIST_BIT = 1u << 3;
 constexpr uint16_t CONTENT_BITS = (1u << 0) | TITLE_BIT | ARTIST_BIT;
 std::string_view configured_entity(const PageStore& store, CardId card) {
@@ -213,8 +214,9 @@ bool PageMediaStateRuntime::prepare(const PageStore& store) {
       source->fresh &= ~discard;
       source->present &= ~discard;
       source->input = {};
+    }
+    if (!(source->requirements & TITLE_ROLES)) {
       source->content_fingerprint = 0;
-      source->content_kind = source->type_kind = media::MediaItemKind::UNKNOWN;
       source->title_awaiting_refresh = source->metadata_refresh = false;
     }
   }
@@ -271,7 +273,6 @@ void PageMediaStateRuntime::synchronize() {
       advance_seek(source);
       source.input = {};
       source.content_fingerprint = 0;
-      source.content_kind = source.type_kind = media::MediaItemKind::UNKNOWN;
       source.title_awaiting_refresh = source.metadata_refresh = false;
       source.resync = source.role_refresh = false;
     }
@@ -318,7 +319,6 @@ void PageMediaStateRuntime::observed_update(uint32_t generation, std::string_vie
       source->artwork_content = 0;
       source->input.invalidate_content();
       source->content_fingerprint = 0;
-      source->content_kind = source->type_kind = media::MediaItemKind::UNKNOWN;
       source->title_awaiting_refresh = source->metadata_refresh = false;
     }
     if ((source->requirements & REQUIRE_METADATA) && next_usable &&
@@ -415,29 +415,26 @@ void PageMediaStateRuntime::observed_update(uint32_t generation, std::string_vie
       }
       source->title_awaiting_refresh = false;
     } else if (attribute == "media_content_type") {
-      source->type_kind = media::media_item_kind_from_token_view(metadata);
-      if (source->type_kind == media::MediaItemKind::VIDEO) {
+      if (media::media_item_kind_from_token_view(metadata) == media::MediaItemKind::VIDEO) {
         source->fresh &= ~ARTIST_BIT;
         source->present &= ~ARTIST_BIT;
       }
-    } else if (attribute == "media_content_id") {
-      const auto fingerprint =
-          present ? media::media_content_identity_fingerprint(value.data(), value.size()) : 0;
-      auto kind = media::media_item_kind_view(metadata);
-      if (kind == media::MediaItemKind::UNKNOWN) kind = source->type_kind;
-      const auto decision = media::media_metadata_clear_decision(source->content_fingerprint,
-                                                                 source->content_kind, fingerprint, kind);
-      if (present) {
-        source->content_fingerprint = fingerprint;
-        source->content_kind = kind;
-      }
-      if (decision.item_changed) {
-        source->fresh &= ~(TITLE_BIT | ARTIST_BIT);
-        source->present &= ~(TITLE_BIT | ARTIST_BIT);
-        source->title_awaiting_refresh = true;
-        source->title_refresh_started_ms = transport_.now_ms();
-        source->metadata_refresh = true;
-      }
+    }
+  }
+  if (attribute == "media_title" && !(source->requirements & REQUIRE_DETAILS) && present)
+    source->metadata_refresh = false;  // The new title arrived before the next loop.
+  // Keep the last identity through transient empty IDs. Position cards only
+  // need the fingerprint, so skip URI classification and artist refreshes.
+  if (attribute == "media_content_id" && present && (source->requirements & TITLE_ROLES)) {
+    const auto fingerprint = media::media_content_identity_fingerprint(value.data(), value.size());
+    const bool changed = media::media_item_changed(source->content_fingerprint, fingerprint);
+    source->content_fingerprint = fingerprint;
+    if (changed) {
+      source->fresh &= ~(TITLE_BIT | ARTIST_BIT);
+      source->present &= ~(TITLE_BIT | ARTIST_BIT);
+      source->title_awaiting_refresh = (source->requirements & REQUIRE_DETAILS) != 0;
+      source->title_refresh_started_ms = transport_.now_ms();
+      source->metadata_refresh = true;
     }
   }
   source->fresh |= bit;
@@ -549,7 +546,7 @@ void PageMediaStateRuntime::loop() {
     ticking |= (source.requirements & REQUIRE_PROGRESS) && source.clock.playing && source.clock.has_position;
     reannounce |= (source.requirements & REQUIRE_METADATA) && source.resync && usable(source.state) &&
                   !(source.present & CONTENT_BITS);
-    reannounce |= (source.requirements & REQUIRE_DETAILS) && source.metadata_refresh &&
+    reannounce |= (source.requirements & TITLE_ROLES) && source.metadata_refresh &&
                   (!source.state_known || usable(source.state));
     if (source.role_refresh && (!source.state_known || usable(source.state))) {
       reannounce = true;

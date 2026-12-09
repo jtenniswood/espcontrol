@@ -97,8 +97,6 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
     media::MediaInputState input;
     uint64_t content_fingerprint{0};
     uint32_t title_refresh_started_ms{0}, group_revision{0}, seek_revision{0};
-    media::MediaItemKind content_kind{media::MediaItemKind::UNKNOWN},
-        type_kind{media::MediaItemKind::UNKNOWN};
     bool title_awaiting_refresh{false}, metadata_refresh{false};
   };
   static constexpr uint16_t NO_SOURCE = UINT16_MAX;

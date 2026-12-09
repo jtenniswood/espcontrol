@@ -105,7 +105,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     for (size_t i = 0; i < Slots; ++i) {
       const auto& r = records_[i];
       if (!r.token.binding || !environment_.visible(r.token)) continue;
-      const auto tile = snapshot(r.token);
+      const auto tile = snapshot_at(i, r.token);
       if (tile.pending || tile.status == PageImageTileStatus::LOADING) return {};
       if (tile.status != PageImageTileStatus::READY || tile.animated || r.dirty || r.selected.empty()) continue;
       if (!selected.asset || (preferred.generation == r.token.configuration && preferred.index == r.token.card))
@@ -286,31 +286,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     ++revision_;
   }
   PageImageTileSnapshot snapshot(PageBindingToken token) const {
-    const auto slot = find(token);
-    if (slot == Slots || !images_.owns(slot, token)) return {};
-    const auto& r = records_[slot];
-    const auto image = images_.snapshot(slot, token);
-    PageImageTileSnapshot result{true, image.pending, image.ready || !r.selected.empty()};
-    if (r.exhausted || r.policy.unavailable || r.stale_unavailable ||
-        (image.failed && (!r.request_scheduled || !image.ready)))
-      return result;
-    if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
-      result.status = PageImageTileStatus::READY;
-      result.asset = image.asset;
-      result.animated = image.animated;
-      if (r.source.show_age && r.policy.last_tile_completed) {
-        const auto elapsed = (now_() - r.policy.last_tile_completed) / 1000;
-        result.age_seconds = elapsed < 60 ? elapsed : elapsed - elapsed % 60;
-      } else if (r.source.show_image_age && epoch_ && r.applied_image_epoch > 0) {
-        const auto elapsed = epoch_() - r.applied_image_epoch;
-        if (elapsed >= 0 && elapsed < UINT32_MAX)
-          result.age_seconds = static_cast<uint32_t>(elapsed < 60 ? elapsed : elapsed - elapsed % 60);
-      }
-      return result;
-    }
-    if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
-      result.status = PageImageTileStatus::LOADING;
-    return result;
+    return snapshot_at(find(token), token);
   }
   uint64_t revision() const {
     return revision_ + images_.revision();
@@ -346,8 +322,9 @@ class PageImageTileRuntime final : public PageEntityObserver {
     }
   }
   void refresh() {
-    for (auto& r : records_) {
-      if (!r.token.binding || delegated(r) || !images_.owns(find(r.token), r.token) ||
+    for (size_t slot = 0; slot < Slots; ++slot) {
+      auto& r = records_[slot];
+      if (!r.token.binding || delegated(r) || !images_.owns(slot, r.token) ||
           !environment_.visible(r.token) || environment_.expanded(r.token))
         continue;
       r.dirty = r.forced = true;
@@ -360,7 +337,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
       maintain(slot);
       auto& r = records_[slot];
       if (!r.token.binding) continue;
-      const auto surface = snapshot(r.token);
+      const auto surface = snapshot_at(slot, r.token);
       if (surface.status != r.status || surface.age_seconds != r.age_seconds) {
         r.status = surface.status;
         r.age_seconds = surface.age_seconds;
@@ -507,6 +484,32 @@ class PageImageTileRuntime final : public PageEntityObserver {
   std::string source_url(const Record& r) {
     return page_image_select_source(state_, {r.token.configuration, r.token.card}, r.source.entity, r.kind,
                                     r.policy.picture_event, environment_.base_url());
+  }
+  PageImageTileSnapshot snapshot_at(size_t slot, PageBindingToken token) const {
+    if (slot == Slots || !images_.owns(slot, token)) return {};
+    const auto& r = records_[slot];
+    const auto image = images_.snapshot(slot, token);
+    PageImageTileSnapshot result{true, image.pending, image.ready || !r.selected.empty()};
+    if (r.exhausted || r.policy.unavailable || r.stale_unavailable ||
+        (image.failed && (!r.request_scheduled || !image.ready)))
+      return result;
+    if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
+      result.status = PageImageTileStatus::READY;
+      result.asset = image.asset;
+      result.animated = image.animated;
+      if (r.source.show_age && r.policy.last_tile_completed) {
+        const auto elapsed = (now_() - r.policy.last_tile_completed) / 1000;
+        result.age_seconds = elapsed < 60 ? elapsed : elapsed - elapsed % 60;
+      } else if (r.source.show_image_age && epoch_ && r.applied_image_epoch > 0) {
+        const auto elapsed = epoch_() - r.applied_image_epoch;
+        if (elapsed >= 0 && elapsed < UINT32_MAX)
+          result.age_seconds = static_cast<uint32_t>(elapsed < 60 ? elapsed : elapsed - elapsed % 60);
+      }
+      return result;
+    }
+    if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
+      result.status = PageImageTileStatus::LOADING;
+    return result;
   }
   void maintain(size_t slot) {
     auto& r = records_[slot];
