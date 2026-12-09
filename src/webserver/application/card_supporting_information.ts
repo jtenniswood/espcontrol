@@ -1,3 +1,5 @@
+import type { CardConfig } from "../contracts/types";
+import { coverCommandMode } from "./config_cover_contract";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import { cardContractOptionSpec } from "./config_option_core";
 
@@ -30,7 +32,24 @@ const labels: Record<string, string> = {
 };
 
 const modalMediaModes = ["off", "state"];
-const playlistSupportingModes = ["off", "source", "player", "media_type"];
+// The first mode is the stored default. The dropdown independently puts Off first.
+// Stable lists also let the editor detect changes without rebuilding an open select.
+const modes = {
+    none: [],
+    reading: ["off", "reading"],
+    value: ["show", "off"],
+    status: ["off", "status"],
+    cover: ["off", "status", "position"],
+    direction: ["title", "off", "status"],
+    robotStatus: ["status", "off", "battery"],
+    robotAction: ["off", "status", "battery"],
+    playlist: ["off", "source", "player", "media_type"],
+    position: ["off", "state", "track_title"],
+    speakers: ["off", "group"],
+    weather: ["off", "temperature", "apparent_temperature", "humidity"],
+    image: ["off", "age", "image_age"],
+    camera: ["off", "age"],
+} as const;
 
 export function supportingInformation(type: string, options: unknown): string {
     const value = configOptionValue(options, option);
@@ -66,63 +85,66 @@ export function renderSupportingInformation(panel: HTMLElement, card: any, helpe
         });
 }
 
-export function additionalSupportingModes(card: any): readonly string[] {
-    const type = card.type || "";
-    const mode = card.sensor || "";
-    const options = card.options || "";
-    switch (type) {
-        case "": return mode ? ["off", "reading"] : [];
+export function additionalSupportingModes(card: Partial<CardConfig>): readonly string[] {
+    const mode = card.sensor;
+    switch (card.type || "") {
+        case "": return mode ? modes.reading : modes.none;
         case "action":
-            if (mode === "input_select.select_option" || mode === "select.select_option")
-                return ["show", "off"];
-            return configOptionValue(options, "state_entity") ? ["off", "reading"] : [];
-        case "subpage": return mode && mode !== "indicator" ? ["off", "reading"] : [];
-        case "sensor": case "local_sensor": return ["off", "reading"];
-        case "cover": return mode === "toggle" || ["open", "close", "stop", "set_position"].includes(mode)
-                ? ["off", "status", "position"] : [];
-        case "fan_direction": return ["title", "off", "status"];
+            if (mode === "input_select.select_option" || mode === "select.select_option") return modes.value;
+            return configOptionValue(card.options, "state_entity") ? modes.reading : modes.none;
+        case "subpage": return mode && mode !== "indicator" ? modes.reading : modes.none;
+        case "sensor": case "local_sensor": return modes.reading;
+        case "cover": return mode === "toggle" || coverCommandMode(mode) ? modes.cover : modes.none;
+        case "fan_direction": return modes.direction;
         case "fan_switch": case "fan_oscillate": case "light_switch":
-        case "alarm_action": return ["off", "status"];
-        case "internal": return mode === "push" ? [] : ["off", "status"];
-        case "lock": return mode === "lock" || mode === "unlock" ? ["off", "status"] : [];
+        case "alarm_action": return modes.status;
+        case "internal": return mode === "push" ? modes.none : modes.status;
+        case "lock": return mode === "lock" || mode === "unlock" ? modes.status : modes.none;
         case "fan_speed": case "fan_preset": case "light_brightness": case "light_temperature":
-        case "slider": return ["show", "off"];
+        case "slider": return modes.value;
         case "vacuum": case "lawn_mower":
-            return mode === "status" ? ["status", "off", "battery"] : ["off", "status", "battery"];
+            return mode === "status" ? modes.robotStatus : modes.robotAction;
         case "media":
-            if (mode === "playlist") return playlistSupportingModes;
-            if (mode === "position") return ["off", "state", "track_title"];
-            return mode === "speaker_group" ? ["off", "group"] : mode === "play_pause" ? ["off", "state"] : [];
-        case "weather": return !card.precision ? ["off", "temperature", "apparent_temperature", "humidity"] : [];
-        case "image": return card.entity?.startsWith("image.") ? ["off", "age", "image_age"] : ["off", "age"];
-        default: return [];
+            if (mode === "playlist") return modes.playlist;
+            if (mode === "position") return modes.position;
+            if (mode === "speaker_group") return modes.speakers;
+            return mode === "play_pause" ? modalMediaModes : modes.none;
+        case "weather": return !card.precision ? modes.weather : modes.none;
+        case "image": return card.entity?.startsWith("image.") ? modes.image : modes.camera;
+        default: return modes.none;
     }
 }
 
-export function additionalSupportingMode(card: any, rawOptions: unknown = card.options): string {
-    const modes = additionalSupportingModes(card);
-    const mode = configOptionValue(rawOptions, option);
-    return modes.includes(mode) ? mode : modes[0] || "";
+export function additionalSupportingMode(card: Partial<CardConfig>, available = additionalSupportingModes(card)): string {
+    if (!available.length) return "";
+    const mode = configOptionValue(card.options, option);
+    return available.includes(mode) ? mode : available[0] ?? "";
 }
 
-export function preserveAdditionalSupportingInformation(card: any, rawOptions: unknown): string {
-    const modes = additionalSupportingModes(card);
-    if (!modes.length) return card.options || "";
-    const mode = additionalSupportingMode(card, rawOptions);
-    let rest = setConfigOptionValue(card.options, option, "");
+export function withSupportingMode(options: string, available: readonly string[], mode: string): string {
+    if (!available.length) return options;
+    const rest = setConfigOptionValue(options, option, "");
+    if (mode === available[0] || !available.includes(mode)) return rest;
+    return option + "=" + mode + (rest ? "," + rest : "");
+}
+
+export function preserveAdditionalSupportingInformation(card: Partial<CardConfig>, rawOptions: unknown): string {
+    const available = additionalSupportingModes(card);
+    let rest = card.options || "";
+    if (!available.length) return rest;
     if (card.type === "vacuum" || card.type === "lawn_mower") {
         const battery = configOptionValue(rawOptions, "battery_entity").trim();
         if (/^sensor\.[a-z0-9_]+$/.test(battery)) rest = setConfigOptionValue(rest, "battery_entity", battery);
     }
-    return mode === modes[0] ? rest : [option + "=" + mode, rest].filter(Boolean).join(",");
+    return withSupportingMode(rest, available, configOptionValue(rawOptions, option));
 }
 
-export function renderAdditionalSupportingInformation(panel: HTMLElement, card: any, helpers: any, changed: (mode: string) => void) {
-    const modes = additionalSupportingModes(card);
-    if (!modes.length) return;
+export function renderAdditionalSupportingInformation(
+    panel: HTMLElement, card: CardConfig, helpers: any, available: readonly string[], changed: (mode: string) => void,
+) {
     renderSupportingInformationSelect(panel, helpers,
-        modes.map(mode => [mode, additionalSupportingLabel(card.type, mode)]),
-        additionalSupportingMode(card), changed);
+        available.map(mode => [mode, additionalSupportingLabel(card.type, mode)]),
+        additionalSupportingMode(card, available), changed);
 }
 
 function additionalSupportingLabel(type: string, mode: string): string {
@@ -141,8 +163,14 @@ function additionalSupportingLabel(type: string, mode: string): string {
     return mode === "temperature" ? "Temperature" : labels[mode] ?? mode;
 }
 
-export function additionalSupportingSample(card: any): string {
-    const mode = additionalSupportingMode(card);
+const samples: Record<string, string> = {
+    state: "Playing", group: "3 speakers", position: "40% open", tilt: "25% tilt",
+    battery: "85%", temperature: "21 °C", age: "15 s", image_age: "3 min",
+    apparent_temperature: "19 °C", humidity: "65%", track_title: "Track title",
+};
+
+export function additionalSupportingSample(card: Partial<CardConfig>, mode: string): string {
+    if (!mode || mode === "off") return "";
     if (mode === "reading") {
         const precision = card.type === "action" ? configOptionValue(card.options, "state_precision") : card.precision;
         const unit = card.type === "action" ? configOptionValue(card.options, "state_unit") : card.unit;
@@ -160,7 +188,5 @@ export function additionalSupportingSample(card: any): string {
             default: return "On";
         }
     }
-    return ({ state: "Playing", group: "3 speakers", position: "40% open", tilt: "25% tilt",
-        battery: "85%", temperature: "21 °C", age: "15 s", image_age: "3 min",
-        apparent_temperature: "19 °C", humidity: "65%", track_title: "Track title" } as Record<string, string>)[mode] || "";
+    return samples[mode] || "";
 }

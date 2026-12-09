@@ -200,7 +200,9 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                     continue;
                 }
                 var iconName: any = resolveIcon(b);
-                var label: any = b.label || b.entity || "Configure";
+                const label = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE
+                    ? b.label || b.sensor || "Sensor"
+                    : b.label || b.entity || "Configure";
                 var color: any = defaultCardBackgroundColor(b.type || "", state);
                 var previewTypeDef: any = dependencies.cards.definitions[b.type || ""] || null;
                 if (previewTypeDef && c.isSub && !buttonTypeRegistryValue(previewTypeDef, "allowInSubpage", false)) {
@@ -258,7 +260,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
                 var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
                 const supportingMode = additionalSupportingMode(b);
-                const detail = additionalSupportingSample(b);
+                const detail = additionalSupportingSample(b, supportingMode);
                 if (detail && b.type !== "image") {
                     labelHtml = '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' +
                         escHtml(b.type === "weather" ? "Cloudy" : label) + '</span><span class="sp-card-sublabel sp-card-sublabel-line">' +

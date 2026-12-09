@@ -1,4 +1,4 @@
-import { additionalSupportingMode, additionalSupportingModes, preserveAdditionalSupportingInformation, renderAdditionalSupportingInformation } from "./card_supporting_information";
+import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
@@ -246,7 +246,7 @@ export function createButtonSettingsFeature(
         let addedInformation = additionalSupportingMode(b);
         function retainSupportingInformation() {
             if (b.type === supportingType && addedInformation)
-                b.options = preserveAdditionalSupportingInformation(b, "supporting_information=" + addedInformation);
+                b.options = withSupportingMode(b.options || "", additionalSupportingModes(b), addedInformation);
         }
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
@@ -524,6 +524,7 @@ export function createButtonSettingsFeature(
                     return;
                 b[field] = input.value;
                 markDraftDirty();
+                if (field === "sensor") syncSupportingInformation?.();
                 if (rerender)
                     renderPreview();
             }
@@ -884,19 +885,19 @@ export function createButtonSettingsFeature(
         retainSupportingInformation();
         const supportingInformationPanel = document.createElement("div");
         let groupedSettings: ReturnType<typeof groupCardSettingsFields> | undefined;
-        let supportingModes = "";
+        let supportingModes: readonly string[] | undefined;
         syncSupportingInformation = () => {
-            const modes = additionalSupportingModes(b).join(",");
+            const modes = additionalSupportingModes(b);
             if (supportingModes === modes) return;
             supportingModes = modes;
             supportingInformationPanel.replaceChildren();
-            if (!modes) {
+            if (!modes.length) {
                 supportingInformationPanel.remove();
                 return;
             }
             if (!supportingInformationPanel.parentElement)
                 (groupedSettings?.section ?? panel).appendChild(supportingInformationPanel);
-            renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, mode => {
+            renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, modes, mode => {
                 addedInformation = mode;
                 retainSupportingInformation();
                 markDraftDirty();

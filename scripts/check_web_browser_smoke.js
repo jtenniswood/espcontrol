@@ -6409,6 +6409,10 @@ async function assertInlineCardNames(page, nativeState, label) {
       assert.strictEqual(await input.count(), 0);
     }
   }
+  nativeState.document.buttons[1] = ";;Cog;Auto;sensor.machine;W;sensor;0;supporting_information=reading";
+  await seedNativeDocument(page, nativeState);
+  await page.waitForSelector('.sp-main [data-slot="1"] .sp-card-sublabel');
+  assert.strictEqual(await title.textContent(), "sensor.machine", `${label}: a live reading keeps the sensor name fallback`);
   // The same families must still rename and persist when they display the name.
   for (const [type, config, expectedDetail] of [
     ["climate status", "climate.hall;Custom name;Thermostat;Auto;;;climate;;label_display=status"],
@@ -6465,12 +6469,7 @@ async function assertInlineCardNames(page, nativeState, label) {
     await seedNativeDocument(page, nativeState);
     await page.waitForFunction(value => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === value, renamed);
   }
-  for (const [config, selected] of [
-    ["climate.hall;Hall Climate;Auto;Auto;;;climate", "Auto (Status)"],
-    ["climate.hall;Hall Actual;Auto;Auto;;;climate;;number_display=actual", "Auto (Target temperature)"],
-    ["light.hall;Hall Brightness;Auto;Auto;;;light_brightness", "Brightness"],
-    ["media_player.office;Office Playlist;Auto;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Source"],
-  ]) {
+  async function openCardSettings(config) {
     nativeState.document.buttons[1] = config;
     await seedNativeDocument(page, nativeState);
     await page.waitForFunction(name => document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === name, fields(config)[1]);
@@ -6478,6 +6477,14 @@ async function assertInlineCardNames(page, nativeState, label) {
     if (!(await card.evaluate(el => el.classList.contains("sp-selected"))))
       await card.click({ position: { x: 12, y: 12 } });
     await page.getByRole("button", { name: "Edit", exact: true }).click();
+  }
+  for (const [config, selected] of [
+    ["climate.hall;Hall Climate;Auto;Auto;;;climate", "Auto (Status)"],
+    ["climate.hall;Hall Actual;Auto;Auto;;;climate;;number_display=actual", "Auto (Target temperature)"],
+    ["light.hall;Hall Brightness;Auto;Auto;;;light_brightness", "Brightness"],
+    ["media_player.office;Office Playlist;Auto;Auto;playlist;;media;;supporting_information=source,playlist_content_id=spotify%3Atrack%3Atest", "Source"],
+  ]) {
+    await openCardSettings(config);
     if (selected.startsWith("Auto ("))
       await page.locator(".sp-settings-modal").getByRole("button", { name: "Card Settings", exact: true }).click();
     const select = page.locator(".sp-settings-modal").getByLabel("Supporting Information", { exact: true });
@@ -6497,6 +6504,27 @@ async function assertInlineCardNames(page, nativeState, label) {
     }
     await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
   }
+
+  await openCardSettings("switch.plug;Active reading;Power Plug;Auto");
+  const modal = page.locator(".sp-settings-modal");
+  await modal.getByRole("button", { name: "Card Settings", exact: true }).click();
+  await modal.locator("#sp-inp-sensor-when-on-toggle + .sp-toggle-track").click();
+  const sensor = modal.locator("#sp-inp-sensor");
+  const supporting = modal.getByLabel("Supporting Information", { exact: true });
+  assert.strictEqual(await supporting.count(), 0);
+  await sensor.fill("sensor.power");
+  assert.strictEqual(await supporting.count(), 1, `${label}: adding a sensor exposes the active reading immediately`);
+  await supporting.selectOption("reading");
+  await sensor.fill("");
+  assert.strictEqual(await supporting.count(), 0, `${label}: clearing the sensor hides its options`);
+  await sensor.fill("sensor.new_power");
+  assert.strictEqual(await supporting.inputValue(), "reading", `${label}: replacing the sensor keeps the draft choice`);
+  await modal.getByRole("button", { name: "Save", exact: true }).click();
+  await waitForNativeState(nativeState, () => {
+    const saved = fields(nativeState.document.buttons[1]);
+    return saved[4] === "sensor.new_power" && saved[8]?.includes("supporting_information=reading");
+  }, `${label}: the sensor and reading save together`);
+  await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
   nativeState.document.buttons[1] = original;
   await seedNativeDocument(page, nativeState);
 }
