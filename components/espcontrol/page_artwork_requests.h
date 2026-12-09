@@ -91,6 +91,9 @@ class PageArtworkRequests final : public PageImageRequests {
   bool initialized() const {
     return initialized_;
   }
+  bool image_is_animated(size_t slot) const override {
+    return slot < Slots && slots_[slot].image && slots_[slot].image->image_is_animated();
+  }
   bool resource_failure(size_t slot) const override {
     return slot < Slots && slots_[slot].image && slots_[slot].image->last_failure_was_resource();
   }

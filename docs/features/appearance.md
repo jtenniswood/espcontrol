@@ -69,26 +69,37 @@ The idle timer runs independently from the [screensaver](/settings/sleep#screens
 
 ## Clock Bar
 
-The top bar has fixed positions: temperature on the left, time in the middle, and connectivity on the right.
+The clock bar is the narrow status area at the top of the panel. Enable it in **Screen > Appearance > Clock Bar**, then edit its elements in the **Layout** preview.
 
-### Clock Bar Settings
+### Add and arrange elements
 
-Open **Screen > Appearance > Clock Bar**:
+Hover over blank clock-bar space in the **Layout** preview to highlight its **Left**, **Centre**, or **Right** group. Click **+** and pick an element type to add it to that group. You can also right-click blank space and choose **Add element**, or focus the clock bar and press **Shift+F10**. Select one element to **Edit** it. Set **Prominence** to **Subtle** to make it 40% transparent. The **…** menu also opens when you right-click an element.
 
-- **Show Clock Bar** turns the whole bar on or off.
-- **Show Night Mode Icon** adds a moon while [Night Schedule](/settings/sleep#night-schedule) is active. Off by default.
+Drag a selection box from blank clock-bar space to select multiple elements. Ctrl-click or Command-click toggles individual elements, and Shift-click selects a range. Drag one or more selected elements to move them between **Left**, **Centre**, and **Right** or reorder them within a group. A vertical line marks the insertion point. Use the **…** or right-click menu to set **Prominence**, duplicate, or delete the selection. Changes save immediately.
 
-To change individual items, open **Layout** and select them in the preview:
+Use **Copy Code** in an element’s menu, or **Copy … Elements as Code** for a selection. Right-click blank clock-bar space and choose **Paste Config** to add those elements with their original groups and settings.
 
-- **Temperature > Edit** selects the Home Assistant sensor, **Unit Precision** (10, 10.2, or 10.21), and degree-symbol display. Precision defaults to whole numbers (10).
-- **Clock** or **Connectivity > Hide / Show** changes visibility.
+The middle group stays centred on the panel, even when the two sides have different widths. If a side or a page title reaches the centre group, middle elements hide until there is room again. All pages share one layout. On subpages and while a card control or Settings is open, the title replaces the left group. Closing the control restores the normal arrangement.
 
-Hidden items stay greyed in the preview so you can show them again. Only one temperature reading is displayed, rounded to the selected precision. Set [time and timezone](/settings/system#time) and [temperature units](/settings/system#temperature) under **System > Preferences**.
+The editor shows each reading at its full width when it fits. When the bar is full, middle elements are omitted first, followed by left elements nearest the middle, then right elements nearest the middle. These elements remain configured and return when space is available. The physical panel may shorten long readings, so check it with your actual sensor values.
 
-### Open Device Information
+### Available elements
 
-Tap the connectivity icon on the physical panel to open **Settings**. It shows the IP address, Wi-Fi quality on Wi-Fi builds, firmware build, and device name. Tap **Back** to return to your previous page.
+- **Sensors:** Temperature, Humidity, Battery level, Power, Energy, Illuminance, Pressure and CO₂. Choose a numeric Home Assistant `sensor` entity. New elements start on the left.
+- **Current Weather:** shows a condition icon from a Home Assistant `weather` entity.
+- **Clock:** follows the device's [time format and timezone](/settings/system#time).
+- **Settings:** shows network status. Tap it on the panel to open Settings.
+- **Night mode:** shows a moon while the [Night Schedule](/settings/sleep#night-schedule) is in its night period. Its space closes up when inactive.
+- **Device battery status:** available on battery-capable hardware.
 
-If a PIN is saved, Settings also offers **Screen Lock**, even with automatic wake protection off. Tap it to lock the current view, then touch the screen and enter the PIN to unlock. See [PIN protection](/settings/sleep#pin-protection-after-wake).
+Under **Unit Precision**, choose **10** for whole numbers or **10.2** for one decimal place. Use the sensor’s own unit because the suffix does not convert its value. All styling follows the panel theme. Missing or unavailable readings show `--`.
 
-When a subpage or card popup is open, its title temporarily replaces the temperature reading.
+A bar supports up to 12 elements, including duplicates. Every built-in element can be deleted and added again. If you delete every **Settings** element, add one back through the web editor to restore that settings entry point on the panel.
+
+Existing clock bar arrangements are preserved until you edit them. The complete editable layout is saved on the panel and included in configuration backups. Older firmware retains its fixed-layout controls; update the firmware to use the editable bar.
+
+### Panel Settings
+
+Tap a **Settings** element to open Settings, including while another control is open. Settings closes that control first; **Back** returns to the underlying page. The cards use the device's normal grid and show **Back**, **IP address**, **Wi-Fi quality** on Wi-Fi builds, **Build**, then the device name.
+
+Once a PIN has been saved in **Pin Protection** or a [Screen Lock card](/card-types/screen-lock), Settings also shows **Screen Lock**. It uses the same PIN and remains available with **Require PIN after wake** off. Clearing the saved PIN removes the button.

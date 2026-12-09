@@ -11,6 +11,8 @@ namespace forecast_reference {
 static int32_t scale_x=256,scale_y=256;
 static const char *(*translate)(const char *)=nullptr;
 static float (*convert)(float,const char *)=nullptr;
+static bool low_first=false;
+inline bool display_forecast_low_first(){return low_first;}
 struct Theme {uint32_t text_primary=0xFFFFFF;};
 inline Theme current_theme(){return {};}
 inline std::string espcontrol_i18n(const std::string &key){const auto *value=translate?translate(key.c_str()):nullptr;return value?value:key;}

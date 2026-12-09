@@ -412,8 +412,7 @@ inline void media_control_ensure_visible_tab(MediaControlCtx *ctx) {
 }
 
 inline bool media_control_group_volume_percent(MediaControlCtx *ctx, int *pct);
-inline void media_control_apply_group_volume_percent(MediaControlCtx *ctx, int pct,
-                                                      bool send_action = true);
+inline void media_control_apply_group_volume_percent(MediaControlCtx *ctx, int pct);
 inline void media_control_set_volume_value(MediaControlCtx *ctx, int pct);
 inline int media_control_volume_max_pct(MediaControlCtx *ctx);
 inline int media_control_clamp_volume(MediaControlCtx *ctx, int pct);
@@ -1312,25 +1311,44 @@ inline void media_playback_apply_state_to_now_playing_snapshot(
           ctx->source_known, ctx->external_source));
     }
   }
+  std::string title = espcontrol::media::normalize_media_display_text(
+    idle_placeholder ? std::string()
+    : ctx->external_source_fallback && state->external_source && !state->source.empty()
+      ? state->source : state->title);
+  std::string artist = espcontrol::media::normalize_media_display_text(
+    state->artist, sizeof(ctx->artist) - 1);
+  if (!ctx->cover_art_mode) {
+    if (espcontrol::media::missing_now_playing_text(title)) title.clear();
+    if (espcontrol::media::missing_now_playing_text(artist)) artist.clear();
+  }
+  const bool empty = !ctx->cover_art_mode && title.empty() &&
+                     (artist.empty() || ctx->external_source);
+  if (ctx->icon_lbl && !ctx->cover_art_mode) {
+    if (empty) {
+      lv_label_set_display_text(ctx->icon_lbl, find_icon("Music"));
+      lv_obj_align(ctx->icon_lbl, LV_ALIGN_TOP_LEFT,
+                   ctx->progress_slider ? ctx->content_padding.left : 0,
+                   ctx->progress_slider ? ctx->content_padding.top : 0);
+      lv_obj_move_foreground(ctx->icon_lbl);
+    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->icon_lbl, !empty);
+  }
   if (ctx->title_lbl) {
-    std::string title =
-      idle_placeholder ? std::string()
-      : ctx->external_source_fallback && state->external_source && !state->source.empty()
-        ? state->source
-        : state->title.empty() ? std::string("--") : state->title;
-    title = espcontrol::media::normalize_media_display_text(title);
-    if (title.empty() && !idle_placeholder) title = "--";
+    if (title.empty() && !idle_placeholder && !empty) title = "--";
     lv_label_set_display_text(ctx->title_lbl, title.c_str());
-    if (!idle_placeholder &&
+    if (!idle_placeholder && !empty &&
         (ctx->show_track_details || ctx->external_source_fallback)) {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, false);
     } else {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->title_lbl, true);
     }
   }
-  if (ctx->artist_lbl) {
-    const std::string artist = espcontrol::media::normalize_media_display_text(
-      state->artist, sizeof(ctx->artist) - 1);
+  if (ctx->artist_lbl && empty) {
+    const auto name = decode_html_entities(state->friendly_name);
+    lv_label_set_display_text(ctx->artist_lbl,
+      espcontrol::media::missing_now_playing_text(name) ? state->entity_id.c_str() : name.c_str());
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ctx->artist_lbl, false);
+  } else if (ctx->artist_lbl) {
     std::strncpy(ctx->artist, artist.c_str(), sizeof(ctx->artist) - 1);
     ctx->artist[sizeof(ctx->artist) - 1] = '\0';
     media_apply_now_playing_artist_text(ctx);
@@ -2260,6 +2278,8 @@ inline void media_playback_subscribe_friendly_name(MediaPlaybackState *state) {
         if (state->friendly_name == "unknown" || state->friendly_name == "unavailable") {
           state->friendly_name.clear();
         }
+        for (auto* ctx : state->now_playing)
+          if (ctx && !ctx->cover_art_mode) media_playback_apply_state_to_now_playing_snapshot(state, ctx);
         media_playback_apply_state_to_controls(state);
       })
   );
@@ -3006,7 +3026,7 @@ inline void media_control_refresh_volume(MediaControlCtx *ctx) {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.volume_group_lbl, true);
     }
   }
-  if (ui.volume_pct_lbl) {
+  if (ui.volume_pct_lbl && !ctx->dragging_volume) {
     char buf[8];
     snprintf(buf, sizeof(buf), "%d", pct);
     lv_label_set_display_text(ui.volume_pct_lbl, buf);
@@ -3119,11 +3139,10 @@ inline void media_control_set_volume_value(MediaControlCtx *ctx, int pct) {
   media_control_refresh_volume(ctx);
 }
 
-inline void media_control_apply_volume_percent(MediaControlCtx *ctx, int pct,
-                                               bool from_user, bool send_action) {
+inline void media_control_apply_volume_percent(MediaControlCtx *ctx, int pct) {
   if (!media_control_action_allowed(ctx) || !ctx->available) return;
   if (media_control_group_size(ctx) > 1) {
-    media_control_apply_group_volume_percent(ctx, pct, send_action);
+    media_control_apply_group_volume_percent(ctx, pct);
     return;
   }
   const std::string source_entity = ctx->entity_id;
@@ -3134,21 +3153,19 @@ inline void media_control_apply_volume_percent(MediaControlCtx *ctx, int pct,
     media_control_volume_max_pct(ctx), ctx->volume_known);
   if (ctx->volume_control_mode !=
       espcontrol::media::VolumeControlMode::ABSOLUTE) {
-    if (send_action && media_control_action_allowed(ctx) && ctx->available &&
+    if (media_control_action_allowed(ctx) && ctx->available &&
         ctx->volume_control_mode == mode && ctx->entity_id == source_entity) send_media_volume_command(source_entity, command);
     media_control_refresh_volume_controls(ctx);
     return;
   }
   pct = media_control_clamp_volume(ctx, pct);
   ctx->current_pct = pct;
-  if (from_user) {
-    ctx->volume_known = true;
-    ctx->pending_pct = pct;
-    ctx->pending_until_ms = esphome::millis() + 1500;
-  }
+  ctx->volume_known = true;
+  ctx->pending_pct = pct;
+  ctx->pending_until_ms = esphome::millis() + 1500;
   media_control_refresh_volume(ctx);
   media_control_refresh_parent_card(ctx);
-  if (send_action && media_control_action_allowed(ctx) && ctx->available &&
+  if (media_control_action_allowed(ctx) && ctx->available &&
       ctx->volume_control_mode == mode && ctx->entity_id == source_entity) {
     send_media_volume_command(source_entity, command);
     if (command.kind == espcontrol::media::VolumeCommandKind::SET_ABSOLUTE)
@@ -3514,37 +3531,31 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_ADV_HITTEST>(ui.volume_arc, true);
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *e) {
     MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
     if (!ui.active || ui.updating_volume) return;
-    if (media_control_group_size(ui.active) < 2 &&
-        !espcontrol::media::volume_arc_interactive(
-          ui.active->volume_control_mode)) return;
     ui.active->dragging_volume = true;
     lv_obj_t *arc = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    const bool grouped = media_group_defer_volume_actions(
-      media_control_group_size(ui.active));
-    media_control_apply_volume_percent(
-      ui.active, lv_arc_get_value(arc), true, !grouped);
+    if (ui.volume_pct_lbl) {
+      char value[8];
+      snprintf(value, sizeof(value), "%d", media_control_clamp_volume(ui.active, lv_arc_get_value(arc)));
+      lv_label_set_display_text(ui.volume_pct_lbl, value);
+    }
   }, LV_EVENT_VALUE_CHANGED, nullptr);
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_volume = true;
-  }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (!ui.active) return;
-    if (media_control_group_size(ui.active) > 1 && ui.volume_arc) {
-      media_control_apply_volume_percent(
-        ui.active, lv_arc_get_value(ui.volume_arc), true, true);
-    }
-    ui.active->dragging_volume = false;
-    media_control_refresh_volume(ui.active);
+    MediaControlCtx *ctx = ui.active;
+    if (!ctx || !ctx->dragging_volume) return;
+    const int target = lv_arc_get_value(ui.volume_arc);
+    const bool allowed = media_control_action_allowed(ctx);
+    if (ui.active != ctx) return;
+    const bool commit = allowed && ctx->dragging_volume &&
+      (espcontrol::media::volume_arc_interactive(ctx->volume_control_mode) ||
+       media_control_group_size(ctx) > 1);
+    ctx->dragging_volume = false;
+    if (commit) media_control_apply_volume_percent(ctx, target);
+    media_control_refresh_volume(ctx);
   }, LV_EVENT_RELEASED, nullptr);
   lv_obj_add_event_cb(ui.volume_arc, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
     if (ui.active) {
       ui.active->dragging_volume = false;
       media_control_refresh_volume(ui.active);
@@ -3584,7 +3595,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct - 1, true, true);
+      media_control_apply_volume_percent(ui.active, pct - espcontrol::media::volume_increment);
     }, LV_EVENT_CLICKED, nullptr);
   }
   if (ui.volume_plus_btn) {
@@ -3593,7 +3604,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       if (!media_control_action_allowed(ui.active)) return;
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
-      media_control_apply_volume_percent(ui.active, pct + 1, true, true);
+      media_control_apply_volume_percent(ui.active, pct + espcontrol::media::volume_increment);
     }, LV_EVENT_CLICKED, nullptr);
   }
   media_control_refresh_volume_controls(ctx);
@@ -3896,8 +3907,7 @@ inline bool media_control_group_volume_percent(MediaControlCtx *ctx, int *pct) {
   return media_group_mean_volume(media_control_current_group_volumes(ctx), pct);
 }
 
-inline void media_control_apply_group_volume_percent(MediaControlCtx *ctx, int pct,
-                                                      bool send_action) {
+inline void media_control_apply_group_volume_percent(MediaControlCtx *ctx, int pct) {
   if (!media_control_action_allowed(ctx) ||
       (media_control_modal_managed(ctx) && !ctx->available) || media_control_group_size(ctx) < 2) return;
   const std::string source_entity = ctx->entity_id;
@@ -3905,27 +3915,16 @@ inline void media_control_apply_group_volume_percent(MediaControlCtx *ctx, int p
   std::vector<int> volumes = media_group_delta_volumes(
     members, pct, media_control_volume_max_pct(ctx));
   if (volumes.size() != members.size()) return;
-  if (!send_action) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (ui.active == ctx && ui.volume_pct_lbl) {
-      char value[8];
-      snprintf(value, sizeof(value), "%d", media_control_clamp_volume(ctx, pct));
-      lv_label_set_display_text(ui.volume_pct_lbl, value);
-    }
-    return;
-  }
   for (size_t i = 0; i < members.size(); i++) {
     if (!members[i].available) continue;
-    if (send_action) {
-      if (!media_control_action_allowed(ctx) || ctx->entity_id != source_entity ||
-          (media_control_modal_managed(ctx) && !ctx->available)) return;
-      if (!media_control_group_contains(ctx, members[i].entity_id)) continue;
-      const auto actual = std::find_if(ctx->group_volume_states.begin(), ctx->group_volume_states.end(),
-          [&](const MediaGroupVolumeState &member) {return member.entity_id == members[i].entity_id;});
-      if (actual != ctx->group_volume_states.end() && !actual->available) continue;
-      send_media_volume_action(members[i].entity_id, volumes[i]);
-      if (!media_control_context_current(ctx)) return;
-    }
+    if (!media_control_action_allowed(ctx) || ctx->entity_id != source_entity ||
+        (media_control_modal_managed(ctx) && !ctx->available)) return;
+    if (!media_control_group_contains(ctx, members[i].entity_id)) continue;
+    const auto actual = std::find_if(ctx->group_volume_states.begin(), ctx->group_volume_states.end(),
+        [&](const MediaGroupVolumeState &member) {return member.entity_id == members[i].entity_id;});
+    if (actual != ctx->group_volume_states.end() && !actual->available) continue;
+    send_media_volume_action(members[i].entity_id, volumes[i]);
+    if (!media_control_context_current(ctx)) return;
     if (members[i].entity_id == ctx->entity_id) {
       ctx->current_pct = volumes[i];
       ctx->volume_known = true;
@@ -4120,7 +4119,8 @@ inline lv_obj_t *media_control_create_speaker_volume_button(
     if (!row->available || !row->volume_known) return;
     const bool increase = reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)) != 0;
     row->volume_pct = media_group_step_volume(
-      row->volume_pct, increase, media_control_volume_max_pct(ctx));
+      row->volume_pct, increase, media_control_volume_max_pct(ctx),
+      espcontrol::media::volume_increment);
     media_control_set_group_volume_target(
       ctx, row->entity_id, row->volume_pct, row->available);
     if (row->entity_id == ctx->entity_id) {
@@ -4554,6 +4554,7 @@ inline void media_control_clear_tab_content() {
   ui.next_btn = nullptr;
   ui.repeat_btn = nullptr;
   ui.repeat_icon_lbl = nullptr;
+  if (ui.active) ui.active->dragging_volume = false;
   ui.volume_arc = nullptr;
   ui.volume_group_lbl = nullptr;
   ui.volume_pct_lbl = nullptr;
@@ -5303,6 +5304,7 @@ inline void subscribe_media_now_playing_state(MediaNowPlayingCtx *ctx,
   if (ctx) media_playback_attach_now_playing(state, ctx);
   media_playback_subscribe_content(state);
   media_playback_subscribe_metadata(state);
+  if (ctx) media_playback_subscribe_friendly_name(state);
   if (ctx && ctx->progress_slider) {
     subscribe_media_slider_state(lv_obj_get_parent(ctx->progress_slider), ctx->progress_slider, entity_id);
   }

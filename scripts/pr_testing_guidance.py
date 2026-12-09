@@ -249,6 +249,13 @@ def render_markdown(guidance: Guidance) -> str:
             ]
         )
 
+    if guidance.firmware_related:
+        lines.extend([
+            "",
+            "If the public documentation needs updating, open a companion PR in "
+            "[espcontrol-docs](https://github.com/jtenniswood/espcontrol-docs) and link it in Docs notes.",
+        ])
+
     lines.extend(["", "Changed files considered:"])
     for path in guidance.changed_files[:20]:
         lines.append(f"- `{path}`")
@@ -263,6 +270,7 @@ def run_self_test() -> None:
     assert specific.firmware_related
     assert specific.devices == ["guition-esp32-p4-jc1060p470"]
     assert "Guition JC1060P470" in render_markdown(specific)
+    assert "jtenniswood/espcontrol-docs" in render_markdown(specific)
 
     wide = analyze(["common/device/screen_clock.yaml"])
     assert wide.firmware_related

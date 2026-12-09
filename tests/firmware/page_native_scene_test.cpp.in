@@ -273,6 +273,7 @@ struct Arena : PageArenaAllocator {
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
   const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Music") return "M";
     if (name == "Lightbulb Off") return "I";
     if (name == "Lightbulb") return "W";
     return "X";
@@ -307,8 +308,9 @@ struct Platform : PageNativeScenePlatform {
     if(grid)lv_obj_set_style_bg_color(grid,lv_color_hex(palette.background),LV_PART_MAIN);
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
-  bool screen_off{false};
+  bool dimmed{false}, screen_off{false};
   bool grid_active() const override { return shown; }
+  bool grid_dimmed() const override { return dimmed; }
   bool grid_screen_off() const override { return screen_off; }
   bool input_allowed() const override { return input; }
   std::string_view base_url() const override { return "https://ha.example"; }
@@ -317,9 +319,8 @@ struct Platform : PageNativeScenePlatform {
   uint16_t maximum_source_side(bool) const override { return 256; }
   bool retain_cache(uint16_t,uint16_t) const override { return false; }
   uint32_t cache_ttl_ms() const override { return 0; }
-  bool cache_skips_open_refresh() const override { return false; }
   void critical(bool on) override { critical_active=on; }
-  void alarm_failure(PageAlarmFailure) override {}
+  void alarm_failure(PageAlarmFailure, const lv_font_t*) override {}
   void chrome(const PageStore&,PageId p,bool active) override { ++chrome_updates; page=p; settings=active; }
 };
 struct Document {
@@ -518,6 +519,43 @@ void navigation_and_state() {
   assert(h.scene->request_settings(epoch));
   PageNativeModalBank::instance->runtime().dismiss(); h.scene->loop();
 }
+void dimmed_cards_update_with_input_blocked() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  const Document doc(limits, ";;Reading;Auto;sensor.room;;sensor;text;");
+  h.apply(doc);
+  const auto& toggle = h.widgets[0];
+  const auto& sensor = h.widgets[8];
+  coordinator.report("switch.one", "", "off");
+  coordinator.report("sensor.room", "", "Before dim");
+  h.scene->loop();
+  assert(!lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "Before Dim");
+
+  h.platform.shown = false;
+  h.platform.dimmed = true;
+  h.platform.input = false;
+  coordinator.report("switch.one", "", "on");
+  coordinator.report("sensor.room", "", "While dimmed");
+  h.scene->loop();
+  assert(lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "While Dimmed");
+
+  const auto sent = sends;
+  lv_obj_send_event(toggle.button, LV_EVENT_PRESSED, nullptr);
+  h.platform.dimmed = false;
+  h.platform.shown = true;
+  h.platform.input = true;
+  h.scene->loop();
+  lv_obj_send_event(toggle.button, LV_EVENT_RELEASED, nullptr);
+  lv_obj_send_event(toggle.button, LV_EVENT_CLICKED, nullptr);
+  h.scene->loop();
+  assert(sends == sent);
+
+  click(toggle.button);
+  h.scene->loop();
+  assert(sends == sent + 1 && sent_entity == "switch.one");
+}
 void live_temperature_policy() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
   for (const auto* entity : {"climate.root", "climate.child"}) {
@@ -655,6 +693,31 @@ void queued_producer_forecast_refresh() {
     assert(native_forecast_start_calls==initial+2);h.arena.fail=false;
   }
   tick=previous_tick;
+}
+
+void now_playing_empty_state() {
+  Document doc(DEVICE_UI_PROFILES[8], "media_player.lounge;;Auto;Auto;now_playing;;media;;");
+  Harness h;
+  h.apply(doc);
+  const auto& card = h.widgets[8];
+  const auto check = [&](std::string_view icon, std::string_view label) {
+    h.scene->loop();
+    assert(!lv_obj_has_flag(card.icon, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(card.label, LV_OBJ_FLAG_HIDDEN));
+    assert(std::string_view(lv_label_get_text(card.icon)) == icon);
+    assert(std::string_view(lv_label_get_text(card.label)) == label);
+  };
+  check("M", "media_player.lounge");
+  coordinator.report("media_player.lounge", "friendly_name", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "Track");
+  coordinator.report("media_player.lounge", "media_artist", "Artist");
+  check("Track", "Artist");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
 }
 
 void elastic_state_scene_transactions() {
@@ -887,6 +950,13 @@ void source_styles() {
   assert(control.label_font==&child_font && fan.label_font==&child_font && volume.label_font==&child_font &&
     media.label_font==&child_font && weather.font==&child_font && alarm.label_font==&child_font &&
     image.label_font==&child_font && wifi.label_font==&child_font);
+  assert(alarm.pin_font==&child_font);
+
+  lv_font_t key_font=lv_font_montserrat_14;
+  profile.display.fonts.media_title=&key_font;
+  styles.profile(profile);
+  assert(styles.resolve(store,1,token,config,alarm));
+  assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
 void slider_input() {
   Document doc(DEVICE_UI_PROFILES[8],"fan.room;Fan;Auto;Auto;;;fan_speed;;");
@@ -1223,6 +1293,75 @@ void report_subpage_weather() {
   }}) coordinator.report(report[0], report[1], report[2]);
 }
 
+test::Bytes nested_preset(const DeviceUiLimits &limits, const char *entity, const char *options_text) {
+  auto records = test::authored_nested(limits);
+  for (auto &row : records)
+    if (row.kind == test::K::STRING && row.id == 76) row.text = entity;
+  test::Row options;
+  options.kind = test::K::STRING;
+  options.id = 79;
+  options.text = options_text;
+  records.push_back(options);
+  test::Row indicator = options;
+  indicator.id = 80;
+  indicator.text = "indicator";
+  records.push_back(indicator);
+  test::Row indicator_entity;
+  indicator_entity.kind = test::K::ENTITY;
+  indicator_entity.id = 65001;
+  indicator_entity.first = indicator.id;
+  records.push_back(indicator_entity);
+  for (auto &record : records) {
+    if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
+    record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
+    record.fields[0] = 65000;
+    record.fields[4] = indicator_entity.id;
+    record.fields[8] = options.id;
+  }
+  return test::wire(std::move(records));
+}
+
+void subpage_indicator_presets() {
+  struct Example {
+    const char *options, *entity, *inactive;
+    std::initializer_list<const char *> active_states;
+  };
+  const Example examples[] = {
+      {"subpage_kind=switch", "switch.fixture", "off", {"on"}},
+      {"subpage_kind=cover", "cover.fixture", "closed", {"opening", "open", "closing"}},
+      {"subpage_kind=lawn_mower", "lawn_mower.fixture", "docked", {"mowing", "returning"}},
+      {"subpage_kind=alarm", "alarm_control_panel.fixture", "disarmed",
+       {"arming", "armed_home", "armed_away", "pending", "triggered"}},
+      {"subpage_kind=alarm", "input_boolean.legacy", "off", {"on"}},
+  };
+  for (const auto &example : examples) {
+    ProfileHarness<0> h(false, true, nullptr, true);
+    const auto bytes = nested_preset(h.scene_limits, example.entity, example.options);
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(21, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    for (unsigned level = 0; level < 2; ++level) {
+      auto *button = h.widgets[level].button;
+      const auto check = [&](const char *state, bool expected) {
+        coordinator.report(example.entity, "", state);
+        h.scene->loop();
+        if (lv_obj_has_state(button, LV_STATE_CHECKED) != expected)
+          std::fprintf(stderr, "%s level %u: incorrect indicator for %s\n", example.options, level, state);
+        assert(lv_obj_has_state(button, LV_STATE_CHECKED) == expected);
+      };
+      for (const auto *active : example.active_states) {
+        check(active, true);
+        check(example.inactive, false);
+      }
+      check(*example.active_states.begin(), true);
+      check("unavailable", false);
+      click(button);
+      h.scene->loop();
+      assert(h.scene->active_page() == level + 1);
+    }
+  }
+}
+
 template <size_t ProfileIndex> void subpage_card_modes() {
   ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
   for (const auto& widget : h.widgets) {
@@ -1232,6 +1371,25 @@ template <size_t ProfileIndex> void subpage_card_modes() {
   }
   unsigned count = 0;
   uint32_t generation = 20;
+  {
+    // Use the legacy Sensor preset encoding on both levels.
+    const auto bytes = nested_preset(h.scene_limits, "sensor.temperature", "subpage_kind=sensor");
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.temperature", "", "42");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "42");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    coordinator.report("sensor.temperature", "", "53");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[1].value)) == "53");
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+  }
   for (const auto &mode : card_modes) {
     const auto type = mode.fields[6];
     if (type == "subpage" || !h.scene_limits.supports_card_type(type.data(), true)) continue;
@@ -1523,6 +1681,10 @@ void calendar_preview_after_screen_off() {
   const auto preview = [&] { return std::string_view(lv_label_get_text(h.widgets[0].label)); };
   assert(PageFamilyCalendarNext::exposed && preview() == "Calendar\n10:00 Meeting");
   h.platform.shown = false;
+  h.platform.dimmed = true;
+  h.scene->loop();
+  assert(PageFamilyCalendarNext::exposed);
+  h.platform.dimmed = false;
   h.platform.screen_off = true;
   h.scene->loop();
   assert(!PageFamilyCalendarNext::exposed);
@@ -1770,6 +1932,7 @@ int main(int argc,char** argv) {
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(subpage_modes) {
+    subpage_indicator_presets();
     rainfall_forecast_reading();
     subpage_card_modes<0>();
     subpage_card_modes<2>();
@@ -1797,6 +1960,7 @@ int main(int argc,char** argv) {
     maximum_climate_cache_replacements<6>();
   } else {
     calendar_preview_after_screen_off();
+    dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);
@@ -1805,7 +1969,7 @@ int main(int argc,char** argv) {
     queued_image_refresh<8>();
     queued_producer_content_refresh<8>();queued_producer_forecast_refresh<8>();
     maximum_climate_cache_replacements<8>();
-    auto_light_icons();navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
+    auto_light_icons();navigation_and_state();live_temperature_policy();now_playing_empty_state();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
     assert(!application_scene_navigation());
     remote_selection_order();qr_images_and_transactions();
   }

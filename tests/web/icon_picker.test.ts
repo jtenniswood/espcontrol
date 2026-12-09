@@ -166,6 +166,24 @@ export function runIconPickerTests(): void {
         "The current built-in icon must stay marked as selected");
     }
 
+    {
+      const existing = buildPicker("Battery Charging 70");
+      existing.input.dispatch("focus");
+      check(existing.rows()[0]?.labelText === "Battery Charging 70",
+        "A saved retired icon must stay visible");
+      check(existing.rows()[0]?.classes.has("sp-active"), "A saved retired icon must stay selected");
+
+      const picker = buildPicker("Lightbulb");
+      picker.type("Battery Charging");
+      check(picker.rows().some((row) => row.labelText === "Battery Charging"),
+        "The general charging icon must remain selectable");
+      check(!picker.rows().some((row) => row.labelText === "Battery Charging 70"),
+        "A retired icon must not be offered on other cards");
+      picker.type("Lightbulb in Circle");
+      check(picker.rows()[0]?.labelText === "Lightbulb in Circle",
+        "The descriptive replacement must be offered by name");
+    }
+
     // Typing a codepoint on its own offers it as a custom icon.
     {
       const picker = buildPicker("Lightbulb");

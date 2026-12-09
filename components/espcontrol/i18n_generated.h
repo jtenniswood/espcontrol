@@ -68,6 +68,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Vysouší";
   if (std::strcmp(text, "Dust") == 0) return "Prach";
   if (std::strcmp(text, "Enter Pin") == 0) return "Zadejte PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Ověřování PINu";
   if (std::strcmp(text, "Error") == 0) return "Chyba";
   if (std::strcmp(text, "Exceptional") == 0) return "Výjimečné";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -289,6 +290,8 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Déšť";
   if (std::strcmp(text, "Rain chance") == 0) return "Pravděpodobnost deště";
   if (std::strcmp(text, "Rainfall") == 0) return "Srážky";
+  if (std::strcmp(text, "Precipitation") == 0) return "Srážky";
+  if (std::strcmp(text, "Temp.") == 0) return "Tepl.";
   if (std::strcmp(text, "Wind") == 0) return "Vítr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(text, "Visibility") == 0) return "Dohlednost";
@@ -436,6 +439,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Tørrer";
   if (std::strcmp(text, "Dust") == 0) return "Støv";
   if (std::strcmp(text, "Enter Pin") == 0) return "Indtast PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Tjekker PIN";
   if (std::strcmp(text, "Error") == 0) return "Fejl";
   if (std::strcmp(text, "Exceptional") == 0) return "Ekstraordinær";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -651,6 +655,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Risiko for regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nedbør";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nedbør";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttryk";
   if (std::strcmp(text, "Visibility") == 0) return "Sigtbarhed";
@@ -798,6 +803,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Trocknet";
   if (std::strcmp(text, "Dust") == 0) return "Staub";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN eingeben";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN wird geprüft";
   if (std::strcmp(text, "Error") == 0) return "Fehler";
   if (std::strcmp(text, "Exceptional") == 0) return "Außergewöhnlich";
   if (std::strcmp(text, "Fan") == 0) return "Lüfter";
@@ -1009,6 +1015,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regen";
   if (std::strcmp(text, "Rain chance") == 0) return "Regenwahrscheinlichkeit";
   if (std::strcmp(text, "Rainfall") == 0) return "Niederschlag";
+  if (std::strcmp(text, "Precipitation") == 0) return "Niederschlag";
   if (std::strcmp(text, "Air Pressure") == 0) return "Luftdruck";
   if (std::strcmp(text, "Visibility") == 0) return "Sichtweite";
   if (std::strcmp(text, "Humidity") == 0) return "Luftfeuchtigkeit";
@@ -1155,6 +1162,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Secando";
   if (std::strcmp(text, "Dust") == 0) return "Polvo";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introducir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificando PIN";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepcional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilador";
   if (std::strcmp(text, "Fog") == 0) return "Niebla";
@@ -1374,6 +1382,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Lluvia";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidad de lluvia";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitación";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitación";
   if (std::strcmp(text, "Wind") == 0) return "Viento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Presión atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidad";
@@ -1525,6 +1534,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Kuivaa";
   if (std::strcmp(text, "Dust") == 0) return "Pöly";
   if (std::strcmp(text, "Enter Pin") == 0) return "Syötä PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Tarkistetaan PIN";
   if (std::strcmp(text, "Error") == 0) return "Virhe";
   if (std::strcmp(text, "Exceptional") == 0) return "Poikkeuksellinen";
   if (std::strcmp(text, "Fan") == 0) return "Tuuletin";
@@ -1745,6 +1755,8 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Sade";
   if (std::strcmp(text, "Rain chance") == 0) return "Sateen todennäköisyys";
   if (std::strcmp(text, "Rainfall") == 0) return "Sademäärä";
+  if (std::strcmp(text, "Precipitation") == 0) return "Sade";
+  if (std::strcmp(text, "Temp.") == 0) return "Lämpöt.";
   if (std::strcmp(text, "Wind") == 0) return "Tuuli";
   if (std::strcmp(text, "Air Pressure") == 0) return "Ilmanpaine";
   if (std::strcmp(text, "Visibility") == 0) return "Näkyvyys";
@@ -1891,6 +1903,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Déshumidification";
   if (std::strcmp(text, "Dust") == 0) return "Poussière";
   if (std::strcmp(text, "Enter Pin") == 0) return "Saisir le PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Vérification du PIN";
   if (std::strcmp(text, "Error") == 0) return "Erreur";
   if (std::strcmp(text, "Exceptional") == 0) return "Exceptionnel";
   if (std::strcmp(text, "Fan") == 0) return "Ventilateur";
@@ -2106,6 +2119,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Pluie";
   if (std::strcmp(text, "Rain chance") == 0) return "Risque de pluie";
   if (std::strcmp(text, "Rainfall") == 0) return "Précipitations";
+  if (std::strcmp(text, "Precipitation") == 0) return "Précipitations";
   if (std::strcmp(text, "Wind") == 0) return "Vent";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pression atmosphérique";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilité";
@@ -2255,6 +2269,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "מייבש";
   if (std::strcmp(text, "Dust") == 0) return "אבק";
   if (std::strcmp(text, "Enter Pin") == 0) return "הזינו קוד";
+  if (std::strcmp(text, "Checking PIN") == 0) return "בדיקת קוד PIN";
   if (std::strcmp(text, "Error") == 0) return "שגיאה";
   if (std::strcmp(text, "Exceptional") == 0) return "חריג";
   if (std::strcmp(text, "Fan") == 0) return "מאוורר";
@@ -2477,6 +2492,8 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "גשם";
   if (std::strcmp(text, "Rain chance") == 0) return "סיכוי לגשם";
   if (std::strcmp(text, "Rainfall") == 0) return "כמות משקעים";
+  if (std::strcmp(text, "Precipitation") == 0) return "משקעים";
+  if (std::strcmp(text, "Temp.") == 0) return "טמפ׳";
   if (std::strcmp(text, "Wind") == 0) return "רוח";
   if (std::strcmp(text, "Air Pressure") == 0) return "לחץ אוויר";
   if (std::strcmp(text, "Visibility") == 0) return "ראות";
@@ -2629,6 +2646,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Szárítás folyamatban";
   if (std::strcmp(text, "Dust") == 0) return "Por";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN megadása";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN ellenőrzése";
   if (std::strcmp(text, "Error") == 0) return "Hiba";
   if (std::strcmp(text, "Exceptional") == 0) return "Rendkívüli";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -2849,6 +2867,8 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Eső";
   if (std::strcmp(text, "Rain chance") == 0) return "Eső valószínűsége";
   if (std::strcmp(text, "Rainfall") == 0) return "Csapadék";
+  if (std::strcmp(text, "Precipitation") == 0) return "Csapadék";
+  if (std::strcmp(text, "Temp.") == 0) return "Hőm.";
   if (std::strcmp(text, "Wind") == 0) return "Szél";
   if (std::strcmp(text, "Air Pressure") == 0) return "Légnyomás";
   if (std::strcmp(text, "Visibility") == 0) return "Látótávolság";
@@ -2998,6 +3018,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Deumidificazione";
   if (std::strcmp(text, "Dust") == 0) return "Polvere";
   if (std::strcmp(text, "Enter Pin") == 0) return "Inserisci PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verifica PIN";
   if (std::strcmp(text, "Error") == 0) return "Errore";
   if (std::strcmp(text, "Exceptional") == 0) return "Eccezionale";
   if (std::strcmp(text, "Fan") == 0) return "Ventola";
@@ -3213,6 +3234,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Pioggia";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilità di pioggia";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitazioni";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitazioni";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressione atmosferica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilità";
@@ -3360,6 +3382,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Tørker";
   if (std::strcmp(text, "Dust") == 0) return "Støv";
   if (std::strcmp(text, "Enter Pin") == 0) return "Skriv inn PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Sjekker PIN";
   if (std::strcmp(text, "Error") == 0) return "Feil";
   if (std::strcmp(text, "Exceptional") == 0) return "Eksepsjonelt";
   if (std::strcmp(text, "Fan") == 0) return "Vifte";
@@ -3578,6 +3601,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Sjanse for regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nedbør";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nedbør";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttrykk";
   if (std::strcmp(text, "Visibility") == 0) return "Sikt";
@@ -3727,6 +3751,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Drogen";
   if (std::strcmp(text, "Dust") == 0) return "Stof";
   if (std::strcmp(text, "Enter Pin") == 0) return "Voer pincode in";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Pincode controleren";
   if (std::strcmp(text, "Error") == 0) return "Fout";
   if (std::strcmp(text, "Exceptional") == 0) return "Uitzonderlijk";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -3943,6 +3968,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regen";
   if (std::strcmp(text, "Rain chance") == 0) return "Kans op regen";
   if (std::strcmp(text, "Rainfall") == 0) return "Neerslag";
+  if (std::strcmp(text, "Precipitation") == 0) return "Neerslag";
   if (std::strcmp(text, "Air Pressure") == 0) return "Luchtdruk";
   if (std::strcmp(text, "Visibility") == 0) return "Zicht";
   if (std::strcmp(text, "Humidity") == 0) return "Luchtvochtigheid";
@@ -4086,6 +4112,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Osusza";
   if (std::strcmp(text, "Dust") == 0) return "Pył";
   if (std::strcmp(text, "Enter Pin") == 0) return "Wpisz PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Sprawdzanie PIN-u";
   if (std::strcmp(text, "Error") == 0) return "Błąd";
   if (std::strcmp(text, "Exceptional") == 0) return "Wyjątkowe";
   if (std::strcmp(text, "Fan") == 0) return "Wentylator";
@@ -4305,6 +4332,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Deszcz";
   if (std::strcmp(text, "Rain chance") == 0) return "Prawdopodobieństwo deszczu";
   if (std::strcmp(text, "Rainfall") == 0) return "Opady";
+  if (std::strcmp(text, "Precipitation") == 0) return "Opady";
   if (std::strcmp(text, "Wind") == 0) return "Wiatr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Ciśnienie atmosferyczne";
   if (std::strcmp(text, "Visibility") == 0) return "Widoczność";
@@ -4452,6 +4480,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Secando";
   if (std::strcmp(text, "Dust") == 0) return "Poeira";
   if (std::strcmp(text, "Enter Pin") == 0) return "Inserir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificando PIN";
   if (std::strcmp(text, "Error") == 0) return "Erro";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepcional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilador";
@@ -4672,6 +4701,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Chuva";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitação";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitação";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidade";
@@ -4821,6 +4851,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "A secar";
   if (std::strcmp(text, "Dust") == 0) return "Pó";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introduzir PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "A verificar PIN";
   if (std::strcmp(text, "Error") == 0) return "Erro";
   if (std::strcmp(text, "Exceptional") == 0) return "Excecional";
   if (std::strcmp(text, "Fan") == 0) return "Ventoinha";
@@ -5041,6 +5072,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Chuva";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitação";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitação";
   if (std::strcmp(text, "Wind") == 0) return "Vento";
   if (std::strcmp(text, "Air Pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(text, "Visibility") == 0) return "Visibilidade";
@@ -5191,6 +5223,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Se usucă";
   if (std::strcmp(text, "Dust") == 0) return "Praf";
   if (std::strcmp(text, "Enter Pin") == 0) return "Introdu PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Verificare PIN";
   if (std::strcmp(text, "Error") == 0) return "Eroare";
   if (std::strcmp(text, "Exceptional") == 0) return "Excepțional";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -5411,6 +5444,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Ploaie";
   if (std::strcmp(text, "Rain chance") == 0) return "Probabilitate de ploaie";
   if (std::strcmp(text, "Rainfall") == 0) return "Precipitații";
+  if (std::strcmp(text, "Precipitation") == 0) return "Precipitații";
   if (std::strcmp(text, "Wind") == 0) return "Vânt";
   if (std::strcmp(text, "Air Pressure") == 0) return "Presiune atmosferică";
   if (std::strcmp(text, "Visibility") == 0) return "Vizibilitate";
@@ -5559,6 +5593,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Осушается";
   if (std::strcmp(text, "Dust") == 0) return "Пыль";
   if (std::strcmp(text, "Enter Pin") == 0) return "Введите PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Проверка PIN";
   if (std::strcmp(text, "Error") == 0) return "Ошибка";
   if (std::strcmp(text, "Exceptional") == 0) return "Особые условия";
   if (std::strcmp(text, "Fan") == 0) return "Вентилятор";
@@ -5781,6 +5816,8 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Дождь";
   if (std::strcmp(text, "Rain chance") == 0) return "Вероятность дождя";
   if (std::strcmp(text, "Rainfall") == 0) return "Осадки";
+  if (std::strcmp(text, "Precipitation") == 0) return "Осадки";
+  if (std::strcmp(text, "Temp.") == 0) return "Темп.";
   if (std::strcmp(text, "Wind") == 0) return "Ветер";
   if (std::strcmp(text, "Air Pressure") == 0) return "Атмосферное давление";
   if (std::strcmp(text, "Visibility") == 0) return "Видимость";
@@ -5930,6 +5967,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Suší";
   if (std::strcmp(text, "Dust") == 0) return "Prach";
   if (std::strcmp(text, "Enter Pin") == 0) return "Zadajte PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Overovanie PIN-u";
   if (std::strcmp(text, "Error") == 0) return "Chyba";
   if (std::strcmp(text, "Exceptional") == 0) return "Výnimočné";
   if (std::strcmp(text, "Fan") == 0) return "Ventilátor";
@@ -6152,6 +6190,8 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Dážď";
   if (std::strcmp(text, "Rain chance") == 0) return "Pravdepodobnosť dažďa";
   if (std::strcmp(text, "Rainfall") == 0) return "Zrážky";
+  if (std::strcmp(text, "Precipitation") == 0) return "Zrážky";
+  if (std::strcmp(text, "Temp.") == 0) return "Tepl.";
   if (std::strcmp(text, "Wind") == 0) return "Vietor";
   if (std::strcmp(text, "Air Pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(text, "Visibility") == 0) return "Dohľadnosť";
@@ -6300,6 +6340,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Suši";
   if (std::strcmp(text, "Dust") == 0) return "Prah";
   if (std::strcmp(text, "Enter Pin") == 0) return "Vnesi PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Preverjanje PIN-a";
   if (std::strcmp(text, "Error") == 0) return "Napaka";
   if (std::strcmp(text, "Exceptional") == 0) return "Izjemno";
   if (std::strcmp(text, "Fan") == 0) return "Ventilator";
@@ -6517,6 +6558,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Dež";
   if (std::strcmp(text, "Rain chance") == 0) return "Verjetnost dežja";
   if (std::strcmp(text, "Rainfall") == 0) return "Padavine";
+  if (std::strcmp(text, "Precipitation") == 0) return "Padavine";
   if (std::strcmp(text, "Wind") == 0) return "Veter";
   if (std::strcmp(text, "Air Pressure") == 0) return "Zračni tlak";
   if (std::strcmp(text, "Visibility") == 0) return "Vidljivost";
@@ -6665,6 +6707,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Torkar";
   if (std::strcmp(text, "Dust") == 0) return "Damm";
   if (std::strcmp(text, "Enter Pin") == 0) return "Ange PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Kontrollerar PIN";
   if (std::strcmp(text, "Error") == 0) return "Fel";
   if (std::strcmp(text, "Exceptional") == 0) return "Exceptionellt";
   if (std::strcmp(text, "Fan") == 0) return "Fläkt";
@@ -6882,6 +6925,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Regn";
   if (std::strcmp(text, "Rain chance") == 0) return "Risk för regn";
   if (std::strcmp(text, "Rainfall") == 0) return "Nederbörd";
+  if (std::strcmp(text, "Precipitation") == 0) return "Nederbörd";
   if (std::strcmp(text, "Wind") == 0) return "Vind";
   if (std::strcmp(text, "Air Pressure") == 0) return "Lufttryck";
   if (std::strcmp(text, "Visibility") == 0) return "Sikt";
@@ -7030,6 +7074,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Kurutuyor";
   if (std::strcmp(text, "Dust") == 0) return "Toz";
   if (std::strcmp(text, "Enter Pin") == 0) return "PIN gir";
+  if (std::strcmp(text, "Checking PIN") == 0) return "PIN kontrolü";
   if (std::strcmp(text, "Error") == 0) return "Hata";
   if (std::strcmp(text, "Exceptional") == 0) return "Olağanüstü";
   if (std::strcmp(text, "Fog") == 0) return "Sis";
@@ -7251,6 +7296,8 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Yağmur";
   if (std::strcmp(text, "Rain chance") == 0) return "Yağmur olasılığı";
   if (std::strcmp(text, "Rainfall") == 0) return "Yağış";
+  if (std::strcmp(text, "Precipitation") == 0) return "Yağış";
+  if (std::strcmp(text, "Temp.") == 0) return "Sıc.";
   if (std::strcmp(text, "Wind") == 0) return "Rüzgâr";
   if (std::strcmp(text, "Air Pressure") == 0) return "Hava basıncı";
   if (std::strcmp(text, "Visibility") == 0) return "Görüş mesafesi";
@@ -7403,6 +7450,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Drying") == 0) return "Осушується";
   if (std::strcmp(text, "Dust") == 0) return "Пил";
   if (std::strcmp(text, "Enter Pin") == 0) return "Введіть PIN";
+  if (std::strcmp(text, "Checking PIN") == 0) return "Перевірка PIN";
   if (std::strcmp(text, "Error") == 0) return "Помилка";
   if (std::strcmp(text, "Exceptional") == 0) return "Винятково";
   if (std::strcmp(text, "Fan") == 0) return "Вентилятор";
@@ -7625,6 +7673,8 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Rain") == 0) return "Дощ";
   if (std::strcmp(text, "Rain chance") == 0) return "Імовірність дощу";
   if (std::strcmp(text, "Rainfall") == 0) return "Опади";
+  if (std::strcmp(text, "Precipitation") == 0) return "Опади";
+  if (std::strcmp(text, "Temp.") == 0) return "Темп.";
   if (std::strcmp(text, "Wind") == 0) return "Вітер";
   if (std::strcmp(text, "Air Pressure") == 0) return "Атмосферний тиск";
   if (std::strcmp(text, "Visibility") == 0) return "Видимість";
@@ -7777,6 +7827,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Drying";
   if (std::strcmp(key, "dust") == 0) return "Dust";
   if (std::strcmp(key, "enter_pin") == 0) return "Enter Pin";
+  if (std::strcmp(key, "checking_pin") == 0) return "Checking PIN";
   if (std::strcmp(key, "error") == 0) return "Error";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptional";
   if (std::strcmp(key, "fan") == 0) return "Fan";
@@ -8001,6 +8052,8 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Rain";
   if (std::strcmp(key, "rain_chance") == 0) return "Rain chance";
   if (std::strcmp(key, "rainfall") == 0) return "Rainfall";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitation";
+  if (std::strcmp(key, "temperature_short") == 0) return "Temp.";
   if (std::strcmp(key, "wind") == 0) return "Wind";
   if (std::strcmp(key, "air_pressure") == 0) return "Air Pressure";
   if (std::strcmp(key, "visibility") == 0) return "Visibility";
@@ -8159,6 +8212,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Vysouší";
   if (std::strcmp(key, "dust") == 0) return "Prach";
   if (std::strcmp(key, "enter_pin") == 0) return "Zadejte PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Ověřování PINu";
   if (std::strcmp(key, "error") == 0) return "Chyba";
   if (std::strcmp(key, "exceptional") == 0) return "Výjimečné";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -8381,6 +8435,8 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Déšť";
   if (std::strcmp(key, "rain_chance") == 0) return "Pravděpodobnost deště";
   if (std::strcmp(key, "rainfall") == 0) return "Srážky";
+  if (std::strcmp(key, "precipitation") == 0) return "Srážky";
+  if (std::strcmp(key, "temperature_short") == 0) return "Tepl.";
   if (std::strcmp(key, "wind") == 0) return "Vítr";
   if (std::strcmp(key, "air_pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(key, "visibility") == 0) return "Dohlednost";
@@ -8537,6 +8593,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Tørrer";
   if (std::strcmp(key, "dust") == 0) return "Støv";
   if (std::strcmp(key, "enter_pin") == 0) return "Indtast PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Tjekker PIN";
   if (std::strcmp(key, "error") == 0) return "Fejl";
   if (std::strcmp(key, "exceptional") == 0) return "Ekstraordinær";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -8753,6 +8810,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Risiko for regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nedbør";
+  if (std::strcmp(key, "precipitation") == 0) return "Nedbør";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttryk";
   if (std::strcmp(key, "visibility") == 0) return "Sigtbarhed";
@@ -8907,6 +8965,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Trocknet";
   if (std::strcmp(key, "dust") == 0) return "Staub";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN eingeben";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN wird geprüft";
   if (std::strcmp(key, "error") == 0) return "Fehler";
   if (std::strcmp(key, "exceptional") == 0) return "Außergewöhnlich";
   if (std::strcmp(key, "fan") == 0) return "Lüfter";
@@ -9119,6 +9178,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regen";
   if (std::strcmp(key, "rain_chance") == 0) return "Regenwahrscheinlichkeit";
   if (std::strcmp(key, "rainfall") == 0) return "Niederschlag";
+  if (std::strcmp(key, "precipitation") == 0) return "Niederschlag";
   if (std::strcmp(key, "air_pressure") == 0) return "Luftdruck";
   if (std::strcmp(key, "visibility") == 0) return "Sichtweite";
   if (std::strcmp(key, "humidity") == 0) return "Luftfeuchtigkeit";
@@ -9272,6 +9332,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Secando";
   if (std::strcmp(key, "dust") == 0) return "Polvo";
   if (std::strcmp(key, "enter_pin") == 0) return "Introducir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificando PIN";
   if (std::strcmp(key, "exceptional") == 0) return "Excepcional";
   if (std::strcmp(key, "fan") == 0) return "Ventilador";
   if (std::strcmp(key, "fog") == 0) return "Niebla";
@@ -9492,6 +9553,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Lluvia";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidad de lluvia";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitación";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitación";
   if (std::strcmp(key, "wind") == 0) return "Viento";
   if (std::strcmp(key, "air_pressure") == 0) return "Presión atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidad";
@@ -9651,6 +9713,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Kuivaa";
   if (std::strcmp(key, "dust") == 0) return "Pöly";
   if (std::strcmp(key, "enter_pin") == 0) return "Syötä PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Tarkistetaan PIN";
   if (std::strcmp(key, "error") == 0) return "Virhe";
   if (std::strcmp(key, "exceptional") == 0) return "Poikkeuksellinen";
   if (std::strcmp(key, "fan") == 0) return "Tuuletin";
@@ -9872,6 +9935,8 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Sade";
   if (std::strcmp(key, "rain_chance") == 0) return "Sateen todennäköisyys";
   if (std::strcmp(key, "rainfall") == 0) return "Sademäärä";
+  if (std::strcmp(key, "precipitation") == 0) return "Sade";
+  if (std::strcmp(key, "temperature_short") == 0) return "Lämpöt.";
   if (std::strcmp(key, "wind") == 0) return "Tuuli";
   if (std::strcmp(key, "air_pressure") == 0) return "Ilmanpaine";
   if (std::strcmp(key, "visibility") == 0) return "Näkyvyys";
@@ -10027,6 +10092,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Déshumidification";
   if (std::strcmp(key, "dust") == 0) return "Poussière";
   if (std::strcmp(key, "enter_pin") == 0) return "Saisir le PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Vérification du PIN";
   if (std::strcmp(key, "error") == 0) return "Erreur";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptionnel";
   if (std::strcmp(key, "fan") == 0) return "Ventilateur";
@@ -10243,6 +10309,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Pluie";
   if (std::strcmp(key, "rain_chance") == 0) return "Risque de pluie";
   if (std::strcmp(key, "rainfall") == 0) return "Précipitations";
+  if (std::strcmp(key, "precipitation") == 0) return "Précipitations";
   if (std::strcmp(key, "wind") == 0) return "Vent";
   if (std::strcmp(key, "air_pressure") == 0) return "Pression atmosphérique";
   if (std::strcmp(key, "visibility") == 0) return "Visibilité";
@@ -10400,6 +10467,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "מייבש";
   if (std::strcmp(key, "dust") == 0) return "אבק";
   if (std::strcmp(key, "enter_pin") == 0) return "הזינו קוד";
+  if (std::strcmp(key, "checking_pin") == 0) return "בדיקת קוד PIN";
   if (std::strcmp(key, "error") == 0) return "שגיאה";
   if (std::strcmp(key, "exceptional") == 0) return "חריג";
   if (std::strcmp(key, "fan") == 0) return "מאוורר";
@@ -10623,6 +10691,8 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "גשם";
   if (std::strcmp(key, "rain_chance") == 0) return "סיכוי לגשם";
   if (std::strcmp(key, "rainfall") == 0) return "כמות משקעים";
+  if (std::strcmp(key, "precipitation") == 0) return "משקעים";
+  if (std::strcmp(key, "temperature_short") == 0) return "טמפ׳";
   if (std::strcmp(key, "wind") == 0) return "רוח";
   if (std::strcmp(key, "air_pressure") == 0) return "לחץ אוויר";
   if (std::strcmp(key, "visibility") == 0) return "ראות";
@@ -10784,6 +10854,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Szárítás folyamatban";
   if (std::strcmp(key, "dust") == 0) return "Por";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN megadása";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN ellenőrzése";
   if (std::strcmp(key, "error") == 0) return "Hiba";
   if (std::strcmp(key, "exceptional") == 0) return "Rendkívüli";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -11005,6 +11076,8 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Eső";
   if (std::strcmp(key, "rain_chance") == 0) return "Eső valószínűsége";
   if (std::strcmp(key, "rainfall") == 0) return "Csapadék";
+  if (std::strcmp(key, "precipitation") == 0) return "Csapadék";
+  if (std::strcmp(key, "temperature_short") == 0) return "Hőm.";
   if (std::strcmp(key, "wind") == 0) return "Szél";
   if (std::strcmp(key, "air_pressure") == 0) return "Légnyomás";
   if (std::strcmp(key, "visibility") == 0) return "Látótávolság";
@@ -11163,6 +11236,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Deumidificazione";
   if (std::strcmp(key, "dust") == 0) return "Polvere";
   if (std::strcmp(key, "enter_pin") == 0) return "Inserisci PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verifica PIN";
   if (std::strcmp(key, "error") == 0) return "Errore";
   if (std::strcmp(key, "exceptional") == 0) return "Eccezionale";
   if (std::strcmp(key, "fan") == 0) return "Ventola";
@@ -11379,6 +11453,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Pioggia";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilità di pioggia";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitazioni";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitazioni";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressione atmosferica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilità";
@@ -11534,6 +11609,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Tørker";
   if (std::strcmp(key, "dust") == 0) return "Støv";
   if (std::strcmp(key, "enter_pin") == 0) return "Skriv inn PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Sjekker PIN";
   if (std::strcmp(key, "error") == 0) return "Feil";
   if (std::strcmp(key, "exceptional") == 0) return "Eksepsjonelt";
   if (std::strcmp(key, "fan") == 0) return "Vifte";
@@ -11753,6 +11829,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Sjanse for regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nedbør";
+  if (std::strcmp(key, "precipitation") == 0) return "Nedbør";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttrykk";
   if (std::strcmp(key, "visibility") == 0) return "Sikt";
@@ -11910,6 +11987,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Drogen";
   if (std::strcmp(key, "dust") == 0) return "Stof";
   if (std::strcmp(key, "enter_pin") == 0) return "Voer pincode in";
+  if (std::strcmp(key, "checking_pin") == 0) return "Pincode controleren";
   if (std::strcmp(key, "error") == 0) return "Fout";
   if (std::strcmp(key, "exceptional") == 0) return "Uitzonderlijk";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -12126,6 +12204,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regen";
   if (std::strcmp(key, "rain_chance") == 0) return "Kans op regen";
   if (std::strcmp(key, "rainfall") == 0) return "Neerslag";
+  if (std::strcmp(key, "precipitation") == 0) return "Neerslag";
   if (std::strcmp(key, "air_pressure") == 0) return "Luchtdruk";
   if (std::strcmp(key, "visibility") == 0) return "Zicht";
   if (std::strcmp(key, "humidity") == 0) return "Luchtvochtigheid";
@@ -12275,6 +12354,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Osusza";
   if (std::strcmp(key, "dust") == 0) return "Pył";
   if (std::strcmp(key, "enter_pin") == 0) return "Wpisz PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Sprawdzanie PIN-u";
   if (std::strcmp(key, "error") == 0) return "Błąd";
   if (std::strcmp(key, "exceptional") == 0) return "Wyjątkowe";
   if (std::strcmp(key, "fan") == 0) return "Wentylator";
@@ -12495,6 +12575,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Deszcz";
   if (std::strcmp(key, "rain_chance") == 0) return "Prawdopodobieństwo deszczu";
   if (std::strcmp(key, "rainfall") == 0) return "Opady";
+  if (std::strcmp(key, "precipitation") == 0) return "Opady";
   if (std::strcmp(key, "wind") == 0) return "Wiatr";
   if (std::strcmp(key, "air_pressure") == 0) return "Ciśnienie atmosferyczne";
   if (std::strcmp(key, "visibility") == 0) return "Widoczność";
@@ -12651,6 +12732,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Secando";
   if (std::strcmp(key, "dust") == 0) return "Poeira";
   if (std::strcmp(key, "enter_pin") == 0) return "Inserir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificando PIN";
   if (std::strcmp(key, "error") == 0) return "Erro";
   if (std::strcmp(key, "exceptional") == 0) return "Excepcional";
   if (std::strcmp(key, "fan") == 0) return "Ventilador";
@@ -12872,6 +12954,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Chuva";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitação";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitação";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidade";
@@ -13029,6 +13112,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "A secar";
   if (std::strcmp(key, "dust") == 0) return "Pó";
   if (std::strcmp(key, "enter_pin") == 0) return "Introduzir PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "A verificar PIN";
   if (std::strcmp(key, "error") == 0) return "Erro";
   if (std::strcmp(key, "exceptional") == 0) return "Excecional";
   if (std::strcmp(key, "fan") == 0) return "Ventoinha";
@@ -13250,6 +13334,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Chuva";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilidade de chuva";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitação";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitação";
   if (std::strcmp(key, "wind") == 0) return "Vento";
   if (std::strcmp(key, "air_pressure") == 0) return "Pressão atmosférica";
   if (std::strcmp(key, "visibility") == 0) return "Visibilidade";
@@ -13408,6 +13493,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Se usucă";
   if (std::strcmp(key, "dust") == 0) return "Praf";
   if (std::strcmp(key, "enter_pin") == 0) return "Introdu PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Verificare PIN";
   if (std::strcmp(key, "error") == 0) return "Eroare";
   if (std::strcmp(key, "exceptional") == 0) return "Excepțional";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -13629,6 +13715,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Ploaie";
   if (std::strcmp(key, "rain_chance") == 0) return "Probabilitate de ploaie";
   if (std::strcmp(key, "rainfall") == 0) return "Precipitații";
+  if (std::strcmp(key, "precipitation") == 0) return "Precipitații";
   if (std::strcmp(key, "wind") == 0) return "Vânt";
   if (std::strcmp(key, "air_pressure") == 0) return "Presiune atmosferică";
   if (std::strcmp(key, "visibility") == 0) return "Vizibilitate";
@@ -13786,6 +13873,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Осушается";
   if (std::strcmp(key, "dust") == 0) return "Пыль";
   if (std::strcmp(key, "enter_pin") == 0) return "Введите PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Проверка PIN";
   if (std::strcmp(key, "error") == 0) return "Ошибка";
   if (std::strcmp(key, "exceptional") == 0) return "Особые условия";
   if (std::strcmp(key, "fan") == 0) return "Вентилятор";
@@ -14009,6 +14097,8 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Дождь";
   if (std::strcmp(key, "rain_chance") == 0) return "Вероятность дождя";
   if (std::strcmp(key, "rainfall") == 0) return "Осадки";
+  if (std::strcmp(key, "precipitation") == 0) return "Осадки";
+  if (std::strcmp(key, "temperature_short") == 0) return "Темп.";
   if (std::strcmp(key, "wind") == 0) return "Ветер";
   if (std::strcmp(key, "air_pressure") == 0) return "Атмосферное давление";
   if (std::strcmp(key, "visibility") == 0) return "Видимость";
@@ -14167,6 +14257,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Suší";
   if (std::strcmp(key, "dust") == 0) return "Prach";
   if (std::strcmp(key, "enter_pin") == 0) return "Zadajte PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Overovanie PIN-u";
   if (std::strcmp(key, "error") == 0) return "Chyba";
   if (std::strcmp(key, "exceptional") == 0) return "Výnimočné";
   if (std::strcmp(key, "fan") == 0) return "Ventilátor";
@@ -14390,6 +14481,8 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Dážď";
   if (std::strcmp(key, "rain_chance") == 0) return "Pravdepodobnosť dažďa";
   if (std::strcmp(key, "rainfall") == 0) return "Zrážky";
+  if (std::strcmp(key, "precipitation") == 0) return "Zrážky";
+  if (std::strcmp(key, "temperature_short") == 0) return "Tepl.";
   if (std::strcmp(key, "wind") == 0) return "Vietor";
   if (std::strcmp(key, "air_pressure") == 0) return "Tlak vzduchu";
   if (std::strcmp(key, "visibility") == 0) return "Dohľadnosť";
@@ -14547,6 +14640,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Suši";
   if (std::strcmp(key, "dust") == 0) return "Prah";
   if (std::strcmp(key, "enter_pin") == 0) return "Vnesi PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Preverjanje PIN-a";
   if (std::strcmp(key, "error") == 0) return "Napaka";
   if (std::strcmp(key, "exceptional") == 0) return "Izjemno";
   if (std::strcmp(key, "fan") == 0) return "Ventilator";
@@ -14765,6 +14859,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Dež";
   if (std::strcmp(key, "rain_chance") == 0) return "Verjetnost dežja";
   if (std::strcmp(key, "rainfall") == 0) return "Padavine";
+  if (std::strcmp(key, "precipitation") == 0) return "Padavine";
   if (std::strcmp(key, "wind") == 0) return "Veter";
   if (std::strcmp(key, "air_pressure") == 0) return "Zračni tlak";
   if (std::strcmp(key, "visibility") == 0) return "Vidljivost";
@@ -14922,6 +15017,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Torkar";
   if (std::strcmp(key, "dust") == 0) return "Damm";
   if (std::strcmp(key, "enter_pin") == 0) return "Ange PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Kontrollerar PIN";
   if (std::strcmp(key, "error") == 0) return "Fel";
   if (std::strcmp(key, "exceptional") == 0) return "Exceptionellt";
   if (std::strcmp(key, "fan") == 0) return "Fläkt";
@@ -15140,6 +15236,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Regn";
   if (std::strcmp(key, "rain_chance") == 0) return "Risk för regn";
   if (std::strcmp(key, "rainfall") == 0) return "Nederbörd";
+  if (std::strcmp(key, "precipitation") == 0) return "Nederbörd";
   if (std::strcmp(key, "wind") == 0) return "Vind";
   if (std::strcmp(key, "air_pressure") == 0) return "Lufttryck";
   if (std::strcmp(key, "visibility") == 0) return "Sikt";
@@ -15295,6 +15392,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Kurutuyor";
   if (std::strcmp(key, "dust") == 0) return "Toz";
   if (std::strcmp(key, "enter_pin") == 0) return "PIN gir";
+  if (std::strcmp(key, "checking_pin") == 0) return "PIN kontrolü";
   if (std::strcmp(key, "error") == 0) return "Hata";
   if (std::strcmp(key, "exceptional") == 0) return "Olağanüstü";
   if (std::strcmp(key, "fog") == 0) return "Sis";
@@ -15517,6 +15615,8 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Yağmur";
   if (std::strcmp(key, "rain_chance") == 0) return "Yağmur olasılığı";
   if (std::strcmp(key, "rainfall") == 0) return "Yağış";
+  if (std::strcmp(key, "precipitation") == 0) return "Yağış";
+  if (std::strcmp(key, "temperature_short") == 0) return "Sıc.";
   if (std::strcmp(key, "wind") == 0) return "Rüzgâr";
   if (std::strcmp(key, "air_pressure") == 0) return "Hava basıncı";
   if (std::strcmp(key, "visibility") == 0) return "Görüş mesafesi";
@@ -15678,6 +15778,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "drying") == 0) return "Осушується";
   if (std::strcmp(key, "dust") == 0) return "Пил";
   if (std::strcmp(key, "enter_pin") == 0) return "Введіть PIN";
+  if (std::strcmp(key, "checking_pin") == 0) return "Перевірка PIN";
   if (std::strcmp(key, "error") == 0) return "Помилка";
   if (std::strcmp(key, "exceptional") == 0) return "Винятково";
   if (std::strcmp(key, "fan") == 0) return "Вентилятор";
@@ -15901,6 +16002,8 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "rain") == 0) return "Дощ";
   if (std::strcmp(key, "rain_chance") == 0) return "Імовірність дощу";
   if (std::strcmp(key, "rainfall") == 0) return "Опади";
+  if (std::strcmp(key, "precipitation") == 0) return "Опади";
+  if (std::strcmp(key, "temperature_short") == 0) return "Темп.";
   if (std::strcmp(key, "wind") == 0) return "Вітер";
   if (std::strcmp(key, "air_pressure") == 0) return "Атмосферний тиск";
   if (std::strcmp(key, "visibility") == 0) return "Видимість";

@@ -11,8 +11,8 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 49,
-    "entityNames": 118,
-    "icons": 505,
+    "entityNames": 119,
+    "icons": 506,
     "structuralIcons": 29,
     "compatibilityFixtureGroups": 2
   },
@@ -191,7 +191,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -375,7 +375,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -1807,7 +1807,7 @@
           "esp32C6FirmwareUpdate": true,
           "ethernetSelectable": true,
           "backlightPwmFrequency": {
-            "wifi": "1000Hz",
+            "wifi": "20000Hz",
             "ethernet": "20000Hz"
           },
           "apiOpenModalAction": true
@@ -3060,6 +3060,25 @@
                 "operator": "present"
               }
             ]
+          },
+          {
+            "name": "color_rules",
+            "label": "Conditional colours",
+            "kind": "text",
+            "omitDefault": true,
+            "applicability": [
+              {
+                "source": "field",
+                "name": "sensor",
+                "operator": "in",
+                "value": [
+                  "local",
+                  "input_select.select_option",
+                  "select.select_option"
+                ],
+                "negate": true
+              }
+            ]
           }
         ],
         "normalization": {
@@ -3109,7 +3128,8 @@
             "confirm_on",
             "confirm_message",
             "confirm_yes",
-            "confirm_no"
+            "confirm_no",
+            "color_rules"
           ],
           "optionHook": "normalize_action_options",
           "migrationActions": [
@@ -8246,6 +8266,14 @@
         ]
       },
       {
+        "key": "screen_volume_increment",
+        "domain": "select",
+        "name": "Screen: Volume Increment",
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "screen_clock_format",
         "domain": "select",
         "name": "Screen: Clock Format",
@@ -9015,7 +9043,8 @@
       {
         "name": "Battery 10%",
         "codepoint": "F007A",
-        "mdi": "battery-10"
+        "mdi": "battery-10",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 20%",
@@ -9030,7 +9059,8 @@
       {
         "name": "Battery 40%",
         "codepoint": "F007D",
-        "mdi": "battery-40"
+        "mdi": "battery-40",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 50%",
@@ -9045,7 +9075,8 @@
       {
         "name": "Battery 70%",
         "codepoint": "F0080",
-        "mdi": "battery-70"
+        "mdi": "battery-70",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 80%",
@@ -9075,7 +9106,8 @@
       {
         "name": "Battery Charging 70",
         "codepoint": "F089E",
-        "mdi": "battery-charging-70"
+        "mdi": "battery-charging-70",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery High",
@@ -9785,6 +9817,12 @@
       {
         "name": "Lightbulb On 50",
         "codepoint": "F1A52",
+        "mdi": "lightbulb-on-50",
+        "hiddenInPicker": true
+      },
+      {
+        "name": "Lightbulb in Circle",
+        "codepoint": "F1A52",
         "mdi": "lightbulb-on-50"
       },
       {
@@ -9964,8 +10002,8 @@
       },
       {
         "name": "Oven",
-        "codepoint": "F04DE",
-        "mdi": "stove"
+        "codepoint": "F4081",
+        "mdi": "material-symbol-oven"
       },
       {
         "name": "Palette",
@@ -11434,7 +11472,7 @@
       },
       {
         "name": "Event Upcoming",
-        "codepoint": "F4081",
+        "codepoint": "F4083",
         "mdi": "material-symbol-event-upcoming"
       },
       {

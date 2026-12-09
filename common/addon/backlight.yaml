@@ -1085,14 +1085,14 @@ script:
           then:
             - lambda: |-
                 espcontrol::apply_backlight_fade_level(
-                    id(display_backlight), id(gpio_backlight_pwm),
+                    id(display_backlight),
                     id(screensaver_fade_out).level(millis()));
             - delay: !lambda 'return espcontrol::BACKLIGHT_FADE_SAMPLE_MS;'
       - lambda: |-
           if (id(espcontrol_app).display().transition_is_current(
                 static_cast<uint32_t>(generation), static_cast<espcontrol::DisplayMode>(target_mode))) {
             espcontrol::apply_backlight_fade_level(
-                id(display_backlight), id(gpio_backlight_pwm), 0.0f);
+                id(display_backlight), 0.0f);
           }
 
   - id: display_mode_effect_off
@@ -1835,7 +1835,7 @@ script:
                 // previous screen visibly dims before the clock replaces it.
                 lv_refr_now(nullptr);
                 espcontrol::apply_backlight_fade_level(
-                    id(display_backlight), id(gpio_backlight_pwm),
+                    id(display_backlight),
                     id(screensaver_clock_target_level));
             - lambda: |-
                 if (!id(espcontrol_app).display().transition_is_current(

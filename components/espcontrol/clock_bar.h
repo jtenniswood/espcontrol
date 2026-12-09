@@ -445,11 +445,17 @@ inline void clock_bar_set_widget_hidden(lv_obj_t *obj, bool hidden) {
   else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, false);
 }
 
+inline auto &clock_bar_extra_hide() {
+  static void (*callback)() = nullptr;
+  return callback;
+}
+
 inline void hide_clock_bar_top_layer_widgets(lv_obj_t **temperature_labels,
                                              size_t temperature_label_count,
                                              lv_obj_t *display_time,
                                              lv_obj_t *network_status_button) {
   clock_bar_left_text_state().bar_visible = false;
+  if (clock_bar_extra_hide()) clock_bar_extra_hide()();
   set_clock_bar_temperature_labels(temperature_labels, temperature_label_count);
   for (size_t i = 0; temperature_labels && i < temperature_label_count; i++) {
     clock_bar_set_widget_hidden(temperature_labels[i], true);
@@ -540,10 +546,16 @@ inline std::string clock_bar_current_temperature_text(bool indoor_enabled,
   return buf;
 }
 
+inline bool &clock_bar_editable_layout_active() {
+  static bool active = false;
+  return active;
+}
+
 inline void refresh_clock_bar_temperature_label_values(
     lv_obj_t *main_page_obj, bool clock_bar_visible,
     bool indoor_enabled, bool outdoor_enabled,
     float indoor, float outdoor) {
+  if (clock_bar_editable_layout_active()) return;
   const bool show_on_screen =
       clock_bar_visible && clock_bar_active_on_button_grid_page(main_page_obj);
   clock_bar_left_text_state().bar_visible = show_on_screen;

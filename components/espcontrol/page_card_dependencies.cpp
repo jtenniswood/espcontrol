@@ -89,22 +89,27 @@ class CardEmitter {
   bool emit(const ParsedCfg &config, bool in_subpage, bool aggregate_parent) {
     const auto context = cards::context_for(config.type, config.sensor,
         in_subpage ? cards::Surface::SUBPAGE : cards::Surface::MAIN_GRID);
-    if (!context.known || (in_subpage && !context.allow_in_subpage)) return false;
+    // The renderer shows unknown cards as inert placeholders.
+    if (!context.known) return true;
+    if (in_subpage && !context.allow_in_subpage) return false;
     if (context.family == cards::Family::MEDIA && config.entity.empty()) return true;
     if (action_card_option_select(config) || context.runtime.driver == Driver::OPTION_SELECT)
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
     switch (context.runtime.driver) {
       case Driver::TOGGLE:
         return config.entity.empty() || (pair(config.entity) && friendly(config,config.entity) && pair(config.sensor));
-      case Driver::ACTION:
-        return pair(action_card_state_entity(config));
+      case Driver::ACTION: {
+        const auto state = action_card_state_entity(config);
+        const auto colors = action_card_color_rules(config, state);
+        return pair(state) && (colors.entity == state || pair(colors.entity));
+      }
       case Driver::ALARM:
-        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay"}) &&
+        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay", "code_arm_required", "code_format"}) &&
                (normalize_alarm_label_display(cfg_option_value(config.options, "label_display")) ==
                     "status" ||
                 friendly(config, config.entity));
       case Driver::ALARM_ACTION:
-        return pair(config.entity) && attributes(config.entity,{"arm_mode","delay"});
+        return pair(config.entity) && attributes(config.entity, {"arm_mode", "delay", "code_arm_required", "code_format"});
       case Driver::DATE_TIME:
         return context.runtime.type != Type::CALENDAR || pair(config.entity.empty() ? "sensor.date" : config.entity);
       case Driver::CLIMATE:
@@ -210,10 +215,15 @@ class CardEmitter {
       case Driver::SUBPAGE:
         if (!config.sensor.empty() && config.sensor != "indicator")
           return pair(config.sensor) && (config.precision == "text" || friendly(config,config.sensor));
-        if (config.sensor == "indicator" && !config.entity.empty())
-          return friendly(config,config.entity) && pair(config.entity) &&
-              (normalize_subpage_kind(cfg_option_value(config.options,"subpage_kind")) != "climate" ||
-               pair(config.entity,"hvac_action"));
+        if (config.sensor == "indicator" && !config.entity.empty()) {
+          const auto kind = cfg_option_value(config.options, "subpage_kind");
+          if (!friendly(config, config.entity) || !pair(config.entity)) return false;
+          if (kind == "climate") return pair(config.entity, "hvac_action");
+          if (kind == "cover" && config.precision == "position" && starts(config.entity, "cover."))
+            return pair(config.entity, "current_position");
+          if (kind == "image" && (starts(config.entity, "camera.") || starts(config.entity, "image.")))
+            return attributes(config.entity, {"entity_picture", "access_token"});
+        }
         return true;
       case Driver::MEDIA_PLAY_PAUSE:
         return pair(config.entity);
@@ -228,6 +238,7 @@ class CardEmitter {
       case Driver::MEDIA_NOW_PLAYING:
         if (cfg_option_token_present(config.options, MEDIA_COVER_ART_OPTION)) return cover_art(config);
         return content(config.entity) && pair(config.entity,"source") && metadata(config.entity) &&
+            pair(config.entity, "friendly_name") &&
             (config.precision != "progress" || (pair(config.entity) && progress(config.entity))) &&
             ((config.precision != "play_pause" && !(in_subpage && aggregate_parent)) || pair(config.entity));
       case Driver::MEDIA_COVER_ART:

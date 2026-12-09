@@ -255,7 +255,8 @@ output:
     # brightness levels below roughly 85% appear off on some boards. Keep the
     # pulses long, but avoid the more visible shimmer seen at 100Hz.
     frequency: 150Hz
-    min_power: 0.01
+    # Map the first visible slider step above the reported 2% cutoff.
+    min_power: 0.03
     zero_means_zero: true
 
 light:

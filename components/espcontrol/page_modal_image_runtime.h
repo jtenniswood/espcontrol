@@ -30,7 +30,7 @@ struct PageModalImageIdentity {
   }
   static bool same(PageModalToken a, PageModalToken b) {
     return active(a) && a.configuration == b.configuration && a.opening == b.opening && a.card == b.card &&
-           a.kind == b.kind;
+           a.kind == b.kind && a.preload == b.preload;
   }
 };
 using PageModalImageRuntime =

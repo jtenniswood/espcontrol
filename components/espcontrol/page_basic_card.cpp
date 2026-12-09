@@ -7,6 +7,8 @@
 #include <limits>
 
 #include "bounded_sensor_text.h"
+#include "bounded_percent_state.h"
+#include "page_alarm_policy.h"
 #include "button_grid_contract_generated.h"
 #include "button_grid_subpage_parser.h"
 #include "calendar_card_text.h"
@@ -15,6 +17,7 @@
 #include "media_playlist_match.h"
 #include "page_fan_mode.h"
 #include "page_media_group.h"
+#include "page_image_tile_policy.h"
 #include "page_modal_admission.h"
 #include "page_toggle_state.h"
 #include "timer_state_policy.h"
@@ -82,6 +85,24 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
+  };
+  const auto prepare_color_rules = [&](const SensorColorRules &rules) {
+    if (rules.rules.empty()) return true;
+    sensor_color_fallback = rules.fallback;
+    auto &source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
+    if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
+    std::string packed;
+    for (const auto &rule : rules.rules) {
+      PreparedSensorColorRule record{};
+      record.color = rule.color;
+      record.value = rule.value;
+      record.upper = rule.upper;
+      record.state_size = static_cast<uint16_t>(rule.state.size());
+      record.condition = rule.condition;
+      packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
+      packed.append(rule.state);
+    }
+    return strings->copy_metadata(packed, out.color_rules);
   };
   if (const auto slider = PagePercentSliderRuntime::classify(store, id);
       slider != PagePercentSliderKind::NONE) {
@@ -210,21 +231,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
         const auto rules = sensor_color_rules(options);
         if (!rules.rules.empty()) {
           out.active_color = false;
-          sensor_color_fallback = rules.fallback;
-          auto& source = out.kind == BasicCardKind::DURATION ? out.text_input : out.time_unit;
-          if (!strings || !strings->copy_metadata(rules.entity, source)) return false;
-          std::string packed;
-          for (const auto &rule : rules.rules) {
-            PreparedSensorColorRule record{};
-            record.color = rule.color;
-            record.value = rule.value;
-            record.upper = rule.upper;
-            record.state_size = static_cast<uint16_t>(rule.state.size());
-            record.condition = rule.condition;
-            packed.append(reinterpret_cast<const char *>(&record), sizeof(record));
-            packed.append(rule.state);
-          }
-          if (!strings->copy_metadata(packed, out.color_rules)) return false;
+          if (!prepare_color_rules(rules)) return false;
         }
       }
     }
@@ -264,8 +271,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
     const auto state=action_card_state_entity(config);
     out.active_color=!state.empty();
-    // ACTION declares exactly one primary state dependency. Read that channel
-    // by ordinal instead of retaining another decoded entity-name copy here.
+    // The Show State channel is first when present. A separate colour source
+    // is looked up by entity so it cannot replace the displayed state.
+    auto colors = action_card_color_rules(config, state);
+    if (colors.entity == state) colors.entity.clear();
+    if (!prepare_color_rules(colors)) return false;
     out.sensor={};
     if(action_card_state_display_enabled(config)) {
       const auto format=action_card_state_precision(config);
@@ -567,12 +577,38 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if(out.entity.empty())out.folder_mode=BasicFolderMode::CHILDREN;
       else {
         const auto kind=normalize_subpage_kind(cfg_option_value(options,"subpage_kind"));
-        out.folder_mode=kind=="climate"?BasicFolderMode::CLIMATE:kind=="lawn_mower"?BasicFolderMode::MOWER:BasicFolderMode::ENTITY;
+        if (kind == "weather") {
+          out.kind = BasicCardKind::WEATHER;
+          out.weather = {BasicWeatherMode::CURRENT, false};
+          out.folder_mode = BasicFolderMode::PREVIEW;
+        } else if (kind == "image" && page_image_entity_kind(out.entity) != PageImageEntityKind::UNSUPPORTED) {
+          out.kind = BasicCardKind::IMAGE;
+          out.image = {};
+          out.image.label = true;
+          out.folder_mode = BasicFolderMode::PREVIEW;
+        } else if (kind == "cover" && precision == "position") {
+          out.folder_mode = BasicFolderMode::POSITION;
+          out.unit = "%";
+        } else if (kind == "alarm" || kind == "cover") {
+          out.folder_mode = kind == "alarm" ? BasicFolderMode::ALARM : BasicFolderMode::STATUS;
+        } else if (kind == "lawn_mower") {
+          out.folder_mode = BasicFolderMode::MOWER;
+        } else {
+          out.folder_mode = kind == "climate" ? BasicFolderMode::CLIMATE : BasicFolderMode::ENTITY;
+        }
       }
       out.active_color=true;
     } else if(!out.sensor.empty())out.folder_mode=precision=="text"?BasicFolderMode::TEXT:BasicFolderMode::NUMBER;
-  } else
-    return false;
+  } else {
+    if (card_runtime::card_type_id(std::string(type)) != card_runtime::CardTypeId::UNKNOWN)
+      return false;
+    // Keep forward-compatible records in the PageStore while rendering an
+    // inert placeholder. The original card can run on firmware that knows it.
+    out = {};
+    out.label = store.field(*card, CardField::LABEL);
+    out.default_label = "Unavailable";
+    return true;
+  }
   switch (out.kind) {
     case BasicCardKind::TOGGLE:
     case BasicCardKind::CLIMATE:
@@ -604,6 +640,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     default:
       break;
   }
+  if (out.opens_subpage()) out.ha_input = false;
   out.confirmation = page_confirmation_policy(store, {store.generation(), id}).flags();
   if(out.kind==BasicCardKind::TEXT&&cfg_option_enabled(options,SENSOR_STATE_LABELS_OPTION)) {
     auto input=cfg_option_value(options,SENSOR_STATE_INPUT_OPTION),output=cfg_option_value(options,SENSOR_STATE_OUTPUT_OPTION);
@@ -1187,6 +1224,10 @@ BasicCardState read_basic_card(
     PageMediaRouteSnapshot route;
     if (cover && (!media_owner || !media_owner->cover_route(handle, route))) return result;
     const auto entity = cover ? route.entity : card.entity;
+    if (!cover) {
+      const auto name = find(state, handle, entity, "friendly_name");
+      result.label = available(name) ? name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN) : entity;
+    }
     result.media_idle = cover && route.idle_placeholder;
     result.media_source_title = cover && route.external_fallback;
     const auto primary = find(state, handle, entity);
@@ -1445,6 +1486,20 @@ BasicCardState read_basic_card(
     else {format_sensor_text(result.text,sizeof(result.text),primary.value,HA_STATE_TEXT_MAX_LEN);result.formatted_label=true;}
     return result;
   }
+  if (card.folder_mode == BasicFolderMode::ALARM || card.folder_mode == BasicFolderMode::STATUS ||
+      card.folder_mode == BasicFolderMode::MOWER) {
+    text_value(primary, false);
+    result.on |= available(primary) && on(primary.value);
+    if (card.folder_mode == BasicFolderMode::ALARM && primary.status == PageEntityStatus::AVAILABLE) {
+      result.on |= alarm::active(primary.value) || primary.value == "triggered";
+      if (const auto *caption = alarm::state_label(primary.value)) {
+        const auto *localized = translate ? translate(caption) : nullptr;
+        result.label = localized ? localized : caption;
+        result.formatted_label = false;
+      }
+    }
+    return result;
+  }
   if(card.kind==BasicCardKind::TEXT||folder_text){text_value(primary,!folder_text);return result;}
   if(card.kind==BasicCardKind::TOGGLE&&card.text_overlay) {
     result.unit={};if(result.on)text_value(find(state,handle,card.sensor),false);return result;
@@ -1459,6 +1514,17 @@ BasicCardState read_basic_card(
       while(end<input+primary.value.size()&&std::isspace(static_cast<unsigned char>(*end)))++end;
       if(end!=input&&end==input+primary.value.size())result.numeric=format_duration_value(result.number,sizeof(result.number),value,card.time_unit.empty()?unit.value:card.time_unit,duration_components);
     }
+    return result;
+  }
+  if (card.folder_mode == BasicFolderMode::POSITION) {
+    const auto position = card.entity.substr(0, 6) == "cover."
+        ? find(state, handle, card.entity, "current_position") : primary;
+    result.numeric = true;
+    uint8_t percent;
+    if (available(primary) && available(position) && parse_bounded_percent(position.value, percent))
+      std::snprintf(result.number, sizeof(result.number), "%u", percent);
+    else
+      std::snprintf(result.number, sizeof(result.number), "--");
     return result;
   }
   const auto number=action_number||card.kind==BasicCardKind::NUMBER||folder_number?primary:find(state,handle,card.sensor);

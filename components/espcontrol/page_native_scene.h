@@ -59,6 +59,7 @@ public:
   // Read-only current display/wake policy. Critical alarm presentation may
   // update that policy synchronously, so the scene samples it after callbacks.
   virtual bool grid_active() const = 0;
+  virtual bool grid_dimmed() const = 0;
   virtual bool grid_screen_off() const { return false; }
   virtual bool input_allowed() const = 0;
   virtual std::string_view base_url() const = 0;
@@ -68,9 +69,9 @@ public:
   virtual uint16_t maximum_source_side(bool modal) const = 0;
   virtual bool retain_cache(uint16_t width, uint16_t height) const = 0;
   virtual uint32_t cache_ttl_ms() const = 0;
-  virtual bool cache_skips_open_refresh() const = 0;
+  virtual PageImageTargetSize image_modal_size(int) const { return {}; }
   virtual void critical(bool active) = 0;
-  virtual void alarm_failure(PageAlarmFailure) = 0;
+  virtual void alarm_failure(PageAlarmFailure, const lv_font_t *label_font) = 0;
   // Called from safe maintenance only, after the current view/panel settles.
   virtual void chrome(const PageStore &, PageId, bool settings) = 0;
   // Immutable firmware-lifetime palette, sampled in safe scene maintenance.
@@ -102,15 +103,26 @@ class PageNativeScene final : public ApplicationSceneRuntime,
                               public ApplicationSceneNavigation,
                               public PageImageOrigin,
                               public PageQrOrigin {
-  enum class GridDisplay { ACTIVE, SCREEN_OFF, TAKEOVER };
+  enum class GridDisplay { ACTIVE, DIMMED, SCREEN_OFF, TAKEOVER };
+  static bool grid_renders_cards(GridDisplay display) {
+    return display == GridDisplay::ACTIVE || display == GridDisplay::DIMMED;
+  }
   class ModalOrigin final : public PageModalImageOrigin {
   public:
     explicit ModalOrigin(PageNativeScene &scene) : scene_(scene) {}
     bool valid(PageModalToken t) const override {
+      if (t.preload) {
+        for (size_t i = 0; i < Slots; ++i) {
+          const auto tile = scene_.renderer_.binding(i);
+          if (tile.binding == t.opening && tile.configuration == t.configuration && tile.card == t.card)
+            return scene_.visible(tile);
+        }
+        return false;
+      }
       return !scene_.stopped_ && scene_.modals_.runtime().valid(t);
     }
     bool visible(PageModalToken t) const override {
-      return valid(t) && scene_.platform_.grid_active() &&
+      return !t.preload && valid(t) && scene_.platform_.grid_active() &&
              scene_.modals_.runtime().interactive(t);
     }
     bool connected() const override { return scene_.connected(); }
@@ -176,8 +188,11 @@ class PageNativeScene final : public ApplicationSceneRuntime,
     uint32_t cache_ttl_ms() const override {
       return scene_.platform_.cache_ttl_ms();
     }
-    bool cache_skips_open_refresh() const override {
-      return scene_.platform_.cache_skips_open_refresh();
+    PageImageTargetSize preload_size(PageModalToken token, uint32_t& background) const override {
+      PageExpandedImageModalEnvironment style;
+      if (!scene_.styles_.resolve(scene_.active(), scene_.renderer_.active_page(), token, {}, style)) return {};
+      background = style.background;
+      return scene_.platform_.image_modal_size(style.width_compensation_percent);
     }
 
   private:
@@ -196,7 +211,12 @@ class PageNativeScene final : public ApplicationSceneRuntime,
     }
     void critical(bool active) override { scene_.platform_.critical(active); }
     void failure(PageAlarmFailure failure) override {
-      scene_.platform_.alarm_failure(failure);
+      const auto page = scene_.renderer_.active_page();
+      const auto &theme = scene_.theme_;
+      const auto *label_font = page != 0 && page != NO_PAGE && theme.child_label_font
+                                   ? theme.child_label_font
+                                   : theme.label_font;
+      scene_.platform_.alarm_failure(failure, label_font);
     }
 
   private:
@@ -469,7 +489,7 @@ public:
     reconcile_cover();
     input_.settle();
     process_ui_request();
-    if (layout_dirty_ && grid_display_ == GridDisplay::ACTIVE) {
+    if (layout_dirty_ && grid_renders_cards(grid_display_)) {
       layout_dirty_ = false;
       view_.settle_layout();
       renderer_.refresh();
@@ -487,10 +507,11 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
+    const bool previews_visible = !covered_ || grid_display_ == GridDisplay::DIMMED;
     if (next_calendar_.loop(active(), modals_.family_calendar(),
-                            !covered_ && !modals_.runtime().pending_request()))
+                            previews_visible && !modals_.runtime().pending_request()))
       renderer_.refresh();
-    if (grid_display_ == GridDisplay::ACTIVE) renderer_.update_visible();
+    if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;
       platform_.chrome(store_.active(), renderer_.active_page(), settings_);
@@ -992,7 +1013,10 @@ private:
   }
   void reconcile_display() {
     auto next = GridDisplay::TAKEOVER;
-    if (!espcontrol::screensaver_pin().locked()) {
+    // Dim keeps the dashboard visible behind the wake guard.
+    if (platform_.grid_dimmed()) {
+      next = GridDisplay::DIMMED;
+    } else if (!espcontrol::screensaver_pin().locked()) {
       if (platform_.grid_active())
         next = GridDisplay::ACTIVE;
       else if (platform_.grid_screen_off() && grid_display_ != GridDisplay::TAKEOVER)
@@ -1001,9 +1025,9 @@ private:
     if (next == grid_display_) return;
     advance_chrome();
     commands_.cancel();
-    if (next == GridDisplay::ACTIVE) {
-      if (renderer_.suspended()) renderer_.resume();
-    } else {
+    if (grid_renders_cards(next) && renderer_.suspended())
+      renderer_.resume();
+    if (next != GridDisplay::ACTIVE) {
       input_.cover(true);
       modals_.runtime().display_takeover(true);
       if (next == GridDisplay::TAKEOVER) {
@@ -1011,9 +1035,8 @@ private:
         renderer_.suspend();
         image_resources_.retire_active();
       } else {
-        // Screen Off has no replacement artwork. Keep the bound dashboard
-        // pixels and source state. The preview loop pauses its requests
-        // while covered. Waking resumes these same bindings without a rebind.
+        // Dim and Screen Off retain the dashboard bindings. Calendar
+        // previews pause their requests while off and resume on wake.
         expanded_.retire();
         modal_images_.retire();
       }
@@ -1174,15 +1197,16 @@ private:
         return;
       const auto action =
           alarm::action(s.active().field(*card, CardField::SENSOR));
-      if (PageAlarmStateRuntime::classify(s.active(), t.card) ==
-              PageAlarmSourceKind::ACTION &&
-          admission::option_equals_ascii(
-              PageAlarmStateRuntime::effective_options(s.active(), t.card),
-              action == alarm::Action::DISARM ? "pin_disarm" : "pin_arm", '0'))
-        s.modals_.alarm_commands().queue({t, {}, s.connection_generation()},
-                                         action);
-      else
-        s.open(t);
+      if (PageAlarmStateRuntime::classify(s.active(), t.card) == PageAlarmSourceKind::ACTION) {
+        auto &commands = s.modals_.alarm_commands();
+        const ConfigurationHandle origin{t.configuration, t.card};
+        if (commands.already_selected(origin, action)) return;
+        if (!commands.requires_pin(origin, action)) {
+          commands.queue({t, {}, s.connection_generation()}, action);
+          return;
+        }
+      }
+      s.open(t);
     };
     return a;
   }

@@ -21,6 +21,7 @@ int main() {
                       capabilities_size > 0 &&
                       std::strstr(capabilities.data(), "\"max_record_body_bytes\":4096") != nullptr &&
                       std::strstr(capabilities.data(), "\"max_durable_document_bytes\":0") != nullptr &&
+                      std::strstr(capabilities.data(), "\"clock_bar\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"screensaver_pin\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"identity\":{\"version\":1}") != nullptr &&
                       std::strstr(capabilities.data(), "\"reset\":{\"modes\":[\"customization\",\"factory\"]") != nullptr &&
@@ -29,8 +30,9 @@ int main() {
                       std::strstr(capabilities.data(), "\"read\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"write\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"preserves_inactive_records\":false") != nullptr &&
+                      std::strstr(capabilities.data(), "\"family_calendar\":false,\"family_calendar_write\":false") != nullptr &&
                       std::strstr(capabilities.data(), "\"web_assets\"") != nullptr &&
-                      std::strstr(capabilities.data(), "\"card_colors\":{\"rules_version\":1,\"extended_rules\":true}") != nullptr &&
+                      std::strstr(capabilities.data(), "\"card_colors\":{\"rules_version\":1,\"extended_rules\":true,\"action_rules\":true}") != nullptr &&
                       std::strstr(capabilities.data(), "\"delivery\":\"manifest\"") !=
                           nullptr &&
                       std::strstr(capabilities.data(), "\"icons\":{\"custom\":[]}") !=

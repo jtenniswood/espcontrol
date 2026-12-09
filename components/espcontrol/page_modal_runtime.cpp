@@ -116,7 +116,7 @@ bool PageModalRuntime::cancel_request(uint64_t opening) {
   return true;
 }
 bool PageModalRuntime::valid(PageModalToken token)const {
-  return !stopped_ && context_ && token.opening != 0 && token.opening == token_.opening &&
+  return !token.preload && !stopped_ && context_ && token.opening != 0 && token.opening == token_.opening &&
          token.configuration == token_.configuration && token.card == token_.card &&
          token.kind == token_.kind && token.configuration == active_store_.generation() &&
          port_.connected_for(token.kind) && connection_ == port_.connection_generation_for(token.kind);

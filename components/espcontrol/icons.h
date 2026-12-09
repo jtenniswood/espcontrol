@@ -225,6 +225,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Lightbulb Night Outline",            "\U000F1A4D"},
     {"Lightbulb Off",                      "\U000F0E4F"},
     {"Lightbulb On 50",                    "\U000F1A52"},
+    {"Lightbulb in Circle",                "\U000F1A52"},
     {"Lightbulb On Outline",               "\U000F06E9"},
     {"Lightbulb Spot",                     "\U000F17F4"},
     {"Lightbulb Spot Off",                 "\U000F17F5"},
@@ -260,7 +261,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Nintendo Switch",                    "\U000F07E1"},
     {"Ornament",                           "\U000F03CF"},
     {"Outdoor Lamp",                       "\U000F1054"},
-    {"Oven",                               "\U000F04DE"},
+    {"Oven",                               "\U000F4081"},
     {"Palette",                            "\U000F03D8"},
     {"Package",                            "\U000F03D6"},
     {"Package Closed",                     "\U000F03D7"},
@@ -554,7 +555,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Travel",                             "\U000F407E"},
     {"Connecting Airports",                "\U000F407F"},
     {"Airplane Mode Inactive",             "\U000F4080"},
-    {"Event Upcoming",                     "\U000F4081"},
+    {"Event Upcoming",                     "\U000F4083"},
     {"Calendar Check",                     "\U000F4082"},
     // --- GENERATED:ICONS END ---
 };

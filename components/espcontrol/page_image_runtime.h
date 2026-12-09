@@ -19,6 +19,7 @@ struct PageImageOptions {
 };
 struct PageImageSnapshot {
   bool ready{false}, pending{false}, failed{false}, cached{false}, resource_failure{false};
+  bool animated{false};
   uint64_t asset{0};
 };
 
@@ -47,6 +48,8 @@ class PageImageRequests {
   // Read only while delivering the current stamped completion. A local
   // allocation refusal does not imply that the image source became invalid.
   virtual bool resource_failure(size_t) const { return false; }
+  // Classification of the surface delivered by a successful completion.
+  virtual bool image_is_animated(size_t) const { return false; }
   // Retire the token before calling cancel: cancellation may deliver a result.
   virtual void cancel(size_t slot) = 0;
   // The caller has detached the old LVGL source. Defer surface cleanup until
@@ -84,8 +87,7 @@ struct PageBindingImageIdentity {
   }
 };
 
-// Empty base keeps ordinary grid leases unchanged. Only the one-slot modal
-// specialization opts in to a parked pixel identity, independent of its opening.
+// A parked pixel identity survives the binding that originally requested it.
 template <bool Enabled>
 struct PageImageParkingSlot {};
 template <>
@@ -98,7 +100,7 @@ struct PageImageParkingSlot<true> {
 // Only value tokens are kept; no URL, configuration, entity or widget is borrowed.
 // The view detaches its image source BEFORE unbind/suspend/config retirement.
 template <size_t Slots, typename Token = PageBindingToken, typename Origin = PageImageOrigin,
-          typename Identity = PageBindingImageIdentity, bool Parking = false>
+          typename Identity = PageBindingImageIdentity, bool Parking = true>
 class PageImageRuntime final : public PageImageFrames {
  public:
   static_assert(Slots > 0 && Slots <= UINT16_MAX);
@@ -130,11 +132,30 @@ class PageImageRuntime final : public PageImageFrames {
       return Slots;
     for (size_t i = 0; i < Slots; ++i)
       if (same(slots_[i].binding, binding)) return i;
-    for (size_t i = 0; i < Slots; ++i)
-      if (!Identity::active(slots_[i].binding) && bind(i, binding)) return i;
+    if constexpr (std::is_same_v<Token, PageBindingToken>) {
+      // Prefer empty grid slots; a visible card can evict a parked preview.
+      for (size_t i = 0; i < Slots; ++i)
+        if (vacant(i) && !parked(i) && bind(i, binding)) return i;
+    }
+    for (size_t i = 0; i < Slots; ++i) {
+      if (!vacant(i)) continue;
+      if constexpr (std::is_same_v<Token, PageBindingToken>) discard(i, parked(i));
+      if (bind(i, binding)) return i;
+    }
     return Slots;
   }
 
+  // A tap can claim the same background transfer before it has finished.
+  // Keep its request ID so late completions still go through the normal fence.
+  bool claim_preload(size_t slot, Token previous, Token opening) {
+    if (!bound_to(slot, previous) || !origin_.valid(opening) || !origin_.connected() ||
+        slots_[slot].connection != origin_.connection_generation()) return false;
+    auto& s = slots_[slot];
+    if (!s.state.pending && !s.state.ready) return false;
+    ++s.change;
+    s.binding = opening;
+    return true;
+  }
   bool bind(size_t slot, Token binding) {
     if (!observing_ || stopping_ || retiring_ || slot >= Slots || !origin_.valid(binding) ||
         !Identity::eligible(binding))
@@ -181,7 +202,7 @@ class PageImageRuntime final : public PageImageFrames {
       s.release = true;
     }
     s.state = retain_completed && previous.ready
-                  ? PageImageSnapshot{true, false, false, previous.cached, false, previous.asset}
+                  ? PageImageSnapshot{true, false, false, previous.cached, false, previous.animated, previous.asset}
                   : PageImageSnapshot{};
     ++revision_;
     requests_.cancel(slot);
@@ -190,7 +211,7 @@ class PageImageRuntime final : public PageImageFrames {
   // Detach the view before parking. Admission may already be revoked during
   // real modal retirement, so exact binding + live connection is sufficient.
   // Publish the id before cancel can reenter; caller must preserve a replacement.
-  bool park(size_t slot, Token binding, uint64_t& id) {
+  bool park(size_t slot, Token binding, uint64_t& id, bool camera_preview = false) {
     id = 0;
     if constexpr (!Parking)
       return false;
@@ -199,9 +220,10 @@ class PageImageRuntime final : public PageImageFrames {
           slots_[slot].connection != origin_.connection_generation() || next_request_ == 0)
         return false;
       auto& s = slots_[slot];
-      if (s.parked || !s.state.ready || s.state.pending || s.state.failed || !s.state.asset) return false;
+      if (s.parked || !s.state.ready || (camera_preview ? s.state.animated : s.state.pending) || s.state.failed || !s.state.asset) return false;
       const auto change = ++s.change;
       id = s.parked = next_request_++;
+      s.state.pending = false;
       s.binding = {};
       s.request = 0;
       s.release = false;
@@ -280,7 +302,8 @@ class PageImageRuntime final : public PageImageFrames {
     const uint64_t request = next_request_++;
     s.request = request;
     const bool retain = options.retain_completed && completed.ready;
-    s.state = {retain, true, false, retain && completed.cached, false, retain ? completed.asset : 0};
+    s.state = {retain, true, false, retain && completed.cached, false, retain && completed.animated,
+               retain ? completed.asset : 0};
     ++revision_;
     const bool accepted = requests_.start(slot, request, url, options, this, receive);
     if (s.request != request || !current(slot, binding)) return false;
@@ -383,7 +406,8 @@ class PageImageRuntime final : public PageImageFrames {
     auto& s = self.slots_[slot];
     if (request == 0 || request != s.request || !s.state.pending || !self.current(slot, s.binding)) return;
     s.state = {success || s.state.ready, false, !success, success ? cached : s.state.cached,
-               !success && self.requests_.resource_failure(slot), success ? request : s.state.asset};
+               !success && self.requests_.resource_failure(slot),
+               success ? self.requests_.image_is_animated(slot) : s.state.animated, success ? request : s.state.asset};
     ++self.revision_;
   }
   PageImageRequests& requests_;

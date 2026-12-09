@@ -5886,13 +5886,16 @@ void image_tile_profile(const DeviceUiLimits& limits) {
           "camera.front;;Auto;Auto;;;image;;image_modal_refresh_mode=activity,image_modal_refresh_trigger="
           "binary_sensor.motion");
       add(3, "camera.other;Configured;Lightbulb;Auto;;;image;;image_label,image_icon,image_modal_mode=fit");
-      add(4, "image.still;Still;Auto;Auto;;;image;;image_label");
+      add(4, "image.still;Still;Auto;Auto;indicator;;subpage;;subpage_kind=image");
       add(5, ";;;;;;image;;");
       add(6, "sensor.unsupported;;;;;;image;;");
       const std::string child =
           "~B,1,2|image,camera.front,Child,Auto,Auto,,,,image_label%2Cimage_icon|,light.child,Light,Auto,"
           "Auto,,,,";
       assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
+             PanelConfigStatus::OK);
+      const std::string image_child = "~B,1|,light.child,Light,Auto,Auto,,,,";
+      assert(w.append_subpage(4, reinterpret_cast<const uint8_t*>(image_child.data()), image_child.size()) ==
              PanelConfigStatus::OK);
       std::string order;
       for (size_t i = 1; i <= limits.slot_count; ++i) {
@@ -6149,6 +6152,13 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.commands == 1);
     assert(tiles.find(renderer.binding(1)) < Images);
+    assert(renderer.back());
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    // An image folder remains navigable even on profiles with no free thumbnail slot.
+    lv_obj_send_event(widgets[3].button, LV_EVENT_PRESSED, nullptr);
+    renderer.update_visible();
+    assert(renderer.binding(0).page == document.store.card(3)->target && actions.commands == 1);
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
@@ -6763,6 +6773,7 @@ void forecast_pixel_compare(const PageBasicWidgets &widgets,PageForecastSnapshot
   reference.font=lv_obj_get_style_text_font(widgets.label,LV_PART_MAIN);reference.temperature_font=theme.forecast_small_font?theme.forecast_small_font:reference.font;reference.icon_font=theme.forecast_icon_font?theme.forecast_icon_font:lv_obj_get_style_text_font(widgets.icon,LV_PART_MAIN);
   reference.root=lv_obj_create(widgets.button);lv_obj_set_style_bg_opa(reference.root,LV_OPA_TRANSP,LV_PART_MAIN);lv_obj_set_style_border_width(reference.root,0,LV_PART_MAIN);lv_obj_set_style_pad_all(reference.root,0,LV_PART_MAIN);lv_obj_clear_flag(reference.root,LV_OBJ_FLAG_CLICKABLE);lv_obj_clear_flag(reference.root,LV_OBJ_FLAG_SCROLLABLE);
   forecast_reference::scale_x=theme.forecast_scale_x;forecast_reference::scale_y=theme.forecast_scale_y;forecast_reference::translate=theme.translate;forecast_reference::convert=theme.forecast_temperature;
+  forecast_reference::low_first = theme.forecast_low_first && theme.forecast_low_first();
   forecast_reference::weather_daily_render_card(&reference);lv_obj_update_layout(widgets.button);lv_obj_invalidate(widgets.button);lv_refr_now(lv_display_get_default());
   size_t mismatches=0;for(size_t pixel=0;pixel<framebuffer.size();++pixel)if(framebuffer[pixel]!=expected[pixel])++mismatches;
   if(mismatches)std::fprintf(stderr,"Forecast pixel mismatch: %zu pixels, scale %d/%d, view %u\n",mismatches,theme.forecast_scale_x,theme.forecast_scale_y,unsigned(view));
@@ -6779,6 +6790,12 @@ template<size_t Slots>void forecast_profile(const DeviceUiLimits &limits) {
   {PageBasicLvglPort<Slots>missing(arena,state,widgets,{limits.slot_count,limits.grid_columns},theme,actions.callbacks());assert(missing.initialize()&&!missing.prepare(fixture.store,Slots));}
   {PageLabelRefresh cache(arena);PageBasicLvglPort<Slots>port(arena,state,widgets,{limits.slot_count,limits.grid_columns},theme,actions.callbacks(),&forecasts);assert(port.initialize());std::array<lv_obj_t *,Slots*4>labels{};size_t index=0;for(const auto &w:widgets)for(auto *label:{w.icon,w.label,w.value,w.unit})labels[index++]=label;assert(cache.initialize(labels.data(),labels.size()));PageRendererRuntime<Slots>renderer(limits,arena,port);actions.renderer=&renderer;assert(renderer.prepare(fixture.store)&&state.prepare(fixture.store)&&forecasts.prepare(fixture.store));renderer.activate_prepared(fixture.store);state.activate_prepared(fixture.store);forecasts.activate_prepared(fixture.store);renderer.update_visible();lv_obj_update_layout(page);assert(std::strcmp(lv_label_get_text(widgets[1].label),"Loading")==0&&lv_obj_has_flag(widgets[1].forecast,LV_OBJ_FLAG_HIDDEN));requests.now+=PageForecastRuntime::READY_DELAY_MS;forecasts.loop();requests.reply();renderer.update_visible();lv_obj_update_layout(page);lv_refr_now(lv_display_get_default());assert(lv_obj_has_flag(widgets[1].icon,LV_OBJ_FLAG_HIDDEN)&&!lv_obj_has_flag(widgets[1].forecast,LV_OBJ_FLAG_HIDDEN)&&lv_obj_get_child_count(widgets[1].forecast)==0);assert(port.memory().forecast_frames==2);click(widgets[1].button);assert(actions.commands==1);
     PageForecastSnapshot pixels;assert(forecasts.snapshot({11,1},"weather.home",pixels));forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);++theme.revision;renderer.update_visible();
+    theme.forecast_low_first = [] { return true; };
+    ++theme.revision;
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    forecast_pixel_compare(widgets[1], pixels, weather::View::DAILY, theme);
+    theme.forecast_low_first = nullptr;
     theme.forecast_scale_x=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_scale_x=256;theme.forecast_scale_y=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_scale_y=256;++theme.revision;renderer.update_visible();
     lv_font_t large_icon=lv_font_montserrat_14;large_icon.line_height=128;theme.forecast_icon_font=&large_icon;theme.forecast_scale_x=280;++theme.revision;renderer.update_visible();lv_obj_update_layout(page);forecast_pixel_compare(widgets[1],pixels,weather::View::DAILY,theme);theme.forecast_icon_font=&lv_font_montserrat_14;theme.forecast_scale_x=256;++theme.revision;renderer.update_visible();
     const auto child=fixture.store.card(0)->target;assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);
@@ -7763,9 +7780,16 @@ int main() {
     const char* filter = std::getenv("ESPCONTROL_TEST_DEVICE");
     if (filter && std::strcmp(filter, limits.device_profile) != 0) continue;
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
-    if (limits.slot_count == 9 && (!family || std::strcmp(family, "calendar_launcher") == 0))
-      calendar_launcher_profile<9>(limits);
-    if (family && std::strcmp(family, "calendar_launcher") == 0) continue;
+    if (!family || std::strcmp(family, "calendar_launcher") == 0) {
+      switch (limits.slot_count) {
+        case 6: calendar_launcher_profile<6>(limits); break;
+        case 9: calendar_launcher_profile<9>(limits); break;
+        case 15: calendar_launcher_profile<15>(limits); break;
+        case 20: calendar_launcher_profile<20>(limits); break;
+        default: assert(false);
+      }
+      if (family) continue;
+    }
     if (!family || std::strcmp(family, "on_pattern") == 0) {
       switch (limits.slot_count) {
         case 6: on_pattern_profile<6>(limits); break;
@@ -8396,16 +8420,6 @@ int main() {
         case 15: media_control_profile<15>(limits); break;
         case 20: media_control_profile<20>(limits); break;
         default: assert(false);
-      }
-      continue;
-    }
-    if(family && std::strcmp(family,"weather_metrics")==0) {
-      switch(limits.slot_count) {
-        case 6: weather_metrics_profile<6>(limits);break;
-        case 9: weather_metrics_profile<9>(limits);break;
-        case 15: weather_metrics_profile<15>(limits);break;
-        case 20: weather_metrics_profile<20>(limits);break;
-        default:assert(false);
       }
       continue;
     }

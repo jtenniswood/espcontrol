@@ -928,18 +928,22 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
   return std::nullopt;
 }
 
+inline bool append_card_color_rules(std::string &out, const std::string &options,
+                                    bool extended = false) {
+  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  if (parse_sensor_color_rules(advanced).rules.empty()) return false;
+  if (extended && advanced[0] == '1') {
+    advanced[0] = '2';
+    advanced.insert(advanced.find('/', 2) + 1, "/");
+  }
+  if (!out.empty()) out += ",";
+  out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
+  return true;
+}
+
 inline void append_sensor_color_options(std::string &out, const std::string &options,
                                          const std::string &precision) {
-  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
-  if (!parse_sensor_color_rules(advanced).rules.empty()) {
-    if ((precision == "icon" || precision == "time") && advanced[0] == '1') {
-      advanced[0] = '2';
-      advanced.insert(advanced.find('/', 2) + 1, "/");
-    }
-    if (!out.empty()) out += ",";
-    out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
-    return;
-  }
+  if (append_card_color_rules(out, options, precision == "icon" || precision == "time")) return;
   const auto thresholds = normalized_sensor_threshold_colors(options, precision);
   if (!thresholds.empty()) {
     if (!out.empty()) out += ",";
@@ -1362,6 +1366,8 @@ inline std::string action_card_options_normalized(const std::string &options,
       append_config_token(out, "confirm_no=" + encode_compact_field(no));
     }
   }
+  if (action != "local" && !action_card_option_select_action(action))
+    append_card_color_rules(out, options);
   return out;
 }
 
@@ -1560,7 +1566,8 @@ inline const char *saved_config_subpage_default_icon(const std::string &kind) {
   return "";
 }
 
-inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
+template<typename CardConfig>
+inline void normalize_saved_config_subpage_fields(CardConfig &p) {
   const std::string kind = normalize_subpage_kind(cfg_option_value(p.options, "subpage_kind"));
   if (kind.empty()) return;
   const char *label_key = saved_config_subpage_default_label_key(kind);
@@ -1570,9 +1577,20 @@ inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
   }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
   p.icon_on = "Auto";
+  if (kind == "sensor") {
+    if (p.sensor.empty() || p.sensor == "indicator") {
+      p.sensor = p.entity;
+    }
+    if (p.precision.empty() &&
+        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0)) {
+      p.precision = "text";
+    }
+    p.entity.clear();
+    return;
+  }
   p.sensor = "indicator";
   p.unit.clear();
-  p.precision.clear();
+  if (kind != "cover" || p.precision != "position") p.precision.clear();
 }
 
 inline std::string normalize_saved_config_subpage_options(
@@ -1609,7 +1627,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
       p, normalize_saved_config_date_time_fields, date_time_card_options_normalized);
   normalize_saved_config_light_control(p, normalize_saved_config_light_control_options);
   normalize_saved_config_subpage(
-      p, normalize_saved_config_subpage_fields, normalize_saved_config_subpage_options);
+      p, normalize_saved_config_subpage_fields<ParsedCfg>, normalize_saved_config_subpage_options);
   normalize_saved_config_action(p, normalize_saved_config_action_fields,
                                 action_card_options_normalized);
   if (migrate_saved_config_vacuum_legacy(p)) {
@@ -1761,6 +1779,16 @@ inline bool media_control_card_show_volume_number(const ParsedCfg &p) {
 inline std::string action_card_state_entity(const ParsedCfg &p) {
   if (action_card_local_action(p)) return "";
   return p.type == "action" ? cfg_option_value(p.options, "state_entity") : "";
+}
+
+inline SensorColorRules action_card_color_rules(const ParsedCfg &p,
+                                                const std::string &state_entity) {
+  if (p.type != "action" || action_card_local_action(p) || action_card_option_select(p)) return {};
+  auto rules = parse_sensor_color_rules(cfg_option_value(p.options, SENSOR_COLOR_RULES_OPTION));
+  if (rules.rules.empty()) return {};
+  if (rules.entity.empty()) rules.entity = state_entity.empty() ? p.entity : state_entity;
+  if (rules.entity.empty() || !valid_sensor_color_entity(rules.entity)) return {};
+  return rules;
 }
 
 inline std::string action_card_state_unit(const ParsedCfg &p) {

@@ -165,6 +165,8 @@ ControlModalShell control_modal_open_shell(ControlModalKind kind, lv_obj_t*, int
   lv_obj_set_style_radius(s.panel, 12, LV_PART_MAIN);
   s.close_btn = lv_button_create(s.panel);
   lv_obj_set_size(s.close_btn, 42, 42);
+  lv_obj_set_style_radius(s.close_btn, 21, LV_PART_MAIN);
+  lv_obj_set_style_radius(s.close_btn, 0, static_cast<lv_style_selector_t>(LV_STATE_PRESSED));
   lv_obj_add_event_cb(
       s.close_btn,
       [](lv_event_t*) {
@@ -415,8 +417,14 @@ void lifetime(const DeviceUiLimits& limits) {
   // A stray click without a press cannot close an opening.
   lv_obj_send_event(h.back(), LV_EVENT_CLICKED, nullptr);
   assert(h.modal.interactive(token));
-  lv_obj_send_event(h.back(), LV_EVENT_PRESSED, nullptr);
-  lv_obj_send_event(h.back(), LV_EVENT_CLICKED, nullptr);
+  auto* back = h.back();
+  const auto radius = lv_obj_get_style_radius(back, LV_PART_MAIN);
+  assert(radius >= lv_obj_get_width(back) / 2);
+  lv_obj_add_state(back, LV_STATE_PRESSED);
+  lv_obj_send_event(back, LV_EVENT_PRESSED, nullptr);
+  assert(lv_obj_get_style_radius(back, LV_PART_MAIN) == radius);
+  lv_obj_clear_state(back, LV_STATE_PRESSED);
+  lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
   assert(!h.modal.valid(token) && !h.covered);
   h.modal.loop();
   for (size_t n = 0; n < 10; ++n) {

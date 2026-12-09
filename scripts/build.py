@@ -2569,7 +2569,7 @@ def gen_saved_config_shadow_ts(data):
         "// =============================================================================\n"
         "import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from \"../contracts/types\";\n"
         "import { normalizeMediaControlTabs } from \"../model/media_control_tabs\";\n"
-        "import { normalizeSensorColorOptions } from \"../model/sensor_threshold_colors\";\n"
+        "import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from \"../model/sensor_threshold_colors\";\n"
         "\n"
         f"export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNormalizationSpec>> = {json.dumps(policies, indent=2)};\n"
         f"const VACUUM_MIGRATIONS: Readonly<Record<string, MigrationActionSpec>> = {json.dumps(migrations, indent=2)};\n"
@@ -2704,7 +2704,7 @@ def gen_saved_config_shadow_ts(data):
         "      for (const [name, defaultValue] of values) { const value = optionValue(source, name).trim(); if (value && value !== defaultValue) out.push(name + \"=\" + encodeOptionValue(value)); }\n"
         "    }\n"
         "  }\n"
-        "  config.options = out.join(\",\"); return config;\n"
+        "  config.options = normalizeCardColorRulesOption(source, out.join(\",\")); return config;\n"
         "}\n"
         "\n"
         "function normalizedMediaVolume(value: string): string {\n"
@@ -2890,6 +2890,7 @@ def gen_saved_config_shadow_h(data):
         "      if (!no.empty() && no != \"No\") saved_config_shadow_append_option(out, \"confirm_no\", no);\n",
         "    }\n",
         "  }\n",
+        "  append_card_color_rules(out, source);\n",
         "  config.options = out; return true;\n}\n\n",
         "inline std::string saved_config_shadow_media_mode(const std::string &mode) {\n",
         f"  if (mode == \"controls\") return {json.dumps(media_behavior['defaultMode'])};\n",
@@ -3994,11 +3995,14 @@ def gen_web_icon_module(data):
     fb = data["fallback"]
     exceptions = [f'    Auto: "{fb["mdi"]}",\n']
     names = []
+    hidden_names = []
 
     for icon in data["icons"]:
         name = icon["name"]
         mdi = icon["mdi"]
         names.append(name)
+        if icon.get("hiddenInPicker", False):
+            hidden_names.append(name)
         expected = re.sub(r"[^a-z0-9 ]", "", name.lower()).replace(" ", "-")
         if expected != mdi:
             key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else f'"{name}"'
@@ -4013,6 +4017,8 @@ def gen_web_icon_module(data):
         formatted = ", ".join(f'"{n}"' for n in chunk)
         lines.append(f"    {formatted},\n")
     lines.append("  ];\n")
+    lines.append("export const GENERATED_HIDDEN_ICON_NAMES: readonly string[] = ")
+    lines.append(json.dumps(hidden_names) + ";\n")
     return "".join(lines)
 
 
