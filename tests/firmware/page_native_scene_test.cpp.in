@@ -1254,6 +1254,75 @@ void report_subpage_weather() {
   }}) coordinator.report(report[0], report[1], report[2]);
 }
 
+test::Bytes nested_preset(const DeviceUiLimits &limits, const char *entity, const char *options_text) {
+  auto records = test::authored_nested(limits);
+  for (auto &row : records)
+    if (row.kind == test::K::STRING && row.id == 76) row.text = entity;
+  test::Row options;
+  options.kind = test::K::STRING;
+  options.id = 79;
+  options.text = options_text;
+  records.push_back(options);
+  test::Row indicator = options;
+  indicator.id = 80;
+  indicator.text = "indicator";
+  records.push_back(indicator);
+  test::Row indicator_entity;
+  indicator_entity.kind = test::K::ENTITY;
+  indicator_entity.id = 65001;
+  indicator_entity.first = indicator.id;
+  records.push_back(indicator_entity);
+  for (auto &record : records) {
+    if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
+    record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
+    record.fields[0] = 65000;
+    record.fields[4] = indicator_entity.id;
+    record.fields[8] = options.id;
+  }
+  return test::wire(std::move(records));
+}
+
+void subpage_indicator_presets() {
+  struct Example {
+    const char *options, *entity, *inactive;
+    std::initializer_list<const char *> active_states;
+  };
+  const Example examples[] = {
+      {"subpage_kind=switch", "switch.fixture", "off", {"on"}},
+      {"subpage_kind=cover", "cover.fixture", "closed", {"opening", "open", "closing"}},
+      {"subpage_kind=lawn_mower", "lawn_mower.fixture", "docked", {"mowing", "returning"}},
+      {"subpage_kind=alarm", "alarm_control_panel.fixture", "disarmed",
+       {"arming", "armed_home", "armed_away", "pending", "triggered"}},
+      {"subpage_kind=alarm", "input_boolean.legacy", "off", {"on"}},
+  };
+  for (const auto &example : examples) {
+    ProfileHarness<0> h(false, true, nullptr, true);
+    const auto bytes = nested_preset(h.scene_limits, example.entity, example.options);
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(21, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    for (unsigned level = 0; level < 2; ++level) {
+      auto *button = h.widgets[level].button;
+      const auto check = [&](const char *state, bool expected) {
+        coordinator.report(example.entity, "", state);
+        h.scene->loop();
+        if (lv_obj_has_state(button, LV_STATE_CHECKED) != expected)
+          std::fprintf(stderr, "%s level %u: incorrect indicator for %s\n", example.options, level, state);
+        assert(lv_obj_has_state(button, LV_STATE_CHECKED) == expected);
+      };
+      for (const auto *active : example.active_states) {
+        check(active, true);
+        check(example.inactive, false);
+      }
+      check(*example.active_states.begin(), true);
+      check("unavailable", false);
+      click(button);
+      h.scene->loop();
+      assert(h.scene->active_page() == level + 1);
+    }
+  }
+}
+
 template <size_t ProfileIndex> void subpage_card_modes() {
   ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
   for (const auto& widget : h.widgets) {
@@ -1265,29 +1334,7 @@ template <size_t ProfileIndex> void subpage_card_modes() {
   uint32_t generation = 20;
   {
     // Use the legacy Sensor preset encoding on both levels.
-    auto records = test::authored_nested(h.scene_limits);
-    test::Row options;
-    options.kind = test::K::STRING;
-    options.id = 79;
-    options.text = "subpage_kind=sensor";
-    records.push_back(options);
-    test::Row indicator = options;
-    indicator.id = 80;
-    indicator.text = "indicator";
-    records.push_back(indicator);
-    test::Row indicator_entity;
-    indicator_entity.kind = test::K::ENTITY;
-    indicator_entity.id = 65001;
-    indicator_entity.first = indicator.id;
-    records.push_back(indicator_entity);
-    for (auto &record : records) {
-      if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
-      record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
-      record.fields[0] = 65000;
-      record.fields[4] = indicator_entity.id;
-      record.fields[8] = options.id;
-    }
-    const auto bytes = test::wire(std::move(records));
+    const auto bytes = nested_preset(h.scene_limits, "sensor.temperature", "subpage_kind=sensor");
     assert(h.scene->prepare(2, bytes.data(), bytes.size()));
     assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
     h.scene->loop();
@@ -1820,6 +1867,7 @@ int main(int argc,char** argv) {
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(subpage_modes) {
+    subpage_indicator_presets();
     rainfall_forecast_reading();
     subpage_card_modes<0>();
     subpage_card_modes<2>();
