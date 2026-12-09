@@ -3995,11 +3995,14 @@ def gen_web_icon_module(data):
     fb = data["fallback"]
     exceptions = [f'    Auto: "{fb["mdi"]}",\n']
     names = []
+    hidden_names = []
 
     for icon in data["icons"]:
         name = icon["name"]
         mdi = icon["mdi"]
         names.append(name)
+        if icon.get("hiddenInPicker", False):
+            hidden_names.append(name)
         expected = re.sub(r"[^a-z0-9 ]", "", name.lower()).replace(" ", "-")
         if expected != mdi:
             key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else f'"{name}"'
@@ -4014,6 +4017,8 @@ def gen_web_icon_module(data):
         formatted = ", ".join(f'"{n}"' for n in chunk)
         lines.append(f"    {formatted},\n")
     lines.append("  ];\n")
+    lines.append("export const GENERATED_HIDDEN_ICON_NAMES: readonly string[] = ")
+    lines.append(json.dumps(hidden_names) + ";\n")
     return "".join(lines)
 
 

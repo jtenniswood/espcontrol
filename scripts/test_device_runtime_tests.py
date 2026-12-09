@@ -13,12 +13,86 @@ import time
 import unittest
 from unittest.mock import patch
 
+import capture_device_logs as logs
 import test_device_runtime as runtime
 
 
 def info(version="2026.9.1", compiled="test-build"):
     return SimpleNamespace(name="test", mac_address="AA:BB:CC:DD:EE:FF", model="fake",
                            esphome_version=version, compilation_time=compiled, project_version="dev")
+
+
+class LogCaptureTests(unittest.IsolatedAsyncioTestCase):
+    async def test_follows_and_reconnects_to_the_same_device(self):
+        attempts = 0
+        subscriptions = []
+
+        class Client:
+            def __init__(self, *args, **kwargs):
+                nonlocal attempts
+                attempts += 1
+                self.attempt = attempts
+
+            async def connect(self, on_stop, **kwargs):
+                self.on_stop = on_stop
+                if self.attempt == 1:
+                    raise ConnectionError()
+
+            async def device_info(self):
+                device = info(compiled=f"build {self.attempt}")
+                if self.attempt == 4:
+                    device.mac_address = "00:00:00:00:00:00"
+                return device
+
+            def subscribe_logs(self, callback, **options):
+                subscriptions.append(options)
+                callback(SimpleNamespace(message=b"\x1b[32mLine\nAuthorization: Bearer capture-secret"))
+                asyncio.create_task(self.on_stop(False))
+
+            async def disconnect(self):
+                pass
+
+        transcript = io.StringIO()
+        live = io.StringIO()
+        capture = logs.LogCapture(transcript, live)
+        args = SimpleNamespace(host="fake", api_port=6053, timeout=.05)
+        with patch.object(logs, "RECONNECT_DELAY", 0):
+            self.assertEqual(await logs.follow(args, capture, Client, 3, ConnectionError, asyncio.Event()), 1)
+        lines = transcript.getvalue().splitlines()
+        self.assertEqual(live.getvalue(), transcript.getvalue())
+        self.assertEqual(subscriptions, [{"log_level": 3, "dump_config": False}] * 2)
+        self.assertIn("Connection failed", lines[0])
+        self.assertIn("Connected to test", lines[1])
+        self.assertIn("built build 2", lines[1])
+        self.assertIn(r"Line\nAuthorization: <redacted>", lines[2])
+        self.assertIn("Disconnected", lines[3])
+        self.assertIn("Reconnected to test", lines[4])
+        self.assertIn("built build 3", lines[4])
+        self.assertIn("Device identity changed", lines[-1])
+        self.assertRegex(lines[0], r"^\d{4}-\d{2}-\d{2}T.*\+00:00 ")
+        self.assertNotIn("capture-secret", transcript.getvalue())
+        self.assertNotIn("build 4", transcript.getvalue())
+
+    async def test_timed_capture_without_a_connection_preserves_transcript(self):
+        class Client:
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def connect(self, **kwargs):
+                raise ConnectionError()
+
+            async def disconnect(self):
+                pass
+
+        with tempfile.TemporaryDirectory() as temp, redirect_stdout(io.StringIO()):
+            args = SimpleNamespace(host="fake", api_port=6053, timeout=.05, duration=.03,
+                                   level="info", output=Path(temp) / "capture")
+            self.assertEqual(await logs.run_capture(args, Client, 3, ConnectionError), 1)
+            transcript = args.output / logs.LOG_FILENAME
+            self.assertIn("Capture finished without connecting", transcript.read_text())
+            self.assertEqual(transcript.stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(FileExistsError):
+                await logs.run_capture(args, Client, 3, ConnectionError)
 
 
 class EvidenceTests(unittest.TestCase):
@@ -185,6 +259,7 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
                 cb(SimpleNamespace(key=99,state='secret config'))
             def subscribe_logs(self, cb, **kwargs):
                 self.log=cb
+                cb(SimpleNamespace(message=b'[I] preparing card token=capture-secret', level=3))
                 if crash: cb(SimpleNamespace(message=b'Guru Meditation Error: test',level=1))
                 if disconnected:
                     asyncio.create_task(self.on_stop(False))
@@ -221,6 +296,17 @@ class RunnerTests(unittest.IsolatedAsyncioTestCase):
         report=json.loads((args.output/'report.json').read_text())
         events=(args.output/'events.jsonl').read_text()
         self.assertNotIn('secret config',events)
+        transcript = (args.output / report["log_transcript"]).read_text()
+        self.assertNotIn("secret config", transcript)
+        if report["counts"].get("identity_verified"):
+            self.assertIn("built test-build", transcript)
+            self.assertIn("preparing card token=<redacted>", transcript)
+            self.assertNotIn("capture-secret", transcript)
+            if crash:
+                self.assertLess(transcript.index("preparing card"), transcript.index("Guru Meditation"))
+            if disconnected:
+                self.assertIn("Disconnected", transcript)
+                self.assertIn("Reconnected", transcript)
         return code, report, calls
 
     async def test_success_requires_actual_modal_open_log_and_health(self):
