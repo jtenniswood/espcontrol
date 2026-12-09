@@ -9,11 +9,15 @@
 // kind "h" marks a helicopter, anything else is drawn as a plane.
 // East/north are offsets from the radar centre (home), nearest flight first.
 
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace espcontrol::flights_radar {
@@ -37,15 +41,26 @@ struct TrackPoint {
   float north_km = 0.0f;
 };
 
+struct Heading {
+  float sine = 0.0f, cosine = 1.0f;
+  explicit Heading(float degrees = 0.0f)
+      : sine(std::sin(degrees * DEG_TO_RAD)), cosine(std::cos(degrees * DEG_TO_RAD)) {}
+
+  // Clockwise rotation in screen coordinates, where y increases downwards.
+  struct Offset { float x, y; };
+  Offset rotate(float x, float y) const { return {x * cosine - y * sine, x * sine + y * cosine}; }
+};
+
 struct Plane {
   std::string id;
   // Reported positions, oldest first; the last one is the latest report.
-  std::vector<TrackPoint> track;
+  std::array<TrackPoint, MAX_TRACK_POINTS> track;
+  uint8_t track_size = 0;
   // Index into PLANE_COLORS; kept while the aircraft stays on the radar.
   uint8_t color = 0;
   float east_km = 0.0f;
   float north_km = 0.0f;
-  float heading_deg = 0.0f;
+  Heading heading;
   float speed_kt = 0.0f;
   float altitude_ft = 0.0f;
   float vertical_fpm = 0.0f;         // feet per minute, positive when climbing
@@ -62,62 +77,72 @@ inline int climb_direction(const Plane &plane) {
   return 0;
 }
 
-inline bool parse_float(const std::string &text, float &out) {
-  if (text.empty()) return false;
+// The graph owns the input. Never read past a field or pass a non-terminated
+// view to strtof, even if the following bytes happen to look like a number.
+inline bool parse_float(std::string_view text, float &out) {
+  char buffer[48];
+  if (text.empty() || text.size() >= sizeof(buffer)) return false;
+  std::memcpy(buffer, text.data(), text.size());
+  buffer[text.size()] = 0;
   char *end = nullptr;
-  const float value = std::strtof(text.c_str(), &end);
-  if (end != text.c_str() + text.size() || !std::isfinite(value)) return false;
+  const float value = std::strtof(buffer, &end);
+  if (end != buffer + text.size() || !std::isfinite(value)) return false;
   out = value;
   return true;
 }
 
-inline std::vector<std::string> split(const std::string &text, char separator) {
-  std::vector<std::string> parts;
-  size_t start = 0;
-  while (start <= text.size()) {
-    const size_t end = text.find(separator, start);
-    if (end == std::string::npos) {
-      parts.push_back(text.substr(start));
-      break;
-    }
-    parts.push_back(text.substr(start, end - start));
-    start = end + 1;
-  }
-  return parts;
+inline std::string_view take_field(std::string_view &text, char separator) {
+  const auto end = text.find(separator);
+  const auto field = text.substr(0, end);
+  text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+  return field;
 }
 
-// Cuts to at most `limit` bytes without splitting a UTF-8 character.
-inline std::string utf8_prefix(const std::string &text, size_t limit) {
+// Cuts to at most limit bytes without splitting a UTF-8 character.
+inline std::string_view utf8_prefix(std::string_view text, size_t limit) {
   if (text.size() <= limit) return text;
-  size_t end = limit;
-  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) --end;
-  return text.substr(0, end);
+  while (limit && (static_cast<unsigned char>(text[limit]) & 0xC0) == 0x80) --limit;
+  return text.substr(0, limit);
 }
 
-// Rows without a usable position are skipped; other missing numbers become 0.
-inline std::vector<Plane> parse(const std::string &input) {
+// A truncated coordinate can still be a valid number. Only keep complete rows.
+inline std::string_view complete_rows(std::string_view input) {
+  if (input.size() <= MAX_INPUT_LEN) return input;
+  const auto end = input.rfind(';', MAX_INPUT_LEN);
+  return end == std::string_view::npos ? std::string_view{} : input.substr(0, end);
+}
+
+// Read at most ten fields per row and stop as soon as the radar is full.
+// Only the labels retained by a valid plane need to own their text.
+inline std::vector<Plane> parse(std::string_view input) {
   std::vector<Plane> planes;
-  const std::string text = input.size() > MAX_INPUT_LEN ? input.substr(0, MAX_INPUT_LEN) : input;
-  for (const auto &row : split(text, ';')) {
-    if (planes.size() >= MAX_PLANES) break;
-    const auto fields = split(row, '|');
-    if (fields.size() < 3) continue;
-    Plane plane;
-    if (!parse_float(fields[1], plane.east_km) || !parse_float(fields[2], plane.north_km)) continue;
-    if (std::fabs(plane.east_km) > MAX_POSITION_KM || std::fabs(plane.north_km) > MAX_POSITION_KM) continue;
-    plane.id = utf8_prefix(fields[0], MAX_ID_LEN);
-    if (fields.size() > 3) parse_float(fields[3], plane.heading_deg);
-    if (fields.size() > 4) parse_float(fields[4], plane.speed_kt);
-    if (fields.size() > 5) parse_float(fields[5], plane.altitude_ft);
-    if (fields.size() > 6) plane.origin = utf8_prefix(fields[6], MAX_PLACE_LEN);
-    if (fields.size() > 7) plane.destination = utf8_prefix(fields[7], MAX_PLACE_LEN);
-    if (fields.size() > 8) parse_float(fields[8], plane.vertical_fpm);
-    if (fields.size() > 9) plane.helicopter = fields[9] == "h" || fields[9] == "H";
+  input = complete_rows(input);
+  while (!input.empty() && planes.size() < MAX_PLANES) {
+    auto row = take_field(input, ';');
+    const auto id = take_field(row, '|');
+    float east, north;
+    if (!parse_float(take_field(row, '|'), east) || !parse_float(take_field(row, '|'), north) ||
+        std::fabs(east) > MAX_POSITION_KM || std::fabs(north) > MAX_POSITION_KM) continue;
+    if (planes.empty()) {
+      const size_t remaining = std::count(input.begin(), input.end(), ';') + !input.empty();
+      planes.reserve(std::min(MAX_PLANES, remaining + 1));
+    }
+    auto &plane = planes.emplace_back();
+    plane.id = utf8_prefix(id, MAX_ID_LEN);
+    plane.east_km = east;
+    plane.north_km = north;
+    float degrees = 0.0f;
+    if (parse_float(take_field(row, '|'), degrees)) plane.heading = Heading(std::fmod(degrees, 360.0f));
+    parse_float(take_field(row, '|'), plane.speed_kt);
+    parse_float(take_field(row, '|'), plane.altitude_ft);
+    plane.origin = utf8_prefix(take_field(row, '|'), MAX_PLACE_LEN);
+    plane.destination = utf8_prefix(take_field(row, '|'), MAX_PLACE_LEN);
+    parse_float(take_field(row, '|'), plane.vertical_fpm);
+    const auto kind = take_field(row, '|');
+    plane.helicopter = kind == "h" || kind == "H";
     if (plane.speed_kt < 0.0f || plane.speed_kt > 5000.0f) plane.speed_kt = 0.0f;
     if (plane.altitude_ft < 0.0f || plane.altitude_ft > 200000.0f) plane.altitude_ft = 0.0f;
-    plane.heading_deg = std::fmod(plane.heading_deg, 360.0f);
-    plane.track.push_back({plane.east_km, plane.north_km});
-    planes.push_back(plane);
+    plane.track[plane.track_size++] = {east, north};
   }
   return planes;
 }
@@ -137,20 +162,11 @@ inline float auto_range_km(const std::vector<Plane> &planes) {
   return STEPS[sizeof(STEPS) / sizeof(STEPS[0]) - 1];
 }
 
-// "auto" or empty uses the flights' spread; otherwise a positive number of km.
-inline float configured_range_km(const std::string &option) {
-  float value = 0.0f;
-  if (option.empty() || option == "auto" || !parse_float(option, value) || value <= 0.0f) return 0.0f;
-  return value;
-}
-
-// Moves a plane along its heading so the radar keeps moving between updates.
-inline void advance(Plane &plane, float seconds) {
-  if (plane.speed_kt <= 0.0f || seconds <= 0.0f) return;
-  const float km = plane.speed_kt * KNOTS_TO_KM_PER_S * seconds;
-  const float radians = plane.heading_deg * DEG_TO_RAD;
-  plane.east_km += km * std::sin(radians);
-  plane.north_km += km * std::cos(radians);
+// Predictions never change the reported coordinates used by the flight list
+// and the next track update.
+inline TrackPoint predicted_position(const Plane &plane, float seconds) {
+  const float km = plane.speed_kt * KNOTS_TO_KM_PER_S * std::clamp(seconds, 0.0f, MAX_PREDICTION_SECONDS);
+  return {plane.east_km + km * plane.heading.sine, plane.north_km + km * plane.heading.cosine};
 }
 
 struct ScreenPoint {
@@ -159,102 +175,71 @@ struct ScreenPoint {
   bool visible = false;
 };
 
-// Keeps the reported path of aircraft that were already on the radar, matched
-// by id, so the radar can draw where each one has really been.
+// Match once per report. The same callsign keeps its colour and its last
+// 12 real positions. Anonymous aircraft always start a new track.
 inline void carry_tracks(const std::vector<Plane> &previous, std::vector<Plane> &fresh) {
+  std::array<uint8_t, PLANE_COLOR_COUNT> uses{};
+  constexpr uint8_t unassigned = PLANE_COLOR_COUNT;
   for (auto &plane : fresh) {
+    plane.color = unassigned;
     if (plane.id.empty()) continue;
     for (const auto &old : previous) {
-      if (old.id != plane.id || old.track.empty()) continue;
+      if (old.id != plane.id || !old.track_size) continue;
       plane.color = old.color;
-      const TrackPoint latest = plane.track.back();
-      const TrackPoint &last = old.track.back();
-      plane.track = old.track;
-      if (last.east_km != latest.east_km || last.north_km != latest.north_km) plane.track.push_back(latest);
-      if (plane.track.size() > MAX_TRACK_POINTS)
-        plane.track.erase(plane.track.begin(), plane.track.end() - MAX_TRACK_POINTS);
+      ++uses[plane.color];
+      const auto &last = old.track[old.track_size - 1];
+      const bool changed = last.east_km != plane.east_km || last.north_km != plane.north_km;
+      const size_t keep = std::min<size_t>(old.track_size, MAX_TRACK_POINTS - changed);
+      std::copy_n(old.track.begin() + old.track_size - keep, keep, plane.track.begin());
+      plane.track_size = keep;
+      if (changed) plane.track[plane.track_size++] = {plane.east_km, plane.north_km};
       break;
     }
   }
-}
-
-// Gives aircraft that are new on the radar a colour no other aircraft is
-// using, starting from one picked by their id. Call after carry_tracks().
-inline void assign_colors(const std::vector<Plane> &previous, std::vector<Plane> &fresh) {
-  bool used[PLANE_COLOR_COUNT] = {};
-  std::vector<bool> kept(fresh.size(), false);
+  // Allocate the least used colour, using an id-based starting point for ties.
   for (size_t i = 0; i < fresh.size(); ++i) {
-    if (fresh[i].id.empty()) continue;
-    for (const auto &old : previous) {
-      if (old.id == fresh[i].id && !used[fresh[i].color % PLANE_COLOR_COUNT]) {
-        used[fresh[i].color % PLANE_COLOR_COUNT] = true;
-        kept[i] = true;
-        break;
-      }
-    }
-  }
-  for (size_t i = 0; i < fresh.size(); ++i) {
-    if (kept[i]) continue;
+    auto &plane = fresh[i];
+    if (plane.color != unassigned) continue;
     uint32_t hash = 2166136261u;
-    for (const char ch : fresh[i].id) hash = (hash ^ static_cast<uint8_t>(ch)) * 16777619u;
-    const size_t start = fresh[i].id.empty() ? i : hash;
-    size_t pick = start % PLANE_COLOR_COUNT;
-    for (size_t step = 0; step < PLANE_COLOR_COUNT; ++step) {
+    for (const char ch : plane.id) hash = (hash ^ static_cast<uint8_t>(ch)) * 16777619u;
+    const size_t start = (plane.id.empty() ? i : hash) % PLANE_COLOR_COUNT;
+    size_t pick = start;
+    for (size_t step = 1; step < PLANE_COLOR_COUNT && uses[pick]; ++step) {
       const size_t candidate = (start + step) % PLANE_COLOR_COUNT;
-      if (!used[candidate]) {
-        pick = candidate;
-        break;
-      }
+      if (uses[candidate] < uses[pick]) pick = candidate;
     }
-    fresh[i].color = static_cast<uint8_t>(pick);
-    used[pick] = true;
+    plane.color = static_cast<uint8_t>(pick);
+    ++uses[pick];
   }
 }
 
-// The colours the radar gave each aircraft, so the flight list can match them.
-struct ColorBook {
-  struct Entry {
-    std::string entity, id;
-    uint8_t color;
-  };
-  std::vector<Entry> entries;
-  uint32_t revision = 0;
-  void publish(std::string_view entity, const std::vector<Plane> &planes) {
-    std::vector<Entry> next;
-    for (const auto &entry : entries)
-      if (entry.entity != entity) next.push_back(entry);
-    for (const auto &plane : planes)
-      if (!plane.id.empty()) next.push_back({std::string(entity), plane.id, plane.color});
-    bool same = next.size() == entries.size();
-    for (size_t i = 0; same && i < next.size(); ++i)
-      same = next[i].entity == entries[i].entity && next[i].id == entries[i].id && next[i].color == entries[i].color;
-    entries = std::move(next);
-    if (!same) ++revision;
+struct Report {
+  std::vector<Plane> planes;
+  uint32_t revision = 0, received_ms = 0;
+  float prediction_seconds = 0;
+  bool loaded = false, moving = false;
+
+  void update(std::string_view data, uint32_t stamp, uint32_t now) {
+    auto fresh = parse(data);
+    carry_tracks(planes, fresh);
+    planes = std::move(fresh);
+    revision = stamp;
+    received_ms = now;
+    prediction_seconds = 0;
+    loaded = true;
+    moving = std::any_of(planes.begin(), planes.end(), [](const Plane &p) { return p.speed_kt > 0; });
   }
-  // Falls back to the colour an aircraft without a known id gets on the radar.
-  size_t color(std::string_view entity, const std::string &id, size_t index) const {
-    if (!id.empty())
-      for (const auto &entry : entries)
-        if (entry.entity == entity && entry.id == id) return entry.color % PLANE_COLOR_COUNT;
-    return index % PLANE_COLOR_COUNT;
+
+  // Elapsed wall time also bounds motion after a paused or delayed LVGL tick.
+  bool tick(uint32_t now) {
+    if (!moving) return false;
+    const float age = std::min(MAX_PREDICTION_SECONDS, static_cast<float>(now - received_ms) / 1000.0f);
+    if (age == prediction_seconds) return false;
+    prediction_seconds = age;
+    moving = age < MAX_PREDICTION_SECONDS;
+    return true;
   }
 };
-inline ColorBook &shared_colors() {
-  static ColorBook book;
-  return book;
-}
-
-// Turns an offset drawn for a plane pointing north (x right, y down) to the
-// plane's heading, clockwise from north, in screen coordinates.
-inline ScreenPoint rotate_to_heading(float x, float y, float heading_deg) {
-  const float radians = heading_deg * DEG_TO_RAD;
-  const float c = std::cos(radians), s = std::sin(radians);
-  ScreenPoint point;
-  point.x = x * c - y * s;
-  point.y = x * s + y * c;
-  point.visible = true;
-  return point;
-}
 
 // Maps a position to pixels inside a square radar of `side` pixels, north up.
 inline ScreenPoint project(float east_km, float north_km, float range_km, float side) {

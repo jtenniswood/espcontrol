@@ -14,6 +14,7 @@
 #include "page_entity_coordinator_adapter.h"
 #include "page_entity_observer_set.h"
 #include "page_fan_status_runtime.h"
+#include "page_flights_radar_runtime.h"
 #include "page_light_temperature_runtime.h"
 #include "page_local_relay_runtime.h"
 #include "page_local_sensor_runtime.h"
@@ -52,7 +53,7 @@ public:
                        PageAlarmStateRuntime::Translate translate)
       : subscriptions(ha_read_coordinator(), SUBSCRIPTION_SCOPE),
         graph(dependencies, allocator, subscriptions, budget.ha, &observers),
-        radar(graph),
+        radar(allocator, graph),
         media(allocator, media_transport),
         forecasts(allocator, forecast_requests),
         local(allocator, local_provider, budget.local),
@@ -75,7 +76,7 @@ public:
                translate),
         acknowledgements(allocator, subscriptions, alarms, now, budget.cards),
         calendar_events(calendar), timezone_events(timezones),
-        resources({{&media, &forecasts, &local, &relays, &fans, &percent,
+        resources({{&radar, &media, &forecasts, &local, &relays, &fans, &percent,
                     &number, &temperature, &timers, &covers, &access, &calendar,
                     &timezones, &alarms, &acknowledgements, &graph}}),
         metadata_limit_(budget.metadata_bytes) {
@@ -91,7 +92,6 @@ public:
     assert(!running_);
     stop();
     resources.discard_prepared();
-    radar.retire();
     resources.retire_active();
   }
   PageNativeSceneState(const PageNativeSceneState &) = delete;
@@ -130,7 +130,7 @@ public:
       result.active_metadata_bytes += memory.active_bytes;
       result.staged_metadata_bytes += memory.staged_bytes;
     };
-    add(media.memory()); add(forecasts.memory()); add(relays.memory()); add(fans.memory());
+    add(radar.memory()); add(media.memory()); add(forecasts.memory()); add(relays.memory()); add(fans.memory());
     add(percent.memory()); add(number.memory()); add(temperature.memory()); add(timers.memory());
     add(covers.memory()); add(access.memory()); add(alarms.memory()); add(acknowledgements.memory());
     const auto ha = graph.memory();
@@ -150,7 +150,6 @@ public:
     if (!ready() || running_)
       return;
     resources.activate_prepared(store);
-    radar.activate(store);
     // Every transport channel may already belong to the clock bar or another
     // consumer. Registering this graph then adds no native subscription and
     // cannot trigger the transport's usual announcement. Request fresh values
@@ -159,7 +158,6 @@ public:
   }
   void retire_active() override {
     initial_values_pending_ = false;
-    radar.retire();
     resources.retire_active();
   }
   void loop() {
@@ -192,7 +190,7 @@ public:
   // retire it safely; revoke producer facades immediately without dispatching.
   void stop() {
     stopped_ = true;
-    radar.retire();
+    radar.retire_active();
     initial_values_pending_ = false;
     calendar_events.uninstall();
     timezone_events.uninstall();
@@ -211,7 +209,7 @@ public:
   // The complete scene registers/removes the latter while those owners live.
   PageEntityObserverSet<14> observers;
   PageEntityStateRuntime graph;
-  PageFlightsRadarRequests radar;
+  PageFlightsRadarRuntime radar;
   PageHaMediaTransport media_transport;
   PageHaForecastRequests forecast_requests;
   PageESPHomeLocalSensorProvider<LOCAL_NUMERIC_PRODUCERS, LOCAL_TEXT_PRODUCERS>
@@ -236,7 +234,7 @@ public:
   PageTimezoneEvents timezone_events;
 
 private:
-  PageRuntimeResourcesGroup<16> resources;
+  PageRuntimeResourcesGroup<17> resources;
   size_t metadata_limit_;
   bool capacity_exceeded_{false};
   bool initial_values_pending_{false};

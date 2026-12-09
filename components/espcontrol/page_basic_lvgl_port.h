@@ -7,6 +7,7 @@
 #include <cassert>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <new>
 #include <optional>
 
@@ -1562,6 +1563,15 @@ class PageBasicLvglPort final:public PageRendererPort {
     seen_state_ = state_.revision();
     return false;
   }
+  // Borrow only during the synchronous modal update. Unbinding a slot
+  // releases its entire report, including the colours used by the list.
+  const flights_radar::Report* radar_report(ConfigurationHandle card) const {
+    for (const auto& shell : shells_) {
+      if (shell.token.configuration == card.generation && shell.token.card == card.index && flights_radar(shell))
+        return &radar_[shell.index].report;
+    }
+    return nullptr;
+  }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
   bool shell_changed(size_t index) const override {
@@ -2509,13 +2519,9 @@ class PageBasicLvglPort final:public PageRendererPort {
 
   };
   struct RadarSlot {
-    std::vector<flights_radar::Plane> planes;
+    flights_radar::Report report;
     std::unique_ptr<RadarMapFrame> map;
-    uint32_t revision{0};
-    bool loaded{false};
     float range_km{10.0f};
-    uint32_t last_tick_ms{0};
-    float prediction_seconds{0.0f};
   };
   static constexpr uint32_t RADAR_TICK_MS = 1000;
   bool flights_radar(const Shell& shell) const {
@@ -2535,28 +2541,16 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (image && image->load(definition.radar_map(), shell.background, shell.foreground))
         radar.map = std::move(image);
     }
-    PageEntityValue data;
-    for (size_t ordinal = 0; ordinal < state_.dependency_count(handle); ++ordinal) {
-      const auto value = state_.dependency(handle, ordinal);
-      if (value.entity == definition.entity && value.attribute == "radar") data = value;
-    }
-    const bool available = data.status == PageEntityStatus::AVAILABLE;
-    if (!radar.loaded || radar.revision != data.revision) {
-      auto fresh = available ? flights_radar::parse(std::string(
-          data.value.substr(0, flights_radar::MAX_INPUT_LEN))) : std::vector<flights_radar::Plane>{};
-      flights_radar::carry_tracks(radar.planes, fresh);
-      flights_radar::assign_colors(radar.planes, fresh);
-      radar.planes = std::move(fresh);
-      flights_radar::shared_colors().publish(definition.entity, radar.planes);
+    const auto data = state_.read_attribute(handle, definition.entity, "radar");
+    auto& report = radar.report;
+    if (!report.loaded || report.revision != data.revision) {
+      report.update(data.status == PageEntityStatus::AVAILABLE ? data.value : std::string_view{},
+                    data.revision, lv_tick_get());
       radar.range_km = definition.flights.range_km
-          ? static_cast<float>(definition.flights.range_km) : flights_radar::auto_range_km(radar.planes);
-      radar.revision = data.revision;
-      radar.loaded = true;
-      radar.last_tick_ms = lv_tick_get();
-      radar.prediction_seconds = 0.0f;
+          ? static_cast<float>(definition.flights.range_km) : flights_radar::auto_range_km(report.planes);
 #ifdef ESP_LOGD
       ESP_LOGD("flights", "%.*s radar: %u aircraft", static_cast<int>(definition.entity.size()),
-               definition.entity.data(), static_cast<unsigned>(radar.planes.size()));
+               definition.entity.data(), static_cast<unsigned>(report.planes.size()));
 #endif
     }
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
@@ -2575,7 +2569,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_move_background(w.forecast);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_invalidate(w.forecast);
-    if (!radar_timer_) radar_timer_ = lv_timer_create(radar_tick, RADAR_TICK_MS, this);
+    if (report.moving && !radar_timer_) radar_timer_ = lv_timer_create(radar_tick, RADAR_TICK_MS, this);
   }
   static void radar_tick(lv_timer_t* timer) {
     auto* port = static_cast<PageBasicLvglPort*>(lv_timer_get_user_data(timer));
@@ -2584,17 +2578,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     for (size_t i = 0; i < Slots; ++i) {
       auto& shell = port->shells_[i];
       if (!port->flights_radar(shell)) continue;
-      any = true;
-      auto& radar = port->radar_[i];
-      const float seconds = static_cast<float>(now - radar.last_tick_ms) / 1000.0f;
-      radar.last_tick_ms = now;
-      // Skip large gaps (for example after the screen was busy) instead of jumping.
-      if (radar.planes.empty() || seconds > 10.0f) continue;
-      const float step = std::min(seconds, flights_radar::MAX_PREDICTION_SECONDS - radar.prediction_seconds);
-      if (step <= 0.0f) continue;
-      radar.prediction_seconds += step;
-      for (auto& plane : radar.planes) flights_radar::advance(plane, step);
-      if (port->widgets_[i].forecast) lv_obj_invalidate(port->widgets_[i].forecast);
+      auto& report = port->radar_[i].report;
+      if (report.tick(now) && port->widgets_[i].forecast) lv_obj_invalidate(port->widgets_[i].forecast);
+      any |= report.moving;
     }
     if (!any) {
       port->radar_timer_ = nullptr;
@@ -2692,19 +2678,22 @@ class PageBasicLvglPort final:public PageRendererPort {
         {-0.14f, 0.42f, 0.14f, 0.42f, 0.14f, 0.5f},    // tail rotor
         {-0.14f, 0.42f, 0.14f, 0.5f, -0.14f, 0.5f},
     };
-    for (const auto& plane : radar.planes) {
-      const auto head = project(plane.east_km, plane.north_km);
+    for (const auto& plane : radar.report.planes) {
+      const auto position = flights_radar::predicted_position(plane, radar.report.prediction_seconds);
+      const auto head = project(position.east_km, position.north_km);
       const auto plane_color = lv_color_hex(correct_display_color(
           flights_radar::PLANE_COLORS[plane.color % flights_radar::PLANE_COLOR_COUNT],
           theme_.red_percent, theme_.green_percent, theme_.blue_percent));
       line.color = plane_color;
       shape.color = plane_color;
       // Track: the reported positions, fading out towards the oldest.
-      const size_t points = plane.track.size();
+      const size_t points = plane.track_size;
+      auto previous = project(plane.track[0].east_km, plane.track[0].north_km);
       for (size_t i = 0; i < points; ++i) {
-        const auto from = project(plane.track[i].east_km, plane.track[i].north_km);
+        const auto from = previous;
         const auto to = i + 1 < points ? project(plane.track[i + 1].east_km, plane.track[i + 1].north_km) : head;
-        if (!from.visible && !to.visible) continue;
+        previous = to;
+        if ((!from.visible && !to.visible) || (from.x == to.x && from.y == to.y)) continue;
         line.opa = static_cast<lv_opa_t>(LV_OPA_20 + (LV_OPA_60 - LV_OPA_20) * (i + 1) / points);
         line.p1 = {static_cast<lv_value_precise_t>(area.x1 + from.x), static_cast<lv_value_precise_t>(area.y1 + from.y)};
         line.p2 = {static_cast<lv_value_precise_t>(area.x1 + to.x), static_cast<lv_value_precise_t>(area.y1 + to.y)};
@@ -2712,15 +2701,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
       if (!head.visible) continue;
       const auto at = [&](float x, float y) {
-        const auto offset = flights_radar::rotate_to_heading(x * plane_size, y * plane_size, plane.heading_deg);
+        const auto offset = plane.heading.rotate(x * plane_size, y * plane_size);
         return lv_point_precise_t{static_cast<lv_value_precise_t>(area.x1 + head.x + offset.x),
                                   static_cast<lv_value_precise_t>(area.y1 + head.y + offset.y)};
       };
-      if (plane.helicopter) {
-        for (const auto& triangle : HELI) {
+      const auto draw_shape = [&](const auto& triangles) {
+        for (const auto& triangle : triangles) {
           for (int corner = 0; corner < 3; ++corner) shape.p[corner] = at(triangle[corner * 2], triangle[corner * 2 + 1]);
           lv_draw_triangle(layer, &shape);
         }
+      };
+      if (plane.helicopter) {
+        draw_shape(HELI);
         const auto cabin = at(0.0f, -0.1f);
         lv_draw_rect_dsc_t body;
         lv_draw_rect_dsc_init(&body);
@@ -2740,16 +2732,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_draw_line(layer, &line);
         continue;
       }
-      for (const auto& triangle : PLANE) {
-        for (int corner = 0; corner < 3; ++corner) {
-          const auto offset = flights_radar::rotate_to_heading(triangle[corner * 2] * plane_size,
-                                                                triangle[corner * 2 + 1] * plane_size,
-                                                                plane.heading_deg);
-          shape.p[corner] = {static_cast<lv_value_precise_t>(area.x1 + head.x + offset.x),
-                             static_cast<lv_value_precise_t>(area.y1 + head.y + offset.y)};
-        }
-        lv_draw_triangle(layer, &shape);
-      }
+      draw_shape(PLANE);
     }
   }
   void update_qr(Shell& shell) {

@@ -1229,6 +1229,7 @@ private:
     PAGE_NATIVE_RESOLVER(wifi, PageWifiQrModalEnvironment);
     PAGE_NATIVE_RESOLVER(flights, PageWifiQrModalEnvironment);
 #undef PAGE_NATIVE_RESOLVER
+    s.flights.report = [](void *o, ConfigurationHandle card) { return self(o).view_.radar_report(card); };
     s.media.owner = this;
     s.media.resolve = [](void *o, PageModalToken t, const ParsedCfg &c,
                          PageMediaControlModalEnvironment &e) {

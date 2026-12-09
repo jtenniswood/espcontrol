@@ -15,7 +15,7 @@ static void parses_template_output() {
   assert(planes[0].id == "BAW123");
   assert(near(planes[0].east_km, 3.5f));
   assert(near(planes[0].north_km, -4.25f));
-  assert(near(planes[0].heading_deg, 270.0f));
+  assert(near(planes[0].heading.sine, -1.0f));
   assert(near(planes[0].speed_kt, 450.0f));
   assert(near(planes[0].altitude_ft, 35000.0f));
   assert(planes[1].id == "N123AB");
@@ -41,14 +41,14 @@ static void skips_rows_without_position() {
   assert(parse("X|1junk|2").empty());
   assert(parse("X|1e30|2").empty());
   const auto outliers = parse("X|1|2|450|1e30|1e30");
-  assert(outliers[0].heading_deg == 90.0f);
+  assert(near(outliers[0].heading.sine, 1.0f));
   assert(outliers[0].speed_kt == 0.0f && outliers[0].altitude_ft == 0.0f);
   const auto planes = parse("X|1|2;Y|bad|2;Z|0|0|None|-5|abc");
   assert(planes.size() == 2);
   assert(planes[0].speed_kt == 0.0f);
   assert(planes[1].id == "Z");
   assert(planes[1].speed_kt == 0.0f);
-  assert(planes[1].heading_deg == 0.0f);
+  assert(planes[1].heading.cosine == 1.0f);
 }
 
 static void caps_planes_and_ids() {
@@ -63,19 +63,34 @@ static void picks_ranges() {
   assert(auto_range_km(parse("A|3|4")) == 10.0f);  // 5 km away needs a little margin
   assert(auto_range_km(parse("A|0|20;B|0|-9")) == 25.0f);
   assert(auto_range_km(parse("A|0|1000")) == 400.0f);
-  assert(configured_range_km("") == 0.0f);
-  assert(configured_range_km("auto") == 0.0f);
-  assert(configured_range_km("-3") == 0.0f);
-  assert(configured_range_km("25") == 25.0f);
 }
 
-static void moves_along_heading() {
-  auto planes = parse("A|0|0|90|360|0;B|0|0|0|0|0");
-  advance(planes[0], 10.0f);  // 360 kt = 0.1852 km/s east
-  assert(near(planes[0].east_km, 1.852f));
-  assert(near(planes[0].north_km, 0.0f));
-  advance(planes[1], 10.0f);  // no speed, no movement
-  assert(planes[1].east_km == 0.0f && planes[1].north_km == 0.0f);
+static void predicts_only_from_reported_positions() {
+  Report report;
+  report.update("FR1;A|0|0|90|360|0;B|0|0|0|0|0", 1, UINT32_MAX - 999);
+  assert(report.moving && report.tick(9000));  // 10 seconds across clock rollover
+  const auto east = predicted_position(report.planes[0], report.prediction_seconds);
+  assert(near(east.east_km, 1.852f) && near(east.north_km, 0));
+  assert(report.planes[0].east_km == 0 && !report.tick(9000));
+  assert(report.tick(90000) && report.prediction_seconds == MAX_PREDICTION_SECONDS);
+  assert(!report.moving && !report.tick(100000));
+  report.update("A|2|0|90|0", 2, 100000);
+  assert(!report.moving && !report.tick(101000));
+  assert(report.planes[0].track_size == 2 && report.planes[0].track[0].east_km == 0);
+  report.update("FR1", 3, 102000);
+  assert(report.planes.empty() && !report.tick(103000));
+}
+
+static void handles_bounded_and_malformed_input() {
+  const std::string backing = "A|1|234";
+  assert(parse(std::string_view(backing.data(), 5))[0].north_km == 2);
+  assert(parse(std::string(MAX_INPUT_LEN, ';')).empty());
+  assert(parse(std::string(MAX_INPUT_LEN, '|')).empty());
+  assert(parse("A|1|" + std::string(100, '2')).empty());
+  assert(parse("A|1|nan;B|inf|2").empty());
+  const auto partial = std::string("A|1|2;") + std::string(MAX_INPUT_LEN - 13, 'x') + ";B|1|23456";
+  assert(parse(partial).size() == 1);
+  assert(parse(std::string(MAX_INPUT_LEN, 'a') + "|1|2").empty());
 }
 
 static void projects_north_up() {
@@ -89,33 +104,33 @@ static void projects_north_up() {
 
 static void keeps_tracks_by_id() {
   auto first = parse("A|0|0|90|0|0;B|5|5|0|0|0");
-  assert(first[0].track.size() == 1);
+  assert(first[0].track_size == 1);
   auto second = parse("B|5|6|0|0|0;A|1|0|90|0|0;C|2|2|0|0|0");
   carry_tracks(first, second);
-  assert(second[0].track.size() == 2 && near(second[0].track[0].north_km, 5) && near(second[0].track[1].north_km, 6));
-  assert(second[1].track.size() == 2 && near(second[1].track[1].east_km, 1));
-  assert(second[2].track.size() == 1);  // new aircraft starts a fresh track
+  assert(second[0].track_size == 2 && near(second[0].track[0].north_km, 5) && near(second[0].track[1].north_km, 6));
+  assert(second[1].track_size == 2 && near(second[1].track[1].east_km, 1));
+  assert(second[2].track_size == 1);  // new aircraft starts a fresh track
   auto repeat = parse("A|1|0|90|0|0");
   carry_tracks(second, repeat);
-  assert(repeat[0].track.size() == 2);  // an unchanged report adds no point
+  assert(repeat[0].track_size == 2);  // an unchanged report adds no point
   std::vector<Plane> previous = repeat;
   for (int i = 0; i < 30; ++i) {
     auto next = parse("A|" + std::to_string(i + 2) + "|0|90|0|0");
     carry_tracks(previous, next);
     previous = next;
   }
-  assert(previous[0].track.size() == MAX_TRACK_POINTS);
-  assert(near(previous[0].track.back().east_km, 31));
+  assert(previous[0].track_size == MAX_TRACK_POINTS);
+  assert(near(previous[0].track[MAX_TRACK_POINTS - 1].east_km, 31));
   auto unnamed = parse("|1|1;|2|2");
   auto unnamed_next = parse("|1|2;|2|3");
   carry_tracks(unnamed, unnamed_next);
-  assert(unnamed_next[0].track.size() == 1);
+  assert(unnamed_next[0].track_size == 1);
 }
 
 static void rotates_plane_shape() {
-  const auto east = rotate_to_heading(0, -10, 90);  // nose of a plane flying east
+  const auto east = Heading(90).rotate(0, -10);  // nose of a plane flying east
   assert(near(east.x, 10) && near(east.y, 0));
-  const auto south = rotate_to_heading(0, -10, 180);
+  const auto south = Heading(180).rotate(0, -10);
   assert(near(south.x, 0) && near(south.y, 10));
 }
 
@@ -123,40 +138,36 @@ static void assigns_stable_distinct_colors() {
   std::vector<Plane> none;
   auto first = parse("A|0|0;B|1|1;C|2|2;D|3|3");
   carry_tracks(none, first);
-  assign_colors(none, first);
   for (size_t i = 0; i < first.size(); ++i)
     for (size_t j = i + 1; j < first.size(); ++j) assert(first[i].color != first[j].color);
   auto second = parse("C|2|3;E|4|4;A|0|1");
   carry_tracks(first, second);
-  assign_colors(first, second);
   assert(second[0].color == first[2].color);
   assert(second[2].color == first[0].color);
   assert(second[1].color != second[0].color && second[1].color != second[2].color);
   std::string many;
   for (int i = 0; i < 15; ++i) many += "P" + std::to_string(i) + "|1|1;";
   auto crowded = parse(many);
-  assign_colors(none, crowded);
+  carry_tracks(none, crowded);
   for (const auto &plane : crowded) assert(plane.color < PLANE_COLOR_COUNT);
   for (size_t i = 0; i < PLANE_COLOR_COUNT; ++i)
     for (size_t j = i + 1; j < PLANE_COLOR_COUNT; ++j) assert(crowded[i].color != crowded[j].color);
 }
 
-static void shares_colors_with_the_list() {
-  ColorBook book;
-  auto planes = parse("A|0|0;B|1|1;|2|2");
-  assign_colors({}, planes);
-  book.publish("sensor.other", parse("Z|0|0"));
-  book.publish("sensor.radar", planes);
-  const auto revision = book.revision;
-  assert(book.color("sensor.radar", "A", 5) == planes[0].color);
-  assert(book.color("sensor.radar", "B", 5) == planes[1].color);
-  assert(book.color("sensor.radar", "", 2) == 2);
-  assert(book.color("sensor.other", "A", 3) == 3);
-  book.publish("sensor.radar", planes);
-  assert(book.revision == revision);  // unchanged colours keep the revision
-  book.publish("sensor.radar", parse("C|0|0"));
-  assert(book.revision != revision);
-  assert(book.color("sensor.radar", "A", 4) == 4);
+static void keeps_colours_when_a_crowded_radar_reorders() {
+  std::string input;
+  for (size_t i = 0; i < MAX_PLANES; ++i) input += "F" + std::to_string(i) + "|1|2;";
+  auto original = parse(input);
+  carry_tracks({}, original);
+  auto reversed = parse(input);
+  std::reverse(reversed.begin(), reversed.end());
+  carry_tracks(original, reversed);
+  std::array<unsigned, PLANE_COLOR_COUNT> uses{};
+  for (size_t i = 0; i < reversed.size(); ++i) {
+    assert(reversed[i].color == original[original.size() - 1 - i].color);
+    ++uses[reversed[i].color];
+  }
+  for (auto count : uses) assert(count == 1 || count == 2);
 }
 
 static void decodes_the_four_map_opacity_levels() {
@@ -187,7 +198,7 @@ static void keeps_covered_maps_centred_at_the_radar_scale() {
 int main() {
   keeps_covered_maps_centred_at_the_radar_scale();
   decodes_the_four_map_opacity_levels();
-  shares_colors_with_the_list();
+  keeps_colours_when_a_crowded_radar_reorders();
   assigns_stable_distinct_colors();
   keeps_tracks_by_id();
   rotates_plane_shape();
@@ -195,7 +206,8 @@ int main() {
   skips_rows_without_position();
   caps_planes_and_ids();
   picks_ranges();
-  moves_along_heading();
+  predicts_only_from_reported_positions();
+  handles_bounded_and_malformed_input();
   projects_north_up();
   return 0;
 }

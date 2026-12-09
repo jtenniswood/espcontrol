@@ -487,6 +487,7 @@ using PageConfirmationModalStyle = TestModalStyle;
 using PageAlarmModalStyle = TestModalStyle;
 using PageExpandedImageModalStyle = TestModalStyle;
 using PageWifiQrModalStyle = TestModalStyle;
+using PageFlightsModalStyle = TestModalStyle;
 using PageNetworkStatusStyle = TestModalStyle;
 template <class>
 using PageLegacyModalStyle = TestModalStyle;
@@ -587,6 +588,7 @@ using PageConfirmationModalPort = TestModalPort<ControlModalKind::SWITCH_CONFIRM
 using PageAlarmModalPort = TestModalPort<ControlModalKind::ALARM_CONTROL>;
 using PageExpandedImageModalPort = TestModalPort<ControlModalKind::IMAGE_CARD>;
 using PageWifiQrModalPort = TestModalPort<ControlModalKind::WIFI_QR>;
+using PageFlightsModalPort = TestModalPort<ControlModalKind::FLIGHTS>;
 using PageNetworkStatusModalPort = TestModalPort<ControlModalKind::NETWORK_STATUS>;
 }  // namespace espcontrol::pages
 #include "page_modal_router.h"
@@ -617,10 +619,10 @@ void bank_composition() {
   busy = false;
   fail_install = ControlModalKind::MEDIA_CONTROL;
   assert(!bank.initialize(true) && !bank.ready() && !bank.prepare(f.store));
-  assert(installed_families > 0 && installed_families < 14);
+  assert(installed_families > 0 && installed_families < 15);
   fail_install = ControlModalKind::NONE;
   assert(bank.initialize(true) && bank.ready() && bank.maintenance_ready());
-  assert(installed_families == 14 && bank.initialize(true) && installed_families == 14);
+  assert(installed_families == 15 && bank.initialize(true) && installed_families == 15);
   const auto unit_refreshes = TestModalPort<ControlModalKind::WEATHER_FORECAST>::temperature_refreshes;
   bank.refresh_temperature_unit();
   assert(TestModalPort<ControlModalKind::WEATHER_FORECAST>::temperature_refreshes == unit_refreshes + 1);
@@ -640,7 +642,7 @@ void bank_composition() {
           ControlModalKind::NETWORK_STATUS, ControlModalKind::ALARM_PIN, ControlModalKind::ALARM_CONTROL,
           ControlModalKind::IMAGE_CARD, ControlModalKind::WIFI_QR, ControlModalKind::COVER_CONTROL,
           ControlModalKind::LIGHT_CONTROL, ControlModalKind::MEDIA_CONTROL,
-          ControlModalKind::WEATHER_FORECAST}) {
+          ControlModalKind::WEATHER_FORECAST, ControlModalKind::FLIGHTS}) {
       wanted_kind = kind;
       if (kind == ControlModalKind::NETWORK_STATUS)
         assert(bank.runtime().request_local({f.store.generation(), 1, 0}, kind));
@@ -658,7 +660,7 @@ void bank_composition() {
       assert(!live_contexts && !bank.runtime().memory().retired_contexts);
     }
   }
-  assert(peak_contexts == 1 && installed_families == 14);
+  assert(peak_contexts == 1 && installed_families == 15);
   // Offline local settings shares the owner without adopting the HA epoch.
   online = false;
   assert(bank.runtime().request_local({f.store.generation(), 1, 0}, ControlModalKind::NETWORK_STATUS));
