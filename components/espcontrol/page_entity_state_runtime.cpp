@@ -772,7 +772,27 @@ PageEntityValue PageEntityStateRuntime::dependency(ConfigurationHandle card, siz
   if (card.index >= slot.card_count || slot.edge_count == 0) return {};
   const size_t begin = slot.card_offsets[card.index], end = slot.card_offsets[card.index + 1];
   if (ordinal >= end - begin) return {};
-  const auto &entry = slot.channels[slot.edges[begin + ordinal].channel];
+  return channel_value(slot, slot.channels[slot.edges[begin + ordinal].channel]);
+}
+PageEntityValue PageEntityStateRuntime::read_attribute(ConfigurationHandle card, std::string_view entity,
+                                                        std::string_view attribute) {
+  // Check the connection once for the entire lookup. Only materialize the
+  // requested value, and never search outside this card's declared channels.
+  synchronize_connection();
+  const auto count = dependency_count(card);
+  if (!count) return {};
+  const auto &slot = slots_[active_];
+  const auto begin = slot.card_offsets[card.index];
+  for (size_t i = begin; i < begin + count; ++i) {
+    const auto &entry = slot.channels[slot.edges[i].channel];
+    if (entry.attribute_size == attribute.size() && entry.entity_size == entity.size() &&
+        std::string_view(slot.names + entry.attribute_offset, entry.attribute_size) == attribute &&
+        std::string_view(slot.names + entry.entity_offset, entry.entity_size) == entity)
+      return channel_value(slot, entry);
+  }
+  return {};
+}
+PageEntityValue PageEntityStateRuntime::channel_value(const Slot &slot, const Channel &entry) {
   return {entry.status, {slot.names + entry.entity_offset, entry.entity_size},
       {slot.names + entry.attribute_offset, entry.attribute_size},
       {slot.values + entry.value_offset, entry.value_size}, entry.revision};

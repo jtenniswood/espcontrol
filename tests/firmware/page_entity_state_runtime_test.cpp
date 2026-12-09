@@ -97,7 +97,8 @@ struct Subscriptions final : PageEntitySubscriptions {
     entries.erase(std::remove_if(entries.begin(), entries.end(),
         [owner](const Item &e) { return e.owner == owner; }), entries.end());
   }
-  uint32_t connection_generation() const override { return connection; }
+  mutable size_t connection_checks{0};
+  uint32_t connection_generation() const override { ++connection_checks; return connection; }
   void send(std::string entity, std::string attribute, const std::string &value) {
     const auto snapshot = entries;
     for (const auto &e : snapshot) if (e.entity == entity && e.attribute == attribute)
@@ -508,6 +509,12 @@ void interleaved_dependencies_keep_ordinals_and_fail_atomically() {
   assert(state.dependency({18,0},SIZE_MAX).status==PageEntityStatus::STALE);
   assert(state.dependency({18,UINT16_MAX},0).status==PageEntityStatus::STALE);
   transport.send("sensor.zero","first","aa");transport.send("sensor.zero","second","bb");transport.send("sensor.two","","cc");
+  const auto checks = transport.connection_checks;
+  const auto second = state.read_attribute({18, 0}, "sensor.zero", "second");
+  assert(second.value == "bb" && transport.connection_checks == checks + 1);
+  assert(second.revision == state.dependency({18, 0}, 1).revision);
+  assert(state.read_attribute({18, 0}, "sensor.two", "second").status == PageEntityStatus::STALE);
+  assert(state.read_attribute({18, UINT16_MAX}, "sensor.zero", "first").status == PageEntityStatus::STALE);
   const auto allocations=allocation_calls;
   for(size_t i=0;i<1000;++i) {
     const auto &entry=transport.entries[1]; // sensor.zero / first, original channel order.
