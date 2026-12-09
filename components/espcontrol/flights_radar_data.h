@@ -269,4 +269,16 @@ inline ScreenPoint project(float east_km, float north_km, float range_km, float 
   return point;
 }
 
+// The map covers the card with a centred square. Crop screen coordinates
+// without changing the scale used to draw the image and project the tracks.
+inline ScreenPoint project_in_card(float east_km, float north_km, float range_km,
+                                   float width, float height, float side) {
+  auto point = project(east_km, north_km, range_km, side);
+  point.x += (width - side) / 2.0f;
+  point.y += (height - side) / 2.0f;
+  point.visible = point.visible && point.x >= 0 && point.x < width &&
+                  point.y >= 0 && point.y < height;
+  return point;
+}
+
 }  // namespace espcontrol::flights_radar

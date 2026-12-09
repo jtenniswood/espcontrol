@@ -358,7 +358,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     const auto range = cfg_option_value(options, "range");
     out.flights = {radar, static_cast<uint8_t>(
         radar && (range == "5" || range == "10" || range == "25" || range == "50" || range == "100")
-            ? std::atoi(range.c_str()) : 0)};
+            ? std::atoi(range.c_str()) : 0), radar && cfg_option_value(options, "radar_osm_credit") == "1"};
     if (out.flights.range_km == flights_radar::MAP_RANGE_KM) {
       const auto map = cfg_option_value(options, "radar_map");
       if (flights_radar::valid_map(map) && (!strings || !strings->copy_metadata(map, out.time_unit)))

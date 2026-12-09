@@ -473,7 +473,8 @@ export function createConfigCodecFeature(
             configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : "",
             radar && ["5", "10", "25", "50", "100"].includes(range) ? "range=" + range : "",
             radar && validRadarMap(map) ? "radar_map=" + map : "",
-            radar && validRadarMapEntity(mapEntity) ? "radar_map_entity=" + mapEntity : ""].filter(Boolean).join(",");
+            radar && validRadarMapEntity(mapEntity) ? "radar_map_entity=" + mapEntity : "",
+            radar && configOptionValue(options, "radar_osm_credit") === "1" ? "radar_osm_credit=1" : ""].filter(Boolean).join(",");
     }
     function normalizeButtonConfig(this: any, b?: any) {
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";

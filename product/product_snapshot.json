@@ -6770,6 +6770,13 @@
             "label": "Home Assistant map",
             "kind": "text",
             "omitDefault": true
+          },
+          {
+            "name": "radar_osm_credit",
+            "label": "OpenStreetMap attribution",
+            "kind": "flag",
+            "defaultValue": "0",
+            "omitDefault": true
           }
         ],
         "normalization": {
@@ -6812,7 +6819,8 @@
             "icon_source",
             "range",
             "radar_map",
-            "radar_map_entity"
+            "radar_map_entity",
+            "radar_osm_credit"
           ]
         },
         "default": {

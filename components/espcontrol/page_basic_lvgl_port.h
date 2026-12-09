@@ -2506,20 +2506,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       descriptor.data_size = sizeof(pixels);
       return true;
     }
-    void draw(lv_obj_t* canvas, lv_layer_t* layer, const lv_area_t& area, int32_t side) const {
-      lv_draw_image_dsc_t draw;
-      lv_draw_image_dsc_init(&draw);
-      draw.base.layer = layer;
-      lv_obj_init_draw_image_dsc(canvas, LV_PART_MAIN, &draw);
-      draw.src = &descriptor;
-      draw.scale_x = draw.scale_y = side * LV_SCALE_NONE / flights_radar::MAP_SIDE;
-      draw.pivot = {0, 0};
-      draw.antialias = true;
-      constexpr int32_t image_edge = flights_radar::MAP_SIDE - 1;
-      const lv_area_t image_area{area.x1, area.y1, area.x1 + image_edge, area.y1 + image_edge};
-      draw.image_area = image_area;
-      lv_draw_image(layer, &draw, &image_area);
-    }
+
   };
   struct RadarSlot {
     std::vector<flights_radar::Plane> planes;
@@ -2574,15 +2561,17 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
     lv_obj_update_layout(w.button);
-    const auto content_width = lv_obj_get_content_width(w.button);
-    const auto content_height = lv_obj_get_content_height(w.button);
-    const auto side = std::max<int32_t>(1, std::min(content_width, content_height));
+    const int32_t width = lv_obj_get_width(w.button), height = lv_obj_get_height(w.button);
+    if (width <= 0 || height <= 0) return;
+    const int32_t image_side = std::max(width, height);
     lv_obj_set_style_bg_opa(w.forecast, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_radius(w.forecast, 0, LV_PART_MAIN);
-    lv_obj_set_size(w.forecast, side, side);
-    if (image_tiles_ && side <= UINT16_MAX && !definition.radar_map_entity().empty())
-      image_tiles_->size(shell.token, side, side, shell.background);
-    lv_obj_set_pos(w.forecast, (content_width - side) / 2, (content_height - side) / 2);
+    lv_obj_set_style_radius(w.forecast, lv_obj_get_style_radius(w.button, LV_PART_MAIN), LV_PART_MAIN);
+    lv_obj_set_style_clip_corner(w.forecast, true, LV_PART_MAIN);
+    lv_obj_set_size(w.forecast, width, height);
+    lv_obj_set_pos(w.forecast, -lv_obj_get_style_pad_left(w.button, LV_PART_MAIN),
+                   -lv_obj_get_style_pad_top(w.button, LV_PART_MAIN));
+    if (image_tiles_ && image_side <= UINT16_MAX && !definition.radar_map_entity().empty())
+      image_tiles_->size(shell.token, image_side, image_side, shell.background);
     lv_obj_move_background(w.forecast);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, false);
     lv_obj_invalidate(w.forecast);
@@ -2618,28 +2607,30 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* layer = lv_event_get_layer(event);
     lv_area_t area;
     lv_obj_get_coords(canvas, &area);
-    const int32_t side = std::min(lv_area_get_width(&area), lv_area_get_height(&area));
-    if (side < 8) return;
+    const int32_t width = lv_area_get_width(&area), height = lv_area_get_height(&area);
+    if (std::min(width, height) < 8) return;
     const auto color = lv_obj_get_style_text_color(widgets_[shell.index].button, LV_PART_MAIN);
     const auto& radar = radar_[shell.index];
-    bool map_drawn = false;
+    PageCoverArtFrame frame;
+    bool home_assistant_map = false;
     if (image_tiles_ && !shell.definition->definition.radar_map_entity().empty()) {
       const auto map = image_tiles_->surface(shell.token);
       if (map.source && map.policy.status == PageImageTileStatus::READY) {
-        PageCoverArtFrame frame;
         frame.source = map.source;
-        frame.fit = true;
-        map_drawn = frame.draw_image(canvas, layer);
-        if (map_drawn) {
-          lv_draw_rect_dsc_t tint;
-          lv_draw_rect_dsc_init(&tint);
-          tint.bg_color = lv_color_hex(shell.background);
-          tint.bg_opa = LV_OPA_30;
-          lv_draw_rect(layer, &tint, &area);
-        }
+        home_assistant_map = true;
       }
     }
-    if (!map_drawn && radar.map) radar.map->draw(canvas, layer, area, side);
+    if (!frame.source && radar.map) frame.source = &radar.map->descriptor;
+    const bool map_drawn = frame.draw_image(canvas, layer);
+    if (map_drawn && home_assistant_map) {
+      lv_draw_rect_dsc_t tint;
+      lv_draw_rect_dsc_init(&tint);
+      tint.radius = lv_obj_get_style_radius(canvas, LV_PART_MAIN);
+      tint.bg_color = lv_color_hex(shell.background);
+      tint.bg_opa = LV_OPA_30;
+      lv_draw_rect(layer, &tint, &area);
+    }
+    const int32_t side = map_drawn ? std::max(width, height) : std::min(width, height);
     const auto circle = [&](float cx, float cy, int32_t size, lv_opa_t fill, lv_opa_t border) {
       lv_draw_rect_dsc_t dsc;
       lv_draw_rect_dsc_init(&dsc);
@@ -2654,13 +2645,25 @@ class PageBasicLvglPort final:public PageRendererPort {
       const lv_area_t box{x, y, x + size - 1, y + size - 1};
       lv_draw_rect(layer, &dsc, &box);
     };
-    const float half = static_cast<float>(side) / 2.0f;
-    circle(half, half, side, LV_OPA_TRANSP, LV_OPA_30);
-    circle(half, half, side / 2, LV_OPA_TRANSP, LV_OPA_30);
-    circle(half, half, 4, LV_OPA_50, LV_OPA_TRANSP);
-    const float side_f = static_cast<float>(side);
+    const float centre_x = width / 2.0f, centre_y = height / 2.0f;
+    circle(centre_x, centre_y, side, LV_OPA_TRANSP, LV_OPA_30);
+    circle(centre_x, centre_y, side / 2, LV_OPA_TRANSP, LV_OPA_30);
+    circle(centre_x, centre_y, 4, LV_OPA_50, LV_OPA_TRANSP);
+    if (map_drawn && shell.definition->definition.flights.osm_credit && height >= 80) {
+      lv_draw_label_dsc_t credit;
+      lv_draw_label_dsc_init(&credit);
+      credit.font = theme_.forecast_small_font ? theme_.forecast_small_font : theme_.label_font;
+      if (credit.font) {
+        credit.text = "OpenStreetMap contributors";
+        credit.align = LV_TEXT_ALIGN_RIGHT;
+        credit.color = color;
+        const lv_area_t text_area{area.x1 + 12, area.y1 + 9, area.x2 - 15,
+                                  area.y1 + 9 + lv_font_get_line_height(credit.font)};
+        lv_draw_label(layer, &credit, &text_area);
+      }
+    }
     const auto project = [&](float east_km, float north_km) {
-      return flights_radar::project(east_km, north_km, radar.range_km, side_f);
+      return flights_radar::project_in_card(east_km, north_km, radar.range_km, width, height, side);
     };
     lv_draw_line_dsc_t line;
     lv_draw_line_dsc_init(&line);
