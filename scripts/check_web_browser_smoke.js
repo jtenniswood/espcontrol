@@ -9252,6 +9252,7 @@ async function assertActionConditionalColours(browser) {
 async function assertFlightsPreviewLayout(browser) {
   const slug = "guition-esp32-p4-jc8012p4a1-v3";
   const nativeState = nativeConfigState(slug);
+  nativeState.maxRecordBodyBytes = 4096;
   nativeState.document.buttons[1] = "sensor.espcontrol_flights;;Travel;Auto;;;flights;;units=imperial";
   const longTitle = "FlightRadar24 Entered the monitored area this afternoon";
   nativeState.document.buttons[2] = `sensor.espcontrol_flights_entered;${longTitle};Travel;Auto;;;flights;;area=entered`;
@@ -9398,6 +9399,9 @@ async function assertFlightsPreviewLayout(browser) {
     await title.fill("");
     await area.selectOption("entered");
     await checkDraftTitle("");
+    await page.locator(".sp-settings-close").click();
+    await page.locator('.sp-main [data-slot="1"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
     await area.selectOption("radar_view");
     const range = page.locator('select[id$="flights-range"]');
     const mapInput = page.getByLabel("Map background");
