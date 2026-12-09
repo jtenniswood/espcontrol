@@ -38,7 +38,7 @@ struct Legacy final : LegacyConfigurationAdapter {
 
 void reset() {
   flash.assign(partition.size, 0xFF);
-  std::fill(flash.end() - espcontrol::PANEL_IDENTITY_STORAGE_BYTES, flash.end(), 0xA5);
+  std::fill(flash.begin() + espcontrol::PANEL_TILE_CACHE_OFFSET, flash.end(), 0xA5);
   nvs.clear();
   namespace_exists = false;
   fail_nvs_open = fail_read = corrupt_publication = false;
@@ -73,7 +73,7 @@ StoreStatus migrate() {
       source, backend, ConfigurationBuffer::allocate_host,
       ConfigurationBuffer::release_host);
   assert(nvs == original && nvs_writes == original_writes);
-  assert(std::all_of(flash.end() - espcontrol::PANEL_IDENTITY_STORAGE_BYTES,
+  assert(std::all_of(flash.begin() + espcontrol::PANEL_TILE_CACHE_OFFSET,
                      flash.end(), [](uint8_t byte) { return byte == 0xA5; }));
   return result;
 }

@@ -4,6 +4,7 @@
 
 #include "flights_radar_data.h"
 #include "flights_radar_map.h"
+#include "flights_osm_geometry.h"
 
 using namespace espcontrol::flights_radar;
 
@@ -195,7 +196,44 @@ static void keeps_covered_maps_centred_at_the_radar_scale() {
   assert(!project_in_card(-20, 0, 25, 250, 400, 400).visible);
 }
 
+static void tiles_cover_the_exact_home_extent() {
+  using namespace osm;
+  double value;
+  assert(coordinate("0", 85, value) && value == 0);
+  for (auto bad : {"", "unknown", "nan", "inf", "54x", "88"}) assert(!coordinate(bad, 85, value));
+  Viewport view;
+  assert(!view.init({86, 0}) && !view.init({0, -181}));
+  std::vector<uint16_t> image(SIDE * SIDE), pixels(TILE * TILE);
+  for (Center home : {Center{51.5, -0.12}, Center{-33.87, 151.21}, Center{0, 0}, Center{60, -179.999},
+                      Center{70, 179.999}}) {
+    assert(view.init(home));
+    const int world = TILE << view.zoom;
+    const auto radians = home.latitude * 3.141592653589793 / 180;
+    const auto ground_km = view.step * SIDE * 40075.016686 * std::cos(radians) / world;
+    assert(std::abs(ground_km - 50.0) < 1e-6);
+    assert(std::abs(view.left + SIDE * view.step / 2 - world * (home.longitude + 180) / 360) < 1e-6);
+    const double mercator = std::log(std::tan(3.141592653589793 / 4 + radians / 2));
+    assert(std::abs(view.top + SIDE * view.step / 2 - world * (1 - mercator / 3.141592653589793) / 2) < 1e-6);
+    std::fill(image.begin(), image.end(), 0);
+    bool used[16]{};
+    for (int y = view.first_y; y <= view.last_y; ++y) {
+      for (int x = view.first_x; x <= view.last_x; ++x) {
+        const auto t = view.tile(x, y);
+        assert(t.x >= 0 && t.x < (1 << t.zoom) && t.y >= 0 && t.y < (1 << t.zoom));
+        assert(!used[t.slot()]);
+        used[t.slot()] = true;
+        std::fill(pixels.begin(), pixels.end(), t.slot() + 1);
+        blit(view, x, y, pixels.data(), image.data());
+      }
+    }
+    for (int y = 0; y < SIDE; ++y)
+      for (int x = 0; x < SIDE; ++x)
+        assert(image[y * SIDE + x] == view.tile(view.column(x), view.row(y)).slot() + 1);
+  }
+}
+
 int main() {
+  tiles_cover_the_exact_home_extent();
   keeps_covered_maps_centred_at_the_radar_scale();
   decodes_the_four_map_opacity_levels();
   keeps_colours_when_a_crowded_radar_reorders();
