@@ -61,7 +61,17 @@ class PageImageTileRuntime final : public PageEntityObserver {
   size_t bind(PageBindingToken token, PageImageTileSource source) {
     if (!available() || page_image_entity_kind(source.entity) == PageImageEntityKind::UNSUPPORTED)
       return Slots;
-    const auto slot = images_.acquire(token);
+    size_t slot = Slots;
+    for (size_t i = 0; i < Slots; ++i) {
+      const auto& frame = previews_[i];
+      if (frame.lease && images_.parked(i) == frame.lease && images_.vacant(i) &&
+          frame.card.generation == token.configuration && frame.card.index == token.card &&
+          frame.endpoint == environment_.endpoint_generation() && images_.bind(i, token)) {
+        slot = i;
+        break;
+      }
+    }
+    if (slot == Slots) slot = images_.acquire(token);
     if (slot == Slots) return Slots;
     auto& r = records_[slot];
     if (same(r.token, token)) return slot;
@@ -217,12 +227,24 @@ class PageImageTileRuntime final : public PageEntityObserver {
     const auto slot = find(token);
     if (slot == Slots) return;
     const bool owned = images_.bound_to(slot, token);
+    const auto& r = records_[slot];
+    // Configuration/card identifies immutable entity metadata. Keep only the
+    // decoded surface in its existing slot after the view has detached it.
+    const bool keep = owned && token.page != 0 && r.kind == PageImageEntityKind::CAMERA &&
+                      !r.geometry_stale && !r.stale_unavailable && !r.policy.unavailable &&
+                      r.endpoint == environment_.endpoint_generation();
+    Preview frame{{token.configuration, token.card}, r.options, r.endpoint};
     reset(records_[slot]);
-    if (owned) images_.unbind(slot);
+    if (keep && images_.park(slot, token, frame.lease, true)) {
+      previews_[slot] = frame;
+    } else if (owned && images_.bound_to(slot, token)) {
+      images_.unbind(slot);
+    }
   }
   void retire() {
     for (size_t slot = 0; slot < Slots; ++slot)
       if (records_[slot].token.binding) unbind(records_[slot].token);
+    for (size_t slot = 0; slot < Slots; ++slot) images_.discard(slot, previews_[slot].lease);
   }
   size_t find(PageBindingToken token) const {
     for (size_t slot = 0; slot < Slots; ++slot)
@@ -236,6 +258,21 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (r.options.width == width && r.options.height == height &&
         (!r.source.fit || r.options.background == background))
       return;
+    const auto& frame = previews_[slot];
+    if (frame.lease && images_.parked(slot) == frame.lease) {
+      const auto& old = frame.options;
+      if (width == old.width && height == old.height && old.cover == !r.source.fit &&
+          (!r.source.fit || background == old.background) && frame.endpoint == environment_.endpoint_generation()) {
+        if (images_.adopt(slot, token, frame.lease)) {
+          // The preview is already complete. Only the fresh request should
+          // advance the tile's completion time and refresh schedule.
+          r.handled_asset = images_.snapshot(slot, token).asset;
+          seed(r);
+        }
+      } else {
+        images_.discard(slot, frame.lease);
+      }
+    }
     r.geometry_stale = r.options.width && r.options.height;
     r.options.width = width;
     r.options.height = height;
@@ -320,6 +357,12 @@ class PageImageTileRuntime final : public PageEntityObserver {
   }
 
  private:
+  struct Preview {
+    ConfigurationHandle card;
+    PageImageOptions options;
+    uint32_t endpoint{0};
+    uint64_t lease{0};
+  };
   struct Record {
     PageBindingToken token;
     PageImageTileSource source;
@@ -454,6 +497,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
     const auto token = r.token;
     const auto serial = r.serial;
     if (!token.binding) {
+      const auto& frame = previews_[slot];
+      if (frame.lease && images_.vacant(slot) && images_.parked(slot) == frame.lease &&
+          frame.endpoint != environment_.endpoint_generation())
+        images_.discard(slot, frame.lease);
       if (r.selected.capacity()) std::string().swap(r.selected);
       return;
     }
@@ -555,6 +602,8 @@ class PageImageTileRuntime final : public PageEntityObserver {
       return;
     }
     if (!environment_.request_allowed(r.options.width, r.options.height)) {
+      for (size_t i = 0; i < Slots; ++i)
+        if (images_.vacant(i)) images_.discard(i, previews_[i].lease);
       r.admission_failed = true;
       r.waiting = true;
       r.deadline = now + 2000;
@@ -581,6 +630,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
   PageImageTileEnvironment& environment_;
   Now now_;
   std::array<Record, Slots> records_{};
+  std::array<Preview, Slots> previews_{};
   uint64_t revision_{0}, serial_{0}, next_transfer_{1};
   Expanded expanded_;
 };
