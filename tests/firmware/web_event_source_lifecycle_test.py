@@ -1,4 +1,4 @@
-"""Exercise production SSE cleanup with a delayed HTTP-server free_ctx callback."""
+"""Exercise production SSE delivery, backpressure and HTTP-server cleanup."""
 from pathlib import Path
 import os
 import shlex
@@ -112,7 +112,11 @@ struct ListEntitiesIterator {
   template<typename T> ListEntitiesIterator(WebServer *, T *) {}
   void begin(bool) {}
   bool completed() const { return done; }
-  void try_advance(int) { ++advances; }
+  std::function<void()> on_advance;
+  void try_advance(int) {
+    ++advances;
+    if (on_advance) on_advance();
+  }
 };
 }
 struct Scheduler {
@@ -148,10 +152,15 @@ struct DefaultHeaders {
 }  // namespace esphome
 using namespace esphome::web_server_idf;
 int generated = 0;
+std::vector<void *> generated_sources;
+void record_source(void *source) {
+  ++generated;
+  generated_sources.push_back(source);
+}
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 10, 0)
-void generate(esphome::web_server::WebServer *, void *, esphome::json::JsonBuilder &) { ++generated; }
+void generate(esphome::web_server::WebServer *, void *source, esphome::json::JsonBuilder &) { record_source(source); }
 #else
-std::string generate(esphome::web_server::WebServer *, void *) { ++generated; return "{}"; }
+std::string generate(esphome::web_server::WebServer *, void *source) { record_source(source); return "{}"; }
 #endif
 struct Connection {
   esphome::web_server::WebServer ws;
@@ -161,6 +170,7 @@ struct Connection {
   explicit Connection(bool handoff = true) {
     send_result = 100000;
     sends = close_attempts = queued_closes = generated = shutdowns = 0;
+    generated_sources.clear();
     assert(close_work.empty());
     queue_available = true;
     events.handleRequest(&request);
@@ -198,6 +208,88 @@ void retained_until_server_close(Connection &c) {
   c.server_closed();
 }
 int main() {
+  {
+    // ESPHome's iterator calls back through the shared event source. Each
+    // listing must go only to its owner, even with concurrent page loads.
+    Connection c;
+    httpd_req_t second;
+    AsyncWebServerRequest request{&second};
+    c.events.handleRequest(&request);
+    c.ws.run_deferred();
+    auto *first = c.session();
+    auto *other = c.events.sessions_.back();
+    first->entities_iterator_.done = other->entities_iterator_.done = false;
+    first->entities_iterator_.on_advance = [&] {
+      c.events.deferrable_send_state(first, true, generate);
+    };
+    other->entities_iterator_.on_advance = [&] {
+      c.events.deferrable_send_state(other, "state_detail_all", generate);
+    };
+    c.events.loop();
+    assert((generated_sources == std::vector<void *>{first, other}));
+    first->entities_iterator_.done = true;
+    c.events.loop();
+    assert(generated == 3 && generated_sources.back() == other);
+    c.events.deferrable_send_state(&c, false, generate);
+    assert(generated == 4);  // Only the first tab is ready for bare updates.
+    other->entities_iterator_.done = true;
+    c.events.deferrable_send_state(&c, "state", generate);
+    assert(generated == 6);  // Live updates still reach both.
+    second.free_ctx(second.sess_ctx);
+    assert(c.events.loop() && c.events.count() == 1);
+  }
+  {
+    Connection c;
+    auto &iterator = c.session()->entities_iterator_;
+    iterator.done = false;
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    assert(c.session()->try_send_nodefer("pending", 7, "state"));
+    c.events.deferrable_send_state(&c, nullptr, generate);
+    for (int i = 0; i < 10; ++i) c.events.loop();
+    assert(iterator.advances == 0 && generated == 0);
+    send_result = 100000;
+    c.events.loop();
+    assert(iterator.advances == 1);
+  }
+  {
+    Connection c;
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    assert(c.session()->try_send_nodefer("pending", 7, "state"));
+    const int before = sends;
+    int sources[64]{};
+    for (int &source : sources) {
+      c.events.deferrable_send_state(&source, false, generate);
+      c.events.deferrable_send_state(&source, false, generate);
+    }
+    assert(generated == 0 && sends == before);
+    for (int i = 0; i < 100; ++i) c.events.loop();
+    assert(generated == 0 && sends == before + 100);
+    send_result = 100000;
+    c.events.loop();
+    assert(generated == 4);
+    // The first source changed again after being delivered. The last is
+    // still queued and should be serialized only once, with its latest state.
+    c.events.deferrable_send_state(&sources[0], false, generate);
+    c.events.deferrable_send_state(&sources[63], false, generate);
+    for (int i = 0; i < 16; ++i) c.events.loop();
+    assert(generated_sources.size() == 65 && generated_sources.back() == &sources[0]);
+    for (int i = 0; i < 64; ++i) assert(generated_sources[i] == &sources[i]);
+    assert(c.session()->deferred_queue_.empty());
+  }
+  {
+    // A partial write owns its bytes. Do not regenerate it or serialize the
+    // next event until the previous chunk is fully on the wire.
+    Connection c;
+    send_result = 3;
+    c.events.deferrable_send_state(&c, false, generate);
+    c.events.deferrable_send_state(&c.ws, false, generate);
+    c.events.loop();
+    assert(generated == 1);
+    for (int i = 0; i < 50; ++i) c.events.loop();
+    assert(generated == 2 && c.session()->deferred_queue_.empty());
+    const std::string chunk = "0000001a\r\nevent: state\r\ndata: {}\r\n\r\n\r\n";
+    assert(received == chunk + chunk);
+  }
   {
     Connection c;
     c.events.loop();
@@ -328,8 +420,9 @@ int main() {
     c.session()->deferrable_send_state(&c, "state_detail_all", generate);
     assert(c.session()->deferred_queue_.size() == 1);
     send_result = HTTPD_SOCK_ERR_FAIL;
-    c.session()->process_deferred_queue_();
-    generated = 0;
+    // The loop retries the pending chunk before touching the queued source.
+    c.events.loop();
+    assert(generated == 0);
     retained_until_server_close(c);
   }
   {
