@@ -242,7 +242,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_text_font(w.unit, shells_[i].unit_font, LV_PART_MAIN);
       shells_[i].unit_bottom_padding = lv_obj_get_style_pad_bottom(w.unit, LV_PART_MAIN);
       lv_obj_set_style_pad_bottom(w.unit, shells_[i].unit_bottom_padding, LV_PART_MAIN);
-      for (auto* reading : {w.value, w.unit})
+      for (auto* reading : {w.icon, w.value, w.unit})
         lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
       lv_obj_set_style_transform_scale_x(
           w.sensor_container,
