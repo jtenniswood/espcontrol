@@ -5354,6 +5354,12 @@
           ],
           "defaultValue": "auto",
           "omitDefault": true
+        },
+        {
+          "name": "radar_map",
+          "label": "Radar map",
+          "kind": "text",
+          "omitDefault": true
         }
       ],
       "normalization": {
@@ -5394,7 +5400,8 @@
           "area",
           "title_source",
           "icon_source",
-          "range"
+          "range",
+          "radar_map"
         ]
       },
       "default": {
