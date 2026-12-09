@@ -1,7 +1,7 @@
 import { normalizeSupportingInformation, preserveAdditionalSupportingInformation } from "./card_supporting_information";
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
 import { state } from "../state/app_instance";
-import { validRadarMap } from "../model/flights_radar_map";
+import { validRadarMap, validRadarMapEntity } from "../model/flights_radar_map";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
@@ -468,11 +468,13 @@ export function createConfigCodecFeature(
         const radar = area === "radar_view";
         const range = configOptionValue(options, "range");
         const map = configOptionValue(options, "radar_map");
+        const mapEntity = configOptionValue(options, "radar_map_entity");
         return [area === "entered" || area === "exited" || radar ? "area=" + area : "",
             configOptionValue(options, "title_source") === "sensor" ? "title_source=sensor" : "",
             configOptionValue(options, "icon_source") === "custom" ? "icon_source=custom" : "",
             radar && ["5", "10", "25", "50", "100"].includes(range) ? "range=" + range : "",
-            radar && validRadarMap(map) ? "radar_map=" + map : ""].filter(Boolean).join(",");
+            radar && validRadarMap(map) ? "radar_map=" + map : "",
+            radar && validRadarMapEntity(mapEntity) ? "radar_map_entity=" + mapEntity : ""].filter(Boolean).join(",");
     }
     function normalizeButtonConfig(this: any, b?: any) {
         const originalOptions = b?.options;

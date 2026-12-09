@@ -126,6 +126,7 @@ struct BasicCardDefinition {
     return time_unit;
   }
   std::string_view radar_map() const { return time_unit; }
+  std::string_view radar_map_entity() const { return text_input; }
   std::string_view qr_payload() const {
     return time_unit;
   }
