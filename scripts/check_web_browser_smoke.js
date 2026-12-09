@@ -9430,9 +9430,12 @@ async function assertFlightsPreviewLayout(browser) {
     assert(!(await mapInput.isVisible()), "A differently scaled range hides the map");
     await range.selectOption("25");
     await removeMap.waitFor();
+    const mapEntity = page.getByLabel("Home Assistant map");
+    await mapEntity.fill("image.home_basemap_25km");
+    await mapEntity.press("Tab");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await waitForNativeState(nativeState, () => Object.values(nativeState.document.buttons).some(
-      value => typeof value === "string" && value.includes("radar_view") && value.includes("radar_map")),
+      value => typeof value === "string" && value.includes("radar_view") && value.includes("radar_map_entity=image.home_basemap_25km")),
     "The Radar map is saved with its card");
     await page.locator(".sp-flights-radar-map").first().waitFor();
     await page.evaluate(() => window.__seedEspState([
