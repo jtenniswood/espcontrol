@@ -9,11 +9,11 @@ This generated reference lists stable setup facts from the shared card contract.
 
 | Card | Type | Entity domains | Subpages | Picker grouping | Main modes and options | Status |
 |---|---|---|---|---|---|---|
-| Timer | timer | timer | Yes | Own picker item | Supporting Information: off, status | Visible |
-| Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
-| Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button; Conditional colours | Visible |
-| Vacuum | vacuum | vacuum | Yes | Own picker item | Type: status, start_stop, start_dock, dock, pause_resume, clean_spot, locate, clean_area | Visible |
-| Lawn Mower | lawn_mower | lawn_mower | Yes | Own picker item | Type: status, start_mowing, dock, pause_resume | Visible |
+| Timer | timer | timer | Yes | Own picker item | Supporting Information: off, status, finishes_at | Visible |
+| Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Supporting Information: off, reading; Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
+| Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Supporting Information: off, reading; Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button; Conditional colours | Visible |
+| Vacuum | vacuum | vacuum | Yes | Own picker item | Battery sensor; Supporting Information: off, status, battery; Type: status, start_stop, start_dock, dock, pause_resume, clean_spot, locate, clean_area | Visible |
+| Lawn Mower | lawn_mower | lawn_mower | Yes | Own picker item | Battery sensor; Supporting Information: off, status, battery; Type: status, start_mowing, dock, pause_resume | Visible |
 | Alarm | alarm | alarm_control_panel | Yes | Own picker item | Type: control_panel, away, home, night, vacation, disarm; PIN required for arming; PIN required for disarming; Scramble PIN keypad; Visible Actions: away, home, night, vacation, disarm; Icon Display: static, status; Label Display: name, status | Visible |
 | Alarm | alarm_action | alarm_control_panel | Yes | Alarm (alarm) | Supporting Information: off, status | Visible |
 | Date & Time | calendar | sensor | Yes | Own picker item | Type: clock, datetime, default, timezone; Large Clock | Visible |
