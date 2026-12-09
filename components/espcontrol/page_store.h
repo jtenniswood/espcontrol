@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -109,11 +110,14 @@ class PageStore {
   }
   const CardDefinition *runtime_card(CardId id) const {
     if (id >= card_count_) return nullptr;
-    for (PageId page = 0; page < page_count_; ++page) {
-      const auto &definition = pages_[page];
-      if (definition.includes_runtime_card(id)) return cards_ + id;
+    const auto *owner = pages_;
+    if (id >= pages_[0].card_count) {
+      // Cards are stored in page order. Empty pages share the next page's
+      // start, so the last start at or before this card identifies its owner.
+      owner = std::upper_bound(pages_ + 1, pages_ + last_card_page_ + 1, id,
+          [](CardId card, const PageDefinition &page) { return card < page.first_card; }) - 1;
     }
-    return nullptr;
+    return owner->includes_runtime_card(id) ? cards_ + id : nullptr;
   }
   const CardDefinition *runtime_card(ConfigurationHandle handle) const {
     return handle.generation == generation_ ? runtime_card(handle.index) : nullptr;
@@ -147,6 +151,8 @@ class PageStore {
  private:
   friend class PageStoreBuilder;
   friend class PageStoreRuntime;
+  // Only while privately staged, before resources borrow this view.
+  PageStoreStatus relocate(void *destination);
   const uint8_t *arena_{nullptr};
   size_t arena_capacity_{0};
   const PageDefinition *pages_{nullptr};
@@ -156,6 +162,7 @@ class PageStore {
   uint16_t page_count_{0};
   uint16_t card_count_{0};
   uint16_t source_version_{1};
+  PageId last_card_page_{0};
   size_t strings_begin_{0};
   PageStoreMemory memory_{};
 };

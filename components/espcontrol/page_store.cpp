@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <new>
 #include <string>
 #include <tuple>
@@ -186,6 +187,9 @@ class PageStoreBuilder {
  private:
   void set_runtime_cards(PageDefinition &page, const DeviceUiLimits &limits, bool root = false) {
     static_assert(MAX_GRID_SLOTS <= 32, "Page membership must cover the renderer's card IDs");
+    // Trailing empty folders have no cards to look up. Keep them navigable
+    // while bounding searches to the pages that can own a card.
+    if (page.card_count) store_.last_card_page_ = static_cast<PageId>(&page - store_.pages_);
     page.runtime_card_mask = 0;
     if (page.navigable) {
       const size_t capacity = root ? limits.slot_count : limits.cards_per_subpage;
@@ -454,6 +458,30 @@ PageStoreStatus PageStore::stage_v2(const uint8_t *document, size_t size,
   if (workspace_capacity < staging_bytes(layout)) return PageStoreStatus::BUFFER_TOO_SMALL;
   return PageStoreBuilder(static_cast<uint8_t *>(arena), capacity, generation)
       .build_v2(document, size, limits, workspace, layout, output);
+}
+
+PageStoreStatus PageStore::relocate(void *destination) {
+  if (!destination || reinterpret_cast<uintptr_t>(destination) % alignof(PageDefinition) ||
+      reinterpret_cast<uintptr_t>(destination) % alignof(CardDefinition) ||
+      overlaps(destination, memory_.arena_bytes, arena_, arena_capacity_))
+    return PageStoreStatus::INVALID_ARGUMENT;
+
+  // Both formats store pages, cards, then the source document and strings.
+  // All links and string IDs are relative, so only the view pointers move.
+  auto *bytes = static_cast<uint8_t *>(destination);
+  auto *pages = reinterpret_cast<PageDefinition *>(bytes);
+  auto *cards = reinterpret_cast<CardDefinition *>(bytes +
+      (reinterpret_cast<const uint8_t *>(cards_) - arena_));
+  const size_t source_offset = source_ - arena_;
+  std::uninitialized_copy_n(pages_, page_count_, pages);
+  std::uninitialized_copy_n(cards_, card_count_, cards);
+  std::memcpy(bytes + source_offset, source_, memory_.arena_bytes - source_offset);
+  arena_ = bytes;
+  arena_capacity_ = memory_.arena_bytes;
+  pages_ = pages;
+  cards_ = cards;
+  source_ = bytes + source_offset;
+  return PageStoreStatus::OK;
 }
 
 std::string_view PageStore::string(StringId id) const {
