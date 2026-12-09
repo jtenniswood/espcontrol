@@ -146,9 +146,10 @@ void nested_siblings_follow_owner_slots() {
   };
   add_folder(0, 1, 55, 63100);
   add_folder(63100, 1, 56, 63200);
+  add_folder(63000, 2, 57, 63300);  // Empty folder after the last populated page.
   NativeGraphFixture fixture(limits, records);
   const auto &store = fixture.store;
-  assert(store.page_count() == 5);
+  assert(store.page_count() == 6);
   assert(store.card(0)->target == 1 && store.card(1)->target == 2);
   for (PageId parent = 1; parent <= 2; ++parent) {
     const auto owner = store.page(parent)->first_card;
@@ -157,6 +158,12 @@ void nested_siblings_follow_owner_slots() {
     assert(store.page(child)->parent == parent && store.page(child)->owner == owner);
   }
   assert(store.page(3)->card_count == 0 && store.page(4)->card_count == 1);
+  const auto leaf = store.page(4)->first_card;
+  assert(store.page(3)->first_card == leaf);
+  assert(store.runtime_card(leaf) == store.card(leaf));
+  assert(store.page(5)->card_count == 0 && store.page(5)->navigable);
+  assert(store.runtime_card(store.page(5)->owner)->target == 5);
+  assert(!store.runtime_card(store.card_count()));
   ++cases;
 }
 void corpus() {
@@ -247,6 +254,29 @@ void replacement_and_failures() {
       assert(runtime.active().source_version() == 1 && resources.activations == 3);
     }
     assert(allocator.allocations.empty() && allocator.live == 0); ++cases;
+  }
+}
+
+void compact_nested_store() {
+  for (const auto &limits : DEVICE_UI_PROFILES) {
+    NativeGraphFixture expected(limits, authored_nested(limits));
+    auto source = expected.document;
+    Allocator allocator;
+    PageStoreRuntime runtime(limits, allocator, 128 * 1024);
+    assert(runtime.prepare_write(2, source.data(), source.size()));
+    const auto &memory = runtime.memory();
+    // Scratch and the compact copy must never be live at the same time.
+    assert(memory.staged_reserved_bytes == expected.store.memory().arena_bytes);
+    assert(allocator.peak == 4096 + std::max(memory.peak_preparation_scratch_bytes,
+                                            memory.staged_reserved_bytes));
+    assert(memory.peak_reserved_bytes == allocator.peak);
+    assert(runtime.activate_prepared(expected.store.generation(), 2, source.data(), source.size()));
+    std::fill(source.begin(), source.end(), 0);
+    equal_store(expected.store, runtime.active());
+    assert(runtime.active().source_size() == expected.document.size());
+    assert(std::memcmp(runtime.active().source_document(), expected.document.data(),
+                       expected.document.size()) == 0);
+    ++cases;
   }
 }
 
@@ -451,6 +481,7 @@ void dormant_and_owned_source() {
 }
 } // namespace
 int main() {
+  compact_nested_store();
   scratch_follows_import_provenance();
   nested_siblings_follow_owner_slots();
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();

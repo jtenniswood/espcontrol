@@ -576,7 +576,7 @@ void replacement_check_and_commit_share_the_generation() {
     assert(status(fixture.put(old,"1","\"2\""))==422);
   }
 }
-void oversized_flat_v2_uses_lossless_durable_v1() {
+void oversized_flat_v2_uses_lossless_durable_v1(LegacyConfigurationMode mode) {
   const auto source = espcontrol::configuration::test::large_flat_document();
   const Bytes v2 = [&] {
     PanelConfigRepresentation encoded(allocate, release);
@@ -586,7 +586,7 @@ void oversized_flat_v2_uses_lossless_durable_v1() {
   assert(source.size() < 40932 && v2.size() > 40932);
   for (const char *format : {"1", "2"}) {
     PanelConfigDocumentValidator policy{allocate,release};
-    Fixture f(DEVICE_UI_PROFILES[4], &policy, LegacyConfigurationMode::READ_IMPORT_ONLY);
+    Fixture f(DEVICE_UI_PROFILES[4], &policy, mode);
     const auto &input = *format == '1' ? source : v2;
     const auto saved = f.put(input, format, *format == '1' ? "\"1\"" : "\"v2-1\"");
     if (status(saved) != 204) std::fprintf(stderr, "flat fallback format=%s HTTP=%s response=%.*s\n",
@@ -618,7 +618,7 @@ void oversized_flat_v2_uses_lossless_durable_v1() {
     assert(records(f.get("1").response) == records(source));
   }
 }
-void original_format_survives_a_future_writer_conversion() {
+void original_format_survives_durable_conversion() {
   {
     PanelConfigDocumentValidator policy{allocate,release};Fixture fixture(DEVICE_UI_PROFILES[8],&policy);
     const auto old=fixture.get("1").response;
@@ -663,9 +663,9 @@ void original_format_survives_a_future_writer_conversion() {
     assert(fixture.legacy.preference_writes()==preferences);
   }
 }
-void native_graph_publication_returns_success() {
+void native_graph_publication_returns_success(LegacyConfigurationMode mode) {
   PanelConfigDocumentValidator policy{allocate,release};
-  Fixture fixture(DEVICE_UI_PROFILES[8],&policy,LegacyConfigurationMode::READ_IMPORT_ONLY);
+  Fixture fixture(DEVICE_UI_PROFILES[8], &policy, mode);
   const auto old=fixture.get("1").response;
   const auto source=nested_document();
   auto colored=[&](std::string_view color) {
@@ -791,14 +791,16 @@ void advertised_durable_bytes_follow_the_selected_backend() {
 }
 int main() {
   durable_byte_boundary();
-  oversized_flat_v2_uses_lossless_durable_v1();
+  for (auto mode : {LegacyConfigurationMode::READ_IMPORT_ONLY, PANEL_CONFIG_LEGACY_MODE}) {
+    oversized_flat_v2_uses_lossless_durable_v1(mode);
+    native_graph_publication_returns_success(mode);
+  }
   advertised_durable_bytes_follow_the_selected_backend();
   historical_capacity_reads_and_child_folder_writes();
   profile_capacity_write_limits();
   legacy_fixed_write_limits();
   shared_image_write_limits();
-  stored_v2_reads_and_replacements();old_format_cannot_replace_nested_data();replacement_check_and_commit_share_the_generation();original_format_survives_a_future_writer_conversion();compressed_compatibility_growth();
-  native_graph_publication_returns_success();
+  stored_v2_reads_and_replacements();old_format_cannot_replace_nested_data();replacement_check_and_commit_share_the_generation();original_format_survives_durable_conversion();compressed_compatibility_growth();
   flat_v2_writer_rejects_nested_http_publication();
   profiles_and_cas();rejection_and_failure();authentication_and_request_limits();converted_owner_boundaries();
   assert(allocations.empty()&&live_bytes==0&&peak_bytes<3*PANEL_CONFIG_V2_HTTP_MAX_BYTES);
