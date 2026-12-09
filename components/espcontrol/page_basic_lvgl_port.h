@@ -26,6 +26,10 @@
 #include "display_utf8_case.h"
 #include "flights_radar_data.h"
 #include "flights_radar_map.h"
+#if defined(USE_ESP_IDF) && defined(USE_ARTWORK_IMAGE_PNG_SUPPORT)
+#include "flights_osm.h"
+#define ESPCONTROL_RADAR_OSM
+#endif
 #include "src/misc/cache/instance/lv_image_cache.h"
 #include "light_temperature_color.h"
 #include "page_basic_card.h"
@@ -1066,6 +1070,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     if (flights_radar(s)) {
       const auto& d = s.definition->definition;
+#ifdef ESPCONTROL_RADAR_OSM
+      if (d.flights.direct_osm) direct_maps_ |= 1u << index;
+#endif
       if (image_tiles_ && !d.radar_map_entity().empty())
         image_tiles_->bind(token, {d.radar_map_entity(), {}, camera::RefreshMode::OFF, 0, true});
       if (!d.radar_map().empty()) {
@@ -1600,6 +1607,14 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (shell_changed(index)) return true;
     seen_state_ = state_.revision();
     return false;
+  }
+  void poll_radar_map() {
+#ifdef ESPCONTROL_RADAR_OSM
+    if (osm_.poll()) {
+      for (size_t i = 0; i < Slots; ++i)
+        if ((direct_maps_ & (1u << i)) && widgets_[i].forecast) lv_obj_invalidate(widgets_[i].forecast);
+    }
+#endif
   }
   // Borrow only during the synchronous modal update. Unbinding a slot
   // releases its entire report, including the colours used by the list.
@@ -2569,6 +2584,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     float range_km{10.0f};
   };
   void clear_radar(size_t index) {
+#ifdef ESPCONTROL_RADAR_OSM
+    if (direct_maps_ & (1u << index)) {
+      direct_maps_ &= ~(1u << index);
+      if (!direct_maps_) osm_.clear();
+    }
+#endif
     if (auto* map = radar_[index].map) {
       map->invalidate();
       map->bound = false;
@@ -2587,6 +2608,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto& radar = radar_[shell.index];
     const auto& definition = shell.definition->definition;
     const ConfigurationHandle handle{shell.token.configuration, shell.token.card};
+#ifdef ESPCONTROL_RADAR_OSM
+    if (definition.flights.direct_osm) {
+      const auto lat = state_.read_attribute(handle, "zone.home", "latitude");
+      const auto lon = state_.read_attribute(handle, "zone.home", "longitude");
+      if (lat.status == PageEntityStatus::AVAILABLE && lon.status == PageEntityStatus::AVAILABLE)
+        osm_.locate(lat.value, lon.value);
+    }
+#endif
     if (radar.map) radar.map->load(definition.radar_map(), shell.background, shell.foreground);
     const auto data = state_.read_attribute(handle, definition.entity, "radar");
     auto& report = radar.report;
@@ -2646,6 +2675,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto& radar = radar_[shell.index];
     PageCoverArtFrame frame;
     bool home_assistant_map = false;
+#ifdef ESPCONTROL_RADAR_OSM
+    if (shell.definition->definition.flights.direct_osm) {
+      frame.source = osm_.image();
+      home_assistant_map = frame.source != nullptr;
+    }
+#endif
     if (image_tiles_ && !shell.definition->definition.radar_map_entity().empty()) {
       const auto map = image_tiles_->surface(shell.token);
       if (map.source && map.policy.status == PageImageTileStatus::READY) {
@@ -2682,19 +2717,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     circle(centre_x, centre_y, side, LV_OPA_TRANSP, LV_OPA_30);
     circle(centre_x, centre_y, side / 2, LV_OPA_TRANSP, LV_OPA_30);
     circle(centre_x, centre_y, 4, LV_OPA_50, LV_OPA_TRANSP);
-    if (map_drawn && shell.definition->definition.flights.osm_credit && height >= 80) {
-      lv_draw_label_dsc_t credit;
-      lv_draw_label_dsc_init(&credit);
-      credit.font = theme_.forecast_small_font ? theme_.forecast_small_font : theme_.label_font;
-      if (credit.font) {
-        credit.text = "OpenStreetMap contributors";
-        credit.align = LV_TEXT_ALIGN_RIGHT;
-        credit.color = color;
-        const lv_area_t text_area{area.x1 + 12, area.y1 + 9, area.x2 - 15,
-                                  area.y1 + 9 + lv_font_get_line_height(credit.font)};
-        lv_draw_label(layer, &credit, &text_area);
-      }
-    }
     const auto project = [&](float east_km, float north_km) {
       return flights_radar::project_in_card(east_km, north_km, radar.range_km, width, height, side);
     };
@@ -2780,6 +2802,19 @@ class PageBasicLvglPort final:public PageRendererPort {
         continue;
       }
       draw_shape(PLANE);
+    }
+    if (map_drawn && (shell.definition->definition.flights.osm_credit || shell.definition->definition.flights.direct_osm)) {
+      lv_draw_label_dsc_t credit;
+      lv_draw_label_dsc_init(&credit);
+      credit.font = theme_.forecast_small_font ? theme_.forecast_small_font : theme_.label_font;
+      if (credit.font) {
+        credit.text = width >= 280 ? "© OpenStreetMap contributors" : "© OpenStreetMap";
+        credit.align = LV_TEXT_ALIGN_RIGHT;
+        credit.color = lv_color_white();
+        const lv_area_t text_area{area.x1 + 12, area.y1 + 9, area.x2 - 15,
+                                  area.y1 + 9 + 2 * lv_font_get_line_height(credit.font)};
+        lv_draw_label(layer, &credit, &text_area);
+      }
     }
   }
   void update_qr(Shell& shell) {
@@ -3460,6 +3495,11 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageQrTileView* qr_tiles_{nullptr};
   uint64_t seen_qr_tiles_{0};
   std::array<Shell, Slots> shells_{};
+#ifdef ESPCONTROL_RADAR_OSM
+  static_assert(Slots <= 32);
+  flights_radar::osm::Map osm_;
+  uint32_t direct_maps_{0};
+#endif
   std::array<RadarSlot, Slots> radar_{};
   lv_timer_t* radar_timer_{nullptr};
   Arena active_, staged_;

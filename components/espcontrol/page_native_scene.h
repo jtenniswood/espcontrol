@@ -504,7 +504,10 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
-    if (grid_renders_cards(grid_display_)) renderer_.update_visible();
+    if (grid_renders_cards(grid_display_)) {
+      renderer_.update_visible();
+      view_.poll_radar_map();
+    }
     if (chrome_dirty_) {
       chrome_dirty_ = false;
       platform_.chrome(store_.active(), renderer_.active_page(), settings_);

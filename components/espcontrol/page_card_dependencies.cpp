@@ -163,6 +163,8 @@ class CardEmitter {
         if (cfg_option_value(config.options, "area") != "radar_view") return true;
         if (!pair(config.entity, "radar")) return false;
         if (cfg_option_value(config.options, "range") != "25") return true;
+        if (cfg_option_value(config.options, "radar_osm") == "1")
+          return attributes("zone.home", {"latitude", "longitude"});
         const auto map = cfg_option_value(config.options, "radar_map_entity");
         return !flights_radar::valid_map_entity(map) ||
             (pair(map) && attributes(map, {"entity_picture", "access_token"}));

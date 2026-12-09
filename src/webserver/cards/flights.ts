@@ -128,10 +128,16 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         panel.appendChild(rangeField.field);
 
         const mapField = document.createElement("div");
+        const direct = helpers.toggleRow("Use OpenStreetMap", helpers.idPrefix + "radar-osm",
+          configOptionValue(b.options, "radar_osm") === "1");
+        const privacy = document.createElement("p");
+        privacy.className = "sp-setting-note";
+        privacy.textContent = "The display downloads and caches map tiles for the area around your Home Assistant home zone from OpenStreetMap.";
+        const custom = document.createElement("div");
         const mapEntity = helpers.entityField("Home Assistant map", helpers.idPrefix + "radar-map-entity",
           configOptionValue(b.options, "radar_map_entity"), "e.g. image.home_basemap_25km", ["image", "camera"]);
         helpers.requireField(mapEntity.input, "Choose an image or camera entity.",
-          () => rangeField.select.value === RADAR_MAP_RANGE && !!mapEntity.input.value.trim(), validRadarMapEntity);
+          () => rangeField.select.value === RADAR_MAP_RANGE && !direct.input.checked && !!mapEntity.input.value.trim(), validRadarMapEntity);
         mapEntity.input.addEventListener("change", () => {
           b.options = setConfigOptionValue(b.options, "radar_map_entity", mapEntity.input.value.trim());
           helpers.saveField("options", b.options);
@@ -188,7 +194,19 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         });
         const syncMapField = () => { mapField.hidden = rangeField.select.value !== RADAR_MAP_RANGE; };
         rangeField.select.addEventListener("change", syncMapField);
-        mapField.append(mapEntity.field, mapLabel, mapInput, hint, credit.row, mapStatus, remove);
+        const syncSource = () => {
+          custom.hidden = direct.input.checked;
+          privacy.hidden = !direct.input.checked;
+        };
+        direct.input.addEventListener("change", () => {
+          b.options = setConfigOptionValue(b.options, "radar_osm", direct.input.checked ? "1" : "");
+          helpers.saveField("options", b.options);
+          syncSource();
+          cardUi.renderPreview();
+        });
+        syncSource();
+        custom.append(mapEntity.field, mapLabel, mapInput, hint, credit.row, mapStatus, remove);
+        mapField.append(direct.row, privacy, custom);
         panel.appendChild(mapField);
         syncMapField();
       }
@@ -228,7 +246,7 @@ export function registerFlightsCardTypes(registry: CardRegistry, cardUi: CardUiS
         ? entityName[0].toUpperCase() + entityName.slice(1)
         : "Flights");
       if (area === "radar_view") {
-        const map = configOptionValue(b.options, "range") === RADAR_MAP_RANGE
+        const map = configOptionValue(b.options, "range") === RADAR_MAP_RANGE && configOptionValue(b.options, "radar_osm") !== "1"
           ? radarMapPreview(configOptionValue(b.options, "radar_map")) : "";
         const background = map
           ? '<span class="sp-flights-radar-map" aria-hidden="true" style="mask-image:url(' + map + ')"></span>'
