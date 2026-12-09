@@ -256,7 +256,7 @@ struct Fixture {
   PageStore store;
   Fixture(const DeviceUiLimits& limits, bool peer = false,
           camera::RefreshMode mode = camera::RefreshMode::OFF, uint64_t nonce = 1,
-          uint64_t first_transfer = 1)
+          uint64_t first_transfer = 1, bool home_images = true)
       : images(requests, origin, nonce),
         tiles(state, images, environment, clock_now, first_transfer),
         port(limits, images, tiles),
@@ -270,11 +270,13 @@ struct Fixture {
       assert(w.append_button(slot, reinterpret_cast<const uint8_t*>(text.data()), text.size()) ==
              PanelConfigStatus::OK);
     };
-    button(1, peer ? "media_player.primary;;;;cover_art;;media;;"
-                   : "camera.front;Front;Auto;Auto;;;image;;image_modal_refresh_mode=activity,"
-                     "image_modal_refresh_trigger=binary_sensor.motion");
-    button(2, "image.still;Still;Auto;Auto;;;image;;");
-    button(3, "camera.other;Other;Auto;Auto;;;image;;");
+    if (home_images) {
+      button(1, peer ? "media_player.primary;;;;cover_art;;media;;"
+                     : "camera.front;Front;Auto;Auto;;;image;;image_modal_refresh_mode=activity,"
+                       "image_modal_refresh_trigger=binary_sensor.motion");
+      button(2, "image.still;Still;Auto;Auto;;;image;;");
+      button(3, "camera.other;Other;Auto;Auto;;;image;;");
+    }
     button(4, ";Rooms;;;indicator;;subpage;;");
     const std::string child = "~B,1|image,camera.hidden,Hidden,Auto,Auto,,,,";
     assert(w.append_subpage(4, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
@@ -1961,6 +1963,56 @@ void connection_geometry_and_reentrancy() {
   assert(f.tiles.find(f.token()) < 6);
 }
 template <size_t Shells, size_t Images>
+void camera_subpage_revisit(const DeviceUiLimits& limits) {
+  Fixture<Shells, Images> f(limits, false, camera::RefreshMode::OFF, 1, 1, false);
+  const auto child = f.store.card(f.token(3).card)->target;
+  assert(f.renderer.open_page(child));
+  f.preload("camera.hidden");
+  f.tick();
+  assert(!f.tiles.snapshot(f.token(1)).asset);
+  f.ready(1);
+  auto frame = f.tiles.snapshot(f.token(1)).asset;
+  assert(frame);
+  for (unsigned visit = 0; visit < 3; ++visit) {
+    assert(f.renderer.back());
+    f.tick();
+    const auto starts = f.requests.starts;
+    assert(f.renderer.open_page(child));
+    assert(f.tiles.snapshot(f.token(1)).asset == frame);
+    f.tick();
+    assert(f.requests.starts == starts + 1);
+    f.tick(3000);
+    const auto waiting = f.tiles.snapshot(f.token(1));
+    assert(waiting.asset == frame && waiting.pending && waiting.status == PageImageTileStatus::READY);
+    assert(f.requests.starts == starts + 1);
+    if (visit == 1) continue;  // Reopen again before this download finishes.
+    f.ready(1);
+    const auto fresh = f.tiles.snapshot(f.token(1)).asset;
+    assert(fresh && fresh != frame);
+    frame = fresh;
+  }
+  assert(f.renderer.back());
+  ++f.environment.generation;
+  assert(f.renderer.open_page(child));
+  assert(!f.tiles.snapshot(f.token(1)).asset);
+}
+void camera_preview_yields_to_visible_tiles() {
+  Fixture<9, 2> f(DEVICE_UI_PROFILES[8]);
+  const auto child = f.store.card(f.token(3).card)->target;
+  assert(f.renderer.open_page(child));
+  f.preload("camera.hidden");
+  f.tick();
+  f.ready(1);
+  assert(f.tiles.snapshot(f.token(1)).asset);
+  assert(f.renderer.back());
+  for (size_t shell : {0u, 1u}) {
+    assert(f.slot(shell) < 2);
+    assert(!f.tiles.snapshot(f.token(shell)).asset);
+  }
+  assert(f.renderer.open_page(child));
+  assert(!f.tiles.snapshot(f.token(1)).asset);
+}
+template <size_t Shells, size_t Images>
 void navigation(const DeviceUiLimits& limits) {
   Fixture<Shells, Images> f(limits, true);
   assert(f.port.slots[0] == 0 && f.slot(1) == 1);
@@ -2155,6 +2207,7 @@ void expanded_resource_failure_preserves_tile() {
 }
 
 int main() {
+  camera_preview_yields_to_visible_tiles();
   expanded_resource_failure_preserves_tile();
   explicit_tile_refresh();
   expanded_source_lifecycle();
@@ -2200,6 +2253,7 @@ int main() {
         break;
       case 9:
         if (i == 8) {
+          camera_subpage_revisit<9, 2>(l);
           navigation<9, 2>(l);
           handoff_cycles<9, 2>(l);
           expanded_source_profile<9, 2>(l);
@@ -2210,6 +2264,7 @@ int main() {
         }
         break;
       case 15:
+        camera_subpage_revisit<15, 6>(l);
         navigation<15, 6>(l);
         handoff_cycles<15, 6>(l);
         expanded_source_profile<15, 6>(l);

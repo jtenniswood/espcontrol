@@ -1588,7 +1588,7 @@ inline void normalize_saved_config_subpage_fields(CardConfig &p) {
   }
   p.sensor = "indicator";
   p.unit.clear();
-  p.precision.clear();
+  if (kind != "cover" || p.precision != "position") p.precision.clear();
 }
 
 inline std::string normalize_saved_config_subpage_options(
