@@ -777,6 +777,18 @@ PageEntityValue PageEntityStateRuntime::dependency(ConfigurationHandle card, siz
       {slot.names + entry.attribute_offset, entry.attribute_size},
       {slot.values + entry.value_offset, entry.value_size}, entry.revision};
 }
+bool PageEntityStateRuntime::publish_attribute(ConfigurationHandle card, std::string_view entity,
+                                               std::string_view attribute, std::string_view value) {
+  const auto count = dependency_count(card);
+  for (size_t ordinal = 0; ordinal < count; ++ordinal) {
+    const auto current = dependency(card, ordinal);
+    if (current.entity != entity || current.attribute != attribute) continue;
+    auto &slot = slots_[active_];
+    const auto channel = slot.edges[slot.card_offsets[card.index] + ordinal].channel;
+    return receive(slot, slot.revision, channel, value);
+  }
+  return false;
+}
 std::optional<uint8_t> PageEntityStateRuntime::last_percent(ConfigurationHandle card,size_t ordinal) {
   synchronize_connection();
   if(active_<0||slots_[active_].generation!=card.generation)return std::nullopt;
