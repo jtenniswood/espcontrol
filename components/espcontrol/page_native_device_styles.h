@@ -211,6 +211,18 @@ public:
     e.width_compensation_percent = display_main_width_percent(profile_.display);
     return true;
   }
+  bool resolve(const PageStore &store, PageId page, PageModalToken token,
+               const ParsedCfg &, PageFlightsModalEnvironment &e) const override {
+    if (!source(store, page, token))
+      return false;
+    const auto &d = profile_.display;
+    e.label_font = fonts(page).label;
+    e.sublabel_font = display_small_text_font(d, e.label_font);
+    e.heading_font = display_media_title_font_or(d, e.label_font);
+    e.icon_font = display_icon_font(d);
+    e.width_compensation_percent = display_main_width_percent(d);
+    return true;
+  }
   bool resolve(const PageStore &store, PageLocalModalOrigin origin,
                PageModalToken token,
                PageNetworkStatusEnvironment &e) const override {

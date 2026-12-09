@@ -1826,7 +1826,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   set(NATIVE_SCENE_SOURCE ${CMAKE_CURRENT_BINARY_DIR}/page_native_scene_test.cpp)
   set(NATIVE_SCENE_STYLE_INPUTS)
   foreach(family light_cover fan_control option_select media_volume media_control weather
-      confirmation alarm expanded_image wifi_qr network_status)
+      confirmation alarm expanded_image wifi_qr flights network_status)
     list(APPEND NATIVE_SCENE_STYLE_INPUTS ../../components/espcontrol/page_${family}_modal.h)
   endforeach()
   add_custom_command(OUTPUT ${NATIVE_SCENE_SOURCE}

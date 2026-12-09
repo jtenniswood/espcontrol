@@ -45,6 +45,7 @@ public:
   PAGE_NATIVE_STYLE(PageAlarmModalEnvironment);
   PAGE_NATIVE_STYLE(PageExpandedImageModalEnvironment);
   PAGE_NATIVE_STYLE(PageWifiQrModalEnvironment);
+  PAGE_NATIVE_STYLE(PageFlightsModalEnvironment);
 #undef PAGE_NATIVE_STYLE
   virtual bool resolve(const PageStore &, PageLocalModalOrigin, PageModalToken,
                        PageNetworkStatusEnvironment &) const = 0;
@@ -1227,7 +1228,7 @@ private:
     PAGE_NATIVE_RESOLVER(alarm, PageAlarmModalEnvironment);
     PAGE_NATIVE_RESOLVER(image, PageExpandedImageModalEnvironment);
     PAGE_NATIVE_RESOLVER(wifi, PageWifiQrModalEnvironment);
-    PAGE_NATIVE_RESOLVER(flights, PageWifiQrModalEnvironment);
+    PAGE_NATIVE_RESOLVER(flights, PageFlightsModalEnvironment);
 #undef PAGE_NATIVE_RESOLVER
     s.flights.report = [](void *o, ConfigurationHandle card) { return self(o).view_.radar_report(card); };
     s.media.owner = this;
