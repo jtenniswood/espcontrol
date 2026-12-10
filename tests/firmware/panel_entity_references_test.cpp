@@ -58,7 +58,7 @@ int main() {
   assert(writer.append_subpage(1, bytes(children.c_str()), children.size()) == PanelConfigStatus::OK);
   const std::string webhook = "https://lan.invalid/private;Webhook;Auto;Auto;;;webhook;;";
   assert(writer.append_button(2, bytes(webhook.c_str()), webhook.size()) == PanelConfigStatus::OK);
-  const std::string action = "script.dinner;Dinner;Auto;Auto;script.turn_on;;action;;state_entity=sensor.kitchen";
+  const std::string action = "scene.dinner;Dinner;Auto;Auto;scene.turn_on;;action;;state_entity=sensor.kitchen";
   assert(writer.append_button(3, bytes(action.c_str()), action.size()) == PanelConfigStatus::OK);
   size_t size = 0;
   assert(writer.finish(&size) == PanelConfigStatus::OK);
@@ -80,7 +80,7 @@ int main() {
     const auto path = panel_entity_reference_path(reader, page);
     if (label == "Dinner") {
       assert(page == 0 && slot == 3 && path.folder_count == 0);
-      assert((field == "entity" && entity == "script.dinner") ||
+      assert((field == "entity" && entity == "scene.dinner") ||
           (field == "action_state" && entity == "sensor.kitchen"));
     } else if (page == 0) {
       assert(label == "Kitchen" && field == "sensor" && path.folder_count == 0);
@@ -91,7 +91,7 @@ int main() {
     found.emplace(entity);
     return true;
   }));
-  assert((found == std::set<std::string>{"binary_sensor.cooking", "sensor.oven", "script.dinner", "sensor.kitchen"}));
+  assert((found == std::set<std::string>{"binary_sensor.cooking", "sensor.oven", "scene.dinner", "sensor.kitchen"}));
   assert(!is_ha_reference("https://lan.invalid/private"));
   assert(!is_ha_reference("..") && !is_ha_reference("sensor."));
 }

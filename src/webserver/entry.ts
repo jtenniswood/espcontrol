@@ -1,3 +1,4 @@
+import { eventStreamEnabled } from "./api/panel_fetch";
 import { reviewBindingRepair } from "./application/binding_repair_review";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
@@ -25,6 +26,7 @@ import { createScreenScheduleStateFeature } from "./application/screen_schedule_
 import { createAppearanceFeature } from "./application/appearance_state";
 import { createFirmwareVersionFeature } from "./application/firmware_version_state";
 import { createEntityStateFeature } from "./application/entity_state";
+import { createEntityCatalogClient } from "./application/entity_catalog";
 import { createClockBarFeature, type ClockBarFeature } from "./application/clock_bar_state";
 import { createFirmwareUpdateFeature, type FirmwareUpdateFeature } from "./application/firmware_update_state";
 import { createScreensaverTimeoutFeature } from "./application/screensaver_timeout";
@@ -155,7 +157,7 @@ function registerCards(context: ApplicationContext) {
   const registry = context.cards;
   const fields = context.controllers.fields;
   const cardUi = {
-    renderPreview: () => context.controllers.preview.render(),
+    renderPreview: () => context.controllers.preview.renderDraft(),
     renderButtonSettings: (force?: boolean) => context.controllers.buttonSettings.render(force),
   };
   const coverLikeCards = createCoverLikeCardRegistration(registry, context.controllers.renderQueue, fields, cardUi);
@@ -297,10 +299,7 @@ function composeApplicationContext(): ApplicationContext {
   const pageTitle = createAppTitleFeature({
     panelName: () => identity.current()?.name,
     document: dom.document,
-    eventStreamEnabled: () => {
-      try { return new URLSearchParams(dom.window.location.search).get("events") === "1"; }
-      catch (_) { return false; }
-    },
+    eventStreamEnabled,
     eventSourceAvailable: () => typeof EventSource === "function",
     createEventSource: dom.createEventSource,
   });
@@ -340,11 +339,13 @@ function composeApplicationContext(): ApplicationContext {
   let confirmationOptions: ReturnType<typeof createConfigConfirmationOptionsFeature>;
   let clockBarState: ClockBarFeature;
   let statusPreview: AppStatusPreviewFeature;
+  const entityCatalog = createEntityCatalogClient(undefined, dom.fetch);
   const entityState = createEntityStateFeature({
     actionCardStateEntity: (button) => confirmationOptions.actionCardStateEntity(button),
     totalSlots: () => layout.totalSlots,
     clockBarTemperatureEntities: () => clockBarState.temperatureEntities(),
     textInput: (id, value, placeholder) => fields.textInput(id, value, placeholder),
+    entityCatalog,
   });
   const screenRotation = createScreenRotationFeature(runtime, layout, {
     applyButtonOrder: (value, skipSpanNormalization) => grid.applyButtonOrderValue(value, skipSpanNormalization),
@@ -396,7 +397,7 @@ function composeApplicationContext(): ApplicationContext {
   }, dom.fetch);
   const configurationPersistence = createConfigPersistenceFeature(nativePanelConfig, runtime, layout, entityState, shell);
   const cards = createCardRegistry();
-  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.render(),
+  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.renderDraft(),
     () => nativePanelConfig.customIcons());
   const renderQueue = createButtonSettingsRenderQueueFeature(runtime, {
     document: dom.document,

@@ -86,6 +86,9 @@ export function createWeatherDailyPreviewLayout(
             layout(card);
             if (observer) observer.observe(card);
         },
+        unobserve(card: HTMLElement) {
+            if (cards.delete(card)) observer?.unobserve(card);
+        },
         disconnect() {
             if (observer) observer.disconnect();
             cards.clear();
