@@ -8,6 +8,7 @@
 #include <vector>
 #include "button_grid_limits.h"
 #include "button_grid_card_runtime.h"
+#include "button_grid_config_options.h"
 #include "card_modal_target.h"
 #include "media_control_tabs.h"
 #include "../artwork_image/image_pipeline_policy.h"
