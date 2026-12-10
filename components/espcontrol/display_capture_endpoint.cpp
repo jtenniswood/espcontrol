@@ -366,6 +366,9 @@ const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms) {
     gesture.input = lv_indev_create();
     if (!gesture.input) return "not_ready";
     lv_indev_set_type(gesture.input, LV_INDEV_TYPE_POINTER);
+    // Match the touchscreen settings used by the panel profiles.
+    lv_indev_set_long_press_time(gesture.input, 3000);
+    lv_indev_set_long_press_repeat_time(gesture.input, 100);
     lv_indev_set_display(gesture.input, display);
     lv_indev_set_read_cb(gesture.input, read_diagnostic_touch);
   }
