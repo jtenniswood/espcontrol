@@ -320,8 +320,9 @@ uint32_t MipiRgb::frame_completion_timeout_ms_() const {
 void MipiRgb::end_frame() {
   if (!this->frame_active_ || this->is_failed()) return;
   this->frame_active_ = false;
-  if (this->photo_fade_pending_ && (this->photo_to_ ? this->photo_target_.dirty() : this->frames_.dirty())) {
-    this->photo_fade_pending_ = false;
+  if (this->pending_photo_duration_ms_ && (this->photo_to_ ? this->photo_target_.dirty() : this->frames_.dirty())) {
+    this->photo_duration_ms_ = this->pending_photo_duration_ms_;
+    this->pending_photo_duration_ms_ = 0;
     this->start_photo_fade_();
   }
   if (this->photo_to_) {
@@ -359,14 +360,14 @@ void MipiRgb::present_frame_() {
 #endif
 }
 
-void MipiRgb::screensaver_photo_ready(bool cached, bool animated, bool crossfade) {
-  if (animated || !crossfade) {
+void MipiRgb::screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms) {
+  if (animated || !crossfade || duration_ms == 0) {
     this->reset_screensaver_photo();
     this->still_photo_visible_ = !animated;
     return;
   }
   if (this->still_photo_visible_ && !cached && this->double_buffered_ && !this->is_failed())
-    this->photo_fade_pending_ = true;
+    this->pending_photo_duration_ms_ = duration_ms;
   this->still_photo_visible_ = true;
 }
 
@@ -397,7 +398,7 @@ void MipiRgb::start_photo_fade_() {
 }
 
 void MipiRgb::draw_photo_fade_() {
-  constexpr uint32_t duration = 1000;
+  const uint32_t duration = this->photo_duration_ms_;
   const uint32_t elapsed = millis() - this->photo_started_;
   const size_t pixels = this->width_ * this->height_;
   uint16_t *out = this->frames_.overwrite_full_frame();
@@ -432,7 +433,8 @@ void MipiRgb::release_photo_fade_() {
 }
 
 void MipiRgb::reset_screensaver_photo() {
-  this->still_photo_visible_ = this->photo_fade_pending_ = false;
+  this->still_photo_visible_ = false;
+  this->pending_photo_duration_ms_ = 0;
   if (!this->photo_to_) return;
   // Restore LVGL's logical base for subsequent partial updates.
   const size_t bytes = this->width_ * this->height_ * sizeof(uint16_t);

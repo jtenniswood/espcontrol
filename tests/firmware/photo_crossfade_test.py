@@ -105,22 +105,29 @@ int main() {
   using namespace esphome::artwork_image;
   esphome::lvgl::LvglComponent host;
   auto *d=host.get_disp(); d->flush=normal;
-  auto deliver=[&](int value,bool enabled=true) {
+  auto deliver=[&](int value,bool enabled=true,uint16_t duration_ms=1000) {
     scene.fill(value); d->full_dirty=true;
-    present_screensaver_photo(&host,false,false,enabled);
+    present_screensaver_photo(&host,false,false,enabled,duration_ms);
     lv_refr_now(d);
   };
   auto step=[&](unsigned ms) { now+=ms; assert(timer); timer->tick(timer); };
   deliver(0); assert(!timer && outputs==1 && panel[3]==0);
   deliver(255); assert(timer && panel[3]==0);
   step(500); assert(panel[3]==127 && tiny_draws==1);
-  present_screensaver_photo(&host,true,false,true);
+  present_screensaver_photo(&host,true,false,true,500);  // Keep the active one-second fade.
   // A partial overlay update with padded source rows belongs to the incoming photo.
   lv_area_t patch{1,0,2,1}; uint16_t changed[]={100,90,0,60,50,0};
   d->buf.header.stride=6; d->last=false; int count=full_transfers;
   d->flush(d,&patch,reinterpret_cast<uint8_t *>(changed)); d->last=true;
   assert(full_transfers==count);
   step(500); assert(!timer && outputs==1 && panel[1]==100 && panel[6]==50 && panel[3]==255);
+  for (uint16_t duration : {500, 1000, 2000}) {
+    deliver(0,false);
+    deliver(255,true,duration);
+    step(duration / 2); assert(timer && panel[3]==127);
+    step(duration / 2 - 1); assert(timer && panel[3]<255);
+    step(1); assert(!timer && panel[3]==255);
+  }
   deliver(5,false); assert(!timer && panel[3]==5);
   deliver(205); step(500); uint16_t visible=panel[3];
   deliver(0); assert(timer && panel[3]==visible);
@@ -129,7 +136,7 @@ int main() {
   fail_alloc=true; deliver(13); assert(!timer && panel[3]==13); fail_alloc=false;
   deliver(140); step(400); deliver(20,false); assert(!timer && panel[3]==20);
   deliver(40); host.rotation=0; step(200); assert(!timer && d->flush==normal && !outputs);
-  present_screensaver_photo(&host,false,true,true); assert(d->flush==normal && !clients);
+  present_screensaver_photo(&host,false,true,true,1000); assert(d->flush==normal && !clients);
   d->buf.data_size=8; deliver(14); assert(!timer && !outputs && panel[3]==14);
   reset_screensaver_photo(); assert(!outputs && !clients && d->flush==normal);
 }

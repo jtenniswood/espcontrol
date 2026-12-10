@@ -223,6 +223,11 @@ preference_callback = re.search(
     r'std::function<void\(esphome::StringRef\)>\(\[entity, subscription_generation\]\(esphome::StringRef preference\) \{.*?\}\)',
     camera_yaml, re.S)
 assert preference_callback, 'image crossfade preference callback'
+speed_callback = re.search(
+    r'std::function<void\(esphome::StringRef\)>\(\[entity, subscription_generation\]\(esphome::StringRef speed\) \{.*?\}\)',
+    camera_yaml, re.S)
+assert speed_callback, 'image crossfade speed callback'
+
 
 source += r'''
 struct Setting { std::string state = "camera.front"; } screensaver_camera_entity;
@@ -238,6 +243,10 @@ auto screensaver_callback(std::string entity, uint32_t subscription_generation) 
 bool camera_screensaver_crossfade = true;
 auto crossfade_callback(std::string entity, uint32_t subscription_generation) {
   return ''' + preference_callback[0] + r''';
+}
+uint16_t camera_screensaver_crossfade_duration_ms = 1000;
+auto crossfade_speed(std::string entity, uint32_t subscription_generation) {
+  return ''' + speed_callback[0] + r''';
 }
 '''
 error_callback = textwrap.dedent(camera_yaml.split('    on_error:\n      - lambda: |-\n', 1)[1]
@@ -493,6 +502,13 @@ void legacy_tests() {
  crossfade_callback("camera.front", 0)("on");
  assert(!camera_screensaver_crossfade);
  preference("on"); assert(camera_screensaver_crossfade);
+ auto speed = crossfade_speed("camera.front", 1);
+ speed("slow"); assert(camera_screensaver_crossfade_duration_ms == 2000);
+ crossfade_speed("image.old", 1)("fast"); crossfade_speed("camera.front", 0)("fast");
+ assert(camera_screensaver_crossfade_duration_ms == 2000);
+ speed("fast"); assert(camera_screensaver_crossfade_duration_ms == 500);
+ speed("medium"); assert(camera_screensaver_crossfade_duration_ms == 1000);
+ speed("fast"); speed("unknown"); assert(camera_screensaver_crossfade_duration_ms == 1000);
  // Old subscriptions cannot hide the new entity's image or restart requests.
  screensaver_callback("camera.old", 1)("unavailable");
  screensaver_callback("camera.front", 0)("unavailable");

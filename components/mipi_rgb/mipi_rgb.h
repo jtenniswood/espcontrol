@@ -49,7 +49,7 @@ class MipiRgb : public display::Display {
   bool check_buffer_();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
-  void screensaver_photo_ready(bool cached, bool animated, bool crossfade);
+  void screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
   void begin_frame();
   void end_frame();
@@ -118,7 +118,8 @@ class MipiRgb : public display::Display {
   void draw_photo_fade_();
   void release_photo_fade_();
   bool still_photo_visible_{false};
-  bool photo_fade_pending_{false};
+  uint16_t pending_photo_duration_ms_{0};
+  uint16_t photo_duration_ms_{0};
   uint16_t *photo_from_{nullptr};
   uint16_t *photo_to_{nullptr};
   FrameBufferPair photo_target_;  // LVGL draws clock/metadata changes into the destination snapshot.

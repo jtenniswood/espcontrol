@@ -62,11 +62,12 @@ struct MipiRgb {
   bool double_buffered_ = true, frame_active_ = false, failed = false;
   FrameBufferPair frames_, photo_target_;
   uint16_t *photo_from_{}, *photo_to_{};
-  bool photo_fade_pending_{}, still_photo_visible_{};
+  uint16_t pending_photo_duration_ms_{}, photo_duration_ms_{};
+  bool still_photo_visible_{};
   uint32_t photo_started_{}, photo_last_present_{}, photo_max_gap_{}, photo_frames_{};
   struct { void start() {} void stop() {} } photo_loop_;
   void present_frame_();
-  void screensaver_photo_ready(bool, bool, bool);
+  void screensaver_photo_ready(bool, bool, bool, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
   void start_photo_fade_();
   void draw_photo_fade_();
@@ -89,7 +90,7 @@ code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
 code += function("void MipiRgb::end_frame() {")
-for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade)",
+for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms)",
                   "start_photo_fade_()", "draw_photo_fade_()", "release_photo_fade_()", "reset_screensaver_photo()"):
     code += function("void MipiRgb::" + signature + " {")
 code += r'''
@@ -189,26 +190,29 @@ static void check_blend_colors() {
   }
 }
 
-static void check_photo_fade() {
+static void check_photo_fade(uint16_t duration_ms) {
+  now = 0;
+  heap_free = 1u << 20;
   using namespace esphome::mipi_rgb;
   MipiRgb driver;
   std::array<uint16_t, 8> front{}, back{}, white;
   white.fill(0xffff);
   driver.frames_.reset(front.data(),back.data(),4,2);
-  driver.screensaver_photo_ready(false, false, true); assert(!driver.photo_fade_pending_);
-  driver.screensaver_photo_ready(true, false, true); assert(!driver.photo_fade_pending_);
-  driver.screensaver_photo_ready(false, false, false); assert(!driver.photo_fade_pending_);
-  driver.screensaver_photo_ready(false, false, true); assert(driver.photo_fade_pending_);
+  driver.screensaver_photo_ready(false, false, true); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(true, false, true); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(false, false, false); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(false, false, true, duration_ms); assert(driver.pending_photo_duration_ms_ == duration_ms);
   driver.begin_frame();
   driver.frames_.write(0,0,4,2,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
   driver.end_frame(); assert(driver.photo_to_ && driver.frames_.front()[0] == 0);
-  now = 500; driver.draw_photo_fade_();
+  driver.screensaver_photo_ready(true, false, true, 500); // A cached delivery cannot retime this fade.
+  now = duration_ms / 2; driver.draw_photo_fade_();
   assert(driver.frames_.front()[0] == __builtin_bswap16(0x7bef));
   uint16_t red = __builtin_bswap16(0xf800);
   driver.begin_frame();
   driver.photo_target_.write(2,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
   driver.end_frame();
-  now = 1001; driver.draw_photo_fade_();
+  now = duration_ms; driver.draw_photo_fade_();
   assert(!driver.photo_to_ && driver.frames_.front()[2] == red && driver.frames_.front()[1] == 0xffff);
   driver.screensaver_photo_ready(false, false, true);
   driver.begin_frame();
@@ -275,7 +279,7 @@ int main() {
   driver.double_buffered_ = true; core = wait_core = 0; complete = true;
   driver.begin_frame(); driver.end_frame();
   assert(!driver.failed && submits == 4 && waits == 3 && submitted[0] == 99 && submitted[4] == 1);
-  check_photo_fade();
+  for (uint16_t duration : {500, 1000, 2000}) check_photo_fade(duration);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:

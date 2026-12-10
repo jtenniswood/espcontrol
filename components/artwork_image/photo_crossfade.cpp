@@ -13,14 +13,13 @@
 namespace esphome::artwork_image {
 namespace {
 
-constexpr uint32_t DURATION_MS = 1000;
 constexpr uint32_t FRAME_MS = 33;
 
 // Shadow the composed screensaver in logical display coordinates. The normal
 // ESPHome flush takes care of PPA rotation and the synchronous DSI transfer.
 class PhotoCrossfade {
  public:
-  void present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled);
+  void present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled, uint16_t duration_ms);
   void reset();
 
  private:
@@ -45,12 +44,13 @@ class PhotoCrossfade {
   size_t capacity_{};
   int width_{}, height_{}, rotation_{};
   bool captured_{}, waiting_for_target_{};
+  uint16_t duration_ms_{};
   uint32_t started_{}, last_present_{}, longest_gap_{}, frames_{};
 };
 
 PhotoCrossfade fade;
 
-void PhotoCrossfade::present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled) {
+void PhotoCrossfade::present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled, uint16_t duration_ms) {
   if (animated || (host_ && !geometry_matches())) reset();
   if (animated) return;
   if (!target_) {
@@ -75,7 +75,7 @@ void PhotoCrossfade::present(lvgl::LvglComponent *host, bool cached, bool animat
     lv_obj_invalidate(lv_display_get_screen_active(display));
     return;  // First slide is transferred normally while its snapshot is captured.
   }
-  if (!enabled) {
+  if (!enabled || duration_ms == 0) {
     if (timer_) {
       stop_fade();
       lv_obj_invalidate(lv_display_get_screen_active(display_));
@@ -101,6 +101,7 @@ void PhotoCrossfade::present(lvgl::LvglComponent *host, bool cached, bool animat
     std::swap(from_, target_);
     fast_loop_.start();
   }
+  duration_ms_ = duration_ms;
   waiting_for_target_ = true;
   frames_ = longest_gap_ = 0;
   lv_obj_invalidate(lv_display_get_screen_active(display_));
@@ -140,7 +141,7 @@ void PhotoCrossfade::flush(lv_display_t *display, const lv_area_t *area, uint8_t
   }
 
   const uint32_t elapsed = lv_tick_elaps(f.started_);
-  const bool done = elapsed >= DURATION_MS || !f.blend(static_cast<uint8_t>(elapsed * 255 / DURATION_MS));
+  const bool done = elapsed >= f.duration_ms_ || !f.blend(static_cast<uint8_t>(elapsed * 255 / f.duration_ms_));
   const lv_area_t full{0, 0, f.width_ - 1, f.height_ - 1};
   original(display, &full, done ? f.target_ : f.mixed_);
   const auto now = lv_tick_get();
@@ -209,15 +210,15 @@ void PhotoCrossfade::reset() {
 
 }  // namespace
 
-void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled) {
-  fade.present(host, cached, animated, enabled);
+void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled, uint16_t duration_ms) {
+  fade.present(host, cached, animated, enabled, duration_ms);
 }
 void reset_screensaver_photo() { fade.reset(); }
 
 }  // namespace esphome::artwork_image
 #elif defined(USE_LVGL)
 namespace esphome::artwork_image {
-void present_screensaver_photo(lvgl::LvglComponent *, bool, bool, bool) {}
+void present_screensaver_photo(lvgl::LvglComponent *, bool, bool, bool, uint16_t) {}
 void reset_screensaver_photo() {}
 }  // namespace esphome::artwork_image
 #endif
