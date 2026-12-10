@@ -3,77 +3,95 @@ export function buildWifiSettingsCard(
   makeCard: (title: string, body: HTMLElement, collapsed: boolean) => HTMLElement,
   restart: () => Promise<void>,
   beforeSave: () => Promise<void>,
+  infoPanel: (id: string, message: string) => HTMLElement,
 ): HTMLElement {
   const form = document.createElement("form");
   const card = makeCard("Wi-Fi", form, true);
   card.hidden = true;
+  form.className = "sp-wifi-form";
+  form.append(infoPanel("sp-wifi-notice", "The display restarts after saving. If it can’t connect, join the setup hotspot shown on its screen to correct the Wi-Fi settings."));
   const scan = document.createElement("button");
   scan.type = "button";
   scan.className = "sp-action-btn sp-cancel-btn";
-  scan.textContent = "Scan for networks";
+  scan.textContent = "Scan networks";
   scan.hidden = true;
-  const picker = document.createElement("label");
-  picker.textContent = "Available networks";
-  picker.className = "sp-field-label";
-  const networks = document.createElement("select");
-  networks.className = "sp-select";
-  picker.append(networks);
-  picker.hidden = true;
-  form.append(scan, picker);
-  function field(label: string, type: string) {
+  function field(label: string, control: HTMLInputElement | HTMLSelectElement) {
     const wrapper = document.createElement("label");
-    wrapper.className = "sp-field";
     const caption = document.createElement("span");
     caption.className = "sp-field-label";
     caption.textContent = label;
-    const input = document.createElement("input");
-    input.className = "sp-input";
-    input.type = type;
-    wrapper.append(caption, input);
+    wrapper.append(caption, control);
     form.append(wrapper);
-    return input;
+    return wrapper;
   }
-  const ssid = field("Network name (SSID)", "text");
-  ssid.required = true;
+
+  const networks = document.createElement("select");
+  networks.className = "sp-select";
+  field("Wi-Fi network", networks);
+  const ssid = document.createElement("input");
+  ssid.className = "sp-input";
   ssid.maxLength = 32;
   ssid.spellcheck = false;
   ssid.setAttribute("autocapitalize", "none");
-  networks.addEventListener("change", () => {
-    if (networks.value) { ssid.value = networks.value; sync(); }
-  });
-  const password = field("Password", "password");
+  const manualField = field("Network name (SSID)", ssid);
+  const password = document.createElement("input");
+  password.className = "sp-input";
+  password.type = "password";
   password.autocomplete = "new-password";
-  const openLabel = document.createElement("label");
-  openLabel.className = "sp-wifi-open";
-  const open = document.createElement("input");
-  open.type = "checkbox";
-  openLabel.append(open, "Open network (no password)");
-  form.append(openLabel);
+  const passwordField = field("Password", password);
+  const hint = document.createElement("small");
+  hint.id = "sp-wifi-password-hint";
+  hint.textContent = "Type a new password to replace the saved one.";
+  password.setAttribute("aria-describedby", hint.id);
+  passwordField.after(hint);
   const save = document.createElement("button");
   save.type = "submit";
   save.className = "sp-action-btn sp-save-btn";
-  save.textContent = "Save and restart";
+  save.textContent = "Save network";
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  form.append(status, save);
+  const actions = document.createElement("div");
+  actions.className = "sp-wifi-actions";
+  actions.append(status, scan, save);
+  form.append(actions);
 
   let savedSsid = "";
   let hasPassword = false;
-  const canKeepPassword = () => hasPassword && ssid.value === savedSsid;
-  function sync() {
-    password.disabled = open.checked;
-    password.required = !open.checked && !canKeepPassword();
-    password.placeholder = canKeepPassword() && !open.checked ? "Keep saved password" : "";
+  let keepPassword = false;
+  const placeholder = new Option("Choose a network", "");
+  placeholder.disabled = true;
+  const manual = new Option("Enter a network name…", "");
+  const selectedName = () => manual.selected ? ssid.value : networks.value;
+  function resetPassword() {
+    keepPassword = hasPassword && selectedName() === savedSsid;
+    password.value = keepPassword ? "••••••••" : "";
+    password.placeholder = "Leave blank for an open network";
+    hint.hidden = !keepPassword;
   }
-  ssid.addEventListener("input", () => { networks.value = ssid.value; sync(); });
-  open.addEventListener("change", sync);
+  password.addEventListener("focus", () => { if (keepPassword) password.select(); });
+  password.addEventListener("beforeinput", () => { if (keepPassword) password.select(); });
+  password.addEventListener("input", () => { keepPassword = false; hint.hidden = true; });
+  networks.addEventListener("change", () => {
+    manualField.hidden = !manual.selected;
+    ssid.required = manual.selected;
+    if (manual.selected) ssid.focus();
+    resetPassword();
+  });
+  ssid.addEventListener("input", () => { if (keepPassword && ssid.value !== savedSsid) resetPassword(); });
   function showNetworks(results: unknown[]) {
-    networks.replaceChildren(new Option("Choose a network", ""));
-    const names = new Set(results.filter((name): name is string => typeof name === "string" && !!name));
+    const selected = networks.value || savedSsid;
+    const wasManual = manual.selected && manual.parentNode === networks;
+    const found = results.filter((name): name is string => typeof name === "string" && !!name);
+    const names = new Set([savedSsid, ...found, selected].filter(Boolean));
+    networks.replaceChildren(placeholder);
     for (const name of names) networks.add(new Option(name, name));
-    if (names.has(ssid.value)) networks.value = ssid.value;
-    picker.hidden = names.size === 0;
-    return names.size;
+    networks.add(manual);
+    if (wasManual) manual.selected = true;
+    else if (selected) networks.value = selected;
+    else placeholder.selected = true;
+    manualField.hidden = !manual.selected;
+    ssid.required = manual.selected;
+    return found.length;
   }
   scan.addEventListener("click", async () => {
     scan.disabled = true;
@@ -88,7 +106,7 @@ export function buildWifiSettingsCard(
       const result = await response.json();
       if (!Array.isArray(result.networks)) throw new Error();
       status.textContent = showNetworks(result.networks)
-        ? "Select a network or enter its name below."
+        ? ""
         : "No networks found. Try again or enter a network name.";
     } catch {
       status.textContent = "Scan failed. Try again or enter a network name.";
@@ -102,20 +120,25 @@ export function buildWifiSettingsCard(
     if (!response.ok) return;
     const info = await response.json();
     if (typeof info.ssid !== "string" || typeof info.password_saved !== "boolean" || !Array.isArray(info.networks)) return;
-    savedSsid = ssid.value = info.ssid;
+    savedSsid = info.ssid;
     hasPassword = info.password_saved;
-    open.checked = !!savedSsid && !hasPassword;
     scan.hidden = info.can_scan !== true;
     showNetworks(info.networks);
-    sync();
+    resetPassword();
     card.hidden = false;
   }).catch(() => {});
   form.addEventListener("submit", async event => {
     event.preventDefault();
     if (save.disabled) return;
-    const body = new URLSearchParams({ ssid: ssid.value });
-    if (!open.checked && !password.value && canKeepPassword()) body.set("keep_password", "1");
-    else body.set("password", open.checked ? "" : password.value);
+    const name = selectedName();
+    if (!name) {
+      status.textContent = "Choose a Wi-Fi network or enter its name.";
+      networks.focus();
+      return;
+    }
+    const body = new URLSearchParams({ ssid: name });
+    if (keepPassword && name === savedSsid) body.set("keep_password", "1");
+    else body.set("password", password.value);
     save.disabled = true;
     scan.disabled = true;
     try {
@@ -129,7 +152,7 @@ export function buildWifiSettingsCard(
       password.value = "";
       savedSsid = body.get("ssid")!;
       hasPassword = body.has("keep_password") || !!body.get("password");
-      sync();
+      resetPassword();
       status.textContent = "Wi-Fi saved. After the panel restarts, reopen it on the selected network.";
       await restart();
     } catch (error) {

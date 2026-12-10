@@ -43,7 +43,7 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
       entryPoints: [path.join(__dirname, "../src/webserver/application/wifi_settings.ts")],
       bundle: true, format: "iife", globalName: "wifiEditor", write: false,
     }).outputFiles[0].text;
-    for (const scenario of ["keep", "change", "open", "empty-scan", "failed-scan", "rejected", "unsupported"]) {
+    for (const scenario of ["keep", "change", "open", "empty-scan", "failed-scan", "manual", "clear", "rejected", "unsupported"]) {
       const page = await browser.newPage();
       const writes = [];
       await page.route("http://display.test/**", async route => {
@@ -66,7 +66,7 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
       await page.addScriptTag({ content: wifiEditor });
       await page.evaluate(async () => {
         const card = wifiEditor.buildWifiSettingsCard(fetch, (_, form) => form,
-          async () => { document.body.dataset.restarted = "yes"; }, async () => {});
+          async () => { document.body.dataset.restarted = "yes"; }, async () => {}, (_, message) => Object.assign(document.createElement("div"), { textContent: message }));
         document.body.append(card);
       });
       const form = page.locator("form");
@@ -75,22 +75,28 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
         assert.ok(await form.isHidden());
       } else {
         await form.waitFor();
-        assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "");
-        await page.getByRole("button", { name: "Scan for networks" }).click();
+        assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "••••••••");
+        assert.ok(await page.getByLabel("Network name (SSID)").isHidden());
+        assert.equal(await page.getByLabel("Wi-Fi network").inputValue(), "Home");
+        await page.getByRole("button", { name: "Scan networks" }).click();
         if (scenario === "empty-scan" || scenario === "failed-scan") {
           await page.getByRole("status").filter({ hasText: scenario === "empty-scan" ? "No networks found" : "Scan failed" }).waitFor();
-          assert.equal(await page.getByLabel("Network name (SSID)").inputValue(), "Home");
+          assert.equal(await page.getByRole("combobox").inputValue(), "Home");
         } else {
-          await page.getByRole("combobox").waitFor();
-          assert.equal(await page.locator("select option").count(), 2);
+          await page.locator("select option").filter({ hasText: names[1] }).waitFor({ state: "attached" });
+          assert.equal(await page.locator("select option").count(), 4);
         }
         if (scenario === "change" || scenario === "open") {
           await page.getByRole("combobox").selectOption(names[1]);
-          assert.equal(await page.getByLabel("Network name (SSID)").inputValue(), names[1]);
-          if (scenario === "open") await page.getByRole("checkbox", { name: "Open network (no password)" }).check();
-          else await page.getByLabel("Password", { exact: true }).fill("password + &");
+          assert.ok(await page.getByLabel("Network name (SSID)").isHidden());
+          if (scenario === "change") await page.getByLabel("Password", { exact: true }).fill("password + &");
         }
-        await page.getByRole("button", { name: "Save and restart" }).click();
+        if (scenario === "manual") {
+          await page.getByRole("combobox").selectOption({ label: "Enter a network name…" });
+          await page.getByLabel("Network name (SSID)").fill("Hidden");
+        }
+        if (scenario === "clear") await page.getByLabel("Password", { exact: true }).fill("");
+        await page.getByRole("button", { name: "Save network" }).click();
         if (scenario === "rejected") {
           await page.getByRole("status").filter({ hasText: "32 bytes" }).waitFor();
           assert.equal(await page.locator("body").getAttribute("data-restarted"), null);
@@ -99,6 +105,8 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
         }
         assert.deepEqual(writes, [scenario === "change" || scenario === "open"
           ? { ssid: names[1], password: scenario === "open" ? "" : "password + &" }
+          : scenario === "manual" ? { ssid: "Hidden", password: "" }
+          : scenario === "clear" ? { ssid: "Home", password: "" }
           : { ssid: "Home", keep_password: "1" }]);
       }
       await page.close();

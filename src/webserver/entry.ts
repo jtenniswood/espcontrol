@@ -972,7 +972,7 @@ function composeApplicationContext(): ApplicationContext {
       if (shell.isConfigLocked()) throw new Error("Wait for the current panel operation to finish.");
       await requestApi.postQueue;
       if (requestApi.postQueueError) throw new Error("Reload the editor before changing Wi-Fi.");
-    }),
+    }, settingsUi.infoPanel),
     nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
     importBackup: backupApplication.importConfig,

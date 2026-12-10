@@ -88,6 +88,15 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
     if (!read_station(key.c_str(), station)) {
       request->send(500, "text/plain", "Could not read Wi-Fi settings."); return;
     }
+    // Development and adopted panels can connect using compiled credentials
+    // before the first portal save. Show the station the driver actually uses.
+    if (station.ssid[0] == 0) {
+      wifi_config_t active{};
+      if (esp_wifi_get_config(WIFI_IF_STA, &active) == ESP_OK) {
+        std::memcpy(station.ssid, active.sta.ssid, sizeof(active.sta.ssid));
+        std::memcpy(station.password, active.sta.password, sizeof(active.sta.password));
+      }
+    }
     if (request->method() == HTTP_POST) {
       const auto origin = request->get_header("Origin");
       const auto host = request->get_header("Host");
