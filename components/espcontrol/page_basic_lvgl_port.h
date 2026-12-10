@@ -1497,16 +1497,21 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
   }
+  // Standalone renderers maintain their own producers. A native scene already
+  // advances them before rendering, including while the display is suspended.
+  void use_scene_maintenance() { scene_maintained_ = true; }
   bool state_changed() const override {
-    if (local_) local_->loop();
-    if (fan_status_) fan_status_->loop();
-    if (percent_slider_) percent_slider_->loop();
-    if (number_slider_) number_slider_->loop();
-    if (temperature_) temperature_->loop();
-    if (timer_) timer_->loop();
-    if (cover_toggle_) cover_toggle_->loop();
-    if (access_) access_->loop();
-    if (alarm_) alarm_->loop();
+    if (!scene_maintained_) {
+      if (local_) local_->loop();
+      if (fan_status_) fan_status_->loop();
+      if (percent_slider_) percent_slider_->loop();
+      if (number_slider_) number_slider_->loop();
+      if (temperature_) temperature_->loop();
+      if (timer_) timer_->loop();
+      if (cover_toggle_) cover_toggle_->loop();
+      if (access_) access_->loop();
+      if (alarm_) alarm_->loop();
+    }
 
     // Sample each owner once before painting. Keep pending bits until update()
     // so a second poll cannot consume a change or lose a simultaneous report.
@@ -3162,6 +3167,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageViewGeometry geometry_;
   const PageBasicTheme& theme_;
   PageBasicActions actions_;
+  bool scene_maintained_{false};
   PageForecastRuntime* forecasts_{nullptr};
   PageMediaStateRuntime* media_{nullptr};
   PageCoverArtView* artwork_{nullptr};
