@@ -87,9 +87,14 @@ struct DiagnosticGesture {
 } gesture;
 
 void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
-  const auto elapsed = std::min(lv_tick_elaps(gesture.started), gesture.duration);
-  data->point.x = gesture.start.x + (gesture.end.x - gesture.start.x) * static_cast<int>(elapsed) / static_cast<int>(gesture.duration);
-  data->point.y = gesture.start.y + (gesture.end.y - gesture.start.y) * static_cast<int>(elapsed) / static_cast<int>(gesture.duration);
+  if (!gesture.duration) {
+    data->state = LV_INDEV_STATE_RELEASED;
+    return;
+  }
+  const int elapsed = std::min(lv_tick_elaps(gesture.started), gesture.duration);
+  const int duration = gesture.duration;
+  data->point.x = gesture.start.x + (gesture.end.x - gesture.start.x) * elapsed / duration;
+  data->point.y = gesture.start.y + (gesture.end.y - gesture.start.y) * elapsed / duration;
   // LVGL rotates pointer input after this callback. Undo that transform so
   // callers can use logical coordinates measured directly on a capture.
   auto *display = lv_indev_get_display(input);
@@ -111,7 +116,7 @@ void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
   if (gesture.release_next) {
     gesture.duration = 0;
     lv_timer_pause(lv_indev_get_read_timer(input));
-  } else if (elapsed == gesture.duration) {
+  } else if (elapsed == duration) {
     gesture.release_next = true;
     data->continue_reading = true;
   }
@@ -351,6 +356,7 @@ const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms) {
   if (!capture_lvgl || capture_lvgl->is_paused()) return "not_ready";
   if (gesture.duration) return "busy";
   auto *display = capture_lvgl->get_disp();
+  if (lv_display_get_screen_prev(display)) return "not_ready";
   const auto width = lv_display_get_horizontal_resolution(display);
   const auto height = lv_display_get_vertical_resolution(display);
   if (x < 0 || x >= width || end_x < 0 || end_x >= width ||
