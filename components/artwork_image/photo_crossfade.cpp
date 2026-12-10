@@ -4,6 +4,7 @@
 #if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USE_LVGL) && ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
 #include "driver/ppa.h"
 #include "esp_heap_caps.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
 #include "esphome/core/log.h"
 
 namespace esphome::artwork_image {
@@ -97,12 +98,11 @@ class PhotoCrossfade {
   }
 
   void finish() {
+    if (!widget_) return;
     if (timer_) lv_timer_delete(timer_);
     timer_ = nullptr;
-    if (widget_) {
-      lv_image_set_src(widget_, source_);
-      lv_image_cache_drop(&frame_);
-    }
+    lv_image_set_src(widget_, source_);
+    lv_image_cache_drop(&frame_);
     widget_ = nullptr;
     source_ = nullptr;
     if (client_) ppa_unregister_client(client_);
