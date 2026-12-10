@@ -164,7 +164,14 @@ class PageNativeModalBank final : public PageRuntimeResources {
     guest_.retire();
   }
   void loop() {
-    if (!initialized_ || running_ || !page_native_command_ready() || !router_.ready()) return;
+    if (!initialized_ || running_) return;
+    // The router checks every family, including draw fences. Only pay for
+    // that when an opening, a retiring context or a command needs service.
+    // Grid alarm commands can be queued without any modal.
+    if (!runtime_.needs_maintenance() && !confirmation_.needs_maintenance() &&
+        !alarm_commands_.needs_maintenance() && !guest_.needs_maintenance())
+      return;
+    if (!page_native_command_ready() || !router_.ready()) return;
     running_ = true;
     if (!runtime_.input_allowed()) {
       confirmation_.cancel_queued();

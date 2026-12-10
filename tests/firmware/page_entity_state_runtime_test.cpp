@@ -735,6 +735,37 @@ void elastic_zero_capacity_and_disjoint_replacements() {
   assert(arena.live.empty() && transport.entries.empty());
 }
 
+void resizing_hot_values_reuses_the_tail() {
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  Source source;
+  source.items = {{0, "a", ""}, {1, "b", ""}, {2, "c", ""}};
+  PageEntityStateRuntime state(source, arena, transport, {3, 3, 10, 5});
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(17);
+  transport.send("a", "", "off");
+  transport.send("b", "", "off");
+  transport.send("c", "", "cold");
+  const auto allocations = arena.calls;
+  for (int i = 0; i < 1000; ++i) {
+    const auto value = i % 2 ? "off" : "on";
+    transport.send("a", "", value);
+    transport.send("b", "", value);
+    assert(state.dependency({17, 0}, 0).value == value);
+    assert(state.dependency({17, 1}, 0).value == value);
+    assert(state.dependency({17, 2}, 0).value == "cold");
+    assert(state.memory().active_state_bytes == (i % 2 ? 10u : 8u));
+  }
+  assert(arena.calls == allocations);
+  transport.send("c", "", "extra");
+  assert(state.dependency({17, 2}, 0).status == PageEntityStatus::EXHAUSTED);
+  transport.send("a", "", "");
+  transport.send("c", "", "again");
+  assert(state.dependency({17, 1}, 0).value == "off");
+  assert(state.dependency({17, 2}, 0).value == "again");
+}
+
 void borrowed_updates_and_elastic_reference() {
   for (const size_t initial : {size_t{4}, SIZE_MAX}) {
     Fixture f;
@@ -843,6 +874,39 @@ void observer_distinguishes_copied_state_from_transport_delivery() {
     assert(observer.live==3&&std::strcmp(observer.previous,"fresh again")==0);
   }
   coordinator.reset_subscriptions(1);coordinator.reclaim_unused_channels();assert(arena.live.empty()&&coordinator.transport().entries.empty());
+}
+
+void routed_observers_share_channels() {
+  struct Routed : PageDependencySource {
+    bool enumerate(const PageStore &, PageDependencySink &sink) const override {
+      return sink.add(0, "shared", "") && sink.add(1, "shared", "") &&
+             sink.add(1, "second", "") && sink.add(2, "plain", "");
+    }
+    uint16_t observer_mask(const PageStore &, CardId card) const override {
+      return card == 0 ? 1 : card == 1 ? 2 : 0;
+    }
+  } source;
+  struct Listener : PageEntityObserver {
+    int live = 0, seeds = 0;
+    void observed(uint32_t, std::string_view, std::string_view, std::string_view, bool copied) override {
+      ++(copied ? seeds : live);
+    }
+  } first, second, all;
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  PageEntityObserverSet<3> observers;
+  assert(observers.add(first, 1) && observers.add(second, 2) && observers.add(all));
+  PageEntityStateRuntime state(source, arena, transport, {4, 3, 32}, &observers);
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(17);
+  transport.send("shared", "", "one");
+  transport.send("shared", "", "one");
+  transport.send("second", "", "two");
+  transport.send("plain", "", "three");
+  assert(first.live == 2 && second.live == 3 && all.live == 4);
+  assert(state.prepare(fixture.store));
+  assert(first.seeds == 1 && second.seeds == 2 && all.seeds == 3);
 }
 
 void shared_observers_see_borrowed_previous_values() {
@@ -962,6 +1026,9 @@ void colliding_channel_names_keep_identity_and_card_ordinals() {
       assert(state.dependency_count({17, card}) == 32);
       for (size_t i = 0; i < entities.size(); ++i) {
         const auto dependency = state.dependency({17, card}, i);
+        const auto named = state.read_attribute({17, card}, entities[i], "");
+        assert(named.entity == entities[i] && named.value == dependency.value);
+        assert(state.read_attribute({17, card}, entities[i], "missing").entity.empty());
         assert(dependency.entity == entities[i] &&
                dependency.attribute.empty());
         assert(dependency.status == PageEntityStatus::AVAILABLE &&
@@ -1187,7 +1254,9 @@ int main() {
   elastic_growth_preserves_full_ceilings();
   elastic_failures_and_atomic_copies();
   elastic_zero_capacity_and_disjoint_replacements();
+  resizing_hot_values_reuses_the_tail();
   borrowed_updates_and_elastic_reference();
+  routed_observers_share_channels();
   shared_observers_see_borrowed_previous_values();
   observer_distinguishes_copied_state_from_transport_delivery();
   lifetime_and_state_budget(); preparation_and_replacements();
