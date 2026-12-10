@@ -1,6 +1,8 @@
 #pragma once
 #if defined(USE_WEBSERVER) && defined(USE_CAPTIVE_PORTAL)
 #include <nvs.h>
+#include <esp_wifi.h>
+#include <memory>
 #include <algorithm>
 #include <cstring>
 #include "device_reset.h"
@@ -38,6 +40,33 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
     return saved;
   }
 
+  static void scan_networks(Request *request) {
+    constexpr uint16_t limit = 32;
+    std::unique_ptr<wifi_ap_record_t[]> records(new (std::nothrow) wifi_ap_record_t[limit]);
+    if (!records) {
+      request->send(503, "text/plain", "Insufficient memory to scan."); return;
+    }
+    // A blocking IDF scan does not emit WIFI_EVENT_SCAN_DONE. The HTTP task
+    // owns these results, while ESPHome continues its normal connection loop.
+    wifi_scan_config_t config{};
+    if (esp_wifi_scan_start(&config, true) != ESP_OK) {
+      request->send(503, "text/plain", "Wi-Fi scan unavailable."); return;
+    }
+    uint16_t count = limit;
+    if (esp_wifi_scan_get_ap_records(&count, records.get()) != ESP_OK) {
+      esp_wifi_clear_ap_list();
+      request->send(503, "text/plain", "Could not read Wi-Fi scan."); return;
+    }
+    const auto payload = esphome::json::build_json([&](JsonObject root) {
+      auto names = root["networks"].to<JsonArray>();
+      for (uint16_t i = 0; i < count; ++i) {
+        const char *ssid = reinterpret_cast<const char *>(records[i].ssid);
+        if (*ssid) names.add(std::string(ssid, strnlen(ssid, 32)));
+      }
+    });
+    request->send(200, "application/json", payload.c_str());
+  }
+
  public:
   bool canHandle(Request *request) const override {
     char path[Request::URL_BUF_SIZE];
@@ -68,6 +97,10 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
       }
       reset::ConfigurationWriteLease lease;
       if (!lease.ready()) { request->send(409, "text/plain", "Device is busy."); return; }
+      if (request->arg("action") == "scan") {
+        scan_networks(request);
+        return;
+      }
       const auto ssid = request->arg("ssid");
       const bool keep = request->arg("keep_password") == "1";
       const auto password = keep ? std::string(station.password) : request->arg("password");
@@ -88,6 +121,7 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
     }
     const auto payload = esphome::json::build_json([&](JsonObject root) {
       root["ssid"] = std::string(station.ssid);
+      root["can_scan"] = true;
       root["password_saved"] = station.password[0] != 0;
       auto networks = root["networks"].to<JsonArray>();
       auto *wifi = esphome::wifi::global_wifi_component;

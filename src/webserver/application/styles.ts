@@ -503,6 +503,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "z-index:61;background:var(--bg);padding-block:6px}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +
+        ".sp-wifi-open{display:inline-flex;align-items:center;gap:8px;cursor:pointer}" +
         ".sp-toggle-row{display:flex;align-items:center;justify-content:space-between;" +
         "min-height:36px;margin-bottom:14px}" +
         ".sp-alarm-pin-divider{border:0;border-top:1px solid var(--border);margin:0 0 16px}" +

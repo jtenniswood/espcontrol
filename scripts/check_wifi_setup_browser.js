@@ -43,7 +43,7 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
       entryPoints: [path.join(__dirname, "../src/webserver/application/wifi_settings.ts")],
       bundle: true, format: "iife", globalName: "wifiEditor", write: false,
     }).outputFiles[0].text;
-    for (const scenario of ["keep", "change", "open", "rejected", "unsupported"]) {
+    for (const scenario of ["keep", "change", "open", "empty-scan", "failed-scan", "rejected", "unsupported"]) {
       const page = await browser.newPage();
       const writes = [];
       await page.route("http://display.test/**", async route => {
@@ -52,9 +52,13 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
         assert.equal(new URL(req.url()).pathname, "/api/v1/wifi");
         if (req.method() === "GET") return route.fulfill({
           status: scenario === "unsupported" ? 404 : 200,
-          json: { ssid: "Home", password_saved: true, networks: [names[1]] },
+          json: { ssid: "Home", password_saved: true, can_scan: true, networks: [] },
         });
         assert.equal(req.headers()["x-espcontrol-request"], "wifi");
+        if (req.postData() === "action=scan") return route.fulfill({
+          status: scenario === "failed-scan" ? 503 : 200,
+          json: { networks: scenario === "empty-scan" ? [] : [names[1], names[1]] },
+        });
         writes.push(Object.fromEntries(new URLSearchParams(req.postData())));
         await route.fulfill({ status: scenario === "rejected" ? 400 : 200, json: {} });
       });
@@ -72,13 +76,21 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
       } else {
         await form.waitFor();
         assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "");
-        assert.equal(await page.locator("datalist option").getAttribute("value"), names[1]);
+        await page.getByRole("button", { name: "Scan for networks" }).click();
+        if (scenario === "empty-scan" || scenario === "failed-scan") {
+          await page.getByRole("status").filter({ hasText: scenario === "empty-scan" ? "No networks found" : "Scan failed" }).waitFor();
+          assert.equal(await page.getByLabel("Network name (SSID)").inputValue(), "Home");
+        } else {
+          await page.getByRole("combobox").waitFor();
+          assert.equal(await page.locator("select option").count(), 2);
+        }
         if (scenario === "change" || scenario === "open") {
-          await page.getByLabel("Network name (SSID)").fill(names[1]);
-          if (scenario === "open") await page.getByRole("checkbox").check();
+          await page.getByRole("combobox").selectOption(names[1]);
+          assert.equal(await page.getByLabel("Network name (SSID)").inputValue(), names[1]);
+          if (scenario === "open") await page.getByRole("checkbox", { name: "Open network (no password)" }).check();
           else await page.getByLabel("Password", { exact: true }).fill("password + &");
         }
-        await page.getByRole("button").click();
+        await page.getByRole("button", { name: "Save and restart" }).click();
         if (scenario === "rejected") {
           await page.getByRole("status").filter({ hasText: "32 bytes" }).waitFor();
           assert.equal(await page.locator("body").getAttribute("data-restarted"), null);
