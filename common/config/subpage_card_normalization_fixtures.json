@@ -1,5 +1,10 @@
 [
   {
+    "name": "cover preset preserves position display",
+    "input": "cover.office;Cover;Blinds;Auto;indicator;;subpage;position;subpage_kind=cover",
+    "expected": { "entity": "cover.office", "label": "Cover", "icon": "Blinds", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "position", "options": "subpage_kind=cover" }
+  },
+  {
     "name": "generic subpage keeps supported state display",
     "input": ";Rooms;View Grid;Custom;sensor.room;C;subpage;1;large_numbers,unknown=1",
     "expected": { "entity": "", "label": "Rooms", "icon": "View Grid", "icon_on": "Custom", "sensor": "sensor.room", "unit": "C", "type": "subpage", "precision": "1", "options": "large_numbers" }

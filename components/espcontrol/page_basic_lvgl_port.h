@@ -4,11 +4,11 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cassert>
 #include <cstring>
 #include <limits>
 #include <new>
-#include <optional>
 
 #include "lvgl.h"
 
@@ -400,8 +400,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       // unfinished drag or timer's pending confirmation belongs to old input.
       if (dragging || timer_card(shell)) shell.pending_target = -1;
       lv_obj_clear_state(widgets_[shell.index].button, LV_STATE_PRESSED);
+      if (token.binding) dirty_[shell.index] = true;
     }
-    media_layout_dirty_ = true;
     input_settling_ = false;
     return !input_cancel_pending_;
   }
@@ -423,9 +423,10 @@ class PageBasicLvglPort final:public PageRendererPort {
         volume.mode != media::VolumeControlMode::ABSOLUTE)
       return false;
     shell.pending_target = std::min(percent, definition.media.volume_max);
+    timed_feedback_ = true;
     shell.pending_ms = media_->now_ms();
     shell.gesture_connection = media_->connection_generation();
-    media_layout_dirty_ = true;
+    dirty_[token.shell] = true;
     return true;
   }
   // Called only after a pooled device helper accepts a send. Keep existing
@@ -459,9 +460,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       return false;
     shell.seek_revision = proof.revision;
     shell.pending_target = static_cast<float>(static_cast<double>(duration) * percent / 100);
+    timed_feedback_ = true;
     shell.pending_ms = media_->now_ms();
     shell.gesture_connection = proof.connection;
-    media_layout_dirty_ = true;
+    dirty_[token.shell] = true;
     return true;
   }
   bool preview_group(PageBindingToken token, bool grouped) {
@@ -483,7 +485,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.pending_target = grouped ? 1 : 0;
     shell.membership_revision = media_->group_revision(card, definition.entity);
     shell.gesture_connection = media_->connection_generation();
-    media_layout_dirty_ = true;
+    dirty_[token.shell] = true;
     return true;
   }
   bool prepare(const PageStore& store, size_t count) override {
@@ -675,6 +677,8 @@ class PageBasicLvglPort final:public PageRendererPort {
             view.kind == BasicCardKind::TEXT || view.kind == BasicCardKind::CLIMATE ||
             view.kind == BasicCardKind::FAN_DIRECTION || view.kind == BasicCardKind::FAN_PRESET ||
             view.text_overlay || view.folder_mode == BasicFolderMode::TEXT ||
+            view.folder_mode == BasicFolderMode::MOWER || view.folder_mode == BasicFolderMode::STATUS ||
+            view.folder_mode == BasicFolderMode::ALARM ||
             view.action_display == BasicActionDisplay::TEXT)
           label_capacity = std::max<size_t>(label_capacity, 257);
         if (view.kind == BasicCardKind::FLIGHTS)
@@ -898,7 +902,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
     detach_text();for(const auto &w:widgets_){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);}
-    release(active_);store_={};media_layout_dirty_=false;
+    release(active_);store_={};
+    dirty_.reset();
+    progress_dirty_.reset();
+    media_layout_dirty_.reset();
   }
   void unbind(size_t index,PageBindingToken)override {
     if(index>=Slots)return;
@@ -922,6 +929,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     s.dragging=false;s.pending_target=-1;if(w.slider){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, true);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);}
     s.frame=nullptr;if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
     s.fill_percent=0;if(w.fill){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);lv_obj_set_size(w.fill,0,0);}
+    dirty_[index] = false;
+    progress_dirty_[index] = false;
+    media_layout_dirty_[index] = false;
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
   }
@@ -1055,7 +1065,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::WIFI_QR ||
           (s.definition->definition.kind == BasicCardKind::CLEANING &&
            s.definition->definition.cleaning.mode != cleaning::Mode::STATUS) ||
-          s.definition->definition.kind == BasicCardKind::FOLDER ||
+          s.definition->definition.opens_subpage() ||
           s.definition->definition.kind == BasicCardKind::CLIMATE ||
           s.definition->definition.kind == BasicCardKind::PERCENT_SLIDER ||
           s.definition->definition.kind == BasicCardKind::ACTION ||
@@ -1081,7 +1091,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_invalidate(widgets_[token.shell].forecast);
   }
   void update(size_t index, PageBindingToken token) override {
-    paint(index, token, true);
+    if (index >= Slots || !same(shells_[index].token, token)) return;
+    dirty_[index] = false;
+    progress_dirty_[index] = false;
+    paint(index, token);
+  }
+  void update_changed(size_t index, PageBindingToken token) override {
+    if (index >= Slots) return;
+    // A simultaneous state, theme or resize event always needs a full paint.
+    if (dirty_[index]) return update(index, token);
+    if (!progress_dirty_[index] || !same(shells_[index].token, token)) return;
+    progress_dirty_[index] = false;
+    paint_position_feedback(shells_[index]);
   }
 
  private:
@@ -1101,7 +1122,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_event_stop_processing(event);
     return true;
   }
-  void paint(size_t index, PageBindingToken token, bool commit_seen) {
+  void paint(size_t index, PageBindingToken token) {
     if(index>=Slots||!same(shells_[index].token,token)||!active_.arena)return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     BasicCardState value;BasicCardDefinition definition;
@@ -1150,7 +1171,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.kind == BasicCardKind::DURATION ||
                definition.kind == BasicCardKind::MEDIA_POSITION ||
                (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) ||
-               definition.folder_mode == BasicFolderMode::NUMBER ||
+               definition.folder_mode == BasicFolderMode::NUMBER || definition.folder_mode == BasicFolderMode::POSITION ||
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
@@ -1424,7 +1445,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_size(w.fill, 0, 0);
       }
     }
-    if(now_playing)media_layout_dirty_=true;
+    if (now_playing) media_layout_dirty_[index] = true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
     else if (definition.kind == BasicCardKind::IMAGE)
       update_image(s, value);
@@ -1432,46 +1453,19 @@ class PageBasicLvglPort final:public PageRendererPort {
       update_qr(s);
     else if (w.forecast && definition.kind != BasicCardKind::MEDIA_COVER_ART)
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);
-    if (!commit_seen) return;
-    if (number_slider_) seen_number_slider_ = number_slider_->revision();
-    if (temperature_) seen_temperature_ = temperature_->revision();
-    if (timer_) seen_timer_ = timer_->revision();
-    if (cover_toggle_) seen_cover_toggle_ = cover_toggle_->revision();
-    if (access_) seen_access_ = access_->revision();
-    if (calendar_) seen_calendar_ = calendar_->revision();
-    if (timezone_) seen_timezone_ = timezone_->revision();
-    if (alarm_) seen_alarm_ = alarm_->revision();
-    if (image_tiles_) seen_image_tiles_ = image_tiles_->revision();
-    if (qr_tiles_) seen_qr_tiles_ = qr_tiles_->revision();
-    seen_state_ = state_.revision();
-    if (local_) seen_local_ = local_->revision();
-    if (relay_) seen_relay_ = relay_->revision();
-    if (fan_status_) seen_fan_status_ = fan_status_->revision();
-    if (percent_slider_) seen_percent_slider_ = percent_slider_->revision();
-    seen_screen_locked_ = actions_.screen_locked && actions_.screen_locked(actions_.owner);
-    seen_theme_ = theme_.revision;
-    seen_forecast_ = forecasts_ ? forecasts_->revision() : 0;
-    seen_media_ = media_ ? media_->revision() : 0;
-    seen_artwork_ = artwork_ ? artwork_->revision() : 0;
   }
 
  public:
   void finish_update() override {
-    bool any = false;
-    for (const auto& shell : shells_)
-      any |= shell.definition && media_text(shell.definition->definition.kind);
-    if (!any) {
-      media_layout_dirty_ = false;
-      return;
-    }
-    if (media_finishing_) return;
+    if (media_layout_dirty_.none() || media_finishing_) return;
     media_finishing_ = true;
-    media_layout_dirty_ = false;
-    // Resolve the grid once, then arrange all media labels and resolve their
-    // measured text boxes together. No shell forces a full-tree layout pass.
+    // Include any other media tiles resized while resolving the grid. Only
+    // changed labels need their text decoded and measured again.
     lv_obj_update_layout(widgets_[0].button);
+    const auto layout = media_layout_dirty_;
+    media_layout_dirty_.reset();
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (layout[shell.index]) {
         const auto value =
             read_basic_card(shell.definition->definition, {shell.token.configuration, shell.token.card},
                             state_, 2, theme_.temperature_unit, theme_.translate, media_);
@@ -1479,7 +1473,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     lv_obj_update_layout(widgets_[0].button);
     for (auto& shell : shells_)
-      if (shell.definition && media_text(shell.definition->definition.kind)) {
+      if (layout[shell.index]) {
         const auto& w = widgets_[shell.index];
         if (shell.media_placeholder) continue;
         // Native DOTS retains the full text's measured height after truncation.
@@ -1494,6 +1488,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           write_media_label(w.label, shell.label, active_.label_capacity, shell.label, 1, true);
       }
     media_finishing_ = false;
+    dirty_ |= media_layout_dirty_;
   }
   void suspend() override {
     for (auto& shell : shells_) {
@@ -1502,62 +1497,124 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
   }
+  // Standalone renderers maintain their own producers. A native scene already
+  // advances them before rendering, including while the display is suspended.
+  void use_scene_maintenance() { scene_maintained_ = true; }
   bool state_changed() const override {
-    if (local_) local_->loop();
-    if (fan_status_) fan_status_->loop();
-    if (percent_slider_) percent_slider_->loop();
-    if (number_slider_) number_slider_->loop();
-    if (temperature_) temperature_->loop();
-    if (timer_) timer_->loop();
-    if (cover_toggle_) cover_toggle_->loop();
-    if (access_) access_->loop();
-    if (alarm_) alarm_->loop();
-    entity_update_since_.reset();
-    if (media_layout_dirty_) return true;
-    if (media_)
-      for (const auto& shell : shells_)
-        if (shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell) &&
-            static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
-          return true;
-    const bool global_change = (actions_.screen_locked && actions_.screen_locked(actions_.owner) != seen_screen_locked_) ||
-           (alarm_ && alarm_->revision() != seen_alarm_) ||
-           (timezone_ && timezone_->revision() != seen_timezone_) ||
-           (calendar_ && calendar_->revision() != seen_calendar_) ||
-           (access_ && access_->revision() != seen_access_) ||
-           (image_tiles_ && image_tiles_->revision() != seen_image_tiles_) ||
-           (qr_tiles_ && qr_tiles_->revision() != seen_qr_tiles_) ||
-           (cover_toggle_ && cover_toggle_->revision() != seen_cover_toggle_) ||
-           (timer_ && timer_->revision() != seen_timer_) ||
-           (temperature_ && temperature_->revision() != seen_temperature_) ||
-           (number_slider_ && number_slider_->revision() != seen_number_slider_) ||
-           (percent_slider_ && percent_slider_->revision() != seen_percent_slider_) ||
-           (fan_status_ && fan_status_->revision() != seen_fan_status_) ||
-           (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
-           theme_.revision != seen_theme_ ||
-           (forecasts_ && forecasts_->revision() != seen_forecast_) ||
-           (media_ && media_->revision() != seen_media_) ||
-           (artwork_ && artwork_->revision() != seen_artwork_);
-    if (global_change) return true;
-    if (state_.revision() == seen_state_) return false;
-    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
-    entity_update_since_ = seen_state_;
-    for (size_t index = 0; index < Slots; ++index)
-      if (shell_changed(index)) return true;
-    seen_state_ = state_.revision();
-    return false;
+    if (!scene_maintained_) {
+      if (local_) local_->loop();
+      if (fan_status_) fan_status_->loop();
+      if (percent_slider_) percent_slider_->loop();
+      if (number_slider_) number_slider_->loop();
+      if (temperature_) temperature_->loop();
+      if (timer_) timer_->loop();
+      if (cover_toggle_) cover_toggle_->loop();
+      if (access_) access_->loop();
+      if (alarm_) alarm_->loop();
+    }
+
+    // Sample each owner once before painting. Keep pending bits until update()
+    // so a second poll cannot consume a change or lose a simultaneous report.
+    using Kind = BasicCardKind;
+    const auto bit = [](Kind kind) { return uint64_t{1} << static_cast<unsigned>(kind); };
+    static_assert(static_cast<unsigned>(Kind::SCREEN_LOCK) < 64);
+    uint64_t kinds = 0;
+    const auto observe = [&](auto* owner, uint64_t& seen, Kind kind) {
+      if (!owner) return;
+      const auto current = owner->revision();
+      if (current != seen) {
+        kinds |= bit(kind);
+        seen = current;
+      }
+    };
+    observe(alarm_, seen_alarm_, Kind::ALARM);
+    observe(timezone_, seen_timezone_, Kind::CLOCK);
+    observe(calendar_, seen_calendar_, Kind::CALENDAR);
+    observe(access_, seen_access_, Kind::ACCESS);
+    observe(qr_tiles_, seen_qr_tiles_, Kind::WIFI_QR);
+    observe(cover_toggle_, seen_cover_toggle_, Kind::COVER_TOGGLE);
+    observe(timer_, seen_timer_, Kind::TIMER);
+    observe(temperature_, seen_temperature_, Kind::LIGHT_TEMPERATURE);
+    observe(number_slider_, seen_number_slider_, Kind::NUMBER_SLIDER);
+    observe(percent_slider_, seen_percent_slider_, Kind::PERCENT_SLIDER);
+    observe(fan_status_, seen_fan_status_, Kind::FAN_SWITCH);
+    if (kinds & bit(Kind::FAN_SWITCH)) kinds |= bit(Kind::FAN_OSCILLATE);
+    observe(relay_, seen_relay_, Kind::LOCAL_RELAY);
+    observe(forecasts_, seen_forecast_, Kind::FORECAST);
+    const bool locked = actions_.screen_locked && actions_.screen_locked(actions_.owner);
+    if (locked != seen_screen_locked_) kinds |= bit(Kind::SCREEN_LOCK);
+    seen_screen_locked_ = locked;
+
+    const auto media_revision = media_ ? media_->revision() : 0;
+    bool playback_tick = false;
+    if (media_ && media_revision != seen_media_) {
+      const auto media_state = media_->state_revision();
+      playback_tick = media_state == seen_media_state_;
+      if (!playback_tick)
+        kinds |= bit(Kind::MEDIA_ACTION) | bit(Kind::MEDIA_CONTROL) | bit(Kind::MEDIA_POSITION) |
+                 bit(Kind::MEDIA_NOW_PLAYING) | bit(Kind::MEDIA_COVER_ART);
+      seen_media_state_ = media_state;
+      seen_media_ = media_revision;
+    }
+    // Camera tiles and cover art share the image pool. A revision reports
+    // pool activity, so compare each visible image with its current display.
+    const auto tiles = image_tiles_ ? image_tiles_->revision() : 0;
+    const auto covers = artwork_ ? artwork_->revision() : 0;
+    const bool images_changed = tiles != seen_image_tiles_ || covers != seen_artwork_;
+    const auto state = state_.revision();
+    const auto local = local_ ? local_->revision() : 0;
+    const bool theme = theme_.revision != seen_theme_;
+    const bool changed = theme || kinds || playback_tick || images_changed || state != seen_state_ || local != seen_local_;
+    if (!changed && !timed_feedback_) return dirty_.any() || progress_dirty_.any();
+    timed_feedback_ = false;
+    for (const auto& shell : shells_) {
+      if (!shell.token.binding) continue;
+      if (media_ && shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell)) {
+        if (static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
+          dirty_[shell.index] = true;
+        else
+          timed_feedback_ = true;
+      }
+      if (!changed || dirty_[shell.index]) continue;
+      if (theme) {
+        dirty_[shell.index] = true;
+        continue;
+      }
+      if (!shell.definition) continue;  // Back only depends on the theme.
+      const auto kind = shell.definition->definition.kind;
+      const ConfigurationHandle card{shell.token.configuration, shell.token.card};
+      if (playback_tick && seek_card(shell)) progress_dirty_[shell.index] = true;
+      if ((kinds & bit(kind)) ||
+          (images_changed && image_changed(shell)) ||
+          (local != seen_local_ && (kind == Kind::LOCAL_NUMBER || kind == Kind::LOCAL_TEXT) &&
+           local_->changed_since(card, seen_local_)) ||
+          (state != seen_state_ && state_.changed_since(card, seen_state_))) {
+        dirty_[shell.index] = true;
+        continue;
+      }
+      // Folder indicators read their descendants' HA channels and local relays.
+      const bool relays = kinds & bit(Kind::LOCAL_RELAY);
+      if (state == seen_state_ && !relays) continue;
+      for (size_t child = 0; child < shell.definition->summary_count; ++child) {
+        const auto id = shell.definition->summary[child];
+        if ((relays && prepared(active_)[id].definition.kind == Kind::LOCAL_RELAY) ||
+            (state != seen_state_ && state_.changed_since({card.generation, id}, seen_state_))) {
+          dirty_[shell.index] = true;
+          break;
+        }
+      }
+    }
+    seen_theme_ = theme_.revision;
+    seen_state_ = state;
+    seen_local_ = local;
+    seen_image_tiles_ = tiles;
+    seen_artwork_ = covers;
+    return dirty_.any() || progress_dirty_.any();
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
  private:
   bool shell_changed(size_t index) const override {
-    if (!entity_update_since_) return true;
-    const auto& shell = shells_[index];
-    if (!shell.definition || !shell.token.binding) return false;
-    const auto generation = shell.token.configuration;
-    if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
-    for (size_t child = 0; child < shell.definition->summary_count; ++child)
-      if (state_.changed_since({generation, shell.definition->summary[child]}, *entity_update_since_))
-        return true;
-    return false;
+    return index < Slots && (dirty_[index] || progress_dirty_[index]);
   }
   bool collect_summary(const PageStore &store,PageId page_id,CardId *cards,size_t capacity,size_t &used)const {
     used=0;const auto *page=store.page(page_id);if(!page||!page->navigable)return true;
@@ -1726,6 +1783,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint32_t seek_revision;
     };
     bool media_placeholder{false};
+    bool image_bound{false};
+    PageImageTileStatus image_status{PageImageTileStatus::UNAVAILABLE};
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
@@ -1824,7 +1883,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell.gesture_connection != timer_->connection_generation() ||
         snapshot.mode == PageTimerMode::UNAVAILABLE) {
       shell.pending_target = -1;
-      paint(shell.index, shell.token, false);
+      paint(shell.index, shell.token);
       return;
     }
     const auto action =
@@ -1834,14 +1893,14 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = 0;
       shell.pending_ms = timer_->now_ms();
       shell.timer_state_revision = snapshot.confirmation_revision;
-      paint(shell.index, shell.token, false);
+      paint(shell.index, shell.token);
       return;
     }
     const PageTimerCommandProof proof{shell.gesture_connection, snapshot.confirmation_revision,
                                       action == PageTimerAction::CANCEL && snapshot.confirmation &&
                                           timer_confirmation_valid(shell, snapshot)};
     shell.pending_target = -1;
-    paint(shell.index, shell.token, false);
+    paint(shell.index, shell.token);
     if (actions_.timer) actions_.timer(actions_.owner, origin, action, proof);
   }
   static bool temperature_card(const Shell& shell) {
@@ -1895,7 +1954,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
       port->cancel_position_gesture(*shell);
-      if (was) port->paint(shell->index, shell->token, false);
+      if (was) port->paint(shell->index, shell->token);
     }
   }
   static void temperature_slider_event(lv_event_t* event) {
@@ -1909,13 +1968,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!shell->dragging) return;
     if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_VALUE_CHANGED) {
       port->temperature_pointer(*shell);
-      port->paint(shell->index, shell->token, false);
+      port->paint(shell->index, shell->token);
       return;
     }
     if (code != LV_EVENT_RELEASED) return;
     port->temperature_pointer(*shell);
     if (!shell->dragging) {
-      port->paint(shell->index, shell->token, false);
+      port->paint(shell->index, shell->token);
       return;
     }
     const auto origin = shell->pressed;
@@ -1927,13 +1986,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         !port->temperature_->finish({origin.configuration, origin.card},
                                     lv_slider_get_value(port->widgets_[shell->index].slider), target)) {
       port->cancel_position_gesture(*shell);
-      port->paint(shell->index, shell->token, false);
+      port->paint(shell->index, shell->token);
       return;
     }
     shell->pressed = {};
     shell->dragging = false;
     shell->input = nullptr;
-    port->paint(shell->index, shell->token, false);
+    port->paint(shell->index, shell->token);
     if (port->actions_.light_temperature)
       port->actions_.light_temperature(port->actions_.owner, origin, target);
   }
@@ -1957,7 +2016,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_slider_set_value(w.slider, snapshot.position, LV_ANIM_OFF);
   }
   void paint_number_feedback(Shell& shell) {
-    paint(shell.index, shell.token, false);
+    paint(shell.index, shell.token);
   }
   void number_pointer(Shell& shell) {
     if (!shell.dragging) return;
@@ -2293,16 +2352,17 @@ class PageBasicLvglPort final:public PageRendererPort {
     std::snprintf(value.number, sizeof(value.number), "%d", static_cast<int>(shell.pending_target));
     value.numeric = true;
   }
-  void position_feedback(Shell& shell, BasicCardState& value) {
+  void position_feedback(Shell& shell, BasicCardState& value, bool progress_only = false) {
     const auto& w = widgets_[shell.index];
     PageMediaPlaybackSnapshot snapshot;
+    const bool current = position_snapshot(shell, snapshot);
     if ((shell.dragging || shell.pending_target >= 0) &&
-        (shell.gesture_connection != media_->connection_generation() || !position_snapshot(shell, snapshot) ||
+        (shell.gesture_connection != media_->connection_generation() || !current ||
          shell.seek_revision != snapshot.seek_revision)) {
       cancel_position_gesture(shell);
       shell.pending_target = -1;
     }
-    const bool interactive = position_snapshot(shell, snapshot) && seek_available(snapshot);
+    const bool interactive = current && seek_available(snapshot);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.slider, false);
     if (interactive)
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
@@ -2332,25 +2392,23 @@ class PageBasicLvglPort final:public PageRendererPort {
       pending.playing = snapshot.playing;
       value.fill_percent = pending.percent(now);
       media::format_playback_time(pending.seconds(now), value.number, sizeof(value.number));
+    } else if (progress_only) {
+      value.fill_percent = snapshot.percent;
+      if (shell.definition->definition.kind == BasicCardKind::MEDIA_POSITION)
+        media::format_playback_time(snapshot.seconds, value.number, sizeof(value.number));
     }
     if (!shell.dragging) lv_slider_set_value(w.slider, value.fill_percent, LV_ANIM_OFF);
-    update_fill_geometry(shell);
   }
   void paint_position_feedback(Shell& shell) {
-    if (!shell.definition) return;
-    auto value = read_basic_card(shell.definition->definition, {shell.token.configuration, shell.token.card},
-                                 state_, 2, theme_.temperature_unit, theme_.translate, media_);
-    position_feedback(shell, value);
+    if (!seek_card(shell)) return;
+    BasicCardState value;
+    position_feedback(shell, value, true);
     const auto& w = widgets_[shell.index];
-    if(shell.definition->definition.kind==BasicCardKind::MEDIA_POSITION)write(w.value, shell.number, active_.number_capacity, value.number);
+    if (shell.definition->definition.kind == BasicCardKind::MEDIA_POSITION)
+      write(w.value, shell.number, active_.number_capacity, value.number);
     shell.fill_percent = value.fill_percent;
-    if (seek_card(shell)) {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
-      update_fill_geometry(shell);
-    } else {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
-      lv_obj_set_size(w.fill, 0, 0);
-    }
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
+    update_fill_geometry(shell);
   }
   // Capture/cancel the binding before LVGL can update the slider. Commands read
   // the final value in the ordinary callback, after the class has handled release.
@@ -2557,6 +2615,16 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (frame.draw_image(surface, lv_event_get_layer(event)) && valid())
       frame.draw_tint(surface, lv_event_get_layer(event));
   }
+  bool image_changed(const Shell& shell) const {
+    const auto kind = shell.definition->definition.kind;
+    if (kind == BasicCardKind::IMAGE && image_tiles_) {
+      const auto frame = image_tiles_->surface(shell.token);
+      return frame.policy.bound != shell.image_bound || frame.policy.status != shell.image_status ||
+             (frame.source ? frame.policy.asset : 0) != shell.cover_asset;
+    }
+    return kind == BasicCardKind::MEDIA_COVER_ART && artwork_ &&
+           artwork_->surface(shell.token).asset != shell.cover_asset;
+  }
   void update_image(Shell& shell, const BasicCardState& value) {
     const auto& w = widgets_[shell.index];
     const auto& d = shell.definition->definition;
@@ -2566,6 +2634,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (width <= 0 || height <= 0 || width > UINT16_MAX || height > UINT16_MAX) return;
     image_tiles_->size(shell.token, width, height, shell.background);
     const auto surface = image_tiles_->surface(shell.token);
+    shell.image_bound = surface.policy.bound;
+    shell.image_status = surface.policy.status;
     const bool ready =
         surface.source && surface.policy.asset && surface.policy.status == PageImageTileStatus::READY;
     // Reuse the image draw surface for the full loading background below the
@@ -2867,8 +2937,12 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->update_fill_geometry(*shell);
       port->update_forecast(*shell);
       port->update_qr(*shell);
-      if (!port->media_finishing_ && shell->definition && media_text(shell->definition->definition.kind))
-        port->media_layout_dirty_ = true;
+      if (shell->definition && media_text(shell->definition->definition.kind)) {
+        if (port->media_finishing_)
+          port->media_layout_dirty_[shell->index] = true;
+        else
+          port->dirty_[shell->index] = true;
+      }
       return;
     }
     if (code == LV_EVENT_PRESSED) {
@@ -2879,12 +2953,12 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->pressed = {};
       if (shell->definition &&
           shell->definition->definition.kind == BasicCardKind::ALARM)
-        port->paint(shell->index, shell->token, false);
+        port->paint(shell->index, shell->token);
       return;
     }
     if (code == LV_EVENT_RELEASED && shell->definition &&
         shell->definition->definition.kind == BasicCardKind::ALARM) {
-      port->paint(shell->index, shell->token, false);
+      port->paint(shell->index, shell->token);
       return;
     }
     if (code != LV_EVENT_CLICKED)
@@ -2902,7 +2976,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     shell->pressed = shell->token;
     if (shell->token.back ||
-        (shell->definition && shell->definition->definition.kind == BasicCardKind::FOLDER)) {
+        (shell->definition && shell->definition->definition.opens_subpage())) {
       // Queue navigation on touch-down. Waiting for CLICKED first renders the
       // pressed old page and then waits for release before preparing the new one.
       // click() consumes the captured token, so release cannot navigate twice.
@@ -2923,7 +2997,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->gesture_connection = port->state_.connection_generation();
     if (shell->definition &&
         shell->definition->definition.kind == BasicCardKind::ALARM)
-      port->paint(shell->index, shell->token, false);
+      port->paint(shell->index, shell->token);
     if (timer_card(*shell)) {
       port->timer_->loop();
       if (shell->gesture_connection != port->timer_->connection_generation())
@@ -3065,7 +3139,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->actions_.slider_toggle(port->actions_.owner, origin, shell->button_press_connection);
       return;
     }
-    if(definition.kind==BasicCardKind::FOLDER) {
+    if(definition.opens_subpage()) {
       const auto target=port->store_.card(origin.card)->target;
       if(port->actions_.open&&target!=NO_PAGE)port->actions_.open(port->actions_.owner,origin,target);
     } else if ((definition.kind == BasicCardKind::FAN_DIRECTION ||
@@ -3113,6 +3187,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageViewGeometry geometry_;
   const PageBasicTheme& theme_;
   PageBasicActions actions_;
+  bool scene_maintained_{false};
   PageForecastRuntime* forecasts_{nullptr};
   PageMediaStateRuntime* media_{nullptr};
   PageCoverArtView* artwork_{nullptr};
@@ -3129,21 +3204,21 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageTimezoneRuntime* timezone_{nullptr};
   PageAlarmStateRuntime* alarm_{nullptr};
   PageImageTileView* image_tiles_{nullptr};
-  uint64_t seen_image_tiles_{0};
   PageQrTileView* qr_tiles_{nullptr};
-  uint64_t seen_qr_tiles_{0};
   std::array<Shell, Slots> shells_{};
   Arena active_, staged_;
   PageStore store_;
-  bool initialized_{false}, media_layout_dirty_{false}, media_finishing_{false}, seen_screen_locked_{false};
+  bool initialized_{false}, media_finishing_{false};
+  mutable bool seen_screen_locked_{false}, timed_feedback_{false};
+  mutable std::bitset<Slots> dirty_, progress_dirty_;
+  std::bitset<Slots> media_layout_dirty_;
   bool input_covered_{false}, input_cancel_pending_{false}, input_settling_{false};
   size_t callbacks_{0};
-  uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
+  mutable uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
       seen_timer_{0}, seen_temperature_{0}, seen_number_slider_{0}, seen_percent_slider_{0},
       seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
       seen_media_{0}, seen_artwork_{0};
-  mutable uint64_t seen_state_{0};
-  mutable std::optional<uint64_t> entity_update_since_;
+  mutable uint64_t seen_state_{0}, seen_media_state_{0}, seen_image_tiles_{0}, seen_qr_tiles_{0};
   PageBasicMemory memory_;
 };
 }  // namespace espcontrol::pages

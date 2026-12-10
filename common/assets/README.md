@@ -10,6 +10,11 @@ the artwork at existing codepoints so firmware, preview, and saved layouts
 continue to use the same icon identifiers. A saved icon can share artwork
 with another icon when Google has one symbol for both.
 
+A mapping can use `:filled` to select Google's filled variant or `:down` to
+rotate a directional symbol 180 degrees. For states without a dedicated
+symbol, `base+badge` adds a smaller Material Symbol in the lower-right
+corner. For example, `lightstrip:filled+block` shows an inactive strip.
+
 ## Font style names
 
 Device fonts use functional style IDs instead of physical names such as

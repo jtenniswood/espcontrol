@@ -13,6 +13,9 @@ class PageDependencySink {
  public:
   virtual ~PageDependencySink() = default;
   virtual bool add(CardId card, std::string_view entity, std::string_view attribute) = 0;
+  // After enumeration, observers may follow an already-declared state without
+  // granting another card a dependency or creating a transport subscription.
+  virtual void observe_existing_state(std::string_view, uint16_t) {}
 };
 
 // A driver enumerates its dependencies without constructing widgets. Both
@@ -21,6 +24,8 @@ class PageDependencySource {
  public:
   virtual ~PageDependencySource() = default;
   virtual bool enumerate(const PageStore &store, PageDependencySink &sink) const = 0;
+  // Custom sources retain unfiltered delivery unless they declare narrower interests.
+  virtual uint16_t observer_mask(const PageStore &, CardId) const { return UINT16_MAX; }
 };
 
 using PageEntityDeliver = void (*)(void *, uint32_t, uint32_t,
@@ -112,6 +117,10 @@ class PageEntityObserver {
   // Copied values seed a staged cache; they are not new network observations.
   virtual void observed(uint32_t configuration,std::string_view entity,
       std::string_view attribute,std::string_view value,bool copied)=0;
+  virtual void observed_channel(uint16_t, uint32_t configuration, std::string_view entity,
+      std::string_view attribute, std::string_view value, bool copied, std::string_view previous) {
+    observed_update(configuration, entity, attribute, value, copied, previous);
+  }
   // Previous bytes are borrowed from the packed cache before replacement; empty
   // when no available value exists. Observers may compare, never retain them.
   virtual void observed_update(uint32_t configuration, std::string_view entity,
@@ -148,14 +157,7 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
   // A named query still follows this card's declared edges; another card
   // sharing the same channel cannot grant access to an undeclared attribute.
   PageEntityValue read_attribute(ConfigurationHandle card, std::string_view entity,
-                                 std::string_view attribute) {
-    const auto count = dependency_count(card);
-    for (size_t ordinal = 0; ordinal < count; ++ordinal) {
-      const auto value = dependency(card, ordinal);
-      if (value.entity == entity && value.attribute == attribute) return value;
-    }
-    return {};
-  }
+                                 std::string_view attribute);
   std::optional<uint8_t> last_percent(ConfigurationHandle card,size_t ordinal);
   size_t dependency_count(ConfigurationHandle card) const;
   PageEntityMemory memory() const;
@@ -173,15 +175,26 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
  private:
   struct Channel {
     uint32_t entity_offset{0}, entity_size{0};
-    uint32_t attribute_offset{0}, attribute_size{0};
+    uint32_t attribute_size{0};
+    // The two NUL-terminated names are always written consecutively.
+    uint32_t attribute_offset() const { return entity_offset + entity_size + 1; }
     uint32_t value_offset{0}, value_size{0};
     uint32_t revision{0};
+    uint32_t previous_value{UINT32_MAX};  // Physical predecessor in the packed value pool.
+    uint16_t observers{0};
     PageEntityStatus status{PageEntityStatus::UNKNOWN};
-    uint8_t percent{0};
-    bool percent_known{false};
+    uint8_t percent{UINT8_MAX};  // Parsed values are clamped to 0..100.
   };
-  static_assert(sizeof(Channel)==32,"Percent history must fit existing channel padding");
-  struct Edge { CardId card; uint32_t channel; };
+  static_assert(sizeof(Channel) == 32, "Keep graph metadata within existing device budgets");
+  struct Edge {
+    // Grouping consumes the card id. Reuse its space and the alignment gap
+    // for a per-card hash table without changing the order of dependencies.
+    union { CardId card; uint16_t head; };
+    uint16_t next{UINT16_MAX};
+    uint32_t channel;
+    Edge(CardId id, uint32_t index) : card(id), channel(index) {}
+  };
+  static_assert(sizeof(Edge) == 8);
   struct Slot {
     PageEntityStateRuntime *runtime{nullptr};
     PageEntitySubscriptionBatch subscription_batch;
@@ -195,7 +208,7 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
     void *value_storage{nullptr};
     size_t values_capacity{0};
     size_t channel_count{0}, edge_count{0}, names_used{0}, values_used{0};
-    uint32_t revision{0}, generation{0};
+    uint32_t revision{0}, generation{0}, last_value{UINT32_MAX};
   };
   class Counter;
   class Builder;
@@ -204,8 +217,11 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
                std::string_view value, bool copied = false);
   bool reserve_values(Slot &slot, size_t required);
   void release_slot(int index);
+  static void resize_links(Slot &slot, Channel &entry, size_t size);
   void remove_value(Slot &slot, Channel &channel);
   bool index_dependencies(Slot &slot);
+  void index_attributes(Slot &slot, const PageStore &store);
+  static PageEntityValue value_of(const Slot &slot, const Channel &entry);
   void record_preparation_peak(size_t extra = 0);
   void synchronize_connection();
   uint32_t advance_revision();
