@@ -179,7 +179,7 @@ api:
       then:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
-            id(notification_receive).execute("", "", "", 0, true, true, entity_id, fit, true);
+            id(notification_receive).execute("", "", "", 0, true, true, entity_id, fit, true, false, true);
     - action: send_image_entity_notification_with_title
       description: Show a Home Assistant image or camera snapshot with a title.
       variables:
@@ -193,7 +193,7 @@ api:
       then:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
-            id(notification_receive).execute(title, "", "", 0, true, true, entity_id, fit, true);
+            id(notification_receive).execute(title, "", "", 0, true, true, entity_id, fit, true, false, true);
     - action: send_image_entity_notification_with_caption
       description: Show a Home Assistant image or camera snapshot with a title and message, using the panel's Notification image fit setting.
       variables:
@@ -211,7 +211,7 @@ api:
       then:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
-            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, fit, true);
+            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, fit, true, false, true);
     - action: send_image_url_notification
       description: Show an image from a URL with a title and message, using the panel's Notification image fit and timeout settings.
       variables:
@@ -224,7 +224,7 @@ api:
       then:
         - lambda: |-
             const bool fit = id(notification_image_fit).current_option() != "Fill";
-            id(notification_receive).execute(title, message, "", 0, true, true, image_url, fit, false);
+            id(notification_receive).execute(title, message, "", 0, true, true, image_url, fit, false, false, true);
     - action: send_image_notification
       description: Show an image notification with a sizing mode and message ID, using the panel's Notification timeout setting.
       variables:
@@ -238,7 +238,7 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing == "fit", false);
+            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing == "fit", false, false, true);
     - action: send_expiring_image_notification
       description: Show an image notification with a timeout for this message.
       variables:
@@ -256,4 +256,4 @@ api:
         message_id: string
       then:
         - lambda: |-
-            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing == "fit", false);
+            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing == "fit", false, false, true);
