@@ -192,12 +192,13 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             const showId = !!query && !key.includes(query);
             if (showId && !id.toLowerCase().includes(query) &&
                 !String(record?.device_name || "").toLowerCase().includes(query)) continue;
-            suggestions.push({ value: id, label, location, key, showId });
+            const context = [record?.device_name, location].filter(name => name && name !== label).join(" · ");
+            suggestions.push({ value: id, label, location, context, key, showId });
         }
         suggestions.sort((a, b) => Number(!a.location) - Number(!b.location)
             || a.location.localeCompare(b.location) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
-        return suggestions.map(({ value, label, location, key, showId }) => ({
-            value, label, location, showValue: showId || counts.get(key)! > 1,
+        return suggestions.map(({ value, label, location, context, key, showId }) => ({
+            value, label, location, context, showValue: showId || counts.get(key)! > 1,
         }));
     }
     let nextPickerId = 0;
@@ -246,10 +247,19 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function pickerHasFocus(input: any): boolean {
         return document.activeElement === input || !!input._entityDropdown?.contains(document.activeElement);
     }
+    function entityArea(input: any): string {
+        if (input._entityRoomScope === "all") return "";
+        return input._entityRoomScope?.startsWith("area:")
+            ? input._entityRoomScope.slice(5) : input._entityPanelRoom || "";
+    }
+    function showSelectedEntityLabel(input: any) {
+        if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
+            input.value = input._entityDisplayValue;
+    }
     function scheduleEntitySearch(input: any, query: string, cursor = 0) {
-        if (!entityCatalog) return;
+        if (!entityCatalog || input._entityRoomPending) return;
         const domains: string[] = input._entityDomains.slice();
-        const area = input._entityArea || "";
+        const area = entityArea(input);
         const key = JSON.stringify([query, domains, area]);
         if (!cursor) {
             if (input._remoteEntityKey === key) return;
@@ -305,20 +315,24 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         dropdown.replaceChildren();
         scheduleEntitySearch(input, remoteQuery);
         const query = remoteQuery.toLowerCase();
-        const area = input._entityArea || "";
+        const area = entityArea(input);
         const areas = [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
         if (area && !areas.includes(area)) areas.unshift(area);
         const allItems = entitySuggestions(input._entityDomains, query, input._entityIds);
         const items = area ? allItems.filter(item => item.location === area) : allItems;
-        if (entityCatalog && areas.length) {
+        const panelRoom = input._entityPanelRoom;
+        if (entityCatalog && (panelRoom || areas.length)) {
             const room = document.createElement("select");
             room.setAttribute("aria-label", "Filter Home Assistant entities by room");
             room.className = "sp-entity-catalog-retry";
-            room.add(new Option("All rooms", ""));
-            for (const name of areas) room.add(new Option(name, name));
-            room.value = area;
+            if (panelRoom) room.add(new Option(`This room (${panelRoom})`, "local"));
+            room.add(new Option("All rooms", "all"));
+            for (const name of areas) {
+                if (name !== panelRoom) room.add(new Option(name, `area:${name}`));
+            }
+            room.value = area && area === panelRoom ? "local" : area ? `area:${area}` : "all";
             room.addEventListener("change", () => {
-                input._entityArea = room.value;
+                input._entityRoomScope = room.value;
                 input._entityDropdown.scrollTop = 0;
                 input.focus();
                 refreshEntityDatalist(input);
@@ -363,6 +377,12 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 name.className = "sp-entity-option-name";
                 name.textContent = item.label;
                 option.appendChild(name);
+                if (item.context) {
+                    const context = document.createElement("span");
+                    context.className = "sp-entity-option-location";
+                    context.textContent = item.context;
+                    option.appendChild(context);
+                }
                 if (item.showValue) {
                     const id = document.createElement("span");
                     id.className = "sp-entity-option-id";
@@ -371,6 +391,8 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 }
                 option.addEventListener("click", () => {
                     input._entitySuppressDropdown = true;
+                    input._entityValue = item.value;
+                    input._entityDisplayValue = item.label;
                     input.value = item.value;
                     rememberEntityName(item.value, item.label || titleFromEntityId(item.value));
                     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -387,10 +409,11 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (rendered < items.length && dropdown.scrollTop + dropdown.clientHeight >= dropdown.scrollHeight - 100)
                 appendOptions();
         };
-        if (input._remoteEntityLoading) {
+        if (input._remoteEntityLoading || input._entityRoomPending) {
             var loading: any = document.createElement("div");
             loading.className = "sp-entity-catalog-status";
-            loading.textContent = query ? "Searching Home Assistant…" : "Loading entities…";
+            loading.textContent = input._entityRoomPending ? "Checking this panel's room…"
+                : query ? "Searching Home Assistant…" : "Loading entities…";
             dropdown.appendChild(loading);
         } else if (input._remoteEntityError) {
             var error: any = document.createElement("div");
@@ -424,7 +447,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             });
             dropdown.appendChild(more);
         }
-        const open = !!(items.length || input._remoteEntityKey);
+        const open = !!(items.length || input._remoteEntityKey || input._entityRoomPending);
         dropdown.classList.toggle("sp-open", open);
         input.setAttribute("aria-expanded", String(open));
         dropdown.scrollTop = scroll;
@@ -440,6 +463,18 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         queueMicrotask(() => ensureEntityDropdown(input));
         function openPicker() {
             ensureEntityDropdown(input);
+            if (input._entityValue && input.value === input._entityDisplayValue) {
+                input.value = input._entityValue;
+                input.select();
+            }
+            if (entityCatalog && !input._entityRoomPending) {
+                input._entityRoomPending = true;
+                void entityCatalog.panelRoom().then(room => {
+                    input._entityPanelRoom = room;
+                    input._entityRoomPending = false;
+                    refreshEntityDatalist(input);
+                });
+            }
             // Browsing an already configured field must not change its ID.
             if (!input._entityDropdown.classList.contains("sp-open")) input._entityBrowsing = true;
             input._entityDropdown.scrollTop = 0;
@@ -450,6 +485,10 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (!input._entityDropdown?.classList.contains("sp-open")) openPicker();
         });
         input.addEventListener("input", () => {
+            if (input._entityValue && input.value !== input._entityValue) {
+                input._entityValue = "";
+                input._entityDisplayValue = "";
+            }
             input._entityBrowsing = false;
             if (input._entityDropdown) input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
@@ -463,6 +502,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 return;
             }
             closeEntityDropdown(input);
+            showSelectedEntityLabel(input);
         }
         input.addEventListener("blur", closeAfterBlur);
         input.addEventListener("keydown", (event: KeyboardEvent) => {
@@ -501,7 +541,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function entityValue(this: any, input?: any) {
         if (!input)
             return "";
-        return input.value || "";
+        return input.value === input._entityDisplayValue ? input._entityValue : input.value || "";
     }
     function rememberEntityPostPath(this: any, data?: any) {
         var preferred: any = parseEntityId(data && data.name_id) || parseEntityId(data && data.id);
