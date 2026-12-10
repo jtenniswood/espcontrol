@@ -617,6 +617,58 @@ public:
     return owner ? active().field(*owner, CardField::LABEL)
                  : std::string_view{};
   }
+  std::string visible_page_path() const override {
+    if (!navigation_ready() || renderer_.suspended() || critical_active() ||
+        espcontrol::screensaver_pin().locked() ||
+        !grid_renders_cards(grid_display_) ||
+        (!platform_.grid_active() && !platform_.grid_dimmed()))
+      return {};
+
+    struct Folder {
+      const CardDefinition *card{nullptr};
+      bool repeated_label{false};
+    };
+    std::array<Folder, 2> folders{};
+    size_t count = 0;
+    for (auto id = active_page(); id != 0;) {
+      const auto *page = active().page(id);
+      if (!page || !page->navigable || count == folders.size()) return {};
+      const auto *owner = active().card(page->owner);
+      if (!owner) return {};
+      const auto *parent = active().page(page->parent);
+      if (!parent) return {};
+      const auto label = trim(active().field(*owner, CardField::LABEL));
+      bool repeated_label = false;
+      if (!label.empty()) {
+        for (const auto sibling_id : parent->runtime_cards()) {
+          if (sibling_id == page->owner) continue;
+          const auto *sibling = active().card(sibling_id);
+          const auto *target = sibling ? active().page(sibling->target) : nullptr;
+          if (target && target->navigable &&
+              equal(label, trim(active().field(*sibling, CardField::LABEL)))) {
+            repeated_label = true;
+            break;
+          }
+        }
+      }
+      folders[count++] = {owner, repeated_label};
+      id = page->parent;
+    }
+    std::string path("Home");
+    while (count) {
+      const auto &folder = folders[--count];
+      const auto label = trim(active().field(*folder.card, CardField::LABEL));
+      path += " / ";
+      if (label.empty()) {
+        path += "Folder " + std::to_string(folder.card->slot);
+      } else {
+        path.append(label);
+        if (folder.repeated_label)
+          path += " [slot " + std::to_string(folder.card->slot) + "]";
+      }
+    }
+    return path;
+  }
   bool critical_active() const override {
     return !stopped_ && alarm_.memory().critical;
   }
@@ -634,7 +686,7 @@ public:
   bool open_subpage(std::string_view label) override {
     if (!remote_allowed())
       return false;
-    return request_page(folder_target(label));
+    return request_page(folder_target(label), true);
   }
   bool close_subpage() override {
     if (!navigation_ready() || critical_active())
@@ -653,7 +705,7 @@ public:
       return false;
     const auto target = trim(text);
     if (equal(target, "home") || equal(target, "main"))
-      return home();
+      return request_page(0, true);
     CardId card = NO_CARD;
     for (size_t shell = 0; shell < Slots; ++shell) {
       const auto cell = renderer_.cell(0, shell);
@@ -807,6 +859,7 @@ private:
     PageId page{NO_PAGE};
     CardId card{NO_CARD};
     uint32_t connection{0};
+    bool remote_page{false};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
   static std::string_view trim(std::string_view text) {
@@ -902,11 +955,12 @@ private:
     covered_ = true;
     input_.cover(true);
   }
-  bool request_page(PageId page) {
+  bool request_page(PageId page, bool remote = false) {
     const auto *definition = active().page(page);
     if (!navigation_ready() || !definition || !definition->navigable)
       return false;
-    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD, 0};
+    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD,
+                   remote ? connection_generation() : 0, remote};
     close_requested_ = true;
     cover_for_request();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
@@ -931,6 +985,8 @@ private:
     const auto request = ui_request_;
     ui_request_ = {};
     if (critical_active() ||
+        (request.remote_page &&
+         (request.connection != connection_generation() || !remote_allowed())) ||
         (request.kind == UiKind::ACTIVATE &&
          (request.connection != connection_generation() || !remote_allowed() ||
           !platform_.input_allowed())))
