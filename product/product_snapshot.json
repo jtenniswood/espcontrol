@@ -12,7 +12,7 @@
     "deviceProfiles": 10,
     "cardTypes": 45,
     "entityNames": 119,
-    "icons": 503,
+    "icons": 504,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -8642,7 +8642,8 @@
       {
         "name": "Battery 10%",
         "codepoint": "F007A",
-        "mdi": "battery-10"
+        "mdi": "battery-10",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 20%",
@@ -8657,7 +8658,8 @@
       {
         "name": "Battery 40%",
         "codepoint": "F007D",
-        "mdi": "battery-40"
+        "mdi": "battery-40",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 50%",
@@ -8672,7 +8674,8 @@
       {
         "name": "Battery 70%",
         "codepoint": "F0080",
-        "mdi": "battery-70"
+        "mdi": "battery-70",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery 80%",
@@ -8702,7 +8705,8 @@
       {
         "name": "Battery Charging 70",
         "codepoint": "F089E",
-        "mdi": "battery-charging-70"
+        "mdi": "battery-charging-70",
+        "hiddenInPicker": true
       },
       {
         "name": "Battery High",
@@ -9412,6 +9416,12 @@
       {
         "name": "Lightbulb On 50",
         "codepoint": "F1A52",
+        "mdi": "lightbulb-on-50",
+        "hiddenInPicker": true
+      },
+      {
+        "name": "Lightbulb in Circle",
+        "codepoint": "F1A52",
         "mdi": "lightbulb-on-50"
       },
       {
@@ -9591,8 +9601,8 @@
       },
       {
         "name": "Oven",
-        "codepoint": "F04DE",
-        "mdi": "stove"
+        "codepoint": "F4081",
+        "mdi": "material-symbol-oven"
       },
       {
         "name": "Palette",

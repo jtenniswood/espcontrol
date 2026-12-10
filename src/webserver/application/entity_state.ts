@@ -174,65 +174,34 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return titleFromEntityId(entityId);
         return names.join(" / ");
     }
-    function entitySuggestions(this: any, domains?: any) {
-        rememberConfiguredEntities();
-        var allowed: any = {};
-        (domains || []).forEach(function (this: any, domain?: any) { allowed[domain] = true; });
-        var ids: any = [];
-        for (var id in state.entityNames) {
-            var parsed: any = parseHomeAssistantEntity(id);
-            if (!parsed)
-                continue;
-            if (domains && domains.length && !allowed[parsed.domain])
-                continue;
-            ids.push(id);
+    function entitySuggestions(domains: readonly string[] = [], query = "", catalog?: Set<string>) {
+        if (!catalog) rememberConfiguredEntities();
+        const records = state.entityCatalogRecords;
+        const ids = catalog ?? new Set([...Object.keys(state.entityNames), ...Object.keys(records)]);
+        const counts = new Map<string, number>();
+        const suggestions = [];
+        for (const id of ids) {
+            const parsed = parseHomeAssistantEntity(id);
+            if (!parsed || (domains.length && !domains.includes(parsed.domain))) continue;
+            const record = records[id];
+            if (record?.hidden || record?.disabled) continue;
+            const label = String(record?.name || optionLabelForEntity(id));
+            const location = String(record?.area_name || "").trim();
+            const key = (label + "\u0000" + location).toLowerCase();
+            counts.set(key, (counts.get(key) || 0) + 1);
+            const showId = !!query && !key.includes(query);
+            if (showId && !id.toLowerCase().includes(query) &&
+                !String(record?.device_name || "").toLowerCase().includes(query)) continue;
+            const context = [record?.device_name, location].filter(name => name && name !== label).join(" · ");
+            suggestions.push({ value: id, label, location, context, key, showId });
         }
-        ids.sort(function (this: any, a?: any, b?: any) {
-            var al: any = optionLabelForEntity(a).toLowerCase();
-            var bl: any = optionLabelForEntity(b).toLowerCase();
-            if (al === bl)
-                return a.localeCompare(b);
-            return al.localeCompare(bl);
-        });
-        var records: any = state.entityCatalogRecords || {};
-        Object.keys(records).forEach(function (this: any, id?: any) {
-            var parsed: any = parseHomeAssistantEntity(id);
-            if (!parsed || (domains && domains.length && !allowed[parsed.domain]) || ids.indexOf(id) !== -1)
-                return;
-            var record: any = records[id];
-            // Hidden and disabled entities are available through an explicit
-            // manual ID, but should not crowd the normal picker results.
-            if (record && (record.hidden || record.disabled))
-                return;
-            ids.push(id);
-        });
-        ids.sort(function (this: any, a?: any, b?: any) {
-            var al: any = optionLabelForEntity(a).toLowerCase();
-            var bl: any = optionLabelForEntity(b).toLowerCase();
-            return al === bl ? a.localeCompare(b) : al.localeCompare(bl);
-        });
-        var presentationCounts: any = {};
-        ids.forEach(function (this: any, id?: any) {
-            var record: any = records[id];
-            var label: any = record && record.name ? String(record.name) : optionLabelForEntity(id);
-            var location: any = record && record.area_name ? String(record.area_name) : "";
-            var key: any = (label + "\u0000" + location).toLowerCase();
-            presentationCounts[key] = (presentationCounts[key] || 0) + 1;
-        });
-        return ids.map(function (this: any, id?: any) {
-            var record: any = records[id];
-            var label: any = record && record.name ? String(record.name) : optionLabelForEntity(id);
-            var location: any = record && record.area_name ? String(record.area_name) : "";
-            var key: any = (label + "\u0000" + location).toLowerCase();
-            return {
-                value: id,
-                label: label,
-                location: location,
-                context: [record?.device_name, location].filter((name) => name && name !== label).join(" · "),
-                showValue: presentationCounts[key] > 1,
-            };
-        });
+        suggestions.sort((a, b) => Number(!a.location) - Number(!b.location)
+            || a.location.localeCompare(b.location) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
+        return suggestions.map(({ value, label, location, context, key, showId }) => ({
+            value, label, location, context, showValue: showId || counts.get(key)! > 1,
+        }));
     }
+    let nextPickerId = 0;
     function ensureEntityDropdown(this: any, input?: any) {
         if (!input || input._entityDropdown || !input.parentNode)
             return;
@@ -242,250 +211,327 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         wrap.appendChild(input);
         var dropdown: any = document.createElement("div");
         dropdown.className = "sp-entity-dropdown";
+        dropdown.id = "sp-entity-list-" + ++nextPickerId;
+        dropdown.setAttribute("role", "listbox");
+        input.setAttribute("role", "combobox");
+        input.setAttribute("aria-autocomplete", "list");
+        input.setAttribute("aria-expanded", "false");
+        input.setAttribute("aria-controls", dropdown.id);
+        // Pressing a heading should not blur the field.
+        dropdown.addEventListener("mousedown", (event: MouseEvent) => {
+            if (!(event.target instanceof HTMLSelectElement)) event.preventDefault();
+        });
         wrap.appendChild(dropdown);
         input._entityDropdown = dropdown;
     }
-    function closeEntityDropdown(this: any, input?: any) {
-        if (input && input._entityDropdown)
-            input._entityDropdown.classList.remove("sp-open");
+    function cancelEntitySearch(input: any) {
+        clearTimeout(input._remoteEntityTimer);
+        input._remoteEntityAbort?.abort();
+        input._remoteEntityAbort = null;
+        input._remoteEntityKey = "";
+        input._remoteEntityError = null;
+        input._remoteEntityLoading = false;
     }
-    function showSelectedEntityLabel(this: any, input?: any) {
-        if (!input || !input._entityValue || !input._entityDisplayValue || document.activeElement === input)
-            return;
-        if (String(input.value || "") === String(input._entityValue))
-            input.value = input._entityDisplayValue;
+    function closeEntityDropdown(input: any) {
+        if (!input) return;
+        cancelEntitySearch(input);
+        input.removeAttribute("aria-activedescendant");
+        input.setAttribute("aria-expanded", "false");
+        const list = input._entityDropdown;
+        if (list) {
+            list.classList.remove("sp-open");
+            list.onscroll = null;
+            list.replaceChildren();
+        }
+    }
+    function pickerHasFocus(input: any): boolean {
+        return document.activeElement === input || !!input._entityDropdown?.contains(document.activeElement);
     }
     function entityArea(input: any): string {
         if (input._entityRoomScope === "all") return "";
         return input._entityRoomScope?.startsWith("area:")
             ? input._entityRoomScope.slice(5) : input._entityPanelRoom || "";
     }
-    function resetEntitySearch(input: any): void {
-        input._remoteEntityError = null;
-        input._remoteEntityRetryRequired = false;
-        input._remoteEntityCompleteQuery = null;
-        input._remoteEntityNextCursor = null;
-        input._remoteEntityLoadMore = false;
-        input._entityVisibleCount = 12;
-        if (input._remoteEntityTimer) {
-            clearTimeout(input._remoteEntityTimer);
-            input._remoteEntityTimer = null;
-            input._remoteEntityLoading = false;
+    function showSelectedEntityLabel(input: any) {
+        if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
+            input.value = input._entityDisplayValue;
+    }
+    function scheduleEntitySearch(input: any, query: string, cursor = 0) {
+        if (!entityCatalog || input._entityRoomPending) return;
+        const domains: string[] = input._entityDomains.slice();
+        const area = entityArea(input);
+        const key = JSON.stringify([query, domains, area]);
+        if (!cursor) {
+            if (input._remoteEntityKey === key) return;
+            cancelEntitySearch(input);
+            input._remoteEntityKey = key;
+            input._remoteEntityNextCursor = null;
+            input._entityIds = undefined;
         }
-        input._remoteEntityQuery = null;
+        if (input._remoteEntityLoading) return;
+        input._remoteEntityLoading = true;
+        const controller = input._remoteEntityAbort = new AbortController();
+        const active = () => !controller.signal.aborted && pickerHasFocus(input);
+        input._remoteEntityTimer = setTimeout(async () => {
+            await input._remoteEntityRequest;
+            if (!active()) return;
+            input._remoteEntityRequest = entityCatalog.searchPage(query, domains, { area, signal: controller.signal }, cursor)
+                .then(page => {
+                    if (!active()) return;
+                    const ids: Set<string> = input._entityIds ?? new Set<string>();
+                    for (const record of page.entities) {
+                        rememberEntityRecord(record);
+                        ids.add(record.entity_id);
+                    }
+                    input._entityIds = ids;
+                    input._remoteEntityNextCursor = page.next_cursor;
+                })
+                .catch(error => {
+                    if (!active()) return;
+                    input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                        ? "Update the EspControl integration to browse entities, or enter an entity ID."
+                        : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
+                });
+            await input._remoteEntityRequest;
+            if (!active()) return;
+            input._remoteEntityLoading = false;
+            refreshEntityDatalist(input);
+        }, cursor ? 0 : 180);
     }
     function refreshEntityDatalist(this: any, input?: any) {
-        if (!input)
-            return;
+        if (!input || !pickerHasFocus(input)) return;
         ensureEntityDropdown(input);
         var dropdown: any = input._entityDropdown;
         if (!dropdown)
             return;
-        if (dropdown.contains(document.activeElement)) return;
         if (input._entitySuppressDropdown) {
             closeEntityDropdown(input);
             return;
         }
-        dropdown.innerHTML = "";
-        var query: any = String(input.value || "").trim().toLowerCase();
+        const remoteQuery = input._entityBrowsing ? "" : input.value.trim();
+        const scroll = dropdown.scrollTop;
+        const previousCount = scroll ? dropdown.querySelectorAll(".sp-entity-option").length : 0;
+        input.removeAttribute("aria-activedescendant");
+        dropdown.replaceChildren();
+        scheduleEntitySearch(input, remoteQuery);
+        const query = remoteQuery.toLowerCase();
         const area = entityArea(input);
+        const areas = [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
+        if (area && !areas.includes(area)) areas.unshift(area);
+        const allItems = entitySuggestions(input._entityDomains, query, input._entityIds);
+        const items = area ? allItems.filter(item => item.location === area) : allItems;
         const panelRoom = input._entityPanelRoom;
-        const remoteQuery = String(input.value || "").trim();
-        const searchKey = JSON.stringify([remoteQuery, area]);
-        var queryMatches: any = entitySuggestions(input._entityDomains || []).filter(function (this: any, item?: any) {
-            if (!query)
-                return true;
-            return item.value.toLowerCase().indexOf(query) !== -1 ||
-                item.label.toLowerCase().indexOf(query) !== -1 ||
-                item.context.toLowerCase().indexOf(query) !== -1;
-        });
-        const items = area ? queryMatches.filter((item: { location: string }) => item.location === area) : queryMatches;
-        const areas = [...new Set<string>(queryMatches.map((item: { location: string }) => item.location).filter(Boolean))].sort();
-        if (area && area !== panelRoom && !areas.includes(area)) areas.unshift(area);
         if (entityCatalog && (panelRoom || areas.length)) {
             const room = document.createElement("select");
             room.setAttribute("aria-label", "Filter Home Assistant entities by room");
             room.className = "sp-entity-catalog-retry";
             if (panelRoom) room.add(new Option(`This room (${panelRoom})`, "local"));
             room.add(new Option("All rooms", "all"));
-            areas.filter((name) => name !== panelRoom)
-                .forEach((name) => room.add(new Option(name, `area:${name}`)));
-            room.value = area === panelRoom ? "local" : area ? `area:${area}` : "all";
+            for (const name of areas) {
+                if (name !== panelRoom) room.add(new Option(name, `area:${name}`));
+            }
+            room.value = area && area === panelRoom ? "local" : area ? `area:${area}` : "all";
             room.addEventListener("change", () => {
                 input._entityRoomScope = room.value;
-                resetEntitySearch(input);
+                input._entityDropdown.scrollTop = 0;
                 input.focus();
                 refreshEntityDatalist(input);
             });
+            room.addEventListener("blur", () => {
+                queueMicrotask(() => {
+                    if (!pickerHasFocus(input)) closeEntityDropdown(input);
+                });
+            });
             dropdown.appendChild(room);
         }
-        var visibleCount = input._entityVisibleCount || 12;
-        items.slice(0, visibleCount).forEach(function (this: any, item?: any) {
-            const option = document.createElement("button");
-            option.type = "button";
-            option.className = "sp-entity-option";
-            var name: any = document.createElement("span");
-            name.className = "sp-entity-option-name";
-            name.textContent = item.label;
-            option.appendChild(name);
-            if (item.context) {
-                var location: any = document.createElement("span");
-                location.className = "sp-entity-option-location";
-                location.textContent = item.context;
-                option.appendChild(location);
+        const groups = document.createElement("div");
+        dropdown.appendChild(groups);
+        let group: HTMLElement;
+        let currentArea: string | undefined;
+        let rendered = 0;
+        function appendOptions() {
+            // Bound the initial DOM work even on installations with thousands
+            // of sensors. Filtering always searches the entire result set.
+            const end = Math.min(items.length, Math.max(previousCount, rendered + 80));
+            for (; rendered < end; rendered++) {
+                const item = items[rendered]!;
+                if (currentArea !== item.location) {
+                    currentArea = item.location;
+                    group = document.createElement("div");
+                    group.setAttribute("role", "group");
+                    const heading = document.createElement("div");
+                    heading.className = "sp-entity-area";
+                    heading.textContent = currentArea || "No area";
+                    group.setAttribute("aria-label", heading.textContent);
+                    group.appendChild(heading);
+                    groups.appendChild(group);
+                }
+                const option = document.createElement("button");
+                option.type = "button";
+                option.className = "sp-entity-option";
+                option.title = item.value;
+                option.id = dropdown.id + "-" + rendered;
+                option.tabIndex = -1;
+                option.setAttribute("role", "option");
+                const name = document.createElement("span");
+                name.className = "sp-entity-option-name";
+                name.textContent = item.label;
+                option.appendChild(name);
+                if (item.context) {
+                    const context = document.createElement("span");
+                    context.className = "sp-entity-option-location";
+                    context.textContent = item.context;
+                    option.appendChild(context);
+                }
+                if (item.showValue) {
+                    const id = document.createElement("span");
+                    id.className = "sp-entity-option-id";
+                    id.textContent = item.value;
+                    option.appendChild(id);
+                }
+                option.addEventListener("click", () => {
+                    input._entitySuppressDropdown = true;
+                    input._entityValue = item.value;
+                    input._entityDisplayValue = item.label;
+                    input.value = item.value;
+                    rememberEntityName(item.value, item.label || titleFromEntityId(item.value));
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                    input.dispatchEvent(new Event("change", { bubbles: true }));
+                    closeEntityDropdown(input);
+                    input._entitySuppressDropdown = false;
+                    input.blur();
+                });
+                group.appendChild(option);
             }
-            if (item.showValue) {
-                var id: any = document.createElement("span");
-                id.className = "sp-entity-option-id";
-                id.textContent = item.value;
-                option.appendChild(id);
-            }
-            option.addEventListener("mousedown", (event) => event.preventDefault());
-            option.addEventListener("click", function (this: any) {
-                input._entitySuppressDropdown = true;
-                input._entityValue = item.value;
-                input._entityDisplayValue = item.label;
-                input.value = item.value;
-                rememberEntityName(item.value, item.label || titleFromEntityId(item.value));
-                input.dispatchEvent(new Event("input", { bubbles: true }));
-                input.dispatchEvent(new Event("change", { bubbles: true }));
-                closeEntityDropdown(input);
-                input._entitySuppressDropdown = false;
-                input.blur();
-                setTimeout(function (this: any) { showSelectedEntityLabel(input); }, 0);
-            });
-            dropdown.appendChild(option);
-        });
+        }
+        appendOptions();
+        dropdown.onscroll = () => {
+            if (rendered < items.length && dropdown.scrollTop + dropdown.clientHeight >= dropdown.scrollHeight - 100)
+                appendOptions();
+        };
         if (input._remoteEntityLoading || input._entityRoomPending) {
             var loading: any = document.createElement("div");
             loading.className = "sp-entity-catalog-status";
-            loading.textContent = input._entityRoomPending ? "Checking this panel's room…" : "Searching Home Assistant…";
+            loading.textContent = input._entityRoomPending ? "Checking this panel's room…"
+                : query ? "Searching Home Assistant…" : "Loading entities…";
             dropdown.appendChild(loading);
         } else if (input._remoteEntityError) {
             var error: any = document.createElement("div");
             error.className = "sp-entity-catalog-error";
             error.textContent = String(input._remoteEntityError);
             dropdown.appendChild(error);
-            const retry = document.createElement("button");
+            var retry: any = document.createElement("button");
             retry.type = "button";
             retry.className = "sp-entity-catalog-retry";
             retry.textContent = "Retry search";
-            retry.addEventListener("mousedown", (event) => event.preventDefault());
             retry.addEventListener("click", () => {
-                resetEntitySearch(input);
-                input.focus();
+                input._remoteEntityKey = "";
                 refreshEntityDatalist(input);
             });
             dropdown.appendChild(retry);
-        } else if (!items.length && input._remoteEntityCompleteQuery === searchKey) {
+        } else if (!items.length) {
             var empty: any = document.createElement("div");
             empty.className = "sp-entity-catalog-status";
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
-        const hasNextPage = input._remoteEntityCompleteQuery === searchKey &&
-            Number.isInteger(input._remoteEntityNextCursor);
         if (!input._remoteEntityLoading && !input._remoteEntityError &&
-            (items.length > visibleCount || hasNextPage)) {
+            Number.isInteger(input._remoteEntityNextCursor)) {
             const more = document.createElement("button");
             more.type = "button";
             more.className = "sp-entity-catalog-retry";
             more.textContent = "More results";
-            more.addEventListener("mousedown", (event) => event.preventDefault());
-            more.addEventListener("click", function () {
-                input._entityVisibleCount = visibleCount + 12;
-                if (items.length <= visibleCount && hasNextPage) {
-                    input._remoteEntityLoadMore = true;
-                }
-                input.focus();
+            more.addEventListener("click", () => {
+                scheduleEntitySearch(input, remoteQuery, input._remoteEntityNextCursor);
                 refreshEntityDatalist(input);
             });
             dropdown.appendChild(more);
         }
-        dropdown.classList.toggle("sp-open", document.activeElement === input && dropdown.childElementCount > 0);
-        if (document.activeElement !== input || !entityCatalog || input._entityRoomPending ||
-            input._remoteEntityRetryRequired || input._remoteEntityRequest || input._remoteEntityTimer ||
-            (input._remoteEntityQuery === searchKey && !input._remoteEntityLoadMore)) return;
-        const cursor = input._remoteEntityLoadMore ? input._remoteEntityNextCursor : 0;
-        input._remoteEntityLoadMore = false;
-        input._remoteEntityQuery = searchKey;
-        input._remoteEntityLoading = true;
-        input._remoteEntityError = null;
-        const domains = (input._entityDomains || []).slice();
-        input._remoteEntityTimer = setTimeout(() => {
-            input._remoteEntityTimer = null;
-            const isCurrent = () => String(input.value || "").trim() === remoteQuery &&
-                entityArea(input) === area;
-            input._remoteEntityRequest = entityCatalog.searchPage(remoteQuery, domains, { area }, cursor)
-                .then((page) => {
-                    if (!isCurrent()) return;
-                    input._remoteEntityCompleteQuery = searchKey;
-                    input._remoteEntityNextCursor = page.next_cursor;
-                    page.entities.forEach(rememberEntityRecord);
-                })
-                .catch((error) => {
-                    if (!isCurrent()) return;
-                    input._remoteEntityRetryRequired = true;
-                    input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                        ? "Home Assistant entity search requires a compatible EspControl integration. Enter an entity ID manually or update the integration."
-                        : "Home Assistant entity search is unavailable. Check the ESPHome connection and retry.";
-                })
-                .finally(() => {
-                    input._remoteEntityRequest = null;
-                    input._remoteEntityLoading = false;
-                    if (!isCurrent()) input._remoteEntityQuery = null;
-                    refreshEntityDatalist(input);
-                });
-            refreshEntityDatalist(input);
-        }, 180);
+        const open = !!(items.length || input._remoteEntityKey || input._entityRoomPending);
+        dropdown.classList.toggle("sp-open", open);
+        input.setAttribute("aria-expanded", String(open));
+        dropdown.scrollTop = scroll;
+        if (open) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any) {
-        if (!input || input._entitySuggestionsAttached)
-            return input;
+        if (!input || input._entitySuggestionsAttached) return input;
         input._entityDomains = domains || [];
         input._entitySuggestionsAttached = true;
-        input._remoteEntityQuery = null;
-        input._remoteEntityCompleteQuery = null;
-        input._remoteEntityRetryRequired = false;
-        input._remoteEntityLoading = false;
-        input.addEventListener("focus", function (this: any) {
-            if (input._entityValue && input._entityDisplayValue && input.value === input._entityDisplayValue) {
+        input._remoteEntityKey = "";
+        // Build the wrapper after the caller attaches the field. Moving an
+        // already focused input into it would interrupt the first keystroke.
+        queueMicrotask(() => ensureEntityDropdown(input));
+        function openPicker() {
+            ensureEntityDropdown(input);
+            if (input._entityValue && input.value === input._entityDisplayValue) {
                 input.value = input._entityValue;
                 input.select();
             }
             if (entityCatalog && !input._entityRoomPending) {
                 input._entityRoomPending = true;
-                void entityCatalog.panelRoom().then((room) => {
-                    const previous = entityArea(input);
+                void entityCatalog.panelRoom().then(room => {
                     input._entityPanelRoom = room;
                     input._entityRoomPending = false;
-                    if (entityArea(input) !== previous) resetEntitySearch(input);
                     refreshEntityDatalist(input);
                 });
             }
+            // Browsing an already configured field must not change its ID.
+            if (!input._entityDropdown.classList.contains("sp-open")) input._entityBrowsing = true;
+            input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
+        }
+        input.addEventListener("focus", openPicker);
+        input.addEventListener("click", () => {
+            if (!input._entityDropdown?.classList.contains("sp-open")) openPicker();
         });
-        input.addEventListener("input", function (this: any) {
-            if (input._entityValue && String(input.value || "") !== String(input._entityValue)) {
+        input.addEventListener("input", () => {
+            if (input._entityValue && input.value !== input._entityValue) {
                 input._entityValue = "";
                 input._entityDisplayValue = "";
             }
-            resetEntitySearch(input);
-            rememberEntityName(input.value, optionLabelForEntity(input.value));
+            input._entityBrowsing = false;
+            if (input._entityDropdown) input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
         });
-        input.addEventListener("blur", function (this: any) {
-            setTimeout(function (this: any) {
-                if (document.activeElement !== input && !input._entityDropdown?.contains(document.activeElement))
-                    closeEntityDropdown(input);
-            }, 120);
-            setTimeout(function (this: any) { showSelectedEntityLabel(input); }, 0);
-        });
-        input.addEventListener("keydown", function (this: any, e?: any) {
-            if (e.key === "Escape")
+        function closeAfterBlur() {
+            if (pickerHasFocus(input)) return;
+            // Collapsing the inline list moves nearby controls. Keep the pressed
+            // control in place until the browser has delivered its click.
+            if (document.body.matches(":active")) {
+                requestAnimationFrame(closeAfterBlur);
+                return;
+            }
+            closeEntityDropdown(input);
+            showSelectedEntityLabel(input);
+        }
+        input.addEventListener("blur", closeAfterBlur);
+        input.addEventListener("keydown", (event: KeyboardEvent) => {
+            const list: HTMLElement = input._entityDropdown;
+            if (!list?.classList.contains("sp-open")) return;
+            if (event.key === "Escape") {
+                event.preventDefault();
                 closeEntityDropdown(input);
+                return;
+            }
+            if (event.key !== "Enter" && event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+            const selected = list.querySelector<HTMLElement>('[aria-selected="true"]');
+            if (event.key === "Enter") {
+                if (selected) {
+                    event.preventDefault();
+                    selected.click();
+                }
+                return;
+            }
+            event.preventDefault();
+            const rows = list.getElementsByClassName("sp-entity-option");
+            const index = selected ? Array.prototype.indexOf.call(rows, selected) : -1;
+            const next = rows.item(Math.max(0, index + (event.key === "ArrowDown" ? 1 : -1)));
+            if (!next) return;
+            selected?.removeAttribute("aria-selected");
+            next.setAttribute("aria-selected", "true");
+            input.setAttribute("aria-activedescendant", next.id);
+            next.scrollIntoView({ block: "nearest" });
         });
-        refreshEntityDatalist(input);
         return input;
     }
     function entityInput(this: any, id?: any, value?: any, placeholder?: any, domains?: any) {
@@ -495,7 +541,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function entityValue(this: any, input?: any) {
         if (!input)
             return "";
-        return input._entityValue || input.value || "";
+        return input.value === input._entityDisplayValue ? input._entityValue : input.value || "";
     }
     function rememberEntityPostPath(this: any, data?: any) {
         var preferred: any = parseEntityId(data && data.name_id) || parseEntityId(data && data.id);

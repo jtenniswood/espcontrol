@@ -317,6 +317,47 @@ void profile(const DeviceUiLimits &limits) {
   Fixture folder_mower(limits,"lawn_mower.garden;Garden;;;indicator;;subpage;;subpage_kind=lawn_mower");assert(prepare_basic_card(folder_mower.store,0,definition));assert(definition.folder_mode==BasicFolderMode::MOWER);
   assert(state.prepare(folder_mower.store));state.activate_prepared(folder_mower.store);subs.send("lawn_mower.garden","","returning");assert(read_basic_card(definition,{17,0},state).on);
   subs.send("lawn_mower.garden","","docked");assert(!read_basic_card(definition,{17,0},state).on);
+  Fixture alarm_folder(limits,"alarm_control_panel.home;Alarm;;;indicator;;subpage;;subpage_kind=alarm");
+  assert(prepare_basic_card(alarm_folder.store,0,definition));
+  assert(state.prepare(alarm_folder.store)); state.activate_prepared(alarm_folder.store);
+  subs.send("alarm_control_panel.home","","armed_away");
+  value=read_basic_card(definition,{17,0},state); assert(value.on && value.label=="Armed Away");
+  subs.send("alarm_control_panel.home","","disarmed");
+  value=read_basic_card(definition,{17,0},state); assert(!value.on && value.label=="Disarmed");
+
+  Fixture cover_folder(limits,"cover.office;Office;;;indicator;;subpage;position;subpage_kind=cover");
+  assert(prepare_basic_card(cover_folder.store,0,definition));
+  assert(state.prepare(cover_folder.store)); state.activate_prepared(cover_folder.store);
+  subs.send("cover.office","","open"); subs.send("cover.office","current_position","42");
+  value=read_basic_card(definition,{17,0},state);
+  assert(value.numeric && std::strcmp(value.number,"42")==0 && value.unit=="%");
+  subs.send("cover.office","","unavailable");
+  assert(std::strcmp(read_basic_card(definition,{17,0},state).number,"--")==0);
+
+  Fixture binary_cover(limits,"binary_sensor.blind;Blind;;;indicator;;subpage;;subpage_kind=cover");
+  assert(prepare_basic_card(binary_cover.store,0,definition));
+  assert(state.prepare(binary_cover.store)); state.activate_prepared(binary_cover.store);
+  subs.send("binary_sensor.blind","","on");
+  value=read_basic_card(definition,{17,0},state); assert(value.on && std::strcmp(value.text,"On")==0);
+
+  Fixture mower_sensor(limits,"sensor.battery;Battery;;;indicator;;subpage;;subpage_kind=lawn_mower");
+  assert(prepare_basic_card(mower_sensor.store,0,definition));
+  assert(state.prepare(mower_sensor.store)); state.activate_prepared(mower_sensor.store);
+  subs.send("sensor.battery","","75");
+  assert(std::strcmp(read_basic_card(definition,{17,0},state).text,"75")==0);
+
+  Fixture weather_folder(limits,"weather.home;Weather;;;indicator;;subpage;;subpage_kind=weather");
+  assert(prepare_basic_card(weather_folder.store,0,definition) && definition.opens_subpage());
+  assert(state.prepare(weather_folder.store)); state.activate_prepared(weather_folder.store);
+  subs.send("weather.home","","sunny");
+  assert(read_basic_card(definition,{17,0},state).label=="Sunny");
+
+  Fixture camera_folder(limits,"camera.door;Door;;;indicator;;subpage;;subpage_kind=image");
+  assert(prepare_basic_card(camera_folder.store,0,definition));
+  assert(definition.kind==BasicCardKind::IMAGE && definition.opens_subpage() && !definition.ha_input);
+  assert(state.prepare(camera_folder.store)); state.activate_prepared(camera_folder.store);
+  subs.send("camera.door","entity_picture","/door.jpg");
+  assert(state.read_attribute({17,0},"camera.door","entity_picture").value=="/door.jpg");
   Fixture children(limits,";Room;;;indicator;;subpage;;");assert(prepare_basic_card(children.store,0,definition));assert(definition.folder_mode==BasicFolderMode::CHILDREN);
   assert(basic_folder_child_indicator(toggle.store,0)=="light.test");assert(basic_folder_child_indicator(sensor.store,0).empty());
 
@@ -975,6 +1016,25 @@ void control_profile(const DeviceUiLimits &limits) {
   for(const auto &pair:{std::pair<const char *,int>{"0",100},{"100",0},{"-1e30",100},{"1e30",0},{"25prefix",75}}){transport.send("cover.room","current_position",pair.first);value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==pair.second);}
   const auto before=allocations;for(int i=0;i<1000;++i){value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==75);}assert(allocations==before);
   ++transport.generation;value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==0&&!value.on);transport.send("cover.room","","closed");value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==100);
+}
+
+void trigger_visual_profile(const DeviceUiLimits& limits) {
+  for (const auto entity : {"", "trigger_0123456789abcdef0123456789abcdef"}) {
+    for (const auto icon : {"", "Auto", "Star"}) {
+      Fixture fixture(limits, std::string(entity) + ";;" + icon + ";Auto;;;push;;");
+      BasicCardDefinition definition;
+      assert(prepare_basic_card(fixture.store, 0, definition));
+      const bool automatic = std::string_view(icon).empty() || std::string_view(icon) == "Auto";
+      assert(definition.kind == BasicCardKind::ACTION && definition.default_label &&
+             std::string_view(definition.default_label) == "Push");
+      assert(definition.icon == (automatic ? "Gesture Tap" : "Star"));
+      assert(definition.push_feedback == automatic);
+    }
+  }
+  Fixture legacy(limits, "button.doorbell;;Auto;Auto;;;push;;");
+  BasicCardDefinition definition;
+  assert(prepare_basic_card(legacy.store, 0, definition));
+  assert(!definition.default_label && definition.icon == "Auto" && !definition.push_feedback);
 }
 
 void local_relay_profile(const DeviceUiLimits& limits) {
@@ -2079,6 +2139,7 @@ int main() {
     number_layout_profile(limits);
     alarm_profile(limits);
     image_profile(limits);
+    trigger_visual_profile(limits);
     local_relay_profile(limits);
     local_sensor_profile(limits);
     option_select_profile(limits);

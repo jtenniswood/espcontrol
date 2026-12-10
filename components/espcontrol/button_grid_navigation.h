@@ -6,6 +6,7 @@
 
 #include "espcontrol_app_core.h"
 #include "grid_navigation_service.h"
+#include "lvgl_object_flags.h"
 #include "page_scene_selection.h"
 
 // Implemented by button_grid_image.h; navigation calls this when a subpage
@@ -272,6 +273,35 @@ inline std::string navigation_active_subpage_label() {
   NavigationHomeTargetEntry *parent =
       navigation_find_slot_target(navigation_active_subpage_slot());
   return parent == nullptr ? "" : parent->label;
+}
+
+inline std::string navigation_visible_dashboard_page(lv_obj_t *main_page_obj) {
+  std::string path;
+  if (!main_page_obj) return path;
+  if (espcontrol::pooled_application_selected()) {
+    if (auto *scene = espcontrol::application_scene_navigation())
+      path = scene->visible_page_path();
+  } else if (!screen_lock_enabled() && !alarm_display_takeover_active()) {
+    if (lv_scr_act() == main_page_obj) {
+      path = "Home";
+    } else if (const auto slot = navigation_active_subpage_slot(); slot > 0) {
+      const auto label = navigation_active_subpage_label();
+      path = "Home / " + (label.empty() ? "Folder " + std::to_string(slot) : label);
+      if (!label.empty()) {
+        for (const auto &sibling : navigation_home_targets()) {
+          const auto *page = navigation_find_slot(sibling.slot);
+          if (sibling.slot != slot && page && sibling.button &&
+              !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(sibling.button) &&
+              navigation_lower(sibling.label) == navigation_lower(label)) {
+            path += " [slot " + std::to_string(slot) + "]";
+            break;
+          }
+        }
+      }
+    }
+  }
+  espcontrol::limit_home_assistant_page_state(path);
+  return path;
 }
 
 inline void navigation_refresh_subpage_label() {
