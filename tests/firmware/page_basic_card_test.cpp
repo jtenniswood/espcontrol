@@ -1018,6 +1018,25 @@ void control_profile(const DeviceUiLimits &limits) {
   ++transport.generation;value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==0&&!value.on);transport.send("cover.room","","closed");value=read_basic_card(definition,{17,0},state);assert(value.fill_percent==100);
 }
 
+void trigger_visual_profile(const DeviceUiLimits& limits) {
+  for (const auto entity : {"", "trigger_0123456789abcdef0123456789abcdef"}) {
+    for (const auto icon : {"", "Auto", "Star"}) {
+      Fixture fixture(limits, std::string(entity) + ";;" + icon + ";Auto;;;push;;");
+      BasicCardDefinition definition;
+      assert(prepare_basic_card(fixture.store, 0, definition));
+      const bool automatic = std::string_view(icon).empty() || std::string_view(icon) == "Auto";
+      assert(definition.kind == BasicCardKind::ACTION && definition.default_label &&
+             std::string_view(definition.default_label) == "Push");
+      assert(definition.icon == (automatic ? "Gesture Tap" : "Star"));
+      assert(definition.push_feedback == automatic);
+    }
+  }
+  Fixture legacy(limits, "button.doorbell;;Auto;Auto;;;push;;");
+  BasicCardDefinition definition;
+  assert(prepare_basic_card(legacy.store, 0, definition));
+  assert(!definition.default_label && definition.icon == "Auto" && !definition.push_feedback);
+}
+
 void local_relay_profile(const DeviceUiLimits& limits) {
   struct Provider : PageLocalRelayProvider {
     PageLocalRelaySnapshot read(std::string_view key) const override {
@@ -2120,6 +2139,7 @@ int main() {
     number_layout_profile(limits);
     alarm_profile(limits);
     image_profile(limits);
+    trigger_visual_profile(limits);
     local_relay_profile(limits);
     local_sensor_profile(limits);
     option_select_profile(limits);

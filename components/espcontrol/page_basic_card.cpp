@@ -21,6 +21,7 @@
 #include "page_modal_admission.h"
 #include "page_toggle_state.h"
 #include "timer_state_policy.h"
+#include "trigger_card_id.h"
 #include "weather_condition.h"
 #include "weather_reading_display.h"
 #include "wifi_qr_codec.h"
@@ -247,8 +248,9 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.kind=BasicCardKind::ACTION;
     const bool local=type=="local"||action_card_local_action(config);
     out.ha_input = !local && type != "webhook" && type != "screensaver";
+    const bool trigger = uses_trigger_card_visuals(type, out.entity);
     out.push_feedback=type=="action"||local||type=="screensaver"||
-      (type=="push"&&out.entity.empty()&&(out.icon.empty()||out.icon=="Auto"));
+      (trigger&&(out.icon.empty()||out.icon=="Auto"));
     if(type=="action"||local) {
       if(out.icon.empty()||out.icon=="Auto")out.icon=local?"Gesture Tap":"Flash";
       if(out.label.empty()) {
@@ -261,7 +263,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       }
     } else if(type=="screensaver") {
       out.label={};out.default_label="Screensaver";out.icon="Monitor";
-    } else if(type=="push"&&out.entity.empty()) {
+    } else if(trigger) {
       if(out.label.empty())out.default_label="Push";
       if(out.icon.empty()||out.icon=="Auto")out.icon="Gesture Tap";
     }
