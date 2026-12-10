@@ -18,6 +18,11 @@ import time
 import urllib.error
 import urllib.request
 
+from capture_device_logs import (
+    LOG_FILENAME, LogCapture, connection_message, log_text, native_client,
+    open_transcript, positive, safe_log, timestamp,
+)
+
 CRASH = re.compile(
     r"Guru Meditation|CORRUPT HEAP|assert(?:ion)? failed|abort\(\).*called|"
     r"stack (?:canary|overflow)|Stack smashing|task_wdt.*trigger|"
@@ -28,20 +33,6 @@ METRICS = {"memory__heap_free": "heap_free_percent",
            "memory__psram_free": "psram_free_percent",
            "memory__psram_largest_block": "psram_largest_bytes"}
 MAX_BODY = 65536
-
-
-def positive(value):
-    number = float(value)
-    if not math.isfinite(number) or number <= 0:
-        raise argparse.ArgumentTypeError("must be a finite positive number")
-    return number
-
-
-def safe_log(text):
-    text = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)
-    text = re.sub(r"https?://\S+", "<url>", text)
-    return re.sub(r"(?i)(password|token|api_key|authorization)(\s*[:=]\s*)\S+",
-                  r"\1\2<redacted>", text)[:1000]
 
 
 def read_boot_clock(response):
@@ -135,7 +126,7 @@ class Evidence:
             self.failures[kind] += 1
         self.counts[kind] += 1
         record = {"elapsed_seconds": round(time.monotonic() - self.started, 3),
-                  "event": kind, "failure": failure, **details}
+                  "timestamp": timestamp(), "event": kind, "failure": failure, **details}
         with (self.output / "events.jsonl").open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(record, allow_nan=False) + "\n")
         if failure:
@@ -210,7 +201,7 @@ def final_report(evidence, args, interrupted=False):
         evidence.event("interrupted", failure=True)
     report = {"status": "failed" if evidence.failures else "passed",
               "host": args.host, "duration_seconds": round(time.monotonic() - evidence.started, 2),
-              "requested_duration_seconds": args.duration,
+              "requested_duration_seconds": args.duration, "log_transcript": LOG_FILENAME,
               "firmware": evidence.firmware, "http_identity": {"hostname": evidence.hostname, "mac_suffix": evidence.mac_suffix},
               "failures": dict(evidence.failures),
               "counts": dict(evidence.counts), "memory": evidence.metrics,
@@ -231,6 +222,7 @@ def final_report(evidence, args, interrupted=False):
                f"other device error logs: {evidence.counts['other_error_log']}.\n\n"
                f"Firmware: `{evidence.firmware.get('esphome_version', 'unavailable')}`; "
                f"built `{evidence.firmware.get('compilation_time', 'unavailable')}`.\n\n"
+               f"Device log transcript: `{LOG_FILENAME}`.\n\n"
                "## Failures\n\n" +
                ("\n".join(f"- {kind}: {count}" for kind, count in evidence.failures.items()) or "None detected.") +
                "\n\n## Limits\n\n" + "\n".join("- " + line for line in report["limits"]) + "\n")
@@ -260,6 +252,16 @@ async def run_suite(args, client_factory=None):
     connection_lost = asyncio.Event()
     interrupted = False
     active_tasks = []
+    capture_failed = False
+
+    def capture_log(text):
+        nonlocal capture_failed
+        if not capture_failed:
+            try:
+                capture.write(text)
+            except OSError as exc:
+                capture_failed = True
+                evidence.event("log_capture_error", failure=True, error=type(exc).__name__)
 
     async def http_sample():
         # Keep boot-clock samples in request order even when reconnect identity
@@ -277,9 +279,11 @@ async def run_suite(args, client_factory=None):
             evidence.event("native_disconnect", failure=True, expected=expected)
             ready.clear()
             connection_lost.set()
+            capture_log("Disconnected")
 
     def on_log(message):
-        text = message.message.decode("utf-8", errors="replace") if isinstance(message.message, bytes) else str(message.message)
+        text = log_text(message)
+        capture_log(text)
         evidence.counts["native_log"] += 1
         if CRASH.search(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", text)):
             evidence.event("crash_signature", failure=True, message=safe_log(text))
@@ -296,11 +300,7 @@ async def run_suite(args, client_factory=None):
         nonlocal client, services, intentional_close
         while not stop.is_set():
             connection_lost.clear()
-            client = client_factory(args.host, args.api_port,
-                                    os.environ.get("ESPCONTROL_API_PASSWORD"),
-                                    noise_psk=os.environ.get("ESPCONTROL_API_NOISE_PSK"),
-                                    client_info="EspControl Device Test", provide_time=False,
-                                    keepalive=5.0)
+            client = native_client(client_factory, args.host, args.api_port, "EspControl Device Test")
             checking_http = False
             try:
                 await asyncio.wait_for(client.connect(on_stop=on_stop, login=True), args.timeout)
@@ -324,8 +324,8 @@ async def run_suite(args, client_factory=None):
                     if state.key in keys and not getattr(state, "missing_state", False):
                         evidence.memory(keys[state.key], float(state.state))
                 client.subscribe_states(on_state)
-                client.subscribe_logs(on_log, log_level=LogLevel.LOG_LEVEL_INFO if args.modal_entity else LogLevel.LOG_LEVEL_WARN,
-                                      dump_config=False)
+                capture_log(connection_message(info, reconnecting=evidence.counts["identity_verified"] > 1))
+                client.subscribe_logs(on_log, log_level=LogLevel.LOG_LEVEL_INFO, dump_config=False)
                 ready.set()
                 while not stop.is_set() and not connection_lost.is_set():
                     await pause(min(args.interval, 1.0))
@@ -415,35 +415,37 @@ async def run_suite(args, client_factory=None):
             evidence.event("modal_error", failure=True, error=type(exc).__name__,
                            reason=str(exc) if type(exc) is RuntimeError else "request or acknowledgement failed")
 
-    try:
-        active_tasks = [asyncio.create_task(native_loop()), asyncio.create_task(http_loop()),
-                        asyncio.create_task(stress_modals())]
-        print(f"Testing {args.host} for {args.duration:g}s; reports: {args.output}", flush=True)
-        await pause(args.duration)
-    except asyncio.CancelledError:
-        interrupted = True
-    finally:
-        # Keep the native connection alive until the modal's finally block has
-        # closed it. Stopping both workers first races against UI cleanup.
-        if active_tasks:
-            # Wake a dwell and stop new cycles, while the native worker waits
-            # for modal_finished. Cancel only if the cleanup budget expires.
-            stop.set()
-            try:
-                cleanup = await asyncio.wait_for(
-                    asyncio.gather(active_tasks[2], return_exceptions=True), args.timeout * 3 + 1)
-                if any(isinstance(result, BaseException) for result in cleanup):
+    with open_transcript(args.output) as transcript:
+        capture = LogCapture(transcript)
+        try:
+            active_tasks = [asyncio.create_task(native_loop()), asyncio.create_task(http_loop()),
+                            asyncio.create_task(stress_modals())]
+            print(f"Testing {args.host} for {args.duration:g}s; reports: {args.output}", flush=True)
+            await pause(args.duration)
+        except asyncio.CancelledError:
+            interrupted = True
+        finally:
+            # Keep the native connection alive until the modal's finally block has
+            # closed it. Stopping both workers first races against UI cleanup.
+            if active_tasks:
+                # Wake a dwell and stop new cycles, while the native worker waits
+                # for modal_finished. Cancel only if the cleanup budget expires.
+                stop.set()
+                try:
+                    cleanup = await asyncio.wait_for(
+                        asyncio.gather(active_tasks[2], return_exceptions=True), args.timeout * 3 + 1)
+                    if any(isinstance(result, BaseException) for result in cleanup):
+                        evidence.event("modal_cleanup_incomplete", failure=True)
+                except (Exception, asyncio.CancelledError):
                     evidence.event("modal_cleanup_incomplete", failure=True)
-            except (Exception, asyncio.CancelledError):
-                evidence.event("modal_cleanup_incomplete", failure=True)
-            stop.set()
-            for task in active_tasks[:2]:
-                task.cancel()
-            results = await asyncio.gather(*active_tasks[:2], return_exceptions=True)
-            for result in results:
-                if isinstance(result, Exception):
-                    evidence.event("test_task_error", failure=True, error=type(result).__name__)
-        report = final_report(evidence, args, interrupted)
+                stop.set()
+                for task in active_tasks[:2]:
+                    task.cancel()
+                results = await asyncio.gather(*active_tasks[:2], return_exceptions=True)
+                for result in results:
+                    if isinstance(result, Exception):
+                        evidence.event("test_task_error", failure=True, error=type(result).__name__)
+            report = final_report(evidence, args, interrupted)
     print(f"{report['status'].upper()}: {dict(evidence.failures)}; report: {args.output / 'report.md'}", flush=True)
     return 0 if report["status"] == "passed" else 1
 

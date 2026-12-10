@@ -64,13 +64,18 @@ export function createControlsFieldsFeature(
         setSensorLargeNumbersEnabled,
     } = sensorOptions;
     // ── Settings helpers ───────────────────────────────────────────────────
+    let nextCardId = 0;
     function makeCollapsibleCard(this: any, title?: any, bodyElement?: any, defaultCollapsed?: any, badgeElement?: any, actionElement?: any) {
         var card: any = document.createElement("div");
         card.className = "card";
         var header: any = document.createElement("div");
         header.className = "card-header";
         var h3: any = document.createElement("h3");
-        h3.textContent = title;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.textContent = title;
+        toggle.setAttribute("aria-expanded", String(!defaultCollapsed));
+        h3.appendChild(toggle);
         var rightWrap: any = document.createElement("div");
         rightWrap.className = "card-header-right";
         var chevron: any = createDisclosureChevron("card-chevron");
@@ -83,12 +88,17 @@ export function createControlsFieldsFeature(
         header.appendChild(rightWrap);
         var body: any = document.createElement("div");
         body.className = "card-body";
+        body.id = "sp-card-body-" + ++nextCardId;
+        toggle.setAttribute("aria-controls", body.id);
         body.appendChild(bodyElement);
         card.appendChild(header);
         card.appendChild(body);
         if (defaultCollapsed)
             card.classList.add("collapsed");
-        header.onclick = function (this: any) { card.classList.toggle("collapsed"); };
+        header.onclick = () => {
+            const collapsed = card.classList.toggle("collapsed");
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+        };
         return card;
     }
     function fieldLabel(this: any, text?: any, forId?: any) {

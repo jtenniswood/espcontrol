@@ -28,6 +28,7 @@
 #include "panel_config_http_context.h"
 #include "panel_config_legacy_adapter.h"
 #include "panel_config_read_endpoint.h"
+#include "panel_entity_reference_response.h"
 #include "panel_config_runtime_adapter.h"
 #include "panel_config_service_validator.h"
 #include "panel_config_storage_selection.h"
@@ -68,6 +69,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   register_local_action_endpoint(*server);
   espcontrol::configuration::register_panel_config_capabilities_endpoint(*server);
   espcontrol::configuration::register_panel_config_read_endpoint(*server);
+  espcontrol::configuration::register_panel_entity_references(*server);
   espcontrol::configuration::register_panel_config_write_endpoint(*server);
 #else
   (void) server;

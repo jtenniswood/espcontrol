@@ -73,7 +73,8 @@ class PageTimerRuntime final : public PageRuntimeResources, public PageEntityObs
     Source* source{nullptr};
     Card* card{nullptr};
     uint32_t generation{0};
-    bool valid{false};
+    uint16_t running{0};
+    bool valid{false}, holding_finish{false};
   };
   void clear(Slot&);
   int64_t remaining(const Source&) const;

@@ -120,6 +120,7 @@ bool PageTimerRuntime::prepare(const PageStore& store) {
           source.entity = owned_key;
           break;
         }
+      if (source.mode == PageTimerMode::ACTIVE) ++staged_.running;
       output += key.size() + 1;
     }
     auto& card = *new (staged_.card + staged_.cards++) Card{};
@@ -172,6 +173,10 @@ void PageTimerRuntime::observed(uint32_t generation, std::string_view entity, st
         const auto previous = source.mode;
         const auto next = mode(value);
         const auto left = remaining(source);
+        if (previous != next) {
+          if (previous == PageTimerMode::ACTIVE) --slot->running;
+          if (next == PageTimerMode::ACTIVE) ++slot->running;
+        }
         source.mode = next;
         if (next != PageTimerMode::ACTIVE) ++source.confirmation_revision;
         for (size_t id = 0; id < slot->cards; ++id) {
@@ -181,6 +186,7 @@ void PageTimerRuntime::observed(uint32_t generation, std::string_view entity, st
             card.finished_ms = !card.cancel_requested && left < 2 ? std::max<uint32_t>(1, now_ms()) : 0;
           else if (next == PageTimerMode::ACTIVE)
             card.finished_ms = 0;
+          if (card.finished_ms) slot->holding_finish = true;
           if (next != PageTimerMode::ACTIVE) card.cancel_requested = false;
         }
       } else if (field == DURATION)
@@ -199,6 +205,8 @@ void PageTimerRuntime::loop() {
   if (connection != connection_) {
     connection_ = connection;
     for (auto* slot : {&active_, &staged_}) {
+      slot->running = 0;
+      slot->holding_finish = false;
       for (size_t i = 0; i < slot->sources; ++i) {
         auto& source = slot->source[i];
         const auto entity = source.entity;
@@ -215,7 +223,23 @@ void PageTimerRuntime::loop() {
   const auto now = now_ms();
   if (active_.valid && active_.sources && static_cast<uint32_t>(now - last_tick_) >= 250) {
     last_tick_ = now;
-    ++revision_;
+    // Only running timers need the regular countdown/confirmation poll. A
+    // natural finish needs one last repaint when its five-second hold ends.
+    bool repaint = active_.running != 0;
+    if (active_.holding_finish) {
+      active_.holding_finish = false;
+      for (size_t i = 0; i < active_.cards; ++i) {
+        auto& card = active_.card[i];
+        if (!card.finished_ms) continue;
+        if (static_cast<uint32_t>(now - card.finished_ms) < 5000) {
+          active_.holding_finish = true;
+        } else {
+          card.finished_ms = 0;
+          repaint = true;
+        }
+      }
+    }
+    if (repaint) ++revision_;
   }
 }
 PageTimerRuntime::Card* PageTimerRuntime::find(ConfigurationHandle handle) {

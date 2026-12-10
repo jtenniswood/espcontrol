@@ -71,7 +71,7 @@ enum class BasicCardKind : uint8_t {
   SCREEN_LOCK
 };
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
-enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
+enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT, STATUS, ALARM, POSITION, PREVIEW };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
 enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMIDITY, VISIBILITY, TEMPERATURE };
 struct BasicWeatherOptions {
@@ -85,6 +85,7 @@ struct BasicAccessOptions {
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
+  bool opens_subpage() const { return kind == BasicCardKind::FOLDER || folder_mode == BasicFolderMode::PREVIEW; }
   ClimateCardOptions climate;
   MediaActionOptions media;
   union {
