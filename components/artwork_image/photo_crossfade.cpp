@@ -17,9 +17,9 @@ class PhotoCrossfade {
  public:
   // The caller has just bound the completed image to the widget. Its descriptor
   // has a stable address but ArtworkImage replaces the pixels on promotion.
-  void present(lv_obj_t *widget, ArtworkImage &image) {
+  void present(lv_obj_t *widget, ArtworkImage &image, bool crossfade) {
     auto *next = image.get_lv_image_dsc();
-    if (next->data == last_.data && timer_) {
+    if (crossfade && next->data == last_.data && timer_) {
       lv_image_set_src(widget, &frame_);  // A cached response during this fade.
       return;
     }
@@ -29,7 +29,7 @@ class PhotoCrossfade {
     if (image.image_is_animated() || next->header.cf != LV_COLOR_FORMAT_RGB565 ||
         next->header.stride != next->header.w * 2) return;
     last_ = *next;
-    if (!previous.data || previous.data == next->data || previous.header.w != next->header.w ||
+    if (!crossfade || !previous.data || previous.data == next->data || previous.header.w != next->header.w ||
         previous.header.h != next->header.h) return;
 
     old_ = image.take_retired_pixels(previous.data);
@@ -127,13 +127,15 @@ PhotoCrossfade screensaver_fade;
 
 }  // namespace
 
-void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image) { screensaver_fade.present(widget, image); }
+void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image, bool crossfade) {
+  screensaver_fade.present(widget, image, crossfade);
+}
 void reset_screensaver_photo() { screensaver_fade.reset(); }
 
 }  // namespace esphome::artwork_image
 #elif defined(USE_LVGL)
 namespace esphome::artwork_image {
-void present_screensaver_photo(lv_obj_t *, ArtworkImage &) {}
+void present_screensaver_photo(lv_obj_t *, ArtworkImage &, bool) {}
 void reset_screensaver_photo() {}
 }  // namespace esphome::artwork_image
 #endif

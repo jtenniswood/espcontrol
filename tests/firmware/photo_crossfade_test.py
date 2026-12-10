@@ -74,13 +74,13 @@ int main() {
   using namespace esphome::artwork_image;
   ArtworkImage img;
   lv_obj_t widget;
-  auto deliver = [&](int value) {
+  auto deliver = [&](int value, bool crossfade = true) {
     free(img.retired);
     img.retired = const_cast<uint8_t *>(img.descriptor.data);
     auto *pixels = static_cast<uint8_t *>(malloc(2)); pixels[0] = value;
     img.descriptor.data = pixels;
     lv_image_set_src(&widget, &img.descriptor);
-    present_screensaver_photo(&widget, img);
+    present_screensaver_photo(&widget, img, crossfade);
   };
   auto idle = [&]() { assert(!timer && held == 0 && outputs == 0 && clients == 0); };
   deliver(0); idle();
@@ -88,12 +88,15 @@ int main() {
   assert(timer && held == 1 && widget.bound->data[0] == 0);
   now += 500; timer->tick(timer); assert(widget.bound->data[0] == 127);
   lv_image_set_src(&widget, &img.descriptor); // Cached delivery while blending.
-  present_screensaver_photo(&widget, img); assert(widget.bound->data[0] == 127);
+  present_screensaver_photo(&widget, img, true); assert(widget.bound->data[0] == 127);
   now += 700; timer->tick(timer); idle(); assert(widget.bound == &img.descriptor);
   deliver(64); assert(timer);
   deliver(128); assert(timer && held == 1 && widget.bound->data[0] == 64);
   reset_screensaver_photo(); idle(); assert(widget.bound->data[0] == 128);
   deliver(8); idle(); // First photo after wake or source change.
+  deliver(10, false); idle(); assert(widget.bound->data[0] == 10);
+  deliver(12); assert(timer && widget.bound->data[0] == 10);
+  deliver(20, false); idle(); assert(widget.bound->data[0] == 20);
   fail_alloc = true; deliver(55); idle(); assert(widget.bound->data[0] == 55);
   fail_alloc = false; deliver(99); assert(timer);
   fail_blend = true; now += 33; timer->tick(timer); idle(); assert(widget.bound->data[0] == 99);

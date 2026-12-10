@@ -49,7 +49,7 @@ class MipiRgb : public display::Display {
   bool check_buffer_();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
-  void screensaver_photo_ready(bool cached, bool animated);
+  void screensaver_photo_ready(bool cached, bool animated, bool crossfade);
   void reset_screensaver_photo();
   void begin_frame();
   void end_frame();

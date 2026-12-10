@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "esphome/components/http_request/http_request.h"
 #include "esphome/components/image/image.h"
 #include "esphome/core/component.h"
@@ -419,7 +421,11 @@ class ArtworkImage : public PollingComponent,
 };
 
 #ifdef USE_LVGL
-void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image);
+constexpr bool supports_screensaver_photo_crossfade(std::string_view panel) {
+  return panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-p4-jc4880p443" ||
+         panel == "guition-esp32-s3-4848s040";
+}
+void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image, bool crossfade);
 void reset_screensaver_photo();
 #endif
 

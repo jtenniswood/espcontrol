@@ -66,7 +66,7 @@ struct MipiRgb {
   uint32_t photo_started_{}, photo_last_present_{}, photo_max_gap_{}, photo_frames_{};
   struct { void start() {} void stop() {} } photo_loop_;
   void present_frame_();
-  void screensaver_photo_ready(bool, bool);
+  void screensaver_photo_ready(bool, bool, bool);
   void reset_screensaver_photo();
   void start_photo_fade_();
   void draw_photo_fade_();
@@ -89,7 +89,7 @@ code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
 code += function("void MipiRgb::end_frame() {")
-for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated)",
+for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade)",
                   "start_photo_fade_()", "draw_photo_fade_()", "release_photo_fade_()", "reset_screensaver_photo()"):
     code += function("void MipiRgb::" + signature + " {")
 code += r'''
@@ -195,9 +195,10 @@ static void check_photo_fade() {
   std::array<uint16_t, 8> front{}, back{}, white;
   white.fill(0xffff);
   driver.frames_.reset(front.data(),back.data(),4,2);
-  driver.screensaver_photo_ready(false,false); assert(!driver.photo_fade_pending_);
-  driver.screensaver_photo_ready(true,false); assert(!driver.photo_fade_pending_);
-  driver.screensaver_photo_ready(false,false); assert(driver.photo_fade_pending_);
+  driver.screensaver_photo_ready(false, false, true); assert(!driver.photo_fade_pending_);
+  driver.screensaver_photo_ready(true, false, true); assert(!driver.photo_fade_pending_);
+  driver.screensaver_photo_ready(false, false, false); assert(!driver.photo_fade_pending_);
+  driver.screensaver_photo_ready(false, false, true); assert(driver.photo_fade_pending_);
   driver.begin_frame();
   driver.frames_.write(0,0,4,2,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
   driver.end_frame(); assert(driver.photo_to_ && driver.frames_.front()[0] == 0);
@@ -209,19 +210,19 @@ static void check_photo_fade() {
   driver.end_frame();
   now = 1001; driver.draw_photo_fade_();
   assert(!driver.photo_to_ && driver.frames_.front()[2] == red && driver.frames_.front()[1] == 0xffff);
-  driver.screensaver_photo_ready(false,false);
+  driver.screensaver_photo_ready(false, false, true);
   driver.begin_frame();
   driver.frames_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
   driver.end_frame(); assert(driver.photo_to_);
   now += 400; driver.draw_photo_fade_();
   const uint16_t visible = driver.frames_.front()[0];
-  driver.screensaver_photo_ready(false,false);
+  driver.screensaver_photo_ready(false, false, true);
   driver.begin_frame();
   driver.photo_target_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
   driver.end_frame(); assert(driver.photo_from_[0] == visible);
   driver.reset_screensaver_photo(); assert(!driver.photo_to_ && driver.frames_.front()[0] == 0xffff);
-  driver.screensaver_photo_ready(false,false);
-  driver.screensaver_photo_ready(false,false);
+  driver.screensaver_photo_ready(false, false, true);
+  driver.screensaver_photo_ready(false, false, true);
   heap_free = 0;
   driver.begin_frame();
   driver.frames_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);

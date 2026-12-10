@@ -359,9 +359,10 @@ void MipiRgb::present_frame_() {
 #endif
 }
 
-void MipiRgb::screensaver_photo_ready(bool cached, bool animated) {
-  if (animated) {
+void MipiRgb::screensaver_photo_ready(bool cached, bool animated, bool crossfade) {
+  if (animated || !crossfade) {
     this->reset_screensaver_photo();
+    this->still_photo_visible_ = !animated;
     return;
   }
   if (this->still_photo_visible_ && !cached && this->double_buffered_ && !this->is_failed())
