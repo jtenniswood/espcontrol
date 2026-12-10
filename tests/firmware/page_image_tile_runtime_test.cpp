@@ -398,8 +398,7 @@ void refresh_handoff() {
     f.preload();
     f.tick();
     f.ready();
-    f.ready();
-    assert(f.requests.starts == 2);
+    assert(f.requests.starts == 1);
     f.tick(2000);
     ExpandedObserver expanded(f);
     assert(expanded.begin().transfer && expanded.policy.schedule.next_due == 5100);
@@ -741,7 +740,6 @@ void actual_modal_handoff_lifetime() {
   F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
   f.preload();
   f.tick();
-  f.ready();
   f.ready();
   ExpandedObserver expanded(f);
   struct Port final : PageModalPort {
@@ -1543,6 +1541,50 @@ void expanded_idle_preload() {
     pipeline.close();
   }
 }
+void periodic_preload_budget() {
+  for (const uint32_t start : {100u, UINT32_MAX - 40000u}) {
+    F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
+    now = start;
+    f.send("", "unavailable", "camera.other");
+    f.send("", "unavailable", "image.still");
+    f.preload();
+    f.tick();
+    f.ready();
+    ExpandedPipeline pipeline(f);
+    pipeline.port.caching = pipeline.port.preload_enabled = true;
+    pipeline.port.ttl = 0;
+    pipeline.tick(250);
+    assert(f.requests.starts == 1 && pipeline.requests.starts == 1);
+    pipeline.ready();
+    assert(pipeline.images.parked(0));
+    // Six updates without a tap must not trigger six more large downloads.
+    for (size_t i = 0; i < 6; ++i) {
+      f.tick(4750);
+      assert(f.requests.starts == i + 2);
+      f.ready();
+      pipeline.tick(250);
+      assert(pipeline.requests.starts == 1);
+    }
+    const auto token = pipeline.open();
+    pipeline.tick();
+    const auto frame = pipeline.source.snapshot(token);
+    assert(!frame.asset && frame.preview.binding == f.token().binding && frame.pending);
+    pipeline.tick(100);
+    assert(pipeline.requests.starts == 2 && pipeline.requests.options[0].priority == PageImagePriority::MODAL);
+    pipeline.ready();
+    pipeline.close();
+    // A recently viewed camera may warm the cache again, including across clock wrap.
+    f.tick(5000);
+    f.ready();
+    pipeline.tick(250);
+    assert(pipeline.requests.starts == 3 && pipeline.requests.options[0].priority == PageImagePriority::BACKGROUND);
+    pipeline.ready();
+    f.tick(24750);
+    f.ready();
+    pipeline.tick(250);
+    assert(pipeline.requests.starts == 3);
+  }
+}
 void expanded_activity_preload_cadence() {
   F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::ACTIVITY);
   for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
@@ -1849,26 +1891,61 @@ void retry_and_admission() {
   f.tick();
   assert(f.requests.starts == 4);
 }
+void pending_source_work() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
+  f.preload();
+  f.preload("image.still");
+  f.tick();
+  const auto idle_ticks = [&] {
+    const auto count = allocations, starts = f.requests.starts;
+    for (unsigned i = 0; i < 100; ++i) f.tick(10);
+    assert(allocations == count && f.requests.starts == starts);
+  };
+  idle_ticks();
+  f.send("", "idle");
+  f.send("", "new", "image.still");
+  f.tick();
+  idle_ticks();
+  const auto old = f.requests.jobs[0];
+  f.send("access_token", "rotated");
+  f.tick();
+  assert(f.requests.starts == 3 && f.requests.urls[0].find("token=rotated") != std::string::npos);
+  old.reply();
+  assert(f.tiles.snapshot(f.token()).pending);
+  idle_ticks();
+  f.ready(1);
+  assert(f.requests.starts == 4);  // The coalesced image revision still loads.
+  f.ready(1);
+  f.ready();
+  assert(f.requests.starts == 4);
+  f.tick(5000);
+  assert(f.requests.starts == 5);
+  f.tiles.refresh();
+  f.tick();
+  idle_ticks();
+  const auto starts = f.requests.starts;
+  f.ready();
+  assert(f.requests.starts == starts + 1);  // Explicit refresh survived the pending request.
+}
 void periodic_and_activity() {
   {
     F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
     f.preload();
     f.tick();
+    f.tick(8000);  // Even a slow initial request counts from its completion.
     f.ready();
-    // Legacy initial fetch is separate from its periodic cadence.
-    assert(f.requests.starts == 2);
-    f.ready();
+    assert(f.requests.starts == 1);
     f.tick(4999);
-    assert(f.requests.starts == 2);
+    assert(f.requests.starts == 1);
     f.tick(1);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 2);
     f.requests.jobs[0].reply(false);
     f.tick();
     assert(f.tiles.snapshot(f.token()).status == PageImageTileStatus::READY);
     f.tick(4999);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 2);
     f.tick(1);
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 3);
     f.environment.shown = false;
     f.tick();
     const auto count = f.requests.starts;
@@ -1885,18 +1962,21 @@ void periodic_and_activity() {
     f.send("", "on", "binary_sensor.motion");
     f.tick();
     assert(f.requests.starts == 2);
+    f.send("access_token", "rotated-during-motion");
+    f.tick();
+    assert(f.requests.starts == 3 && f.requests.urls[0].find("rotated-during-motion") != std::string::npos);
     f.ready();
     f.tick(4999);
-    assert(f.requests.starts == 2);
-    f.tick(1);
     assert(f.requests.starts == 3);
+    f.tick(1);
+    assert(f.requests.starts == 4);
     f.ready();
     f.environment.modal = true;
     f.tick(5000);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 4);
     f.environment.modal = false;
     f.tick();
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 5);
     f.ready();
     f.environment.shown = false;
     f.tick();
@@ -1904,7 +1984,7 @@ void periodic_and_activity() {
     f.send("", "on", "binary_sensor.motion");
     f.environment.shown = true;
     f.tick(60000);
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 5);
   }
 }
 void connection_geometry_and_reentrancy() {
@@ -2222,6 +2302,7 @@ int main() {
   expanded_source_cache();
   expanded_animated_image_skips_idle_preload();
   expanded_idle_preload();
+  periodic_preload_budget();
   expanded_activity_preload_cadence();
   expanded_preload_switch_cards();
   expanded_source_cache_revision_and_wrap();
@@ -2238,6 +2319,7 @@ int main() {
   final_transfer_nonce();
   sources_and_revisions();
   retry_and_admission();
+  pending_source_work();
   periodic_and_activity();
   connection_geometry_and_reentrancy();
   startup_and_exhaustion();
