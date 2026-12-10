@@ -1533,6 +1533,10 @@ void remote_navigation() {
   const auto opening=modal.token();
   navigation.close_modal();assert(modal.valid(opening) && !modal.interactive(opening));
   h.scene->loop();assert(!modal.memory().active_contexts);
+  assert(navigation.open_subpage("Rooms"));
+  locked=true;
+  h.scene->loop();assert(h.scene->active_page()==0);
+  locked=false;
   assert(navigation.open_subpage("Rooms"));h.scene->loop();
   assert(h.scene->active_page()==1 && navigation.subpage_slot()==2 && navigation.subpage_label()=="Rooms");
   assert(navigation.open_settings());h.scene->loop();assert(h.platform.settings);

@@ -11,8 +11,15 @@ api:
       variables:
         target: string
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.execute:
             id: remote_navigate
             target: !lambda 'return target;'
+
+    - action: request_return_home
+      supports_response: optional
+      then: !include
+        file: api_navigation_receipt.yaml
+        vars: { intent: HOME, value: '""' }
