@@ -15,6 +15,7 @@
 #include "transfer_observer.h"
 
 namespace esphome {
+namespace lvgl { class LvglComponent; }
 namespace artwork_image {
 
 class GifDecoder;
@@ -188,9 +189,6 @@ class ArtworkImage : public PollingComponent,
     return this->data_start_ != nullptr && this->buffer_width_ > 0 &&
            this->buffer_height_ > 0;
   }
-  // Transfer ownership only when these exact pixels are still in the draw grace period.
-  // The caller releases them with the same RAM allocator after its final draw.
-  uint8_t *take_retired_pixels(const uint8_t *pixels);
   bool image_is_animated() const { return this->buffer_is_animated_; }
   bool request_is_active() const {
     return ImageService::instance().is_active(this);
@@ -425,7 +423,7 @@ constexpr bool supports_screensaver_photo_crossfade(std::string_view panel) {
   return panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-p4-jc4880p443" ||
          panel == "guition-esp32-s3-4848s040";
 }
-void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image, bool crossfade);
+void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled);
 void reset_screensaver_photo();
 #endif
 

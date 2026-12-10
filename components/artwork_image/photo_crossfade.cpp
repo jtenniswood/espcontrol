@@ -1,10 +1,13 @@
 #include "artwork_image.h"
 #include "esphome/core/version.h"
 
-#if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USE_LVGL) && ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
+#if defined(CONFIG_IDF_TARGET_ESP32P4) && defined(USE_LVGL) && ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 0)
+#include <algorithm>
+#include <cstring>
+
 #include "driver/ppa.h"
 #include "esp_heap_caps.h"
-#include "src/misc/cache/instance/lv_image_cache.h"
+#include "esphome/components/lvgl/lvgl_esphome.h"
 #include "esphome/core/log.h"
 
 namespace esphome::artwork_image {
@@ -13,129 +16,208 @@ namespace {
 constexpr uint32_t DURATION_MS = 1000;
 constexpr uint32_t FRAME_MS = 33;
 
+// Shadow the composed screensaver in logical display coordinates. The normal
+// ESPHome flush takes care of PPA rotation and the synchronous DSI transfer.
 class PhotoCrossfade {
  public:
-  // The caller has just bound the completed image to the widget. Its descriptor
-  // has a stable address but ArtworkImage replaces the pixels on promotion.
-  void present(lv_obj_t *widget, ArtworkImage &image, bool crossfade) {
-    auto *next = image.get_lv_image_dsc();
-    if (crossfade && next->data == last_.data && timer_) {
-      lv_image_set_src(widget, &frame_);  // A cached response during this fade.
-      return;
-    }
-    finish();
-    const auto previous = last_;
-    last_ = {};
-    if (image.image_is_animated() || next->header.cf != LV_COLOR_FORMAT_RGB565 ||
-        next->header.stride != next->header.w * 2) return;
-    last_ = *next;
-    if (!crossfade || !previous.data || previous.data == next->data || previous.header.w != next->header.w ||
-        previous.header.h != next->header.h) return;
+  void present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled);
+  void reset();
 
-    old_ = image.take_retired_pixels(previous.data);
-    if (!old_) return;
-    source_ = next;
-    widget_ = widget;
-    frame_ = *next;
-    // PPA output address and length must be cache-line aligned.
-    constexpr size_t alignment = 128;
-    capacity_ = (next->data_size + alignment - 1) & ~(alignment - 1);
-    output_ = static_cast<uint8_t *>(heap_caps_aligned_alloc(alignment, capacity_, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
+ private:
+  static void flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels);
+  static void tick(lv_timer_t *timer);
+  bool blend(uint8_t alpha);
+  void stop_fade();
+  uint8_t *allocate() const {
+    return static_cast<uint8_t *>(heap_caps_aligned_alloc(128, capacity_, MALLOC_CAP_SPIRAM | MALLOC_CAP_DMA));
+  }
+  bool geometry_matches() const {
+    return host_->get_width() == width_ && host_->get_height() == height_ && host_->get_rotation() == rotation_;
+  }
+
+  lvgl::LvglComponent *host_{};
+  lv_display_t *display_{};
+  lv_display_flush_cb_t original_{};
+  lv_timer_t *timer_{};
+  ppa_client_handle_t client_{};
+  HighFrequencyLoopRequester fast_loop_;
+  uint8_t *target_{}, *from_{}, *mixed_{};
+  size_t capacity_{};
+  int width_{}, height_{}, rotation_{};
+  bool captured_{}, waiting_for_target_{};
+  uint32_t started_{}, last_present_{}, longest_gap_{}, frames_{};
+};
+
+PhotoCrossfade fade;
+
+void PhotoCrossfade::present(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled) {
+  if (animated || (host_ && !geometry_matches())) reset();
+  if (animated) return;
+  if (!target_) {
+    auto *display = host->get_disp();
+    const int w = host->get_width(), h = host->get_height();
+    const auto bytes = static_cast<size_t>(w) * h * sizeof(uint16_t);
+    const auto *buf = lv_display_get_buf_active(display);
+    // The saved ESPHome rotation buffer must also accommodate a whole frame.
+    if (w <= 0 || h <= 0 || !buf || buf->data_size < bytes ||
+        lv_display_get_render_mode(display) != LV_DISPLAY_RENDER_MODE_PARTIAL ||
+        lv_display_get_color_format(display) != LV_COLOR_FORMAT_RGB565) return;
+    capacity_ = (bytes + 127) & ~size_t(127);
+    target_ = allocate();
+    if (!target_) return;
+    width_ = w;
+    height_ = h;
+    rotation_ = host->get_rotation();
+    host_ = host;
+    display_ = display;
+    original_ = lv_display_get_flush_cb(display);
+    lv_display_set_flush_cb(display, flush);
+    lv_obj_invalidate(lv_display_get_screen_active(display));
+    return;  // First slide is transferred normally while its snapshot is captured.
+  }
+  if (!enabled) {
+    if (timer_) {
+      stop_fade();
+      lv_obj_invalidate(lv_display_get_screen_active(display_));
+    }
+    return;
+  }
+  if (cached || !captured_) return;
+
+  if (timer_) {
+    // mixed_ contains the last pixels handed to the LCD, even on rapid Next.
+    if (frames_) std::swap(from_, mixed_);
+  } else {
+    from_ = allocate();
+    mixed_ = allocate();
     ppa_client_config_t config{};
     config.oper_type = PPA_OPERATION_BLEND;
     config.data_burst_length = PPA_DATA_BURST_LENGTH_32;
-    if (output_ && ppa_register_client(&config, &client_) == ESP_OK && blend(0)) {
-      frame_.data = output_;
-      started_ = lv_tick_get();
-      timer_ = lv_timer_create(tick, FRAME_MS, this);
-      if (timer_) {
-        lv_image_set_src(widget_, &frame_);
-        return;
-      }
+    if (!from_ || !mixed_ || ppa_register_client(&config, &client_) != ESP_OK ||
+        !(timer_ = lv_timer_create(tick, FRAME_MS, this))) {
+      stop_fade();
+      return;  // LVGL still owns the new photo and its ordinary refresh.
     }
-    ESP_LOGW("photo_crossfade", "Blend unavailable; showing the completed photo");
-    finish();
+    std::swap(from_, target_);
+    fast_loop_.start();
   }
+  waiting_for_target_ = true;
+  frames_ = longest_gap_ = 0;
+  lv_obj_invalidate(lv_display_get_screen_active(display_));
+}
 
-  void reset() {
-    finish();
-    last_ = {};
+void PhotoCrossfade::flush(lv_display_t *display, const lv_area_t *area, uint8_t *pixels) {
+  auto &f = fade;
+  auto original = f.original_;
+  const int w = lv_area_get_width(area), h = lv_area_get_height(area);
+  if (!f.geometry_matches() || area->x1 < 0 || area->y1 < 0 || area->x2 >= f.width_ || area->y2 >= f.height_) {
+    f.reset();
+    original(display, area, pixels);
+    return;
   }
-
- private:
-  static void tick(lv_timer_t *timer) {
-    auto &fade = *static_cast<PhotoCrossfade *>(lv_timer_get_user_data(timer));
-    uint32_t elapsed = lv_tick_elaps(fade.started_);
-    if (fade.source_->data != fade.last_.data || elapsed >= DURATION_MS ||
-        !fade.blend(static_cast<uint8_t>(elapsed * 255 / DURATION_MS))) {
-      fade.finish();
-      return;
+  const size_t stride = lv_display_get_buf_active(display)->header.stride;
+  const size_t row_bytes = w * sizeof(uint16_t);
+  auto *dst = f.target_ + (area->y1 * f.width_ + area->x1) * sizeof(uint16_t);
+  if (w == f.width_ && stride == row_bytes) {
+    std::memcpy(dst, pixels, row_bytes * h);
+  } else {
+    for (int y = 0; y < h; ++y)
+      std::memcpy(dst + y * f.width_ * sizeof(uint16_t), pixels + y * stride, row_bytes);
+  }
+  const bool last = lv_display_flush_is_last(display);
+  if (!f.timer_) {
+    if (last) f.captured_ = true;
+    original(display, area, pixels);
+    return;
+  }
+  if (!last || f.waiting_for_target_) {
+    if (last) {
+      f.waiting_for_target_ = false;
+      f.started_ = f.last_present_ = lv_tick_get();
     }
-    lv_image_cache_drop(&fade.frame_);
-    lv_obj_invalidate(fade.widget_);
+    lv_display_flush_ready(display);
+    return;
   }
 
-  bool blend(uint8_t alpha) {
-    ppa_blend_oper_config_t config{};
-    for (auto *input : {&config.in_bg, &config.in_fg}) {
-      input->pic_w = input->block_w = frame_.header.w;
-      input->pic_h = input->block_h = frame_.header.h;
-      input->blend_cm = PPA_BLEND_COLOR_MODE_RGB565;
-    }
-    config.in_bg.buffer = old_;
-    config.in_fg.buffer = source_->data;
-    config.out.buffer = output_;
-    config.out.buffer_size = capacity_;
-    config.out.pic_w = frame_.header.w;
-    config.out.pic_h = frame_.header.h;
-    config.out.blend_cm = PPA_BLEND_COLOR_MODE_RGB565;
-    config.bg_alpha_update_mode = PPA_ALPHA_NO_CHANGE;
-    config.fg_alpha_update_mode = PPA_ALPHA_FIX_VALUE;
-    config.fg_alpha_fix_val = alpha;
-    // Complete one frame on the LVGL thread before the widget can draw it.
-    config.mode = PPA_TRANS_MODE_BLOCKING;
-    return ppa_do_blend(client_, &config) == ESP_OK;
+  const uint32_t elapsed = lv_tick_elaps(f.started_);
+  const bool done = elapsed >= DURATION_MS || !f.blend(static_cast<uint8_t>(elapsed * 255 / DURATION_MS));
+  const lv_area_t full{0, 0, f.width_ - 1, f.height_ - 1};
+  original(display, &full, done ? f.target_ : f.mixed_);
+  const auto now = lv_tick_get();
+  f.longest_gap_ = std::max(f.longest_gap_, now - f.last_present_);
+  f.last_present_ = now;
+  ++f.frames_;
+  if (done) {
+    ESP_LOGI("photo_crossfade", "P4 fade: %u frames in %u ms, longest gap %u ms",
+             (unsigned) f.frames_, (unsigned) (now - f.started_), (unsigned) f.longest_gap_);
+    f.stop_fade();
   }
+}
 
-  void finish() {
-    if (!widget_) return;
-    if (timer_) lv_timer_delete(timer_);
-    timer_ = nullptr;
-    lv_image_set_src(widget_, source_);
-    lv_image_cache_drop(&frame_);
-    widget_ = nullptr;
-    source_ = nullptr;
-    if (client_) ppa_unregister_client(client_);
-    client_ = nullptr;
-    heap_caps_free(output_);
-    output_ = nullptr;
-    RAMAllocator<uint8_t>().deallocate(old_, frame_.data_size);
-    old_ = nullptr;
+void PhotoCrossfade::tick(lv_timer_t *timer) {
+  auto &f = *static_cast<PhotoCrossfade *>(lv_timer_get_user_data(timer));
+  if (f.waiting_for_target_ || f.host_->is_paused()) return;
+  // Request one real flush without redrawing the whole photo. Normal dirty
+  // regions (clock, labels, dimming) are also captured into the destination.
+  const lv_area_t pixel{0, 0, 0, 0};
+  lv_obj_invalidate_area(lv_display_get_screen_active(f.display_), &pixel);
+  lv_refr_now(f.display_);
+}
+
+bool PhotoCrossfade::blend(uint8_t alpha) {
+  ppa_blend_oper_config_t config{};
+  for (auto *input : {&config.in_bg, &config.in_fg}) {
+    input->pic_w = input->block_w = width_;
+    input->pic_h = input->block_h = height_;
+    input->blend_cm = PPA_BLEND_COLOR_MODE_RGB565;
   }
+  config.in_bg.buffer = from_;
+  config.in_fg.buffer = target_;
+  config.out.buffer = mixed_;
+  config.out.buffer_size = capacity_;
+  config.out.pic_w = width_;
+  config.out.pic_h = height_;
+  config.out.blend_cm = PPA_BLEND_COLOR_MODE_RGB565;
+  config.bg_alpha_update_mode = PPA_ALPHA_NO_CHANGE;
+  config.fg_alpha_update_mode = PPA_ALPHA_FIX_VALUE;
+  config.fg_alpha_fix_val = alpha;
+  config.mode = PPA_TRANS_MODE_BLOCKING;
+  return ppa_do_blend(client_, &config) == ESP_OK;
+}
 
-  lv_obj_t *widget_{};
-  lv_timer_t *timer_{};
-  const lv_image_dsc_t *source_{};
-  lv_image_dsc_t frame_{}, last_{};
-  ppa_client_handle_t client_{};
-  uint8_t *old_{}, *output_{};
-  size_t capacity_{};
-  uint32_t started_{};
-};
+void PhotoCrossfade::stop_fade() {
+  if (timer_) lv_timer_delete(timer_);
+  timer_ = nullptr;
+  fast_loop_.stop();
+  if (client_) ppa_unregister_client(client_);
+  client_ = nullptr;
+  heap_caps_free(from_);
+  heap_caps_free(mixed_);
+  from_ = mixed_ = nullptr;
+  waiting_for_target_ = false;
+}
 
-PhotoCrossfade screensaver_fade;
+void PhotoCrossfade::reset() {
+  if (display_) lv_display_set_flush_cb(display_, original_);
+  stop_fade();
+  heap_caps_free(target_);
+  target_ = nullptr;
+  captured_ = false;
+  display_ = nullptr;
+  host_ = nullptr;
+}
 
 }  // namespace
 
-void present_screensaver_photo(lv_obj_t *widget, ArtworkImage &image, bool crossfade) {
-  screensaver_fade.present(widget, image, crossfade);
+void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled) {
+  fade.present(host, cached, animated, enabled);
 }
-void reset_screensaver_photo() { screensaver_fade.reset(); }
+void reset_screensaver_photo() { fade.reset(); }
 
 }  // namespace esphome::artwork_image
 #elif defined(USE_LVGL)
 namespace esphome::artwork_image {
-void present_screensaver_photo(lv_obj_t *, ArtworkImage &, bool) {}
+void present_screensaver_photo(lvgl::LvglComponent *, bool, bool, bool) {}
 void reset_screensaver_photo() {}
 }  // namespace esphome::artwork_image
 #endif

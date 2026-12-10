@@ -91,9 +91,9 @@ artwork_image:
                   id(my_display).screensaver_photo_ready(cached, id(camera_screensaver_downloaded_image)->image_is_animated(),
                                                         id(camera_screensaver_crossfade));
                   #else
-                  esphome::artwork_image::present_screensaver_photo(id(camera_screensaver_image),
-                                                                   *id(camera_screensaver_downloaded_image),
-                                                                   id(camera_screensaver_crossfade));
+                  esphome::artwork_image::present_screensaver_photo(
+                      id(main_lvgl), cached, id(camera_screensaver_downloaded_image)->image_is_animated(),
+                      id(camera_screensaver_crossfade));
                   #endif
                 }
             - lvgl.widget.hide: camera_screensaver_unavailable
