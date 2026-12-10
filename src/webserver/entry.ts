@@ -1,4 +1,5 @@
 import { eventStreamEnabled } from "./api/panel_fetch";
+import { reviewBindingRepair } from "./application/binding_repair_review";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
@@ -1071,7 +1072,13 @@ function startEspControl(): void {
       if (result === true) {
         void context.configuration.codec.refreshNativePages();
         context.controllers.buttonSettings.render();
-        const draftId = new URL(context.dom.window.location.href).searchParams.get("espcontrol");
+        const url = new URL(context.dom.window.location.href);
+        const repair = new URLSearchParams(url.hash.slice(1)).get("binding-repair");
+        if (repair !== null) {
+          void reviewBindingRepair(context, repair);
+          return;
+        }
+        const draftId = url.searchParams.get("espcontrol");
         if (draftId && /^[a-f0-9]{32}$/.test(draftId)) void reviewEspControlDraft(context, draftId);
       }
     });
