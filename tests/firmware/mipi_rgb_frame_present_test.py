@@ -168,6 +168,27 @@ static void check_partial_frames() {
   }
 }
 
+static void check_blend_colors() {
+  using namespace esphome::mipi_rgb;
+  // Cross two block boundaries with independent red, green and blue changes.
+  std::array<uint16_t, 257> from{}, to{}, out{};
+  for (size_t i = 0; i < from.size(); ++i) {
+    from[i] = __builtin_bswap16(static_cast<uint16_t>(i * 5189 + 54773));
+    to[i] = __builtin_bswap16(static_cast<uint16_t>(i * 3121 + 12345));
+  }
+  for (unsigned weight = 0; weight <= 32; ++weight) {
+    blend_photo_frame(from.data(), to.data(), out.data(), out.size(), weight);
+    for (size_t i = 0; i < out.size(); ++i) {
+      const auto a = __builtin_bswap16(from[i]), b = __builtin_bswap16(to[i]);
+      auto component = [&](unsigned shift, unsigned mask) {
+        return ((((a >> shift) & mask) * (32 - weight) + ((b >> shift) & mask) * weight) / 32) << shift;
+      };
+      const uint16_t expected = component(11, 31) | component(5, 63) | component(0, 31);
+      assert(__builtin_bswap16(out[i]) == expected);
+    }
+  }
+}
+
 static void check_photo_fade() {
   using namespace esphome::mipi_rgb;
   MipiRgb driver;
@@ -211,6 +232,7 @@ int main() {
   using namespace esphome::mipi_rgb;
   check_rotated_strips();
   check_partial_frames();
+  check_blend_colors();
   std::array<uint16_t, 8> front{}, back{};
   std::array<uint16_t, 4> strip{1, 2, 3, 4};
   MipiRgb driver;
