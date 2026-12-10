@@ -95,12 +95,6 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
     memory_.peak_reserved_bytes = std::max(memory_.peak_reserved_bytes,
         memory_.active_reserved_bytes + scratch_bytes);
   }
-  auto stage = [&](const uint8_t *source, void *arena, size_t capacity, PageStore *store) {
-    return version == configuration::PANEL_CONFIG_DOCUMENT_VERSION
-        ? PageStore::stage_v1(source, size, limits_, UINT32_MAX, arena, capacity, store)
-        : PageStore::stage_v2(source, size, limits_, UINT32_MAX, arena, capacity,
-                              scratch.data, scratch_bytes, store);
-  };
   // Staged state is private until the service assigns the committed generation.
   // Small edits must not require one contiguous block as large as the profile's
   // entire document budget. Grow private parsing storage only when necessary,
@@ -119,7 +113,10 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
     memory_.staged_reserved_bytes = capacity;
     memory_.peak_reserved_bytes = std::max(memory_.peak_reserved_bytes,
         memory_.active_reserved_bytes + capacity + scratch_bytes);
-    last_stage_status_ = stage(document, staged_arena_, capacity, &staged_);
+    last_stage_status_ = version == configuration::PANEL_CONFIG_DOCUMENT_VERSION
+        ? PageStore::stage_v1(document, size, limits_, UINT32_MAX, staged_arena_, capacity, &staged_)
+        : PageStore::stage_v2(document, size, limits_, UINT32_MAX, staged_arena_, capacity,
+                              scratch.data, scratch_bytes, &staged_);
     if (last_stage_status_ != PageStoreStatus::BUFFER_TOO_SMALL || capacity == arena_capacity_)
       break;
     staged_ = {};
@@ -128,14 +125,15 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
     memory_.staged_reserved_bytes = 0;
     capacity = capacity > arena_capacity_ / 2 ? arena_capacity_ : capacity * 2;
   }
+  // The prepared store owns all its records. Free the temporary index before
+  // requesting a compact arena so the two allocations never compete for PSRAM.
+  scratch.release();
   if (write && last_stage_status_ == PageStoreStatus::BUFFER_TOO_SMALL)
     last_stage_status_ = PageStoreStatus::CAPACITY_EXCEEDED;
   if (last_stage_status_ == PageStoreStatus::OK && write && !prepared_within_limits())
     last_stage_status_ = PageStoreStatus::CAPACITY_EXCEEDED;
   if (last_stage_status_ == PageStoreStatus::OK) {
-    // The configured capacity is an admission ceiling, not a retained reserve.
-    // Build the final view before any resources can borrow its strings. Rebuild
-    // from the validated private source so no arena pointers need relocating.
+    // Retain only the used bytes, before resources borrow any view pointers.
     const size_t used = staged_.memory().arena_bytes;
     if (used < memory_.staged_reserved_bytes) {
       void *compact_arena = allocator_.allocate(used);
@@ -146,14 +144,11 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
         memory_.peak_reserved_bytes =
             std::max(memory_.peak_reserved_bytes,
                      memory_.active_reserved_bytes +
-                         memory_.staged_reserved_bytes + used + scratch_bytes);
-        PageStore compact;
-        last_stage_status_ =
-            stage(staged_.source_document(), compact_arena, used, &compact);
+                         memory_.staged_reserved_bytes + used);
+        last_stage_status_ = staged_.relocate(compact_arena);
         if (last_stage_status_ == PageStoreStatus::OK) {
           allocator_.release(staged_arena_, memory_.staged_reserved_bytes);
           staged_arena_ = compact_arena;
-          staged_ = compact;
           memory_.staged_reserved_bytes = used;
         } else {
           allocator_.release(compact_arena, used);
@@ -161,9 +156,6 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
       }
     }
   }
-  // No runtime resource can retain the validation/grouping index. Release it
-  // before resource preparation and the later allocation-free activation.
-  scratch.release();
   if (last_stage_status_ == PageStoreStatus::OK) {
     if (resources_ == nullptr || (write ? resources_->prepare_write(staged_) : resources_->prepare(staged_))) return true;
     preparation_allocation_failed_ =

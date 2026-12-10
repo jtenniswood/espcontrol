@@ -14,7 +14,7 @@
 namespace espcontrol::configuration {
 
 // Wire identities are scoped by record kind. They are never arena offsets or
-// PageStore indices. Version 1 remains the durable/default representation.
+// PageStore indices. The release policy selects the durable representation.
 constexpr uint16_t PANEL_CONFIG_DOCUMENT_VERSION_2 = 2;
 constexpr uint16_t PANEL_CONFIG_V2_NO_ID = UINT16_MAX;
 constexpr uint8_t PANEL_CONFIG_V2_MAX_DEPTH = 2;
@@ -106,18 +106,35 @@ class PanelConfigV2Reader {
     if (!bytes || panel_config_v2_detail::overlap(data_, size_, bytes, sizeof(*bytes)) ||
         panel_config_v2_detail::overlap(this, sizeof(*this), bytes, sizeof(*bytes)))
       return PanelConfigStatus::INVALID_ARGUMENT;
-    *bytes = 0;
-    if (!header()) return PanelConfigStatus::INVALID_DOCUMENT;
+    *bytes = measure().index_bytes;
+    return *bytes ? PanelConfigStatus::OK : PanelConfigStatus::INVALID_DOCUMENT;
+  }
+
+  struct Layout {
+    size_t index_bytes{0};
+    size_t pages{0};
+    size_t child_cards{0};
+    bool has_raw_cards{false};
+  };
+
+  // Count records during the existing sizing pass. A zero index size signals
+  // malformed input. Validation still checks the complete graph before use.
+  Layout measure() const {
+    if (!header()) return {};
+    Layout layout;
     size_t offset = PANEL_CONFIG_HEADER_SIZE;
     for (size_t n = 0; n < count(); ++n) {
       PanelConfigV2Record record;
-      size_t next = 0;
-      if (!decode(offset, &record, &next)) return PanelConfigStatus::INVALID_DOCUMENT;
-      offset = next;
+      if (!decode(offset, &record, &offset)) return {};
+      if (record.kind == Kind::PAGE) ++layout.pages;
+      if (record.kind == Kind::CARD) {
+        if (record.first) ++layout.child_cards;
+        if (record.flags == PANEL_CONFIG_V2_RAW_SOURCE) layout.has_raw_cards = true;
+      }
     }
-    if (offset != size_) return PanelConfigStatus::INVALID_DOCUMENT;
-    *bytes = size_t(count()) * sizeof(Entry);
-    return PanelConfigStatus::OK;
+    if (offset != size_) return {};
+    layout.index_bytes = size_t(count()) * sizeof(Entry);
+    return layout;
   }
 
   PanelConfigStatus validate(void *workspace, size_t capacity) {
