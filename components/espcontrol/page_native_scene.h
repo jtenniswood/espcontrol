@@ -301,11 +301,13 @@ public:
         resources_({{&modals_, &image_resources_, &renderer_, &commands_,
                      &alarm_, &state_}}),
         store_(limits, allocator, budget.document_arena, &resources_) {
+    view_.use_scene_maintenance();
     configured_ =
         limits.slot_count == Slots && limits.image_slot_count == ImageSlots &&
         budget.document_arena && controls_.ready() &&
-        state_.observers.add(cover_) && state_.observers.add(tiles_) &&
-        state_.observers.add(expanded_);
+        state_.observers.add(cover_, page_observers::ARTWORK) &&
+        state_.observers.add(tiles_, page_observers::IMAGE) &&
+        state_.observers.add(expanded_, page_observers::IMAGE);
   }
   ~PageNativeScene() override {
     if (application_scene_navigation() == this)
@@ -457,7 +459,7 @@ public:
     if (stopped_)
       return;
     reconcile_display();
-    alarm_.loop();
+    alarm_.present();
     if (stopped_)
       return;
     reconcile_display();
@@ -469,9 +471,7 @@ public:
       close_requested_ = false;
       modals_.runtime().dismiss(PageModalClose::USER);
     }
-    const auto memory = modals_.runtime().memory();
-    if (memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (modals_.runtime().needs_maintenance())
       commands_.cancel();
     else
       commands_.loop();
@@ -686,7 +686,7 @@ public:
   bool open_subpage(std::string_view label) override {
     if (!remote_allowed())
       return false;
-    return request_page(folder_target(label));
+    return request_page(folder_target(label), true);
   }
   bool close_subpage() override {
     if (!navigation_ready() || critical_active())
@@ -705,7 +705,7 @@ public:
       return false;
     const auto target = trim(text);
     if (equal(target, "home") || equal(target, "main"))
-      return home();
+      return request_page(0, true);
     CardId card = NO_CARD;
     for (size_t shell = 0; shell < Slots; ++shell) {
       const auto cell = renderer_.cell(0, shell);
@@ -859,6 +859,7 @@ private:
     PageId page{NO_PAGE};
     CardId card{NO_CARD};
     uint32_t connection{0};
+    bool remote_page{false};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
   static std::string_view trim(std::string_view text) {
@@ -954,11 +955,12 @@ private:
     covered_ = true;
     input_.cover(true);
   }
-  bool request_page(PageId page) {
+  bool request_page(PageId page, bool remote = false) {
     const auto *definition = active().page(page);
     if (!navigation_ready() || !definition || !definition->navigable)
       return false;
-    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD, 0};
+    ui_request_ = {UiKind::PAGE, active().generation(), page, NO_CARD,
+                   remote ? connection_generation() : 0, remote};
     close_requested_ = true;
     cover_for_request();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
@@ -978,13 +980,13 @@ private:
       ui_request_ = {};
       return;
     }
-    const auto memory = modals_.runtime().memory();
-    if (grid_display_ != GridDisplay::ACTIVE || memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (grid_display_ != GridDisplay::ACTIVE || modals_.runtime().needs_maintenance())
       return;
     const auto request = ui_request_;
     ui_request_ = {};
     if (critical_active() ||
+        (request.remote_page &&
+         (request.connection != connection_generation() || !remote_allowed())) ||
         (request.kind == UiKind::ACTIVATE &&
          (request.connection != connection_generation() || !remote_allowed() ||
           !platform_.input_allowed())))
@@ -1088,9 +1090,8 @@ private:
     chrome_dirty_ = layout_dirty_ = true;
   }
   void reconcile_cover() {
-    const auto memory = modals_.runtime().memory();
     const bool cover = grid_display_ != GridDisplay::ACTIVE || !platform_.input_allowed() ||
-                       memory.active_contexts || memory.retired_contexts;
+                       modals_.runtime().has_context();
     if (covered_ != cover) {
       covered_ = cover;
       input_.cover(cover);

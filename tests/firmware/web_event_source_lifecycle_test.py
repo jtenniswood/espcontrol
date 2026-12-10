@@ -1,4 +1,4 @@
-"""Exercise production SSE cleanup with a delayed HTTP-server free_ctx callback."""
+"""Exercise production SSE delivery, backpressure and HTTP-server cleanup."""
 from pathlib import Path
 import os
 import shlex
@@ -59,18 +59,25 @@ int httpd_resp_send_chunk(httpd_req_t *, const char *, size_t) { return ESP_OK; 
 int httpd_req_to_sockfd(httpd_req_t *req) { return req->fd; }
 template<typename T> void httpd_sess_set_send_override(httpd_handle_t, int, T) {}
 int nonblocking_send(httpd_handle_t, int, const char *, size_t, int) { return 0; }
-uint32_t millis() { return 100; }
-int send_result = 100000, sends = 0, close_attempts = 0, queued_closes = 0;
+uint32_t now_ms = 100;
+uint32_t millis() { return now_ms; }
+int lru_updates = 0;
+int httpd_sess_update_lru_counter(httpd_handle_t, int fd) {
+  assert(fd == 17);
+  ++lru_updates;
+  return ESP_OK;
+}
+int send_result = 100000, sends = 0, queue_attempts = 0, queued_callbacks = 0;
 bool queue_available = true;
 int shutdowns = 0;
 void *session_context = nullptr;
-std::vector<std::pair<void (*)(void *), void *>> close_work;
+std::vector<std::pair<void (*)(void *), void *>> httpd_work;
 constexpr int SHUT_RDWR = 2;
 int shutdown(int fd, int how) { assert(fd == 17 && how == SHUT_RDWR); ++shutdowns; return 0; }
 void *httpd_sess_get_ctx(httpd_handle_t, int fd) { assert(fd == 17); return session_context; }
-void run_close_work() {
-  auto pending = std::move(close_work);
-  close_work.clear();
+void run_httpd_work() {
+  auto pending = std::move(httpd_work);
+  httpd_work.clear();
   for (auto &work : pending) work.first(work.second);
 }
 std::string received;
@@ -83,10 +90,10 @@ int httpd_socket_send(httpd_handle_t, int fd, const char *data, size_t size, int
   return count;
 }
 int httpd_queue_work(httpd_handle_t, void (*callback)(void *), void *arg) {
-  ++close_attempts;
+  ++queue_attempts;
   if (!queue_available) return ESP_FAIL;
-  ++queued_closes;
-  close_work.emplace_back(callback, arg);
+  ++queued_callbacks;
+  httpd_work.emplace_back(callback, arg);
   // As in IDF, acceptance does not free sess_ctx synchronously.
   return ESP_OK;
 }
@@ -112,7 +119,11 @@ struct ListEntitiesIterator {
   template<typename T> ListEntitiesIterator(WebServer *, T *) {}
   void begin(bool) {}
   bool completed() const { return done; }
-  void try_advance(int) { ++advances; }
+  std::function<void()> on_advance;
+  void try_advance(int) {
+    ++advances;
+    if (on_advance) on_advance();
+  }
 };
 }
 struct Scheduler {
@@ -148,10 +159,15 @@ struct DefaultHeaders {
 }  // namespace esphome
 using namespace esphome::web_server_idf;
 int generated = 0;
+std::vector<void *> generated_sources;
+void record_source(void *source) {
+  ++generated;
+  generated_sources.push_back(source);
+}
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 10, 0)
-void generate(esphome::web_server::WebServer *, void *, esphome::json::JsonBuilder &) { ++generated; }
+void generate(esphome::web_server::WebServer *, void *source, esphome::json::JsonBuilder &) { record_source(source); }
 #else
-std::string generate(esphome::web_server::WebServer *, void *) { ++generated; return "{}"; }
+std::string generate(esphome::web_server::WebServer *, void *source) { record_source(source); return "{}"; }
 #endif
 struct Connection {
   esphome::web_server::WebServer ws;
@@ -159,9 +175,12 @@ struct Connection {
   AsyncWebServerRequest request{&raw};
   AsyncEventSource events{"/events", &ws};
   explicit Connection(bool handoff = true) {
+    now_ms = 100;
+    lru_updates = 0;
     send_result = 100000;
-    sends = close_attempts = queued_closes = generated = shutdowns = 0;
-    assert(close_work.empty());
+    sends = queue_attempts = queued_callbacks = generated = shutdowns = 0;
+    generated_sources.clear();
+    assert(httpd_work.empty());
     queue_available = true;
     events.handleRequest(&request);
     session_context = raw.sess_ctx;
@@ -175,7 +194,7 @@ struct Connection {
     raw.free_ctx(raw.sess_ctx);
     raw.sess_ctx = nullptr;
     session_context = nullptr;
-    run_close_work();
+    run_httpd_work();
     assert(!events.loop());
   }
   ~Connection() { if (raw.sess_ctx != nullptr) server_closed(); }
@@ -183,21 +202,147 @@ struct Connection {
 void retained_until_server_close(Connection &c) {
   assert(c.events.count() == 1);
   assert(c.session()->fd_.load() == 17);
-  assert(queued_closes == 1);
+  assert(queued_callbacks == 1);
   const int previous_sends = sends;
   c.session()->entities_iterator_.done = false;
   c.session()->deferrable_send_state(&c, "state_detail_all", generate);
   assert(!c.session()->try_send_nodefer("new", 3, "state"));
   for (int i = 0; i < 10; ++i) assert(c.events.loop());
-  assert(c.events.count() == 1 && queued_closes == 1);
+  assert(c.events.count() == 1 && queued_callbacks == 1);
   assert(sends == previous_sends && generated == 0);
   assert(c.session()->entities_iterator_.advances == 0);
   assert(shutdowns == 0);
-  run_close_work();
+  run_httpd_work();
   assert(shutdowns == 1);
   c.server_closed();
 }
 int main() {
+  {
+    Connection c;
+    now_ms = 1000;
+    c.events.loop();
+    now_ms = 2000;
+    c.events.loop();
+    assert(httpd_work.size() == 1 && lru_updates == 0);  // One queued refresh at a time.
+    run_httpd_work();
+    assert(lru_updates == 1);
+    queue_available = false;
+    c.events.loop();
+    queue_available = true;
+    c.events.loop();
+    assert(httpd_work.empty());  // No tight retries on a full queue.
+    now_ms = 3000;
+    c.events.loop();
+    assert(httpd_work.size() == 1);
+    session_context = &c;  // The descriptor now identifies another session.
+    run_httpd_work();
+    assert(lru_updates == 1);
+  }
+  {
+    Connection c;
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    c.session()->try_send_nodefer("pending", 7, "state");
+    now_ms = 1000;
+    c.events.loop();
+    assert(httpd_work.empty());  // Never promote stalled clients over readers.
+    send_result = 100000;
+    c.events.loop();
+    assert(httpd_work.size() == 1);
+    c.raw.free_ctx(c.raw.sess_ctx);
+    c.raw.sess_ctx = nullptr;
+    assert(c.events.loop() && c.events.count() == 1);
+    run_httpd_work();
+    assert(lru_updates == 0 && !c.events.loop());
+  }
+  {
+    // ESPHome's iterator calls back through the shared event source. Each
+    // listing must go only to its owner, even with concurrent page loads.
+    Connection c;
+    httpd_req_t second;
+    AsyncWebServerRequest request{&second};
+    c.events.handleRequest(&request);
+    c.ws.run_deferred();
+    auto *first = c.session();
+    auto *other = c.events.sessions_.back();
+    first->entities_iterator_.done = other->entities_iterator_.done = false;
+    first->entities_iterator_.on_advance = [&] {
+      c.events.deferrable_send_state(first, true, generate);
+    };
+    other->entities_iterator_.on_advance = [&] {
+      c.events.deferrable_send_state(other, "state_detail_all", generate);
+    };
+    c.events.loop();
+    assert((generated_sources == std::vector<void *>{first, first, first, first, other, other, other, other}));
+    first->entities_iterator_.done = true;
+    c.events.loop();
+    assert(generated == 12 && generated_sources.back() == other);
+    c.events.deferrable_send_state(&c, false, generate);
+    assert(generated == 13);  // Only the first tab is ready for bare updates.
+    other->entities_iterator_.done = true;
+    c.events.deferrable_send_state(&c, "state", generate);
+    assert(generated == 15);  // Live updates still reach both.
+    second.free_ctx(second.sess_ctx);
+    assert(c.events.loop() && c.events.count() == 1);
+  }
+  {
+    Connection c;
+    auto &iterator = c.session()->entities_iterator_;
+    iterator.done = false;
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    assert(c.session()->try_send_nodefer("pending", 7, "state"));
+    c.events.deferrable_send_state(&c, nullptr, generate);
+    for (int i = 0; i < 10; ++i) c.events.loop();
+    assert(iterator.advances == 0 && generated == 0);
+    send_result = 100000;
+    c.events.loop();
+    assert(iterator.advances == 4);
+    iterator.on_advance = [&] {
+      send_result = HTTPD_SOCK_ERR_TIMEOUT;
+      c.events.deferrable_send_state(&c, true, generate);
+    };
+    c.events.loop();
+    assert(iterator.advances == 5 && generated == 1);
+    assert(c.session()->deferred_queue_.empty());  // No listing backlog after a blocked send.
+  }
+  {
+    Connection c;
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    assert(c.session()->try_send_nodefer("pending", 7, "state"));
+    const int before = sends;
+    int sources[64]{};
+    for (int &source : sources) {
+      c.events.deferrable_send_state(&source, false, generate);
+      c.events.deferrable_send_state(&source, false, generate);
+    }
+    assert(generated == 0 && sends == before);
+    for (int i = 0; i < 100; ++i) c.events.loop();
+    assert(generated == 0 && sends == before + 100);
+    send_result = 100000;
+    c.events.loop();
+    assert(generated == 4);
+    // The first source changed again after being delivered. The last is
+    // still queued and should be serialized only once, with its latest state.
+    c.events.deferrable_send_state(&sources[0], false, generate);
+    c.events.deferrable_send_state(&sources[63], false, generate);
+    for (int i = 0; i < 16; ++i) c.events.loop();
+    assert(generated_sources.size() == 65 && generated_sources.back() == &sources[0]);
+    for (int i = 0; i < 64; ++i) assert(generated_sources[i] == &sources[i]);
+    assert(c.session()->deferred_queue_.empty());
+  }
+  {
+    // A partial write owns its bytes. Do not regenerate it or serialize the
+    // next event until the previous chunk is fully on the wire.
+    Connection c;
+    send_result = 3;
+    c.events.deferrable_send_state(&c, false, generate);
+    c.events.deferrable_send_state(&c.ws, false, generate);
+    c.events.loop();
+    assert(generated == 1);
+    for (int i = 0; i < 50; ++i) c.events.loop();
+    assert(generated == 2 && c.session()->deferred_queue_.empty());
+    const std::string chunk = "0000001a\r\nevent: state\r\ndata: {}\r\n\r\n\r\n";
+    assert(received == chunk + chunk);
+  }
   {
     Connection c;
     c.events.loop();
@@ -216,7 +361,16 @@ int main() {
     assert(received.find("{\"generation\":9}") != std::string::npos);
     assert(received.find("{\"generation\":8}") == std::string::npos);
     assert(c.session()->configuration_generation_ == 9);
-    // A newly connected browser gets the latest generation as well.
+    // A busy catch-up queue must not starve a newer configuration.
+    send_result = HTTPD_SOCK_ERR_TIMEOUT;
+    c.session()->try_send_nodefer("busy", 4, "state");
+    int sources[8]{};
+    for (int &source : sources) c.events.deferrable_send_state(&source, false, generate);
+    configuration_generation = 10;
+    send_result = 100000;
+    c.events.loop();
+    assert(generated == 4 && !c.session()->deferred_queue_.empty());
+    assert(received.find("{\"generation\":10}") != std::string::npos);
     configuration_known = false;
   }
   {
@@ -232,7 +386,7 @@ int main() {
     c.events.handleRequest(&request);
     session_context = replacement.sess_ctx;
     c.ws.run_deferred();
-    run_close_work();
+    run_httpd_work();
     assert(shutdowns == 0 && c.events.loop() && c.events.count() == 1);
     replacement.free_ctx(replacement.sess_ctx);
     session_context = nullptr;
@@ -243,7 +397,7 @@ int main() {
     send_result = HTTPD_SOCK_ERR_FAIL;
     c.session()->try_send_nodefer("broken", 6, "state");
     session_context = &c;  // Reused fd with a different session identity.
-    run_close_work();
+    run_httpd_work();
     assert(shutdowns == 0);
   }
   {
@@ -305,10 +459,10 @@ int main() {
     queue_available = false;
     send_result = HTTPD_SOCK_ERR_FAIL;
     c.session()->try_send_nodefer("retry", 5, "state");
-    assert(close_attempts == 1 && queued_closes == 0);
+    assert(queue_attempts == 1 && queued_callbacks == 0);
     const int previous_sends = sends;
     for (int i = 0; i < 3; ++i) assert(c.events.loop());
-    assert(close_attempts == 4 && sends == previous_sends);
+    assert(queue_attempts == 4 && sends == previous_sends);
     queue_available = true;
     assert(c.events.loop());
     retained_until_server_close(c);
@@ -319,7 +473,7 @@ int main() {
     assert(c.session()->try_send_nodefer("one\ntwo", 7, "state"));
     for (int i = 0; i < 100; ++i) c.events.loop();
     assert(received == "00000026\r\nevent: state\r\ndata: one\r\ndata: two\r\n\r\n\r\n");
-    assert(queued_closes == 0);
+    assert(queued_callbacks == 0);
   }
   {
     Connection c;
@@ -328,8 +482,9 @@ int main() {
     c.session()->deferrable_send_state(&c, "state_detail_all", generate);
     assert(c.session()->deferred_queue_.size() == 1);
     send_result = HTTPD_SOCK_ERR_FAIL;
-    c.session()->process_deferred_queue_();
-    generated = 0;
+    // The loop retries the pending chunk before touching the queued source.
+    c.events.loop();
+    assert(generated == 0);
     retained_until_server_close(c);
   }
   {
@@ -340,7 +495,7 @@ int main() {
     send_result = 100000;
     c.events.loop();
     assert(c.session()->consecutive_send_failures_ == 0);
-    assert(c.session()->event_buffer_.empty() && queued_closes == 0);
+    assert(c.session()->event_buffer_.empty() && queued_callbacks == 0);
     assert(c.session()->try_send_nodefer("next", 4, "state"));
   }
   {
@@ -354,7 +509,7 @@ int main() {
     c.raw.free_ctx(c.raw.sess_ctx);  // Browser disconnects with data pending.
     c.raw.sess_ctx = nullptr;
     assert(!c.events.loop());
-    assert(sends == previous_sends && queued_closes == 0 && generated == 0);
+    assert(sends == previous_sends && queued_callbacks == 0 && generated == 0);
   }
 }
 '''

@@ -233,20 +233,8 @@ export function buildDiagnosticsCard(
     const card: HTMLElement = makeCollapsibleCard("Diagnostics", body, true);
     card.id = DIAGNOSTICS_CARD_ID;
     const header = card.querySelector<HTMLElement>(".card-header")!;
-    header.setAttribute("role", "button");
-    header.setAttribute("aria-expanded", "false");
-    header.setAttribute("aria-controls", body.id);
-    header.tabIndex = 0;
     header.addEventListener("click", () => {
-        const expanded = !card.classList.contains("collapsed");
-        header.setAttribute("aria-expanded", String(expanded));
-        if (expanded) void checkSupport();
-    });
-    header.addEventListener("keydown", (event) => {
-        if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            header.click();
-        }
+        if (!card.classList.contains("collapsed")) void checkSupport();
     });
     return card;
 }
