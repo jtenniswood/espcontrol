@@ -6,9 +6,16 @@
 
 #include "display_mode_controller.h"
 
+constexpr int QUIET_NOTIFICATION_SECONDS = 8;
+
+inline bool valid_notification_text(const std::string &title, const std::string &message) {
+  return title.size() <= 96 && message.size() <= 384 &&
+      message.find_first_not_of(" \t\r\n\f\v") != std::string::npos;
+}
+
 inline bool valid_tracked_notification(const std::string &title, const std::string &message,
     const std::string &id, int timeout_sec) {
-  return title.size() <= 96 && !message.empty() && message.size() <= 384 &&
+  return valid_notification_text(title, message) &&
       id.size() == 32 && id.find_first_not_of("0123456789abcdef") == std::string::npos &&
       timeout_sec > 0 && timeout_sec <= 3600;
 }
@@ -29,9 +36,11 @@ struct NotificationPopup {
   bool fit{false};
 
   bool tracked() const { return tracked_ && phase_ != Phase::IDLE; }
+  bool guarded() const { return guarded_ && phase_ != Phase::IDLE; }
 
   void track(uint32_t now) {
     tracked_ = true;
+    guarded_ = true;
     started_ = now;
   }
 
@@ -50,9 +59,10 @@ struct NotificationPopup {
   // Returns true when the caller must acquire the display hold. Replacing a
   // pending or visible popup transfers its existing hold to the new message.
   bool begin(const std::string &heading, const std::string &body, const std::string &id,
-             int seconds, bool image) {
+             int seconds, bool image, bool guarded = false) {
     const bool acquire = phase_ == Phase::IDLE;
     tracked_ = false;
+    guarded_ = guarded;
     displayed_ = false;
     title = heading;
     message = body.find_first_not_of(" \t\r\n\f\v") == std::string::npos ? "" : body;
@@ -80,6 +90,7 @@ struct NotificationPopup {
   enum class Phase { IDLE, LOADING, TEXT, IMAGE, FALLBACK };
   Phase phase_{Phase::IDLE};
   bool tracked_{false};
+  bool guarded_{false};
   bool displayed_{false};
   uint32_t started_{0};
 
