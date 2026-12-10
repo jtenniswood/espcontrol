@@ -36,6 +36,7 @@
 #include "panel_config_transient_storage.h"
 #include "panel_config_write_endpoint.h"
 #include "panel_identity_endpoint.h"
+#include "wifi_settings_endpoint.h"
 #include "ha_entity_catalog_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
@@ -60,6 +61,9 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
+#ifdef USE_CAPTIVE_PORTAL
+  server->addHandler(new espcontrol::WifiSettingsHandler());
+#endif
   espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
