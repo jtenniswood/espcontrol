@@ -3,6 +3,7 @@ import {
     CATALOG_PICKER_FIELDS,
     CATALOG_PICKER_GROUPS,
     CATALOG_PANEL_ROOM_FIELD,
+    CATALOG_PANEL_AREAS_FIELD,
     CATALOG_PROTOCOL_VERSION,
     CATALOG_TRANSPORTS,
 } from "../generated/ha_catalog_contract";
@@ -12,6 +13,7 @@ export class UnsupportedEntityCatalogProtocolError extends Error {}
 
 export interface EntityCatalogClient {
     panelRoom(): Promise<string | null>;
+    areaPage(cursor: number, signal: AbortSignal): Promise<{ areas: string[]; nextCursor: number | null } | null>;
     searchPage(query: string, domains?: string[], options?: EntityCatalogSearchOptions, cursor?: number): Promise<HomeAssistantEntityPage>;
     /** Search the HA catalog through the display's native ESPHome connection. */
     search(
@@ -90,6 +92,18 @@ export function createEntityCatalogClient(
             .finally(() => clearTimeout(timeout));
         return room;
     }
+    async function areaPage(cursor: number, signal: AbortSignal) {
+        const params = new URLSearchParams({
+            field: CATALOG_PANEL_AREAS_FIELD, limit: String(PAGE_LIMIT), cursor: String(cursor),
+        });
+        const page = await requestPage(params, cursor, signal);
+        if (page.areas === undefined) return null;
+        if (!Array.isArray(page.areas) || !page.areas.every(area => typeof area === "string" && area.length)) {
+            throw new Error("Home Assistant returned an invalid area list");
+        }
+        return { areas: page.areas, nextCursor: page.next_cursor };
+    }
+
     async function search(
         query: string,
         domains: string[] = [],
@@ -173,5 +187,5 @@ export function createEntityCatalogClient(
         }
         return page;
     }
-    return { search, searchPage, panelRoom };
+    return { search, searchPage, panelRoom, areaPage };
 }

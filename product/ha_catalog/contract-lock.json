@@ -1,10 +1,10 @@
 {
   "repository": "https://github.com/jtenniswood/espcontrol-integration",
-  "revision": "2c3f1e5c47413649567d65715a10959e5b12faa5",
+  "revision": "c236cc4ef88710c692964f0c14d03ec01b24291a",
   "files": {
     "product/ha_catalog/catalog-v1.json": {
       "upstream": "protocol/catalog-v1.json",
-      "sha256": "49a07c96ffe8f38fb106e18f58ce2a0a4471f88e404839d3792b1806f0a1e2a4"
+      "sha256": "087a0cc137241e4839f6efe9117020534c59304726fe392be33a4d1c4107d6ca"
     },
     "product/ha_catalog/fixtures/catalog-v1.json": {
       "upstream": "protocol/fixtures/catalog-v1.json",
@@ -12,11 +12,11 @@
     },
     "src/webserver/generated/ha_catalog_contract.ts": {
       "upstream": "protocol/generated/catalog.ts",
-      "sha256": "6a4660421a395641ffe78d776ce509a4438692f67d49bacfae57193d4b53c20f"
+      "sha256": "447a86f1d91c68f66e8d006ec7ed6e32d13c40f4f3605db90ec5537ad44941f2"
     },
     "components/espcontrol/ha_catalog_contract.h": {
       "upstream": "protocol/generated/catalog.h",
-      "sha256": "ddc3a7a96366e10eec0665dc5f275cd0be6f379d89c1acfb2ee52469e46c88a3"
+      "sha256": "fbefc9b84c2b2e4f05a54c2ebc2a0b6f6a8dd0a5504222c556b0d165171d103a"
     }
   }
 }
