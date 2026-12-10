@@ -54,11 +54,17 @@ jobs:
 
   browser-smoke:
     name: Browser Smoke Validation
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     # The full browser suite can take close to 15 minutes before setup time.
     timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: source
     steps:
+      # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
+        with:
+          path: source
 
       - uses: actions/setup-node@v7
         with:

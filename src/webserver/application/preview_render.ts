@@ -48,6 +48,7 @@ export interface PreviewRenderDependencies {
 }
 export interface PreviewRenderFeature {
     render(): void;
+    renderDraft(): void;
     registryValue(typeDefinition?: any, key?: any, fallback?: any): any;
     configDisabled(button?: any): boolean;
     defaultTypeForPicker(key?: any): any;
@@ -125,7 +126,9 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         title.setAttribute("aria-label", "Rename card");
         title.title = "Click to rename; Enter to save";
     }
+    // Screen and System still receive state changes. switchTab refreshes Layout on return.
     function renderPreview(this: any) {
+        if (state.activeTab !== "screen") return;
         const previewColors = PREVIEW_THEME_COLORS[previewEffectiveTheme(state)];
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
@@ -146,138 +149,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         main.removeAttribute("aria-busy");
         var c: any = ctx();
         updatePreviewHint(c);
-        for (var pos: any = 0; pos < c.maxSlots; pos++) {
-            var slot: any = c.grid[pos];
-            if (slot === -1)
-                continue;
-            if (slot === -2) {
-                var backBtn: any = document.createElement("div");
-                var bkSz: any = c.sizes[-2];
-                var subpage = c.isSub ? getSubpage(state.editingSubpage) : null;
-                var backLabel = subpage?.backLabel || "Back";
-                var backColor = subpage?.backColor || previewColors.surfaceCard;
-                backBtn.className = "sp-btn sp-back-btn" + sizeClass(bkSz) +
-                    (c.selected.indexOf(-2) !== -1 ? " sp-selected" : "");
-                backBtn.innerHTML =
-                    '<span class="sp-btn-icon sp-back-hit mdi mdi-chevron-left"></span>' +
-                        '<span class="sp-btn-label">' + escHtml(backLabel) + '</span>';
-                backBtn.style.backgroundColor = "#" + backColor;
-                backBtn.style.setProperty("--card-text-color", subpage?.backColor
-                    ? cardPreviewTextColor(backColor) : "#" + previewColors.textPrimary);
-                backBtn.style.cursor = "pointer";
-                backBtn.setAttribute("data-pos", pos);
-                backBtn.draggable = !isConfigLocked();
-                backBtn.setAttribute("data-slot", "-2");
-                makeTitleEditable(backBtn);
-                appendResizeHandle(backBtn);
-                main.appendChild(backBtn);
-            }
-            else if (slot > 0) {
-                if (slot > PANEL_CONFIG_MAX_SLOT_COUNT || slot > c.buttons.length ||
-                    (!c.isSub && slot > dependencies.layout.numSlots)) {
-                    var unavailable: any = document.createElement("div");
-                    unavailable.className = "sp-empty-cell";
-                    unavailable.setAttribute("data-pos", pos);
-                    main.appendChild(unavailable);
-                    continue;
-                }
-                var bIdx: any = slot - 1;
-                if (c.isSub && bIdx >= c.buttons.length)
-                    continue;
-                var b: any = c.buttons[bIdx];
-                if (state.settingsDraft &&
-                    state.settingsDraft.slot === slot &&
-                    state.settingsDraft.isSub === c.isSub &&
-                    (!c.isSub || state.settingsDraft.homeSlot === state.editingSubpage)) {
-                    b = state.settingsDraft.button;
-                }
-                if (!buttonTypeInfoOnlyVisible(b.type || "")) {
-                    var hidden: any = document.createElement("div");
-                    hidden.className = "sp-empty-cell sp-info-only-hidden";
-                    hidden.setAttribute("data-pos", pos);
-                    main.appendChild(hidden);
-                    continue;
-                }
-                var iconName: any = resolveIcon(b);
-                var label: any = b.label || b.entity || "Configure";
-                var color: any = defaultCardBackgroundColor(b.type || "", state);
-                var previewTypeDef: any = dependencies.cards.definitions[b.type || ""] || null;
-                if (previewTypeDef && c.isSub && !buttonTypeRegistryValue(previewTypeDef, "allowInSubpage", false)) {
-                    previewTypeDef = null;
-                }
-                var slotSz: any = c.sizes[slot];
-                var cardOffColor: any = configOptionValue(b.options, "card_off_color").replace(/^#/, "").toUpperCase();
-                if (!/^[0-9A-F]{6}$/.test(cardOffColor)) cardOffColor = "";
-                if ((b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) || actionCardSupportsConditionalColours(b)) {
-                    const fallback = sensorColorFallback(b.options);
-                    if (fallback) cardOffColor = fallback === "theme" ? "" : fallback;
-                }
-                var cardOnColor: any = cardActiveColor(b.options, state.onColor || WEB_UI_COLORS.primary);
-                var typePreview: any = previewTypeDef && previewTypeDef.renderPreview
-                    ? previewTypeDef.renderPreview(b, {
-                        escHtml: escHtml, cardSize: slotSz || 1,
-                        cardBackgroundColor: cardOffColor,
-                        cardProgressColor: cardProgressColor(cardOffColor),
-                        cardTextColor: cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary,
-                    })
-                    : null;
-                var btn: any = document.createElement("div");
-                btn.className = "sp-btn" +
-                    (typePreview && typePreview.buttonClass ? " " + typePreview.buttonClass : "") +
-                    sizeClass(slotSz) +
-                    (c.selected.indexOf(slot) !== -1 ? " sp-selected" : "");
-                btn.style.backgroundColor = "#" + (cardOffColor || color);
-                btn.style.setProperty("--card-active-color", "#" + (cardOnColor || state.onColor || WEB_UI_COLORS.primary));
-                var activeMode: any = configOptionValue(b.options, "card_active_color");
-                var customActive: any = configOptionValue(b.options, "card_on_color").replace(/^#/, "");
-                var explicitActive: any = activeMode === "theme" || (activeMode === "custom" && /^[0-9A-F]{6}$/i.test(customActive));
-                var sliderFillColor: any = cardSliderFillColor(cardOffColor, explicitActive ? cardOnColor : "") || cardOnColor;
-                if (sliderFillColor) btn.style.setProperty("--card-slider-fill-color", "#" + sliderFillColor);
-                var contrastBackground: any = cardOffColor || color;
-                btn.draggable = !isConfigLocked();
-                btn.setAttribute("data-pos", pos);
-                btn.setAttribute("data-slot", slot);
-                var hasWhenOn: any = !typePreview && (b.sensor || (b.icon_on && b.icon_on !== "Auto"));
-                if (!typePreview && hasWhenOn && typeof cardOnPattern === "function" && cardOnPattern(b) === "stripes") {
-                    var onColor: any = cardOnColor || (state.onColor && state.onColor.length === 6 ? state.onColor : WEB_UI_COLORS.primary);
-                    contrastBackground = onColor;
-                    btn.style.backgroundImage =
-                        "repeating-linear-gradient(135deg,#" + onColor + " 0,#" + onColor +
-                            " 12px,#" + cardPatternHighlightColor(onColor) + " 12px,#" + cardPatternHighlightColor(onColor) + " 20px)";
-                }
-                if (!btn.classList.contains("sp-image-card")) {
-                    btn.style.setProperty("--card-text-color", cardOffColor || contrastBackground !== color
-                        ? cardPreviewTextColor(contrastBackground) : "#" + previewColors.textPrimary);
-                }
-                var badgeIcon: any = b.sensor ? "gauge" : "swap-horizontal";
-                var sensorBadge: any = hasWhenOn
-                    ? '<span class="sp-sensor-badge mdi mdi-' + badgeIcon + '"></span>'
-                    : '';
-                var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
-                var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
-                btn.innerHTML =
-                    sensorBadge +
-                        iconHtml +
-                        labelHtml;
-                // Offer renaming only when the preview displays a name that can be saved.
-                if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
-                    previewHtmlValue(typePreview, "labelEditable", true)) {
-                    makeTitleEditable(btn, b.type === "image");
-                }
-                appendResizeHandle(btn);
-                main.appendChild(btn);
-                if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
-                    applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
-                }
-                if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
-            }
-            else {
-                var empty: any = document.createElement("div");
-                empty.className = "sp-empty-cell";
-                empty.setAttribute("data-pos", pos);
-                empty.innerHTML = '<span class="sp-add-pill"><span class="sp-add-icon mdi mdi-plus"></span></span>';
-                main.appendChild(empty);
-            }
+        for (let pos = 0; pos < c.maxSlots; pos++) {
+            if (c.grid[pos] !== -1) renderCell(c, pos, previewColors);
         }
         if (focused && editor && editor.dataset.homeSlot === String(state.editingSubpage || "")) {
             const title = (main as HTMLElement).querySelector('[data-slot="' + editorSlot + '"] .sp-editable-title');
@@ -290,8 +163,158 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         }
         renderSelectionBar(c);
     }
+    function renderDraft() {
+        const draft = state.settingsDraft;
+        if (!draft || state.activeTab !== "screen") return;
+        const c = ctx();
+        if (draft.isSub !== c.isSub || (c.isSub && draft.homeSlot !== state.editingSubpage)) return;
+        const pos = c.grid.indexOf(draft.slot);
+        // Unsaved new cards do not occupy the grid until Save.
+        if (pos < 0 || pos >= c.maxSlots) return;
+        const current = els.previewMain.querySelector(`[data-pos="${pos}"][data-slot="${draft.slot}"]`);
+        if (!current) return renderPreview();
+        renderCell(c, pos, PREVIEW_THEME_COLORS[previewEffectiveTheme(state)], current);
+    }
+    function renderCell(c: ReturnType<typeof ctx>, pos: number, previewColors: typeof PREVIEW_THEME_COLORS[keyof typeof PREVIEW_THEME_COLORS], current?: HTMLElement) {
+        function mount(cell: HTMLElement) {
+            if (current) {
+                weatherLayout.unobserve(current);
+                current.replaceWith(cell);
+            } else {
+                els.previewMain.appendChild(cell);
+            }
+        }
+        var slot: any = c.grid[pos];
+        if (slot === -2) {
+            var backBtn: any = document.createElement("div");
+            var bkSz: any = c.sizes[-2];
+            var subpage = c.isSub ? getSubpage(state.editingSubpage) : null;
+            var backLabel = subpage?.backLabel || "Back";
+            var backColor = subpage?.backColor || previewColors.surfaceCard;
+            backBtn.className = "sp-btn sp-back-btn" + sizeClass(bkSz) +
+                (c.selected.indexOf(-2) !== -1 ? " sp-selected" : "");
+            backBtn.innerHTML =
+                '<span class="sp-btn-icon sp-back-hit mdi mdi-chevron-left"></span>' +
+                    '<span class="sp-btn-label">' + escHtml(backLabel) + '</span>';
+            backBtn.style.backgroundColor = "#" + backColor;
+            backBtn.style.setProperty("--card-text-color", subpage?.backColor
+                ? cardPreviewTextColor(backColor) : "#" + previewColors.textPrimary);
+            backBtn.style.cursor = "pointer";
+            backBtn.setAttribute("data-pos", pos);
+            backBtn.draggable = !isConfigLocked();
+            backBtn.setAttribute("data-slot", "-2");
+            makeTitleEditable(backBtn);
+            appendResizeHandle(backBtn);
+            mount(backBtn);
+        }
+        else if (slot > 0) {
+            if (slot > PANEL_CONFIG_MAX_SLOT_COUNT || slot > c.buttons.length ||
+                (!c.isSub && slot > dependencies.layout.numSlots)) {
+                var unavailable: any = document.createElement("div");
+                unavailable.className = "sp-empty-cell";
+                unavailable.setAttribute("data-pos", pos);
+                mount(unavailable);
+                return;
+            }
+            var bIdx: any = slot - 1;
+            var b: any = c.buttons[bIdx];
+            if (state.settingsDraft &&
+                state.settingsDraft.slot === slot &&
+                state.settingsDraft.isSub === c.isSub &&
+                (!c.isSub || state.settingsDraft.homeSlot === state.editingSubpage)) {
+                b = state.settingsDraft.button;
+            }
+            if (!buttonTypeInfoOnlyVisible(b.type || "")) {
+                var hidden: any = document.createElement("div");
+                hidden.className = "sp-empty-cell sp-info-only-hidden";
+                hidden.setAttribute("data-pos", pos);
+                mount(hidden);
+                return;
+            }
+            var iconName: any = resolveIcon(b);
+            var label: any = b.label || b.entity || "Configure";
+            var color: any = defaultCardBackgroundColor(b.type || "", state);
+            var previewTypeDef: any = dependencies.cards.definitions[b.type || ""] || null;
+            if (previewTypeDef && c.isSub && !buttonTypeRegistryValue(previewTypeDef, "allowInSubpage", false)) {
+                previewTypeDef = null;
+            }
+            var slotSz: any = c.sizes[slot];
+            var cardOffColor: any = configOptionValue(b.options, "card_off_color").replace(/^#/, "").toUpperCase();
+            if (!/^[0-9A-F]{6}$/.test(cardOffColor)) cardOffColor = "";
+            if ((b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) || actionCardSupportsConditionalColours(b)) {
+                const fallback = sensorColorFallback(b.options);
+                if (fallback) cardOffColor = fallback === "theme" ? "" : fallback;
+            }
+            var cardOnColor: any = cardActiveColor(b.options, state.onColor || WEB_UI_COLORS.primary);
+            var typePreview: any = previewTypeDef && previewTypeDef.renderPreview
+                ? previewTypeDef.renderPreview(b, {
+                    escHtml: escHtml, cardSize: slotSz || 1,
+                    cardBackgroundColor: cardOffColor,
+                    cardProgressColor: cardProgressColor(cardOffColor),
+                    cardTextColor: cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary,
+                })
+                : null;
+            var btn: any = document.createElement("div");
+            btn.className = "sp-btn" +
+                (typePreview && typePreview.buttonClass ? " " + typePreview.buttonClass : "") +
+                sizeClass(slotSz) +
+                (c.selected.indexOf(slot) !== -1 ? " sp-selected" : "");
+            btn.style.backgroundColor = "#" + (cardOffColor || color);
+            btn.style.setProperty("--card-active-color", "#" + (cardOnColor || state.onColor || WEB_UI_COLORS.primary));
+            var activeMode: any = configOptionValue(b.options, "card_active_color");
+            var customActive: any = configOptionValue(b.options, "card_on_color").replace(/^#/, "");
+            var explicitActive: any = activeMode === "theme" || (activeMode === "custom" && /^[0-9A-F]{6}$/i.test(customActive));
+            var sliderFillColor: any = cardSliderFillColor(cardOffColor, explicitActive ? cardOnColor : "") || cardOnColor;
+            if (sliderFillColor) btn.style.setProperty("--card-slider-fill-color", "#" + sliderFillColor);
+            var contrastBackground: any = cardOffColor || color;
+            btn.draggable = !isConfigLocked();
+            btn.setAttribute("data-pos", pos);
+            btn.setAttribute("data-slot", slot);
+            var hasWhenOn: any = !typePreview && (b.sensor || (b.icon_on && b.icon_on !== "Auto"));
+            if (!typePreview && hasWhenOn && typeof cardOnPattern === "function" && cardOnPattern(b) === "stripes") {
+                var onColor: any = cardOnColor || (state.onColor && state.onColor.length === 6 ? state.onColor : WEB_UI_COLORS.primary);
+                contrastBackground = onColor;
+                btn.style.backgroundImage =
+                    "repeating-linear-gradient(135deg,#" + onColor + " 0,#" + onColor +
+                        " 12px,#" + cardPatternHighlightColor(onColor) + " 12px,#" + cardPatternHighlightColor(onColor) + " 20px)";
+            }
+            if (!btn.classList.contains("sp-image-card")) {
+                btn.style.setProperty("--card-text-color", cardOffColor || contrastBackground !== color
+                    ? cardPreviewTextColor(contrastBackground) : "#" + previewColors.textPrimary);
+            }
+            var badgeIcon: any = b.sensor ? "gauge" : "swap-horizontal";
+            var sensorBadge: any = hasWhenOn
+                ? '<span class="sp-sensor-badge mdi mdi-' + badgeIcon + '"></span>'
+                : '';
+            var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
+            var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
+            btn.innerHTML =
+                sensorBadge +
+                    iconHtml +
+                    labelHtml;
+            // Offer renaming only when the preview displays a name that can be saved.
+            if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
+                previewHtmlValue(typePreview, "labelEditable", true)) {
+                makeTitleEditable(btn, b.type === "image");
+            }
+            appendResizeHandle(btn);
+            mount(btn);
+            if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
+                applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
+            }
+            if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
+        }
+        else {
+            var empty: any = document.createElement("div");
+            empty.className = "sp-empty-cell";
+            empty.setAttribute("data-pos", pos);
+            empty.innerHTML = '<span class="sp-add-pill"><span class="sp-add-icon mdi mdi-plus"></span></span>';
+            mount(empty);
+        }
+    }
     return {
         render: renderPreview,
+        renderDraft,
         registryValue: buttonTypeRegistryValue,
         configDisabled: buttonConfigDisabledForDevice,
         defaultTypeForPicker: defaultButtonTypeForPicker,

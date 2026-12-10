@@ -19,6 +19,9 @@ export interface EntityCatalogClient {
 }
 
 export interface EntityCatalogSearchOptions {
+    /** Called between pages, after the panel has released its pending request. */
+    onPage?: (records: HomeAssistantEntityRecord[]) => void;
+    signal?: AbortSignal;
     area?: string;
     deviceId?: string;
     includeHidden?: boolean;
@@ -77,6 +80,9 @@ export function createEntityCatalogClient(
         let cursor = 0;
         let complete = false;
         for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber += 1) {
+            // Finish polling an in-flight page to free the panel's slot, but
+            // never request more pages once the picker has closed or changed.
+            options.signal?.throwIfAborted();
             const params = new URLSearchParams({
                 query,
                 field: fieldForDomains(domains),
@@ -131,6 +137,7 @@ export function createEntityCatalogClient(
                 page.next_cursor > CATALOG_TRANSPORTS.native.max_cursor) {
                 throw new Error("Home Assistant entity catalog returned invalid pagination");
             }
+            options.onPage?.(page.entities);
             cursor = page.next_cursor;
         }
         if (!complete) throw new Error("Home Assistant entity catalog exceeded the page limit");
