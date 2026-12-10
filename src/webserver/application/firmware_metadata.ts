@@ -41,10 +41,10 @@ export function firmwareVersionsSame(this: any, a?: any, b?: any) {
             String(b == null ? "" : b).trim().toLowerCase();
     }
 export function publicFirmwareManifestUrl(channel?: FirmwareReleaseChannel | null) {
-        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel ? "/" + channel.toLowerCase() : "") + "/native.json";
+        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel && channel !== "Latest" ? "/" + channel.toLowerCase() : "") + "/native.json";
     }
 export function publicFirmwareVersionsUrl(channel?: FirmwareReleaseChannel | null) {
-        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel ? "/" + channel.toLowerCase() + "/versions.json" : "/native-versions.json");
+        return FIRMWARE_PUBLIC_MANIFEST_BASE + encodeURIComponent(deviceId) + (channel && channel !== "Latest" ? "/" + channel.toLowerCase() + "/versions.json" : "/native-versions.json");
     }
 export function publicFirmwareAssetUrl(this: any, assetPath?: any, baseUrl?: any) {
         assetPath = String(assetPath || "").trim();

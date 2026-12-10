@@ -7377,9 +7377,9 @@ async function assertFirmwareReleaseChannel(browser) {
   });
   await context.route("https://jtenniswood.github.io/espcontrol/firmware/**", route => {
     const path = new URL(route.request().url()).pathname;
-    const version = path.includes("/nightly/") ? "v0.0.0-nightly.48500700933" : path.includes("/latest/") ? "v2.18.0-beta.1" : "v2.16.2";
+    const version = path.includes("/nightly/") ? "v0.0.0-nightly.48500700933" : path.includes("/stable/") ? "v2.16.2" : "v2.18.1";
     const ota = { path: `${testCase.slug}.ota.bin`, md5: "0".repeat(32) };
-    const json = path.endsWith("/versions.json")
+    const json = path.endsWith("versions.json")
       ? { device: testCase.slug, versions: [{ version, ota }] }
       : { version, builds: [{ ota }] };
     return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
@@ -7401,7 +7401,7 @@ async function assertFirmwareReleaseChannel(browser) {
     await updates.locator(".sp-disclosure-button").click();
     await updates.getByText("v2.16.2", { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Stable");
-    for (const [option, version] of [["Latest", "v2.18.0-beta.1"], ["Nightly", "v0.0.0-nightly.48500700933"], ["Stable", "v2.16.2"]]) {
+    for (const [option, version] of [["Latest", "v2.18.1"], ["Nightly", "v0.0.0-nightly.48500700933"], ["Stable", "v2.16.2"]]) {
       await channel.selectOption(option);
       await updates.getByText(version, { exact: true }).waitFor();
       assert.equal(savedChannel, option);

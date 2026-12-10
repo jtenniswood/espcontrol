@@ -18,10 +18,11 @@ export async function runFirmwareUpdateTests() {
   initializeAppState();
   const publicBase = "https://jtenniswood.github.io/espcontrol/firmware/test/";
   equal(publicFirmwareManifestUrl(), `${publicBase}native.json`, "editor uses the native release feed");
+  equal(publicFirmwareManifestUrl("Latest"), publicBase + "native.json", "Normal uses the published release manifest");
   equal(publicFirmwareManifestUrl("Nightly"), publicBase + "nightly/native.json", "Nightly manifest is isolated");
   equal(compareFirmwareReleases("v0.0.0-nightly.48500700933", "v0.0.0-nightly.48500700934"), 1, "Nightly run IDs sort numerically");
   equal(publicFirmwareManifestUrl("Stable"), publicBase + "stable/native.json", "Stable manifest is explicit");
-  equal(publicFirmwareVersionsUrl("Latest"), publicBase + "latest/versions.json", "Latest has its own history");
+  equal(publicFirmwareVersionsUrl("Latest"), publicBase + "native-versions.json", "Normal uses the published release history");
   equal(compareFirmwareReleases("v2.17.2", "v2.16.2"), -1, "Stable rollback is detected");
   equal(compareFirmwareReleases("v2.18.0-beta.9", "v2.18.0-beta.10"), 1, "preview numbers compare numerically");
   equal(compareFirmwareReleases("v2.18.0-beta.1", "v2.18.0"), Infinity, "final releases follow preview builds");

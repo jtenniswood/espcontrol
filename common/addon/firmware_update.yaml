@@ -195,9 +195,9 @@ script:
           then:
             - lambda: |-
                 id(firmware_update_check_complete) = false;
-                const auto feed = id(firmware_channel_index) == 2 ? "nightly" : id(firmware_channel_index) == 1 ? "latest" : "stable";
+                const auto feed = id(firmware_channel_index) == 2 ? "nightly/" : id(firmware_channel_index) == 1 ? "" : "stable/";
                 id(firmware_update).set_source_url(
-                    std::string("${firmware_channel_base}/") + feed + "/native.json");
+                    std::string("${firmware_channel_base}/") + feed + "native.json");
             - component.update: firmware_update
             - wait_until:
                 condition:
@@ -210,9 +210,9 @@ script:
                         !(install || (automatic && id(auto_update_switch).state)) ||
                         id(firmware_update).state != update::UPDATE_STATE_AVAILABLE)
                       return false;
-                    const auto feed = id(firmware_channel_index) == 2 ? "nightly/" : id(firmware_channel_index) == 1 ? "latest/" : "stable/";
+                    const auto asset_directory = id(firmware_channel_index) == 2 ? "nightly/" : id(firmware_channel_index) == 1 ? "versions/" : "stable/";
                     const auto prefix = std::string("${firmware_channel_base}/") +
-                                        feed;
+                                        asset_directory;
                     const auto &info = id(firmware_update).update_info;
                     if (info.firmware_url.compare(0, prefix.size(), prefix) != 0) return false;
                     if (id(firmware_channel_index) == 2) {
