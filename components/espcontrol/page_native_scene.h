@@ -16,6 +16,7 @@
 #include "page_lvgl_qr_encoder.h"
 #include "page_native_card_commands.h"
 #include "page_native_modal_bank.h"
+#include "page_family_calendar_next.h"
 #include "page_native_scene_state.h"
 #include "page_pooled_qr_tile_view.h"
 #include "page_scene_selection.h"
@@ -31,6 +32,8 @@ public:
   virtual ~PageNativeSceneStyles() = default;
   virtual const char *icon(std::string_view name,
                            std::string_view domain) const = 0;
+  virtual CardPalette calendar_palette(const ParsedCfg &) const { return {}; }
+  virtual const lv_font_t *calendar_font(PageId, bool) const { return LV_FONT_DEFAULT; }
 #define PAGE_NATIVE_STYLE(Environment)                                         \
   virtual bool resolve(const PageStore &, PageId, PageModalToken,              \
                        const ParsedCfg &, Environment &) const = 0
@@ -439,6 +442,7 @@ public:
     ui_request_ = {};
     close_requested_ = takeover_requested_ = false;
     input_.cover(true);
+    next_calendar_.clear();
     modals_.stop();
     state_.stop();
     origin_ = {};
@@ -503,6 +507,10 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
+    const bool previews_visible = !covered_ || grid_display_ == GridDisplay::DIMMED;
+    if (next_calendar_.loop(active(), modals_.family_calendar(),
+                            previews_visible && !modals_.runtime().pending_request()))
+      renderer_.refresh();
     if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;
@@ -1023,11 +1031,12 @@ private:
       input_.cover(true);
       modals_.runtime().display_takeover(true);
       if (next == GridDisplay::TAKEOVER) {
+        next_calendar_.clear();
         renderer_.suspend();
         image_resources_.retire_active();
       } else {
-        // Dim and Screen Off keep the bound dashboard pixels and source
-        // state. Visibility already pauses GIF playback.
+        // Dim and Screen Off retain the dashboard bindings. Calendar
+        // previews pause their requests while off and resume on wake.
         expanded_.retire();
         modal_images_.retire();
       }
@@ -1109,6 +1118,10 @@ private:
       self(o).open(t, ControlModalKind::CLIMATE);
     };
     a.control = [](void *o, PageBindingToken t) { self(o).open(t); };
+    a.agenda = [](void *o, std::string_view entity, bool request, bool& loading) {
+      return self(o).state_.agenda.view(entity, request, loading);
+    };
+    a.agenda_revision = [](void *o) { return self(o).state_.agenda.revision(); };
     a.forecast = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::WEATHER_FORECAST);
     };
@@ -1164,6 +1177,17 @@ private:
       auto &s = self(o);
       s.commands_.request(t, s.connection_generation());
     };
+    a.family_calendar = [](void *o, PageBindingToken t) {
+      self(o).open(t, ControlModalKind::FAMILY_CALENDAR);
+    };
+    a.calendar_next_binding = [](void *o, PageBindingToken t, bool bound) {
+      auto &next = self(o).next_calendar_;
+      if (bound) next.bind(t);
+      else next.unbind(t);
+    };
+    a.calendar_next_label = [](void *o, PageBindingToken t, char *text, size_t size) {
+      return self(o).next_calendar_.label(t, text, size);
+    };
     a.alarm = [](void *o, PageBindingToken t) {
       auto &s = self(o);
       if (!grid_valid(o, t))
@@ -1207,6 +1231,13 @@ private:
   }
   PageNativeModalStyles modal_styles() {
     PageNativeModalStyles s;
+    s.calendar.owner = this;
+    s.calendar.palette = [](void *o, const ParsedCfg &config) { return self(o).styles_.calendar_palette(config); };
+    s.calendar.font = [](void *o, PageModalToken token, bool secondary) -> const lv_font_t * {
+      auto &scene = self(o);
+      const auto page = scene.source_page(token);
+      return page == NO_PAGE ? nullptr : scene.styles_.calendar_font(page, secondary);
+    };
 #define PAGE_NATIVE_RESOLVER(Field, Environment)                               \
   s.Field.owner = this;                                                        \
   s.Field.resolve = [](void *o, PageModalToken t, const ParsedCfg &c,          \
@@ -1301,6 +1332,7 @@ private:
   PageNativeCardCommandPort command_port_;
   PageCardCommands commands_;
   PageNativeModalBank modals_;
+  PageFamilyCalendarNext next_calendar_;
   AlarmPort alarm_port_;
   PageAlarmPresentation alarm_;
   PageBasicTheme theme_;

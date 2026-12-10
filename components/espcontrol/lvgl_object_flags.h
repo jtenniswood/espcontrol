@@ -23,6 +23,7 @@ template<uint32_t Flags> inline void set(lv_obj_t *obj, bool enabled) {
   if constexpr ((Flags & LV_OBJ_FLAG_HIDDEN) != 0) lv_obj_set_hidden(obj, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_CLICKABLE) != 0) lv_obj_set_clickable(obj, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_CHECKABLE) != 0) lv_obj_set_checkable(obj, enabled);
+  if constexpr ((Flags & LV_OBJ_FLAG_PRESS_LOCK) != 0) lv_obj_set_press_lock(obj, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_SCROLLABLE) != 0) lv_obj_set_scrollable(obj, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_SCROLL_CHAIN_HOR) != 0) lv_obj_set_scroll_chain_hor(obj, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_ADV_HITTEST) != 0) lv_obj_set_adv_hittest(obj, enabled);
@@ -33,7 +34,7 @@ template<uint32_t Flags> inline void set(lv_obj_t *obj, bool enabled) {
   if constexpr ((Flags & LV_OBJ_FLAG_USER_3) != 0) set_user_flag(obj, 2, enabled);
   if constexpr ((Flags & LV_OBJ_FLAG_USER_4) != 0) set_user_flag(obj, 3, enabled);
   constexpr uint32_t supported_flags = LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_CHECKABLE |
-      LV_OBJ_FLAG_SCROLLABLE |
+      LV_OBJ_FLAG_PRESS_LOCK | LV_OBJ_FLAG_SCROLLABLE |
       LV_OBJ_FLAG_SCROLL_CHAIN_HOR | LV_OBJ_FLAG_ADV_HITTEST | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_FLOATING |
       LV_OBJ_FLAG_EVENT_BUBBLE | LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS | LV_OBJ_FLAG_USER_1 | LV_OBJ_FLAG_USER_2 |
       LV_OBJ_FLAG_USER_3 | LV_OBJ_FLAG_USER_4;

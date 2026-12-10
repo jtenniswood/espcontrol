@@ -6,6 +6,12 @@
   },
   "structural": [
     {
+      "name": "Calendar",
+      "codepoint": "F00ED",
+      "mdi": "calendar",
+      "comment": "Agenda card icon"
+    },
+    {
       "name": "Wifi Off",
       "codepoint": "F05AA",
       "mdi": "wifi-off",
@@ -2693,6 +2699,16 @@
       "name": "Airplane Mode Inactive",
       "codepoint": "F4080",
       "mdi": "material-symbol-airplanemode-inactive"
+    },
+    {
+      "name": "Event Upcoming",
+      "codepoint": "F4083",
+      "mdi": "material-symbol-event-upcoming"
+    },
+    {
+      "name": "Calendar Check",
+      "codepoint": "F4082",
+      "mdi": "material-symbol-calendar-check"
     }
   ],
   "domain_defaults": {

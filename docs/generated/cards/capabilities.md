@@ -9,6 +9,9 @@ This generated reference lists stable setup facts from the shared card contract.
 
 | Card | Type | Entity domains | Subpages | Picker grouping | Main modes and options | Status |
 |---|---|---|---|---|---|---|
+| Next | agenda_next | calendar | Yes | Calendar (agenda) | Supporting Information: off, countdown, time_range | Visible |
+| Now | agenda_now | calendar | Yes | Calendar (agenda) | Supporting Information: off, countdown, time_range | Visible |
+| Calendar | agenda | calendar | Yes | Own picker item | None | Visible |
 | Timer | timer | timer | Yes | Own picker item | None | Visible |
 | Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
 | Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button; Conditional colours | Visible |
@@ -54,3 +57,4 @@ This generated reference lists stable setup facts from the shared card contract.
 | QR Card | wifi_qr_card | switch | Yes | Wifi Sharing (wifi_qr) | Network name; Security: wpa, open; Password; Hidden network; Visible Tabs: qr, credentials, guest | Visible |
 | Weather Forecast | weather_forecast | weather | Yes | Own picker item | None | Hidden |
 | Flights | flights | sensor | Yes | Own picker item | Area view: current, entered, exited; Title source: view, sensor; Icon source: auto, custom | Visible |
+| Calendar | family_calendar | calendar | Yes | Calendar (agenda) | Additional calendars; Calendar colours; Starting view: default, day, schedule, month; Week starts on: default, sunday; Maximum days in Multi Day: default, 1, 2, 3, 4, 5, 6, 7; Family profiles; Calendar profile assignments; Show next event on wide cards; Calendars allowed to edit | Visible |

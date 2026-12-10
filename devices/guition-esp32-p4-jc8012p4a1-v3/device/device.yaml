@@ -167,6 +167,9 @@ esphome:
             then:
               - lambda: |-
                   #ifdef USE_ESP32_CRASH_HANDLER
+                  #ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+                  espcontrol::family_calendar::bench::capture_backtrace();
+                  #endif
                   esphome::esp32::crash_handler_clear();
                   #endif
                   global_preferences->sync();

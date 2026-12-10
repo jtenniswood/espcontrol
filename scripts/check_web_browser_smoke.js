@@ -17,6 +17,8 @@ const {
   encodePanelConfig,
   activeCardColor,
   decodeConfigField,
+  encodeConfigField,
+  configOptionValue,
 } = loadTypeScriptModule(path.join(ROOT, "src", "webserver", "model", "index.ts"));
 const { convertNativeV1ToV2, convertNativeV2ToV1, encodePanelPageDocument, decodePanelPageDocument, panelPageDocumentDepth } = loadTypeScriptModule(
   path.join(ROOT, "src", "webserver", "model", "panel_config_conversion.ts"),
@@ -411,6 +413,8 @@ async function installRoutes(context, slug, options = {}) {
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
+            family_calendar: nativeState.familyCalendar,
+            family_calendar_write: nativeState.familyCalendarWrite,
             max_record_body_bytes: nativeState.maxRecordBodyBytes, max_v2_document_bytes: 524288,
             max_durable_document_bytes: nativeState.maxDurableDocumentBytes,
             max_navigation_depth: nativeState.readDepth,
@@ -6619,6 +6623,144 @@ async function assertAiLayoutAccessSettings(browser, testCase) {
   }
 }
 
+async function assertFamilyCalendarEditor(browser, testCase) {
+  for (const [advertised, editing] of [[undefined, undefined], [true, undefined], [true, true]]) {
+    const nativeState = nativeConfigState(testCase.slug);
+    nativeState.familyCalendar = advertised;
+    nativeState.familyCalendarWrite = editing;
+    nativeState.maxRecordBodyBytes = 4096;
+    const context = await browser.newContext({ viewport: testCase.viewport });
+    await installRoutes(context, testCase.slug, { nativeState });
+    try {
+      const page = await context.newPage();
+      await installFakeEventSource(page);
+      await page.goto("http://espcontrol.test/" + testCase.slug + "?events=1", { waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      await page.locator(".sp-main .sp-empty-cell").first().click();
+      await page.locator("#sp-card-type-picker").waitFor();
+      assert.strictEqual(await page.getByRole("button", { name: "Family Calendar card type" }).count(), 0);
+      await page.getByRole("button", { name: "Calendar card type", exact: true }).click();
+      const type = page.getByLabel("Type", { exact: true });
+      assert.deepStrictEqual(await type.locator("option").evaluateAll(options => options.map(option => option.textContent)),
+        advertised ? ["Agenda", "Now", "Next", "Calendar"] : ["Agenda", "Now", "Next"]);
+      if (!advertised) continue;
+      const primary = page.getByLabel("Calendar", { exact: true });
+      await primary.fill("calendar.family");
+      await primary.dispatchEvent("change");
+      await type.selectOption("family_calendar");
+      assert.strictEqual(await primary.inputValue(), "calendar.family");
+      await type.selectOption("agenda_next");
+      assert.strictEqual(await primary.inputValue(), "calendar.family");
+      await type.selectOption("family_calendar");
+      const additional = page.getByLabel("Additional calendar", { exact: true });
+      const addCalendar = page.getByRole("button", { name: "Add calendar", exact: true });
+      assert.strictEqual(await additional.count(), 0, "The editor starts without an empty additional calendar");
+      assert(await addCalendar.locator(".mdi-plus").isVisible());
+      await addCalendar.click();
+      assert.strictEqual(await additional.count(), 1);
+      assert(await additional.first().evaluate(input => document.activeElement === input));
+      await additional.first().fill("calendar.school");
+      await additional.first().press("Tab");
+      await addCalendar.click();
+      await additional.nth(1).fill("calendar.work");
+      await additional.nth(1).press("Tab");
+      await addCalendar.click();
+      await additional.nth(2).fill("calendar.remove_me");
+      await additional.nth(2).press("Tab");
+      await page.getByRole("button", { name: "Remove additional calendar", exact: true }).nth(2).click();
+      assert.strictEqual(await additional.count(), 2);
+      const mainColour = page.getByLabel("Calendar colour", { exact: true });
+      const extraColours = page.getByLabel("Additional calendar colour", { exact: true });
+      await mainColour.fill("#1e66c0");
+      await extraColours.first().fill("#c44988");
+      await extraColours.nth(1).fill("#339966");
+      const startView = page.getByLabel("Starting view", { exact: true });
+      const weekStart = page.getByLabel("Week starts on", { exact: true });
+      const days = page.getByLabel("Maximum days in Multi Day", { exact: true });
+      const calendarSettings = page.getByRole("button", { name: "Calendar settings", exact: true });
+      const cardSettings = page.getByRole("button", { name: "Card Settings", exact: true });
+      for (const setting of [startView, weekStart, days]) {
+        assert(!await setting.isVisible(), "Calendar settings start collapsed");
+      }
+      await calendarSettings.click();
+      await startView.selectOption("schedule");
+      await weekStart.selectOption("sunday");
+      await days.selectOption("3");
+      const nextEvent = page.getByRole("checkbox", { name: "Show next event on wide cards", exact: true });
+      assert(!await nextEvent.isVisible(), "Opening Calendar settings leaves Card Settings collapsed");
+      await cardSettings.click();
+      assert(!await nextEvent.isChecked());
+      await page.getByText("Show next event on wide cards", { exact: true }).click();
+      const accessLabel = "Allow editing on this panel";
+      const access = page.getByRole("checkbox", { name: accessLabel, exact: true });
+      assert.strictEqual(await page.getByRole("button", { name: "Family profiles", exact: true }).count(), 0);
+      assert.strictEqual(await access.count(), editing ? 3 : 0);
+      if (editing) {
+        assert(!await access.first().isChecked());
+        await page.getByText(accessLabel, { exact: true }).first().click();
+      }
+      await page.locator(".sp-settings-modal .sp-save-btn").click();
+      await waitForNativeState(nativeState, () => nativeState.puts.length > 0, "Family Calendar save");
+      const storedFields = () => Object.values(nativeState.document.buttons).map(value => value.startsWith("~")
+        ? value.slice(1).split(",").map(decodeConfigField) : value.split(";")).find(fields => fields[6] === "family_calendar");
+      const saved = storedFields();
+      assert(saved, "Family Calendar is stored as a separate card type");
+      assert.strictEqual(saved[0], "calendar.family");
+      assert(saved[8].includes("calendar_sources=calendar.school%7Ccalendar.work"), saved[8]);
+      assert(saved[8].includes("calendar_view=schedule"), saved[8]);
+      assert(saved[8].includes("calendar_week_start=sunday"), saved[8]);
+      assert(saved[8].includes("calendar_schedule_days=3"), saved[8]);
+      assert(saved[8].split(",").includes("calendar_show_next"), saved[8]);
+      assert.strictEqual(configOptionValue(saved[8], "calendar_source_colours"), "1E66C0|C44988|339966");
+      assert.strictEqual(configOptionValue(saved[8], "calendar_writable_sources"), editing ? "calendar.family" : "");
+      const storedSlot = Object.keys(nativeState.document.buttons).find(slot => {
+        const wire = nativeState.document.buttons[slot];
+        return wire.startsWith("~") ? wire.split(",")[6] === "family_calendar" : wire.split(";")[6] === "family_calendar";
+      });
+      const profiles = "A428ED:Alex|B76ED6:Sam";
+      saved[8] += ",calendar_profiles=" + encodeConfigField(profiles) + ",calendar_source_profiles=010302";
+      nativeState.document.buttons[storedSlot] = "~" + saved.map(encodeConfigField).join(",");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      const preview = page.locator(".sp-main .sp-btn").filter({ hasText: /^Calendar$/ });
+      await preview.locator(".sp-btn-icon.mdi-clock-outline").waitFor({ state: "visible" });
+      assert.strictEqual(await preview.locator(".sp-btn-label").textContent(), "Calendar");
+      await preview.click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      assert.strictEqual(await type.inputValue(), "family_calendar");
+      assert.strictEqual(await page.getByLabel("Calendar", { exact: true }).inputValue(), "calendar.family");
+      assert.deepStrictEqual(await page.getByLabel("Additional calendar", { exact: true }).evaluateAll(inputs =>
+        inputs.map(input => input.value)), ["calendar.school", "calendar.work"]);
+      await calendarSettings.click();
+      assert.strictEqual(await startView.inputValue(), "schedule");
+      assert.strictEqual(await weekStart.inputValue(), "sunday");
+      assert.strictEqual(await days.inputValue(), "3");
+      await cardSettings.click();
+      assert(await nextEvent.isChecked());
+      assert.strictEqual(await access.count(), editing ? 3 : 0);
+      if (editing) {
+        assert(await access.first().isChecked());
+        assert(!await access.nth(1).isChecked());
+      }
+      assert.strictEqual(await mainColour.inputValue(), "#1e66c0");
+      assert.strictEqual(await extraColours.first().inputValue(), "#c44988");
+      assert.strictEqual(await extraColours.nth(1).inputValue(), "#339966");
+      await page.getByRole("button", { name: "Reset primary calendar colour", exact: true }).click();
+      await page.getByRole("button", { name: "Remove additional calendar", exact: true }).first().click();
+      await page.locator(".sp-settings-modal .sp-save-btn").click();
+      await waitForNativeState(nativeState, () => nativeState.puts.length > 1, "Remove additional calendar");
+      assert.strictEqual(configOptionValue(storedFields()[8], "calendar_sources"), "calendar.work");
+      assert.strictEqual(configOptionValue(storedFields()[8], "calendar_source_colours"), "-|339966");
+      assert.strictEqual(configOptionValue(storedFields()[8], "calendar_profiles"), profiles);
+      assert.strictEqual(configOptionValue(storedFields()[8], "calendar_source_profiles"), "0102");
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function assertNativeLayoutStartup(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
@@ -10635,6 +10777,11 @@ async function assertEditableClockBar(browser, testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_FAMILY_CALENDAR_ONLY === "1") {
+      await assertFamilyCalendarEditor(browser, ACTIVE_CASES[0]);
+      console.log("Family Calendar capability, source selection and saved view passed.");
+      return;
+    }
     if (process.env.ESPCONTROL_CLOCK_BAR_BACKUP_ONLY === "1") {
       await assertClockBarBackupDiscovery(browser);
       return;
@@ -10859,6 +11006,7 @@ async function assertEditableClockBar(browser, testCase) {
     await assertWeatherWidthScaling(browser);
     await assertForecastOrderPreviews(browser);
     await assertS3ForecastEditorLayout(browser);
+    await assertFamilyCalendarEditor(browser, ACTIVE_CASES[0]);
     if (process.env.ESPCONTROL_RESET_ONLY === "1") {
       await assertResetControls(browser);
       console.log("Factory reset confirmation browser checks passed.");

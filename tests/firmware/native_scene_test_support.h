@@ -14,6 +14,7 @@
 #include "page_cover_toggle_runtime.h"
 #include "page_fan_status_runtime.h"
 #include "page_forecast_runtime.h"
+#include "page_agenda.h"
 #include "page_light_temperature_runtime.h"
 #include "page_local_relay_runtime.h"
 #include "page_local_sensor_runtime.h"
@@ -71,6 +72,17 @@ void ha_reannounce_state_subscriptions() {
 namespace espcontrol::pages {
 inline bool (*native_dispatch_safe)() = nullptr;
 inline bool page_native_command_ready() { return !busy && (!native_dispatch_safe || native_dispatch_safe()); }
+class PageHaAgenda {
+ public:
+  explicit PageHaAgenda(PageArenaAllocator&) {}
+  void clear() {}
+  void loop() {}
+  uint32_t revision() const { return 0; }
+  const AgendaSnapshot* view(std::string_view, bool, bool& loading) {
+    loading = false;
+    return nullptr;
+  }
+};
 inline size_t native_forecast_start_calls = 0;
 inline std::string_view native_forecast_payload;
 class PageHaForecastRequests : public PageForecastRequests {

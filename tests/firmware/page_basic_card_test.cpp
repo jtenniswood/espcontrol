@@ -68,6 +68,33 @@ void display_text() {
   assert(copy_display_text(nullptr,0,"a").truncated);assert(!copy_display_text(nullptr,0,{}).truncated);
   assert(allocations==before);
 }
+
+void family_calendar_launcher(const DeviceUiLimits &limits) {
+  constexpr auto options = "calendar_sources=calendar.school%7Ccalendar.work,calendar_view=week";
+  const std::string value = std::string("calendar.family;;;;;;family_calendar;;") + options;
+  const auto parsed = parse_cfg(value);
+  assert(parsed.type == "family_calendar" && parsed.entity == "calendar.family");
+  assert(cfg_option_value(parsed.options, "calendar_sources") == "calendar.school|calendar.work");
+  assert(cfg_option_value(parsed.options, "calendar_view") == "schedule");
+
+  Fixture config(limits, value);
+  BasicCardDefinition card;
+  assert(prepare_basic_card(config.store, 0, card));
+  assert(card.kind == BasicCardKind::FAMILY_CALENDAR && card.push_feedback && !card.ha_input);
+  assert(!card.calendar_next);
+  Fixture wide(limits, value + ",calendar_show_next");
+  BasicCardDefinition preview_card;
+  assert(prepare_basic_card(wide.store, 0, preview_card) && preview_card.calendar_next && !preview_card.ha_input);
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {16, 16, 2048});
+  assert(state.prepare(config.store));
+  state.activate_prepared(config.store);
+  assert(subscriptions.bindings.empty());
+  assert(read_basic_card(card, {17, 0}, state).label == "Calendar");
+}
+
 void profile(const DeviceUiLimits &limits) {
   static_assert(sizeof(BasicCardDefinition) <= 280);
   for (const auto& spec : std::array<std::pair<const char*, bool>, 17>{
@@ -255,11 +282,11 @@ void profile(const DeviceUiLimits &limits) {
   subs.send("sensor.temp","","1.2345");
   assert(std::strcmp(read_basic_card(invalid_precision,{17,0},state).number,"1.235")==0);
   ++subs.generation;assert(!read_basic_card(definition,{17,0},state).numeric);
-  Fixture unsupported(limits, "calendar.room;Family Calendar;Auto;Auto;;;family_calendar;;calendar_view=day");
+  Fixture unsupported(limits, "sensor.room;Future Card;Auto;Auto;;;future_card;;future_view=day");
   assert(prepare_basic_card(unsupported.store, 0, definition));
-  assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Family Calendar");
+  assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Future Card");
   assert(definition.entity.empty() && !definition.ha_input && !definition.confirmation);
-  assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "family_calendar");
+  assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "future_card");
   assert(unsupported.store.source_size() == unsupported.size);
   assert(std::memcmp(unsupported.store.source_document(), unsupported.document.data(), unsupported.size) == 0);
   Fixture toggle(limits,"light.test;;Lightbulb;Lightbulb;sensor.temp;%;;2;");assert(prepare_basic_card(toggle.store,0,definition));assert(definition.kind==BasicCardKind::TOGGLE);
@@ -2107,6 +2134,7 @@ int main() {
   bounded_html_metadata();
   for (const auto& limits : DEVICE_UI_PROFILES) {
     profile(limits);
+    family_calendar_launcher(limits);
     climate_profile(limits);
     status_actions_profile(limits);
     control_profile(limits);

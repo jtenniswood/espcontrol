@@ -60,7 +60,7 @@ struct Subscriptions:PageEntitySubscriptions {
   void send(const char *entity,const char *attribute,std::string_view value){for(auto &b:bindings)if(std::strcmp(b.entity,entity)==0&&std::strcmp(b.attribute,attribute)==0)b.deliver(b.owner,b.revision,b.channel,value);}
 };
 struct Fixture {
-  Fixture(const DeviceUiLimits& limits, std::string_view card) {
+  Fixture(const DeviceUiLimits& limits, std::string_view card, std::string_view order = "1") {
     PanelConfigWriter writer(document.data(), document.size());
     assert(writer.begin() == PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
@@ -68,7 +68,7 @@ struct Fixture {
     assert(writer.append_button(1, reinterpret_cast<const uint8_t*>(card.data()), card.size()) ==
            PanelConfigStatus::OK);
     assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
-                                 reinterpret_cast<const uint8_t*>("1"), 1) == PanelConfigStatus::OK);
+                                 reinterpret_cast<const uint8_t*>(order.data()), order.size()) == PanelConfigStatus::OK);
     assert(writer.finish(&size) == PanelConfigStatus::OK);
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
@@ -3379,6 +3379,95 @@ void calendar_size_profile(const DeviceUiLimits& limits) {
       assert(arena.live == 0);
       lv_obj_delete(page);
     }
+}
+
+template <size_t Slots>
+void calendar_launcher_profile(const DeviceUiLimits& limits) {
+  struct CalendarActions : Actions<Slots> {
+    int bindings{0};
+    bool available{true};
+  };
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {64, 64, 2048});
+  auto* page = lv_obj_create(lv_screen_active());
+  std::array<PageBasicWidgets, Slots> widgets{};
+  for (auto& w : widgets) {
+    w.button = lv_button_create(page);
+    w.icon = lv_label_create(w.button);
+    w.label = lv_label_create(w.button);
+    w.sensor_container = lv_obj_create(w.button);
+    w.value = lv_label_create(w.sensor_container);
+    w.unit = lv_label_create(w.sensor_container);
+  }
+  PageBasicTheme theme;
+  CalendarActions actions;
+  auto callbacks = actions.callbacks();
+  callbacks.family_calendar = Actions<Slots>::action;
+  callbacks.agenda = [](void*, std::string_view entity, bool, bool&) -> const AgendaSnapshot* {
+    assert(entity == "calendar.family");
+    return nullptr;
+  };
+  callbacks.agenda_revision = [](void*) -> uint32_t { return 0; };
+  callbacks.calendar_next_binding = [](void* owner, PageBindingToken token, bool bound) {
+    auto& target = *static_cast<CalendarActions*>(static_cast<Actions<Slots>*>(owner));
+    assert(token.binding && !token.back);
+    target.bindings += bound ? 1 : -1;
+  };
+  callbacks.calendar_next_label = [](void* owner, PageBindingToken, char* buffer, size_t size) {
+    if (!static_cast<CalendarActions*>(static_cast<Actions<Slots>*>(owner))->available) return false;
+    copy_display_text(buffer, size, "14:30 · Family swim");
+    return true;
+  };
+  {
+    PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme, callbacks);
+    assert(port.initialize());
+    PageRendererRuntime<Slots> renderer(limits, arena, port);
+    actions.renderer = &renderer;
+    for (bool enabled : {true, false}) {
+      for (bool wide : {true, false}) {
+        const std::string card = std::string("calendar.family;;;;;;family_calendar;;") +
+                                 (enabled ? "calendar_show_next" : "");
+        Fixture fixture(limits, card, wide ? "1w" : "1");
+        assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+        state.activate_prepared(fixture.store);
+        renderer.activate_prepared(fixture.store);
+        renderer.update_visible();
+        const bool preview = enabled && wide;
+        assert(actions.bindings == (preview ? 1 : 0));
+        const auto* caption = lv_label_get_text(widgets[0].label);
+        assert(std::strcmp(caption, preview ? "Calendar\n14:30 · Family swim" : "Calendar") == 0);
+        if (preview) {
+          actions.available = false;
+          renderer.refresh();
+          renderer.update_visible();
+          assert(std::strcmp(lv_label_get_text(widgets[0].label), "Calendar") == 0);
+          actions.available = true;
+        }
+        click(widgets[0].button);
+        renderer.retire_active();
+        state.retire_active();
+        assert(actions.bindings == 0);
+      }
+    }
+    for (const char* type : {"agenda_now", "agenda_next"}) {
+      Fixture fixture(limits, std::string("calendar.family;;;;;;") + type + ";;", "1");
+      assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+      state.activate_prepared(fixture.store);
+      renderer.activate_prepared(fixture.store);
+      renderer.update_visible();
+      assert(lv_obj_has_flag(widgets[0].button, LV_OBJ_FLAG_CLICKABLE));
+      const auto before = actions.commands;
+      click(widgets[0].button);
+      assert(actions.commands == before + 1);
+      renderer.retire_active();
+      state.retire_active();
+    }
+    assert(actions.commands == 6 && subscriptions.bindings.empty());
+  }
+  assert(arena.live == 0);
+  lv_obj_delete(page);
 }
 
 template <size_t Slots>
@@ -7691,6 +7780,16 @@ int main() {
     const char* filter = std::getenv("ESPCONTROL_TEST_DEVICE");
     if (filter && std::strcmp(filter, limits.device_profile) != 0) continue;
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
+    if (!family || std::strcmp(family, "calendar_launcher") == 0) {
+      switch (limits.slot_count) {
+        case 6: calendar_launcher_profile<6>(limits); break;
+        case 9: calendar_launcher_profile<9>(limits); break;
+        case 15: calendar_launcher_profile<15>(limits); break;
+        case 20: calendar_launcher_profile<20>(limits); break;
+        default: assert(false);
+      }
+      if (family) continue;
+    }
     if (!family || std::strcmp(family, "on_pattern") == 0) {
       switch (limits.slot_count) {
         case 6: on_pattern_profile<6>(limits); break;

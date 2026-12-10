@@ -249,6 +249,11 @@ inline void ha_set_action_string(String &field, const char *value) {
   ha_set_action_string(field, std::string_view(value != nullptr ? value : ""));
 }
 
+inline uint32_t next_ha_read_action_call_id() {
+  static uint32_t call_id = 1;
+  return call_id++;
+}
+
 inline bool ha_action_begin(esphome::api::HomeassistantActionRequest &req,
                             const char *service,
                             bool is_event,
