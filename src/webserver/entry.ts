@@ -1,3 +1,4 @@
+import { eventStreamEnabled } from "./api/panel_fetch";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
@@ -297,10 +298,7 @@ function composeApplicationContext(): ApplicationContext {
   const pageTitle = createAppTitleFeature({
     panelName: () => identity.current()?.name,
     document: dom.document,
-    eventStreamEnabled: () => {
-      try { return new URLSearchParams(dom.window.location.search).get("events") === "1"; }
-      catch (_) { return false; }
-    },
+    eventStreamEnabled,
     eventSourceAvailable: () => typeof EventSource === "function",
     createEventSource: dom.createEventSource,
   });
