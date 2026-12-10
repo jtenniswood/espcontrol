@@ -694,18 +694,20 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         els.setVolumeIncrement = volumeIncrement.select;
         const mediaCard = makeCollapsibleCard("Media", volumeIncrement.field, true);
 
-        appendSettingsSection(deviceConfig, "Preferences", [
+        appendSettingsSection(deviceConfig, "General", [
+            systemSettingsCards.identityCard,
             languageCard,
             timeSettingsCard,
             temperatureCard,
             mediaCard,
         ]);
-        appendSettingsSection(deviceConfig, "System", [
-            systemSettingsCards.identityCard,
-            systemSettingsCards.backupCard,
-            systemSettingsCards.aiLayoutAccessCard,
-            systemSettingsCards.firmwareCard,
+        appendSettingsSection(deviceConfig, "Services", [
             systemSettingsCards.homeAssistantSettingsCard,
+            systemSettingsCards.aiLayoutAccessCard,
+        ]);
+        appendSettingsSection(deviceConfig, "Device", [
+            systemSettingsCards.firmwareCard,
+            systemSettingsCards.backupCard,
             batteryStatusCard,
             systemSettingsCards.diagnosticsCard,
             systemSettingsCards.resetCard,
