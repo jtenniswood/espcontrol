@@ -1,4 +1,4 @@
-import { customIconCodepoint, iconOptions as ICON_OPTIONS, iconSlug, mdiIcon, normalizeCustomIcon, textSpan } from "./ui_primitives";
+import { customIconCodepoint, hiddenIconNames, iconOptions as ICON_OPTIONS, iconSlug, mdiIcon, normalizeCustomIcon, textSpan } from "./ui_primitives";
 
 function sameCustomIcon(a: unknown, b: unknown): boolean {
     var codepoint = customIconCodepoint(a);
@@ -23,7 +23,8 @@ export function createButtonSettingsIconPickerFeature(
         var input: any = picker.querySelector(".sp-icon-picker-input");
         var dropdown: any = picker.querySelector(".sp-icon-dropdown");
         var preview: any = picker.querySelector(".sp-icon-picker-preview");
-        var highlighted: any = -1;
+        let highlighted = -1;
+        const visible: (HTMLElement & { _optName: string })[] = [];
         var optionEls: any = null;
         var emptyEl: any = null;
         var customEl: any = null;
@@ -54,7 +55,10 @@ export function createButtonSettingsIconPickerFeature(
                     selectOpt(customEl._optName);
             });
             frag.appendChild(customEl);
-            ICON_OPTIONS.forEach(function (this: any, opt?: any) {
+            // Keep the existing choice visible when editing a card using a retired icon.
+            const options = hiddenIconNames.has(currentIcon)
+                ? [currentIcon, ...ICON_OPTIONS] : ICON_OPTIONS;
+            options.forEach(function (this: any, opt?: any) {
                 var row: any = document.createElement("div");
                 row.className = "sp-icon-option" + (opt === currentIcon ? " sp-active" : "");
                 row.appendChild(mdiIcon(opt, "sp-icon-option-icon mdi"));
@@ -77,9 +81,9 @@ export function createButtonSettingsIconPickerFeature(
         }
         function filterOpts(this: any, filter?: any) {
             ensureBuilt();
-            highlighted = -1;
+            clearHighlight();
+            visible.length = 0;
             var lc: any = (filter || "").toLowerCase();
-            var hasMatch: any = false;
             var typed: any = normalizeCustomIcon(filter);
             if (typed && !isAvailableCustomIcon(typed))
                 typed = null;
@@ -94,7 +98,7 @@ export function createButtonSettingsIconPickerFeature(
                 customEl.appendChild(mdiIcon(custom, "sp-icon-option-icon mdi"));
                 customEl.appendChild(textSpan("Custom icon " + custom, "sp-icon-option-label"));
                 customEl.style.display = "";
-                hasMatch = true;
+                if (customFirst) visible.push(customEl);
             }
             else {
                 customEl.style.display = "none";
@@ -102,11 +106,10 @@ export function createButtonSettingsIconPickerFeature(
             for (var i: any = 0; i < optionEls.length; i++) {
                 var match: any = !lc || optionEls[i]._lcName.indexOf(lc) !== -1;
                 optionEls[i].style.display = match ? "" : "none";
-                optionEls[i].classList.remove("sp-highlighted");
-                if (match)
-                    hasMatch = true;
+                if (match) visible.push(optionEls[i]);
             }
-            emptyEl.style.display = hasMatch ? "none" : "";
+            if (custom && !customFirst) visible.push(customEl);
+            emptyEl.style.display = visible.length ? "none" : "";
         }
         function setPickerIcon(this: any, opt?: any) {
             currentIcon = opt;
@@ -134,46 +137,28 @@ export function createButtonSettingsIconPickerFeature(
         function closePicker(this: any) {
             picker.classList.remove("sp-open");
             input.value = currentIcon;
+            clearHighlight();
+        }
+        function clearHighlight() {
+            visible[highlighted]?.classList.remove("sp-highlighted");
             highlighted = -1;
         }
-        function getVisible(this: any) {
-            var vis: any = [];
-            var showCustom: any = customEl && customEl.style.display !== "none";
-            if (showCustom && customFirst)
-                vis.push(customEl);
-            if (optionEls) {
-                for (var i: any = 0; i < optionEls.length; i++) {
-                    if (optionEls[i].style.display !== "none")
-                        vis.push(optionEls[i]);
-                }
-            }
-            if (showCustom && !customFirst)
-                vis.push(customEl);
-            return vis;
-        }
-        function highlightAt(this: any, idx?: any) {
-            var visible: any = getVisible();
-            if (visible.length === 0)
-                return;
-            if (optionEls)
-                optionEls.forEach(function (this: any, el?: any) { el.classList.remove("sp-highlighted"); });
-            if (customEl)
-                customEl.classList.remove("sp-highlighted");
+        function highlightAt(idx: number) {
+            if (!visible.length) return;
+            clearHighlight();
             if (idx < 0)
                 idx = visible.length - 1;
             if (idx >= visible.length)
                 idx = 0;
             highlighted = idx;
-            visible[highlighted].classList.add("sp-highlighted");
-            visible[highlighted].scrollIntoView({ block: "nearest" });
+            visible[highlighted]!.classList.add("sp-highlighted");
+            visible[highlighted]!.scrollIntoView({ block: "nearest" });
         }
         input.addEventListener("focus", openPicker);
         input.addEventListener("blur", closePicker);
         input.addEventListener("input", function (this: any) {
             filterOpts(this.value);
-            var vis: any = getVisible();
-            if (vis.length > 0)
-                highlightAt(0);
+            highlightAt(0);
         });
         input.addEventListener("keydown", function (this: any, e?: any) {
             if (e.key === "ArrowDown") {
@@ -190,15 +175,13 @@ export function createButtonSettingsIconPickerFeature(
             }
             else if (e.key === "Enter") {
                 e.preventDefault();
-                var visible: any = getVisible();
                 if (highlighted >= 0 && highlighted < visible.length) {
-                    selectOpt(visible[highlighted]._optName);
+                    selectOpt(visible[highlighted]!._optName);
                 }
             }
             else if (e.key === "Tab") {
-                var visible: any = getVisible();
                 if (picker.classList.contains("sp-open") && highlighted >= 0 && highlighted < visible.length) {
-                    selectOpt(visible[highlighted]._optName);
+                    selectOpt(visible[highlighted]!._optName);
                 }
             }
             else if (e.key === "Escape") {

@@ -231,7 +231,7 @@ jobs:
     name: CI Gate
     needs: validate
     if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Verify required CI jobs passed
         run: |

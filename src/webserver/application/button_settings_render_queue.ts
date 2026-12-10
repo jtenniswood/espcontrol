@@ -45,7 +45,7 @@ export function createButtonSettingsRenderQueueFeature(
         });
     });
     dependencies.document.addEventListener("keydown", (event: KeyboardEvent) => {
-        if (event.key === "Escape" && els.settingsOverlay?.classList.contains("sp-visible")) {
+        if (!event.defaultPrevented && event.key === "Escape" && els.settingsOverlay?.classList.contains("sp-visible")) {
             dependencies.closeSettings();
         }
     });

@@ -59,6 +59,9 @@ ConfigurationMainLoop::Request ConfigurationMainLoop::submit(Request request,
 }
 
 bool ConfigurationMainLoop::process(ConfigurationService &service) {
+  // Skip the mutex when idle. Only claim a request after rechecking under
+  // the lock, since a waiting HTTP caller can time out or stop in between.
+  if (state_.load(std::memory_order_relaxed) != State::QUEUED) return false;
   Request request;
   {
     std::lock_guard<std::mutex> lock(mutex_);

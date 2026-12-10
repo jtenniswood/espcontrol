@@ -459,7 +459,7 @@ jobs:
       github.repository == 'jtenniswood/espcontrol' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     permissions: {}
     steps:
       - name: Notify the docs repository
