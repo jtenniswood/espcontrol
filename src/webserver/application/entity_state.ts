@@ -189,11 +189,15 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             const location = String(record?.area_name || "").trim();
             const key = (label + "\u0000" + location).toLowerCase();
             counts.set(key, (counts.get(key) || 0) + 1);
+            const source = record?.mirror_source_entity_id;
+            const context = [record?.device_name, location].filter(name => name && name !== label);
+            if (typeof source === "string" && source !== id && parseHomeAssistantEntity(source)) {
+                context.push(`EspControl mirror of ${source}`);
+            }
+            const details = context.join(" · ");
             const showId = !!query && !key.includes(query);
-            if (showId && !id.toLowerCase().includes(query) &&
-                !String(record?.device_name || "").toLowerCase().includes(query)) continue;
-            const context = [record?.device_name, location].filter(name => name && name !== label).join(" · ");
-            suggestions.push({ value: id, label, location, context, key, showId });
+            if (showId && !id.toLowerCase().includes(query) && !details.toLowerCase().includes(query)) continue;
+            suggestions.push({ value: id, label, location, context: details, key, showId });
         }
         suggestions.sort((a, b) => Number(!a.location) - Number(!b.location)
             || a.location.localeCompare(b.location) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
