@@ -365,9 +365,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "letter-spacing:-.01em}" +
         ".card-header{display:flex;justify-content:space-between;align-items:center;" +
         "cursor:pointer;user-select:none;" +
-        "min-height:52px;margin:0 -20px;padding:0 20px;gap:8px;scroll-margin-top:64px}" +
+        "min-height:58px;margin:0 -20px;padding:0 20px;gap:8px;scroll-margin-top:64px}" +
         ".card-header h3{margin:0;flex:1;min-width:0}" +
-        ".card-header h3 button{display:block;width:100%;min-height:48px;text-align:left;background:none;" +
+        ".card-header h3 button{display:block;width:100%;min-height:54px;text-align:left;background:none;" +
         "color:inherit;font:inherit;letter-spacing:inherit;border:0;padding:6px 0;cursor:pointer;overflow-wrap:anywhere}" +
         ".card-body{padding-top:8px}" +
         ".sp-diagnostics-hint{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;" +
