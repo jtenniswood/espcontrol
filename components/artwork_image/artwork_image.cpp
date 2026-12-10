@@ -2076,6 +2076,17 @@ void ArtworkImage::retire_active_buffer_() {
   }
 }
 
+uint8_t *ArtworkImage::take_retired_pixels(const uint8_t *pixels) {
+  for (auto it = retired_buffers_.begin(); it != retired_buffers_.end(); ++it) {
+    if (it->data == pixels) {
+      auto *owned = it->data;
+      retired_buffers_.erase(it);
+      return owned;
+    }
+  }
+  return nullptr;
+}
+
 void ArtworkImage::cleanup_retired_buffers_(bool force) {
   uint32_t now = millis();
   auto it = this->retired_buffers_.begin();
