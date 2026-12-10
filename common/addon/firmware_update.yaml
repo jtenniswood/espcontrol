@@ -107,7 +107,7 @@ script:
                                  id(firmware_channel_index) == 1 ? "Latest" : "Stable";
             installed = id(firmware_update).update_info.latest_version + "|" + channel;
           }
-      - component.update: firmware_installed_release
+          ::firmware_installed_release->update();
 
   - id: show_update_starting
     mode: restart
