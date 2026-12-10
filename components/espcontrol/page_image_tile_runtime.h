@@ -539,7 +539,11 @@ class PageImageTileRuntime final : public PageEntityObserver {
       r.policy.picture.tile_applied = r.policy.picture.tile_requested;
       r.policy.tile_succeeded(now);
       r.stale_unavailable = r.admission_failed = r.failure_seen = r.retry = false;
-      if (r.request_scheduled && r.policy.schedule.open) r.policy.schedule.finished(now, true);
+      // A successful initial or source-driven fetch also satisfies a periodic
+      // refresh. Keep activity edges independent of the initial tile load.
+      if (r.policy.schedule.open &&
+          (r.request_scheduled || r.policy.schedule.mode == camera::RefreshMode::PERIODIC))
+        r.policy.schedule.finished(now, true);
       r.request_scheduled = false;
       ++revision_;
     }
@@ -577,7 +581,13 @@ class PageImageTileRuntime final : public PageEntityObserver {
     }
     if (r.waiting && !due(now, r.deadline)) return;
     r.waiting = false;
-    const bool scheduled = (r.deferred_scheduled && r.policy.schedule.open) ||
+    // Image revisions coalesce until completion. Only a camera source report
+    // can replace a pending transfer, so avoid rebuilding its URL on every tick.
+    if (image.pending && (r.kind == PageImageEntityKind::IMAGE || !r.dirty)) return;
+    // A changed camera URL replaces the outstanding job, including its
+    // schedule ownership. Otherwise activity refresh can stay in flight forever.
+    const bool scheduled = (image.pending && r.request_scheduled) ||
+                           (r.deferred_scheduled && r.policy.schedule.open) ||
                            (!r.dirty && !r.forced && r.policy.schedule.due(now, true));
     const bool revision_dirty = r.kind == PageImageEntityKind::IMAGE && r.policy.picture.tile_dirty();
     if (!r.dirty && !r.forced && !scheduled && !revision_dirty) return;
@@ -594,7 +604,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
       r.dirty = false;
       return;
     }
-    if (image.pending && (r.kind == PageImageEntityKind::IMAGE || !changed)) return;
+    if (image.pending && !changed) {
+      r.dirty = false;  // A forced refresh still runs after the current request.
+      return;
+    }
     if (!scheduled && !r.forced && !revision_dirty && !changed && image.ready &&
         r.policy.camera_errors == 0 && r.policy.last_tile_completed &&
         static_cast<uint32_t>(now - r.policy.last_tile_completed) < 30000) {

@@ -6978,6 +6978,10 @@ async function assertNativeBackupPreservation(browser, testCase, documentVersion
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#sp-app");
     await seedNativeDocument(page, nativeState);
+    // The seeded events can paint the grid before the initial snapshot arrives.
+    // Simulate the other browser saving only after this editor has loaded it.
+    await page.waitForLoadState("networkidle");
+    assert((await page.locator('.sp-main [data-slot="1"]').textContent()).includes("Kitchen"));
     // Another browser saves a record before its SSE projection reaches this editor.
     nativeState.document.buttons[1] = "light.other;Saved elsewhere;Lightbulb;Auto";
     nativeState.document.settings.button_order = "1,3";
@@ -7466,13 +7470,22 @@ async function assertHostedCompatibility(browser) {
   await context.addInitScript(() => {
     const transport = window.fetch.bind(window);
     window.__compatRequests = [];
+    let activeReads = 0;
     window.fetch = async (input, init) => {
       const request = new Request(new URL(String(input), location.href), init);
       const record = { url: request.url, credentials: request.credentials, status: 0 };
+      // The hosted loader discovers its bundle before any event stream exists.
+      const panelRead = window.__eventSources?.length > 0 && request.method === "GET" &&
+        new URL(request.url).origin === location.origin;
+      if (panelRead) record.activeReads = ++activeReads;
       window.__compatRequests.push(record);
-      const response = await transport(input, init);
-      record.status = response.status;
-      return response;
+      try {
+        const response = await transport(input, init);
+        record.status = response.status;
+        return response;
+      } finally {
+        if (panelRead) --activeReads;
+      }
     };
   });
   const page = await context.newPage();
@@ -7486,7 +7499,11 @@ async function assertHostedCompatibility(browser) {
     await page.evaluate(events => window.__seedEspState(events), seededEvents());
     await page.waitForFunction(() => ["native.json", "native-versions.json"].every(name =>
       window.__compatRequests.some(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/") && item.url.endsWith(name) && item.status === 200)));
+    await page.waitForFunction(() => window.__compatRequests.some(item =>
+      item.url.endsWith("/espcontrol/version") && item.status > 0));
     const requests = await page.evaluate(() => window.__compatRequests);
+    assert.equal(Math.max(...requests.map(item => item.activeReads || 0)), 1,
+      "live startup leaves room for the event stream by reading one panel endpoint at a time");
     assert(!requests.some(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/") && item.url.endsWith("/manifest.json")),
       "the editor must not treat the installer gateway as the latest release");
     for (const request of requests.filter(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/"))) {
@@ -10659,10 +10676,14 @@ async function assertEditableClockBar(browser, testCase) {
     // Blank clock bar space remains an entry point for empty and full layouts.
     clockBar.layout = { version: 1, items: [] };
     await page.waitForLoadState("networkidle");
+    const emptyLayout = page.waitForResponse(response =>
+      response.url().endsWith("/api/v1/clock-bar") && response.status() === 200);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
+    // The grid can render before the live editor finishes reading the clock bar.
+    await emptyLayout;
+    await page.waitForFunction(() => !document.querySelector(".sp-topbar [data-clockbar-item]"));
     await topbar.click({ button: "right" });
     await action("Add element").click();
     await typePicker.getByRole("button", { name: "Illuminance", exact: true }).click();

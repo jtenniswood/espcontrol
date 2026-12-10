@@ -5941,6 +5941,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
   assert(observers.add(tiles));
   struct View final : PageImageTileView {
     PageImageTileRuntime<Images>& tiles;
+    std::array<size_t, Slots> paints{};
     std::array<uint16_t, 16 * 16> pixels{};
     lv_image_dsc_t descriptor{};
     explicit View(PageImageTileRuntime<Images>& t) : tiles(t) {
@@ -5962,6 +5963,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
       tiles.unbind(token);
     }
     void size(PageBindingToken token, uint16_t w, uint16_t h, uint32_t bg) override {
+      ++paints[token.shell];
       tiles.size(token, w, h, bg);
     }
     PageImageTileSurface surface(PageBindingToken token) override {
@@ -5972,6 +5974,17 @@ void image_tile_profile(const DeviceUiLimits& limits) {
       return tiles.revision();
     }
   } view(tiles);
+  // Production cover art observes the same image pool, even on camera-only pages.
+  struct Covers final : PageCoverArtView {
+    PageImageRuntime<Images>& images;
+    explicit Covers(PageImageRuntime<Images>& pool) : images(pool) {}
+    bool ready() const override { return true; }
+    void bind(PageBindingToken) override {}
+    void unbind(PageBindingToken) override {}
+    void size(PageBindingToken, uint16_t, uint16_t) override {}
+    PageCoverArtSurface surface(PageBindingToken) override { return {}; }
+    uint64_t revision() const override { return images.revision(); }
+  } covers(images);
   auto* page = lv_obj_create(lv_screen_active());
   std::array<lv_coord_t, Slots + 1> columns{}, rows{};
   for (size_t i = 0; i < limits.grid_columns; ++i) columns[i] = LV_GRID_FR(1);
@@ -6006,7 +6019,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
   {
     PageLabelRefresh cache(arena);
     PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
-                                  callbacks, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                  callbacks, nullptr, nullptr, &covers, nullptr, nullptr, nullptr, nullptr,
                                   nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                   &view);
     assert(port.initialize());
@@ -6060,6 +6073,31 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_get_width(widgets[1].forecast) == lv_obj_get_width(widgets[1].button));
     assert(lv_obj_get_style_text_color(widgets[2].label, LV_PART_MAIN).red == 255);
     assert(actions.paint_reads > 0);
+    // Starting a refresh keeps the old pixels. Completing one request must
+    // paint only that tile, even though both pool observers changed revision.
+    view.paints.fill(0);
+    tiles.refresh();
+    tiles.loop();
+    assert(requests.starts == 4 && !port.state_changed());
+    renderer.update_visible();
+    assert(!view.paints[1] && !view.paints[2]);
+    requests.jobs[slot].reply();
+    tiles.loop();
+    const PageRendererPort& changes = port;
+    assert(changes.state_changed() && changes.shell_changed(1));
+    assert(!changes.shell_changed(0) && !changes.shell_changed(2));
+    renderer.update_visible();
+    assert(view.paints[1] == 1 && !view.paints[2] && !port.state_changed());
+    // A simultaneous entity update on the first card cannot swallow a later
+    // card's completion when the first paint commits the shared revisions.
+    subscriptions.send("camera.front", "friendly_name", "New name");
+    requests.jobs[tiles.find(other)].reply();
+    tiles.loop();
+    renderer.update_visible();
+    assert(view.paints[1] == 2 && view.paints[2] == 1);
+    ++theme.revision;
+    renderer.update_visible();
+    assert(view.paints[1] == 3 && view.paints[2] == 2);
     // A graph report can replace ready policy from a draw-task callback. Never
     // queue this frame's label shadow after its image has become unavailable.
     struct DrawChange {
