@@ -39,6 +39,58 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
   assert.ok(executablePath, "Install Chromium with npx playwright install chromium, or set CHROME_BIN");
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
+    const wifiEditor = require("esbuild").buildSync({
+      entryPoints: [path.join(__dirname, "../src/webserver/application/wifi_settings.ts")],
+      bundle: true, format: "iife", globalName: "wifiEditor", write: false,
+    }).outputFiles[0].text;
+    for (const scenario of ["keep", "change", "open", "rejected", "unsupported"]) {
+      const page = await browser.newPage();
+      const writes = [];
+      await page.route("http://display.test/**", async route => {
+        const req = route.request();
+        if (new URL(req.url()).pathname === "/") return route.fulfill({ contentType: "text/html", body: "<main></main>" });
+        assert.equal(new URL(req.url()).pathname, "/api/v1/wifi");
+        if (req.method() === "GET") return route.fulfill({
+          status: scenario === "unsupported" ? 404 : 200,
+          json: { ssid: "Home", password_saved: true, networks: [names[1]] },
+        });
+        assert.equal(req.headers()["x-espcontrol-request"], "wifi");
+        writes.push(Object.fromEntries(new URLSearchParams(req.postData())));
+        await route.fulfill({ status: scenario === "rejected" ? 400 : 200, json: {} });
+      });
+      await page.goto("http://display.test/");
+      await page.addScriptTag({ content: wifiEditor });
+      await page.evaluate(async () => {
+        const card = wifiEditor.buildWifiSettingsCard(fetch, (_, form) => form,
+          async () => { document.body.dataset.restarted = "yes"; }, async () => {});
+        document.body.append(card);
+      });
+      const form = page.locator("form");
+      if (scenario === "unsupported") {
+        await page.waitForLoadState("networkidle");
+        assert.ok(await form.isHidden());
+      } else {
+        await form.waitFor();
+        assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "");
+        assert.equal(await page.locator("datalist option").getAttribute("value"), names[1]);
+        if (scenario === "change" || scenario === "open") {
+          await page.getByLabel("Network name (SSID)").fill(names[1]);
+          if (scenario === "open") await page.getByRole("checkbox").check();
+          else await page.getByLabel("Password", { exact: true }).fill("password + &");
+        }
+        await page.getByRole("button").click();
+        if (scenario === "rejected") {
+          await page.getByRole("status").filter({ hasText: "32 bytes" }).waitFor();
+          assert.equal(await page.locator("body").getAttribute("data-restarted"), null);
+        } else {
+          await page.locator("body[data-restarted=yes]").waitFor();
+        }
+        assert.deepEqual(writes, [scenario === "change" || scenario === "open"
+          ? { ssid: names[1], password: scenario === "open" ? "" : "password + &" }
+          : { ssid: "Home", keep_password: "1" }]);
+      }
+      await page.close();
+    }
     for (const width of [320, 360, 640]) {
       for (const scenario of ["selection", "empty", "offline", "saved", "confirmation"]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
