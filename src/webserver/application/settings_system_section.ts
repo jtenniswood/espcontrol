@@ -362,7 +362,7 @@ export function createSettingsSystemSectionFeature(
         els.autoUpdateBadge = autoUpdateBadge;
         els.autoUpdatePanel = autoUpdatePanel;
         firmwareSubpanels.appendChild(autoUpdatePanel);
-        const channelField = document.createElement("fieldset");
+        const channelField = document.createElement("div");
         channelField.className = "sp-field";
         const channelSelect = document.createElement("select");
         channelSelect.className = "sp-select";
@@ -380,7 +380,7 @@ export function createSettingsSystemSectionFeature(
             const channel = parseFirmwareReleaseChannel(channelSelect.value);
             if (!channel || !state.firmwareReleaseChannel || savingChannel) return;
             savingChannel = true;
-            channelField.disabled = true;
+            channelSelect.disabled = true;
             channelStatus.textContent = "Saving…";
             state.firmwareChecking = true;
             renderFirmwareUpdateStatus();
@@ -397,7 +397,7 @@ export function createSettingsSystemSectionFeature(
                     const result = await requestApi.getJsonFirst(firmwareReleaseChannelPaths);
                     if (parseFirmwareReleaseChannel(result?.value ?? result?.state) === channel) {
                         firmwareUpdate.setReleaseChannel(channel);
-                        channelStatus.textContent = "Saved";
+                        channelStatus.textContent = "";
                         void stateLoader.refreshFirmwareVersion();
                         return;
                     }
@@ -406,7 +406,7 @@ export function createSettingsSystemSectionFeature(
                 void stateLoader.refreshFirmwareVersion();
             } finally {
                 savingChannel = false;
-                channelField.disabled = false;
+                channelSelect.disabled = false;
                 state.firmwareChecking = false;
                 renderFirmwareUpdateStatus();
             }

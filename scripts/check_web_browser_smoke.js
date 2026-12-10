@@ -7405,7 +7405,8 @@ async function assertFirmwareReleaseChannel(browser) {
       await channel.selectOption(option);
       await updates.getByText(version, { exact: true }).waitFor();
       assert.equal(savedChannel, option);
-      await panel.getByText("Saved", {exact:true}).waitFor();
+      assert.equal(await panel.getByRole("status").textContent(), "");
+      assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");
     }
   } finally {
     await context.close();
