@@ -44,7 +44,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
+    requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
@@ -257,38 +257,6 @@ export function createSettingsSystemSectionFeature(
         fwLatestRow.appendChild(fwLatestLabel);
         fwLatestRow.appendChild(fwLatestValue);
         els.fwLatestVersion = fwLatestValue;
-        const channelField = document.createElement("div");
-        channelField.className = "sp-field";
-        channelField.hidden = true;
-        const channelSelect = document.createElement("select");
-        channelSelect.className = "sp-select";
-        channelSelect.id = "sp-set-firmware-channel";
-        for (const channel of ["Stable", "Latest", "Nightly"]) {
-            const option = document.createElement("option");
-            option.value = channel;
-            option.textContent = channel === "Latest" ? "Normal (Latest)" : channel;
-            channelSelect.appendChild(option);
-        }
-        channelSelect.addEventListener("change", async () => {
-            const channel = parseFirmwareReleaseChannel(channelSelect.value);
-            if (!channel || !state.firmwareReleaseChannel) return;
-            state.firmwareChecking = true;
-            renderFirmwareUpdateStatus();
-            try {
-                const query = "/set?option=" + encodeURIComponent(channel);
-                await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
-                await stateLoader.refreshFirmwareVersion();
-                if (state.firmwareReleaseChannel !== channel)
-                    state.firmwareInstallError = "The channel could not be changed. Try again when the display is idle.";
-            } finally {
-                state.firmwareChecking = false;
-                renderFirmwareUpdateStatus();
-            }
-        });
-        channelField.append(fieldLabel("Release channel", channelSelect.id), channelSelect);
-        fwOverview.appendChild(channelField);
-        els.fwChannelWrap = channelField;
-        els.fwChannelSelect = channelSelect;
         fwOverview.appendChild(fwCurrentRow);
         fwOverview.appendChild(fwLatestRow);
         var fwActions: any = document.createElement("div");
@@ -394,6 +362,62 @@ export function createSettingsSystemSectionFeature(
         els.autoUpdateBadge = autoUpdateBadge;
         els.autoUpdatePanel = autoUpdatePanel;
         firmwareSubpanels.appendChild(autoUpdatePanel);
+        const channelField = document.createElement("fieldset");
+        channelField.className = "sp-field";
+        const channelSelect = document.createElement("select");
+        channelSelect.className = "sp-select";
+        channelSelect.id = "sp-set-firmware-channel";
+        for (const channel of ["Stable", "Latest", "Nightly"]) {
+            const option = document.createElement("option");
+            option.value = channel;
+            option.textContent = channel === "Latest" ? "Normal (Latest)" : channel;
+            channelSelect.appendChild(option);
+        }
+        const channelStatus = document.createElement("div");
+        channelStatus.role = "status";
+        let savingChannel = false;
+        channelSelect.addEventListener("change", async () => {
+            const channel = parseFirmwareReleaseChannel(channelSelect.value);
+            if (!channel || !state.firmwareReleaseChannel || savingChannel) return;
+            savingChannel = true;
+            channelField.disabled = true;
+            channelStatus.textContent = "Saving…";
+            state.firmwareChecking = true;
+            renderFirmwareUpdateStatus();
+            try {
+                const query = "/set?option=" + encodeURIComponent(channel);
+                const response = await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
+                if (!response?.ok) {
+                    channelStatus.textContent = "Could not save the release channel.";
+                    return;
+                }
+                // ESPHome acknowledges the POST before its main loop applies the option.
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    if (attempt) await new Promise(resolve => setTimeout(resolve, 250));
+                    const result = await requestApi.getJsonFirst(firmwareReleaseChannelPaths);
+                    if (parseFirmwareReleaseChannel(result?.value ?? result?.state) === channel) {
+                        firmwareUpdate.setReleaseChannel(channel);
+                        channelStatus.textContent = "Saved";
+                        void stateLoader.refreshFirmwareVersion();
+                        return;
+                    }
+                }
+                channelStatus.textContent = "Could not confirm the saved channel. Reopen this panel to check.";
+                void stateLoader.refreshFirmwareVersion();
+            } finally {
+                savingChannel = false;
+                channelField.disabled = false;
+                state.firmwareChecking = false;
+                renderFirmwareUpdateStatus();
+            }
+        });
+        channelField.append(fieldLabel("Release channel", channelSelect.id), channelSelect, channelStatus);
+        const channelPanel = inlineDisclosure("Release channel", channelField, false);
+        channelPanel.id = "sp-fw-channel-panel";
+        channelPanel.hidden = !state.firmwareReleaseChannel;
+        firmwareSubpanels.appendChild(channelPanel);
+        els.fwChannelWrap = channelPanel;
+        els.fwChannelSelect = channelSelect;
         var wifiFirmwareBody: any = document.createElement("div");
         var c6CurrentRow: any = document.createElement("div");
         c6CurrentRow.className = "sp-fw-row sp-fw-info-row";

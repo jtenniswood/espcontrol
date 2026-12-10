@@ -7357,12 +7357,22 @@ async function assertFirmwareReleaseChannel(browser) {
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
   let savedChannel = "Stable";
+  let previousChannel = savedChannel;
+  let staleReads = 0;
   await context.route("**/select/**", route => {
     const url = new URL(route.request().url());
     const path = decodeURIComponent(url.pathname);
     if (!path.includes("firmware__release_channel") && !path.includes("Firmware: Release Channel"))
       return route.fallback();
-    if (route.request().method() === "POST") savedChannel = url.searchParams.get("option");
+    if (path.includes("firmware__release_channel")) return route.fulfill({ status: 404 });
+    if (route.request().method() === "POST") {
+      previousChannel = savedChannel;
+      savedChannel = url.searchParams.get("option");
+      staleReads = 1;
+    } else if (staleReads > 0) {
+      staleReads--;
+      return route.fulfill({ json: { value: previousChannel } });
+    }
     return route.fulfill({ json: { value: savedChannel, state: savedChannel } });
   });
   await context.route("https://jtenniswood.github.io/espcontrol/firmware/**", route => {
@@ -7385,14 +7395,17 @@ async function assertFirmwareReleaseChannel(browser) {
     const card = page.locator(".card").filter({ has: page.locator(".card-header h3", { hasText: /^Firmware$/ }) });
     await card.locator(":scope > .card-header").click();
     const updates = page.locator("#sp-fw-updates-panel");
-    const channel = updates.getByLabel("Release channel");
-    if (!(await channel.isVisible())) await updates.locator(".sp-disclosure-button").click();
+    const panel = page.locator("#sp-fw-auto-panel + #sp-fw-channel-panel");
+    const channel = panel.getByLabel("Release channel");
+    await panel.locator(".sp-disclosure-button").click();
+    await updates.locator(".sp-disclosure-button").click();
     await updates.getByText("v2.16.2", { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Stable");
     for (const [option, version] of [["Latest", "v2.18.0-beta.1"], ["Nightly", "v0.0.0-nightly.48500700933"], ["Stable", "v2.16.2"]]) {
       await channel.selectOption(option);
       await updates.getByText(version, { exact: true }).waitFor();
       assert.equal(savedChannel, option);
+      await panel.getByText("Saved", {exact:true}).waitFor();
     }
   } finally {
     await context.close();

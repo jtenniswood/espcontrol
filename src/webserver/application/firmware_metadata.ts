@@ -6,8 +6,8 @@ export const FIRMWARE_PUBLIC_MANIFEST_BASE = "https://jtenniswood.github.io/espc
 export type FirmwareReleaseChannel = "Stable" | "Latest" | "Nightly";
 
 export const firmwareReleaseChannelPaths = [
-    "/select/firmware__release_channel",
     "/select/" + encodeURIComponent("Firmware: Release Channel"),
+    "/select/firmware__release_channel",
 ];
 
 export function parseFirmwareReleaseChannel(value: unknown): FirmwareReleaseChannel | null {
