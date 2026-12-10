@@ -32,8 +32,10 @@ inline bool parse_release_version(std::string_view text, ReleaseVersion &release
     if (!read_number(release.version[i])) return false;
   }
   if (text.empty()) return true;
-  if (text.substr(0, 6) == "-beta.") text.remove_prefix(6);
-  else if (text.substr(0, 8) == "-nightly.") text.remove_prefix(8);
+  constexpr std::string_view beta_prefix = "-beta.";
+  constexpr std::string_view nightly_prefix = "-nightly.";
+  if (text.substr(0, beta_prefix.size()) == beta_prefix) text.remove_prefix(beta_prefix.size());
+  else if (text.substr(0, nightly_prefix.size()) == nightly_prefix) text.remove_prefix(nightly_prefix.size());
   else return false;
   release.prerelease = true;
   return read_number(release.sequence) && text.empty();
