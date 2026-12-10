@@ -1,3 +1,4 @@
+import { eventStreamEnabled } from "./api/panel_fetch";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
@@ -155,7 +156,7 @@ function registerCards(context: ApplicationContext) {
   const registry = context.cards;
   const fields = context.controllers.fields;
   const cardUi = {
-    renderPreview: () => context.controllers.preview.render(),
+    renderPreview: () => context.controllers.preview.renderDraft(),
     renderButtonSettings: (force?: boolean) => context.controllers.buttonSettings.render(force),
   };
   const coverLikeCards = createCoverLikeCardRegistration(registry, context.controllers.renderQueue, fields, cardUi);
@@ -297,10 +298,7 @@ function composeApplicationContext(): ApplicationContext {
   const pageTitle = createAppTitleFeature({
     panelName: () => identity.current()?.name,
     document: dom.document,
-    eventStreamEnabled: () => {
-      try { return new URLSearchParams(dom.window.location.search).get("events") === "1"; }
-      catch (_) { return false; }
-    },
+    eventStreamEnabled,
     eventSourceAvailable: () => typeof EventSource === "function",
     createEventSource: dom.createEventSource,
   });
@@ -398,7 +396,7 @@ function composeApplicationContext(): ApplicationContext {
   }, dom.fetch);
   const configurationPersistence = createConfigPersistenceFeature(nativePanelConfig, runtime, layout, entityState, shell);
   const cards = createCardRegistry();
-  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.render(),
+  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.renderDraft(),
     () => nativePanelConfig.customIcons());
   const renderQueue = createButtonSettingsRenderQueueFeature(runtime, {
     document: dom.document,

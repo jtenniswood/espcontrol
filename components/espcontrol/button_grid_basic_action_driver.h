@@ -318,17 +318,13 @@ inline bool basic_action_driver_bind_subpage(
     case Driver::PUSH: {
       std::string label = config.label.empty()
         ? espcontrol_i18n(std::string("Push")) : config.label;
-      std::string *stored_label = grid_delete_with_owner(
-        slot.btn, new std::string(label));
+      auto *trigger = grid_delete_with_owner(
+        slot.btn, new std::pair<std::string, std::string>(std::move(label), config.entity));
       lv_obj_add_event_cb(slot.btn, [](lv_event_t *event) {
-        std::string *value = static_cast<std::string *>(
+        const auto *card = static_cast<const std::pair<std::string, std::string> *>(
           lv_event_get_user_data(event));
-        esphome::api::HomeassistantActionRequest request;
-        if (!value || !ha_action_begin(
-              request, "esphome.push_button_pressed", true, 1)) return;
-        ha_action_add_data(request, "label", value->c_str());
-        ha_action_send(request);
-      }, LV_EVENT_CLICKED, stored_label);
+        if (card) ha_send_trigger_card(card->first, card->second);
+      }, LV_EVENT_CLICKED, trigger);
       break;
     }
     case Driver::WEBHOOK: {
@@ -485,14 +481,7 @@ inline bool basic_action_driver_handle_main_click(
         snprintf(buffer, sizeof(buffer), "Push %d", slot_number);
         label = buffer;
       }
-      esphome::api::HomeassistantActionRequest request;
-      if (!ha_action_begin(
-            request, "esphome.push_button_pressed", true, 2)) break;
-      ha_action_add_data(request, "label", label.c_str());
-      char slot_buffer[8];
-      snprintf(slot_buffer, sizeof(slot_buffer), "%d", slot_number);
-      ha_action_add_data(request, "slot", slot_buffer);
-      ha_action_send(request);
+      ha_send_trigger_card(label, config.entity, slot_number);
       break;
     }
     case Driver::ALARM_ACTION: {

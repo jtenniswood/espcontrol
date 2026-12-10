@@ -192,6 +192,9 @@ void PageAlarmAckRuntime::cancel_pin(ConfigurationHandle origin, uint64_t openin
 }
 PageAlarmFailure PageAlarmAckRuntime::take_failure() {
   loop();
+  return take_pending_failure();
+}
+PageAlarmFailure PageAlarmAckRuntime::take_pending_failure() {
   const uint32_t current_tick = now_ ? now_() : 0;
   Pending* oldest = nullptr;
   for (size_t i = 0; i < active_.count; ++i) {

@@ -4,6 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <vector>
@@ -59,6 +60,20 @@ struct Subscriptions:PageEntitySubscriptions {
   uint32_t connection_generation()const override{return generation;}
   void send(const char *entity,const char *attribute,std::string_view value){for(auto &b:bindings)if(std::strcmp(b.entity,entity)==0&&std::strcmp(b.attribute,attribute)==0)b.deliver(b.owner,b.revision,b.channel,value);}
 };
+// Inspect the same selection the renderer uses. A second poll before painting
+// must retain any outstanding updates.
+template <size_t Slots>
+void expect_updates(PageRendererPort& port, const PageRendererRuntime<Slots>& renderer,
+                    std::initializer_list<size_t> expected) {
+  const bool changed = port.state_changed();
+  size_t selected = 0;
+  for (size_t i = 0; i < Slots; ++i)
+    if (renderer.binding(i).binding && changed && port.shell_changed(i)) ++selected;
+  if (selected != expected.size())
+    std::printf("Expected %zu card updates, selected %zu (%zu slots)\n", expected.size(), selected, Slots);
+  assert(changed == (expected.size() != 0) && selected == expected.size());
+  for (size_t i : expected) assert(renderer.binding(i).binding && port.shell_changed(i));
+}
 struct Fixture {
   Fixture(const DeviceUiLimits& limits, std::string_view card) {
     PanelConfigWriter writer(document.data(), document.size());
@@ -1509,9 +1524,15 @@ void local_sensor_profile(const DeviceUiLimits& limits) {
     assert(local.memory().live_bindings == 3 && provider.callbacks() == 2);
     provider.text = "Raw ÉTÉ";
     ++provider.revisions[1];
+    expect_updates(port, renderer, {2});
+    transport.send("sensor.temp", "", "19.5");
+    expect_updates(port, renderer, {2, 3});
     renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].value), "19.5") == 0);
+    expect_updates(port, renderer, {});
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Raw ÉTÉ") == 0);
     assert(page_local_sensor_feed().apply_number("computed", 4.25f));
+    expect_updates(port, renderer, {4});
     renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[4].value), "4.25") == 0);
     const auto child = fixture.store.card(0)->target;
@@ -3034,10 +3055,20 @@ void alarm_profile(const DeviceUiLimits& limits) {
                                          fixture.size));
     renderer.update_visible();
 
-    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != 8)
+    // Each panel supplies state, arm mode, delay and both PIN attributes.
+    // The other two channels are the home panel's friendly name and the temperature.
+    constexpr size_t expected_channels = 2 * 5 + 2;
+    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != expected_channels)
       std::fprintf(stderr, "alarm fixture %s: sources=%zu channels=%zu\n", limits.device_profile,
                    alarm.memory().active_sources, subscriptions.bindings.size());
-    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == 8);
+    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == expected_channels);
+    for (const auto* entity : {"alarm_control_panel.home", "alarm_control_panel.only"})
+      for (const auto* attribute : {"code_arm_required", "code_format"})
+        assert(std::count_if(subscriptions.bindings.begin(), subscriptions.bindings.end(),
+                             [&](const auto& binding) {
+                               return std::strcmp(binding.entity, entity) == 0 &&
+                                      std::strcmp(binding.attribute, attribute) == 0;
+                             }) == 1);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "--") == 0 &&
            std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_INITIAL") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Configured") == 0 &&
@@ -3081,6 +3112,7 @@ void alarm_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_has_state(widgets[3].button, LV_STATE_CHECKED) &&
            std::strcmp(lv_label_get_text(widgets[3].icon), "POWER") == 0);
     alarm_card_tick += 3000;
+    expect_updates(port, renderer, {1, 2, 3, 4});
     renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Configured") == 0);
     const auto child = fixture.store.card(0)->target;
@@ -4185,12 +4217,21 @@ void timer_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     assert(std::strcmp(lv_label_get_text(widgets[1].value), "5:00") == 0);
+    timer_tick += 1000;
+    expect_updates(port, renderer, {});
     tap(widgets[1].button);
     assert(actions.commands == 1 && actions.timer_action == PageTimerAction::START);
     subscriptions.send("timer.room", "", "active");
     renderer.update_visible();
     assert(lv_obj_has_state(widgets[0].button, LV_STATE_CHECKED) &&
            lv_obj_has_state(widgets[1].button, LV_STATE_CHECKED));
+    timer_tick += 250;
+    expect_updates(port, renderer, {1, 2});
+    subscriptions.send("sensor.temp", "", "22.4");
+    expect_updates(port, renderer, {1, 2, 3});
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].value), "22.4") == 0);
+    expect_updates(port, renderer, {});
     const auto timers = timer_count();
     tap(widgets[1].button);
     assert(actions.commands == 1 && std::strcmp(lv_label_get_text(widgets[1].label), "Confirm") == 0 &&
@@ -4208,7 +4249,10 @@ void timer_profile(const DeviceUiLimits& limits) {
     assert(std::strcmp(lv_label_get_text(widgets[1].value), "5:00") == 0 &&
            std::strcmp(lv_label_get_text(widgets[2].value), "0:00") == 0);
     timer_tick += 5000;
+    expect_updates(port, renderer, {1, 2});
     renderer.update_visible();
+    timer_tick += 250;
+    expect_updates(port, renderer, {});
     assert(std::strcmp(lv_label_get_text(widgets[2].value), "5:00") == 0);
     subscriptions.send("timer.room", "", "active");
     renderer.update_visible();
@@ -4876,7 +4920,9 @@ void number_slider_profile(const DeviceUiLimits& limits) {
       assert(lv_slider_get_max_value(widgets[slot].slider) == 200 &&
              lv_slider_get_value(widgets[slot].slider) == 150);
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
-      assert(lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(!lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(std::strcmp(lv_label_get_text(widgets[slot].value), "5") == 0);
+      assert(std::strcmp(lv_label_get_text(widgets[slot].unit), "kWh") == 0);
       percent_geometry_reference(widgets[slot], 75, false);
     }
     vertical_pointer(device, input, widgets[1].slider, 0, true);
@@ -4885,7 +4931,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(std::strcmp(lv_label_get_text(widgets[1].unit), "kWh") == 0);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.numeric_target == -10 && actions.numeric_metadata.step == 0.1);
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 100, true);
     vertical_pointer(device, input, widgets[1].slider, 100, false);
     assert(actions.seeks == 2 && actions.numeric_target == 10);
@@ -4913,7 +4959,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(lv_slider_get_value(widgets[1].slider) == thumb);  // State preserves numeric drag.
     subscriptions.send("number.room", "step", "0.1");
     renderer.update_visible();
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 75, false);
     assert(actions.seeks == 3);  // Equivalent metadata keeps the physical release valid.
     vertical_pointer(device, input, widgets[1].slider, 75, true);
@@ -5317,6 +5363,12 @@ void media_position_profile(const DeviceUiLimits& limits) {
            std::strcmp(lv_label_get_text(widgets[1].label), "Playing") == 0 &&
            lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_get_width(widgets[1].slider) > lv_obj_get_height(widgets[1].slider));
+    transport.now += 3000;
+    media.loop();
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "1:03") == 0 &&
+           std::strcmp(lv_label_get_text(widgets[1].label), "Playing") == 0 &&
+           lv_slider_get_value(widgets[1].slider) == 21);
     pointer(device, input, widgets[1].slider, 90, true);
     assert(actions.seeks == 0);
     pointer(device, input, widgets[1].slider, 90, false);
@@ -5797,13 +5849,16 @@ void image_tile_profile(const DeviceUiLimits& limits) {
           "camera.front;;Auto;Auto;;;image;;image_modal_refresh_mode=activity,image_modal_refresh_trigger="
           "binary_sensor.motion");
       add(3, "camera.other;Configured;Lightbulb;Auto;;;image;;image_label,image_icon,image_modal_mode=fit");
-      add(4, "image.still;Still;Auto;Auto;;;image;;image_label");
+      add(4, "image.still;Still;Auto;Auto;indicator;;subpage;;subpage_kind=image");
       add(5, ";;;;;;image;;");
       add(6, "sensor.unsupported;;;;;;image;;");
       const std::string child =
           "~B,1,2|image,camera.front,Child,Auto,Auto,,,,image_label%2Cimage_icon|,light.child,Light,Auto,"
           "Auto,,,,";
       assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
+             PanelConfigStatus::OK);
+      const std::string image_child = "~B,1|,light.child,Light,Auto,Auto,,,,";
+      assert(w.append_subpage(4, reinterpret_cast<const uint8_t*>(image_child.data()), image_child.size()) ==
              PanelConfigStatus::OK);
       std::string order;
       for (size_t i = 1; i <= limits.slot_count; ++i) {
@@ -5886,6 +5941,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
   assert(observers.add(tiles));
   struct View final : PageImageTileView {
     PageImageTileRuntime<Images>& tiles;
+    std::array<size_t, Slots> paints{};
     std::array<uint16_t, 16 * 16> pixels{};
     lv_image_dsc_t descriptor{};
     explicit View(PageImageTileRuntime<Images>& t) : tiles(t) {
@@ -5907,6 +5963,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
       tiles.unbind(token);
     }
     void size(PageBindingToken token, uint16_t w, uint16_t h, uint32_t bg) override {
+      ++paints[token.shell];
       tiles.size(token, w, h, bg);
     }
     PageImageTileSurface surface(PageBindingToken token) override {
@@ -5917,6 +5974,17 @@ void image_tile_profile(const DeviceUiLimits& limits) {
       return tiles.revision();
     }
   } view(tiles);
+  // Production cover art observes the same image pool, even on camera-only pages.
+  struct Covers final : PageCoverArtView {
+    PageImageRuntime<Images>& images;
+    explicit Covers(PageImageRuntime<Images>& pool) : images(pool) {}
+    bool ready() const override { return true; }
+    void bind(PageBindingToken) override {}
+    void unbind(PageBindingToken) override {}
+    void size(PageBindingToken, uint16_t, uint16_t) override {}
+    PageCoverArtSurface surface(PageBindingToken) override { return {}; }
+    uint64_t revision() const override { return images.revision(); }
+  } covers(images);
   auto* page = lv_obj_create(lv_screen_active());
   std::array<lv_coord_t, Slots + 1> columns{}, rows{};
   for (size_t i = 0; i < limits.grid_columns; ++i) columns[i] = LV_GRID_FR(1);
@@ -5951,7 +6019,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
   {
     PageLabelRefresh cache(arena);
     PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
-                                  callbacks, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                  callbacks, nullptr, nullptr, &covers, nullptr, nullptr, nullptr, nullptr,
                                   nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                   &view);
     assert(port.initialize());
@@ -6005,6 +6073,31 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_get_width(widgets[1].forecast) == lv_obj_get_width(widgets[1].button));
     assert(lv_obj_get_style_text_color(widgets[2].label, LV_PART_MAIN).red == 255);
     assert(actions.paint_reads > 0);
+    // Starting a refresh keeps the old pixels. Completing one request must
+    // paint only that tile, even though both pool observers changed revision.
+    view.paints.fill(0);
+    tiles.refresh();
+    tiles.loop();
+    assert(requests.starts == 4 && !port.state_changed());
+    renderer.update_visible();
+    assert(!view.paints[1] && !view.paints[2]);
+    requests.jobs[slot].reply();
+    tiles.loop();
+    const PageRendererPort& changes = port;
+    assert(changes.state_changed() && changes.shell_changed(1));
+    assert(!changes.shell_changed(0) && !changes.shell_changed(2));
+    renderer.update_visible();
+    assert(view.paints[1] == 1 && !view.paints[2] && !port.state_changed());
+    // A simultaneous entity update on the first card cannot swallow a later
+    // card's completion when the first paint commits the shared revisions.
+    subscriptions.send("camera.front", "friendly_name", "New name");
+    requests.jobs[tiles.find(other)].reply();
+    tiles.loop();
+    renderer.update_visible();
+    assert(view.paints[1] == 2 && view.paints[2] == 1);
+    ++theme.revision;
+    renderer.update_visible();
+    assert(view.paints[1] == 3 && view.paints[2] == 2);
     // A graph report can replace ready policy from a draw-task callback. Never
     // queue this frame's label shadow after its image has become unavailable.
     struct DrawChange {
@@ -6060,6 +6153,13 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.commands == 1);
     assert(tiles.find(renderer.binding(1)) < Images);
+    assert(renderer.back());
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    // An image folder remains navigable even on profiles with no free thumbnail slot.
+    lv_obj_send_event(widgets[3].button, LV_EVENT_PRESSED, nullptr);
+    renderer.update_visible();
+    assert(renderer.binding(0).page == document.store.card(3)->target && actions.commands == 1);
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
@@ -6376,7 +6476,13 @@ template <size_t Slots>
 void now_playing_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, false, false, false, false, false, false, false, false, true);
   Arena arena;
-  Subscriptions subscriptions;
+  struct CountingSubscriptions : Subscriptions {
+    mutable size_t reads{0};
+    uint32_t connection_generation() const override {
+      ++reads;
+      return generation;
+    }
+  } subscriptions;
   PageCardDependencies dependencies;
   struct Transport : PageMediaTransport {
     Subscriptions& subscriptions;
@@ -6492,6 +6598,46 @@ void now_playing_profile(const DeviceUiLimits& limits) {
       assert(std::strcmp(lv_label_get_text(widgets[slot].label), "ART") == 0);
       now_playing_geometry(widgets[slot], theme, slot == 3, slot == 2, "Sade", "ART");
     }
+    subscriptions.send("sensor.temp", "", "22.4");
+    expect_updates(port, renderer, {4});
+    renderer.update_visible();
+    transport.now += 1000;
+    media.loop();
+    expect_updates(port, renderer, {3});
+    const auto before_tick = subscriptions.reads;
+    const auto before_allocations = lv_allocations;
+    renderer.update_visible();
+    const auto tick_reads = subscriptions.reads - before_tick;
+    const auto tick_allocations = lv_allocations - before_allocations;
+    if (tick_reads > 4 || tick_allocations)
+      std::printf("Playback tick: %zu connection checks, %zu LVGL allocations\n", tick_reads,
+                  tick_allocations);
+    // One graph poll and the three seek availability checks. A playback
+    // tick must leave title and artist layout alone.
+    assert(tick_reads <= 4 && tick_allocations == 0);
+    expect_updates(port, renderer, {});
+    transport.now += 3000;
+    media.loop();
+    renderer.update_visible();
+    assert(lv_slider_get_value(widgets[3].slider) == 21);
+    now_playing_geometry(widgets[3], theme, true, false, "Sade", "ART");
+    // A forced layout refresh must still paint the whole tile on a tick.
+    transport.now += 1000;
+    media.loop();
+    expect_updates(port, renderer, {3});
+    lv_label_set_text_static(widgets[3].label, "");
+    renderer.refresh();
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].label), "ART") == 0);
+    // Metadata arriving after a tick was polled must still win.
+    transport.now += 1000;
+    media.loop();
+    expect_updates(port, renderer, {3});
+    subscriptions.send("media_player.room", "media_artist", "Live");
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[3].label), "Live") == 0);
+    subscriptions.send("media_player.room", "media_artist", "ART");
+    renderer.update_visible();
     assert(!lv_obj_has_flag(widgets[1].button, LV_OBJ_FLAG_CLICKABLE) &&
            lv_obj_has_flag(widgets[2].button, LV_OBJ_FLAG_CLICKABLE) &&
            !lv_obj_has_flag(widgets[3].button, LV_OBJ_FLAG_CLICKABLE));
@@ -6618,8 +6764,10 @@ void now_playing_profile(const DeviceUiLimits& limits) {
     }
     ++subscriptions.generation;
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "--") == 0 &&
-           lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
+    // Disconnect restores the player placeholder without stale track text.
+    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "I") == 0 &&
+           std::strcmp(lv_label_get_text(widgets[1].label), "media_player.room") == 0 &&
+           !lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_state(widgets[2].button, LV_STATE_CHECKED));
     // Replace a large-title arena with an ordinary one, then return. No label
     // may retain the released title storage or its media-specific geometry.

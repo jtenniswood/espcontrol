@@ -31,6 +31,7 @@ class PageAlarmPresentation final : public PageRuntimeResources {
   void activate_prepared(const PageStore&) override;
   void retire_active() override;
   void loop();
+  void present();  // After the scene has advanced acknowledgements.
   PageAlarmPresentationMemory memory() const;
 
  private:

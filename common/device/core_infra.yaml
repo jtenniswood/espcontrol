@@ -360,6 +360,16 @@ text:
 
 text_sensor:
   - platform: template
+    name: "Current page"
+    id: current_dashboard_page
+    icon: "mdi:page-layout-body"
+    update_interval: 1s
+    lambda: |-
+      const auto page = navigation_visible_dashboard_page(id(main_page)->obj);
+      if (page.empty() || page == id(current_dashboard_page).state) return {};
+      return page;
+
+  - platform: template
     name: "${entity_home_assistant_artwork_endpoint_health}"
     internal: true
     id: home_assistant_artwork_endpoint_health
