@@ -8,10 +8,8 @@ import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
 import {
-    firmwareInfoFromPublicManifest,
-    firmwareInfosFromPublicVersions,
-    publicFirmwareManifestUrl,
-    publicFirmwareVersionsUrl,
+    firmwareReleaseChannelPaths,
+    parseFirmwareReleaseChannel,
 } from "./firmware_metadata";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
 import type { FirmwareUpdateFeature } from "./firmware_update_state";
@@ -46,7 +44,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate" | "postSwitch">,
+    requestApi: Pick<ApplicationApiFeature, "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
@@ -67,8 +65,6 @@ export function createSettingsSystemSectionFeature(
         clearWebOtaFallback: clearFirmwareWebOtaFallback,
         startInstallRefresh: startFirmwareInstallRefresh,
         scheduleWebOtaFallback: scheduleFirmwareWebOtaFallback,
-        setPublicInfo: setPublicFirmwareInfo,
-        setPublicVersions: setPublicFirmwareVersions,
         syncUi: syncFirmwareUpdateUi,
         syncPreviousUi: syncPreviousFirmwareUi,
         selectedPreviousInfo: selectedPreviousFirmwareInfo,
@@ -261,12 +257,45 @@ export function createSettingsSystemSectionFeature(
         fwLatestRow.appendChild(fwLatestLabel);
         fwLatestRow.appendChild(fwLatestValue);
         els.fwLatestVersion = fwLatestValue;
+        const channelField = document.createElement("div");
+        channelField.className = "sp-field";
+        channelField.hidden = true;
+        const channelSelect = document.createElement("select");
+        channelSelect.className = "sp-select";
+        channelSelect.id = "sp-set-firmware-channel";
+        for (const channel of ["Stable", "Latest", "Nightly"]) {
+            const option = document.createElement("option");
+            option.value = channel;
+            option.textContent = channel === "Latest" ? "Normal (Latest)" : channel;
+            channelSelect.appendChild(option);
+        }
+        channelSelect.addEventListener("change", async () => {
+            const channel = parseFirmwareReleaseChannel(channelSelect.value);
+            if (!channel || !state.firmwareReleaseChannel) return;
+            state.firmwareChecking = true;
+            renderFirmwareUpdateStatus();
+            try {
+                const query = "/set?option=" + encodeURIComponent(channel);
+                await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
+                await stateLoader.refreshFirmwareVersion();
+                if (state.firmwareReleaseChannel !== channel)
+                    state.firmwareInstallError = "The channel could not be changed. Try again when the display is idle.";
+            } finally {
+                state.firmwareChecking = false;
+                renderFirmwareUpdateStatus();
+            }
+        });
+        channelField.append(fieldLabel("Release channel", channelSelect.id), channelSelect);
+        fwOverview.appendChild(channelField);
+        els.fwChannelWrap = channelField;
+        els.fwChannelSelect = channelSelect;
         fwOverview.appendChild(fwCurrentRow);
         fwOverview.appendChild(fwLatestRow);
         var fwActions: any = document.createElement("div");
         fwActions.className = "sp-fw-actions sp-fw-actions-full";
         els.fwActions = fwActions;
         var fwCheckBtn: any = createActionButton("sp-fw-btn", "Check for Update");
+        fwCheckBtn.id = "sp-fw-check-btn";
         fwCheckBtn.addEventListener("click", function (this: any) {
             if (!firmwareUpdateControlsVisible())
                 return;
@@ -300,19 +329,13 @@ export function createSettingsSystemSectionFeature(
             state.firmwareChecking = true;
             renderFirmwareUpdateStatus();
             postFirmwareUpdateCheck();
-            requestApi.getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
-            }, { credentials: "omit" });
-            requestApi.getJsonQuietly(publicFirmwareVersionsUrl(), function (this: any, d?: any) {
-                setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d));
-            }, { credentials: "omit" });
-            setTimeout(function (this: any) {
+            void stateLoader.refreshFirmwareVersion().finally(() => {
                 state.firmwareChecking = false;
-                stateLoader.refreshFirmwareVersion();
                 renderFirmwareUpdateStatus();
-            }, 10000);
+            });
         });
         fwActions.appendChild(fwCheckBtn);
+
         els.fwCheckBtn = fwCheckBtn;
         fwOverview.appendChild(fwActions);
         var fwStatus: any = document.createElement("div");

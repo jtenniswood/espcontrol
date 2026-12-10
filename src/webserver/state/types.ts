@@ -283,6 +283,7 @@ export interface AppState {
   c6FirmwareInstalling: boolean;
   autoUpdate: boolean;
   updateFrequency: string;
+  firmwareReleaseChannel: "Stable" | "Latest" | "Nightly" | null;
   updateFreqOptions: string[];
   configLocked: boolean;
   configLockReason: string;
