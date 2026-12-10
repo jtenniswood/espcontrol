@@ -83,7 +83,8 @@ artwork_image:
                 src: camera_screensaver_downloaded_image
             - lambda: |-
                 constexpr std::string_view panel = "${device_slug}";
-                if ((panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-s3-4848s040") &&
+                if ((panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-p4-jc4880p443" ||
+                     panel == "guition-esp32-s3-4848s040") &&
                     id(screensaver_camera_entity).state.rfind("image.", 0) == 0) {
                   #if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(USE_MIPI_RGB_DOUBLE_BUFFER)
                   id(my_display).screensaver_photo_ready(cached, id(camera_screensaver_downloaded_image)->image_is_animated());
