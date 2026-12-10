@@ -7374,6 +7374,19 @@ async function runCase(browser, testCase) {
       "Buy me a coffee",
       `${testCase.name}: the support button should retain its recognised label`,
     );
+    const supportPosition = await page.locator(".sp-support-btn").evaluate((button) => {
+      const bounds = button.getBoundingClientRect();
+      return {
+        position: getComputedStyle(button).position,
+        right: window.innerWidth - bounds.right,
+        bottom: window.innerHeight - bounds.bottom,
+      };
+    });
+    assert.deepStrictEqual(
+      supportPosition,
+      { position: "fixed", right: 28, bottom: 28 },
+      `${testCase.name}: the support button should float in the bottom-right corner`,
+    );
     assertNoLayoutBreaks(
       await measureCoreLayout(page),
       testCase.name,
