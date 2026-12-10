@@ -3034,10 +3034,20 @@ void alarm_profile(const DeviceUiLimits& limits) {
                                          fixture.size));
     renderer.update_visible();
 
-    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != 8)
+    // Each panel supplies state, arm mode, delay and both PIN attributes.
+    // The other two channels are the home panel's friendly name and the temperature.
+    constexpr size_t expected_channels = 2 * 5 + 2;
+    if (alarm.memory().active_sources != 3 || subscriptions.bindings.size() != expected_channels)
       std::fprintf(stderr, "alarm fixture %s: sources=%zu channels=%zu\n", limits.device_profile,
                    alarm.memory().active_sources, subscriptions.bindings.size());
-    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == 8);
+    assert(alarm.memory().active_sources == 3 && subscriptions.bindings.size() == expected_channels);
+    for (const auto* entity : {"alarm_control_panel.home", "alarm_control_panel.only"})
+      for (const auto* attribute : {"code_arm_required", "code_format"})
+        assert(std::count_if(subscriptions.bindings.begin(), subscriptions.bindings.end(),
+                             [&](const auto& binding) {
+                               return std::strcmp(binding.entity, entity) == 0 &&
+                                      std::strcmp(binding.attribute, attribute) == 0;
+                             }) == 1);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "--") == 0 &&
            std::strcmp(lv_label_get_text(widgets[1].icon), "ALARM_INITIAL") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Configured") == 0 &&
@@ -4876,7 +4886,9 @@ void number_slider_profile(const DeviceUiLimits& limits) {
       assert(lv_slider_get_max_value(widgets[slot].slider) == 200 &&
              lv_slider_get_value(widgets[slot].slider) == 150);
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
-      assert(lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(!lv_obj_has_flag(widgets[slot].sensor_container, LV_OBJ_FLAG_HIDDEN));
+      assert(std::strcmp(lv_label_get_text(widgets[slot].value), "5") == 0);
+      assert(std::strcmp(lv_label_get_text(widgets[slot].unit), "kWh") == 0);
       percent_geometry_reference(widgets[slot], 75, false);
     }
     vertical_pointer(device, input, widgets[1].slider, 0, true);
@@ -4885,7 +4897,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(std::strcmp(lv_label_get_text(widgets[1].unit), "kWh") == 0);
     vertical_pointer(device, input, widgets[1].slider, 0, false);
     assert(actions.seeks == 1 && actions.numeric_target == -10 && actions.numeric_metadata.step == 0.1);
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 100, true);
     vertical_pointer(device, input, widgets[1].slider, 100, false);
     assert(actions.seeks == 2 && actions.numeric_target == 10);
@@ -4913,7 +4925,7 @@ void number_slider_profile(const DeviceUiLimits& limits) {
     assert(lv_slider_get_value(widgets[1].slider) == thumb);  // State preserves numeric drag.
     subscriptions.send("number.room", "step", "0.1");
     renderer.update_visible();
-    assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
     vertical_pointer(device, input, widgets[1].slider, 75, false);
     assert(actions.seeks == 3);  // Equivalent metadata keeps the physical release valid.
     vertical_pointer(device, input, widgets[1].slider, 75, true);
@@ -6628,8 +6640,10 @@ void now_playing_profile(const DeviceUiLimits& limits) {
     }
     ++subscriptions.generation;
     renderer.update_visible();
-    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "--") == 0 &&
-           lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
+    // Disconnect restores the player placeholder without stale track text.
+    assert(std::strcmp(lv_label_get_text(widgets[1].icon), "I") == 0 &&
+           std::strcmp(lv_label_get_text(widgets[1].label), "media_player.room") == 0 &&
+           !lv_obj_has_flag(widgets[1].label, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_state(widgets[2].button, LV_STATE_CHECKED));
     // Replace a large-title arena with an ordinary one, then return. No label
     // may retain the released title storage or its media-specific geometry.
