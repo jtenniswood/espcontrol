@@ -301,11 +301,13 @@ public:
         resources_({{&modals_, &image_resources_, &renderer_, &commands_,
                      &alarm_, &state_}}),
         store_(limits, allocator, budget.document_arena, &resources_) {
+    view_.use_scene_maintenance();
     configured_ =
         limits.slot_count == Slots && limits.image_slot_count == ImageSlots &&
         budget.document_arena && controls_.ready() &&
-        state_.observers.add(cover_) && state_.observers.add(tiles_) &&
-        state_.observers.add(expanded_);
+        state_.observers.add(cover_, page_observers::ARTWORK) &&
+        state_.observers.add(tiles_, page_observers::IMAGE) &&
+        state_.observers.add(expanded_, page_observers::IMAGE);
   }
   ~PageNativeScene() override {
     if (application_scene_navigation() == this)
@@ -457,7 +459,7 @@ public:
     if (stopped_)
       return;
     reconcile_display();
-    alarm_.loop();
+    alarm_.present();
     if (stopped_)
       return;
     reconcile_display();
@@ -469,9 +471,7 @@ public:
       close_requested_ = false;
       modals_.runtime().dismiss(PageModalClose::USER);
     }
-    const auto memory = modals_.runtime().memory();
-    if (memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (modals_.runtime().needs_maintenance())
       commands_.cancel();
     else
       commands_.loop();
@@ -926,9 +926,7 @@ private:
       ui_request_ = {};
       return;
     }
-    const auto memory = modals_.runtime().memory();
-    if (grid_display_ != GridDisplay::ACTIVE || memory.pending_requests || memory.active_contexts ||
-        memory.retired_contexts)
+    if (grid_display_ != GridDisplay::ACTIVE || modals_.runtime().needs_maintenance())
       return;
     const auto request = ui_request_;
     ui_request_ = {};
@@ -1036,9 +1034,8 @@ private:
     chrome_dirty_ = layout_dirty_ = true;
   }
   void reconcile_cover() {
-    const auto memory = modals_.runtime().memory();
     const bool cover = grid_display_ != GridDisplay::ACTIVE || !platform_.input_allowed() ||
-                       memory.active_contexts || memory.retired_contexts;
+                       modals_.runtime().has_context();
     if (covered_ != cover) {
       covered_ = cover;
       input_.cover(cover);
