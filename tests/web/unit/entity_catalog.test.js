@@ -138,3 +138,23 @@ test("entity catalog can fetch the page at the highest supported cursor", async 
   assert.equal(requestedCursor, lastCursor);
   assert.equal(records.length, lastCursor + pageSize);
 });
+
+test("cancelling a browse drains the current page and skips the next one", async () => {
+  const controller = new AbortController();
+  const requests = [];
+  const client = createEntityCatalogClient(undefined, async (url) => {
+    requests.push(url);
+    if (requests.length === 1) return response(200, { status: "pending", request_id: 14 });
+    return response(200, { protocol_version: 1, entities: [{ entity_id: "light.first" }], next_cursor: 25 });
+  });
+  await assert.rejects(client.search("", ["light"], {
+    signal: controller.signal,
+    onPage: records => {
+      assert.equal(records[0].entity_id, "light.first");
+      controller.abort();
+    },
+  }), { name: "AbortError" });
+  assert.equal(requests.length, 2);
+  assert.match(requests[0], /query=&field=light/);
+  assert.match(requests[1], /request_id=14/);
+});

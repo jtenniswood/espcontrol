@@ -156,7 +156,7 @@ function registerCards(context: ApplicationContext) {
   const registry = context.cards;
   const fields = context.controllers.fields;
   const cardUi = {
-    renderPreview: () => context.controllers.preview.render(),
+    renderPreview: () => context.controllers.preview.renderDraft(),
     renderButtonSettings: (force?: boolean) => context.controllers.buttonSettings.render(force),
   };
   const coverLikeCards = createCoverLikeCardRegistration(registry, context.controllers.renderQueue, fields, cardUi);
@@ -396,7 +396,7 @@ function composeApplicationContext(): ApplicationContext {
   }, dom.fetch);
   const configurationPersistence = createConfigPersistenceFeature(nativePanelConfig, runtime, layout, entityState, shell);
   const cards = createCardRegistry();
-  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.render(),
+  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.renderDraft(),
     () => nativePanelConfig.customIcons());
   const renderQueue = createButtonSettingsRenderQueueFeature(runtime, {
     document: dom.document,
