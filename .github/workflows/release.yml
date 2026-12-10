@@ -3,6 +3,9 @@ name: Build Release
 on:
   workflow_call:
     inputs:
+      validate_only:
+        type: boolean
+        default: false
       nightly:
         required: true
         type: boolean
@@ -17,7 +20,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -32,7 +35,7 @@ jobs:
   preflight:
     name: Product Preflight
     if: >-
-      (inputs.nightly && github.ref == 'refs/heads/main' &&
+      (inputs.nightly && (inputs.validate_only || github.ref == 'refs/heads/main') &&
        inputs.release_tag == format('v0.0.0-nightly.{0}', github.run_id)) ||
       (!inputs.nightly && !startsWith(inputs.release_tag, 'v0.0.0-nightly.'))
     runs-on: self-hosted
@@ -487,6 +490,27 @@ jobs:
             --slugs "${DEVICE_SLUGS[@]}" \
             --recovery-slugs "${RECOVERY_SLUGS[@]}"
 
+      - name: Validate Nightly staging before publication
+        if: inputs.validate_only
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          SOURCE_SHA: ${{ needs.preflight.outputs.source_sha }}
+        run: |
+          python3 -B tests/firmware_channel_test.py
+          PYTHONPATH=scripts python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from stage_firmware_channel import stage_release
+
+          with TemporaryDirectory() as temp:
+              devices = stage_release(
+                  Path("dist/firmware"), Path(temp) / "package", "nightly",
+                  os.environ["RELEASE_TAG"], os.environ["SOURCE_SHA"],
+              )
+              print(f"Verified nightly staging for {len(devices)} display profiles")
+          PYTHON
+
       - name: Upload verified release distribution
         uses: actions/upload-artifact@v7
         with:
@@ -494,6 +518,9 @@ jobs:
           path: dist/
 
   publish:
+    if: ${{ !inputs.validate_only }}
+    permissions:
+      contents: write
     name: Publish Verified Draft
     needs: [preflight, assemble-release]
     runs-on: self-hosted

@@ -4,18 +4,23 @@ on:
   schedule:
     - cron: '0 2 * * *'
   workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Build and verify downloadable artifacts without publishing a release
+        type: boolean
+        default: true
 
 permissions:
   contents: read
 
 concurrency:
-  group: nightly-firmware
+  group: nightly-firmware-${{ inputs.validate_only && github.ref || 'publish' }}
   cancel-in-progress: false
 
 jobs:
   changes:
     name: Check for unreleased commits
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || inputs.validate_only
     runs-on: ubuntu-latest
     outputs:
       build: ${{ steps.check.outputs.build }}
@@ -25,6 +30,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - id: check
+        if: ${{ !inputs.validate_only }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 scripts/nightly_firmware.py
@@ -32,7 +38,7 @@ jobs:
   browser-smoke:
     name: Browser Smoke Validation
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: inputs.validate_only || needs.changes.outputs.build == 'true'
     runs-on: ubuntu-latest
     # The full browser suite can take close to 15 minutes before setup time.
     timeout-minutes: 30
@@ -59,4 +65,5 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       nightly: true
+      validate_only: ${{ inputs.validate_only || false }}
       release_tag: v0.0.0-nightly.${{ github.run_id }}
