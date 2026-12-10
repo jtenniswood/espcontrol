@@ -38,6 +38,8 @@ namespace esphome {
 uint32_t millis() { return now_ms; }
 using StringRef = std::string;
 namespace artwork_image {
+int photo_resets = 0;
+void reset_screensaver_photo() { ++photo_resets; }
 struct ArtworkImage {
  bool available = true; int released = 0, cancelled = 0;
  bool animation_needs_reload() const { return false; }
@@ -475,7 +477,7 @@ void legacy_tests() {
    assert(camera_screensaver_entity_unavailable && !camera_screensaver_image_available);
    assert(!camera_screensaver_request_pending && tile.cancelled == cancelled + 1);
  }
- assert(camera_screensaver_show_unavailable.calls == 2);
+ assert(camera_screensaver_show_unavailable.calls == 2 && esphome::artwork_image::photo_resets == 2);
  camera_state("idle");
  assert(!camera_screensaver_entity_unavailable && camera_screensaver_request_image.calls == 1);
  // Old subscriptions cannot hide the new entity's image or restart requests.
