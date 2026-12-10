@@ -88,6 +88,6 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     clockBarDragItem: "", clockBarTempRestoreIndoor: false, clockBarTempRestoreOutdoor: true,
     clockBarTempRestoreEntities: [], nativePanelDocument: null, nativePageSnapshotLoaded: false, nativeHasNestedPages: false, nativeConfigReadOnly: false, nativeConfigLoading: false, nativeTransferActive: false, subpages: {}, subpageRaw: {}, subpageSavePending: {}, editingSubpage: null,
     subpageSelectedSlots: [], subpageLastClicked: -1, clipboard: null, settingsDraft: null,
-    entityPostPaths: {}, entityNames: {},
+    entityPostPaths: {}, entityNames: {}, entityCatalogRecords: {},
   };
 }

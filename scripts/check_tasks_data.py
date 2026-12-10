@@ -77,6 +77,11 @@ WEB_BUNDLE_BUILD_HELPERS = (
 
 # Declaration order is the stable tie-breaker used by the planner.
 TASKS = (
+    task("ha-catalog-contract", ("python3", "scripts/sync_ha_catalog_contract.py"),
+         profiles=FAST + RELEASE, domains=("firmware", "web"),
+         inputs=("scripts/sync_ha_catalog_contract.py", "product/ha_catalog/**",
+                 "components/espcontrol/ha_catalog_contract.h",
+                 "src/webserver/generated/ha_catalog_contract.ts"), parallel_safe=True),
     task("wifi-setup", ("python3", "scripts/build.py", "portal", "--check"),
          ("python3", "scripts/test_captive_portal_dns.py"),
          ("python3", "tests/firmware/wifi_reset_override_test.py"),
@@ -258,7 +263,7 @@ TASKS = (
     task("preview-features", ("node", "scripts/check_preview_features.js"), dependencies=("generated",), profiles=PRODUCT,
          domains=("product", "web"), inputs=("src/webserver/features/**", "src/webserver/model/**", "src/webserver/contracts/**", "tests/web/*_feature.test.ts", "tests/web/preview_grid.test.ts", "scripts/check_preview_features.js", "scripts/load_typescript_module.js"), parallel_safe=True),
     task("device-runtime-tests", ("python3", "scripts/test_device_runtime_tests.py"), profiles=FAST,
-         domains=("firmware",), inputs=("scripts/test_device_runtime.py", "scripts/test_device_runtime_tests.py"),
+         domains=("firmware",), inputs=("scripts/capture_device_logs.py", "scripts/test_device_runtime.py", "scripts/test_device_runtime_tests.py"),
          parallel_safe=True),
     task("memory-monitor", ("python3", "scripts/monitor_display_memory.py", "--self-test"), profiles=FAST,
          domains=("firmware",), inputs=("scripts/monitor_display_memory.py",), parallel_safe=True),

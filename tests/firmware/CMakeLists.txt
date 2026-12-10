@@ -827,6 +827,9 @@ add_test(NAME multipart_upload_completion_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/multipart_upload_completion_test.py)
 
+add_test(NAME web_response_test COMMAND
+  ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
+  ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web_response_test.py)
 add_test(NAME web_ota_guard_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/web_ota_guard_test.py)
@@ -2289,3 +2292,9 @@ add_test(NAME clock_bar_subscription_test COMMAND
 add_test(NAME clock_bar_sensor_icon_test COMMAND
   ${CMAKE_COMMAND} -E env CXX=${CMAKE_CXX_COMPILER}
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/clock_bar_sensor_icon_test.py)
+
+add_executable(panel_entity_references_test panel_entity_references_test.cpp)
+target_compile_features(panel_entity_references_test PRIVATE cxx_std_17)
+target_compile_options(panel_entity_references_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(panel_entity_references_test PRIVATE ../../components/espcontrol)
+add_test(NAME panel_entity_references_test COMMAND panel_entity_references_test)

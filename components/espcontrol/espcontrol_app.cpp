@@ -28,6 +28,7 @@
 #include "panel_config_http_context.h"
 #include "panel_config_legacy_adapter.h"
 #include "panel_config_read_endpoint.h"
+#include "panel_entity_reference_response.h"
 #include "panel_config_runtime_adapter.h"
 #include "panel_config_service_validator.h"
 #include "panel_config_storage_selection.h"
@@ -35,6 +36,7 @@
 #include "panel_config_transient_storage.h"
 #include "panel_config_write_endpoint.h"
 #include "panel_identity_endpoint.h"
+#include "ha_entity_catalog_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
 #include "clock_bar_endpoint.h"
@@ -62,10 +64,12 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
   espcontrol::clockbar::register_endpoint(*server);
+  espcontrol::register_ha_entity_catalog_endpoint(*server);
   register_local_sensor_endpoint(*server);
   register_local_action_endpoint(*server);
   espcontrol::configuration::register_panel_config_capabilities_endpoint(*server);
   espcontrol::configuration::register_panel_config_read_endpoint(*server);
+  espcontrol::configuration::register_panel_entity_references(*server);
   espcontrol::configuration::register_panel_config_write_endpoint(*server);
 #else
   (void) server;

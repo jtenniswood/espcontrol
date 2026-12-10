@@ -750,7 +750,7 @@ function seededEvents() {
 function nativeDocumentEvents(document) {
   const events = seededEvents().filter((event) =>
     event.id !== "text-button_order" &&
-    !/^text-button_\d+_config$/.test(event.id),
+    !/^text-(?:button|subpage)_\d+_config$/.test(event.id),
   );
   events.push({
     id: "text-button_order",
@@ -1225,6 +1225,181 @@ async function assertRotationStartupOrdering(browser) {
     );
   } finally {
     await fallbackContext.close();
+  }
+}
+
+async function assertConfiguratorEfficiency(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  try {
+    await installRoutes(context, testCase.slug);
+    const searches = [];
+    const browseCursors = [];
+    const lights = Array.from({ length: 91 }, (_, index) => ({
+      entity_id: "light.fixture_" + index,
+      name: "Fixture " + String(index).padStart(2, "0"),
+      area_name: index === 90 ? null : index < 42 ? "Hall" : "Office",
+      device_name: index === 89 ? "Reading corner" : null,
+    }));
+    let finishOldSearch;
+    const oldSearch = new Promise(resolve => { finishOldSearch = resolve; });
+    await context.route("**/api/v1/ha/entities/search?*", async route => {
+      const params = new URL(route.request().url()).searchParams;
+      const query = params.get("query");
+      if (query === "") {
+        const cursor = Number(params.get("cursor"));
+        browseCursors.push(cursor);
+        if (browseCursors.length === 1) return route.fulfill({ status: 503, json: { error: "Offline" } });
+        return route.fulfill({ json: { status: "pending", request_id: 100 + cursor } });
+      }
+      if (Number(params.get("request_id")) >= 100) {
+        const cursor = Number(params.get("request_id")) - 100;
+        const entities = lights.slice(cursor, cursor + 25);
+        if (cursor === 75) entities.push(
+          { entity_id: "light.hidden", name: "Hidden", hidden: true },
+          { entity_id: "light.disabled", name: "Disabled", disabled: true },
+          { entity_id: "sensor.other", name: "Wrong type" },
+          lights[0],
+        );
+        return route.fulfill({ json: { protocol_version: 1, entities,
+          next_cursor: cursor + 25 < lights.length ? cursor + 25 : null } });
+      }
+      if (query) {
+        searches.push(query);
+        if (query === "old") {
+          await oldSearch;
+          return route.fulfill({ status: 503, json: { error: "Unavailable" } });
+        }
+        return route.fulfill({ status: 202, json: { status: "pending", request_id: 1 } });
+      }
+      return route.fulfill({ json: {
+        protocol_version: 1, next_cursor: null,
+        entities: [
+          { entity_id: "light.desk", name: "Desk", area_name: "Office" },
+          { entity_id: "light.other", name: "Desk", area_name: "Office" },
+          { entity_id: "light.hidden", name: "Desk", hidden: true },
+          { entity_id: "sensor.desk", name: "Desk" },
+        ],
+      } });
+    });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.waitForSelector('.sp-main [data-slot="1"]');
+    const tab = name => page.getByRole("tab", { name, exact: true });
+    await tab("Layout").press("ArrowRight");
+    assert.equal(await tab("Screen").getAttribute("aria-selected"), "true");
+    await page.keyboard.press("End");
+    assert.equal(await tab("System").getAttribute("aria-selected"), "true");
+    const time = page.getByRole("button", { name: "Time", exact: true });
+    const zones = page.locator("#sp-set-timezone");
+    assert.equal(await zones.locator("option").count(), 0, "Closed Time settings defer the zone list");
+    await time.press("Enter");
+    assert.equal(await time.getAttribute("aria-expanded"), "true");
+    assert.equal(await zones.inputValue(), "Europe/London (GMT+0)");
+    await time.press("Space");
+    assert.equal(await time.getAttribute("aria-expanded"), "false");
+    assert(await page.evaluate(() => {
+      const card = document.querySelector('.sp-main [data-slot="1"]');
+      window.__seedEspState([
+        { id: "select-screen__timezone", state: "UTC (GMT+0)", option: ["UTC (GMT+0)"] },
+        { id: "select-screen__language", state: "fr" },
+        { id: "text-button_on_color", state: "112233" },
+      ]);
+      return card.isConnected;
+    }), "Device events leave the hidden layout alone");
+    await time.click();
+    assert.equal(await zones.inputValue(), "UTC (GMT+0)", "Reopening uses the latest device options");
+    await tab("System").press("Home");
+    const first = page.locator('.sp-main [data-slot="1"]');
+    assert.equal(await first.evaluate(el => el.style.getPropertyValue("--card-active-color")), "#112233");
+    await first.locator(".sp-btn-icon").click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    assert(await page.locator("#sp-inp-label").evaluate(input => {
+      const neighbour = document.querySelector('.sp-main [data-slot="2"]');
+      const clock = document.querySelector(".sp-topbar").firstElementChild.firstElementChild;
+      for (const value of ["A", "AB", "ABC"]) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return neighbour.isConnected && clock.isConnected &&
+        document.querySelector('.sp-main [data-slot="1"] .sp-btn-label').textContent === "ABC";
+    }), "Typing changes just the edited card");
+    const entity = page.locator("#sp-inp-entity");
+    const started = page.waitForRequest(request => new URL(request.url()).searchParams.get("query") === "old");
+    await entity.fill("old");
+    await started;
+    await entity.evaluate(input => {
+      for (const value of ["d", "de", "des", "desk"]) {
+        input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    });
+    finishOldSearch();
+    const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
+    await options.first().waitFor();
+    assert.deepStrictEqual(searches, ["old", "desk"], "Superseded failures do not block the latest search");
+    assert.deepStrictEqual(await options.locator(".sp-entity-option-id").allTextContents(),
+      ["light.desk", "light.other"], "Duplicate names keep IDs and respect domain and visibility");
+    await entity.press("Escape");
+    assert.equal(await options.count(), 0);
+    assert(await entity.isVisible(), "Dismissing suggestions keeps the draft open");
+    await entity.fill("pending");
+    await entity.blur();
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "Blur cancels a pending lookup");
+
+    await entity.focus();
+    const list = page.locator(".sp-entity-dropdown.sp-open");
+    await list.locator(".sp-entity-catalog-error").waitFor();
+    assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
+    assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
+    await list.getByText("Retry search", { exact: true }).click();
+    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
+    for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
+      await page.setViewportSize(viewport);
+      await entity.press("Escape");
+      await entity.click();
+      const fullyVisible = await list.evaluate(el => {
+        const heading = el.querySelector(".sp-entity-area").getBoundingClientRect();
+        const bounds = el.getBoundingClientRect();
+        const footer = el.closest(".sp-settings-modal").querySelector(".sp-btn-row--save").getBoundingClientRect();
+        return [...el.querySelectorAll(".sp-entity-option")].filter(row => {
+          const rect = row.getBoundingClientRect();
+          return rect.top >= Math.max(heading.bottom, 0) && rect.bottom <= Math.min(bounds.bottom, footer.top, innerHeight);
+        }).length;
+      });
+      assert(fullyVisible >= 5, "The open picker shows at least five complete single-line choices");
+    }
+    await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await options.nth(90).waitFor({ state: "attached" });
+    assert.equal(await options.count(), 91, "Scrolling reaches every compatible, visible entity once");
+    assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
+    assert.equal(await options.last().getAttribute("title"), "light.fixture_90");
+    await entity.fill("office");
+    assert.equal(await options.count(), 48, "Area filtering includes results beyond the old cap");
+    assert.equal(await list.evaluate(el => el.scrollTop), 0);
+    await entity.fill("reading corner");
+    assert.equal(await options.count(), 1, "Filter by the Home Assistant device name");
+    await entity.press("ArrowDown");
+    await entity.press("Enter");
+    assert.equal(await entity.inputValue(), "light.fixture_89");
+    assert.equal(await entity.getAttribute("aria-expanded"), "false");
+    await entity.click();
+    assert.equal(await entity.inputValue(), "light.fixture_89");
+    await options.nth(18).click();
+    assert.equal(await entity.inputValue(), "light.fixture_18", "Reopen a filled field and choose another entity");
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "A loaded list filters locally");
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75], "Reopening reuses the complete list");
+    await entity.click();
+    await page.getByRole("button", { name: "Close settings" }).click();
+    assert(!await entity.isVisible(), "Close receives the first click while the list is expanded");
+  } finally {
+    await context.close();
   }
 }
 
@@ -5189,7 +5364,7 @@ async function entitySuggestionValues(
         ),
       );
       if (!options.length) return false;
-      const values = options.map((option) => String(option.textContent || ""));
+      const values = options.map(option => option.querySelector(".sp-entity-option-id")?.textContent || option.textContent);
       if (
         !options.every((option) =>
           String(option.textContent || "")
@@ -5232,6 +5407,7 @@ async function assertEditSmoke(page, posts, errors) {
     !switchSuggestions.includes("media_player.living"),
     "switch card suggestions exclude recently used media players",
   );
+  await page.locator("#sp-inp-entity").press("Escape");
   await page
     .locator(".sp-settings-modal .sp-disclosure")
     .filter({ hasText: "Card Settings" })
@@ -6802,6 +6978,10 @@ async function assertNativeBackupPreservation(browser, testCase, documentVersion
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#sp-app");
     await seedNativeDocument(page, nativeState);
+    // The seeded events can paint the grid before the initial snapshot arrives.
+    // Simulate the other browser saving only after this editor has loaded it.
+    await page.waitForLoadState("networkidle");
+    assert((await page.locator('.sp-main [data-slot="1"]').textContent()).includes("Kitchen"));
     // Another browser saves a record before its SSE projection reaches this editor.
     nativeState.document.buttons[1] = "light.other;Saved elsewhere;Lightbulb;Auto";
     nativeState.document.settings.button_order = "1,3";
@@ -7290,13 +7470,22 @@ async function assertHostedCompatibility(browser) {
   await context.addInitScript(() => {
     const transport = window.fetch.bind(window);
     window.__compatRequests = [];
+    let activeReads = 0;
     window.fetch = async (input, init) => {
       const request = new Request(new URL(String(input), location.href), init);
       const record = { url: request.url, credentials: request.credentials, status: 0 };
+      // The hosted loader discovers its bundle before any event stream exists.
+      const panelRead = window.__eventSources?.length > 0 && request.method === "GET" &&
+        new URL(request.url).origin === location.origin;
+      if (panelRead) record.activeReads = ++activeReads;
       window.__compatRequests.push(record);
-      const response = await transport(input, init);
-      record.status = response.status;
-      return response;
+      try {
+        const response = await transport(input, init);
+        record.status = response.status;
+        return response;
+      } finally {
+        if (panelRead) --activeReads;
+      }
     };
   });
   const page = await context.newPage();
@@ -7310,7 +7499,11 @@ async function assertHostedCompatibility(browser) {
     await page.evaluate(events => window.__seedEspState(events), seededEvents());
     await page.waitForFunction(() => ["native.json", "native-versions.json"].every(name =>
       window.__compatRequests.some(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/") && item.url.endsWith(name) && item.status === 200)));
+    await page.waitForFunction(() => window.__compatRequests.some(item =>
+      item.url.endsWith("/espcontrol/version") && item.status > 0));
     const requests = await page.evaluate(() => window.__compatRequests);
+    assert.equal(Math.max(...requests.map(item => item.activeReads || 0)), 1,
+      "live startup leaves room for the event stream by reading one panel endpoint at a time");
     assert(!requests.some(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/") && item.url.endsWith("/manifest.json")),
       "the editor must not treat the installer gateway as the latest release");
     for (const request of requests.filter(item => item.url.startsWith("https://jtenniswood.github.io/espcontrol/firmware/"))) {
@@ -9810,9 +10003,15 @@ async function assertNestedBackup(browser,testCase) {
     const olderProfile=target==="older-editor"?CASES.find(row=>row.slots===testCase.slots&&frozenSource.includes(row.slug)):null;
     if(target==="older-editor")assert(olderProfile,"frozen editor has a supported profile for this grid");
     const targetSlug=olderProfile?.slug??slug;
+    const flatDocument = {
+      deviceProfile: targetSlug,
+      buttons: { 1: "light.original;Original" },
+      subpages: {},
+      settings: { button_order: "1" },
+    };
     const stateForTarget=target==="legacy"?null:{...nativeConfigState(slug),documentVersions:[1,2],
       readDepth:nested?2:1,writeDepth:1,durableVersion:1,
-      document:nested?JSON.parse(JSON.stringify(original)):{deviceProfile:targetSlug,buttons:{1:"light.original;Original"},subpages:{},settings:{button_order:"1"}}};
+      document:nested?JSON.parse(JSON.stringify(original)):flatDocument};
     const before=JSON.stringify(stateForTarget?.document),posts=[];
     const options={...(stateForTarget?{nativeState:stateForTarget}:{}),
       ...(target==="older-editor"?{bundlePath:olderBundle}: {})};
@@ -9822,15 +10021,14 @@ async function assertNestedBackup(browser,testCase) {
     try {
       await restrictedPage.goto(`http://espcontrol.test/${targetSlug}?events=1`,{waitUntil:"domcontentloaded"});
       await restrictedPage.waitForFunction(()=>window.__eventSources?.length>0);
-      const initialEvents=target==="older-editor"?nativeDocumentEvents(stateForTarget.document).filter(event=>
-        !/^text-subpage_\d+_/.test(event.id) && !["text-button_off_color","text-sensor_card_color"].includes(event.id)):
-        seededEvents().map(event=>{
-          if (event.id==="text-button_order") return {...event,state:"1"};
-          // Keep startup's legacy climate migration out of the import write log.
-          if (target==="legacy" && event.id==="text-button_3_config")
-            return {...event,state:"climate.hall;Hall;Thermostat;Auto;;;climate_control"};
-          return event;
-        });
+      // Startup events must describe the same configuration as the native
+      // document so background migrations cannot write unrelated fixture cards.
+      let initialEvents = nativeDocumentEvents(stateForTarget?.document ?? flatDocument);
+      if (target === "older-editor") {
+        initialEvents = initialEvents.filter(event =>
+          !/^text-subpage_\d+_/.test(event.id) &&
+          !["text-button_off_color", "text-sensor_card_color"].includes(event.id));
+      }
       await restrictedPage.evaluate(events=>window.__seedEspState(events),initialEvents);
       if(nested) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
@@ -10478,10 +10676,14 @@ async function assertEditableClockBar(browser, testCase) {
     // Blank clock bar space remains an entry point for empty and full layouts.
     clockBar.layout = { version: 1, items: [] };
     await page.waitForLoadState("networkidle");
+    const emptyLayout = page.waitForResponse(response =>
+      response.url().endsWith("/api/v1/clock-bar") && response.status() === 200);
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
-    assert.equal(await page.locator('.sp-topbar [data-clockbar-item]').count(), 0);
+    // The grid can render before the live editor finishes reading the clock bar.
+    await emptyLayout;
+    await page.waitForFunction(() => !document.querySelector(".sp-topbar [data-clockbar-item]"));
     await topbar.click({ button: "right" });
     await action("Add element").click();
     await typePicker.getByRole("button", { name: "Illuminance", exact: true }).click();
@@ -10830,6 +11032,8 @@ async function assertEditableClockBar(browser, testCase) {
       console.log(`Card curve preset checks passed for ${ACTIVE_CASES.length} generated layouts.`);
       return;
     }
+    const editorCase = ACTIVE_CASES.find(testCase => testCase.exerciseInteractions);
+    if (editorCase) await assertConfiguratorEfficiency(browser, editorCase);
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
     await assertClockBarBackupDiscovery(browser);

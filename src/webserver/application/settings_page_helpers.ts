@@ -193,7 +193,8 @@ export function createSettingsPageHelpersFeature(
         if (isConfigLocked() || !els.voiceServicesCard)
             return;
         switchTab("settings");
-        els.voiceServicesCard.classList.remove("collapsed");
+        if (els.voiceServicesCard.classList.contains("collapsed"))
+            els.voiceServicesCard.querySelector(".card-header")?.click();
         els.voiceServicesCard.scrollIntoView({ block: "center", behavior: "smooth" });
         if (els.setVoiceServicesToggle) {
             window.setTimeout(function (this: any) { els.setVoiceServicesToggle.focus(); }, 150);
@@ -816,7 +817,7 @@ export function createSettingsPageHelpersFeature(
     function createEntityToggleSection(this: any, label?: any, id?: any, checked?: any, switchName?: any, entityLabel?: any, entityPostName?: any, placeholder?: any) {
         var toggle: any = toggleRow(label, id, checked);
         var field: any = condField();
-        var inp: any = entityInput("", "", placeholder, ["sensor"]);
+        var inp: any = entityInput("", "", placeholder, ["sensor", "media_player"]);
         field.appendChild(inp);
         toggle.input.addEventListener("change", function (this: any) { postSwitch(switchName, this.checked); });
         bindTextPost(inp, entityPostName, {});
