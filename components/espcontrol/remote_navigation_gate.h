@@ -4,7 +4,7 @@
 
 namespace espcontrol {
 
-enum class RemoteNavigationIntent { SUBPAGE, CONTROL, HOME };
+enum class RemoteNavigationIntent { SUBPAGE, PAGE_KEY, CONTROL, HOME };
 enum class RemoteNavigationStatus {
   READY, ACCEPTED, LOCKED, ALARM_ACTIVE, UNKNOWN_PAGE, MISSING_CONTROL,
   NOT_READY, BUSY, CANCELLED, UNAVAILABLE,
