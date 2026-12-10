@@ -1,5 +1,5 @@
 import { state } from "../state/app_instance";
-import { isSpecificFirmwareVersion } from "./firmware_metadata";
+import { isSpecificFirmwareVersion, firmwareVersionWithChannel, parseFirmwareReleaseChannel } from "./firmware_metadata";
 import type { UiRuntimeState } from "./state";
 
 export interface FirmwareVersionFeature {
@@ -7,6 +7,7 @@ export interface FirmwareVersionFeature {
     set(version?: any): void;
     display(version?: any): string;
     label(): string;
+    setInstalledRelease(release: unknown): void;
 }
 
 export function createFirmwareVersionFeature(
@@ -22,6 +23,11 @@ export function createFirmwareVersionFeature(
     const checkingLabel = "Checking version...";
     const devLabel = "Dev build";
     const unknownLabel = "Version unknown";
+    let installedRelease = "";
+    function setInstalledRelease(release: unknown) {
+        installedRelease = typeof release === "string" ? release : "";
+        render();
+    }
     function render() {
         if (!els.fwVersionLabel)
             return;
@@ -51,12 +57,19 @@ export function createFirmwareVersionFeature(
         if (!state.firmwareVersion && state.firmwareVersionRefreshPending) {
             return checkingLabel;
         }
-        return display(state.firmwareVersion);
+        const version = display(state.firmwareVersion);
+        if (!isSpecificFirmwareVersion(version) || !state.firmwareReleaseChannel)
+            return version;
+        const [savedVersion, savedChannel] = installedRelease.split("|");
+        const channel = /^v0\.0\.0-nightly\.\d+$/.test(version) ? "Nightly" :
+            (savedVersion === version ? parseFirmwareReleaseChannel(savedChannel) : null) ?? "Latest";
+        return firmwareVersionWithChannel(version, channel);
     }
     return {
         render,
         set,
         display,
         label,
+        setInstalledRelease,
     };
 }

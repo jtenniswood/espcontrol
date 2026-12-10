@@ -10,6 +10,7 @@ import type { UiRuntimeState } from "./state";
 import {
     firmwareReleaseChannelPaths,
     parseFirmwareReleaseChannel,
+    firmwareChannelLabel,
 } from "./firmware_metadata";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
 import type { FirmwareUpdateFeature } from "./firmware_update_state";
@@ -367,10 +368,10 @@ export function createSettingsSystemSectionFeature(
         const channelSelect = document.createElement("select");
         channelSelect.className = "sp-select";
         channelSelect.id = "sp-set-firmware-channel";
-        for (const channel of ["Stable", "Latest", "Nightly"]) {
+        for (const channel of ["Stable", "Latest", "Nightly"] as const) {
             const option = document.createElement("option");
             option.value = channel;
-            option.textContent = channel === "Latest" ? "Normal (Latest)" : channel;
+            option.textContent = firmwareChannelLabel(channel);
             channelSelect.appendChild(option);
         }
         const channelStatus = document.createElement("div");

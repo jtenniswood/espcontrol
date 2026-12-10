@@ -1,5 +1,5 @@
 import { state } from "../state/app_instance";
-import { compareFirmwareReleases, firmwareVersionsSame, isSpecificFirmwareVersion, type FirmwareReleaseChannel } from "./firmware_metadata";
+import { firmwareVersionWithChannel, compareFirmwareReleases, firmwareVersionsSame, isSpecificFirmwareVersion, type FirmwareReleaseChannel } from "./firmware_metadata";
 import { escHtml } from "./ui_primitives";
 import type { UiRuntimeState } from "./state";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
@@ -277,7 +277,9 @@ export function createFirmwareUpdateFeature(
         var status: any = "";
         if (els.fwLatestVersion) {
             if (publicFirmwareReleaseKnown()) {
-                els.fwLatestVersion.textContent = state.firmwareLatestVersion;
+                els.fwLatestVersion.textContent = state.firmwareReleaseChannel
+                    ? firmwareVersionWithChannel(state.firmwareLatestVersion, state.firmwareReleaseChannel)
+                    : state.firmwareLatestVersion;
             }
             else if (state.firmwareChecking) {
                 els.fwLatestVersion.textContent = "Checking\u2026";

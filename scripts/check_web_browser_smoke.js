@@ -7356,6 +7356,12 @@ async function assertFirmwareReleaseChannel(browser) {
   const testCase = CASES.find(item => item.slug === "esp32-p4-86");
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  await context.route("**/espcontrol/version", route => route.fulfill({ json: { version: "v2.16.0" } }));
+  await context.route("**/text_sensor/**", route => {
+    if (decodeURIComponent(new URL(route.request().url()).pathname).endsWith("Firmware: Installed Release Channel"))
+      return route.fulfill({ json: { value: "v2.16.0|Stable" } });
+    return route.fallback();
+  });
   let savedChannel = "Stable";
   let previousChannel = savedChannel;
   let staleReads = 0;
@@ -7399,11 +7405,12 @@ async function assertFirmwareReleaseChannel(browser) {
     const channel = panel.getByLabel("Release channel");
     await panel.locator(".sp-disclosure-button").click();
     await updates.locator(".sp-disclosure-button").click();
-    await updates.getByText("v2.16.2", { exact: true }).waitFor();
+    await updates.getByText("Stable v2.16.2", { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Stable");
-    for (const [option, version] of [["Latest", "v2.18.1"], ["Nightly", "v0.0.0-nightly.48500700933"], ["Stable", "v2.16.2"]]) {
+    for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", "Nightly v0.0.0-nightly.48500700933"], ["Stable", "Stable v2.16.2"]]) {
       await channel.selectOption(option);
       await updates.getByText(version, { exact: true }).waitFor();
+      await updates.getByText("Stable v2.16.0", { exact: true }).waitFor();
       assert.equal(savedChannel, option);
       assert.equal(await panel.getByRole("status").textContent(), "");
       assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");

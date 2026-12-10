@@ -12,6 +12,7 @@ import {
     firmwareInfosFromPublicVersions,
     firmwareVersionFromMetadata,
     publicFirmwareManifestUrl,
+    installedFirmwareChannelPath,
     publicFirmwareVersionsUrl,
 } from "./firmware_metadata";
 import type { ScreensaverTimeoutFeature } from "./screensaver_timeout";
@@ -165,7 +166,7 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
     let firmwareFeedRefresh = 0;
     function refreshFirmwareVersion(this: any): Promise<void> {
         const feedRefresh = ++firmwareFeedRefresh;
-        let pending = 12;
+        let pending = 13;
         let completeRefresh!: () => void;
         const completed = new Promise<void>(resolve => { completeRefresh = resolve; });
         if (!state.firmwareVersion) {
@@ -182,6 +183,9 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
         }
         getJsonQuietly(FIRMWARE_VERSION_METADATA_PATH, function (this: any, d?: any) {
             setFirmwareVersion(firmwareVersionFromMetadata(d));
+        }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
+        getJsonFirst([installedFirmwareChannelPath]).then(data => {
+            if (feedRefresh === firmwareFeedRefresh) firmwareVersion.setInstalledRelease(data?.value ?? data?.state);
         }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
         // The device owns the setting. Choose the public feed only after
         // reading it, and drop responses for a channel that has since changed.

@@ -24,6 +24,7 @@ esphome:
     - priority: -40
       then:
         - lambda: |-
+            id(firmware_installed_release_sensor).publish_state(id(firmware_installed_release));
             id(firmware_update_channel).publish_state(id(firmware_channel_index) == 2 ? "Nightly" : id(firmware_channel_index) == 1 ? "Latest" : "Stable");
             id(firmware_update).add_on_state_callback([]() {
               id(firmware_update_check_complete) = true;
@@ -61,6 +62,9 @@ ota:
         - script.wait: show_update_writing
     on_end:
       then:
+        - script.execute:
+            id: record_firmware_install
+            from_channel: false
         - globals.set:
             id: firmware_update_complete_pending
             value: 'true'
@@ -77,6 +81,11 @@ globals:
     type: uint8_t
     restore_value: true
     initial_value: '0'
+  - id: firmware_installed_release
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 96
+    initial_value: '""'
   - id: firmware_update_check_complete
     type: bool
     initial_value: 'false'
@@ -86,6 +95,20 @@ globals:
     initial_value: 'false'
 
 script:
+  - id: record_firmware_install
+    parameters:
+      from_channel: bool
+    then:
+      - lambda: |-
+          auto &installed = id(firmware_installed_release);
+          installed.clear();
+          if (from_channel && id(firmware_update).state == update::UPDATE_STATE_INSTALLING) {
+            const auto channel = id(firmware_channel_index) == 2 ? "Nightly" :
+                                 id(firmware_channel_index) == 1 ? "Latest" : "Stable";
+            installed = id(firmware_update).update_info.latest_version + "|" + channel;
+          }
+      - component.update: firmware_installed_release
+
   - id: show_update_starting
     mode: restart
     then:
@@ -294,6 +317,12 @@ interval:
           id(update_check_counter) = id(update_check_counter) + 1;
 
 text_sensor:
+  - platform: template
+    name: "Firmware: Installed Release Channel"
+    id: firmware_installed_release_sensor
+    internal: true
+    update_interval: never
+    lambda: 'return {id(firmware_installed_release)};'
   - platform: template
     name: "${entity_firmware_version}"
     id: firmware_version_sensor

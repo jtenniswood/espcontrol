@@ -10,6 +10,16 @@ export const firmwareReleaseChannelPaths = [
     "/select/firmware__release_channel",
 ];
 
+export function firmwareChannelLabel(channel: FirmwareReleaseChannel): string {
+    return channel === "Latest" ? "Standard" : channel;
+}
+
+export function firmwareVersionWithChannel(version: string, channel: FirmwareReleaseChannel): string {
+    return firmwareChannelLabel(channel) + " " + version;
+}
+
+export const installedFirmwareChannelPath = "/text_sensor/" + encodeURIComponent("Firmware: Installed Release Channel");
+
 export function parseFirmwareReleaseChannel(value: unknown): FirmwareReleaseChannel | null {
     return value === "Stable" || value === "Latest" || value === "Nightly" ? value : null;
 }
