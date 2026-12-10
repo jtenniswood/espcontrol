@@ -617,6 +617,58 @@ public:
     return owner ? active().field(*owner, CardField::LABEL)
                  : std::string_view{};
   }
+  std::string visible_page_path() const override {
+    if (!navigation_ready() || renderer_.suspended() || critical_active() ||
+        espcontrol::screensaver_pin().locked() ||
+        !grid_renders_cards(grid_display_) ||
+        (!platform_.grid_active() && !platform_.grid_dimmed()))
+      return {};
+
+    struct Folder {
+      const CardDefinition *card{nullptr};
+      bool repeated_label{false};
+    };
+    std::array<Folder, 2> folders{};
+    size_t count = 0;
+    for (auto id = active_page(); id != 0;) {
+      const auto *page = active().page(id);
+      if (!page || !page->navigable || count == folders.size()) return {};
+      const auto *owner = active().card(page->owner);
+      if (!owner) return {};
+      const auto *parent = active().page(page->parent);
+      if (!parent) return {};
+      const auto label = trim(active().field(*owner, CardField::LABEL));
+      bool repeated_label = false;
+      if (!label.empty()) {
+        for (const auto sibling_id : parent->runtime_cards()) {
+          if (sibling_id == page->owner) continue;
+          const auto *sibling = active().card(sibling_id);
+          const auto *target = sibling ? active().page(sibling->target) : nullptr;
+          if (target && target->navigable &&
+              equal(label, trim(active().field(*sibling, CardField::LABEL)))) {
+            repeated_label = true;
+            break;
+          }
+        }
+      }
+      folders[count++] = {owner, repeated_label};
+      id = page->parent;
+    }
+    std::string path("Home");
+    while (count) {
+      const auto &folder = folders[--count];
+      const auto label = trim(active().field(*folder.card, CardField::LABEL));
+      path += " / ";
+      if (label.empty()) {
+        path += "Folder " + std::to_string(folder.card->slot);
+      } else {
+        path.append(label);
+        if (folder.repeated_label)
+          path += " [slot " + std::to_string(folder.card->slot) + "]";
+      }
+    }
+    return path;
+  }
   bool critical_active() const override {
     return !stopped_ && alarm_.memory().critical;
   }
