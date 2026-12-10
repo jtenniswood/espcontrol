@@ -219,6 +219,11 @@ callback = re.search(
     r'std::function<void\(esphome::StringRef\)>\(\[entity, subscription_generation\]\(esphome::StringRef state\) \{.*?\}\)',
     camera_yaml, re.S)
 assert callback, 'screensaver state callback'
+preference_callback = re.search(
+    r'std::function<void\(esphome::StringRef\)>\(\[entity, subscription_generation\]\(esphome::StringRef preference\) \{.*?\}\)',
+    camera_yaml, re.S)
+assert preference_callback, 'image crossfade preference callback'
+
 source += r'''
 struct Setting { std::string state = "camera.front"; } screensaver_camera_entity;
 struct Script { int calls = 0; void execute() { ++calls; } };
@@ -229,6 +234,10 @@ bool camera_screensaver_request_pending = false, camera_screensaver_image_availa
 #define id(x) x
 auto screensaver_callback(std::string entity, uint32_t subscription_generation) {
   return ''' + callback[0] + r''';
+}
+bool camera_screensaver_crossfade = true;
+auto crossfade_callback(std::string entity, uint32_t subscription_generation) {
+  return ''' + preference_callback[0] + r''';
 }
 '''
 error_callback = textwrap.dedent(camera_yaml.split('    on_error:\n      - lambda: |-\n', 1)[1]
@@ -478,6 +487,12 @@ void legacy_tests() {
  assert(camera_screensaver_show_unavailable.calls == 2 && camera_screensaver_reset_photo.calls == 2);
  camera_state("idle");
  assert(!camera_screensaver_entity_unavailable && camera_screensaver_request_image.calls == 1);
+ auto preference = crossfade_callback("camera.front", 1);
+ preference("off"); assert(!camera_screensaver_crossfade);
+ crossfade_callback("image.other", 1)("on");
+ crossfade_callback("camera.front", 0)("on");
+ assert(!camera_screensaver_crossfade);
+ preference("on"); assert(camera_screensaver_crossfade);
  // Old subscriptions cannot hide the new entity's image or restart requests.
  screensaver_callback("camera.old", 1)("unavailable");
  screensaver_callback("camera.front", 0)("unavailable");
