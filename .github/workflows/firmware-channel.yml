@@ -28,14 +28,16 @@ permissions:
 jobs:
   stage:
     name: Verify firmware channel packaging
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
+      # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
         with:
+          path: source
           persist-credentials: false
 
       - name: Test channel staging
-        run: python3 -B tests/firmware_channel_test.py
+        run: python3 -B source/tests/firmware_channel_test.py
 
       - name: Stage the published release
         if: github.event_name == 'workflow_dispatch'
@@ -44,7 +46,7 @@ jobs:
           CHANNEL: ${{ inputs.channel }}
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
-          python3 -B scripts/stage_firmware_channel.py \
+          python3 -B source/scripts/stage_firmware_channel.py \
             --repo "$GITHUB_REPOSITORY" --channel "$CHANNEL" --tag "$RELEASE_TAG" \
             --output channel-firmware
 
