@@ -62,7 +62,7 @@ export function createButtonSettingsFeature(
     grid: Pick<GridFeature, "ctx" | "serializeGrid">,
     iconPicker: ButtonSettingsIconPickerFeature,
     selection: Pick<ButtonSettingsSelectionFeature, "closeSettings" | "hideSettingsOverlay">,
-    preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render">,
+    preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
 ): ButtonSettingsFeature {
@@ -515,7 +515,7 @@ export function createButtonSettingsFeature(
                 b[field] = input.value;
                 markDraftDirty();
                 if (rerender)
-                    renderPreview();
+                    preview.renderDraft();
             }
             input.addEventListener("input", function (this: any) {
                 syncValue();
@@ -639,15 +639,16 @@ export function createButtonSettingsFeature(
             }
             saveField("type", b.type);
             renderButtonSettings();
+            if (settingsModal) settingsModal.scrollTop = 0;
         }
         function renderCardTypeGrid(this: any, options?: any) {
             var field: any = document.createElement("div");
             field.className = "sp-field sp-card-type-picker-field";
-            field.appendChild(fieldLabel("Card", "sp-card-type-picker"));
             var grid: any = document.createElement("div");
             grid.className = "sp-card-type-grid";
             grid.id = "sp-card-type-picker";
-            grid.setAttribute("role", "list");
+            grid.setAttribute("role", "group");
+            grid.setAttribute("aria-label", "Card type");
             (options || []).forEach(function (this: any, o?: any) {
                 const item = createTypePickerOption(o);
                 item.dataset.cardType = o.key;
@@ -779,6 +780,7 @@ export function createButtonSettingsFeature(
             if (isNewDraftWithoutType) {
                 if (settingsModal)
                     settingsModal.classList.add("sp-card-type-picker-open");
+                title.textContent = "Choose a card";
                 panel.appendChild(renderCardTypeGrid(typeOpts));
                 container.appendChild(panel);
                 return;
@@ -867,7 +869,7 @@ export function createButtonSettingsFeature(
             ], cardOnPattern(b), function (this: any) {
                 setCardOnPattern(b, this.value);
                 saveField("options", b.options);
-                renderPreview();
+                preview.renderDraft();
             });
             panel.appendChild(patternField.field);
         }
@@ -886,14 +888,14 @@ export function createButtonSettingsFeature(
                     b.options = setCardColor(b.options, hex);
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, () => {
                     b.options = withoutCardColorOptions(b.options);
                     resetConditionalColours?.();
                     customActiveColor = "";
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, hasConditionalColourSettings ? "Colours" : "Custom Colours");
             if (b.type !== "flights") {
                 var activeColorField = document.createElement("div");
@@ -905,7 +907,7 @@ export function createButtonSettingsFeature(
                     b.options = setCardActiveColor(b.options, mode, customActiveColor);
                     syncActiveColorControls();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 });
                 activeColorTabs.segment.id = idPrefix + "active-colour";
                 activeColorTabs.segment.setAttribute("role", "group");
@@ -915,7 +917,7 @@ export function createButtonSettingsFeature(
                     customActiveColor = hex;
                     b.options = setCardActiveColor(b.options, "custom", hex);
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, "Active state colour presets", "active");
                 activeColorField.appendChild(activeColorPicker);
                 function syncActiveColorControls() {
@@ -1068,7 +1070,7 @@ export function createButtonSettingsFeature(
                 if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);
                 refreshThresholdTest();
-                renderPreview();
+                preview.renderDraft();
             }
 
             syncThresholdVisibility = () => {

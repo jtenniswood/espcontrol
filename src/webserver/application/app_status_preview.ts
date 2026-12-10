@@ -136,11 +136,13 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             refitClockBar?.();
         }
     }
+    let clockTimer: ReturnType<typeof setTimeout> | undefined;
     function updateClock(this: any) {
+        clearTimeout(clockTimer);
         updateClockText();
         var now: any = webserverNow();
         var msToNext: any = (60 - now.getSeconds()) * 1000 - now.getMilliseconds();
-        setTimeout(updateClock, msToNext + 50);
+        clockTimer = setTimeout(updateClock, msToNext + 50);
     }
     function clockBarTemperatureActive(this: any) {
         return clockBarTemperatureVisible();
@@ -256,7 +258,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         if (previewTimer !== undefined || previewLoading || previewUnsupported || !state.clockBarLayout) return;
         previewLoading = true;
         try {
-            if (!document.hidden) {
+            if (!document.hidden && state.activeTab === "screen") {
                 const response = await clockBar.readPreview();
                 previewUnsupported = response === undefined;
                 const frame = parseClockBarPreview(response);
