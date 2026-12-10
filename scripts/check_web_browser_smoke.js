@@ -1359,6 +1359,21 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await list.getByText("Retry search", { exact: true }).click();
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
+    for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
+      await page.setViewportSize(viewport);
+      await entity.press("Escape");
+      await entity.click();
+      const fullyVisible = await list.evaluate(el => {
+        const heading = el.querySelector(".sp-entity-area").getBoundingClientRect();
+        const bounds = el.getBoundingClientRect();
+        const footer = el.closest(".sp-settings-modal").querySelector(".sp-btn-row--save").getBoundingClientRect();
+        return [...el.querySelectorAll(".sp-entity-option")].filter(row => {
+          const rect = row.getBoundingClientRect();
+          return rect.top >= Math.max(heading.bottom, 0) && rect.bottom <= Math.min(bounds.bottom, footer.top, innerHeight);
+        }).length;
+      });
+      assert(fullyVisible >= 5, "The open picker shows at least five complete single-line choices");
+    }
     await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await options.nth(90).waitFor({ state: "attached" });
     assert.equal(await options.count(), 91, "Scrolling reaches every compatible, visible entity once");
@@ -1380,6 +1395,9 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await page.waitForTimeout(250);
     assert.deepStrictEqual(searches, ["old", "desk"], "A loaded list filters locally");
     assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75], "Reopening reuses the complete list");
+    await entity.click();
+    await page.getByRole("button", { name: "Close settings" }).click();
+    assert(!await entity.isVisible(), "Close receives the first click while the list is expanded");
   } finally {
     await context.close();
   }

@@ -407,6 +407,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         dropdown.classList.toggle("sp-open", open);
         input.setAttribute("aria-expanded", String(open));
         dropdown.scrollTop = scroll;
+        if (open) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any) {
         if (!input || input._entitySuggestionsAttached) return input;
@@ -422,18 +423,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             // Browsing an already configured field must not change its ID.
             input._entityBrowsing = true;
             input._entityDropdown.scrollTop = 0;
-            const modal = input.closest(".sp-settings-modal");
-            if (modal) {
-                const field = input.getBoundingClientRect();
-                const bounds = modal.getBoundingClientRect();
-                const actions = modal.querySelector(".sp-btn-row--save")?.getBoundingClientRect();
-                const below = Math.min(bounds.bottom, actions?.top ?? Infinity) - field.bottom;
-                const close = modal.querySelector(".sp-settings-close")?.getBoundingClientRect();
-                const above = field.top - Math.max(bounds.top, close?.bottom ?? 0);
-                const openAbove = below < 290 && above > below;
-                input._entityDropdown.classList.toggle("sp-above", openAbove);
-                input._entityDropdown.style.maxHeight = Math.max(64, Math.min(280, (openAbove ? above : below) - 10)) + "px";
-            }
             refreshEntityDatalist(input);
         }
         input.addEventListener("focus", openPicker);
@@ -445,7 +434,17 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (input._entityDropdown) input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
         });
-        input.addEventListener("blur", () => closeEntityDropdown(input));
+        function closeAfterBlur() {
+            if (document.activeElement === input) return;
+            // Collapsing the inline list moves nearby controls. Keep the pressed
+            // control in place until the browser has delivered its click.
+            if (document.body.matches(":active")) {
+                requestAnimationFrame(closeAfterBlur);
+                return;
+            }
+            closeEntityDropdown(input);
+        }
+        input.addEventListener("blur", closeAfterBlur);
         input.addEventListener("keydown", (event: KeyboardEvent) => {
             const list: HTMLElement = input._entityDropdown;
             if (!list?.classList.contains("sp-open")) return;

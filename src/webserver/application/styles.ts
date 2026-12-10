@@ -275,6 +275,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "border-radius:var(--radius);width:90%;max-width:420px;max-height:80vh;" +
         "overflow-y:auto;box-shadow:var(--shadow-3);margin:40px;scrollbar-color:#fff transparent}" +
         ".sp-settings-modal.sp-card-type-picker-open{max-width:940px;max-height:85vh}" +
+        "@media(min-width:601px){.sp-settings-modal:has(.sp-entity-dropdown.sp-open){max-height:calc(100dvh - 32px);margin-block:16px}}" +
         ".sp-settings-modal::-webkit-scrollbar{width:10px}" +
         ".sp-settings-modal::-webkit-scrollbar-track{background:transparent}" +
         ".sp-settings-modal::-webkit-scrollbar-thumb{background:#fff;border-radius:999px}" +
@@ -445,17 +446,16 @@ export function createWebStyles(dragAnimation: boolean): string {
         "background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2398989f' d='M6 8L1 3h10z'/%3E%3C/svg%3E\");" +
         "background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}" +
         "select option{background:var(--surface);color:var(--text)}" +
-        ".sp-entity-input-wrap{position:relative}" +
-        ".sp-entity-dropdown{display:none;position:absolute;left:0;right:0;top:100%;margin-top:6px;" +
-        "background:var(--surface2);border:1px solid var(--border);border-radius:8px;max-height:220px;" +
+        ".sp-settings-modal .sp-entity-input-wrap{scroll-margin-block:8px 60px}" +
+        ".sp-entity-dropdown{display:none;position:relative;margin-top:6px;" +
+        "background:var(--surface2);border:1px solid var(--border);border-radius:8px;max-height:min(28rem,48dvh);" +
         "overflow-y:auto;z-index:60;box-shadow:var(--shadow-3);padding:0}" +
-        ".sp-entity-dropdown.sp-open{display:block;overflow-wrap:anywhere;overscroll-behavior:contain;scroll-padding-top:28px}" +
-        ".sp-entity-dropdown.sp-above{top:auto;bottom:100%;margin:0 0 6px}" +
+        ".sp-entity-dropdown.sp-open{display:block;overflow-wrap:anywhere;overscroll-behavior:contain;scroll-padding-top:38px}" +
         ".sp-entity-option{display:block;width:100%;padding:9px 12px;background:transparent;border:0;" +
         "color:var(--text);font-family:inherit;text-align:left;" +
         "cursor:pointer;box-sizing:border-box}" +
         ".sp-entity-option-name{display:block;color:var(--text);font-size:var(--text-md);font-weight:400;line-height:1.35}" +
-        ".sp-entity-area{position:sticky;top:0;padding:5px 12px;background:var(--surface);color:var(--text2);" +
+        ".sp-entity-area{position:sticky;top:0;padding:14px 12px 5px;background:var(--surface);color:var(--text2);" +
         "font-size:var(--text-xs);font-weight:600;line-height:1.35;border-bottom:1px solid var(--border)}" +
         ".sp-entity-option-id{display:block;margin-top:2px;color:var(--text2);font-size:var(--text-xs);font-weight:400;line-height:1.25}" +
         ".sp-entity-option:hover,.sp-entity-option:focus,.sp-entity-option[aria-selected=true]{background:var(--accent-soft);outline:none}" +
@@ -499,6 +499,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-edit-subpage-btn{background:var(--accent);color:#fff}" +
         ".sp-edit-subpage-btn:hover{background:var(--accent-hover)}" +
         ".sp-btn-row--save{margin-top:24px;justify-content:flex-end}" +
+        ".sp-settings-modal:has(.sp-entity-dropdown.sp-open) .sp-btn-row--save{position:sticky;bottom:0;" +
+        "z-index:61;background:var(--bg);padding-block:6px}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +
         ".sp-toggle-row{display:flex;align-items:center;justify-content:space-between;" +
