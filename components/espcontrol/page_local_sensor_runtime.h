@@ -64,6 +64,9 @@ class PageLocalSensorRuntime final : public PageRuntimeResources {
   uint64_t revision() {
     return graph_.revision();
   }
+  bool changed_since(ConfigurationHandle card, uint64_t revision) {
+    return graph_.changed_since(card, revision);
+  }
   PageEntityValue read(ConfigurationHandle, std::string_view key, bool text);
   PageLocalSensorMemory memory() const;
   size_t text_capacity() const {

@@ -97,7 +97,11 @@ struct Subscriptions final : PageEntitySubscriptions {
     entries.erase(std::remove_if(entries.begin(), entries.end(),
         [owner](const Item &e) { return e.owner == owner; }), entries.end());
   }
-  uint32_t connection_generation() const override { return connection; }
+  mutable size_t connection_reads{0};
+  uint32_t connection_generation() const override {
+    ++connection_reads;
+    return connection;
+  }
   void send(std::string entity, std::string attribute, const std::string &value) {
     const auto snapshot = entries;
     for (const auto &e : snapshot) if (e.entity == entity && e.attribute == attribute)
@@ -1022,6 +1026,11 @@ void colliding_channel_names_keep_identity_and_card_ordinals() {
     assert(transport.entries.size() == 32);
     for (size_t i = 0; i < entities.size(); ++i)
       transport.send(entities[i], "", std::to_string(i));
+    const auto reads = transport.connection_reads;
+    assert(state.read_attribute({17, 0}, entities.back(), "").value == "31");
+    assert(transport.connection_reads == reads + 1);
+    assert(state.read_attribute({17, 0}, entities.back(), "missing").status == PageEntityStatus::STALE);
+    assert(transport.connection_reads == reads + 2);
     for (CardId card = 0; card < 3; ++card) {
       assert(state.dependency_count({17, card}) == 32);
       for (size_t i = 0; i < entities.size(); ++i) {

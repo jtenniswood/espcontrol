@@ -954,11 +954,14 @@ BasicCardState read_basic_card(
       result.label = "--";
     else if (!card.label.empty())
       result.label = card.label;
-    else if (!card.access.command &&
-             find(state, handle, card.entity, "friendly_name").status == PageEntityStatus::AVAILABLE)
-      result.label =
-          find(state, handle, card.entity, "friendly_name").value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
     else {
+      if (!card.access.command) {
+        const auto name = find(state, handle, card.entity, "friendly_name");
+        if (name.status == PageEntityStatus::AVAILABLE) {
+          result.label = name.value.substr(0, HA_FRIENDLY_NAME_MAX_LEN);
+          return result;
+        }
+      }
       const auto* caption = translate ? translate(card.default_label) : nullptr;
       result.label = caption ? caption : card.default_label;
     }
