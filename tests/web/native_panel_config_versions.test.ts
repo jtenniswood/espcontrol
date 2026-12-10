@@ -149,6 +149,12 @@ export async function runNativePanelConfigVersionTests(): Promise<void> {
   });
   same(await conflict.save(update), "saved", "stale v2 write reloads once");
   same([reads, saves], [2, 2], "conflict retry stays bounded");
+  reads = saves = 0;
+  same(await conflict.save((document, etag) => {
+    same(etag, '"v2-1"', "review callback receives the generation used for the write");
+    return update(document);
+  }, { retryConflicts: false }), "conflict", "a reviewed write requires a fresh preview after a conflict");
+  same([reads, saves], [1, 1], "a reviewed write stops on the first conflict");
 
   for (const status of [202, 400, 401, 403, 409, 413, 500, 503]) {
     const versions: number[] = [];

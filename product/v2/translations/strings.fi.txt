@@ -55,6 +55,7 @@ dry=Kuivaus
 drying=Kuivaa
 dust=Pöly
 enter_pin=Syötä PIN
+checking_pin=Tarkistetaan PIN
 error=Virhe
 exceptional=Poikkeuksellinen
 fan=Tuuletin

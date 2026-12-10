@@ -201,6 +201,19 @@ bool navigation_activate_home_target(NavigationHomeTargetEntry *target, lv_obj_t
 }
 // PRODUCTION_HOOKS
 #include "button_grid_remote_modal.h"
+bool espcontrol_navigation_ready() { return true; }
+bool espcontrol_navigate(const std::string &target, lv_obj_t *page) {
+  return target == "home" && navigation_return_home(page);
+}
+struct TestConnection {
+  uint32_t generation{1};
+  uint32_t connection_generation() const { return generation; }
+};
+TestConnection &ha_read_coordinator() {
+  static TestConnection connection;
+  return connection;
+}
+#include "button_grid_navigation_receipt.h"
 
 struct NativeNavigation final : espcontrol::ApplicationSceneNavigation {
   int queries=0, opens=0, closes=0, pages=0;
@@ -335,6 +348,45 @@ int main() {
     current_page = &home;
     pages.clear();
   }
+  using Intent = espcontrol::RemoteNavigationIntent;
+  using Status = espcontrol::RemoteNavigationStatus;
+  assert(remote_navigation_check(Intent::SUBPAGE, "absent", true) == Status::UNKNOWN_PAGE);
+  assert(remote_navigation_check(Intent::CONTROL, "light.missing", true) == Status::MISSING_CONTROL);
+  assert(remote_navigation_check(Intent::HOME, "", false) == Status::NOT_READY);
+  locked = true;
+  assert(remote_navigation_check(Intent::HOME, "", true) == Status::LOCKED);
+  locked = false;
+  alarm = true;
+  assert(remote_navigation_check(Intent::HOME, "", true) == Status::ALARM_ACTIVE);
+  alarm = false;
+
+  assert(espcontrol_begin_remote_navigation(Intent::HOME, "", true));
+  assert(!espcontrol_begin_remote_navigation(Intent::HOME, "", true));
+  assert(std::string(espcontrol_rejected_remote_navigation(Intent::HOME, "", true)) == "busy");
+  ++ha_read_coordinator().generation;
+  current_page = &other_page;
+  espcontrol_apply_remote_navigation(Intent::HOME, "", true, &home);
+  assert(remote_navigation_gate().result == Status::CANCELLED && current_page == &other_page);
+  remote_navigation_gate().release();
+
+  assert(espcontrol_begin_remote_navigation(Intent::HOME, "", true));
+  remote_navigation_gate().cancel();
+  espcontrol_apply_remote_navigation(Intent::HOME, "", true, &home);
+  assert(remote_navigation_gate().result == Status::CANCELLED && current_page == &other_page);
+  remote_navigation_gate().release();
+
+  assert(espcontrol_begin_remote_navigation(Intent::HOME, "", true));
+  locked = true;
+  espcontrol_apply_remote_navigation(Intent::HOME, "", true, &home);
+  assert(remote_navigation_gate().result == Status::LOCKED && current_page == &other_page);
+  locked = false;
+  remote_navigation_gate().release();
+
+  assert(espcontrol_begin_remote_navigation(Intent::HOME, "", true));
+  espcontrol_apply_remote_navigation(Intent::HOME, "", true, &home);
+  assert(remote_navigation_gate().result == Status::ACCEPTED && current_page == &home);
+  remote_navigation_gate().release();
+
   Runtime first, second; first.entity_id = second.entity_id = "light.office";
   lv_obj_t one{&first}, two{&second};
   configs["light"] = {"light.office", "light_control", "", ""};

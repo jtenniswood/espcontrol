@@ -55,6 +55,7 @@ dry=Deumidifica
 drying=Deumidificazione
 dust=Polvere
 enter_pin=Inserisci PIN
+checking_pin=Verifica PIN
 error=Errore
 exceptional=Eccezionale
 fan=Ventola

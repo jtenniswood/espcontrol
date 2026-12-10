@@ -23,6 +23,7 @@ export interface EntityCatalogClient {
 
 export interface EntityCatalogSearchOptions {
     signal?: AbortSignal;
+    onPage?: (records: HomeAssistantEntityRecord[]) => void;
     area?: string;
     deviceId?: string;
     includeHidden?: boolean;
@@ -100,6 +101,7 @@ export function createEntityCatalogClient(
             const page = await searchPage(query, domains, options, cursor);
             entities.push(...page.entities);
             if (page.next_cursor === null) return entities;
+            options.onPage?.(page.entities);
             cursor = page.next_cursor;
         }
         throw new Error("Entity catalog exceeded the page limit");
@@ -118,7 +120,10 @@ export function createEntityCatalogClient(
         if (options.includeHidden) params.set("include_hidden", "1");
         if (options.includeDisabled) params.set("include_disabled", "1");
         if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
-        return requestPage(params, cursor, options.signal);
+        // A new search can cancel before opening a page, while an open page
+        // must drain its result to free the panel's slot.
+        options.signal?.throwIfAborted();
+        return requestPage(params, cursor);
     }
 
     async function requestPage(

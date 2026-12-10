@@ -1,3 +1,7 @@
+import { eventStreamEnabled } from "./api/panel_fetch";
+import { reviewBindingRepair } from "./application/binding_repair_review";
+import { createLayoutCopyReview } from "./application/layout_copy_review";
+import { buttonConfigDisabledForDevice } from "./features/preview";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
 import { resetAwareFetch } from "./api/reset_session";
 import type { CardConfig } from "./contracts/types";
@@ -155,7 +159,7 @@ function registerCards(context: ApplicationContext) {
   const registry = context.cards;
   const fields = context.controllers.fields;
   const cardUi = {
-    renderPreview: () => context.controllers.preview.render(),
+    renderPreview: () => context.controllers.preview.renderDraft(),
     renderButtonSettings: (force?: boolean) => context.controllers.buttonSettings.render(force),
   };
   const coverLikeCards = createCoverLikeCardRegistration(registry, context.controllers.renderQueue, fields, cardUi);
@@ -297,10 +301,7 @@ function composeApplicationContext(): ApplicationContext {
   const pageTitle = createAppTitleFeature({
     panelName: () => identity.current()?.name,
     document: dom.document,
-    eventStreamEnabled: () => {
-      try { return new URLSearchParams(dom.window.location.search).get("events") === "1"; }
-      catch (_) { return false; }
-    },
+    eventStreamEnabled,
     eventSourceAvailable: () => typeof EventSource === "function",
     createEventSource: dom.createEventSource,
   });
@@ -398,7 +399,7 @@ function composeApplicationContext(): ApplicationContext {
   }, dom.fetch);
   const configurationPersistence = createConfigPersistenceFeature(nativePanelConfig, runtime, layout, entityState, shell);
   const cards = createCardRegistry();
-  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.render(),
+  const iconPicker = createButtonSettingsIconPickerFeature(dom.document, () => preview.renderDraft(),
     () => nativePanelConfig.customIcons());
   const renderQueue = createButtonSettingsRenderQueueFeature(runtime, {
     document: dom.document,
@@ -956,6 +957,15 @@ function composeApplicationContext(): ApplicationContext {
     nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
     importBackup: backupApplication.importConfig,
+    copyLayout: createLayoutCopyReview({
+      dom, layout, native: nativePanelConfig, files: backupFile, catalog: entityCatalog,
+      shell, api: requestApi, grid,
+      supports: (card) => {
+        const definition = cards.definitions[card.type];
+        return (!card.type || !!definition) && definition?.isAvailable?.() !== false &&
+          !buttonConfigDisabledForDevice(cards.definitions, layout.config.disabledCardTypes || [], card);
+      },
+    }),
   }, runtime, firmwareVersion, firmwareUpdate, c6Firmware, shell, requestApi,
   stateLoader, firmwarePostApi, artworkPostApi, publicFirmwareInstall, fields,
   settingsHelpers);
@@ -1073,7 +1083,13 @@ function startEspControl(): void {
       if (result === true) {
         void context.configuration.codec.refreshNativePages();
         context.controllers.buttonSettings.render();
-        const draftId = new URL(context.dom.window.location.href).searchParams.get("espcontrol");
+        const url = new URL(context.dom.window.location.href);
+        const repair = new URLSearchParams(url.hash.slice(1)).get("binding-repair");
+        if (repair !== null) {
+          void reviewBindingRepair(context, repair);
+          return;
+        }
+        const draftId = url.searchParams.get("espcontrol");
         if (draftId && /^[a-f0-9]{32}$/.test(draftId)) void reviewEspControlDraft(context, draftId);
       }
     });
