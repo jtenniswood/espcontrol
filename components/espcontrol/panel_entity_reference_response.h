@@ -36,13 +36,14 @@ inline void send_panel_entity_references(httpd_req_t *response, PanelConfigHttpC
   if (!send("{\"version\":1,\"generation\":" + std::to_string(generation) + ",\"references\":[")) return;
 
   bool first = true;
+  constexpr size_t max_label_bytes = 128;
   auto emit = [&](const std::string &location, std::string_view label,
       std::string_view field, std::string_view entity) {
     std::string row = first ? "{" : ",{";
     first = false;
     row += location;
     auto append = [&row](std::string_view part) { row.append(part); return true; };
-    if (!label.empty() && label.size() <= 128) {
+    if (!label.empty() && label.size() <= max_label_bytes) {
       row += ",\"label\":";
       backup::write_backup_json_string(label, append);
     }
@@ -65,7 +66,27 @@ inline void send_panel_entity_references(httpd_req_t *response, PanelConfigHttpC
     backup::write_backup_json_string(item.id, append);
     if (!emit(location, item.label, "clock_bar", item.entity)) return;
   }
-  if (send("]}")) httpd_resp_send_chunk(response, nullptr, 0);
+  // Share each folder path across its cards to keep the reference report compact.
+  if (!send("],\"page_paths\":{\"0\":[\"Home\"]")) return;
+  for (size_t i = 0; i < reader.record_count(); ++i) {
+    PanelConfigV2Record page;
+    if (!reader.record(i, &page)) return;
+    if (page.kind != PanelConfigV2Kind::PAGE || page.id == 0) continue;
+    const auto path = panel_entity_reference_path(reader, page.id);
+    std::string row = ",\"" + std::to_string(page.id) + "\":[\"Home\"";
+    auto append = [&row](std::string_view part) { row.append(part); return true; };
+    for (size_t j = path.folder_count; j > 0; --j) {
+      const auto &folder = path.folders[j - 1];
+      const std::string fallback = "Folder " + std::to_string(folder.slot);
+      row += ",";
+      backup::write_backup_json_string(
+          folder.label.empty() || folder.label.size() > max_label_bytes
+              ? std::string_view(fallback) : folder.label, append);
+    }
+    row += "]";
+    if (!send(row)) return;
+  }
+  if (send("}}")) httpd_resp_send_chunk(response, nullptr, 0);
 }
 
 class PanelEntityReferencesHandler final : public esphome::web_server_idf::AsyncWebHandler {
