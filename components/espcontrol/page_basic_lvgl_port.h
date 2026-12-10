@@ -1459,6 +1459,7 @@ class PageBasicLvglPort final:public PageRendererPort {
 
  public:
   void finish_update() override {
+    if (!media_layout_dirty_) return;
     bool any = false;
     for (const auto& shell : shells_)
       any |= shell.definition && media_text(shell.definition->definition.kind);
@@ -1531,7 +1532,6 @@ class PageBasicLvglPort final:public PageRendererPort {
            (timezone_ && timezone_->revision() != seen_timezone_) ||
            (calendar_ && calendar_->revision() != seen_calendar_) ||
            (access_ && access_->revision() != seen_access_) ||
-           (image_tiles_ && image_tiles_->revision() != seen_image_tiles_) ||
            (qr_tiles_ && qr_tiles_->revision() != seen_qr_tiles_) ||
            (cover_toggle_ && cover_toggle_->revision() != seen_cover_toggle_) ||
            (timer_ && timer_->revision() != seen_timer_) ||
@@ -1542,15 +1542,21 @@ class PageBasicLvglPort final:public PageRendererPort {
            (relay_ && relay_->revision() != seen_relay_) || (local_ && local_->revision() != seen_local_) ||
            theme_.revision != seen_theme_ ||
            (forecasts_ && forecasts_->revision() != seen_forecast_) ||
-           (media_ && media_->revision() != seen_media_) ||
-           (artwork_ && artwork_->revision() != seen_artwork_);
+           (media_ && media_->revision() != seen_media_);
     if (global_change) return true;
-    if (state_.revision() == seen_state_) return false;
-    // Painting the first card advances seen_state_. Keep the baseline for this whole pass.
+    // Camera tiles and media artwork share the downloader pool. Both revisions
+    // can change for a single request, even while the displayed frame is retained.
+    const auto tiles = image_tiles_ ? image_tiles_->revision() : 0;
+    const auto covers = artwork_ ? artwork_->revision() : 0;
+    images_changed_ = tiles != seen_image_tiles_ || covers != seen_artwork_;
+    if (!images_changed_ && state_.revision() == seen_state_) return false;
+    // Painting the first card advances the revisions. Keep the baseline for this whole pass.
     entity_update_since_ = seen_state_;
     for (size_t index = 0; index < Slots; ++index)
       if (shell_changed(index)) return true;
     seen_state_ = state_.revision();
+    seen_image_tiles_ = tiles;
+    seen_artwork_ = covers;
     return false;
   }
   PageBasicMemory memory()const{auto m=memory_;m.fixed_bytes=sizeof(*this);m.borrowed_widgets=Slots*6;for(const auto &w:widgets_)m.borrowed_widgets+=(w.fill?1:0)+(w.forecast?1:0)+(w.slider?1:0);m.forecast_frames=active_.frame_count;m.active_bytes=active_.bytes;m.staged_bytes=staged_.bytes;return m;}
@@ -1559,6 +1565,18 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!entity_update_since_) return true;
     const auto& shell = shells_[index];
     if (!shell.definition || !shell.token.binding) return false;
+    if (images_changed_) {
+      const auto kind = shell.definition->definition.kind;
+      if (kind == BasicCardKind::IMAGE) {
+        const auto frame = image_tiles_->surface(shell.token);
+        if (frame.policy.bound != shell.image_bound || frame.policy.status != shell.image_status ||
+            (frame.source ? frame.policy.asset : 0) != shell.cover_asset)
+          return true;
+      } else if (kind == BasicCardKind::MEDIA_COVER_ART &&
+                 artwork_->surface(shell.token).asset != shell.cover_asset) {
+        return true;
+      }
+    }
     const auto generation = shell.token.configuration;
     if (state_.changed_since({generation, shell.token.card}, *entity_update_since_)) return true;
     for (size_t child = 0; child < shell.definition->summary_count; ++child)
@@ -1733,6 +1751,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       uint32_t seek_revision;
     };
     bool media_placeholder{false};
+    bool image_bound{false};
+    PageImageTileStatus image_status{PageImageTileStatus::UNAVAILABLE};
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
@@ -2573,6 +2593,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (width <= 0 || height <= 0 || width > UINT16_MAX || height > UINT16_MAX) return;
     image_tiles_->size(shell.token, width, height, shell.background);
     const auto surface = image_tiles_->surface(shell.token);
+    shell.image_bound = surface.policy.bound;
+    shell.image_status = surface.policy.status;
     const bool ready =
         surface.source && surface.policy.asset && surface.policy.status == PageImageTileStatus::READY;
     // Reuse the image draw surface for the full loading background below the
@@ -3137,7 +3159,8 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageTimezoneRuntime* timezone_{nullptr};
   PageAlarmStateRuntime* alarm_{nullptr};
   PageImageTileView* image_tiles_{nullptr};
-  uint64_t seen_image_tiles_{0};
+  mutable uint64_t seen_image_tiles_{0}, seen_artwork_{0};
+  mutable bool images_changed_{false};
   PageQrTileView* qr_tiles_{nullptr};
   uint64_t seen_qr_tiles_{0};
   std::array<Shell, Slots> shells_{};
@@ -3149,7 +3172,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   uint64_t seen_alarm_{0}, seen_timezone_{0}, seen_calendar_{0}, seen_access_{0}, seen_cover_toggle_{0},
       seen_timer_{0}, seen_temperature_{0}, seen_number_slider_{0}, seen_percent_slider_{0},
       seen_fan_status_{0}, seen_relay_{0}, seen_local_{0}, seen_theme_{0}, seen_forecast_{0},
-      seen_media_{0}, seen_artwork_{0};
+      seen_media_{0};
   mutable uint64_t seen_state_{0};
   mutable std::optional<uint64_t> entity_update_since_;
   PageBasicMemory memory_;
