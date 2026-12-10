@@ -559,7 +559,7 @@ void PageMediaStateRuntime::loop() {
     tick_ms_ = now;
   else if (static_cast<uint32_t>(now - tick_ms_) >= 1000) {
     tick_ms_ = now;
-    ++revision_;
+    ++playback_ticks_;
   }
   // Clear all pending flags before the external call; it may replace the model.
   if (reannounce) {

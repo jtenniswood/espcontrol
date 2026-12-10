@@ -262,6 +262,27 @@ class CardEmitter {
 };
 }  // namespace
 
+uint16_t PageCardDependencies::observer_mask(const PageStore &store, CardId id) const {
+  using namespace page_observers;
+  const auto &card = *store.card(id);
+  const auto type = store.field(card, CardField::TYPE);
+  const auto mode = store.field(card, CardField::SENSOR);
+  if (type == "media") return MEDIA | ARTWORK;
+  if (type == "image" || (type == "subpage" && mode == "indicator")) return IMAGE;
+  if (type == "fan_switch" || type == "fan_oscillate") return FAN;
+  if (type == "cover" && mode == "toggle") return COVER;
+  if (type == "slider" || type == "light_brightness" || type == "fan_speed" || type == "cover") {
+    const auto entity = store.field(card, CardField::ENTITY);
+    return entity.find("number.") == 0 || entity.find("input_number.") == 0 ? NUMBER : PERCENT;
+  }
+  if (type == "light_temperature") return TEMPERATURE;
+  if (type == "timer") return TIMER;
+  if (type == "lock" || type == "gate" || type == "garage") return ACCESS;
+  if (type == "calendar") return CALENDAR;
+  if (type == "alarm" || type == "alarm_action") return ALARM;
+  return 0;
+}
+
 bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink &sink) const {
   for (PageId page_id=0;page_id<store.page_count();++page_id) {
     const auto *page=store.page(page_id);
@@ -292,6 +313,17 @@ bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink 
         if (config.options.empty()) config.options=parent.options;
       }
       if (!CardEmitter(sink,card_id,policy_.low_heap_media_control).emit(config,page_id!=0,aggregate)) return false;
+    }
+  }
+  // A metadata-only media card can learn playback state from another card
+  // displaying the same player. Declaration order must not affect freshness.
+  for (PageId id = 0; id < store.page_count(); ++id) {
+    const auto *page = store.page(id);
+    if (!page->navigable) continue;
+    for (const auto card_id : page->runtime_cards()) {
+      const auto &card = *store.card(card_id);
+      if (store.field(card, CardField::TYPE) == "media")
+        sink.observe_existing_state(store.field(card, CardField::ENTITY), page_observers::MEDIA);
     }
   }
   return true;

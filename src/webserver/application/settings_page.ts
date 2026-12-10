@@ -256,10 +256,6 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         tzSelect.className = "sp-select";
         tzSelect.id = "sp-set-timezone";
         state.timezoneOptions = timezoneOptionsWithFallback(state.timezoneOptions, state.timezone);
-        state.timezoneOptions.forEach(function (this: any, opt?: any) {
-            appendTimezoneOption(tzSelect, opt);
-        });
-        tzSelect.value = state.timezone;
         tzSelect.addEventListener("change", function (this: any) {
             state.timezone = this.value;
             postSelect(entityName("screen_timezone"), this.value);
@@ -335,6 +331,20 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         syncNtpServerUi(runtime, syncInput);
         clockBody.appendChild(ntpField);
         var timeSettingsCard: any = makeCollapsibleCard("Time", clockBody, true);
+        // Formatting all GMT offsets is expensive and the panel can replace the
+        // fallback list during startup. Only build the choices when Time is open.
+        let displayedZones: string[] | undefined;
+        function syncTimezoneOptions() {
+            if (timeSettingsCard.classList.contains("collapsed")) return;
+            if (displayedZones !== state.timezoneOptions) {
+                tzSelect.replaceChildren();
+                state.timezoneOptions.forEach(opt => appendTimezoneOption(tzSelect, opt));
+                displayedZones = state.timezoneOptions;
+            }
+            tzSelect.value = state.timezone;
+        }
+        els.syncTimezoneOptions = syncTimezoneOptions;
+        timeSettingsCard.querySelector(".card-header").addEventListener("click", syncTimezoneOptions);
         var clockBarBody: any = document.createElement("div");
         var clockBar: any = toggleRow("Show Clock Bar", "sp-set-clock-bar", state.clockBarOn);
         clockBarBody.appendChild(clockBar.row);

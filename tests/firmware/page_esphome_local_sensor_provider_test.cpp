@@ -23,8 +23,11 @@ int main() {
   assert(provider.callbacks() == 3 && temperature.callbacks.size() == 1 && same_key.callbacks.size() == 1 &&
          text.callbacks.size() == 1);
   assert(std::isnan(provider.read(number).number));
+  const auto epoch = provider.report_epoch();
+  assert(epoch != 0);
   const auto before = provider.read(number).revision;
   temperature.publish_state(-4.25f);
+  assert(provider.report_epoch() == epoch + 1);
   assert(provider.read(number).number == -4.25f && provider.read(number).revision == before + 1);
   const auto empty = provider.read(status).revision;
   assert(provider.read(status).text.empty());
@@ -37,6 +40,7 @@ int main() {
   assert(provider.read(status).revision == repeated + 1);
   PageESPHomeLocalSensorProvider<2, 2> second;
   assert(second.watch(status) && provider.callbacks() == 3 && text.callbacks.size() == 1);
+  assert(second.report_epoch() == epoch + 4);
   assert(second.read(status).revision == provider.read(status).revision);
   assert(!provider.watch(NO_LOCAL_SENSOR) && provider.read(NO_LOCAL_SENSOR).revision == 0);
 #elif defined(USE_SENSOR)
