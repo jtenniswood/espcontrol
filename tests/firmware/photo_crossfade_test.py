@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise the production screensaver compositor with a clock, P4 accelerator stub and S3 RGB565 pixels."""
+"""Exercise the production screensaver compositor with a clock and one-pixel PPA."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,9 +13,9 @@ stubs = r'''
 #include <cstdlib>
 #include <initializer_list>
 #define ESP_LOGW(...)
-inline constexpr int ESP_OK = 0, LV_COLOR_FORMAT_RGB565 = 1, MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_DMA = 2;
-inline constexpr int PPA_OPERATION_BLEND = 0, PPA_DATA_BURST_LENGTH_32 = 32, PPA_BLEND_COLOR_MODE_RGB565 = 0;
-inline constexpr int PPA_ALPHA_NO_CHANGE = 0, PPA_ALPHA_FIX_VALUE = 1, PPA_TRANS_MODE_BLOCKING = 0;
+constexpr int ESP_OK = 0, LV_COLOR_FORMAT_RGB565 = 1, MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_DMA = 2;
+constexpr int PPA_OPERATION_BLEND = 0, PPA_DATA_BURST_LENGTH_32 = 32, PPA_BLEND_COLOR_MODE_RGB565 = 0;
+constexpr int PPA_ALPHA_NO_CHANGE = 0, PPA_ALPHA_FIX_VALUE = 1, PPA_TRANS_MODE_BLOCKING = 0;
 struct lv_image_dsc_t {
   struct { unsigned w=1, h=1, cf=LV_COLOR_FORMAT_RGB565, stride=2; } header;
   const uint8_t *data{}; unsigned data_size=2;
@@ -54,9 +54,6 @@ int ppa_do_blend(void *, ppa_blend_oper_config_t *c) {
   return ESP_OK;
 }
 void *heap_caps_aligned_alloc(size_t, size_t n, int) { if (fail_alloc) return nullptr; ++outputs; return malloc(n); }
-inline constexpr int MALLOC_CAP_8BIT = 4;
-size_t heap_caps_get_free_size(int) { return 2 * 1024 * 1024; }
-void *heap_caps_malloc(size_t n, int caps) { return heap_caps_aligned_alloc(0, n, caps); }
 void heap_caps_free(void *p) { if (p) { --outputs; free(p); } }
 namespace esphome {
 template<class T> struct RAMAllocator { void deallocate(T *p, size_t) { if (p) { --held; free(p); } } };
@@ -80,28 +77,18 @@ int main() {
   auto deliver = [&](int value) {
     free(img.retired);
     img.retired = const_cast<uint8_t *>(img.descriptor.data);
-    auto *pixels = static_cast<uint8_t *>(malloc(2)); *reinterpret_cast<uint16_t *>(pixels) = value;
+    auto *pixels = static_cast<uint8_t *>(malloc(2)); pixels[0] = value;
     img.descriptor.data = pixels;
     lv_image_set_src(&widget, &img.descriptor);
     present_screensaver_photo(&widget, img);
   };
   auto idle = [&]() { assert(!timer && held == 0 && outputs == 0 && clients == 0); };
   deliver(0); idle();
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
-  deliver(0xffff); // White over black: each component must land at its own midpoint.
-#else
   deliver(255);
-#endif
   assert(timer && held == 1 && widget.bound->data[0] == 0);
-  now += 500; timer->tick(timer);
-#if defined(CONFIG_IDF_TARGET_ESP32S3)
-  const uint16_t expected = (15u << 11) | (31u << 5) | 15u;
-  assert(*reinterpret_cast<const uint16_t *>(widget.bound->data) == expected);
-#else
-  const uint8_t expected = 127;
-#endif
+  now += 500; timer->tick(timer); assert(widget.bound->data[0] == 127);
   lv_image_set_src(&widget, &img.descriptor); // Cached delivery while blending.
-  present_screensaver_photo(&widget, img); assert(widget.bound->data[0] == (expected & 255));
+  present_screensaver_photo(&widget, img); assert(widget.bound->data[0] == 127);
   now += 700; timer->tick(timer); idle(); assert(widget.bound == &img.descriptor);
   deliver(64); assert(timer);
   deliver(128); assert(timer && held == 1 && widget.bound->data[0] == 64);
@@ -109,11 +96,7 @@ int main() {
   deliver(8); idle(); // First photo after wake or source change.
   fail_alloc = true; deliver(55); idle(); assert(widget.bound->data[0] == 55);
   fail_alloc = false; deliver(99); assert(timer);
-#if defined(CONFIG_IDF_TARGET_ESP32P4)
   fail_blend = true; now += 33; timer->tick(timer); idle(); assert(widget.bound->data[0] == 99);
-#else
-  now += 1000; timer->tick(timer); idle(); assert(widget.bound->data[0] == 99);
-#endif
   fail_blend = false; img.animated = true; deliver(12); idle();
   img.animated = false; deliver(44); idle();
   reset_screensaver_photo();
@@ -122,10 +105,8 @@ int main() {
 '''
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'test.cpp'
-    source.write_text('#include "image_pipeline_policy.h"\n' + stubs + renderer + checks)
+    source.write_text(stubs + renderer + checks)
     binary = source.with_suffix('')
-    for target in ('ESP32P4', 'ESP32S3'):
-        subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', f'-DCONFIG_IDF_TARGET_{target}',
-                        '-I', str(root / 'components/artwork_image'), str(source), '-o', str(binary)], check=True)
-        subprocess.run([str(binary)], check=True)
+    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(source), '-o', str(binary)], check=True)
+    subprocess.run([str(binary)], check=True)
 print('Photo crossfade timing, ownership, interruption and fallback checks passed.')

@@ -38,8 +38,6 @@ namespace esphome {
 uint32_t millis() { return now_ms; }
 using StringRef = std::string;
 namespace artwork_image {
-int photo_resets = 0;
-void reset_screensaver_photo() { ++photo_resets; }
 struct ArtworkImage {
  bool available = true; int released = 0, cancelled = 0;
  bool animation_needs_reload() const { return false; }
@@ -224,7 +222,7 @@ assert callback, 'screensaver state callback'
 source += r'''
 struct Setting { std::string state = "camera.front"; } screensaver_camera_entity;
 struct Script { int calls = 0; void execute() { ++calls; } };
-Script camera_screensaver_show_unavailable, camera_screensaver_request_image;
+Script camera_screensaver_show_unavailable, camera_screensaver_request_image, camera_screensaver_reset_photo;
 Image *camera_screensaver_downloaded_image;
 bool camera_screensaver_entity_unavailable = false;
 bool camera_screensaver_request_pending = false, camera_screensaver_image_available = true;
@@ -477,7 +475,7 @@ void legacy_tests() {
    assert(camera_screensaver_entity_unavailable && !camera_screensaver_image_available);
    assert(!camera_screensaver_request_pending && tile.cancelled == cancelled + 1);
  }
- assert(camera_screensaver_show_unavailable.calls == 2 && esphome::artwork_image::photo_resets == 2);
+ assert(camera_screensaver_show_unavailable.calls == 2 && camera_screensaver_reset_photo.calls == 2);
  camera_state("idle");
  assert(!camera_screensaver_entity_unavailable && camera_screensaver_request_image.calls == 1);
  // Old subscriptions cannot hide the new entity's image or restart requests.

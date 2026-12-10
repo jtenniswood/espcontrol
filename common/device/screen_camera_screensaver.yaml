@@ -85,8 +85,12 @@ artwork_image:
                 constexpr std::string_view panel = "${device_slug}";
                 if ((panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-s3-4848s040") &&
                     id(screensaver_camera_entity).state.rfind("image.", 0) == 0) {
+                  #if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(USE_MIPI_RGB_DOUBLE_BUFFER)
+                  id(my_display).screensaver_photo_ready(cached, id(camera_screensaver_downloaded_image)->image_is_animated());
+                  #else
                   esphome::artwork_image::present_screensaver_photo(id(camera_screensaver_image),
                                                                    *id(camera_screensaver_downloaded_image));
+                  #endif
                 }
             - lvgl.widget.hide: camera_screensaver_unavailable
             - lvgl.widget.hide: camera_screensaver_loading
@@ -168,6 +172,15 @@ lvgl:
                 hidden: true
 
 script:
+  - id: camera_screensaver_reset_photo
+    then:
+      - lambda: |-
+          #if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(USE_MIPI_RGB_DOUBLE_BUFFER)
+          id(my_display).reset_screensaver_photo();
+          #else
+          esphome::artwork_image::reset_screensaver_photo();
+          #endif
+
   - id: camera_screensaver_apply_dimming
     mode: restart
     then:
@@ -197,7 +210,7 @@ script:
     mode: restart
     then:
       - lambda: |-
-          esphome::artwork_image::reset_screensaver_photo();
+          id(camera_screensaver_reset_photo).execute();
           ha_release_callbacks_for_owner(&id(camera_screensaver_subscribed_entity));
           id(camera_screensaver_downloaded_image)->cancel_update();
       - globals.set: { id: camera_screensaver_subscribed_entity, value: '""' }
@@ -288,7 +301,7 @@ script:
                         if (id(camera_screensaver_entity_unavailable)) {
                           id(camera_screensaver_downloaded_image)->cancel_update();
                           id(camera_screensaver_request_pending) = false;
-                          esphome::artwork_image::reset_screensaver_photo();
+                          id(camera_screensaver_reset_photo).execute();
                           id(camera_screensaver_image_available) = false;
                           id(camera_screensaver_show_unavailable).execute();
                           return;
@@ -430,7 +443,7 @@ script:
       - globals.set: { id: camera_screensaver_use_sized_request, value: 'false' }
       - lambda: 'id(camera_screensaver_downloaded_image)->cancel_update();'
       - lambda: |-
-          esphome::artwork_image::reset_screensaver_photo();
+          id(camera_screensaver_reset_photo).execute();
           #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
           ::lv_image_set_src(id(camera_screensaver_image),
                              static_cast<const void *>(nullptr));
