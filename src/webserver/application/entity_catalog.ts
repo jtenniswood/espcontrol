@@ -10,6 +10,7 @@ import type { HomeAssistantEntityPage, HomeAssistantEntityRecord } from "../mode
 export class UnsupportedEntityCatalogProtocolError extends Error {}
 
 export interface EntityCatalogClient {
+    searchPage(query: string, domains?: string[], options?: EntityCatalogSearchOptions, cursor?: number): Promise<HomeAssistantEntityPage>;
     /** Search the HA catalog through the display's native ESPHome connection. */
     search(
         query: string,
@@ -19,9 +20,8 @@ export interface EntityCatalogClient {
 }
 
 export interface EntityCatalogSearchOptions {
-    /** Called between pages, after the panel has released its pending request. */
-    onPage?: (records: HomeAssistantEntityRecord[]) => void;
     signal?: AbortSignal;
+    onPage?: (records: HomeAssistantEntityRecord[]) => void;
     area?: string;
     deviceId?: string;
     includeHidden?: boolean;
@@ -78,70 +78,70 @@ export function createEntityCatalogClient(
     ): Promise<HomeAssistantEntityRecord[]> {
         const entities: HomeAssistantEntityRecord[] = [];
         let cursor = 0;
-        let complete = false;
         for (let pageNumber = 0; pageNumber < MAX_PAGES; pageNumber += 1) {
-            // Finish polling an in-flight page to free the panel's slot, but
-            // never request more pages once the picker has closed or changed.
-            options.signal?.throwIfAborted();
-            const params = new URLSearchParams({
-                query,
-                field: fieldForDomains(domains),
-                limit: String(PAGE_LIMIT),
-                cursor: String(cursor),
-            });
-            if (options.area) params.set("area", options.area);
-            if (options.deviceId) params.set("device_id", options.deviceId);
-            if (options.includeHidden) params.set("include_hidden", "1");
-            if (options.includeDisabled) params.set("include_disabled", "1");
-            if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
-            const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
-                credentials: "same-origin",
-                cache: "no-store",
-            });
-            const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
-            // Older firmware used 202 for this response, while the ESP-IDF
-            // web-server adapter can surface that as 500. The JSON state is
-            // authoritative, so accept a pending response from either form.
-            if (!start.ok && start.status !== 202 && pending.status !== "pending") {
-                throw new Error(pending.error || `Entity catalog request failed (${start.status})`);
-            }
-            if (typeof pending.request_id !== "number") {
-                throw new Error(pending.error || "Entity catalog did not return a request ID");
-            }
-            let page: HomeAssistantEntityPage | null = null;
-            for (let poll = 0; poll < MAX_POLLS; poll += 1) {
-                await wait(POLL_DELAY_MS);
-                const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
-                    credentials: "same-origin",
-                    cache: "no-store",
-                });
-                const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
-                    Partial<HomeAssistantEntityPage> & { error?: string };
-                if (response.status === 202 || payload.status === "pending") continue;
-                if (!response.ok) {
-                    throw new Error(payload.error || `Entity catalog request failed (${response.status})`);
-                }
-                page = payload as HomeAssistantEntityPage;
-                break;
-            }
-            if (!page || !Array.isArray(page.entities)) throw new Error("Home Assistant entity catalog timed out");
-            if (page.protocol_version !== CATALOG_PROTOCOL_VERSION) {
-                throw new UnsupportedEntityCatalogProtocolError("Home Assistant entity catalog uses an unsupported protocol version");
-            }
+            const page = await searchPage(query, domains, options, cursor);
             entities.push(...page.entities);
-            if (page.next_cursor === null) {
-                complete = true;
-                break;
-            }
-            if (!Number.isInteger(page.next_cursor) || page.next_cursor <= cursor ||
-                page.next_cursor > CATALOG_TRANSPORTS.native.max_cursor) {
-                throw new Error("Home Assistant entity catalog returned invalid pagination");
-            }
+            if (page.next_cursor === null) return entities;
             options.onPage?.(page.entities);
             cursor = page.next_cursor;
         }
-        if (!complete) throw new Error("Home Assistant entity catalog exceeded the page limit");
-        return entities;
+        throw new Error("Entity catalog exceeded the page limit");
     }
-    return { search };
+    async function searchPage(
+        query: string, domains: string[] = [], options: EntityCatalogSearchOptions = {}, cursor = 0,
+    ): Promise<HomeAssistantEntityPage> {
+        // An in-flight page must finish polling to free the panel's request slot.
+        options.signal?.throwIfAborted();
+        const params = new URLSearchParams({
+            query,
+            field: fieldForDomains(domains),
+            limit: String(PAGE_LIMIT),
+            cursor: String(cursor),
+        });
+        if (options.area) params.set("area", options.area);
+        if (options.deviceId) params.set("device_id", options.deviceId);
+        if (options.includeHidden) params.set("include_hidden", "1");
+        if (options.includeDisabled) params.set("include_disabled", "1");
+        if (options.capabilities?.length) params.set("capabilities", options.capabilities.join(","));
+        const start = await fetchImpl(`${SEARCH_PATH}?${params}`, {
+            credentials: "same-origin",
+            cache: "no-store",
+        });
+        const pending = await start.json().catch(() => ({})) as PendingCatalogResponse;
+        // Older firmware used 202 for this response, while the ESP-IDF
+        // web-server adapter can surface that as 500. The JSON state is
+        // authoritative, so accept a pending response from either form.
+        if (!start.ok && start.status !== 202 && pending.status !== "pending") {
+            throw new Error(pending.error || `Entity catalog request failed (${start.status})`);
+        }
+        if (typeof pending.request_id !== "number") {
+            throw new Error(pending.error || "Entity catalog did not return a request ID");
+        }
+        let page: HomeAssistantEntityPage | null = null;
+        for (let poll = 0; poll < MAX_POLLS; poll += 1) {
+            await wait(POLL_DELAY_MS);
+            const response = await fetchImpl(`${SEARCH_PATH}?request_id=${pending.request_id}`, {
+                credentials: "same-origin",
+                cache: "no-store",
+            });
+            const payload = await response.json().catch(() => ({})) as PendingCatalogResponse &
+                Partial<HomeAssistantEntityPage> & { error?: string };
+            if (response.status === 202 || payload.status === "pending") continue;
+            if (!response.ok) {
+                throw new Error(payload.error || `Entity catalog request failed (${response.status})`);
+            }
+            page = payload as HomeAssistantEntityPage;
+            break;
+        }
+        if (!page || !Array.isArray(page.entities)) throw new Error("Home Assistant entity catalog timed out");
+        if (page.protocol_version !== CATALOG_PROTOCOL_VERSION) {
+            throw new UnsupportedEntityCatalogProtocolError("Home Assistant entity catalog uses an unsupported protocol version");
+        }
+        if (page.next_cursor !== null && (!Number.isInteger(page.next_cursor) || page.next_cursor <= cursor ||
+            page.next_cursor > CATALOG_TRANSPORTS.native.max_cursor)) {
+            throw new Error("Home Assistant entity catalog returned invalid pagination");
+        }
+        return page;
+    }
+    return { search, searchPage };
 }

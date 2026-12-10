@@ -174,9 +174,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return titleFromEntityId(entityId);
         return names.join(" / ");
     }
-    // Cache only complete lists, by the field's allowed domains. An empty
-    // search on a light field must never satisfy a sensor or action field.
-    const catalogs = new Map<string, { ids: Set<string>; expires: number }>();
     function entitySuggestions(domains: readonly string[] = [], query = "", catalog?: Set<string>) {
         if (!catalog) rememberConfiguredEntities();
         const records = state.entityCatalogRecords;
@@ -220,7 +217,9 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         input.setAttribute("aria-expanded", "false");
         input.setAttribute("aria-controls", dropdown.id);
         // Pressing a heading should not blur the field.
-        dropdown.addEventListener("mousedown", (event: MouseEvent) => event.preventDefault());
+        dropdown.addEventListener("mousedown", (event: MouseEvent) => {
+            if (!(event.target instanceof HTMLSelectElement)) event.preventDefault();
+        });
         wrap.appendChild(dropdown);
         input._entityDropdown = dropdown;
     }
@@ -244,67 +243,53 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             list.replaceChildren();
         }
     }
-    function scheduleEntitySearch(input: any, query: string) {
+    function pickerHasFocus(input: any): boolean {
+        return document.activeElement === input || !!input._entityDropdown?.contains(document.activeElement);
+    }
+    function scheduleEntitySearch(input: any, query: string, cursor = 0) {
         if (!entityCatalog) return;
         const domains: string[] = input._entityDomains.slice();
-        const domainKey = JSON.stringify(domains);
-        const key = JSON.stringify([query, domains]);
-        if (input._remoteEntityKey === key) return;
-        cancelEntitySearch(input);
-        input._remoteEntityKey = key;
-        const catalog = catalogs.get(domainKey);
-        input._entityIds = catalog && catalog.expires > Date.now() ? catalog.ids : undefined;
-        if (input._entityIds) return;
-        const cached = input._entityCatalogCache[key];
-        if (cached) {
-            cached.forEach(rememberEntityRecord);
-            return;
+        const area = input._entityArea || "";
+        const key = JSON.stringify([query, domains, area]);
+        if (!cursor) {
+            if (input._remoteEntityKey === key) return;
+            cancelEntitySearch(input);
+            input._remoteEntityKey = key;
+            input._remoteEntityNextCursor = null;
+            input._entityIds = undefined;
         }
+        if (input._remoteEntityLoading) return;
         input._remoteEntityLoading = true;
         const controller = input._remoteEntityAbort = new AbortController();
-        const active = () => !controller.signal.aborted && document.activeElement === input;
+        const active = () => !controller.signal.aborted && pickerHasFocus(input);
         input._remoteEntityTimer = setTimeout(async () => {
             await input._remoteEntityRequest;
             if (!active()) return;
-            let received = 0;
-            let nextRefresh = 1;
-            input._remoteEntityRequest = entityCatalog.search(query, domains, {
-                signal: controller.signal,
-                onPage(records) {
-                    if (!active()) return controller.abort();
-                    records.forEach(rememberEntityRecord);
-                    received += records.length;
-                    // Show the first page promptly without rebuilding a large
-                    // list for every subsequent batch of 25.
-                    if (received >= nextRefresh) {
-                        nextRefresh = received * 2;
-                        refreshEntityDatalist(input);
+            input._remoteEntityRequest = entityCatalog.searchPage(query, domains, { area, signal: controller.signal }, cursor)
+                .then(page => {
+                    if (!active()) return;
+                    const ids: Set<string> = input._entityIds ?? new Set<string>();
+                    for (const record of page.entities) {
+                        rememberEntityRecord(record);
+                        ids.add(record.entity_id);
                     }
-                },
-            }).then(records => {
-                if (!active()) return;
-                records.slice(received).forEach(rememberEntityRecord);
-                if (query) {
-                    input._entityCatalogCache[key] = records;
-                } else {
-                    const ids = new Set(records.map(record => record.entity_id));
-                    catalogs.set(domainKey, { ids, expires: Date.now() + 60000 });
                     input._entityIds = ids;
-                }
-            }).catch(error => {
-                if (!active()) return;
-                input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                    ? "Update the EspControl integration to browse entities, or enter an entity ID."
-                    : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
-            });
+                    input._remoteEntityNextCursor = page.next_cursor;
+                })
+                .catch(error => {
+                    if (!active()) return;
+                    input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                        ? "Update the EspControl integration to browse entities, or enter an entity ID."
+                        : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
+                });
             await input._remoteEntityRequest;
             if (!active()) return;
             input._remoteEntityLoading = false;
             refreshEntityDatalist(input);
-        }, 180);
+        }, cursor ? 0 : 180);
     }
     function refreshEntityDatalist(this: any, input?: any) {
-        if (!input || document.activeElement !== input) return;
+        if (!input || !pickerHasFocus(input)) return;
         ensureEntityDropdown(input);
         var dropdown: any = input._entityDropdown;
         if (!dropdown)
@@ -320,7 +305,31 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         dropdown.replaceChildren();
         scheduleEntitySearch(input, remoteQuery);
         const query = remoteQuery.toLowerCase();
-        const items = entitySuggestions(input._entityDomains, query, input._entityIds);
+        const area = input._entityArea || "";
+        const areas = [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
+        if (area && !areas.includes(area)) areas.unshift(area);
+        const allItems = entitySuggestions(input._entityDomains, query, input._entityIds);
+        const items = area ? allItems.filter(item => item.location === area) : allItems;
+        if (entityCatalog && areas.length) {
+            const room = document.createElement("select");
+            room.setAttribute("aria-label", "Filter Home Assistant entities by room");
+            room.className = "sp-entity-catalog-retry";
+            room.add(new Option("All rooms", ""));
+            for (const name of areas) room.add(new Option(name, name));
+            room.value = area;
+            room.addEventListener("change", () => {
+                input._entityArea = room.value;
+                input._entityDropdown.scrollTop = 0;
+                input.focus();
+                refreshEntityDatalist(input);
+            });
+            room.addEventListener("blur", () => {
+                queueMicrotask(() => {
+                    if (!pickerHasFocus(input)) closeEntityDropdown(input);
+                });
+            });
+            dropdown.appendChild(room);
+        }
         const groups = document.createElement("div");
         dropdown.appendChild(groups);
         let group: HTMLElement;
@@ -403,6 +412,18 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
+        if (!input._remoteEntityLoading && !input._remoteEntityError &&
+            Number.isInteger(input._remoteEntityNextCursor)) {
+            const more = document.createElement("button");
+            more.type = "button";
+            more.className = "sp-entity-catalog-retry";
+            more.textContent = "More results";
+            more.addEventListener("click", () => {
+                scheduleEntitySearch(input, remoteQuery, input._remoteEntityNextCursor);
+                refreshEntityDatalist(input);
+            });
+            dropdown.appendChild(more);
+        }
         const open = !!(items.length || input._remoteEntityKey);
         dropdown.classList.toggle("sp-open", open);
         input.setAttribute("aria-expanded", String(open));
@@ -413,7 +434,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!input || input._entitySuggestionsAttached) return input;
         input._entityDomains = domains || [];
         input._entitySuggestionsAttached = true;
-        input._entityCatalogCache = {};
         input._remoteEntityKey = "";
         // Build the wrapper after the caller attaches the field. Moving an
         // already focused input into it would interrupt the first keystroke.
@@ -421,7 +441,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         function openPicker() {
             ensureEntityDropdown(input);
             // Browsing an already configured field must not change its ID.
-            input._entityBrowsing = true;
+            if (!input._entityDropdown.classList.contains("sp-open")) input._entityBrowsing = true;
             input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
         }
@@ -435,7 +455,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             refreshEntityDatalist(input);
         });
         function closeAfterBlur() {
-            if (document.activeElement === input) return;
+            if (pickerHasFocus(input)) return;
             // Collapsing the inline list moves nearby controls. Keep the pressed
             // control in place until the browser has delivered its click.
             if (document.body.matches(":active")) {
