@@ -33,6 +33,21 @@ describe("browserless application contracts", () => {
     runApplicationContextTests();
   });
 
+  test("repeated settings updates share one minute-aligned preview timer", t => {
+    const { createAppStatusPreviewFeature } = loadTypescriptTest("src/webserver/application/app_status_preview.ts");
+    const timers = new Map();
+    t.mock.method(global, "setTimeout", (callback, delay) => {
+      const id = Symbol();
+      timers.set(id, { callback, delay });
+      return id;
+    });
+    t.mock.method(global, "clearTimeout", id => timers.delete(id));
+    const preview = createAppStatusPreviewFeature({ els: {} }, { now: () => new Date(12500) }, {}, {}, {});
+    for (let i = 0; i < 10; i++) preview.updateClock();
+    assert.equal(timers.size, 1);
+    assert.equal([...timers.values()][0].delay, 47550);
+  });
+
   test("owns entity catalogue helpers as one explicit service", () => {
     const entities = createEntityStateFeature({
       actionCardStateEntity: () => "",
@@ -1065,7 +1080,7 @@ describe("browserless application contracts", () => {
     assert.match(context, /readonly iconPicker: ButtonSettingsIconPickerFeature/);
     // Custom icon support comes from the capabilities request the native
     // configuration client already makes, not a separate startup request.
-    assert.match(entry, /createButtonSettingsIconPickerFeature\(dom\.document, \(\) => preview\.render\(\),\s*\(\) => nativePanelConfig\.customIcons\(\)\)/);
+    assert.match(entry, /createButtonSettingsIconPickerFeature\(dom\.document, \(\) => preview\.renderDraft\(\),\s*\(\) => nativePanelConfig\.customIcons\(\)\)/);
     assert.doesNotMatch(entry, /installGlobals\(installButtonSettingsIconPickerModule/);
     assert.doesNotMatch(globals, /\bvar initIconPicker:/);
   });

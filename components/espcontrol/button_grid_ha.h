@@ -8,6 +8,8 @@
 #include <utility>
 #include <vector>
 
+#include "esphome/components/api/homeassistant_service.h"
+#include "esphome/components/lvgl/lvgl_esphome.h"
 #include "ha_read_coordinator.h"
 #include "home_assistant_binding_service.h"
 #include "external_memory_allocator.h"
@@ -304,6 +306,9 @@ inline bool ha_action_send(esphome::api::HomeassistantActionRequest &req) {
   esphome::api::global_api_server->send_homeassistant_action(req);
   return true;
 }
+
+#include "trigger_card_event.h"
+
 
 inline bool ha_send_entity_action(const std::string &entity_id,
                                   const char *service) {

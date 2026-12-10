@@ -5,17 +5,20 @@ api:
       variables:
         entity_id: string
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.execute:
             id: open_entity_modal
             entity_id: !lambda 'return entity_id;'
     - action: close_modal
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.stop: remote_navigate
         - lambda: 'espcontrol_close_modal();'
     - action: close_subpage
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.stop: remote_navigate
@@ -24,7 +27,56 @@ api:
       variables:
         label: string
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.stop: open_entity_modal
         - script.execute:
             id: open_remote_subpage
             label: !lambda 'return label;'
+
+    - action: request_open_modal
+      supports_response: optional
+      variables:
+        entity_id: string
+      then: !include
+        file: api_navigation_receipt.yaml
+        vars: { intent: CONTROL, value: entity_id }
+    - action: request_open_subpage
+      supports_response: optional
+      variables:
+        label: string
+      then: !include
+        file: api_navigation_receipt.yaml
+        vars: { intent: SUBPAGE, value: label }
+    - action: request_open_page
+      supports_response: optional
+      variables:
+        page_key: string
+      then: !include
+        file: api_navigation_receipt.yaml
+        vars: { intent: PAGE_KEY, value: page_key }
+    - action: list_panel_pages
+      supports_response: only
+      variables:
+        cursor: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["version"] = 1;
+              auto *scene = espcontrol::application_scene_navigation();
+              espcontrol::PanelPageChoices result;
+              if (!scene || cursor < 0 || cursor > 1024 ||
+                  !scene->list_panel_pages(cursor, result)) {
+                root["status"] = "not_ready";
+                return;
+              }
+              root["status"] = "ok";
+              auto pages = root["pages"].to<JsonArray>();
+              for (const auto &page : result.pages) {
+                auto entry = pages.add<JsonObject>();
+                entry["key"] = page.key;
+                entry["path"] = page.path;
+              }
+              if (result.more)
+                root["next_cursor"] = cursor + result.pages.size();
+              else
+                root["next_cursor"] = nullptr;

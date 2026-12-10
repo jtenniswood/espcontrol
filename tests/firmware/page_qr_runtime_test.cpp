@@ -275,6 +275,31 @@ void reentrant() {
     assert(runtime.shutdown());
   }
 }
+void deferred_resets() {
+  Arena arena;
+  Origin origin;
+  Encoder encoder;
+  Frames frames;
+  Runtime runtime(arena, encoder, frames, origin, 2);
+  assert(runtime.initialize());
+  for (int i = 0; i < 1000; ++i) runtime.loop();
+  assert(!frames.waits);
+  assert(runtime.bind(1, origin.token(1), "AAAA") && runtime.size(1, origin.token(1), 132, true));
+  frames.held = true;
+  runtime.loop();
+  assert(frames.waits == 1 && encoder.calls == 0);
+  frames.held = false;
+  frames.assign_hook = [&] {
+    // The pass has already visited slot zero. It still needs a later pass.
+    assert(runtime.bind(0, origin.token(), "BBBB") && runtime.size(0, origin.token(), 132, true));
+  };
+  runtime.loop();
+  frames.assign_hook = {};
+  assert(frames.shown[1] && !frames.shown[0]);
+  runtime.loop();
+  assert(frames.shown[0] && encoder.calls == 2);
+  assert(runtime.shutdown());
+}
 void exhaustion() {
   Arena arena;
   Origin origin;
@@ -297,5 +322,6 @@ int main() {
   for (const auto& profile : espcontrol::DEVICE_UI_PROFILES) lifecycle(profile.slot_count);
   failures();
   reentrant();
+  deferred_resets();
   exhaustion();
 }

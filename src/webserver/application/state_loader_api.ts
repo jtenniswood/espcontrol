@@ -1,3 +1,4 @@
+import { eventStreamEnabled } from "../api/panel_fetch";
 import { state } from "../state/app_instance";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { ENTITY_CATALOG } from "../generated/entity_catalog";
@@ -60,14 +61,6 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
         syncUi: syncC6FirmwareUi,
     } = c6Firmware;
     // ── State Loader API ──────────────────────────────────────────────────
-    function eventStreamEnabled(this: any) {
-        try {
-            return new URLSearchParams(window.location.search).get("events") === "1";
-        }
-        catch (_) {
-            return false;
-        }
-    }
     function cardStateEntities(this: any) {
         return entityStateItems(ENTITY_CATALOG.groups.card)
             .concat(entityStateItemsForSlots(ENTITY_CATALOG.groups.card_slot));

@@ -21,6 +21,8 @@ int main() {
   assert(writer.append_subpage(1, bytes(children.c_str()), children.size()) == PanelConfigStatus::OK);
   const std::string webhook = "https://lan.invalid/private;Webhook;Auto;Auto;;;webhook;;";
   assert(writer.append_button(2, bytes(webhook.c_str()), webhook.size()) == PanelConfigStatus::OK);
+  const std::string action = "scene.dinner;Dinner;Auto;Auto;scene.turn_on;;action;;";
+  assert(writer.append_button(3, bytes(action.c_str()), action.size()) == PanelConfigStatus::OK);
   size_t size = 0;
   assert(writer.finish(&size) == PanelConfigStatus::OK);
 
@@ -37,13 +39,14 @@ int main() {
   std::set<std::string> found;
   assert(visit_panel_entity_references(reader, [&](uint16_t page, uint16_t card, uint16_t slot,
       std::string_view label, std::string_view field, std::string_view entity) {
-    assert(card && slot == 1);
-    assert((page == 0 && label == "Kitchen" && field == "sensor") ||
-        (page != 0 && label == "Temperature" && field == "entity"));
+    assert(card);
+    assert((page == 0 && slot == 1 && label == "Kitchen" && field == "sensor") ||
+        (page != 0 && slot == 1 && label == "Temperature" && field == "entity") ||
+        (page == 0 && slot == 3 && label == "Dinner" && field == "entity"));
     found.emplace(entity);
     return true;
   }));
-  assert((found == std::set<std::string>{"binary_sensor.cooking", "sensor.oven"}));
+  assert((found == std::set<std::string>{"binary_sensor.cooking", "scene.dinner", "sensor.oven"}));
   assert(!is_ha_reference("https://lan.invalid/private"));
   assert(!is_ha_reference("..") && !is_ha_reference("sensor."));
 }

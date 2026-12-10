@@ -68,6 +68,7 @@ import {
 import {
     applySubpagePresetConfig,
     normalizeSubpageOptions,
+    savedSubpageEntity,
     subpageKind,
 } from "./config_subpage_options";
 import {
@@ -532,6 +533,7 @@ export function createConfigCodecFeature(
     function buttonConfigChangedByNormalize(this: any, raw?: any) {
         var before: any = EspControlModel.cloneCardConfig(raw || {});
         var after: any = normalizeButtonConfig(EspControlModel.cloneCardConfig(before));
+        after.entity = savedSubpageEntity(after);
         return EspControlModel.cardConfigChanged(before, after);
     }
     function trimConfigFields(this: any, fields?: any) {
@@ -778,7 +780,7 @@ export function createConfigCodecFeature(
         }
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
         return trimConfigFields([
-            (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : (b && b.entity || ""),
+            (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : savedSubpageEntity(b),
             label,
             icon,
             iconOn,
