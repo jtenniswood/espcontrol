@@ -79,8 +79,12 @@ def generate(output):
         pen = TTGlyphPen(None)
         outline.replay(pen)
         name = f"icon{codepoint:X}"
-        glyphs[name] = pen.glyph()
-        metrics[name] = source_metrics[source_name]
+        glyph = pen.glyph()
+        glyph.recalcBounds(None)
+        glyphs[name] = glyph
+        # The source font's stored bounds can differ from the outline bounds.
+        # Align the side bearing to the new bounds to preserve the drawn origin.
+        metrics[name] = (source_metrics[source_name][0], glyph.xMin)
         cmap[codepoint] = name
 
     family = "EspControl Icons"
