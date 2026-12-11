@@ -27,8 +27,13 @@ SOURCE_FONT = ASSETS / "fonts" / f"materialdesignicons-webfont-{MDI_VERSION}.ttf
 PLAYBACK_ICONS = {
     0xF5000: "play",
     0xF5001: "pause",
-    0xF5002: "skip-next",
-    0xF5003: "skip-previous",
+    0xF5002: "skip-previous",
+    0xF5003: "skip-next",
+}
+SOLID_CONTROL_ICONS = {
+    "close", "minus", "plus",
+    "pause", "play", "play-pause", "repeat", "repeat-once", "shuffle",
+    "skip-next", "skip-previous", "stop", "volume-high", "volume-off",
 }
 
 
@@ -71,8 +76,7 @@ def generate(output):
         if source_name not in source_glyphs:
             raise ValueError(f"No Pictogrammers icon for U+{codepoint:X}: {source_name}")
         outlined = f"{source_name}-outline"
-        # Keep the close and adjustment controls visually solid.
-        if source_name not in {"close", "minus", "plus"} and outlined in source_glyphs:
+        if source_name not in SOLID_CONTROL_ICONS and outlined in source_glyphs:
             source_name = outlined
 
         outline = DecomposingRecordingPen(source_glyphs)
