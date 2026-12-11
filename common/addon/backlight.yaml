@@ -535,7 +535,11 @@ script:
               lv_scr_act() == id(ha_setup_page)->obj ||
               lv_scr_act() == id(ha_actions_page)->obj ||
               lv_scr_act() == id(button_setup_page)->obj;
-          const bool onboarding = id(connectivity_setup_display_active) ||
+          const bool onboarding =
+          #if defined(USE_WIFI) && !defined(USE_ETHERNET)
+                                  !wifi::global_wifi_component->is_connected() ||
+          #endif
+                                  id(connectivity_setup_display_active) ||
                                   (id(button_order).state.empty() && setup_page_active);
           const bool waiting_for_time = !onboarding && screen_schedule_waiting_for_time(
               id(screen_schedule_trigger).state, id(schedule_enabled).state, now.is_valid());

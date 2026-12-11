@@ -505,6 +505,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "z-index:61;background:var(--bg);padding-block:6px}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +
+        ".sp-wifi-form{display:grid;gap:16px}.sp-wifi-form .sp-info-panel{margin:0}.sp-wifi-form small{color:var(--text2);margin-top:-8px}" +
+        ".sp-wifi-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:12px}" +
+        ".sp-wifi-actions p{flex:1 1 160px;margin:0;color:var(--text2)}.sp-wifi-actions p:empty{display:none}" +
         ".sp-toggle-row{display:flex;align-items:center;justify-content:space-between;" +
         "min-height:36px;margin-bottom:14px}" +
         ".sp-alarm-pin-divider{border:0;border-top:1px solid var(--border);margin:0 0 16px}" +

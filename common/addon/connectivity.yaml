@@ -40,19 +40,23 @@ wifi:
     - delay: 200ms
     - if:
         condition:
-          lambda: 'return ha_api_state_connected();'
+          wifi.connected:
         then:
-          - script.execute: navigate_after_api
-        else:
           - if:
               condition:
-                lambda: 'return id(button_order).state.empty();'
+                lambda: 'return ha_api_state_connected();'
               then:
-                - script.execute: clock_bar_hide
-                - lvgl.page.show: ha_setup_page
-                - script.execute: setup_screen_dim
-              else:
                 - script.execute: navigate_after_api
+              else:
+                - if:
+                    condition:
+                      lambda: 'return id(button_order).state.empty();'
+                    then:
+                      - script.execute: clock_bar_hide
+                      - lvgl.page.show: ha_setup_page
+                      - script.execute: setup_screen_dim
+                    else:
+                      - script.execute: navigate_after_api
   on_disconnect:
     - script.execute: network_status_refresh
     - lambda: |-
@@ -63,8 +67,8 @@ wifi:
           lambda: |-
             // A factory device has no saved network to reconnect to. Keep its
             // AP instructions on screen indefinitely instead of entering the
-            // delayed 60-second reconnect flow.
-            return !id(boot_grace_period) &&
+            // reconnect flow.
+            return !id(boot_grace_period) && !id(connectivity_setup_display_active) &&
                    wifi::global_wifi_component->has_sta();
         then:
           - script.execute: wifi_reconnect_flow
@@ -90,18 +94,6 @@ script:
                         - lvgl.page.show: ha_actions_page
                       else:
                         - script.execute: navigate_after_api
-
-  - id: wifi_show_reconnecting
-    mode: restart
-    then:
-      - script.execute: clock_bar_hide
-      - lambda: |-
-          lv_label_set_text(id(wifi_setup_title), espcontrol_i18n("WiFi Disconnected"));
-          lv_label_set_text(
-              id(wifi_setup_instructions),
-              espcontrol_i18n("Trying to reconnect\nto your saved network"));
-      - lvgl.page.show: wifi_setup_page
-      - script.execute: setup_screen_dim
 
   - id: wifi_show_hotspot_setup
     mode: restart
@@ -135,28 +127,6 @@ script:
           transition_length: 500ms
       - script.execute: setup_screen_dim
 
-  - id: wifi_reconnect_flow
-    mode: restart
-    then:
-      - if:
-          condition:
-            lambda: 'return wifi::global_wifi_component->has_sta();'
-          then:
-            - delay: 60s
-            - if:
-                condition:
-                  not:
-                    wifi.connected:
-                then:
-                  - script.execute: wifi_show_reconnecting
-                  - delay: 30s
-                  - if:
-                      condition:
-                        not:
-                          wifi.connected:
-                      then:
-                        - script.execute: wifi_show_hotspot_setup
-
   - id: navigate_after_api
     mode: restart
     then:
@@ -187,3 +157,18 @@ script:
             - script.execute: clock_bar_hide
             - lvgl.page.show: button_setup_page
             - script.execute: setup_screen_dim
+
+# Follow the actual portal lifecycle even if repeated station failures restart
+# the reconnect timer, or a custom AP timeout differs from the default.
+interval:
+  - interval: 1s
+    then:
+      - if:
+          condition:
+            lambda: |-
+              return captive_portal::global_captive_portal->is_active() &&
+                     wifi::global_wifi_component->has_sta() &&
+                     !id(connectivity_setup_display_active);
+          then:
+            - script.stop: wifi_reconnect_flow
+            - script.execute: wifi_show_hotspot_setup
