@@ -71,8 +71,8 @@ def generate(output):
         if source_name not in source_glyphs:
             raise ValueError(f"No Pictogrammers icon for U+{codepoint:X}: {source_name}")
         outlined = f"{source_name}-outline"
-        # The modal dismiss control uses the solid Pictogrammers close mark.
-        if source_name != "close" and outlined in source_glyphs:
+        # Keep the close and adjustment controls visually solid.
+        if source_name not in {"close", "minus", "plus"} and outlined in source_glyphs:
             source_name = outlined
 
         outline = DecomposingRecordingPen(source_glyphs)
