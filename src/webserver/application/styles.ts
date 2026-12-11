@@ -39,7 +39,6 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-page{display:none}.sp-page.active{display:block}" +
         ".sp-support-btn{position:fixed;right:28px;bottom:28px;z-index:150;display:inline-block;line-height:0}" +
         ".sp-support-link{display:block;width:214px;height:60px;border-radius:999px;overflow:hidden;text-indent:-9999px;white-space:nowrap}" +
-        "@media(max-width:1564px){.sp-support-btn{position:static;display:block;width:fit-content;margin:16px auto 28px}}" +
         ".sp-support-btn.sp-support-hidden{display:none}" +
         ".fade-in{animation:fadeIn .3s ease}" +
         "@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}" +
@@ -365,9 +364,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "letter-spacing:-.01em}" +
         ".card-header{display:flex;justify-content:space-between;align-items:center;" +
         "cursor:pointer;user-select:none;" +
-        "min-height:52px;margin:0 -20px;padding:0 20px;gap:8px;scroll-margin-top:64px}" +
+        "min-height:58px;margin:0 -20px;padding:0 20px;gap:8px;scroll-margin-top:64px}" +
         ".card-header h3{margin:0;flex:1;min-width:0}" +
-        ".card-header h3 button{display:block;width:100%;min-height:48px;text-align:left;background:none;" +
+        ".card-header h3 button{display:block;width:100%;min-height:54px;text-align:left;background:none;" +
         "color:inherit;font:inherit;letter-spacing:inherit;border:0;padding:6px 0;cursor:pointer;overflow-wrap:anywhere}" +
         ".card-body{padding-top:8px}" +
         ".sp-diagnostics-hint{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;" +
