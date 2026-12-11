@@ -1874,6 +1874,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool media_placeholder{false};
     bool image_bound{false};
     PageImageTileStatus image_status{PageImageTileStatus::UNAVAILABLE};
+    uint32_t image_age_seconds{UINT32_MAX};
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
@@ -2715,6 +2716,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (kind == BasicCardKind::IMAGE && image_tiles_) {
       const auto frame = image_tiles_->surface(shell.token);
       return frame.policy.bound != shell.image_bound || frame.policy.status != shell.image_status ||
+             frame.policy.age_seconds != shell.image_age_seconds ||
              (frame.source ? frame.policy.asset : 0) != shell.cover_asset;
     }
     return kind == BasicCardKind::MEDIA_COVER_ART && artwork_ &&
@@ -2731,6 +2733,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto surface = image_tiles_->surface(shell.token);
     shell.image_bound = surface.policy.bound;
     shell.image_status = surface.policy.status;
+    shell.image_age_seconds = surface.policy.age_seconds;
     const bool ready =
         surface.source && surface.policy.asset && surface.policy.status == PageImageTileStatus::READY;
     // Reuse the image draw surface for the full loading background below the

@@ -5905,7 +5905,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
       add(1, ";Rooms;Home;Auto;indicator;;subpage;;");
       add(2,
           "camera.front;;Auto;Auto;;;image;;image_modal_refresh_mode=activity,image_modal_refresh_trigger="
-          "binary_sensor.motion");
+          "binary_sensor.motion,supporting_information=age");
       add(3, "camera.other;Configured;Lightbulb;Auto;;;image;;image_label,image_icon,image_modal_mode=fit");
       add(4, "image.still;Still;Auto;Auto;indicator;;subpage;;subpage_kind=image");
       add(5, ";;;;;;image;;");
@@ -6131,6 +6131,17 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_get_width(widgets[1].forecast) == lv_obj_get_width(widgets[1].button));
     assert(lv_obj_get_style_text_color(widgets[2].label, LV_PART_MAIN).red == 255);
     assert(actions.paint_reads > 0);
+
+    // Elapsed time alone repaints the age caption without starting another download.
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "0 s") == 0);
+    const auto original_asset = tiles.snapshot(front).asset;
+    view.paints.fill(0);
+    fan_status_tick += 1000;
+    tiles.loop();
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(widgets[1].value), "1 s") == 0);
+    assert(view.paints[1] == 1 && !view.paints[2] && requests.starts == 2 &&
+           tiles.snapshot(front).asset == original_asset);
     // Starting a refresh keeps the old pixels. Completing one request must
     // paint only that tile, even though both pool observers changed revision.
     view.paints.fill(0);
