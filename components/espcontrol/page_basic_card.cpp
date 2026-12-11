@@ -1934,6 +1934,8 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       return;
     }
     if (kind == BasicCardKind::CLEANING && card.cleaning.mode == cleaning::Mode::STATUS) return;
+    const bool cover_status = kind == BasicCardKind::COVER || kind == BasicCardKind::COVER_TOGGLE ||
+                              kind == BasicCardKind::COVER_COMMAND;
     const auto primary = find(state, handle, card.entity);
     if (!available(primary) || primary.value.empty()) {
       result.sublabel = translated("Unavailable");
@@ -1944,10 +1946,24 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
       const auto* caption = cleaning::state_label(primary.value, card.cleaning.mower);
       result.sublabel = translated(caption ? caption : "Unknown");
     } else {
-      format_reading(primary.value);
+      const char* cover_caption = nullptr;
+      if (cover_status) {
+        for (const auto& [report, caption] : {
+               std::pair{"open", "Open"}, {"opening", "Opening"}, {"closed", "Closed"}, {"closing", "Closing"}}) {
+          if (equal_state(primary.value, report)) {
+            cover_caption = caption;
+            break;
+          }
+        }
+      }
+      if (cover_caption) {
+        result.sublabel = translated(cover_caption);
+        result.formatted_sublabel = false;
+      } else {
+        format_reading(primary.value);
+      }
     }
-    stable_title(card.entity, kind == BasicCardKind::COVER || kind == BasicCardKind::COVER_TOGGLE ||
-                              kind == BasicCardKind::COVER_COMMAND ? "Cover" : "Status");
+    stable_title(card.entity, cover_status ? "Cover" : "Status");
   } else if (detail == Detail::POSITION || detail == Detail::TILT) {
     if (kind == BasicCardKind::COVER && card.hide_sublabel) return;
     const auto primary = find(state, handle, card.entity);

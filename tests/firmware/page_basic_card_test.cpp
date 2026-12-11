@@ -960,6 +960,38 @@ void calendar_profile(const DeviceUiLimits& limits) {
                     "--") == 0);
   }
 }
+void cover_status_translation_profile(const DeviceUiLimits& limits) {
+  Fixture fixture(limits, "cover.room;Shutter;Auto;Auto;modal;;cover;0;label_display=status");
+  BasicCardDefinition definition;
+  assert(prepare_basic_card(fixture.store, 0, definition));
+  assert(definition.kind == BasicCardKind::COVER &&
+         definition.supporting_information == BasicSupportingInformation::STATUS);
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {64, 64, 2048});
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(fixture.store);
+  const auto translate = [](const char* key) -> const char* {
+    if (std::strcmp(key, "Open") == 0) return "Offen";
+    if (std::strcmp(key, "Opening") == 0) return "Öffnet";
+    if (std::strcmp(key, "Closed") == 0) return "Geschlossen";
+    if (std::strcmp(key, "Closing") == 0) return "Schließt";
+    if (std::strcmp(key, "Unavailable") == 0) return "Nicht verfügbar";
+    return nullptr;
+  };
+  for (const auto& [report, caption] : {
+         std::pair{"open", "Offen"}, {"opening", "Öffnet"}, {"closed", "Geschlossen"},
+         {"closing", "Schließt"}, {"unavailable", "Nicht verfügbar"}, {"calibrating", "Calibrating"}}) {
+    subscriptions.send("cover.room", "", report);
+    const auto value = read_basic_card(definition, {17, 0}, state, 2, "°C", translate);
+    assert(value.label == "Shutter" && value.supporting_text() == caption);
+  }
+  subscriptions.send("cover.room", "", "closing");
+  const auto fallback = read_basic_card(definition, {17, 0}, state);
+  assert(fallback.supporting_text() == "Closing");
+}
+
 void cover_command_profile(const DeviceUiLimits& limits) {
   struct Mode {
     const char* name;
@@ -2245,6 +2277,7 @@ int main() {
     status_actions_profile(limits);
     control_profile(limits);
     indicator_eligibility(limits);
+    cover_status_translation_profile(limits);
     cover_command_profile(limits);
     cover_toggle_profile(limits);
     access_profile(limits);
