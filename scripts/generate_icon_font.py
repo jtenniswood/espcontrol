@@ -30,7 +30,10 @@ PLAYBACK_ICONS = {
     0xF5002: "skip-previous",
     0xF5003: "skip-next",
 }
-SOLID_CONTROL_ICONS = {
+SOLID_UI_ICONS = {
+    # Startup, setup, and firmware progress screens.
+    "check", "cog", "ethernet", "home-assistant", "progress-clock", "wifi", "wifi-strength-4",
+    # Modal, adjustment, and media controls.
     "close", "minus", "plus",
     "pause", "play", "play-pause", "repeat", "repeat-once", "shuffle",
     "skip-next", "skip-previous", "stop", "volume-high", "volume-off",
@@ -76,7 +79,7 @@ def generate(output):
         if source_name not in source_glyphs:
             raise ValueError(f"No Pictogrammers icon for U+{codepoint:X}: {source_name}")
         outlined = f"{source_name}-outline"
-        if source_name not in SOLID_CONTROL_ICONS and outlined in source_glyphs:
+        if source_name not in SOLID_UI_ICONS and outlined in source_glyphs:
             source_name = outlined
 
         outline = DecomposingRecordingPen(source_glyphs)
