@@ -100,6 +100,7 @@ import { createBackupFeature } from "./features/backup";
 import { createBackupContractFeature } from "./application/backup_contract";
 import { createAppBackupFeature } from "./application/app_backup";
 import { createAppStatusPreviewFeature, type AppStatusPreviewFeature } from "./application/app_status_preview";
+import { buildWifiSettingsCard } from "./application/wifi_settings";
 import { createPanelIdentityFeature } from "./application/panel_identity";
 import { createAppTitleFeature } from "./application/app_title";
 import { createAppConfigEventsFeature } from "./application/app_config_events";
@@ -964,6 +965,14 @@ function composeApplicationContext(): ApplicationContext {
   );
   const systemSection = createSettingsSystemSectionFeature({
     buildIdentityCard: identity.buildCard,
+    buildWifiCard: () => buildWifiSettingsCard(dom.fetch, fields.makeCollapsibleCard, async () => {
+      const response = await requestApi.postButtonPress("Apply Configuration");
+      if (!response?.ok) throw new Error("Wi-Fi saved. Restart the panel to connect.");
+    }, async () => {
+      if (shell.isConfigLocked()) throw new Error("Wait for the current panel operation to finish.");
+      await requestApi.postQueue;
+      if (requestApi.postQueueError) throw new Error("Reload the editor before changing Wi-Fi.");
+    }, settingsUi.infoPanel),
     nativePanelConfig,
     exportBackup: backupApplication.exportConfig,
     importBackup: backupApplication.importConfig,

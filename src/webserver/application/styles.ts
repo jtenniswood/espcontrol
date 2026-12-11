@@ -373,6 +373,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".card-header h3{margin:0;flex:1;min-width:0}" +
         ".card-header h3 button{display:block;width:100%;min-height:54px;text-align:left;background:none;" +
         "color:inherit;font:inherit;letter-spacing:inherit;border:0;padding:6px 0;cursor:pointer;overflow-wrap:anywhere}" +
+        "#sp-device .sp-config>.card>.card-header{min-height:66px}" +
+        "#sp-device .sp-config>.card>.card-header h3 button{min-height:62px}" +
         ".card-body{padding-top:8px}" +
         ".sp-diagnostics-hint{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;" +
         "background:var(--accent-soft);color:var(--accent-hover);border:1px solid var(--accent);" +
@@ -508,6 +510,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "z-index:61;background:var(--bg);padding-block:6px}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +
+        ".sp-wifi-form{display:grid;gap:16px}.sp-wifi-form .sp-info-panel{margin:0}.sp-wifi-form small{color:var(--text2);margin-top:-8px}" +
+        ".sp-wifi-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:12px}" +
+        ".sp-wifi-actions p{flex:1 1 160px;margin:0;color:var(--text2)}.sp-wifi-actions p:empty{display:none}" +
         ".sp-toggle-row{display:flex;align-items:center;justify-content:space-between;" +
         "min-height:36px;margin-bottom:14px}" +
         ".sp-alarm-pin-divider{border:0;border-top:1px solid var(--border);margin:0 0 16px}" +

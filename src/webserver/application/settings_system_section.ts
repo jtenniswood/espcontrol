@@ -28,6 +28,7 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
+    buildWifiCard?(): HTMLElement;
     buildIdentityCard?(): HTMLElement;
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
@@ -609,8 +610,9 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant Settings", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
         return {
+            wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
             diagnosticsCard: buildDiagnosticsCard(makeCollapsibleCard, createActionButton, toggleRow, requestApi.postSwitch),
