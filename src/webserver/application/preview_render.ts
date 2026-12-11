@@ -1,3 +1,4 @@
+import { additionalSupportingMode, additionalSupportingSample } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import { cardContractCard } from "../generated/card_contract";
@@ -232,7 +233,9 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 return;
             }
             var iconName: any = resolveIcon(b);
-            var label: any = b.label || b.entity || "Configure";
+            const label = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE
+                ? b.label || b.sensor || "Sensor"
+                : b.label || b.entity || "Configure";
             var color: any = defaultCardBackgroundColor(b.type || "", state);
             var previewTypeDef: any = dependencies.cards.definitions[b.type || ""] || null;
             if (previewTypeDef && c.isSub && !buttonTypeRegistryValue(previewTypeDef, "allowInSubpage", false)) {
@@ -255,9 +258,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 })
                 : null;
             var btn: any = document.createElement("div");
+            const cardSizeClass = sizeClass(slotSz);
             btn.className = "sp-btn" +
                 (typePreview && typePreview.buttonClass ? " " + typePreview.buttonClass : "") +
-                sizeClass(slotSz) +
+                (cardSizeClass || " sp-btn-compact") +
                 (c.selected.indexOf(slot) !== -1 ? " sp-selected" : "");
             btn.style.backgroundColor = "#" + (cardOffColor || color);
             btn.style.setProperty("--card-active-color", "#" + (cardOnColor || state.onColor || WEB_UI_COLORS.primary));
@@ -288,13 +292,29 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 : '';
             var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
             var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
+            const supportingMode = additionalSupportingMode(b);
+            const detail = additionalSupportingSample(b, supportingMode);
+            if (detail && b.type !== "image") {
+                labelHtml = '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' +
+                    escHtml(b.type === "weather" ? "Cloudy" : label) + '</span><span class="sp-card-sublabel sp-card-sublabel-line">' +
+                    escHtml(detail) + '</span></span>';
+                if (supportingMode === "reading")
+                    iconHtml = '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>';
+            } else if (supportingMode === "off" && ["light_brightness", "light_temperature", "fan_speed", "fan_preset", "slider"].includes(b.type)) {
+                labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
+            } else if (supportingMode === "off" && (b.type === "vacuum" || b.type === "lawn_mower") && b.sensor === "status") {
+                labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
+            } else if (supportingMode === "off" && b.type === "action" &&
+                       ["select.select_option", "input_select.select_option"].includes(b.sensor)) {
+                labelHtml = '<span class="sp-btn-label">' + escHtml(label) + '</span>';
+            }
             btn.innerHTML =
                 sensorBadge +
                     iconHtml +
                     labelHtml;
             // Offer renaming only when the preview displays a name that can be saved.
             if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
-                previewHtmlValue(typePreview, "labelEditable", true)) {
+                ((detail && b.type !== "weather") || previewHtmlValue(typePreview, "labelEditable", true))) {
                 makeTitleEditable(btn, b.type === "image");
             }
             appendResizeHandle(btn);

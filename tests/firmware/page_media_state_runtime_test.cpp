@@ -315,6 +315,38 @@ void playback_survives_navigation_and_replacement() {
   assert(!runtime.playback({42, 0}, "media_player.room", snapshot));
   runtime.loop();
 }
+void position_title_follows_content() {
+  Arena arena;
+  Transport transport;
+  Fixture first(60, "media_player.room", {"position", "play_pause", "next"},
+                {"supporting_information=track_title", "", ""});
+  Fixture replacement(61, "media_player.room", {"position", "play_pause", "next"},
+                      {"supporting_information=track_title", "", ""});
+  PageMediaStateRuntime media(arena, transport);
+  assert(media.prepare(first.store));
+  media.activate_prepared(first.store);
+  const auto player = "media_player.room";
+  media.observed(60, player, "", "playing", false);
+  media.observed(60, player, "media_content_id", "track:1", false);
+  media.observed(60, player, "media_title", "First", false);
+  media.loop();
+  assert(media.current({60, 0}, player, "media_title") && transport.requests == 0);
+  assert(media.prepare(replacement.store));
+  media.activate_prepared(replacement.store);
+  media.observed(61, player, "media_content_id", "", false);
+  media.observed(61, player, "media_content_id", "track:2", false);
+  assert(!media.current({61, 0}, player, "media_title"));
+  media.loop();
+  assert(transport.requests == 1);
+  media.observed(61, player, "media_title", "Second", false);
+  media.observed(61, player, "media_content_id", "track:2", false);
+  media.loop();
+  assert(media.current({61, 0}, player, "media_title") && transport.requests == 1);
+  media.observed(61, player, "media_content_id", "track:3", false);
+  media.observed(61, player, "media_title", "Third", false);
+  media.loop();
+  assert(media.current({61, 0}, player, "media_title") && transport.requests == 1);
+}
 void shared_cache_metadata_lifecycle() {
   Arena arena;
   Transport transport;
@@ -838,6 +870,7 @@ int main() {
   secondary_routes_and_picture_freshness();
   duplicate_and_legacy_cover_routes();
   external_inputs_are_configuration_owned();
+  position_title_follows_content();
   shared_cache_metadata_lifecycle();
   model_lifecycle();
   playback_survives_navigation_and_replacement();

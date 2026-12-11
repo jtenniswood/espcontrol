@@ -14,6 +14,7 @@ struct PageTimerSnapshot {
   uint16_t confirmation_seconds{3};
   bool confirmation{false};
   uint32_t confirmation_revision{0};
+  int64_t finish_epoch{0};
 };
 struct PageTimerMemory {
   size_t fixed_bytes{0}, active_bytes{0}, staged_bytes{0}, peak_bytes{0}, sources{0}, cards{0},

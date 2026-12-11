@@ -1,3 +1,4 @@
+import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
@@ -239,12 +240,21 @@ export function createButtonSettingsFeature(
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
         let syncThresholdVisibility: (() => void) | undefined;
+        let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
+        const supportingType = b.type;
+        let addedInformation = additionalSupportingMode(b);
+        function retainSupportingInformation() {
+            if (b.type === supportingType && addedInformation)
+                b.options = withSupportingMode(b.options || "", additionalSupportingModes(b), addedInformation);
+        }
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
         }
         function saveField(this: any, field?: any, val?: any) {
+            retainSupportingInformation();
             markDraftDirty();
+            syncSupportingInformation?.();
             if (field === "precision") syncConditionalPrecision?.();
         }
         function fieldContainer(this: any, input?: any) {
@@ -514,6 +524,7 @@ export function createButtonSettingsFeature(
                     return;
                 b[field] = input.value;
                 markDraftDirty();
+                if (field === "sensor") syncSupportingInformation?.();
                 if (rerender)
                     preview.renderDraft();
             }
@@ -873,6 +884,28 @@ export function createButtonSettingsFeature(
             });
             panel.appendChild(patternField.field);
         }
+        retainSupportingInformation();
+        const supportingInformationPanel = document.createElement("div");
+        let groupedSettings: ReturnType<typeof groupCardSettingsFields> | undefined;
+        let supportingModes: readonly string[] | undefined;
+        syncSupportingInformation = () => {
+            const modes = additionalSupportingModes(b);
+            if (supportingModes === modes) return;
+            supportingModes = modes;
+            supportingInformationPanel.replaceChildren();
+            if (!modes.length) {
+                supportingInformationPanel.remove();
+                return;
+            }
+            if (!supportingInformationPanel.parentElement)
+                (groupedSettings?.section ?? panel).appendChild(supportingInformationPanel);
+            renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, modes, mode => {
+                addedInformation = mode;
+                retainSupportingInformation();
+                markDraftDirty();
+            });
+        };
+        syncSupportingInformation();
         const sensorColours = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
         const actionColours = actionCardSupportsConditionalColours(b) && configPersistence.supportsActionColorRules();
         const hasConditionalColourSettings = sensorColours || actionColours;
@@ -1133,7 +1166,7 @@ export function createButtonSettingsFeature(
                 updateThresholds();
             };
         }
-        groupCardSettingsFields(panel, idPrefix);
+        groupedSettings = groupCardSettingsFields(panel, idPrefix);
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
