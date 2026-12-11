@@ -19,7 +19,7 @@ lvgl:
       widgets:
         - obj:
             align: center
-            width: $content_width
+            width: 92%
             height: SIZE_CONTENT
             bg_opa: 0%
             border_width: 0
@@ -43,14 +43,14 @@ lvgl:
                   text: ""
                   text_font: $setup_title_font_id
                   text_color: $theme_text_primary_color
-                  width: $content_width
+                  width: 100%
                   text_align: center
               - label:
                   id: loading_status_label
                   text: ""
                   text_font: $setup_body_font_id
                   text_color: $theme_text_muted_color
-                  width: $content_width
+                  width: 100%
                   text_align: center
               # Hidden slider ensures LVGL compiles lv_slider for dynamic use
               - slider:
