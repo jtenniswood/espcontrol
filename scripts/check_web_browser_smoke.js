@@ -1269,7 +1269,20 @@ async function assertConfiguratorEfficiency(browser, testCase) {
           await oldSearch;
           return route.fulfill({ status: 503, json: { error: "Unavailable" } });
         }
-        return route.fulfill({ status: 202, json: { status: "pending", request_id: 1 } });
+        const firstRequestId = { desk: 1, office: 2, "reading corner": 3 }[query];
+        const requestId = firstRequestId + Number(params.get("cursor"));
+        return route.fulfill({ status: 202, json: { status: "pending", request_id: requestId } });
+      }
+      const requestId = Number(params.get("request_id"));
+      if (requestId === 2 || requestId === 27) {
+        const cursor = requestId - 2;
+        const matches = lights.filter(light => light.area_name === "Office");
+        return route.fulfill({ json: { protocol_version: 1, entities: matches.slice(cursor, cursor + 25),
+          next_cursor: cursor + 25 < matches.length ? cursor + 25 : null } });
+      }
+      if (requestId === 3) {
+        const entities = lights.filter(light => light.device_name === "Reading corner");
+        return route.fulfill({ json: { protocol_version: 1, entities, next_cursor: null } });
       }
       return route.fulfill({ json: {
         protocol_version: 1, next_cursor: null,
@@ -1357,13 +1370,14 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
     assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
     await list.getByText("Retry search", { exact: true }).click();
-    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
-    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
+    const moreResults = list.getByRole("button", { name: "More results", exact: true });
+    await moreResults.waitFor();
+    assert.deepStrictEqual(browseCursors, [0, 0], "Retry loads the first page only");
+    assert.equal(await options.count(), 25);
     for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
       await page.setViewportSize(viewport);
-      await entity.press("Escape");
-      await entity.click();
       const fullyVisible = await list.evaluate(el => {
+        el.scrollTop = 0;
         const heading = el.querySelector(".sp-entity-area").getBoundingClientRect();
         const bounds = el.getBoundingClientRect();
         const footer = el.closest(".sp-settings-modal").querySelector(".sp-btn-row--save").getBoundingClientRect();
@@ -1374,27 +1388,39 @@ async function assertConfiguratorEfficiency(browser, testCase) {
       });
       assert(fullyVisible >= 5, "The open picker shows at least five complete single-line choices");
     }
+    for (const cursor of [25, 50, 75]) {
+      await moreResults.click();
+      await options.nth(cursor).waitFor({ state: "attached" });
+      assert.equal(browseCursors.at(-1), cursor);
+    }
+    await moreResults.waitFor({ state: "hidden" });
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
     await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await options.nth(90).waitFor({ state: "attached" });
     assert.equal(await options.count(), 91, "Scrolling reaches every compatible, visible entity once");
     assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
     assert.equal(await options.last().getAttribute("title"), "light.fixture_90");
     await entity.fill("office");
-    assert.equal(await options.count(), 48, "Area filtering includes results beyond the old cap");
+    await moreResults.waitFor();
+    assert.equal(await options.count(), 25, "Search matches the Home Assistant area");
     assert.equal(await list.evaluate(el => el.scrollTop), 0);
+    await moreResults.click();
+    await options.nth(47).waitFor({ state: "attached" });
+    assert.equal(await options.count(), 48, "Search pagination keeps all results for the area");
     await entity.fill("reading corner");
-    assert.equal(await options.count(), 1, "Filter by the Home Assistant device name");
+    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
+    assert.equal(await options.count(), 1, "Search matches the Home Assistant device name");
+    assert.deepStrictEqual(searches, ["old", "desk", "office", "office", "reading corner"]);
     await entity.press("ArrowDown");
     await entity.press("Enter");
-    assert.equal(await entity.inputValue(), "light.fixture_89");
+    assert.equal(await entity.inputValue(), "Fixture 89", "The picker displays the selected entity name");
     assert.equal(await entity.getAttribute("aria-expanded"), "false");
     await entity.click();
-    assert.equal(await entity.inputValue(), "light.fixture_89");
-    await options.nth(18).click();
-    assert.equal(await entity.inputValue(), "light.fixture_18", "Reopen a filled field and choose another entity");
-    await page.waitForTimeout(250);
-    assert.deepStrictEqual(searches, ["old", "desk"], "A loaded list filters locally");
-    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75], "Reopening reuses the complete list");
+    assert.equal(await entity.inputValue(), "light.fixture_89", "Reopening restores the selected entity ID");
+    await moreResults.waitFor();
+    await options.and(page.getByTitle("light.fixture_18", { exact: true })).click();
+    assert.equal(await entity.inputValue(), "Fixture 18", "Reopening allows another entity to be selected");
+    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75, 0], "Reopening starts with the first page");
     await entity.click();
     await page.getByRole("button", { name: "Close settings" }).click();
     assert(!await entity.isVisible(), "Close receives the first click while the list is expanded");
