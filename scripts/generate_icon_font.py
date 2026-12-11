@@ -83,34 +83,23 @@ def generate(source, output):
     metrics = {".notdef": (UNITS_PER_EM, 0)}
     cmap = {}
     for codepoint, symbol_name in sorted((symbols | FILLED_SYMBOLS).items()):
-        primary, has_badge, badge_name = symbol_name.partition("+")
-        primary_name, has_variant, variant = primary.partition(":")
-        if (has_variant and variant not in {"filled", "down"}) or (has_badge and not badge_name):
+        primary_name, has_variant, variant = symbol_name.partition(":")
+        if primary_name not in google_codepoints or (has_variant and variant not in {"filled", "down"}):
             raise ValueError(f"Invalid Material Symbols mapping for U+{codepoint:X}: {symbol_name}")
         use_fill = codepoint in FILLED_SYMBOLS or variant == "filled"
         glyph_set = filled_glyphs if use_fill else google_glyphs
         symbol = glyph_set[google_cmap[google_codepoints[primary_name]]]
         pen = TTGlyphPen(glyph_set)
-        # Leave a gap between the primary symbol and its lower-right status badge.
-        size = 0.72 if badge_name else 1
-        scale_primary = scale * size
         if variant == "down":
-            transform = (-scale_primary, 0, 0, -scale_primary,
-                         UNITS_PER_EM * size, ASCENT)
+            transform = (-scale, 0, 0, -scale, UNITS_PER_EM, ASCENT)
         else:
-            transform = (scale_primary, 0, 0, scale_primary,
-                         0, ASCENT - UNITS_PER_EM * size)
+            transform = (scale, 0, 0, scale, 0, DESCENT)
         symbol.draw(TransformPen(pen, transform))
-        if badge_name:
-            badge = google_glyphs[google_cmap[google_codepoints[badge_name]]]
-            badge_scale = scale * 0.37
-            badge.draw(TransformPen(pen, (badge_scale, 0, 0, badge_scale,
-                                         UNITS_PER_EM * 0.63, DESCENT)))
         glyph = pen.glyph()
         glyph.recalcBounds(None)
         name = f"icon{codepoint:X}"
         glyphs[name] = glyph
-        metrics[name] = (UNITS_PER_EM if badge_name else otRound(symbol.width * scale), glyph.xMin)
+        metrics[name] = (otRound(symbol.width * scale), glyph.xMin)
         cmap[codepoint] = name
 
     family = "EspControl Icons"
