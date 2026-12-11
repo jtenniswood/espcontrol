@@ -1572,35 +1572,30 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   await page.waitForSelector("#sp-device.sp-page.active");
   assert(!(await page.locator("#sp-settings").isVisible()), `${label}: System hides Screen`);
   assert.strictEqual(await page.getByRole("tab", { name: "System", exact: true }).getAttribute("aria-selected"), "true");
-  assert.deepStrictEqual(await page.locator("#sp-device .sp-settings-status-title").allTextContents(),
-    ["Preferences", "System"], `${label}: system groups should be ordered by purpose`);
-  const devicePlacement = await page.locator("#sp-device .sp-config").evaluate(config => {
-    let section = "";
-    const placement = {};
+  const deviceSections = await page.locator("#sp-device .sp-config").evaluate(config => {
+    const sections = [];
     for (const child of config.children) {
       if (child.classList.contains("sp-settings-status-header")) {
-        section = child.querySelector(".sp-settings-status-title").textContent;
+        sections.push({ title: child.querySelector(".sp-settings-status-title").textContent, cards: [] });
       } else {
         const title = child.querySelector(":scope > .card-header h3")?.textContent;
-        if (title) placement[title] = section;
+        if (title) sections.at(-1).cards.push(title);
       }
     }
-    return placement;
+    return sections;
   });
   assert.strictEqual(settingsPlacement.Backlight?.section, "Display", `${label}: Backlight is under Screen > Display`);
   if (settingsPlacement.Rotation) {
     assert.strictEqual(settingsPlacement.Rotation.section, "Display", `${label}: Rotation is under Screen > Display`);
   }
-  assert(!devicePlacement.Backlight && !devicePlacement.Rotation, `${label}: System does not duplicate display controls`);
-  assert.strictEqual(devicePlacement.Language, "Preferences", `${label}: Language is under System > Preferences`);
-  assert.strictEqual(devicePlacement.Firmware, "System", `${label}: Firmware is under System > System`);
+  const batteryCards = await page.locator("#sp-set-battery-status").count() ? ["Battery"] : [];
+  assert.deepStrictEqual(deviceSections, [
+    { title: "General", cards: ["Device Name", "Language", "Time", "Temperature", "Media"] },
+    { title: "Services", cards: ["Home Assistant", "MCP Server"] },
+    { title: "Device", cards: ["Firmware", "Backup", ...batteryCards, "Diagnostics", "Factory Reset"] },
+  ], `${label}: the System tab should group controls in display order`);
   assert(await page.locator("#sp-device .sp-apply-btn").isVisible(), `${label}: System has Apply Configuration`);
   if (options.slug === "guition-esp32-p4-jc8012p4a1") {
-    assert.strictEqual(
-      devicePlacement.Battery,
-      "System",
-      `${label}: battery settings should be grouped with system controls`,
-    );
     assert.strictEqual(
       await page.locator("label[for='sp-set-battery-status']").textContent(),
       "Enable battery support",
@@ -2285,7 +2280,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     .locator("#sp-device .card")
     .filter({
       has: page.locator(".card-header h3", {
-        hasText: /^Home Assistant Settings$/,
+        hasText: /^Home Assistant$/,
       }),
     })
     .first();
