@@ -276,9 +276,10 @@ void playback_survives_navigation_and_replacement() {
   assert(runtime.playback({40, 0}, "media_player.room", snapshot) && snapshot.available && snapshot.playing &&
          snapshot.seconds == 13 && snapshot.percent == 4);
   const auto revision = runtime.revision();
+  const auto before_tick = runtime.state_revision();
   transport.now = 2000;
   runtime.loop();
-  assert(runtime.revision() == revision + 1);
+  assert(runtime.revision() == revision + 1 && runtime.state_revision() == before_tick);
   runtime.loop();
   assert(runtime.revision() == revision + 1 && transport.requests == 0);
   assert(runtime.playback({40, 0}, "media_player.room", snapshot) && snapshot.seconds == 14);

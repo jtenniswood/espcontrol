@@ -1,3 +1,4 @@
+import { rekeySubpageTriggers, rekeyTriggerCard } from "../model/trigger_card_id";
 import { copyText } from "./clipboard_text";
 import { CLOCK_BAR_MAX_ITEMS, createClockBarElement, parseClockBarLayout } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
@@ -338,6 +339,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) { void dependencies.nativeTransfers.copy([Number(slot)], true); return; }
         copySlot(slot);
+        if (state.clipboard) state.clipboard.cut = true;
         deleteSlot(slot);
     }
     function cutButtons(this: any, slots?: any) {
@@ -348,6 +350,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) { void dependencies.nativeTransfers.copy(cardSlots.map(Number), true); return; }
         copyButtons(cardSlots);
+        if (state.clipboard) state.clipboard.cut = true;
         deleteButtons(cardSlots);
     }
     function cloneSizeMap(sizes: any) {
@@ -482,7 +485,7 @@ export function createPreviewClipboardFeature(
         }
         return { subpage: subpage, slots: slots, resized: resized };
     }
-    async function performClipboardPaste(entries: any, pos: any, targetIsSubpage: any) {
+    async function performClipboardPaste(entries: any, pos: any, targetIsSubpage: any, move = false) {
         if (isConfigLocked())
             return { ok: false, error: "Configuration is locked." };
         if (!entries || !entries.length)
@@ -495,6 +498,10 @@ export function createPreviewClipboardFeature(
             return { ...result, count: result.ok ? entries.length : 0,
                 error: result.ok ? "" : "The cards could not be pasted. Check the saved pages before trying again." };
         }
+        if (!move) entries = entries.map((entry: any) => ({
+            ...rekeyTriggerCard(entry),
+            subpageConfig: entry.subpageConfig ? rekeySubpageTriggers(entry.subpageConfig) : null,
+        }));
         if (!canAddImageCards(imageCardCountInClipboardEntries(entries))) {
             showImageCardLimitBanner();
             return { ok: false, error: imageSlotCapacityMessage() };
@@ -532,7 +539,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) return dependencies.nativeTransfers.paste(Number(pos), 0);
         if (state.clipboard.native) { showBanner("These copied pages require firmware with nested-page support.", "error"); return; }
-        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, false);
+        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, false, state.clipboard.cut);
         if (!result.ok)
             return result;
         state.clipboard = null;
@@ -545,7 +552,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) return dependencies.nativeTransfers.paste(Number(pos), state.editingSubpage ?? 0);
         if (state.clipboard.native) { showBanner("These copied pages require firmware with nested-page support.", "error"); return; }
-        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, true);
+        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, true, state.clipboard.cut);
         if (!result.ok)
             return result;
         state.clipboard = null;

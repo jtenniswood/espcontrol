@@ -32,6 +32,7 @@ export interface SettingsSystemSectionActions {
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
+    copyLayout(): void;
 }
 
 export interface SettingsSystemSectionFeature {
@@ -235,6 +236,9 @@ export function createSettingsSystemSectionFeature(
         var importBtn: any = createActionButton("sp-backup-btn", "Import", "upload");
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
+        const copyLayout = createActionButton("sp-backup-btn", "Copy layout", "content-copy");
+        copyLayout.addEventListener("click", actions.copyLayout);
+        backupRow.appendChild(copyLayout);
         backupBody.appendChild(backupRow);
         var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
         var fwBody: any = document.createElement("div");

@@ -1871,7 +1871,7 @@ void nested_remote_navigation() {
     test::Row rooms;rooms.kind=test::K::STRING;rooms.id=79;rooms.text="Rooms";records.push_back(rooms);
     if(scenario) {
       auto root=records[3];root.id=60020;root.second=3;root.fields[1]=scenario==1?74:80;
-      test::Row other;other.kind=test::K::STRING;other.id=80;other.text="Other";
+      test::Row other;other.kind=test::K::STRING;other.id=80;other.text="Rooms";
       test::Row page;page.kind=test::K::PAGE;page.id=62002;page.second=root.id;page.third=72;
       test::Row nav;nav.kind=test::K::NAVIGATION;nav.id=root.id;nav.first=page.id;
       records.insert(records.end(),{root,other,page,nav});
@@ -1882,11 +1882,38 @@ void nested_remote_navigation() {
         records.insert(records.end(),{owner,nested,nested_nav});
       }
     }
-    const auto source=test::wire(std::move(records));
+    const auto source=test::wire(records);
     assert(h.scene->prepare(2,source.data(),source.size()));
     assert(h.scene->activate_prepared(18,2,source.data(),source.size()));
     h.scene->loop();h.scene->loop();h.scene->loop();
     auto &navigation=static_cast<ApplicationSceneNavigation&>(*h.scene);
+    assert(navigation.visible_page_path()=="Home");
+    PanelPageChoices listing;
+    assert(navigation.list_panel_pages(0,listing));
+    assert(listing.pages.size()==(scenario==0?2:scenario==1?3:4));
+    assert(!listing.more);
+    PanelPageChoices remaining;
+    assert(navigation.list_panel_pages(listing.pages.size()-1,remaining));
+    assert(remaining.pages.size()==1 && remaining.pages[0].key==listing.pages.back().key);
+    PanelPageChoices empty;
+    assert(navigation.list_panel_pages(listing.pages.size(),empty) && empty.pages.empty());
+    std::string saved_key;
+    // Each exact selection must open the advertised path, even when labels repeat.
+    for(const auto &folder:listing.pages) {
+      assert(navigation.can_open_page_key(folder.key));
+      assert(navigation.open_page_key(folder.key));
+      h.scene->loop();
+      assert(navigation.visible_page_path()==folder.path);
+      if(folder.path.size()>13 && folder.path.compare(folder.path.size()-6,6,"Nested")==0) saved_key=folder.key;
+    }
+    assert(!saved_key.empty());
+    auto modified=saved_key; modified.back()=modified.back()=='0'?'1':'0';
+    assert(!navigation.can_open_page_key(modified));
+    assert(navigation.open_page_key(saved_key));
+    locked=true; h.scene->loop();
+    assert(!navigation.can_open_page_key(saved_key));
+    locked=false;
+    assert(navigation.home());h.scene->loop();
     assert(navigation.can_open_modal("climate.nested") && navigation.open_modal("climate.nested"));
     h.scene->loop();assert(h.styles.page==(scenario?3:2) && h.scene->active_page()==0);
     navigation.close_modal();h.scene->loop();
@@ -1895,13 +1922,31 @@ void nested_remote_navigation() {
     const PageId expected=scenario==2?4:2;
     if(h.scene->active_page()!=expected)std::fprintf(stderr,"nested remote scenario %u: expected page %u, got %u\n",scenario,expected,h.scene->active_page());
     assert(h.scene->active_page()==expected);
+    const std::string parent=scenario==0?"Rooms":scenario==1?"Nested":"Rooms [slot 3]";
+    assert(navigation.visible_page_path()=="Home / "+parent+(scenario==1?"":" / Nested"));
     assert(navigation.close_subpage());h.scene->loop();assert(h.scene->active_page()==0);
+    assert(navigation.visible_page_path()=="Home");
     // navigate retains its home-only targeting; close_subpage returns Home,
     // while tapping Back from a nested page returns its actual parent.
     if(scenario!=1)assert(!navigation.navigate("Nested"));
     assert(navigation.open_subpage("Nested"));h.scene->loop();
     click(h.widgets[0].button);h.scene->loop();
     assert(h.scene->active_page()==(scenario==1?0:scenario==2?2:1));
+    assert(navigation.visible_page_path()==(scenario==1?"Home":"Home / "+parent));
+    if(scenario==0) {
+      for(auto &row:records)if(row.kind==test::K::STRING && row.id==74) row.text="Renamed";
+      const auto renamed=test::wire(std::move(records));
+      assert(h.scene->prepare(2,renamed.data(),renamed.size()));
+      assert(h.scene->activate_prepared(19,2,renamed.data(),renamed.size()));
+      h.scene->loop();
+      assert(!navigation.can_open_page_key(saved_key));
+      PanelPageChoices refreshed;
+      assert(navigation.list_panel_pages(0,refreshed));
+      assert(refreshed.pages.back().path=="Home / Rooms / Renamed");
+      assert(navigation.open_page_key(refreshed.pages.back().key));
+      h.scene->loop();
+      assert(navigation.visible_page_path()=="Home / Rooms / Renamed");
+    }
   }
 }
 void remote_navigation() {
@@ -1909,7 +1954,16 @@ void remote_navigation() {
   auto& navigation=static_cast<ApplicationSceneNavigation&>(*h.scene);
   application_scene_navigation()=&navigation;
   assert(!navigation.navigation_ready() && !navigation.home());
+  assert(navigation.visible_page_path().empty());
   h.apply(doc);
+  assert(navigation.visible_page_path()=="Home");
+  std::string long_label(254, 'a');
+  long_label += "é";
+  limit_home_assistant_page_state(long_label);
+  assert(long_label==std::string(254, 'a'));
+  auto full_character=std::string(253, 'a') + "éz";
+  limit_home_assistant_page_state(full_character);
+  assert(full_character==std::string(253, 'a') + "é");
   const auto count=objects(h.root);
   assert(navigation.navigation_ready() && navigation.subpage_slot()==0);
   assert(navigation.can_open_subpage(" rOoMs ") && !navigation.can_open_subpage("missing"));
@@ -1918,14 +1972,22 @@ void remote_navigation() {
   assert(!modal.memory().active_contexts && objects(h.root)==count);
   assert(navigation.open_modal(" climate.child "));h.scene->loop();
   assert(h.styles.page==1 && h.scene->active_page()==0);
+  assert(navigation.visible_page_path()=="Home");
   const auto opening=modal.token();
   navigation.close_modal();assert(modal.valid(opening) && !modal.interactive(opening));
   h.scene->loop();assert(!modal.memory().active_contexts);
+  assert(navigation.open_subpage("Rooms"));
+  assert(navigation.visible_page_path()=="Home");
+  locked=true;
+  h.scene->loop();assert(h.scene->active_page()==0);
+  locked=false;
   assert(navigation.open_subpage("Rooms"));h.scene->loop();
   assert(h.scene->active_page()==1 && navigation.subpage_slot()==2 && navigation.subpage_label()=="Rooms");
+  assert(navigation.visible_page_path()=="Home / Rooms");
   assert(navigation.open_settings());h.scene->loop();assert(h.platform.settings);
   navigation.close_settings();h.scene->loop();assert(!h.platform.settings && h.scene->active_page()==1);
   h.platform.shown=false;h.scene->loop();
+  assert(navigation.visible_page_path().empty());
   assert(navigation.home());h.scene->loop();assert(h.scene->active_page()==1);
   h.platform.shown=true;h.scene->loop();assert(h.scene->active_page()==0);
   coordinator.report("switch.one","","off");h.scene->loop();
