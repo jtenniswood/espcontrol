@@ -1,4 +1,5 @@
 #include "gif_player.h"
+#include "gif_first_frame.h"
 #include <cassert>
 #include <fstream>
 #include <iterator>
@@ -66,6 +67,27 @@ static Player::Result frame(Player &player) {
   }
   assert(false && "GIF failed to make bounded progress");
   return Player::Result::ERROR;
+}
+
+static void still_preview(const std::string &name) {
+  using esphome::artwork_image::gif::first_frame_end;
+  const auto base = std::string(GIF_FIXTURE_DIR) + "/" + name;
+  auto original = read(base + ".gif");
+  const auto expected = read(base + ".rgb565");
+  const auto end = first_frame_end(original.data(), original.size());
+  assert(end > 13 && end < original.size());
+  for (size_t length = 0; length < end; ++length)
+    assert(first_frame_end(original.data(), length) == 0);
+
+  original.resize(end + 1);
+  original.back() = 0x3b;
+  const size_t pixels = static_cast<size_t>(word(expected, 0)) * word(expected, 2);
+  std::vector<uint16_t> canvas(pixels), restore(pixels);
+  Player player;
+  assert(player.open(original.data(), original.size(), canvas.data(), restore.data()));
+  assert(frame(player) == Player::Result::FRAME && !player.has_more_frames());
+  for (size_t pixel = 0; pixel < pixels; ++pixel)
+    assert(canvas[pixel] == word(expected, 6 + pixel * 2));
 }
 
 static void fixture(const std::string &name, bool loops, bool needs_restore) {
@@ -153,6 +175,9 @@ static void conservative_and_mutated() {
 }
 
 int main() {
+  still_preview("disposal");
+  still_preview("interlaced");
+  still_preview("static87");
   scanner_boundaries();
   conservative_and_mutated();
   fixture("disposal", true, true);
