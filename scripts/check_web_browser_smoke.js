@@ -1591,7 +1591,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   const batteryCards = await page.locator("#sp-set-battery-status").count() ? ["Battery"] : [];
   assert.deepStrictEqual(deviceSections, [
     { title: "General", cards: ["Device Name", "Language", "Time", "Temperature", "Media"] },
-    { title: "Services", cards: ["Home Assistant Settings", "MCP Server"] },
+    { title: "Services", cards: ["Home Assistant", "MCP Server"] },
     { title: "Device", cards: ["Firmware", "Backup", ...batteryCards, "Diagnostics", "Factory Reset"] },
   ], `${label}: the System tab should group controls in display order`);
   assert(await page.locator("#sp-device .sp-apply-btn").isVisible(), `${label}: System has Apply Configuration`);
@@ -2280,7 +2280,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     .locator("#sp-device .card")
     .filter({
       has: page.locator(".card-header h3", {
-        hasText: /^Home Assistant Settings$/,
+        hasText: /^Home Assistant$/,
       }),
     })
     .first();
