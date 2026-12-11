@@ -62,7 +62,7 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
 #ifdef USE_CAPTIVE_PORTAL
-  server->addHandler(new espcontrol::WifiSettingsHandler());
+  server->addHandler(&espcontrol::WifiSettingsHandler::instance());
 #endif
   espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
@@ -434,6 +434,9 @@ void EspControlApp::retry_configuration_compatibility() {
 }
 
 void EspControlApp::setup() {
+#if defined(USE_WEBSERVER) && defined(USE_CAPTIVE_PORTAL)
+  esphome::wifi::global_wifi_component->add_scan_results_listener(&WifiSettingsHandler::instance());
+#endif
   screensaver_pin().setup();
   home_assistant_endpoint_.setup();
   esphome::artwork_image::TransferObserver::instance().set(
