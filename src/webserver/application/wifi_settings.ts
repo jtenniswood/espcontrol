@@ -78,11 +78,10 @@ export function buildWifiSettingsCard(
     resetPassword();
   });
   ssid.addEventListener("input", () => { if (keepPassword && ssid.value !== savedSsid) resetPassword(); });
-  function showNetworks(results: unknown[]) {
+  function showNetworks(results: string[]) {
     const selected = networks.value || savedSsid;
     const wasManual = manual.selected && manual.parentNode === networks;
-    const found = results.filter((name): name is string => typeof name === "string" && !!name);
-    const names = new Set([savedSsid, ...found, selected].filter(Boolean));
+    const names = new Set([savedSsid, ...results, selected].filter(Boolean));
     networks.replaceChildren(placeholder);
     for (const name of names) networks.add(new Option(name, name));
     networks.add(manual);
@@ -91,23 +90,34 @@ export function buildWifiSettingsCard(
     else placeholder.selected = true;
     manualField.hidden = !manual.selected;
     ssid.required = manual.selected;
-    return found.length;
   }
   scan.addEventListener("click", async () => {
     scan.disabled = true;
     save.disabled = true;
     status.textContent = "Scanning for Wi-Fi networks…";
     try {
-      const response = await request("/api/v1/wifi", {
-        method: "POST", headers: { "X-EspControl-Request": "wifi" },
-        body: new URLSearchParams({ action: "scan" }),
-      });
-      if (!response.ok) throw new Error();
-      const result = await response.json();
-      if (!Array.isArray(result.networks)) throw new Error();
-      status.textContent = showNetworks(result.networks)
-        ? ""
-        : "No networks found. Try again or enter a network name.";
+      // A connected panel can briefly return no SSIDs. Retry once before
+      // reporting an empty scan, keeping the last useful choices intact.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const response = await request("/api/v1/wifi", {
+          method: "POST", headers: { "X-EspControl-Request": "wifi" },
+          body: new URLSearchParams({ action: "scan" }),
+        });
+        if (!response.ok) throw new Error();
+        const result = await response.json();
+        if (!Array.isArray(result.networks)) throw new Error();
+        const found = new Set<string>(result.networks.filter((name: unknown) => typeof name === "string" && name.length > 0));
+        if (found.size) {
+          showNetworks([...found]);
+          status.textContent = found.size === 1
+            ? "1 network found. Open Wi-Fi network to select it."
+            : `${found.size} networks found. Open Wi-Fi network to choose one.`;
+          networks.focus();
+          return;
+        }
+        if (attempt === 0) status.textContent = "No networks detected yet. Scanning again…";
+      }
+      status.textContent = "No networks found on this scan. Try again or enter a network name.";
     } catch {
       status.textContent = "Scan failed. Try again or enter a network name.";
     } finally {
@@ -123,7 +133,7 @@ export function buildWifiSettingsCard(
     savedSsid = info.ssid;
     hasPassword = info.password_saved;
     scan.hidden = info.can_scan !== true;
-    showNetworks(info.networks);
+    showNetworks(info.networks.filter((name: unknown) => typeof name === "string"));
     resetPassword();
     card.hidden = false;
   }).catch(() => {});

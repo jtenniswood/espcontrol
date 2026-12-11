@@ -49,6 +49,10 @@ class WifiSettingsHandler final : public esphome::web_server_idf::AsyncWebHandle
     // A blocking IDF scan does not emit WIFI_EVENT_SCAN_DONE. The HTTP task
     // owns these results, while ESPHome continues its normal connection loop.
     wifi_scan_config_t config{};
+    // Use the same active channel dwell times as ESPHome's station scan.
+    config.scan_type = WIFI_SCAN_TYPE_ACTIVE;
+    config.scan_time.active.min = 100;
+    config.scan_time.active.max = 300;
     if (esp_wifi_scan_start(&config, true) != ESP_OK) {
       request->send(503, "text/plain", "Wi-Fi scan unavailable."); return;
     }

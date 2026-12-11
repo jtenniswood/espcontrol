@@ -43,22 +43,27 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
       entryPoints: [path.join(__dirname, "../src/webserver/application/wifi_settings.ts")],
       bundle: true, format: "iife", globalName: "wifiEditor", write: false,
     }).outputFiles[0].text;
-    for (const scenario of ["keep", "change", "open", "empty-scan", "failed-scan", "manual", "clear", "rejected", "unsupported"]) {
+    for (const scenario of ["keep", "change", "open", "empty-scan", "retry-scan", "failed-scan", "manual", "clear", "rejected", "unsupported"]) {
       const page = await browser.newPage();
       const writes = [];
+      let scans = 0;
       await page.route("http://display.test/**", async route => {
         const req = route.request();
         if (new URL(req.url()).pathname === "/") return route.fulfill({ contentType: "text/html", body: "<main></main>" });
         assert.equal(new URL(req.url()).pathname, "/api/v1/wifi");
         if (req.method() === "GET") return route.fulfill({
           status: scenario === "unsupported" ? 404 : 200,
-          json: { ssid: "Home", password_saved: true, can_scan: true, networks: [] },
+          json: { ssid: "Home", password_saved: true, can_scan: true, networks: scenario === "empty-scan" ? ["Earlier network"] : [] },
         });
         assert.equal(req.headers()["x-espcontrol-request"], "wifi");
-        if (req.postData() === "action=scan") return route.fulfill({
-          status: scenario === "failed-scan" ? 503 : 200,
-          json: { networks: scenario === "empty-scan" ? [] : [names[1], names[1]] },
-        });
+        if (req.postData() === "action=scan") {
+          scans++;
+          const empty = scenario === "empty-scan" || (scenario === "retry-scan" && scans === 1);
+          return route.fulfill({
+            status: scenario === "failed-scan" ? 503 : 200,
+            json: { networks: empty ? [] : [names[1], names[1]] },
+          });
+        }
         writes.push(Object.fromEntries(new URLSearchParams(req.postData())));
         await route.fulfill({ status: scenario === "rejected" ? 400 : 200, json: {} });
       });
@@ -82,9 +87,15 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
         if (scenario === "empty-scan" || scenario === "failed-scan") {
           await page.getByRole("status").filter({ hasText: scenario === "empty-scan" ? "No networks found" : "Scan failed" }).waitFor();
           assert.equal(await page.getByRole("combobox").inputValue(), "Home");
+          if (scenario === "empty-scan") {
+            assert.equal(scans, 2);
+            assert.equal(await page.locator("select option").filter({ hasText: "Earlier network" }).count(), 1);
+          }
         } else {
           await page.locator("select option").filter({ hasText: names[1] }).waitFor({ state: "attached" });
           assert.equal(await page.locator("select option").count(), 4);
+          await page.getByRole("status").filter({ hasText: "1 network found." }).waitFor();
+          assert.equal(scans, scenario === "retry-scan" ? 2 : 1);
         }
         if (scenario === "change" || scenario === "open") {
           await page.getByRole("combobox").selectOption(names[1]);
