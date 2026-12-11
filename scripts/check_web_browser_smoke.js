@@ -1618,7 +1618,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   assert.deepStrictEqual(deviceSections, [
     { title: "General", cards: ["Device Name", "Language", "Time", "Temperature", "Media"] },
     { title: "Services", cards: ["Home Assistant", "MCP Server"] },
-    { title: "Device", cards: ["Firmware", "Backup", ...batteryCards, "Diagnostics", "Factory Reset"] },
+    { title: "Device", cards: ["Firmware", "Backup", ...batteryCards, "Diagnostics", "Wi-Fi", "Factory Reset"] },
   ], `${label}: the System tab should group controls in display order`);
   assert(await page.locator("#sp-device .sp-apply-btn").isVisible(), `${label}: System has Apply Configuration`);
   if (options.slug === "guition-esp32-p4-jc8012p4a1") {
