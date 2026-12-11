@@ -19,7 +19,8 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
         ("2026.10.3", False),
         ("2026.11.1", True),
         ("2026.11.2", True),
-        ("2026.11.3", False),
+        ("2026.11.3", True),
+        ("2026.11.4", False),
     ):
         major, minor, patch = version.split(".")
         include = directory / version
