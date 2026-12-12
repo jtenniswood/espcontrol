@@ -2686,14 +2686,20 @@ inline void grid_phase3(
     ha_subscribe_state(
       presence_entity,
       std::function<void(esphome::StringRef)>(
-        [presence_detected_ptr, wake_callback, sleep_callback](esphome::StringRef state) {
-          if (state == "on") {
-            *presence_detected_ptr = true;
+        [presence_detected_ptr, wake_callback, sleep_callback,
+         has_presence_state = false](esphome::StringRef state) mutable {
+          const bool detected = state == "on";
+          if (!detected && state != "off") return;
+          // A reconnect or refresh can replay the current state after touch wake.
+          // Only the initial state and actual changes may request wake or sleep.
+          if (has_presence_state && detected == *presence_detected_ptr) return;
+          has_presence_state = true;
+          *presence_detected_ptr = detected;
+          if (detected) {
             lv_disp_trig_activity(NULL);
             if (wake_callback) wake_callback();
-          } else if (state == "off") {
-            *presence_detected_ptr = false;
-            if (sleep_callback) sleep_callback();
+          } else if (sleep_callback) {
+            sleep_callback();
           }
         }),
       HA_SUBSCRIPTION_SCOPE_PHASE3
