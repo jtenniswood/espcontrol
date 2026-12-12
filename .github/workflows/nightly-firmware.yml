@@ -40,8 +40,8 @@ jobs:
     needs: changes
     if: inputs.validate_only || needs.changes.outputs.build == 'true'
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
-    # The full browser suite can take close to 15 minutes before setup time.
-    timeout-minutes: 30
+    # Allow the full suite to run while self-hosted runners are building firmware.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: source
@@ -61,8 +61,37 @@ jobs:
       - name: Install browser runtime
         run: npx playwright install --with-deps chromium
 
+      - name: Check available memory
+        run: |
+          echo "=== Memory Status ==="
+          free -h
+          echo ""
+          echo "=== Kernel OOM Log (last 10 minutes) ==="
+          sudo dmesg --time-format=iso 2>/dev/null | grep -i -E "out of memory|oom|killed process" | tail -10 || \
+            journalctl -k --since "10 minutes ago" --no-pager 2>/dev/null | grep -i -E "out of memory|oom|killed process" | tail -10 || \
+            echo "Cannot read kernel logs (may need elevated permissions)"
+
       - name: Run browser smoke validation
+        id: smoke-test
+        env:
+          NODE_OPTIONS: "--max-old-space-size=2048"
         run: npm run check:web-browser-smoke
+
+      - name: Diagnose OOM failure
+        if: failure() && steps.smoke-test.outcome == 'failure'
+        run: |
+          echo "=== Browser smoke test failed with exit code $? ==="
+          echo ""
+          echo "=== Checking for OOM events ==="
+          sudo dmesg --time-format=iso 2>/dev/null | grep -i -E "out of memory|oom|killed process" | tail -20 || \
+            journalctl -k --since "30 minutes ago" --no-pager 2>/dev/null | grep -i -E "out of memory|oom|killed process" | tail -20 || \
+            echo "Cannot read kernel logs"
+          echo ""
+          echo "=== Current memory status ==="
+          free -h
+          echo ""
+          echo "=== Process memory usage (top 10) ==="
+          ps aux --sort=-%mem | head -11
 
   release:
     needs: browser-smoke
