@@ -217,6 +217,7 @@ async def to_code(config):
             cg.add(var.set_panel_config_button(slot, button, *subpages))
 
     if CONF_GPIO_RELAY_PINS in config:
+        cg.add_define("USE_ESPCONTROL_GPIO_RELAYS")
         pin_mask = 0
         for pin in config[CONF_GPIO_RELAY_PINS]:
             pin_mask |= 1 << pin[CONF_NUMBER]
