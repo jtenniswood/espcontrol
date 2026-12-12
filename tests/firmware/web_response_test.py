@@ -78,7 +78,9 @@ struct DefaultHeaders {
     + section(source, "AsyncWebServerRequest::~", "bool AsyncWebServerRequest::hasHeader")
     + section(source, "size_t AsyncWebServerRequest::get_header_to(", "StringRef AsyncWebServerRequest::url_to(")
     + section(source, "AsyncWebServerResponse *AsyncWebServerRequest::beginResponse(", "#ifdef USE_WEBSERVER_AUTH")
-    + section(source, "void AsyncWebServerResponse::addHeader(", "#ifdef USE_WEBSERVER")
+    + section(source, "void AsyncWebServerResponse::addHeader(", "void AsyncResponseStream::printf(")
+    + section(source, "void AsyncResponseStream::printf(", "\n}\n")
+    + "\n}\n"
 ) + r'''
 int main() {
   constexpr uint8_t other[] = {4, 5, 6};

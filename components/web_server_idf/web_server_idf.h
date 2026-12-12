@@ -19,7 +19,10 @@
 #include <utility>
 #include <vector>
 
-#ifdef USE_WEBSERVER
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+#include "esphome/components/web_server_base/stream_head.h"
+struct iovec;
+#elif defined(USE_WEBSERVER)
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/web_server/list_entities.h"
 #endif
@@ -291,7 +294,7 @@ class AsyncWebHandler {
   virtual bool isRequestHandlerTrivial() const { return true; }
 };
 
-#ifdef USE_WEBSERVER
+#if defined(USE_WEBSERVER) && ESPHOME_VERSION_CODE < VERSION_CODE(2026, 12, 0)
 class AsyncEventSource;
 class AsyncEventSourceResponse;
 
@@ -422,14 +425,108 @@ class AsyncEventSource : public AsyncWebHandler {
 };
 #endif  // USE_WEBSERVER
 
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+using web_server_base::HttpHeader;
+using web_server_base::StallClock;
+
+/// A response that keeps its connection open and is written from the main loop, such as an event stream or
+/// an audio stream. Use it directly or derive from it. Call loop() and delete the object only through the type
+/// it was created as: subclasses hide loop() instead of overriding it, and the destructor is not virtual.
+///
+/// Lifecycle:
+///  1. Httpd task, inside handleRequest(): create it and call begin(), then hand the pointer to the main loop.
+///  2. Main loop: once is_attached() is true, write() may go through. Call loop() on every pass.
+///  3. Main loop: delete it once safe_to_delete() is true. httpd owns the socket throughout.
+class AsyncStreamResponse {
+ public:
+  /// Httpd task, once. Sends the status line (for example HTTPD_200), Content-Type, headers, the default headers
+  /// and body (a C string or null, sent as is), then makes this object the session context. A chunked response
+  /// passes {"Transfer-Encoding", "chunked"} as its first header and frames each chunk itself. On an HTTPS server
+  /// it answers 501 instead and the stream never attaches.
+  void begin(AsyncWebServerRequest *request, const char *status, const char *content_type,
+             std::span<const HttpHeader> headers, const char *body = nullptr);
+
+  /// Main loop. Non-blocking gather write. Returns the bytes accepted, which may be fewer than offered: the caller
+  /// keeps the rest and continues from there. 0 means the socket is full or not ours yet; -1 means the stream failed
+  /// and is closing. Refused writes for SEND_STALL_TIMEOUT_MS in a row also close it.
+  ssize_t write(struct iovec *iov, int iovcnt);
+  ssize_t write(const void *data, size_t len);
+  /// Main loop. Shuts the connection down through httpd; safe to call more than once.
+  void close();
+  /// Main loop, every pass. Keeps the session fresh in httpd's LRU and retries a pending close.
+  void loop();
+  /// Httpd task, from the server's close_fn: no write() reaches the socket after this returns.
+  static void socket_closing(httpd_handle_t hd, int fd);
+
+  /// httpd holds this response as the session context; begin() has sent the whole head by then.
+  bool is_attached() const { return this->owns_session_(this->fd_.load()); }
+  /// The client is still connected; httpd has not freed the session.
+  bool is_connected() const { return this->fd_.load() != 0; }
+  bool is_closing() const { return this->loop_flags_.close_requested; }
+  /// The socket fd, for log lines only
+  int log_id() const { return this->fd_.load(); }
+  /// The session is gone and no queued httpd work still references this object.
+  bool safe_to_delete() const {
+    return this->fd_.load() == 0 && !this->close_work_queued_.load(std::memory_order_acquire) &&
+           !this->lru_work_queued_.load(std::memory_order_acquire);
+  }
+
+  static constexpr uint32_t SEND_STALL_TIMEOUT_MS = 20000;
+
+ protected:
+  void process_close_();
+  static void close_session_work(void *arg);
+  void refresh_lru_();
+  static void refresh_lru_work(void *arg);
+  // httpd closes the socket before it clears the session, so this can still match a closed fd; write() also checks
+  // socket_closed_
+  bool owns_session_(int fd) const { return fd != 0 && httpd_sess_get_ctx(this->hd_, fd) == this; }
+  static void destroy(void *p);
+  // Starts the stall clock; once it has run SEND_STALL_TIMEOUT_MS, logs reason and closes. True when it closed.
+  bool stall_or_close_(const LogString *reason);
+
+#ifdef USE_WEBSERVER
+  bool panel_events_{false};
+  bool configuration_generation_sent_{false};
+  uint32_t configuration_generation_{0};
+#endif
+  httpd_handle_t hd_{};
+  std::atomic<int> fd_{};
+  // Runs while sends make no progress; a running clock keeps its start time
+  StallClock stall_;
+  uint32_t next_close_attempt_ms_{0};
+  uint32_t last_lru_refresh_ms_{0};
+  // Set on the main loop before queueing close work, cleared by the HTTPD-task callback when done.
+  std::atomic<bool> close_work_queued_{false};
+  std::atomic<bool> lru_work_queued_{false};
+  // Guarded by the stream send mutex
+  bool socket_closed_{false};
+  // Main-loop only; the HTTPD task never reads or writes these flags.
+  // One byte, so the stream's flags share a word on 32-bit targets
+  struct LoopFlags {
+    uint8_t close_requested : 1;
+    uint8_t close_retry_warning_logged : 1;
+    uint8_t reserved : 6;
+  } loop_flags_{};
+
+  static constexpr uint32_t CLOSE_RETRY_INTERVAL_MS = 250;
+  static constexpr uint32_t CLOSE_CONFIRM_INTERVAL_MS = 1000;
+  static constexpr uint32_t LRU_REFRESH_INTERVAL_MS = 1000;
+};
+
+#else
 struct HttpHeader {
   const char *name;
   const char *value;
 };
 
+#endif
+
 class DefaultHeaders {
   friend class AsyncWebServerRequest;
-#ifdef USE_WEBSERVER
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  friend class AsyncStreamResponse;
+#elif defined(USE_WEBSERVER)
   friend class AsyncEventSourceResponse;
 #endif
 

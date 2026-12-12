@@ -184,7 +184,7 @@ inline void ha_log_subscription_diagnostics(const char *stage) {
   size_t psram_free = 0;
 #ifdef USE_API_HOMEASSISTANT_STATES
   if (ha_api_available()) {
-    upstream_subscriptions = esphome::api::global_api_server->get_state_subs().size();
+    upstream_subscriptions = espcontrol::ha::upstream_subscription_count();
   }
 #endif
 #ifdef ESP_PLATFORM
@@ -331,17 +331,33 @@ inline bool ha_send_entity_action(const std::string &entity_id,
   return ha_action_send(req);
 }
 
+#ifdef ESPCONTROL_SDK_HA_ACTION_IDS
+inline uint32_t ha_next_sdk_action_response_call_id() {
+  auto *server = esphome::api::global_api_server;
+  return server ? server->next_action_response_call_id() : 0;
+}
+#endif
+
 inline bool ha_register_action_response_callback(uint32_t call_id,
                                                  HomeAssistantActionResponseCallback callback) {
   if (!ha_api_available() || call_id == 0) return false;
-  esphome::api::global_api_server->register_action_response_callback(call_id, callback);
+#ifdef ESPCONTROL_SDK_HA_ACTION_IDS
+  // EspControl registers before sending and handles send failure synchronously.
+  esphome::api::global_api_server->register_action_response_callback(call_id, true, std::move(callback));
+#else
+  esphome::api::global_api_server->register_action_response_callback(call_id, std::move(callback));
+#endif
   return true;
 }
 
 inline bool ha_cancel_action_response_callback(uint32_t call_id, const char *error_message = "cancelled") {
   if (!ha_api_available() || call_id == 0) return false;
-  esphome::api::global_api_server->handle_action_response(
-    call_id, false, esphome::StringRef(error_message ? error_message : "cancelled"));
+  const esphome::StringRef message(error_message ? error_message : "cancelled");
+#if defined(ESPCONTROL_SDK_HA_ACTION_IDS) && defined(USE_API_HOMEASSISTANT_ACTION_RESPONSES_JSON)
+  esphome::api::global_api_server->handle_action_response(call_id, false, message, nullptr, 0);
+#else
+  esphome::api::global_api_server->handle_action_response(call_id, false, message);
+#endif
   return true;
 }
 
