@@ -19,7 +19,7 @@ void ha_reset_subscription_callbacks(uint32_t scope) {
 }
 void ha_subscribe_state(const std::string &name, Callback callback, uint32_t) {
   subscriptions[name] = callback;
-  if (retained.count(name)) callback(retained.at(name));
+  if (retained.count(name)) subscriptions.at(name)(retained.at(name));
 }
 void lv_disp_trig_activity(void *) {}
 bool parse_float_ref(esphome::StringRef state, float &value) {
@@ -38,6 +38,7 @@ void refresh_clock_bar_temperature_label_values(lv_obj_t *, bool, bool, bool, fl
 int main() {
   bool presence = true, schedule = true, playing = true;
   int schedule_changes = 0;
+  int presence_wakes = 0, presence_sleeps = 0;
   float indoor = 21, outdoor = 12;
   auto rebind = [&](const std::string &prefix, bool indoor_on = true, bool outdoor_on = true,
                     const std::string &temperature_entities = "") {
@@ -46,7 +47,8 @@ int main() {
                 prefix.empty() ? "" : prefix + ".presence", &presence,
                 prefix.empty() ? "" : prefix + ".schedule", &schedule,
                 prefix.empty() ? "" : prefix + ".media", &playing,
-                nullptr, nullptr, nullptr, [&]() { ++schedule_changes; });
+                nullptr, [&]() { ++presence_wakes; }, [&]() { ++presence_sleeps; },
+                [&]() { ++schedule_changes; });
   };
   // Clearing all entities must also clear their values and reevaluate schedule.
   subscriptions["old.presence"] = [&](esphome::StringRef) { presence = true; };
@@ -71,7 +73,21 @@ int main() {
   subscriptions.at("new.indoor")("23");
   subscriptions.at("new.outdoor")("14");
   assert(indoor == 23 && outdoor == 14 && rendered_indoor == 23 && rendered_outdoor == 14);
-  subscriptions.at("new.presence")("on");
+  auto &presence_update = subscriptions.at("new.presence");
+  presence_update("unknown");
+  assert(presence_wakes == 0 && presence_sleeps == 0);
+  presence_update("off");
+  assert(!presence && presence_sleeps == 1);
+  // Touch wakes the panel while the room is still empty. The reconnect
+  // replays "off", so it must not issue a second sleep request.
+  presence_update("off");
+  assert(!presence && presence_sleeps == 1);
+  presence_update("on");
+  presence_update("on");
+  assert(presence && presence_wakes == 1);
+  presence_update("off");
+  assert(!presence && presence_sleeps == 2);
+  presence_update("on");
   subscriptions.at("new.schedule")("on");
   subscriptions.at("new.media")("playing");
   assert(presence && schedule && playing);
@@ -83,6 +99,9 @@ int main() {
   rebind("new");
   assert(presence && schedule && playing);
   assert(indoor == 24 && outdoor == 15 && rendered_indoor == 24 && rendered_outdoor == 15);
+  assert(presence_wakes == 3);
+  subscriptions.at("new.presence")("on");
+  assert(presence_wakes == 3);
   retained.clear();
   // Enable flags and custom clock-bar sensors also change the bindings.
   rebind("new", false);
