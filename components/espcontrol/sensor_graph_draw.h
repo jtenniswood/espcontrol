@@ -62,19 +62,27 @@ inline void draw_sensor_graph(lv_layer_t* layer, const SensorGraph& graph, lv_ar
         caption(start, y - fh / 2, margin - 6, buffer, LV_TEXT_ALIGN_RIGHT);
       segment(box.x1, y, box.x2, y);
     }
-    std::snprintf(buffer, sizeof(buffer), "-%uh", static_cast<unsigned>(graph.settings.hours));
+    const auto minutes = graph.visible_minutes();
+    const bool whole_hours = minutes % 60 == 0;
+    std::snprintf(buffer, sizeof(buffer), whole_hours ? "-%uh" : "-%um", whole_hours ? minutes / 60 : minutes);
     caption(box.x1, box.y2 + 4, margin, buffer, LV_TEXT_ALIGN_LEFT);
-    caption(box.x2 - margin, box.y2 + 4, margin, "0h", LV_TEXT_ALIGN_RIGHT);
+    caption(box.x2 - margin, box.y2 + 4, margin, whole_hours ? "0h" : "0m", LV_TEXT_ALIGN_RIGHT);
   }
   const auto y_at = [&](double v) {
     const double ratio = std::clamp((v - low) / (high - low), 0., 1.);
     return box.y2 - static_cast<int>(std::lround(ratio * (box.y2 - box.y1)));
   };
   const int baseline = y_at(0);
-  const int span = box.x2 - box.x1;
+  const int intervals = static_cast<int>(graph.visible_intervals());
   line.color = ink;
   line.opa = LV_OPA_COVER;
-  line.width = graph.settings.bars ? std::max(1, span / static_cast<int>(graph.intervals()) - 1) : stroke;
+  line.width = stroke;
+  if (graph.settings.bars) {
+    line.width = std::max(1, lv_area_get_width(&box) / (intervals + 1) - 2);
+    box.x1 += line.width / 2;
+    box.x2 -= line.width / 2;
+  }
+  const int span = box.x2 - box.x1;
   line.round_start = line.round_end = !graph.settings.bars;
   int last_x = 0, last_y = 0;
   bool connected = false;
@@ -84,7 +92,7 @@ inline void draw_sensor_graph(lv_layer_t* layer, const SensorGraph& graph, lv_ar
       connected = false;
       continue;
     }
-    const int x = box.x2 - static_cast<int>(age * span / graph.intervals());
+    const int x = box.x2 - static_cast<int>(age) * span / intervals;
     const int y = y_at(v);
     if (graph.settings.bars) {
       segment(x, y, x, y == baseline ? y + 1 : baseline);

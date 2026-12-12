@@ -2282,7 +2282,7 @@ static void sensor_graph_history() {
   assert(!g.update(start, NAN));
   assert(g.update(start, -1));
   assert(g.update(start + 100, 3));
-  assert(g.used == 0 && g.point(0) == 3);
+  assert(g.used == 0 && g.point(0) == 3 && g.visible_minutes() == 25);
   g.update(start + g.period(), NAN);
   assert(g.point(1) == 3 && std::isnan(g.point(0)));
   g.update(start + 2 * g.period(), 5);
@@ -2292,7 +2292,7 @@ static void sensor_graph_history() {
   g.update(start + 100 * g.period(), 4);
   assert(!g.used);
   for (unsigned i = 101; i <= 200; i++) g.update(start + i * g.period(), i);
-  assert(g.used == 72 && g.point(72) == 128 && g.point(1) == 199);
+  assert(g.used == 72 && g.point(72) == 128 && g.point(1) == 199 && g.visible_minutes() == 360);
   g = {};
   g.settings = parse_sensor_graph("1/bars///");
   assert(g.period() == 60000 && g.intervals() == 60);

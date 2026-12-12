@@ -1604,18 +1604,24 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
   }
-  // Standalone renderers maintain their own producers. A native scene already
-  // advances them before rendering, including while the display is suspended.
   void sample_graphs(bool visible) {
     if (!active_.graph_count) return;
     const auto now = lv_tick_get();
-    if (static_cast<uint32_t>(now - active_.last_sample) < 1000) return;
-    active_.last_sample = now;
+    // Advance quiet sensors on a timer. Follow changed readings immediately so
+    // the endpoint and the displayed number use the same state snapshot.
+    const auto previous = active_.graph_revision;
+    const auto revision = state_.revision();
+    const bool tick = static_cast<uint32_t>(now - active_.last_sample) >= 1000;
+    if (!tick && revision == previous) return;
+    if (tick) active_.last_sample = now;
+    active_.graph_revision = revision;
     for (size_t i = 0; i < active_.graph_count; ++i) {
       auto& graph = active_.graphs[i];
       const auto card = static_cast<CardId>(graph.card);
+      const ConfigurationHandle handle{store_.generation(), card};
+      if (!tick && !state_.changed_since(handle, previous)) continue;
       const auto& d = prepared(active_)[card].definition;
-      const auto state = state_.read_attribute({store_.generation(), card}, d.sensor, "");
+      const auto state = state_.read_attribute(handle, d.sensor, "");
       const float reading = sensor_graph_value(state);
       if (!graph.update(now, reading) || !visible) continue;
       for (const auto& shell : shells_) {
@@ -1624,6 +1630,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     }
   }
+  // Standalone renderers maintain their own producers. A native scene already
+  // advances them before rendering, including while the display is suspended.
   void use_scene_maintenance() { scene_maintained_ = true; }
   bool state_changed() const override {
     if (!scene_maintained_) {
@@ -1795,7 +1803,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   struct Prepared {
     BasicCardDefinition definition;
     const char *off{nullptr}, *on{nullptr};
-    // Folder summaries and access-command initial glyphs are mutually exclusive.
+    // Only one of a folder summary, access glyph or numeric history can apply.
     union {
       const CardId* summary{nullptr};
       SensorGraph* graph;
@@ -1824,6 +1832,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     SensorGraph* graphs{nullptr};
     size_t graph_count{};
     uint32_t last_sample{};
+    uint64_t graph_revision{};
     AlarmGlyphs* alarm{nullptr};
   };
   struct LabelLayout {
