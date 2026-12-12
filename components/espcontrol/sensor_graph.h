@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <string_view>
 
 namespace espcontrol::pages {
@@ -53,6 +54,37 @@ struct SensorGraph {
     const bool changed = elapsed || (live != value && !(std::isnan(live) && std::isnan(value)));
     live = value;
     return changed;
+  }
+
+  // The response is newest first, ending one interval before the live point.
+  // Parse completely before touching the ring. Empty fields preserve local samples.
+  bool merge_history(std::string_view csv) {
+    if (!started || csv.empty() || csv.size() > 1400) return false;
+    std::array<float, MAX_INTERVALS> values;
+    unsigned oldest = 0;
+    for (unsigned i = 0; i < intervals(); ++i) {
+      const auto sep = csv.find(',');
+      if ((sep == std::string_view::npos) != (i + 1 == intervals())) return false;
+      const auto part = csv.substr(0, sep);
+      if (sep != std::string_view::npos) csv.remove_prefix(sep + 1);
+      values[i] = NAN;
+      if (part.empty()) continue;
+      char buf[20]{};
+      if (part.size() >= sizeof(buf) || part.find_first_not_of("0123456789.+-eE") != std::string_view::npos)
+        return false;
+      std::copy(part.begin(), part.end(), buf);
+      char* end = nullptr;
+      const float value = std::strtof(buf, &end);
+      if (end != buf + part.size() || !std::isfinite(value)) return false;
+      values[i] = value;
+      oldest = i + 1;
+    }
+    for (unsigned age = 1; age <= oldest; ++age) {
+      if (age > used || std::isfinite(values[age - 1]))
+        samples[(head + MAX_INTERVALS - age) % MAX_INTERVALS] = values[age - 1];
+    }
+    used = std::max(used, oldest);
+    return oldest != 0;
   }
 
   bool range(double& low, double& high, unsigned precision) const {

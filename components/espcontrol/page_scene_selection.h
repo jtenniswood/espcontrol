@@ -23,6 +23,7 @@ class ApplicationSceneNavigation {
 public:
   virtual ~ApplicationSceneNavigation() = default;
   virtual bool navigation_ready() const = 0;
+  virtual bool sensor_history(std::string_view, int, std::string_view, std::string_view) { return false; }
   virtual bool grid_configured() const = 0;
   virtual bool has_local_relay_control() const { return false; }
   virtual int subpage_slot() const = 0;
