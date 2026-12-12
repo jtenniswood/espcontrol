@@ -3720,6 +3720,39 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       {
+        "name": "sensor_graph",
+        "label": "Graph",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
+      },
+      {
         "name": "threshold_colors",
         "label": "Threshold colours",
         "kind": "text",
@@ -3905,6 +3938,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "large_numbers",
         "time_unit",
         "active_color",
+        "sensor_graph",
         "threshold_colors",
         "color_rules",
         "state_labels",
@@ -5668,6 +5702,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",
+  "sensor_graph": "sensor_graph",
   "show_status": "show_status",
   "speaker_group_entity": "speaker_group_entity",
   "ssid64": "ssid64",

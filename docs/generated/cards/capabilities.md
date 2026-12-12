@@ -43,7 +43,7 @@ This generated reference lists stable setup facts from the shared card contract.
 | Screensaver | screensaver | None | Yes | Own picker item | None | Visible |
 | Screen Lock | screen_lock | None | Yes | Own picker item | Show Status; Screensaver on lock | Visible |
 | Webhook | webhook | None | Yes | Own picker item | Headers | Visible |
-| Sensor | sensor | sensor, binary_sensor, text_sensor | Yes | Own picker item | Supporting Information: off, reading; Large Sensor Numbers; Incoming Value Unit: default, seconds, minutes, hours, days; Lit When Active; Threshold colours; Conditional colours; Status Translation; Input Status; Display Text; Input Status 2; Display Text 2 | Visible |
+| Sensor | sensor | sensor, binary_sensor, text_sensor | Yes | Own picker item | Supporting Information: off, reading; Large Sensor Numbers; Incoming Value Unit: default, seconds, minutes, hours, days; Lit When Active; Graph; Threshold colours; Conditional colours; Status Translation; Input Status; Display Text; Input Status 2; Display Text 2 | Visible |
 | Local Sensor | local_sensor | sensor, text_sensor | Yes | Sensor (sensor) | Supporting Information: off, reading | Hidden |
 | Slider | slider | light, fan, number, input_number | Yes | Own picker item | Supporting Information: show, off | Visible |
 | Subpage | subpage | None | Yes | Own picker item | Supporting Information: off, reading; Subpage Type: default, switch, lights, climate, presence, media, alarm, cover, garage, gate, lock, vacuum, lawn_mower, weather, sensor, image; Large State Numbers | Visible |

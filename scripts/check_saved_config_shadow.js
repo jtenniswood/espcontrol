@@ -81,6 +81,14 @@ function shadowCases() {
       unit: "", type: "sensor", precision: "1", options: "large_numbers",
     },
   }, {
+    name: "numeric trend with signed axis limits",
+    input: ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=6/line/53E0D5/-100/200",
+    expected: shape({ label: "Power", sensor: "sensor.power", unit: "W", type: "sensor", precision: "1", options: "sensor_graph=6/line/53E0D5/-100/200" }),
+  }, {
+    name: "reject invalid graph range",
+    input: ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=6/bars//5/5",
+    expected: shape({ label: "Power", sensor: "sensor.power", unit: "W", type: "sensor", precision: "1" }),
+  }, {
     name: "text sensor trims padded state translations",
     input: "sensor.x;State;Auto;Auto;sensor.x;;sensor;text;state_labels,state_input=%20on%20,state_output=%20On%20,state_input_2=%20off%20,state_output_2=%20Off%20",
     expected: {

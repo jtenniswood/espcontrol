@@ -76,6 +76,17 @@ bool basic_card_is_forecast(const PageStore &store,CardId id) {
   return card_runtime_weather_forecast_supported() && admission::daily_forecast(store.field(*card, CardField::TYPE),
       store.field(*card, CardField::PRECISION), store.field(*card, CardField::OPTIONS));
 }
+GraphSettings sensor_graph_settings(const PageStore& store, CardId id) {
+  const std::string options(store.field(*store.card(id), CardField::OPTIONS));
+  return parse_sensor_graph(cfg_option_value(options, "sensor_graph"));
+}
+
+float sensor_graph_value(const PageEntityValue& state) {
+  float number;
+  return state.status == PageEntityStatus::AVAILABLE && parse_sensor_threshold_number(trim(state.value), number)
+             ? number : NAN;
+}
+
 bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& out,
                         BasicCardTextSink* strings, PageLocalRelayRuntime* relay) {
   out={};const auto *card=store.card(id);if(card==nullptr)return false;
