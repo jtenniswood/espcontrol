@@ -27,6 +27,10 @@ struct SensorGraph {
 
   unsigned intervals() const { return settings.hours == 1 ? 60 : MAX_INTERVALS; }
   uint32_t period() const { return settings.hours * 3600000u / intervals(); }
+  // Initially show five intervals. Grow into the selected window without
+  // inventing samples or collapsing holes caused by unavailable readings.
+  unsigned visible_intervals() const { return std::max(5u, used); }
+  unsigned visible_minutes() const { return visible_intervals() * (period() / 60000u); }
   float point(unsigned age) const {
     if (!age) return live;
     return age > used ? NAN : samples[(head + MAX_INTERVALS - age) % MAX_INTERVALS];
