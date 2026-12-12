@@ -198,8 +198,12 @@ void check_modal_fit(){
   assert((ui.days->flags & LV_OBJ_FLAG_SCROLLABLE) && (ui.days->flags & LV_OBJ_FLAG_CLICKABLE));
   assert(ui.days->scroll_dir==LV_DIR_HOR);
   for(const auto *child:ui.body->children)within(ui.body,child);
-  int x=0;
+  const int total=ui.columns.empty()?0:static_cast<int>(ui.columns.size())*(ui.columns.front().button->width+ui.day_gap)-ui.day_gap;
+  int x=std::max(0,(ui.row_width-total)/2);
   for(const auto &column:ui.columns){
+    assert(column.button->width==ui.columns.front().button->width);
+    assert(column.button->height==ui.columns.front().button->height);
+    assert(column.temperature->font==ui.temperature_font && column.day->font==ui.font);
     assert(column.button->x==x && column.button->width<=ui.row_width);
     assert(column.button->y>=0 && column.button->y+column.button->height<=ui.forecast_height);
     x+=column.button->width+ui.day_gap;
@@ -450,7 +454,7 @@ int main(){
   std::strcpy(paged.source->forecast.today,"2000-01-01");
   weather_daily_refresh_modal();
   assert(paged.columns.front().day->text!="Today");
-  assert(paged.columns.front().temperature->font==&font);
+  assert(paged.columns.front().temperature->font==&small_font);
   assert(paged.columns.front().button->width==paged.columns[1].button->width);
   check_modal_fit();
   theme.text_primary=0xFFFFFF;
@@ -463,7 +467,7 @@ int main(){
 
   paged.source->forecast.count=1;weather_daily_refresh_modal();
   assert(paged.columns.size()==1);
-  assert(paged.columns[0].button->width==paged.row_width);
+  check_modal_fit();
   weather_daily_hide_modal();assert(ha_bindings.empty());
   wide_card->source->forecast=saved_week;
   // Supported resolutions, both rotations, conservative real font line heights,
@@ -490,11 +494,9 @@ int main(){
       auto &ui=weather_daily_modal();
       assert(ui.columns.size()==std::min(ui.day_limit,available));
       assert(ui.columns.front().day->text==today_label);
-      assert(ui.columns.front().temperature->font==&summary_font);
-      if(available>1){
-        assert(ui.columns.front().button->width>ui.columns[1].button->width);
-        assert(ui.columns.front().button->height>=ui.columns[1].button->height);
-        assert(ui.columns[1].temperature->font==&font);
+      if(screen_width==1024 && available==7){
+        assert(ui.columns[4].button->x+ui.columns[4].button->width<=ui.row_width);
+        assert(ui.columns[5].button->x>=ui.row_width);
       }
       assert(ui.text_gap>=4); // More breathing room, including the shortest supported rotation.
       assert(ui.message->flags & LV_OBJ_FLAG_HIDDEN);
@@ -520,7 +522,7 @@ int main(){
   weather_daily_open_modal(wide_card);
   auto &metrics=weather_daily_modal();
   assert(metrics.columns[0].temperature->text=="18°/10°");
-  assert(metrics.columns[0].conditions->text.find("Precipitation 2.4 mm")!=std::string::npos);
+  assert(metrics.columns[0].conditions->text.find("Precipitation")==std::string::npos); // Narrow cards keep the reading.
   assert(metrics.columns[0].conditions->text.find("0 km/h")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("2.4 mm")!=std::string::npos);
   const auto first_tile=metrics.columns[0].button;

@@ -143,7 +143,6 @@ public:
     e.font = fonts(page).label;
     e.icon_font = display_icon_font(profile_.display);
     e.temperature_font = display_small_text_font(profile_.display, e.font);
-    e.summary_font = display_media_title_font(profile_.display);
     e.radius = profile_.radius;
     return true;
   }
