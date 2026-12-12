@@ -1,0 +1,42 @@
+- if:
+    condition:
+      lambda: |-
+        return espcontrol_begin_remote_navigation(
+          espcontrol::RemoteNavigationIntent::${intent}, ${value},
+          !id(connectivity_setup_display_active) && !id(ha_connection_warning_active));
+    then:
+      - script.stop: open_entity_modal
+      - script.stop: open_remote_subpage
+      - script.stop: remote_navigate
+      - script.execute: screensaver_wake
+      - wait_until:
+          condition:
+            lambda: 'return !id(screensaver_wake).is_running();'
+          timeout: 4s
+      - lambda: |-
+          if (id(screensaver_wake).is_running()) {
+            remote_navigation_gate().result = espcontrol::RemoteNavigationStatus::NOT_READY;
+            return;
+          }
+          espcontrol_apply_remote_navigation(
+            espcontrol::RemoteNavigationIntent::${intent}, ${value},
+            !id(connectivity_setup_display_active) && !id(ha_connection_warning_active),
+            id(main_page)->obj);
+      - if:
+          condition:
+            lambda: 'return remote_navigation_gate().result == espcontrol::RemoteNavigationStatus::ACCEPTED;'
+          then:
+            - script.execute: screensaver_idle_check
+            - script.execute: home_screen_idle_check
+      - api.respond:
+          data: !lambda |-
+            root["version"] = 1;
+            root["status"] = espcontrol::remote_navigation_status_name(remote_navigation_gate().result);
+      - lambda: 'remote_navigation_gate().release();'
+    else:
+      - api.respond:
+          data: !lambda |-
+            root["version"] = 1;
+            root["status"] = espcontrol_rejected_remote_navigation(
+              espcontrol::RemoteNavigationIntent::${intent}, ${value},
+              !id(connectivity_setup_display_active) && !id(ha_connection_warning_active));

@@ -44,6 +44,13 @@ export function registerScreenLockCardTypes(
                 helpers.saveField("options", button.options);
             });
             behavior.section.appendChild(screensaver.row);
+            const status = fields.toggleRow("Show Status", helpers.idPrefix + "screen-lock-show-status",
+                configOptionEnabled(button.options, "show_status"));
+            status.input.addEventListener("change", () => {
+                button.options = setConfigOption(button.options, "show_status", status.input.checked);
+                helpers.saveField("options", button.options);
+            });
+            _panel.appendChild(status.row);
             const section = helpers.disclosureSection("Pin Protection", helpers.idPrefix + "screen-lock-settings", true);
             const pinSettings = buildScreensaverPinSettings(document, request, fields, null, {
                 idPrefix: helpers.idPrefix + "screen-lock-pin", requirePin: true,
@@ -55,7 +62,8 @@ export function registerScreenLockCardTypes(
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             return cardBadgePreview(b, helpers, {
-                label: "Screen Unlocked",
+                label: configOptionEnabled(b?.options, "show_status") ? "Screen Lock" : "Screen Unlocked",
+                sublabel: configOptionEnabled(b?.options, "show_status") ? "Unlocked" : undefined,
                 iconFallback: "Lock Open",
                 badge: SCREEN_LOCK_CARD_METADATA.preview.badge,
             });

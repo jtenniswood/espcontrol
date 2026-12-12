@@ -1,6 +1,7 @@
 #include "display_capture_endpoint.h"
 
 #ifdef USE_WEBSERVER
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -77,6 +78,50 @@ void copy_log_line(std::string_view message, char *output) {
 
 // All source state is read and written on the ESPHome loop.
 esphome::lvgl::LvglComponent *capture_lvgl = nullptr;
+// Owned by the ESPHome loop, just like the physical LVGL pointer.
+struct DiagnosticGesture {
+  lv_indev_t *input{};
+  lv_point_t start{}, end{};
+  uint32_t started{}, duration{};
+  bool release_next{};
+} gesture;
+
+void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
+  if (!gesture.duration) {
+    data->state = LV_INDEV_STATE_RELEASED;
+    return;
+  }
+  const int elapsed = std::min(lv_tick_elaps(gesture.started), gesture.duration);
+  const int duration = gesture.duration;
+  data->point.x = gesture.start.x + (gesture.end.x - gesture.start.x) * elapsed / duration;
+  data->point.y = gesture.start.y + (gesture.end.y - gesture.start.y) * elapsed / duration;
+  // LVGL rotates pointer input after this callback. Undo that transform so
+  // callers can use logical coordinates measured directly on a capture.
+  auto *display = lv_indev_get_display(input);
+  const auto [x, y] = data->point;
+  switch (lv_display_get_rotation(display)) {
+    case LV_DISPLAY_ROTATION_90:
+      data->point = {y, lv_display_get_horizontal_resolution(display) - 1 - x};
+      break;
+    case LV_DISPLAY_ROTATION_180:
+      data->point = {lv_display_get_horizontal_resolution(display) - 1 - x,
+                     lv_display_get_vertical_resolution(display) - 1 - y};
+      break;
+    case LV_DISPLAY_ROTATION_270:
+      data->point = {lv_display_get_vertical_resolution(display) - 1 - y, x};
+      break;
+    default: break;
+  }
+  data->state = gesture.release_next ? LV_INDEV_STATE_RELEASED : LV_INDEV_STATE_PRESSED;
+  if (gesture.release_next) {
+    gesture.duration = 0;
+    lv_timer_pause(lv_indev_get_read_timer(input));
+  } else if (elapsed == duration) {
+    gesture.release_next = true;
+    data->continue_reading = true;
+  }
+}
+
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
 esphome::mipi_rgb::MipiRgb *capture_display = nullptr;
 unsigned presented_rotation = 0;
@@ -306,12 +351,48 @@ void record_diagnostic_log(const char *message) {
   if (log_entry_count < LOG_ENTRIES) ++log_entry_count;
 }
 
+const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms) {
+  if (!diagnostics_enabled.load()) return "disabled";
+  if (!capture_lvgl || capture_lvgl->is_paused()) return "not_ready";
+  if (gesture.duration) return "busy";
+  auto *display = capture_lvgl->get_disp();
+  if (lv_display_get_screen_prev(display)) return "not_ready";
+  const auto width = lv_display_get_horizontal_resolution(display);
+  const auto height = lv_display_get_vertical_resolution(display);
+  if (x < 0 || x >= width || end_x < 0 || end_x >= width ||
+      y < 0 || y >= height || end_y < 0 || end_y >= height ||
+      duration_ms < 1 || duration_ms > 5000) return "invalid";
+  if (!gesture.input) {
+    gesture.input = lv_indev_create();
+    if (!gesture.input) return "not_ready";
+    lv_indev_set_type(gesture.input, LV_INDEV_TYPE_POINTER);
+    // Match the touchscreen settings used by the panel profiles.
+    lv_indev_set_long_press_time(gesture.input, 3000);
+    lv_indev_set_long_press_repeat_time(gesture.input, 100);
+    lv_indev_set_display(gesture.input, display);
+    lv_indev_set_read_cb(gesture.input, read_diagnostic_touch);
+  }
+  gesture.start = {x, y};
+  gesture.end = {end_x, end_y};
+  gesture.release_next = false;
+  gesture.started = lv_tick_get();
+  gesture.duration = duration_ms;
+  lv_timer_resume(lv_indev_get_read_timer(gesture.input));
+  lv_indev_read(gesture.input);
+  return "accepted";
+}
+
 void set_diagnostics_enabled(bool enabled) {
   diagnostics_enabled.store(enabled, std::memory_order_release);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   track_presented_rotation(enabled);
 #endif
   if (!enabled) {
+    if (gesture.input) {
+      lv_indev_reset(gesture.input, nullptr);
+      lv_indev_delete(gesture.input);
+      gesture = {};
+    }
     std::lock_guard<std::mutex> lock(log_mutex);
     log_history.reset();
     log_entry_count = 0;

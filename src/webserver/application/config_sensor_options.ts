@@ -209,6 +209,7 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         if (configOptionEnabled(options, SENSOR_ACTIVE_COLOR_OPTION)) {
             out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
         }
+        out = setConfigOption(out, "show_status", configOptionEnabled(options, "show_status"));
         return preserveCardColorOptions(options, out);
     }
     function presenceActiveColorEnabled(this: any, b?: any) {
@@ -226,6 +227,7 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         if (configOptionEnabled(options, SENSOR_ACTIVE_COLOR_OPTION)) {
             out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
         }
+        out = setConfigOption(out, "show_status", configOptionEnabled(options, "show_status"));
         return preserveCardColorOptions(options, out);
     }
     return {
