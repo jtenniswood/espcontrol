@@ -1,17 +1,17 @@
 ---
 name: stage-firmware-channel
-description: Prepare or explain how to prepare a verified Stable or Latest package from an existing EspControl GitHub release. Use when the user asks to stage a firmware channel or to set a published tag to Stable or Latest for a future rollout.
+description: Prepare or explain how to prepare a verified Stable, Latest or Nightly package from an existing EspControl GitHub release. Use when the user asks to stage a firmware channel or to set a published tag to Stable, Latest or Nightly for a future rollout.
 ---
 
 # Stage an EspControl firmware channel
 
-Use the published release tag the user specifies or the unambiguous tag already under discussion. Ask for a tag when neither is available. Use `stable` by default and `latest` when requested. Stable requires a published full release. Latest accepts published full releases and prereleases.
+Use the published release tag the user specifies or the unambiguous tag already under discussion. Ask for a tag when neither is available. Use `stable` by default and `latest` when requested. Stable requires a published full release. Latest accepts published full releases and non-nightly prereleases. Use `nightly` only for published `v0.0.0-nightly.*` prereleases. The Nightly Firmware workflow checks main at 02:00 UTC and skips already released commits.
 
 For a how-to question, explain the steps and check whether **Prepare Firmware Channel** is available on `main`. For a staging request, check the release and workflow, then dispatch the workflow:
 
 ```bash
 gh release view "$release_tag" --repo jtenniswood/espcontrol --json tagName,isDraft,isPrerelease
-gh workflow view firmware-channel.yml --repo jtenniswood/espcontrol --ref main
+gh workflow view firmware-channel.yml --repo jtenniswood/espcontrol --ref main --yaml
 gh workflow run firmware-channel.yml --repo jtenniswood/espcontrol --ref main \
   -f channel="$channel" -f release_tag="$release_tag"
 ```

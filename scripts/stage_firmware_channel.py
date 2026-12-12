@@ -20,7 +20,7 @@ from firmware_release import (
     verify_files,
 )
 
-CHANNELS = ("stable", "latest")
+CHANNELS = ("stable", "latest", "nightly")
 TAG = re.compile(r"v[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?")
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
@@ -94,6 +94,9 @@ def prepare_channel(repo: str, channel: str, tag: str, output: Path) -> list[str
     ]))
     if release.get("tagName") != tag or release.get("isDraft") is not False:
         raise FirmwareReleaseError(f"{tag} must be a published release")
+    nightly = tag.startswith("v0.0.0-nightly.")
+    if nightly != (channel == "nightly") or (nightly and release.get("isPrerelease") is not True):
+        raise FirmwareReleaseError("Nightly prereleases must use the dedicated nightly channel")
     if channel == "stable" and (release.get("isPrerelease") is not False or "-" in tag):
         raise FirmwareReleaseError("Stable requires a published full release")
 

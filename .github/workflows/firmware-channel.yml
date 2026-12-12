@@ -9,6 +9,7 @@ on:
         options:
           - stable
           - latest
+          - nightly
         default: stable
         required: true
       release_tag:
@@ -18,6 +19,10 @@ on:
   pull_request:
     paths:
       - '.github/workflows/firmware-channel.yml'
+      - '.github/workflows/nightly-firmware.yml'
+      - '.github/workflows/release.yml'
+      - 'scripts/nightly_firmware.py'
+      - 'scripts/prepare_release_web_assets.py'
       - 'scripts/firmware_release.py'
       - 'scripts/stage_firmware_channel.py'
       - 'tests/firmware_channel_test.py'

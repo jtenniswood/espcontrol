@@ -1154,10 +1154,14 @@ async function assertRotationStartupOrdering(browser) {
   });
   await installFakeEventSource(fallbackPage);
   try {
+    const clockStart = new Date("2026-01-01T00:00:00Z");
+    await fallbackPage.clock.install({ time: clockStart });
+    await fallbackPage.clock.pauseAt(new Date(clockStart.getTime() + 10000));
     await fallbackPage.goto(`http://espcontrol.test/${slug}?events=1`, {
       waitUntil: "domcontentloaded",
     });
     await fallbackPage.waitForSelector("#sp-app");
+    await fallbackPage.clock.runFor(1);
     await fallbackPage.waitForFunction(
       () => window.__eventSources && window.__eventSources.length > 0,
     );
@@ -1172,6 +1176,8 @@ async function assertRotationStartupOrdering(browser) {
       layout.loading,
       "rotation fallback: grid should wait briefly when rotation support exists but no value has arrived",
     );
+    await fallbackPage.clock.runFor(1200);
+    await fallbackPage.clock.resume();
     await fallbackPage.waitForFunction(
       () => {
         var main = document.querySelector(".sp-main");
@@ -3272,6 +3278,9 @@ async function assertContextColourPicker(browser, testCase) {
       while (!predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
       assert(predicate(), `${label}: colour change persisted`);
     };
+    const waitForWrites = () => page.evaluate(async () => {
+      await window.__ESPCONTROL_TEST_HOOKS__.config.postQueueIdle();
+    });
     const card = slot => page.locator(`.sp-main [data-slot="${slot}"]`);
     const menu = page.locator(".sp-ctx-menu");
     const openPicker = async target => {
@@ -3441,6 +3450,7 @@ async function assertContextColourPicker(browser, testCase) {
           await card(1).click({ modifiers: ["ControlOrMeta"] });
         }
         const originals = await Promise.all([back, card(1)].map(el => el.evaluate(el => el.style.backgroundColor)));
+        await waitForWrites();
         const writesBefore = configurationWrites.length;
         await openPicker(limit.target === "back" ? back : card(1));
         await menu.locator('[data-color="6036B2"]').click();
@@ -3484,6 +3494,7 @@ async function assertContextColourPicker(browser, testCase) {
         await seedNativeDocument(page, fixture);
         await page.locator(".sp-brand").click();
         const originalBackground = await card(1).evaluate(el => el.style.backgroundColor);
+        await waitForWrites();
         const writesBefore = configurationWrites.length;
         await openPicker(card(1));
         await menu.locator('[data-color="6036B2"]').click();
@@ -3511,6 +3522,7 @@ async function assertContextColourPicker(browser, testCase) {
       await card(1).click({ position: { x: 12, y: 12 } });
       await card(2).click({ modifiers: ["ControlOrMeta"] });
       const originalBackgrounds = await Promise.all([1, 2].map(slot => card(slot).evaluate(el => el.style.backgroundColor)));
+      await waitForWrites();
       const writesBeforeBulk = configurationWrites.length;
       await openPicker(card(1));
       await menu.locator('[data-color="6036B2"]').click();
@@ -6517,6 +6529,9 @@ async function assertInlineCardNames(page, nativeState, label) {
   await input.press("Enter");
   await waitForNativeState(nativeState,
     () => fields(nativeState.document.buttons[1])[1] === 'Kitchen <&> "; café', `${label}: Enter saves`);
+  await page.waitForFunction(name =>
+    document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === name,
+    'Kitchen <&> "; café');
   assert.strictEqual(await title.textContent(), 'Kitchen <&> "; café', `${label}: names render as text`);
   assert.strictEqual(await input.count(), 0);
   const renamed = nativeState.document.buttons[1];
@@ -9548,7 +9563,9 @@ async function assertFlightsPreviewLayout(browser) {
     const icon = card.locator(".mdi-" + iconClass);
     assert.strictEqual(await icon.count(), 1);
     assert.strictEqual(await card.locator(".sp-type-badge,.sp-sensor-preview").count(), 0);
-    const layout = await card.evaluate((node, iconClass) => {
+    const layout = await card.evaluate(async (node, iconClass) => {
+      // The icon and title use web fonts, whose fallback metrics differ on CI.
+      await document.fonts.ready;
       const boundary = node.getBoundingClientRect();
       const icon = node.querySelector(".mdi-" + iconClass).getBoundingClientRect();
       const count = node.querySelector(".sp-flights-count");
@@ -9954,6 +9971,10 @@ async function assertNestedWriterLimits(browser,testCase) {
         assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(nativeState.document)),"reader-only export retains exact graph bytes and inactive pages after the firmware's v1 HTTP422");
         assert.strictEqual(nativeState.puts.length,0,"reader-only backup performs no writes");
       } else {
+        // Wait for the native snapshot before injecting legacy settings events.
+        await page.waitForFunction(() =>
+          document.querySelector('.sp-main [data-pos="0"][data-slot="1"]') &&
+          document.querySelector('#sp-set-on-color input[type="color"]')?.value === '#112233');
         let heldReads=0,releaseRead;
         const held=new Promise(resolve=>{releaseRead=resolve;});
         nativeState.beforeRead=async()=>{++heldReads;await held;};
