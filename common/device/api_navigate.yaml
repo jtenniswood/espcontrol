@@ -23,3 +23,16 @@ api:
       then: !include
         file: api_navigation_receipt.yaml
         vars: { intent: HOME, value: '""' }
+
+    - action: emulate_touch
+      supports_response: only
+      variables:
+        x: int
+        y: int
+        end_x: int
+        end_y: int
+        duration_ms: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["status"] = espcontrol::emulate_touch(x, y, end_x, end_y, duration_ms);

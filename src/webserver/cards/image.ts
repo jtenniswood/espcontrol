@@ -1,3 +1,4 @@
+import { additionalSupportingMode } from "../application/card_supporting_information";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
@@ -195,18 +196,21 @@ export function registerImageCardTypes(
             var iconName: any = b && b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : "camera";
             var iconColor: any = customBackground ? ' style="color:' + helpers.escHtml(helpers.cardTextColor) + '"' : "";
             var icon: any = imageIconEnabled(b) ? '<span class="sp-image-preview-icon mdi mdi-' + iconName + '"' + iconColor + '></span>' : "";
+            const ageMode = additionalSupportingMode(b);
+            const age = ageMode === "age" || ageMode === "image_age";
             return {
-                buttonClass: "sp-image-card",
+                buttonClass: "sp-image-card" + (age ? " sp-image-age-card" : ""),
                 iconHtml: '<span class="sp-image-preview" style="background:#' + helpers.escHtml(tertiaryColor) + '">' +
                     icon +
                     '</span>',
-                labelHtml: label
-                    ? '<span class="sp-image-label"><span class="sp-image-label-stack">' +
+                labelHtml: label || age
+                    ? '<span class="sp-image-label"><span class="sp-image-label-stack">' + (label ?
                         '<span class="sp-image-label-text sp-image-label-shadow" aria-hidden="true">' +
                         helpers.escHtml(label) +
                         '</span><span class="sp-image-label-text sp-image-label-main">' +
                         helpers.escHtml(label) +
-                        '</span></span></span>'
+                        '</span>' : '') + (age ? '<span class="sp-card-sublabel">' + (ageMode === "image_age" ? "3 min" : "15 s") + '</span>' : '') +
+                        '</span></span>'
                     : "",
             };
         },

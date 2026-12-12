@@ -1,3 +1,4 @@
+import { configOptionEnabled, setConfigOption } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -82,12 +83,22 @@ export function registerPresenceCardTypes(
                 b.icon_on = "Motion Sensor";
             helpers.renderBasicCardFields(panel, b, helpers, PRESENCE_CARD_METADATA);
             helpers.renderCardActiveColorToggle(panel, b, helpers, PRESENCE_CARD_METADATA.activeColor, setPresenceActiveColorEnabled);
+            helpers.renderCardOptionToggle(panel, b, helpers, {
+                label: "Show Status",
+                idSuffix: "show-status",
+                checked: () => configOptionEnabled(b.options, "show_status"),
+                onChange: (button: typeof b, cardHelpers: typeof helpers, checked: boolean) => {
+                    button.options = setConfigOption(button.options, "show_status", checked);
+                    cardHelpers.saveField("options", button.options);
+                },
+            });
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = b.label || b.sensor || "Presence";
             return cardBadgePreview(b, helpers, {
                 label: label,
                 iconFallback: "Motion Sensor Off",
+                sublabel: configOptionEnabled(b.options, "show_status") ? "Detected" : undefined,
                 badge: "motion-sensor",
             });
         },

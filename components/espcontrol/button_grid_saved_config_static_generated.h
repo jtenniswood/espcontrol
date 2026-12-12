@@ -52,6 +52,10 @@ inline bool normalize_saved_config_static(Config &config) {
       if (!normalized_options.empty()) normalized_options += ",";
       normalized_options += "screensaver_on_lock";
     }
+    if (("," + config.options + ",").find(",show_status,") != std::string::npos) {
+      if (!normalized_options.empty()) normalized_options += ",";
+      normalized_options += "show_status";
+    }
     config.options = normalized_options;
     return true;
   }

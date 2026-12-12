@@ -103,6 +103,16 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Nízký cíl";
   if (std::strcmp(text, "Media") == 0) return "Média";
   if (std::strcmp(text, "Media Control") == 0) return "Ovládání médií";
+  if (std::strcmp(text, "Music") == 0) return "Hudba";
+  if (std::strcmp(text, "Artist") == 0) return "Interpret";
+  if (std::strcmp(text, "Channel") == 0) return "Kanál";
+  if (std::strcmp(text, "Episode") == 0) return "Epizoda";
+  if (std::strcmp(text, "TV Show") == 0) return "Televizní pořad";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Aplikace";
+  if (std::strcmp(text, "Media Source") == 0) return "Zdroj médií";
+  if (std::strcmp(text, "Web URL") == 0) return "Webová adresa";
+  if (std::strcmp(text, "Custom") == 0) return "Vlastní";
   if (std::strcmp(text, "Cover Art") == 0) return "Obal alba";
   if (std::strcmp(text, "Medium") == 0) return "Střední";
   if (std::strcmp(text, "Mode") == 0) return "Režim";
@@ -148,6 +158,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Částečně sněží";
   if (std::strcmp(text, "Pause") == 0) return "Pozastavit";
   if (std::strcmp(text, "Paused") == 0) return "Pozastaveno";
+  if (std::strcmp(text, "Running") == 0) return "Běží";
   if (std::strcmp(text, "Pending") == 0) return "Čeká";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trvalé podržení";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nebyl přijat";
@@ -316,6 +327,11 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálně";
+  if (std::strcmp(text, "Locked") == 0) return "Zamčeno";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Neseskupeno";
+  if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
+  if (std::strcmp(text, "Clear") == 0) return "Čisto";
   return text;
 }
 
@@ -407,6 +423,14 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Lavt mål";
   if (std::strcmp(text, "Media") == 0) return "Medie";
   if (std::strcmp(text, "Media Control") == 0) return "Mediestyring";
+  if (std::strcmp(text, "Music") == 0) return "Musik";
+  if (std::strcmp(text, "Artist") == 0) return "Kunstner";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "TV Show") == 0) return "Tv-serie";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Mediekilde";
+  if (std::strcmp(text, "Web URL") == 0) return "Webadresse";
+  if (std::strcmp(text, "Custom") == 0) return "Brugerdefineret";
   if (std::strcmp(text, "Playlist") == 0) return "Afspilningsliste";
   if (std::strcmp(text, "Cover Art") == 0) return "Albumcover";
   if (std::strcmp(text, "Medium") == 0) return "Mellem";
@@ -451,6 +475,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Delvist sne og regn";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvist sne";
   if (std::strcmp(text, "Paused") == 0) return "Sat på pause";
+  if (std::strcmp(text, "Running") == 0) return "Kører";
   if (std::strcmp(text, "Pending") == 0) return "Afventer";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent fastholdelse";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN blev ikke accepteret";
@@ -613,6 +638,11 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Lige nu";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Låst op";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ikke grupperet";
+  if (std::strcmp(text, "Detected") == 0) return "Registreret";
+  if (std::strcmp(text, "Clear") == 0) return "Klart";
   return text;
 }
 
@@ -705,6 +735,14 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Niedriger Zielwert";
   if (std::strcmp(text, "Media") == 0) return "Medien";
   if (std::strcmp(text, "Media Control") == 0) return "Mediensteuerung";
+  if (std::strcmp(text, "Music") == 0) return "Musik";
+  if (std::strcmp(text, "Artist") == 0) return "Künstler";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "TV Show") == 0) return "Fernsehserie";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Medienquelle";
+  if (std::strcmp(text, "Web URL") == 0) return "Webadresse";
+  if (std::strcmp(text, "Custom") == 0) return "Benutzerdefiniert";
   if (std::strcmp(text, "Playlist") == 0) return "Wiedergabeliste";
   if (std::strcmp(text, "Cover Art") == 0) return "Albumcover";
   if (std::strcmp(text, "Medium") == 0) return "Mittel";
@@ -745,6 +783,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Teilweise Schnee und Regen";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Teilweise Schnee";
   if (std::strcmp(text, "Paused") == 0) return "Pausiert";
+  if (std::strcmp(text, "Running") == 0) return "Läuft";
   if (std::strcmp(text, "Pending") == 0) return "Ausstehend";
   if (std::strcmp(text, "Permanenthold") == 0) return "Dauerhaft halten";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN wurde nicht akzeptiert";
@@ -905,6 +944,11 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuell";
+  if (std::strcmp(text, "Locked") == 0) return "Verriegelt";
+  if (std::strcmp(text, "Unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nicht gruppiert";
+  if (std::strcmp(text, "Detected") == 0) return "Erkannt";
+  if (std::strcmp(text, "Clear") == 0) return "Frei";
   return text;
 }
 
@@ -996,6 +1040,19 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Objetivo bajo";
   if (std::strcmp(text, "Media") == 0) return "Multimedia";
   if (std::strcmp(text, "Media Control") == 0) return "Control multimedia";
+  if (std::strcmp(text, "Music") == 0) return "Música";
+  if (std::strcmp(text, "Album") == 0) return "Álbum";
+  if (std::strcmp(text, "Artist") == 0) return "Artista";
+  if (std::strcmp(text, "Channel") == 0) return "Canal";
+  if (std::strcmp(text, "Episode") == 0) return "Episodio";
+  if (std::strcmp(text, "Podcast") == 0) return "Pódcast";
+  if (std::strcmp(text, "TV Show") == 0) return "Serie de TV";
+  if (std::strcmp(text, "Video") == 0) return "Vídeo";
+  if (std::strcmp(text, "Movie") == 0) return "Película";
+  if (std::strcmp(text, "App") == 0) return "Aplicación";
+  if (std::strcmp(text, "Media Source") == 0) return "Fuente multimedia";
+  if (std::strcmp(text, "Web URL") == 0) return "Dirección web";
+  if (std::strcmp(text, "Custom") == 0) return "Personalizado";
   if (std::strcmp(text, "Playlist") == 0) return "Lista de reproducción";
   if (std::strcmp(text, "Cover Art") == 0) return "Portada";
   if (std::strcmp(text, "Medium") == 0) return "Medio";
@@ -1041,6 +1098,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "En pausa";
+  if (std::strcmp(text, "Running") == 0) return "En marcha";
   if (std::strcmp(text, "Pending") == 0) return "Pendiente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retención permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN no aceptado";
@@ -1207,6 +1265,11 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Ahora";
+  if (std::strcmp(text, "Locked") == 0) return "Bloqueado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
+  if (std::strcmp(text, "Detected") == 0) return "Detectado";
+  if (std::strcmp(text, "Clear") == 0) return "Despejado";
   return text;
 }
 
@@ -1300,6 +1363,17 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Matala";
   if (std::strcmp(text, "Low target") == 0) return "Alaraja";
   if (std::strcmp(text, "Media Control") == 0) return "Median ohjaus";
+  if (std::strcmp(text, "Music") == 0) return "Musiikki";
+  if (std::strcmp(text, "Album") == 0) return "Albumi";
+  if (std::strcmp(text, "Artist") == 0) return "Artisti";
+  if (std::strcmp(text, "Channel") == 0) return "Kanava";
+  if (std::strcmp(text, "Episode") == 0) return "Jakso";
+  if (std::strcmp(text, "TV Show") == 0) return "TV-ohjelma";
+  if (std::strcmp(text, "Movie") == 0) return "Elokuva";
+  if (std::strcmp(text, "App") == 0) return "Sovellus";
+  if (std::strcmp(text, "Media Source") == 0) return "Medialähde";
+  if (std::strcmp(text, "Web URL") == 0) return "Verkko-osoite";
+  if (std::strcmp(text, "Custom") == 0) return "Mukautettu";
   if (std::strcmp(text, "Playlist") == 0) return "Soittolista";
   if (std::strcmp(text, "Cover Art") == 0) return "Kansikuva";
   if (std::strcmp(text, "Medium") == 0) return "Keskitaso";
@@ -1346,6 +1420,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Paikoin lumisadetta";
   if (std::strcmp(text, "Pause") == 0) return "Tauko";
   if (std::strcmp(text, "Paused") == 0) return "Keskeytetty";
+  if (std::strcmp(text, "Running") == 0) return "Käynnissä";
   if (std::strcmp(text, "Pending") == 0) return "Odottaa";
   if (std::strcmp(text, "Permanenthold") == 0) return "Pysyvä pito";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN-koodia ei hyväksytty";
@@ -1513,6 +1588,11 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nyt";
+  if (std::strcmp(text, "Locked") == 0) return "Lukittu";
+  if (std::strcmp(text, "Unlocked") == 0) return "Avattu";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ryhmittämätön";
+  if (std::strcmp(text, "Detected") == 0) return "Havaittu";
+  if (std::strcmp(text, "Clear") == 0) return "Vapaa";
   return text;
 }
 
@@ -1602,6 +1682,17 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Cible basse";
   if (std::strcmp(text, "Media") == 0) return "Média";
   if (std::strcmp(text, "Media Control") == 0) return "Contrôle multimédia";
+  if (std::strcmp(text, "Music") == 0) return "Musique";
+  if (std::strcmp(text, "Artist") == 0) return "Artiste";
+  if (std::strcmp(text, "Channel") == 0) return "Chaîne";
+  if (std::strcmp(text, "Episode") == 0) return "Épisode";
+  if (std::strcmp(text, "TV Show") == 0) return "Série TV";
+  if (std::strcmp(text, "Video") == 0) return "Vidéo";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Application";
+  if (std::strcmp(text, "Media Source") == 0) return "Source multimédia";
+  if (std::strcmp(text, "Web URL") == 0) return "Adresse web";
+  if (std::strcmp(text, "Custom") == 0) return "Personnalisé";
   if (std::strcmp(text, "Playlist") == 0) return "Liste de lecture";
   if (std::strcmp(text, "Cover Art") == 0) return "Pochette";
   if (std::strcmp(text, "Medium") == 0) return "Moyen";
@@ -1643,6 +1734,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Neige et pluie éparses";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Partiellement neigeux";
   if (std::strcmp(text, "Paused") == 0) return "En pause";
+  if (std::strcmp(text, "Running") == 0) return "En cours";
   if (std::strcmp(text, "Pending") == 0) return "En attente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Maintien permanent";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN refusé";
@@ -1808,6 +1900,11 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Actuellement";
+  if (std::strcmp(text, "Locked") == 0) return "Verrouillé";
+  if (std::strcmp(text, "Unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Non groupé";
+  if (std::strcmp(text, "Detected") == 0) return "Détecté";
+  if (std::strcmp(text, "Clear") == 0) return "Libre";
   return text;
 }
 
@@ -1902,6 +1999,19 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "יעד תחתון";
   if (std::strcmp(text, "Media") == 0) return "מדיה";
   if (std::strcmp(text, "Media Control") == 0) return "בקרת מדיה";
+  if (std::strcmp(text, "Music") == 0) return "מוזיקה";
+  if (std::strcmp(text, "Album") == 0) return "אלבום";
+  if (std::strcmp(text, "Artist") == 0) return "אמן";
+  if (std::strcmp(text, "Channel") == 0) return "ערוץ";
+  if (std::strcmp(text, "Episode") == 0) return "פרק";
+  if (std::strcmp(text, "Podcast") == 0) return "פודקאסט";
+  if (std::strcmp(text, "TV Show") == 0) return "תוכנית טלוויזיה";
+  if (std::strcmp(text, "Video") == 0) return "וידאו";
+  if (std::strcmp(text, "Movie") == 0) return "סרט";
+  if (std::strcmp(text, "App") == 0) return "יישום";
+  if (std::strcmp(text, "Media Source") == 0) return "מקור מדיה";
+  if (std::strcmp(text, "Web URL") == 0) return "כתובת אינטרנט";
+  if (std::strcmp(text, "Custom") == 0) return "מותאם אישית";
   if (std::strcmp(text, "Playlist") == 0) return "רשימת השמעה";
   if (std::strcmp(text, "Cover Art") == 0) return "עטיפת אלבום";
   if (std::strcmp(text, "Medium") == 0) return "בינוני";
@@ -1948,6 +2058,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "שלג מקומי";
   if (std::strcmp(text, "Pause") == 0) return "השהיה";
   if (std::strcmp(text, "Paused") == 0) return "מושהה";
+  if (std::strcmp(text, "Running") == 0) return "פועל";
   if (std::strcmp(text, "Pending") == 0) return "בהמתנה";
   if (std::strcmp(text, "Permanenthold") == 0) return "קיבוע תמידי";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "הקוד לא התקבל";
@@ -2116,6 +2227,11 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "כעת";
+  if (std::strcmp(text, "Locked") == 0) return "נעול";
+  if (std::strcmp(text, "Unlocked") == 0) return "לא נעול";
+  if (std::strcmp(text, "Ungrouped") == 0) return "לא מקובץ";
+  if (std::strcmp(text, "Detected") == 0) return "זוהה";
+  if (std::strcmp(text, "Clear") == 0) return "פנוי";
   return text;
 }
 
@@ -2210,6 +2326,17 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Alacsony célérték";
   if (std::strcmp(text, "Media") == 0) return "Média";
   if (std::strcmp(text, "Media Control") == 0) return "Médiavezérlés";
+  if (std::strcmp(text, "Music") == 0) return "Zene";
+  if (std::strcmp(text, "Artist") == 0) return "Előadó";
+  if (std::strcmp(text, "Channel") == 0) return "Csatorna";
+  if (std::strcmp(text, "Episode") == 0) return "Epizód";
+  if (std::strcmp(text, "TV Show") == 0) return "Tévéműsor";
+  if (std::strcmp(text, "Video") == 0) return "Videó";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Alkalmazás";
+  if (std::strcmp(text, "Media Source") == 0) return "Médiaforrás";
+  if (std::strcmp(text, "Web URL") == 0) return "Webcím";
+  if (std::strcmp(text, "Custom") == 0) return "Egyéni";
   if (std::strcmp(text, "Playlist") == 0) return "Lejátszási lista";
   if (std::strcmp(text, "Cover Art") == 0) return "Albumborító";
   if (std::strcmp(text, "Medium") == 0) return "Közepes";
@@ -2254,6 +2381,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Helyenként havazás";
   if (std::strcmp(text, "Pause") == 0) return "Szünet";
   if (std::strcmp(text, "Paused") == 0) return "Szüneteltetve";
+  if (std::strcmp(text, "Running") == 0) return "Fut";
   if (std::strcmp(text, "Pending") == 0) return "Függőben";
   if (std::strcmp(text, "Permanenthold") == 0) return "Állandó tartás";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "A PIN nem lett elfogadva";
@@ -2422,6 +2550,11 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Jelenleg";
+  if (std::strcmp(text, "Locked") == 0) return "Zárva";
+  if (std::strcmp(text, "Unlocked") == 0) return "Nyitva";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nincs csoportban";
+  if (std::strcmp(text, "Detected") == 0) return "Észlelve";
+  if (std::strcmp(text, "Clear") == 0) return "Szabad";
   return text;
 }
 
@@ -2513,6 +2646,15 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Basso";
   if (std::strcmp(text, "Low target") == 0) return "Target basso";
   if (std::strcmp(text, "Media Control") == 0) return "Controllo multimediale";
+  if (std::strcmp(text, "Music") == 0) return "Musica";
+  if (std::strcmp(text, "Artist") == 0) return "Artista";
+  if (std::strcmp(text, "Channel") == 0) return "Canale";
+  if (std::strcmp(text, "Episode") == 0) return "Episodio";
+  if (std::strcmp(text, "TV Show") == 0) return "Serie TV";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Sorgente multimediale";
+  if (std::strcmp(text, "Web URL") == 0) return "Indirizzo web";
+  if (std::strcmp(text, "Custom") == 0) return "Personalizzato";
   if (std::strcmp(text, "Cover Art") == 0) return "Copertina";
   if (std::strcmp(text, "Medium") == 0) return "Medio";
   if (std::strcmp(text, "Mode") == 0) return "Modalità";
@@ -2557,6 +2699,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Neve a tratti";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "In pausa";
+  if (std::strcmp(text, "Running") == 0) return "In corso";
   if (std::strcmp(text, "Pending") == 0) return "In attesa";
   if (std::strcmp(text, "Permanenthold") == 0) return "Fisso";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN non accettato";
@@ -2720,6 +2863,11 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Attualmente";
+  if (std::strcmp(text, "Locked") == 0) return "Bloccato";
+  if (std::strcmp(text, "Unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Non raggruppato";
+  if (std::strcmp(text, "Detected") == 0) return "Rilevato";
+  if (std::strcmp(text, "Clear") == 0) return "Libero";
   return text;
 }
 
@@ -2810,6 +2958,14 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Lav";
   if (std::strcmp(text, "Low target") == 0) return "Lavt mål";
   if (std::strcmp(text, "Media Control") == 0) return "Mediekontroll";
+  if (std::strcmp(text, "Music") == 0) return "Musikk";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "Podcast") == 0) return "Podkast";
+  if (std::strcmp(text, "TV Show") == 0) return "TV-serie";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Mediekilde";
+  if (std::strcmp(text, "Web URL") == 0) return "Nettadresse";
+  if (std::strcmp(text, "Custom") == 0) return "Egendefinert";
   if (std::strcmp(text, "Playlist") == 0) return "Spilleliste";
   if (std::strcmp(text, "Cover Art") == 0) return "Albumomslag";
   if (std::strcmp(text, "Medium") == 0) return "Middels";
@@ -2855,6 +3011,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Partly Snow And Rain") == 0) return "Delvis snø og regn";
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvis snø";
   if (std::strcmp(text, "Paused") == 0) return "Pauset";
+  if (std::strcmp(text, "Running") == 0) return "Kjører";
   if (std::strcmp(text, "Pending") == 0) return "Venter";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent holding";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN ble ikke godtatt";
@@ -3020,6 +3177,11 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Nå";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Låst opp";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ikke gruppert";
+  if (std::strcmp(text, "Detected") == 0) return "Registrert";
+  if (std::strcmp(text, "Clear") == 0) return "Klart";
   return text;
 }
 
@@ -3112,6 +3274,15 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Laag";
   if (std::strcmp(text, "Low target") == 0) return "Laag doel";
   if (std::strcmp(text, "Media Control") == 0) return "Mediabediening";
+  if (std::strcmp(text, "Music") == 0) return "Muziek";
+  if (std::strcmp(text, "Artist") == 0) return "Artiest";
+  if (std::strcmp(text, "Channel") == 0) return "Kanaal";
+  if (std::strcmp(text, "Episode") == 0) return "Aflevering";
+  if (std::strcmp(text, "TV Show") == 0) return "Tv-serie";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Mediabron";
+  if (std::strcmp(text, "Web URL") == 0) return "Webadres";
+  if (std::strcmp(text, "Custom") == 0) return "Aangepast";
   if (std::strcmp(text, "Playlist") == 0) return "Afspeellijst";
   if (std::strcmp(text, "Cover Art") == 0) return "Albumhoes";
   if (std::strcmp(text, "Medium") == 0) return "Gemiddeld";
@@ -3158,6 +3329,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Plaatselijk sneeuw";
   if (std::strcmp(text, "Pause") == 0) return "Pauze";
   if (std::strcmp(text, "Paused") == 0) return "Gepauzeerd";
+  if (std::strcmp(text, "Running") == 0) return "Actief";
   if (std::strcmp(text, "Pending") == 0) return "In afwachting";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent vasthouden";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "Pincode is niet geaccepteerd";
@@ -3318,6 +3490,11 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Momenteel";
+  if (std::strcmp(text, "Locked") == 0) return "Vergrendeld";
+  if (std::strcmp(text, "Unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Niet gegroepeerd";
+  if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
+  if (std::strcmp(text, "Clear") == 0) return "Vrij";
   return text;
 }
 
@@ -3408,6 +3585,17 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Niski";
   if (std::strcmp(text, "Low target") == 0) return "Niski cel";
   if (std::strcmp(text, "Media Control") == 0) return "Sterowanie multimediami";
+  if (std::strcmp(text, "Music") == 0) return "Muzyka";
+  if (std::strcmp(text, "Artist") == 0) return "Wykonawca";
+  if (std::strcmp(text, "Channel") == 0) return "Kanał";
+  if (std::strcmp(text, "Episode") == 0) return "Odcinek";
+  if (std::strcmp(text, "TV Show") == 0) return "Program telewizyjny";
+  if (std::strcmp(text, "Video") == 0) return "Wideo";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Aplikacja";
+  if (std::strcmp(text, "Media Source") == 0) return "Źródło multimediów";
+  if (std::strcmp(text, "Web URL") == 0) return "Adres WWW";
+  if (std::strcmp(text, "Custom") == 0) return "Niestandardowe";
   if (std::strcmp(text, "Playlist") == 0) return "Playlista";
   if (std::strcmp(text, "Cover Art") == 0) return "Okładka";
   if (std::strcmp(text, "Medium") == 0) return "Średni";
@@ -3454,6 +3642,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Częściowo śnieżnie";
   if (std::strcmp(text, "Pause") == 0) return "Pauza";
   if (std::strcmp(text, "Paused") == 0) return "Wstrzymane";
+  if (std::strcmp(text, "Running") == 0) return "W toku";
   if (std::strcmp(text, "Pending") == 0) return "Oczekujące";
   if (std::strcmp(text, "Permanenthold") == 0) return "Stałe podtrzymanie";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nie został zaakceptowany";
@@ -3619,6 +3808,11 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Obecnie";
+  if (std::strcmp(text, "Locked") == 0) return "Zablokowany";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Bez grupy";
+  if (std::strcmp(text, "Detected") == 0) return "Wykryto";
+  if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
   return text;
 }
 
@@ -3710,6 +3904,18 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Alvo baixo";
   if (std::strcmp(text, "Media") == 0) return "Mídia";
   if (std::strcmp(text, "Media Control") == 0) return "Controle de mídia";
+  if (std::strcmp(text, "Music") == 0) return "Música";
+  if (std::strcmp(text, "Album") == 0) return "Álbum";
+  if (std::strcmp(text, "Artist") == 0) return "Artista";
+  if (std::strcmp(text, "Channel") == 0) return "Canal";
+  if (std::strcmp(text, "Episode") == 0) return "Episódio";
+  if (std::strcmp(text, "TV Show") == 0) return "Programa de TV";
+  if (std::strcmp(text, "Video") == 0) return "Vídeo";
+  if (std::strcmp(text, "Movie") == 0) return "Filme";
+  if (std::strcmp(text, "App") == 0) return "Aplicativo";
+  if (std::strcmp(text, "Media Source") == 0) return "Fonte de mídia";
+  if (std::strcmp(text, "Web URL") == 0) return "Endereço web";
+  if (std::strcmp(text, "Custom") == 0) return "Personalizado";
   if (std::strcmp(text, "Playlist") == 0) return "Lista de reprodução";
   if (std::strcmp(text, "Cover Art") == 0) return "Capa do álbum";
   if (std::strcmp(text, "Medium") == 0) return "Médio";
@@ -3756,6 +3962,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "Pausado";
+  if (std::strcmp(text, "Running") == 0) return "Em andamento";
   if (std::strcmp(text, "Pending") == 0) return "Pendente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN não aceito";
@@ -3921,6 +4128,11 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Agora";
+  if (std::strcmp(text, "Locked") == 0) return "Trancado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
+  if (std::strcmp(text, "Detected") == 0) return "Detectado";
+  if (std::strcmp(text, "Clear") == 0) return "Livre";
   return text;
 }
 
@@ -4013,6 +4225,18 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Alvo baixo";
   if (std::strcmp(text, "Media") == 0) return "Multimédia";
   if (std::strcmp(text, "Media Control") == 0) return "Controlo multimédia";
+  if (std::strcmp(text, "Music") == 0) return "Música";
+  if (std::strcmp(text, "Album") == 0) return "Álbum";
+  if (std::strcmp(text, "Artist") == 0) return "Artista";
+  if (std::strcmp(text, "Channel") == 0) return "Canal";
+  if (std::strcmp(text, "Episode") == 0) return "Episódio";
+  if (std::strcmp(text, "TV Show") == 0) return "Programa de televisão";
+  if (std::strcmp(text, "Video") == 0) return "Vídeo";
+  if (std::strcmp(text, "Movie") == 0) return "Filme";
+  if (std::strcmp(text, "App") == 0) return "Aplicação";
+  if (std::strcmp(text, "Media Source") == 0) return "Fonte multimédia";
+  if (std::strcmp(text, "Web URL") == 0) return "Endereço web";
+  if (std::strcmp(text, "Custom") == 0) return "Personalizado";
   if (std::strcmp(text, "Playlist") == 0) return "Lista de reprodução";
   if (std::strcmp(text, "Cover Art") == 0) return "Capa do álbum";
   if (std::strcmp(text, "Medium") == 0) return "Médio";
@@ -4059,6 +4283,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(text, "Pause") == 0) return "Pausa";
   if (std::strcmp(text, "Paused") == 0) return "Em pausa";
+  if (std::strcmp(text, "Running") == 0) return "Em execução";
   if (std::strcmp(text, "Pending") == 0) return "Pendente";
   if (std::strcmp(text, "Permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN não aceite";
@@ -4224,6 +4449,11 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Atualmente";
+  if (std::strcmp(text, "Locked") == 0) return "Trancado";
+  if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
+  if (std::strcmp(text, "Detected") == 0) return "Detetado";
+  if (std::strcmp(text, "Clear") == 0) return "Livre";
   return text;
 }
 
@@ -4317,6 +4547,15 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Scăzut";
   if (std::strcmp(text, "Low target") == 0) return "Țintă scăzută";
   if (std::strcmp(text, "Media Control") == 0) return "Control media";
+  if (std::strcmp(text, "Music") == 0) return "Muzică";
+  if (std::strcmp(text, "Channel") == 0) return "Canal";
+  if (std::strcmp(text, "Episode") == 0) return "Episod";
+  if (std::strcmp(text, "TV Show") == 0) return "Emisiune TV";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Aplicație";
+  if (std::strcmp(text, "Media Source") == 0) return "Sursă media";
+  if (std::strcmp(text, "Web URL") == 0) return "Adresă web";
+  if (std::strcmp(text, "Custom") == 0) return "Personalizat";
   if (std::strcmp(text, "Playlist") == 0) return "Listă de redare";
   if (std::strcmp(text, "Cover Art") == 0) return "Copertă album";
   if (std::strcmp(text, "Medium") == 0) return "Mediu";
@@ -4362,6 +4601,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Parțial ninsoare";
   if (std::strcmp(text, "Pause") == 0) return "Pauză";
   if (std::strcmp(text, "Paused") == 0) return "În pauză";
+  if (std::strcmp(text, "Running") == 0) return "În desfășurare";
   if (std::strcmp(text, "Pending") == 0) return "În așteptare";
   if (std::strcmp(text, "Permanenthold") == 0) return "Menținere permanentă";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN-ul nu a fost acceptat";
@@ -4529,6 +4769,11 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Acum";
+  if (std::strcmp(text, "Locked") == 0) return "Încuiat";
+  if (std::strcmp(text, "Unlocked") == 0) return "Descuiat";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
+  if (std::strcmp(text, "Detected") == 0) return "Detectat";
+  if (std::strcmp(text, "Clear") == 0) return "Liber";
   return text;
 }
 
@@ -4622,6 +4867,19 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Нижняя цель";
   if (std::strcmp(text, "Media") == 0) return "Медиа";
   if (std::strcmp(text, "Media Control") == 0) return "Управление медиа";
+  if (std::strcmp(text, "Music") == 0) return "Музыка";
+  if (std::strcmp(text, "Album") == 0) return "Альбом";
+  if (std::strcmp(text, "Artist") == 0) return "Исполнитель";
+  if (std::strcmp(text, "Channel") == 0) return "Канал";
+  if (std::strcmp(text, "Episode") == 0) return "Эпизод";
+  if (std::strcmp(text, "Podcast") == 0) return "Подкаст";
+  if (std::strcmp(text, "TV Show") == 0) return "Телепередача";
+  if (std::strcmp(text, "Video") == 0) return "Видео";
+  if (std::strcmp(text, "Movie") == 0) return "Фильм";
+  if (std::strcmp(text, "App") == 0) return "Приложение";
+  if (std::strcmp(text, "Media Source") == 0) return "Источник медиа";
+  if (std::strcmp(text, "Web URL") == 0) return "Веб-адрес";
+  if (std::strcmp(text, "Custom") == 0) return "Пользовательский";
   if (std::strcmp(text, "Playlist") == 0) return "Плейлист";
   if (std::strcmp(text, "Cover Art") == 0) return "Обложка";
   if (std::strcmp(text, "Medium") == 0) return "Средняя";
@@ -4668,6 +4926,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Местами снег";
   if (std::strcmp(text, "Pause") == 0) return "Пауза";
   if (std::strcmp(text, "Paused") == 0) return "Приостановлено";
+  if (std::strcmp(text, "Running") == 0) return "Идёт";
   if (std::strcmp(text, "Pending") == 0) return "Ожидание";
   if (std::strcmp(text, "Permanenthold") == 0) return "Постоянное удержание";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN не принят";
@@ -4836,6 +5095,11 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Сейчас";
+  if (std::strcmp(text, "Locked") == 0) return "Заперто";
+  if (std::strcmp(text, "Unlocked") == 0) return "Отперто";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Без группы";
+  if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
+  if (std::strcmp(text, "Clear") == 0) return "Свободно";
   return text;
 }
 
@@ -4927,6 +5191,16 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Nízky cieľ";
   if (std::strcmp(text, "Media") == 0) return "Médiá";
   if (std::strcmp(text, "Media Control") == 0) return "Ovládanie médií";
+  if (std::strcmp(text, "Music") == 0) return "Hudba";
+  if (std::strcmp(text, "Artist") == 0) return "Interpret";
+  if (std::strcmp(text, "Channel") == 0) return "Kanál";
+  if (std::strcmp(text, "Episode") == 0) return "Epizóda";
+  if (std::strcmp(text, "TV Show") == 0) return "Televízna relácia";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Aplikácia";
+  if (std::strcmp(text, "Media Source") == 0) return "Zdroj médií";
+  if (std::strcmp(text, "Web URL") == 0) return "Webová adresa";
+  if (std::strcmp(text, "Custom") == 0) return "Vlastné";
   if (std::strcmp(text, "Playlist") == 0) return "Zoznam skladieb";
   if (std::strcmp(text, "Cover Art") == 0) return "Obal albumu";
   if (std::strcmp(text, "Medium") == 0) return "Stredný";
@@ -4973,6 +5247,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Čiastočne sneží";
   if (std::strcmp(text, "Pause") == 0) return "Pozastaviť";
   if (std::strcmp(text, "Paused") == 0) return "Pozastavené";
+  if (std::strcmp(text, "Running") == 0) return "Beží";
   if (std::strcmp(text, "Pending") == 0) return "Čaká";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trvalé podržanie";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN nebol prijatý";
@@ -5141,6 +5416,11 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Aktuálne";
+  if (std::strcmp(text, "Locked") == 0) return "Zamknuté";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Nezoskupené";
+  if (std::strcmp(text, "Detected") == 0) return "Zistené";
+  if (std::strcmp(text, "Clear") == 0) return "Voľné";
   return text;
 }
 
@@ -5234,6 +5514,17 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Nizka ciljna vrednost";
   if (std::strcmp(text, "Media") == 0) return "Predstavnost";
   if (std::strcmp(text, "Media Control") == 0) return "Nadzor predstavnosti";
+  if (std::strcmp(text, "Music") == 0) return "Glasba";
+  if (std::strcmp(text, "Artist") == 0) return "Izvajalec";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "Episode") == 0) return "Epizoda";
+  if (std::strcmp(text, "Podcast") == 0) return "Podkast";
+  if (std::strcmp(text, "TV Show") == 0) return "TV-oddaja";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Aplikacija";
+  if (std::strcmp(text, "Media Source") == 0) return "Vir predstavnosti";
+  if (std::strcmp(text, "Web URL") == 0) return "Spletni naslov";
+  if (std::strcmp(text, "Custom") == 0) return "Po meri";
   if (std::strcmp(text, "Playlist") == 0) return "Seznam predvajanja";
   if (std::strcmp(text, "Cover Art") == 0) return "Naslovnica";
   if (std::strcmp(text, "Medium") == 0) return "Srednje";
@@ -5276,6 +5567,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delno snežno";
   if (std::strcmp(text, "Pause") == 0) return "Premor";
   if (std::strcmp(text, "Paused") == 0) return "Zaustavljeno";
+  if (std::strcmp(text, "Running") == 0) return "Teče";
   if (std::strcmp(text, "Pending") == 0) return "V teku";
   if (std::strcmp(text, "Permanenthold") == 0) return "Trajno zadržanje";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN ni bil sprejet";
@@ -5442,6 +5734,11 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Trenutno";
+  if (std::strcmp(text, "Locked") == 0) return "Zaklenjeno";
+  if (std::strcmp(text, "Unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Brez skupine";
+  if (std::strcmp(text, "Detected") == 0) return "Zaznano";
+  if (std::strcmp(text, "Clear") == 0) return "Prosto";
   return text;
 }
 
@@ -5533,6 +5830,15 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Low") == 0) return "Låg";
   if (std::strcmp(text, "Low target") == 0) return "Lågt mål";
   if (std::strcmp(text, "Media Control") == 0) return "Mediekontroll";
+  if (std::strcmp(text, "Music") == 0) return "Musik";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "Episode") == 0) return "Avsnitt";
+  if (std::strcmp(text, "Podcast") == 0) return "Podd";
+  if (std::strcmp(text, "TV Show") == 0) return "TV-serie";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "Media Source") == 0) return "Mediekälla";
+  if (std::strcmp(text, "Web URL") == 0) return "Webbadress";
+  if (std::strcmp(text, "Custom") == 0) return "Anpassad";
   if (std::strcmp(text, "Playlist") == 0) return "Spellista";
   if (std::strcmp(text, "Cover Art") == 0) return "Skivomslag";
   if (std::strcmp(text, "Medium") == 0) return "Medel";
@@ -5578,6 +5884,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Delvis snöigt";
   if (std::strcmp(text, "Pause") == 0) return "Paus";
   if (std::strcmp(text, "Paused") == 0) return "Pausad";
+  if (std::strcmp(text, "Running") == 0) return "Pågår";
   if (std::strcmp(text, "Pending") == 0) return "Väntar";
   if (std::strcmp(text, "Permanenthold") == 0) return "Permanent låsning";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN accepterades inte";
@@ -5742,6 +6049,11 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Just nu";
+  if (std::strcmp(text, "Locked") == 0) return "Låst";
+  if (std::strcmp(text, "Unlocked") == 0) return "Olåst";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Ogrupperad";
+  if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
+  if (std::strcmp(text, "Clear") == 0) return "Fritt";
   return text;
 }
 
@@ -5834,6 +6146,17 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Düşük hedef";
   if (std::strcmp(text, "Media") == 0) return "Medya";
   if (std::strcmp(text, "Media Control") == 0) return "Medya kontrolü";
+  if (std::strcmp(text, "Music") == 0) return "Müzik";
+  if (std::strcmp(text, "Album") == 0) return "Albüm";
+  if (std::strcmp(text, "Artist") == 0) return "Sanatçı";
+  if (std::strcmp(text, "Channel") == 0) return "Kanal";
+  if (std::strcmp(text, "Episode") == 0) return "Bölüm";
+  if (std::strcmp(text, "TV Show") == 0) return "TV Programı";
+  if (std::strcmp(text, "Movie") == 0) return "Film";
+  if (std::strcmp(text, "App") == 0) return "Uygulama";
+  if (std::strcmp(text, "Media Source") == 0) return "Medya Kaynağı";
+  if (std::strcmp(text, "Web URL") == 0) return "Web Adresi";
+  if (std::strcmp(text, "Custom") == 0) return "Özel";
   if (std::strcmp(text, "Playlist") == 0) return "Çalma listesi";
   if (std::strcmp(text, "Cover Art") == 0) return "Albüm kapağı";
   if (std::strcmp(text, "Medium") == 0) return "Orta";
@@ -5880,6 +6203,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Yer yer karlı";
   if (std::strcmp(text, "Pause") == 0) return "Duraklat";
   if (std::strcmp(text, "Paused") == 0) return "Duraklatıldı";
+  if (std::strcmp(text, "Running") == 0) return "Çalışıyor";
   if (std::strcmp(text, "Pending") == 0) return "Beklemede";
   if (std::strcmp(text, "Permanenthold") == 0) return "Kalıcı tutma";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN kabul edilmedi";
@@ -6048,6 +6372,11 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Şu anda";
+  if (std::strcmp(text, "Locked") == 0) return "Kilitli";
+  if (std::strcmp(text, "Unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Gruplanmamış";
+  if (std::strcmp(text, "Detected") == 0) return "Algılandı";
+  if (std::strcmp(text, "Clear") == 0) return "Boş";
   return text;
 }
 
@@ -6142,6 +6471,19 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Low target") == 0) return "Низька ціль";
   if (std::strcmp(text, "Media") == 0) return "Медіа";
   if (std::strcmp(text, "Media Control") == 0) return "Керування медіа";
+  if (std::strcmp(text, "Music") == 0) return "Музика";
+  if (std::strcmp(text, "Album") == 0) return "Альбом";
+  if (std::strcmp(text, "Artist") == 0) return "Виконавець";
+  if (std::strcmp(text, "Channel") == 0) return "Канал";
+  if (std::strcmp(text, "Episode") == 0) return "Епізод";
+  if (std::strcmp(text, "Podcast") == 0) return "Подкаст";
+  if (std::strcmp(text, "TV Show") == 0) return "Телепередача";
+  if (std::strcmp(text, "Video") == 0) return "Відео";
+  if (std::strcmp(text, "Movie") == 0) return "Фільм";
+  if (std::strcmp(text, "App") == 0) return "Застосунок";
+  if (std::strcmp(text, "Media Source") == 0) return "Джерело медіа";
+  if (std::strcmp(text, "Web URL") == 0) return "Вебадреса";
+  if (std::strcmp(text, "Custom") == 0) return "Власний";
   if (std::strcmp(text, "Playlist") == 0) return "Список відтворення";
   if (std::strcmp(text, "Cover Art") == 0) return "Обкладинка";
   if (std::strcmp(text, "Medium") == 0) return "Середньо";
@@ -6188,6 +6530,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Partly Snowy") == 0) return "Місцями сніг";
   if (std::strcmp(text, "Pause") == 0) return "Пауза";
   if (std::strcmp(text, "Paused") == 0) return "Призупинено";
+  if (std::strcmp(text, "Running") == 0) return "Триває";
   if (std::strcmp(text, "Pending") == 0) return "Очікується";
   if (std::strcmp(text, "Permanenthold") == 0) return "Постійне утримання";
   if (std::strcmp(text, "PIN was not accepted") == 0) return "PIN не прийнято";
@@ -6356,6 +6699,11 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Check this device in Home Assistant\nfor an encryption key or connection alert") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(text, "Settings > Devices & Services\n> ESPHome") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(text, "Currently") == 0) return "Зараз";
+  if (std::strcmp(text, "Locked") == 0) return "Замкнено";
+  if (std::strcmp(text, "Unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(text, "Ungrouped") == 0) return "Без групи";
+  if (std::strcmp(text, "Detected") == 0) return "Виявлено";
+  if (std::strcmp(text, "Clear") == 0) return "Вільно";
   return text;
 }
 
@@ -6450,6 +6798,20 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Low target";
   if (std::strcmp(key, "media") == 0) return "Media";
   if (std::strcmp(key, "media_control") == 0) return "Media Control";
+  if (std::strcmp(key, "media_type_music") == 0) return "Music";
+  if (std::strcmp(key, "media_type_album") == 0) return "Album";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artist";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Channel";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episode";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Podcast";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV Show";
+  if (std::strcmp(key, "media_type_video") == 0) return "Video";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Movie";
+  if (std::strcmp(key, "media_type_app") == 0) return "App";
+  if (std::strcmp(key, "media_type_url") == 0) return "URL";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Media Source";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Web URL";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Custom";
   if (std::strcmp(key, "playlist") == 0) return "Playlist";
   if (std::strcmp(key, "cover_art") == 0) return "Cover Art";
   if (std::strcmp(key, "medium") == 0) return "Medium";
@@ -6497,6 +6859,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Partly Snowy";
   if (std::strcmp(key, "pause") == 0) return "Pause";
   if (std::strcmp(key, "paused") == 0) return "Paused";
+  if (std::strcmp(key, "timer_running") == 0) return "Running";
   if (std::strcmp(key, "pending") == 0) return "Pending";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanenthold";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN was not accepted";
@@ -6673,6 +7036,11 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Check this device in Home Assistant\nfor an encryption key or connection alert";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Settings > Devices & Services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Currently";
+  if (std::strcmp(key, "lock_locked") == 0) return "Locked";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Unlocked";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ungrouped";
+  if (std::strcmp(key, "presence_detected") == 0) return "Detected";
+  if (std::strcmp(key, "presence_clear") == 0) return "Clear";
   return key;
 }
 
@@ -6764,6 +7132,16 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Nízký cíl";
   if (std::strcmp(key, "media") == 0) return "Média";
   if (std::strcmp(key, "media_control") == 0) return "Ovládání médií";
+  if (std::strcmp(key, "media_type_music") == 0) return "Hudba";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Interpret";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanál";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Epizoda";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Televizní pořad";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplikace";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Zdroj médií";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webová adresa";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Vlastní";
   if (std::strcmp(key, "cover_art") == 0) return "Obal alba";
   if (std::strcmp(key, "medium") == 0) return "Střední";
   if (std::strcmp(key, "mode") == 0) return "Režim";
@@ -6810,6 +7188,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Částečně sněží";
   if (std::strcmp(key, "pause") == 0) return "Pozastavit";
   if (std::strcmp(key, "paused") == 0) return "Pozastaveno";
+  if (std::strcmp(key, "timer_running") == 0) return "Běží";
   if (std::strcmp(key, "pending") == 0) return "Čeká";
   if (std::strcmp(key, "permanenthold") == 0) return "Trvalé podržení";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nebyl přijat";
@@ -6985,6 +7364,11 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Zkontrolujte toto zařízení v Home Assistant\nkvůli šifrovacímu klíči nebo upozornění na připojení";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavení > Zařízení a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálně";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zamčeno";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Neseskupeno";
+  if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
+  if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7076,6 +7460,14 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Lavt mål";
   if (std::strcmp(key, "media") == 0) return "Medie";
   if (std::strcmp(key, "media_control") == 0) return "Mediestyring";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musik";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Kunstner";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Tv-serie";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Mediekilde";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webadresse";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Brugerdefineret";
   if (std::strcmp(key, "playlist") == 0) return "Afspilningsliste";
   if (std::strcmp(key, "cover_art") == 0) return "Albumcover";
   if (std::strcmp(key, "medium") == 0) return "Mellem";
@@ -7121,6 +7513,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Delvist sne og regn";
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvist sne";
   if (std::strcmp(key, "paused") == 0) return "Sat på pause";
+  if (std::strcmp(key, "timer_running") == 0) return "Kører";
   if (std::strcmp(key, "pending") == 0) return "Afventer";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent fastholdelse";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN blev ikke accepteret";
@@ -7288,6 +7681,11 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollér denne enhed i Home Assistant\nfor en krypteringsnøgle eller forbindelsesadvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Indstillinger > Enheder og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Lige nu";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Låst op";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke grupperet";
+  if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
+  if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7380,6 +7778,14 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Niedriger Zielwert";
   if (std::strcmp(key, "media") == 0) return "Medien";
   if (std::strcmp(key, "media_control") == 0) return "Mediensteuerung";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musik";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Künstler";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Fernsehserie";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Medienquelle";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webadresse";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Benutzerdefiniert";
   if (std::strcmp(key, "playlist") == 0) return "Wiedergabeliste";
   if (std::strcmp(key, "cover_art") == 0) return "Albumcover";
   if (std::strcmp(key, "medium") == 0) return "Mittel";
@@ -7421,6 +7827,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Teilweise Schnee und Regen";
   if (std::strcmp(key, "partly_snowy") == 0) return "Teilweise Schnee";
   if (std::strcmp(key, "paused") == 0) return "Pausiert";
+  if (std::strcmp(key, "timer_running") == 0) return "Läuft";
   if (std::strcmp(key, "pending") == 0) return "Ausstehend";
   if (std::strcmp(key, "permanenthold") == 0) return "Dauerhaft halten";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN wurde nicht akzeptiert";
@@ -7586,6 +7993,11 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Dieses Gerät in Home Assistant auf einen\nVerschlüsselungsschlüssel oder Verbindungshinweis prüfen";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Einstellungen > Geräte & Dienste\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuell";
+  if (std::strcmp(key, "lock_locked") == 0) return "Verriegelt";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nicht gruppiert";
+  if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
+  if (std::strcmp(key, "presence_clear") == 0) return "Frei";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7677,6 +8089,19 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Objetivo bajo";
   if (std::strcmp(key, "media") == 0) return "Multimedia";
   if (std::strcmp(key, "media_control") == 0) return "Control multimedia";
+  if (std::strcmp(key, "media_type_music") == 0) return "Música";
+  if (std::strcmp(key, "media_type_album") == 0) return "Álbum";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artista";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Canal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episodio";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Pódcast";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Serie de TV";
+  if (std::strcmp(key, "media_type_video") == 0) return "Vídeo";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Película";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplicación";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Fuente multimedia";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Dirección web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personalizado";
   if (std::strcmp(key, "playlist") == 0) return "Lista de reproducción";
   if (std::strcmp(key, "cover_art") == 0) return "Portada";
   if (std::strcmp(key, "medium") == 0) return "Medio";
@@ -7723,6 +8148,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "En pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "En marcha";
   if (std::strcmp(key, "pending") == 0) return "Pendiente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retención permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN no aceptado";
@@ -7895,6 +8321,11 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Revisa este dispositivo en Home Assistant\npor una clave de cifrado o alerta de conexión";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ajustes > Dispositivos y servicios\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Ahora";
+  if (std::strcmp(key, "lock_locked") == 0) return "Bloqueado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
+  if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
+  if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7988,6 +8419,17 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Matala";
   if (std::strcmp(key, "low_target") == 0) return "Alaraja";
   if (std::strcmp(key, "media_control") == 0) return "Median ohjaus";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musiikki";
+  if (std::strcmp(key, "media_type_album") == 0) return "Albumi";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artisti";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanava";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Jakso";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV-ohjelma";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Elokuva";
+  if (std::strcmp(key, "media_type_app") == 0) return "Sovellus";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Medialähde";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Verkko-osoite";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Mukautettu";
   if (std::strcmp(key, "playlist") == 0) return "Soittolista";
   if (std::strcmp(key, "cover_art") == 0) return "Kansikuva";
   if (std::strcmp(key, "medium") == 0) return "Keskitaso";
@@ -8035,6 +8477,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Paikoin lumisadetta";
   if (std::strcmp(key, "pause") == 0) return "Tauko";
   if (std::strcmp(key, "paused") == 0) return "Keskeytetty";
+  if (std::strcmp(key, "timer_running") == 0) return "Käynnissä";
   if (std::strcmp(key, "pending") == 0) return "Odottaa";
   if (std::strcmp(key, "permanenthold") == 0) return "Pysyvä pito";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN-koodia ei hyväksytty";
@@ -8209,6 +8652,11 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Tarkista tämä laite Home Assistantissa\nsalausavaimen tai yhteysilmoituksen varalta";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Asetukset > Laitteet ja palvelut\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nyt";
+  if (std::strcmp(key, "lock_locked") == 0) return "Lukittu";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Avattu";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ryhmittämätön";
+  if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
+  if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8298,6 +8746,17 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Cible basse";
   if (std::strcmp(key, "media") == 0) return "Média";
   if (std::strcmp(key, "media_control") == 0) return "Contrôle multimédia";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musique";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artiste";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Chaîne";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Épisode";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Série TV";
+  if (std::strcmp(key, "media_type_video") == 0) return "Vidéo";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Application";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Source multimédia";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Adresse web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personnalisé";
   if (std::strcmp(key, "playlist") == 0) return "Liste de lecture";
   if (std::strcmp(key, "cover_art") == 0) return "Pochette";
   if (std::strcmp(key, "medium") == 0) return "Moyen";
@@ -8340,6 +8799,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Neige et pluie éparses";
   if (std::strcmp(key, "partly_snowy") == 0) return "Partiellement neigeux";
   if (std::strcmp(key, "paused") == 0) return "En pause";
+  if (std::strcmp(key, "timer_running") == 0) return "En cours";
   if (std::strcmp(key, "pending") == 0) return "En attente";
   if (std::strcmp(key, "permanenthold") == 0) return "Maintien permanent";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN refusé";
@@ -8511,6 +8971,11 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Vérifiez cet appareil dans Home Assistant\npour une clé de chiffrement ou une alerte de connexion";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Paramètres > Appareils et services\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Actuellement";
+  if (std::strcmp(key, "lock_locked") == 0) return "Verrouillé";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non groupé";
+  if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
+  if (std::strcmp(key, "presence_clear") == 0) return "Libre";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8605,6 +9070,19 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "יעד תחתון";
   if (std::strcmp(key, "media") == 0) return "מדיה";
   if (std::strcmp(key, "media_control") == 0) return "בקרת מדיה";
+  if (std::strcmp(key, "media_type_music") == 0) return "מוזיקה";
+  if (std::strcmp(key, "media_type_album") == 0) return "אלבום";
+  if (std::strcmp(key, "media_type_artist") == 0) return "אמן";
+  if (std::strcmp(key, "media_type_channel") == 0) return "ערוץ";
+  if (std::strcmp(key, "media_type_episode") == 0) return "פרק";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "פודקאסט";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "תוכנית טלוויזיה";
+  if (std::strcmp(key, "media_type_video") == 0) return "וידאו";
+  if (std::strcmp(key, "media_type_movie") == 0) return "סרט";
+  if (std::strcmp(key, "media_type_app") == 0) return "יישום";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "מקור מדיה";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "כתובת אינטרנט";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "מותאם אישית";
   if (std::strcmp(key, "playlist") == 0) return "רשימת השמעה";
   if (std::strcmp(key, "cover_art") == 0) return "עטיפת אלבום";
   if (std::strcmp(key, "medium") == 0) return "בינוני";
@@ -8652,6 +9130,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "שלג מקומי";
   if (std::strcmp(key, "pause") == 0) return "השהיה";
   if (std::strcmp(key, "paused") == 0) return "מושהה";
+  if (std::strcmp(key, "timer_running") == 0) return "פועל";
   if (std::strcmp(key, "pending") == 0) return "בהמתנה";
   if (std::strcmp(key, "permanenthold") == 0) return "קיבוע תמידי";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "הקוד לא התקבל";
@@ -8827,6 +9306,11 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "בדקו את המכשיר ב-Home Assistant\nלאיתור מפתח הצפנה או התראת חיבור";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "הגדרות > מכשירים ושירותים\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "כעת";
+  if (std::strcmp(key, "lock_locked") == 0) return "נעול";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "לא נעול";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "לא מקובץ";
+  if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
+  if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8921,6 +9405,17 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Alacsony célérték";
   if (std::strcmp(key, "media") == 0) return "Média";
   if (std::strcmp(key, "media_control") == 0) return "Médiavezérlés";
+  if (std::strcmp(key, "media_type_music") == 0) return "Zene";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Előadó";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Csatorna";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Epizód";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Tévéműsor";
+  if (std::strcmp(key, "media_type_video") == 0) return "Videó";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Alkalmazás";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Médiaforrás";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webcím";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Egyéni";
   if (std::strcmp(key, "playlist") == 0) return "Lejátszási lista";
   if (std::strcmp(key, "cover_art") == 0) return "Albumborító";
   if (std::strcmp(key, "medium") == 0) return "Közepes";
@@ -8966,6 +9461,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Helyenként havazás";
   if (std::strcmp(key, "pause") == 0) return "Szünet";
   if (std::strcmp(key, "paused") == 0) return "Szüneteltetve";
+  if (std::strcmp(key, "timer_running") == 0) return "Fut";
   if (std::strcmp(key, "pending") == 0) return "Függőben";
   if (std::strcmp(key, "permanenthold") == 0) return "Állandó tartás";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "A PIN nem lett elfogadva";
@@ -9141,6 +9637,11 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Ellenőrizze ezt az eszközt a Home Assistantban:\ntitkosítási kulcs vagy kapcsolati figyelmeztetés";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Beállítások > Eszközök és szolgáltatások\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Jelenleg";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zárva";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Nyitva";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nincs csoportban";
+  if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
+  if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9232,6 +9733,15 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Basso";
   if (std::strcmp(key, "low_target") == 0) return "Target basso";
   if (std::strcmp(key, "media_control") == 0) return "Controllo multimediale";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musica";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artista";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Canale";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episodio";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Serie TV";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Sorgente multimediale";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Indirizzo web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personalizzato";
   if (std::strcmp(key, "cover_art") == 0) return "Copertina";
   if (std::strcmp(key, "medium") == 0) return "Medio";
   if (std::strcmp(key, "mode") == 0) return "Modalità";
@@ -9277,6 +9787,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Neve a tratti";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "In pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "In corso";
   if (std::strcmp(key, "pending") == 0) return "In attesa";
   if (std::strcmp(key, "permanenthold") == 0) return "Fisso";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN non accettato";
@@ -9446,6 +9957,11 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controlla questo dispositivo in Home Assistant\nper una chiave di crittografia o un avviso di connessione";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Impostazioni > Dispositivi e servizi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Attualmente";
+  if (std::strcmp(key, "lock_locked") == 0) return "Bloccato";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non raggruppato";
+  if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
+  if (std::strcmp(key, "presence_clear") == 0) return "Libero";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9536,6 +10052,14 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Lav";
   if (std::strcmp(key, "low_target") == 0) return "Lavt mål";
   if (std::strcmp(key, "media_control") == 0) return "Mediekontroll";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musikk";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Podkast";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV-serie";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Mediekilde";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Nettadresse";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Egendefinert";
   if (std::strcmp(key, "playlist") == 0) return "Spilleliste";
   if (std::strcmp(key, "cover_art") == 0) return "Albumomslag";
   if (std::strcmp(key, "medium") == 0) return "Middels";
@@ -9582,6 +10106,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "partly_snow_and_rain") == 0) return "Delvis snø og regn";
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvis snø";
   if (std::strcmp(key, "paused") == 0) return "Pauset";
+  if (std::strcmp(key, "timer_running") == 0) return "Kjører";
   if (std::strcmp(key, "pending") == 0) return "Venter";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent holding";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN ble ikke godtatt";
@@ -9753,6 +10278,11 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sjekk denne enheten i Home Assistant\nfor en krypteringsnøkkel eller et tilkoblingsvarsel";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Innstillinger > Enheter og tjenester\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Nå";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Låst opp";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke gruppert";
+  if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
+  if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9845,6 +10375,15 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Laag";
   if (std::strcmp(key, "low_target") == 0) return "Laag doel";
   if (std::strcmp(key, "media_control") == 0) return "Mediabediening";
+  if (std::strcmp(key, "media_type_music") == 0) return "Muziek";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artiest";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanaal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Aflevering";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Tv-serie";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Mediabron";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webadres";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Aangepast";
   if (std::strcmp(key, "playlist") == 0) return "Afspeellijst";
   if (std::strcmp(key, "cover_art") == 0) return "Albumhoes";
   if (std::strcmp(key, "medium") == 0) return "Gemiddeld";
@@ -9891,6 +10430,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Plaatselijk sneeuw";
   if (std::strcmp(key, "pause") == 0) return "Pauze";
   if (std::strcmp(key, "paused") == 0) return "Gepauzeerd";
+  if (std::strcmp(key, "timer_running") == 0) return "Actief";
   if (std::strcmp(key, "pending") == 0) return "In afwachting";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent vasthouden";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "Pincode is niet geaccepteerd";
@@ -10055,6 +10595,11 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Controleer dit apparaat in Home Assistant\nop een encryptiesleutel of verbindingsmelding";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Instellingen > Apparaten & diensten\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Momenteel";
+  if (std::strcmp(key, "lock_locked") == 0) return "Vergrendeld";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Niet gegroepeerd";
+  if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
+  if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10145,6 +10690,17 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Niski";
   if (std::strcmp(key, "low_target") == 0) return "Niski cel";
   if (std::strcmp(key, "media_control") == 0) return "Sterowanie multimediami";
+  if (std::strcmp(key, "media_type_music") == 0) return "Muzyka";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Wykonawca";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanał";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Odcinek";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Program telewizyjny";
+  if (std::strcmp(key, "media_type_video") == 0) return "Wideo";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplikacja";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Źródło multimediów";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Adres WWW";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Niestandardowe";
   if (std::strcmp(key, "playlist") == 0) return "Playlista";
   if (std::strcmp(key, "cover_art") == 0) return "Okładka";
   if (std::strcmp(key, "medium") == 0) return "Średni";
@@ -10192,6 +10748,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Częściowo śnieżnie";
   if (std::strcmp(key, "pause") == 0) return "Pauza";
   if (std::strcmp(key, "paused") == 0) return "Wstrzymane";
+  if (std::strcmp(key, "timer_running") == 0) return "W toku";
   if (std::strcmp(key, "pending") == 0) return "Oczekujące";
   if (std::strcmp(key, "permanenthold") == 0) return "Stałe podtrzymanie";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nie został zaakceptowany";
@@ -10364,6 +10921,11 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Sprawdź to urządzenie w Home Assistant:\nklucz szyfrowania lub alert połączenia";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ustawienia > Urządzenia i usługi\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Obecnie";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zablokowany";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Bez grupy";
+  if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
+  if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10455,6 +11017,18 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Alvo baixo";
   if (std::strcmp(key, "media") == 0) return "Mídia";
   if (std::strcmp(key, "media_control") == 0) return "Controle de mídia";
+  if (std::strcmp(key, "media_type_music") == 0) return "Música";
+  if (std::strcmp(key, "media_type_album") == 0) return "Álbum";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artista";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Canal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episódio";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Programa de TV";
+  if (std::strcmp(key, "media_type_video") == 0) return "Vídeo";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Filme";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplicativo";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Fonte de mídia";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Endereço web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personalizado";
   if (std::strcmp(key, "playlist") == 0) return "Lista de reprodução";
   if (std::strcmp(key, "cover_art") == 0) return "Capa do álbum";
   if (std::strcmp(key, "medium") == 0) return "Médio";
@@ -10502,6 +11076,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "Pausado";
+  if (std::strcmp(key, "timer_running") == 0) return "Em andamento";
   if (std::strcmp(key, "pending") == 0) return "Pendente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN não aceito";
@@ -10673,6 +11248,11 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de criptografia ou alerta de conexão";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Configurações > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Agora";
+  if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
+  if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
+  if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10765,6 +11345,18 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Alvo baixo";
   if (std::strcmp(key, "media") == 0) return "Multimédia";
   if (std::strcmp(key, "media_control") == 0) return "Controlo multimédia";
+  if (std::strcmp(key, "media_type_music") == 0) return "Música";
+  if (std::strcmp(key, "media_type_album") == 0) return "Álbum";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Artista";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Canal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episódio";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Programa de televisão";
+  if (std::strcmp(key, "media_type_video") == 0) return "Vídeo";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Filme";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplicação";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Fonte multimédia";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Endereço web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personalizado";
   if (std::strcmp(key, "playlist") == 0) return "Lista de reprodução";
   if (std::strcmp(key, "cover_art") == 0) return "Capa do álbum";
   if (std::strcmp(key, "medium") == 0) return "Médio";
@@ -10812,6 +11404,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parcialmente nevado";
   if (std::strcmp(key, "pause") == 0) return "Pausa";
   if (std::strcmp(key, "paused") == 0) return "Em pausa";
+  if (std::strcmp(key, "timer_running") == 0) return "Em execução";
   if (std::strcmp(key, "pending") == 0) return "Pendente";
   if (std::strcmp(key, "permanenthold") == 0) return "Retenção permanente";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN não aceite";
@@ -10983,6 +11576,11 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verifique este dispositivo no Home Assistant\nquanto a uma chave de encriptação ou alerta de ligação";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Definições > Dispositivos e serviços\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Atualmente";
+  if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
+  if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
+  if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11076,6 +11674,15 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Scăzut";
   if (std::strcmp(key, "low_target") == 0) return "Țintă scăzută";
   if (std::strcmp(key, "media_control") == 0) return "Control media";
+  if (std::strcmp(key, "media_type_music") == 0) return "Muzică";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Canal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Episod";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Emisiune TV";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplicație";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Sursă media";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Adresă web";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Personalizat";
   if (std::strcmp(key, "playlist") == 0) return "Listă de redare";
   if (std::strcmp(key, "cover_art") == 0) return "Copertă album";
   if (std::strcmp(key, "medium") == 0) return "Mediu";
@@ -11122,6 +11729,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Parțial ninsoare";
   if (std::strcmp(key, "pause") == 0) return "Pauză";
   if (std::strcmp(key, "paused") == 0) return "În pauză";
+  if (std::strcmp(key, "timer_running") == 0) return "În desfășurare";
   if (std::strcmp(key, "pending") == 0) return "În așteptare";
   if (std::strcmp(key, "permanenthold") == 0) return "Menținere permanentă";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN-ul nu a fost acceptat";
@@ -11296,6 +11904,11 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Verificați acest dispozitiv în Home Assistant\npentru o cheie de criptare sau o alertă de conexiune";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Setări > Dispozitive și servicii\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Acum";
+  if (std::strcmp(key, "lock_locked") == 0) return "Încuiat";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Descuiat";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
+  if (std::strcmp(key, "presence_detected") == 0) return "Detectat";
+  if (std::strcmp(key, "presence_clear") == 0) return "Liber";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11389,6 +12002,19 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Нижняя цель";
   if (std::strcmp(key, "media") == 0) return "Медиа";
   if (std::strcmp(key, "media_control") == 0) return "Управление медиа";
+  if (std::strcmp(key, "media_type_music") == 0) return "Музыка";
+  if (std::strcmp(key, "media_type_album") == 0) return "Альбом";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Исполнитель";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Канал";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Эпизод";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Подкаст";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Телепередача";
+  if (std::strcmp(key, "media_type_video") == 0) return "Видео";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Фильм";
+  if (std::strcmp(key, "media_type_app") == 0) return "Приложение";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Источник медиа";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Веб-адрес";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Пользовательский";
   if (std::strcmp(key, "playlist") == 0) return "Плейлист";
   if (std::strcmp(key, "cover_art") == 0) return "Обложка";
   if (std::strcmp(key, "medium") == 0) return "Средняя";
@@ -11436,6 +12062,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Местами снег";
   if (std::strcmp(key, "pause") == 0) return "Пауза";
   if (std::strcmp(key, "paused") == 0) return "Приостановлено";
+  if (std::strcmp(key, "timer_running") == 0) return "Идёт";
   if (std::strcmp(key, "pending") == 0) return "Ожидание";
   if (std::strcmp(key, "permanenthold") == 0) return "Постоянное удержание";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN не принят";
@@ -11611,6 +12238,11 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Проверьте это устройство в Home Assistant:\nключ шифрования или предупреждение о подключении";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Настройки > Устройства и службы\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Сейчас";
+  if (std::strcmp(key, "lock_locked") == 0) return "Заперто";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Отперто";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без группы";
+  if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
+  if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11702,6 +12334,16 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Nízky cieľ";
   if (std::strcmp(key, "media") == 0) return "Médiá";
   if (std::strcmp(key, "media_control") == 0) return "Ovládanie médií";
+  if (std::strcmp(key, "media_type_music") == 0) return "Hudba";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Interpret";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanál";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Epizóda";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Televízna relácia";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplikácia";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Zdroj médií";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webová adresa";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Vlastné";
   if (std::strcmp(key, "playlist") == 0) return "Zoznam skladieb";
   if (std::strcmp(key, "cover_art") == 0) return "Obal albumu";
   if (std::strcmp(key, "medium") == 0) return "Stredný";
@@ -11749,6 +12391,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Čiastočne sneží";
   if (std::strcmp(key, "pause") == 0) return "Pozastaviť";
   if (std::strcmp(key, "paused") == 0) return "Pozastavené";
+  if (std::strcmp(key, "timer_running") == 0) return "Beží";
   if (std::strcmp(key, "pending") == 0) return "Čaká";
   if (std::strcmp(key, "permanenthold") == 0) return "Trvalé podržanie";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN nebol prijatý";
@@ -11924,6 +12567,11 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Skontrolujte toto zariadenie v Home Assistant\npre šifrovací kľúč alebo upozornenie na pripojenie";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavenia > Zariadenia a služby\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Aktuálne";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zamknuté";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nezoskupené";
+  if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
+  if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12017,6 +12665,17 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Nizka ciljna vrednost";
   if (std::strcmp(key, "media") == 0) return "Predstavnost";
   if (std::strcmp(key, "media_control") == 0) return "Nadzor predstavnosti";
+  if (std::strcmp(key, "media_type_music") == 0) return "Glasba";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Izvajalec";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Epizoda";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Podkast";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV-oddaja";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Aplikacija";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Vir predstavnosti";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Spletni naslov";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Po meri";
   if (std::strcmp(key, "playlist") == 0) return "Seznam predvajanja";
   if (std::strcmp(key, "cover_art") == 0) return "Naslovnica";
   if (std::strcmp(key, "medium") == 0) return "Srednje";
@@ -12060,6 +12719,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Delno snežno";
   if (std::strcmp(key, "pause") == 0) return "Premor";
   if (std::strcmp(key, "paused") == 0) return "Zaustavljeno";
+  if (std::strcmp(key, "timer_running") == 0) return "Teče";
   if (std::strcmp(key, "pending") == 0) return "V teku";
   if (std::strcmp(key, "permanenthold") == 0) return "Trajno zadržanje";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN ni bil sprejet";
@@ -12233,6 +12893,11 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Preverite to napravo v Home Assistant\nza šifrirni ključ ali opozorilo o povezavi";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Nastavitve > Naprave in storitve\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Trenutno";
+  if (std::strcmp(key, "lock_locked") == 0) return "Zaklenjeno";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Brez skupine";
+  if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
+  if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12324,6 +12989,15 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "low") == 0) return "Låg";
   if (std::strcmp(key, "low_target") == 0) return "Lågt mål";
   if (std::strcmp(key, "media_control") == 0) return "Mediekontroll";
+  if (std::strcmp(key, "media_type_music") == 0) return "Musik";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Avsnitt";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Podd";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV-serie";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Mediekälla";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Webbadress";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Anpassad";
   if (std::strcmp(key, "playlist") == 0) return "Spellista";
   if (std::strcmp(key, "cover_art") == 0) return "Skivomslag";
   if (std::strcmp(key, "medium") == 0) return "Medel";
@@ -12370,6 +13044,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Delvis snöigt";
   if (std::strcmp(key, "pause") == 0) return "Paus";
   if (std::strcmp(key, "paused") == 0) return "Pausad";
+  if (std::strcmp(key, "timer_running") == 0) return "Pågår";
   if (std::strcmp(key, "pending") == 0) return "Väntar";
   if (std::strcmp(key, "permanenthold") == 0) return "Permanent låsning";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN accepterades inte";
@@ -12539,6 +13214,11 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Kontrollera denna enhet i Home Assistant\nför en krypteringsnyckel eller anslutningsvarning";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Inställningar > Enheter och tjänster\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Just nu";
+  if (std::strcmp(key, "lock_locked") == 0) return "Låst";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Olåst";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ogrupperad";
+  if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
+  if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12631,6 +13311,17 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Düşük hedef";
   if (std::strcmp(key, "media") == 0) return "Medya";
   if (std::strcmp(key, "media_control") == 0) return "Medya kontrolü";
+  if (std::strcmp(key, "media_type_music") == 0) return "Müzik";
+  if (std::strcmp(key, "media_type_album") == 0) return "Albüm";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Sanatçı";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Kanal";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Bölüm";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "TV Programı";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Film";
+  if (std::strcmp(key, "media_type_app") == 0) return "Uygulama";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Medya Kaynağı";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Web Adresi";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Özel";
   if (std::strcmp(key, "playlist") == 0) return "Çalma listesi";
   if (std::strcmp(key, "cover_art") == 0) return "Albüm kapağı";
   if (std::strcmp(key, "medium") == 0) return "Orta";
@@ -12678,6 +13369,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Yer yer karlı";
   if (std::strcmp(key, "pause") == 0) return "Duraklat";
   if (std::strcmp(key, "paused") == 0) return "Duraklatıldı";
+  if (std::strcmp(key, "timer_running") == 0) return "Çalışıyor";
   if (std::strcmp(key, "pending") == 0) return "Beklemede";
   if (std::strcmp(key, "permanenthold") == 0) return "Kalıcı tutma";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN kabul edilmedi";
@@ -12853,6 +13545,11 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Home Assistant'ta bu cihazı şifreleme anahtarı\nveya bağlantı uyarısı için kontrol edin";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Ayarlar > Cihazlar ve hizmetler\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Şu anda";
+  if (std::strcmp(key, "lock_locked") == 0) return "Kilitli";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Gruplanmamış";
+  if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
+  if (std::strcmp(key, "presence_clear") == 0) return "Boş";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12947,6 +13644,19 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "low_target") == 0) return "Низька ціль";
   if (std::strcmp(key, "media") == 0) return "Медіа";
   if (std::strcmp(key, "media_control") == 0) return "Керування медіа";
+  if (std::strcmp(key, "media_type_music") == 0) return "Музика";
+  if (std::strcmp(key, "media_type_album") == 0) return "Альбом";
+  if (std::strcmp(key, "media_type_artist") == 0) return "Виконавець";
+  if (std::strcmp(key, "media_type_channel") == 0) return "Канал";
+  if (std::strcmp(key, "media_type_episode") == 0) return "Епізод";
+  if (std::strcmp(key, "media_type_podcast") == 0) return "Подкаст";
+  if (std::strcmp(key, "media_type_tv_show") == 0) return "Телепередача";
+  if (std::strcmp(key, "media_type_video") == 0) return "Відео";
+  if (std::strcmp(key, "media_type_movie") == 0) return "Фільм";
+  if (std::strcmp(key, "media_type_app") == 0) return "Застосунок";
+  if (std::strcmp(key, "media_shortcut_media_source") == 0) return "Джерело медіа";
+  if (std::strcmp(key, "media_shortcut_web_url") == 0) return "Вебадреса";
+  if (std::strcmp(key, "media_shortcut_custom") == 0) return "Власний";
   if (std::strcmp(key, "playlist") == 0) return "Список відтворення";
   if (std::strcmp(key, "cover_art") == 0) return "Обкладинка";
   if (std::strcmp(key, "medium") == 0) return "Середньо";
@@ -12994,6 +13704,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "partly_snowy") == 0) return "Місцями сніг";
   if (std::strcmp(key, "pause") == 0) return "Пауза";
   if (std::strcmp(key, "paused") == 0) return "Призупинено";
+  if (std::strcmp(key, "timer_running") == 0) return "Триває";
   if (std::strcmp(key, "pending") == 0) return "Очікується";
   if (std::strcmp(key, "permanenthold") == 0) return "Постійне утримання";
   if (std::strcmp(key, "pin_was_not_accepted") == 0) return "PIN не прийнято";
@@ -13169,6 +13880,11 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "ha_disconnected_instructions") == 0) return "Перевірте цей пристрій у Home Assistant:\nключ шифрування або попередження про з’єднання";
   if (std::strcmp(key, "ha_disconnected_path") == 0) return "Налаштування > Пристрої та служби\n> ESPHome";
   if (std::strcmp(key, "temperature") == 0) return "Зараз";
+  if (std::strcmp(key, "lock_locked") == 0) return "Замкнено";
+  if (std::strcmp(key, "lock_unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без групи";
+  if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
+  if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
   return espcontrol_i18n_key_en(key);
 }
 

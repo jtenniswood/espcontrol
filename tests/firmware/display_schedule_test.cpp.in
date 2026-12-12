@@ -97,6 +97,15 @@ struct Number { float state; } schedule_on_hour{7}, schedule_off_hour{22}, sched
 struct Toggle { bool state = false; } schedule_enabled{true}, cover_art_screensaver_enabled{}, media_player_sleep_prevention_enabled{};
 Toggle schedule_resume_manual_sleep;
 bool timed_schedule_was_night = false;
+#define USE_WIFI
+namespace wifi {
+struct TestStation {
+  bool connected = true;
+  bool is_connected() const { return connected; }
+} station;
+TestStation *global_wifi_component = &station;
+}
+
 bool connectivity_setup_display_active = false, schedule_presence_detected = false,
      schedule_mode_always_on = false, schedule_mode_clock = true,
      clock_bar_night_mode_active = false, cover_art_media_playing = false,
@@ -340,6 +349,16 @@ int main() {
   controller.end_takeover(DisplayTakeoverKind::CRITICAL);
   display_mode_reconcile.execute();
   assert(screen_display_source.state == "screen_schedule");
+  // A saved night clock must yield while the station retries a rejected password.
+  reset(DisplayMode::CLOCK);
+  wifi::station.connected = false;
+  display_mode_reconcile.execute();
+  advance(1000);
+  assert(controller.current_mode_is(DisplayMode::ACTIVE));
+  assert(controller.target_source_is(DisplayRequestSource::ONBOARDING));
+  wifi::station.connected = true;
+  display_mode_reconcile.execute();
+  assert(controller.target_mode_is(DisplayMode::CLOCK));
   // Night boot and media ownership must not start a normal idle countdown.
   for (auto mode : {DisplayMode::CLOCK, DisplayMode::DISPLAY_OFF}) {
     reset(mode); display_active_finalize.execute(); advance(100);

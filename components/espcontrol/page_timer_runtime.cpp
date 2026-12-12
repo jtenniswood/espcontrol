@@ -264,7 +264,7 @@ PageTimerSnapshot PageTimerRuntime::read(ConfigurationHandle handle) const {
       seconds = finished ? 0 : source.duration;
     }
     return {source.mode, static_cast<int>(std::max<int64_t>(0, std::min<int64_t>(INT32_MAX, seconds))),
-            card.confirmation_seconds, card.confirmation, source.confirmation_revision};
+            card.confirmation_seconds, card.confirmation, source.confirmation_revision, source.finish_epoch};
   }
   return {};
 }

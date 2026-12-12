@@ -128,11 +128,15 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn.sp-weather-wind-card>.sp-btn-label{max-height:none}" +
         ".sp-editable-title{cursor:text;pointer-events:auto}.sp-editable-title:focus-visible{outline:2px solid currentColor;outline-offset:2px}" +
         ".sp-card-name-input{display:block;box-sizing:border-box;width:100%;min-width:0;margin:0;padding:0;border:0;border-bottom:1px solid currentColor;border-radius:0;outline:none;background:transparent;color:inherit;font:inherit;line-height:inherit;user-select:text}" +
+        ".sp-image-age-card .sp-image-label-stack{display:flex;flex-direction:column;align-items:flex-start}" +
+        ".sp-btn-compact.sp-image-age-card .sp-image-label-text{max-height:1.2em;white-space:nowrap;text-overflow:ellipsis}" +
+        ".sp-image-age-card .sp-image-label-stack>.sp-card-sublabel{display:block}" +
         ".sp-image-label-stack:has(.sp-card-name-input){min-width:5em;max-width:100%;font-size:var(--btn-label);line-height:1.2;color:#fff}" +
         ".sp-sensor-badge{position:absolute;top:var(--sensor-top);right:var(--sensor-right);font-size:var(--sensor-fs);opacity:.5}" +
         ".sp-sensor-preview{display:flex;align-items:baseline;gap:.18em;color:var(--card-text-color,var(--preview-text-primary))}" +
-        ".sp-climate-temp-card .sp-sensor-preview{position:absolute;left:var(--btn-pad);top:var(--btn-pad)}" +
+        ".sp-climate-temp-card>.sp-sensor-preview,.sp-climate-icon-card>.sp-btn-icon,.sp-cover-preview>.sp-btn-icon,.sp-btn:has(>.sp-card-label-stack)>.sp-btn-icon{position:relative;inset:auto;flex:none}" +
         ".sp-climate-temp-card .sp-btn-label-row{margin-top:auto}" +
+        ".sp-btn:has(>.sp-card-label-stack)>.sp-sensor-preview{flex:none}" +
         ".sp-sensor-preview-large .sp-sensor-value{font-size:var(--sensor-value-large);font-weight:300}" +
         ".sp-sensor-preview-large .sp-sensor-unit{transform:translateY(var(--large-sensor-unit-offset-y,-20px))}" +
         ".sp-clock-large .sp-sensor-value{font-size:var(--sensor-value-large);font-family:Roboto,sans-serif;font-weight:300}" +
@@ -150,7 +154,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-card-sublabel{white-space:nowrap}" +
         ".sp-card-sublabel-line{display:block;margin-top:.2em}" +
         ".sp-card-label-stack.sp-btn-label-row{flex-direction:column;align-items:stretch}" +
-        ".sp-card-label-stack .sp-card-sublabel{overflow:hidden;text-overflow:ellipsis}" +
+        ".sp-card-label-stack .sp-card-sublabel{overflow:hidden;text-overflow:ellipsis;flex:none}" +
+        ".sp-btn-compact>.sp-card-label-stack>.sp-btn-label{white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-flights-sublabel{max-width:100%;flex-shrink:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
         ".sp-sensor-value{font-size:var(--sensor-value);line-height:1;font-weight:300}" +
         ".sp-sensor-unit{font-size:var(--btn-label);line-height:1;color:var(--card-text-color,var(--preview-text-primary))}" +
@@ -368,6 +373,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".card-header h3{margin:0;flex:1;min-width:0}" +
         ".card-header h3 button{display:block;width:100%;min-height:54px;text-align:left;background:none;" +
         "color:inherit;font:inherit;letter-spacing:inherit;border:0;padding:6px 0;cursor:pointer;overflow-wrap:anywhere}" +
+        "#sp-device .sp-config>.card>.card-header{min-height:66px}" +
+        "#sp-device .sp-config>.card>.card-header h3 button{min-height:62px}" +
         ".card-body{padding-top:8px}" +
         ".sp-diagnostics-hint{display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:10px 12px;" +
         "background:var(--accent-soft);color:var(--accent-hover);border:1px solid var(--accent);" +
@@ -503,6 +510,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         "z-index:61;background:var(--bg);padding-block:6px}" +
         ".sp-btn-row--save.sp-has-delete,.sp-btn-row--save.sp-has-secondary{justify-content:space-between}" +
         ".sp-btn-group-right{display:flex;gap:8px}" +
+        ".sp-wifi-form{display:grid;gap:16px}.sp-wifi-form .sp-info-panel{margin:0}.sp-wifi-form small{color:var(--text2);margin-top:-8px}" +
+        ".sp-wifi-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:12px;margin-top:12px}" +
+        ".sp-wifi-actions p{flex:1 1 160px;margin:0;color:var(--text2)}.sp-wifi-actions p:empty{display:none}" +
         ".sp-toggle-row{display:flex;align-items:center;justify-content:space-between;" +
         "min-height:36px;margin-bottom:14px}" +
         ".sp-alarm-pin-divider{border:0;border-top:1px solid var(--border);margin:0 0 16px}" +
