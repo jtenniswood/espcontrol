@@ -19,11 +19,12 @@
 // This bridge deliberately uses only public SDK record definitions. ESPHome
 // exposes a const view but no unsubscribe API. Audit enumeration and dispatch
 // again when changing the pinned SDK, rather than assuming its contract holds.
-// ESPHome 2026.11.2 ships the same API component sources as 2026.11.1.
+// ESPHome 2026.11.1 through 2026.11.3 ship identical API component sources.
 static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 2) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 3) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0),
               "Audit owned HA subscription removal for the new ESPHome version");
 

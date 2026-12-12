@@ -331,7 +331,8 @@ export class NativePanelConfigClient {
     throw new Error("A compatible backup representation is unavailable.");
   }
 
-  async save(update: (document: PanelConfigDocument) => PanelConfigDocument): Promise<NativePanelConfigSaveResult> {
+  async save(update: (document: PanelConfigDocument, etag: string) => PanelConfigDocument,
+             { retryConflicts = true }: { retryConflicts?: boolean } = {}): Promise<NativePanelConfigSaveResult> {
     if (!await this.discover()) return "unsupported";
     let conflicts = 0;
     while (conflicts < 2) {
@@ -360,7 +361,7 @@ export class NativePanelConfigClient {
         const currentDocument = this.decodeDocument(input, version);
         const currentDepth = panelPageDocumentDepth(currentDocument);
         if (currentDepth > this.writableNavigationDepth()) return "nested-pages-unavailable";
-        const updated = update(currentDocument);
+        const updated = update(currentDocument, generation);
         const updatedDepth = panelPageDocumentDepth(updated);
         if (updatedDepth > this.writableNavigationDepth()) return "nested-pages-unavailable";
         const limit = this.maxRecordBodyBytes_ ?? 2048;
@@ -413,6 +414,7 @@ export class NativePanelConfigClient {
           return "unsupported";
         }
         if (next.status !== 409) return "failed";
+        if (!retryConflicts) return "conflict";
         conflicts += 1;
       } catch (error) {
         if (error instanceof PageTransferConflict) return "conflict";

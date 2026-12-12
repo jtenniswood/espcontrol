@@ -145,12 +145,15 @@ inline MediaItemKind media_item_kind(const std::string& content_id, const std::s
   return media_item_kind_view(content_id, content_type);
 }
 
+inline bool media_item_changed(uint64_t previous_fingerprint, uint64_t next_fingerprint) {
+  return previous_fingerprint != 0 && next_fingerprint != 0 && previous_fingerprint != next_fingerprint;
+}
+
 inline MediaMetadataClearDecision media_metadata_clear_decision(uint64_t previous_fingerprint,
                                                                 MediaItemKind previous_kind,
                                                                 uint64_t next_fingerprint,
                                                                 MediaItemKind next_kind) {
-  const bool item_changed =
-      previous_fingerprint != 0 && next_fingerprint != 0 && previous_fingerprint != next_fingerprint;
+  const bool item_changed = media_item_changed(previous_fingerprint, next_fingerprint);
   return {
       item_changed,
       item_changed,

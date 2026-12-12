@@ -19,7 +19,7 @@ lvgl:
       widgets:
         - obj:
             align: center
-            width: $content_width
+            width: 92%
             height: SIZE_CONTENT
             bg_opa: 0%
             border_width: 0
@@ -43,14 +43,14 @@ lvgl:
                   text: ""
                   text_font: $setup_title_font_id
                   text_color: $theme_text_primary_color
-                  width: $content_width
+                  width: 100%
                   text_align: center
               - label:
                   id: loading_status_label
                   text: ""
                   text_font: $setup_body_font_id
                   text_color: $theme_text_muted_color
-                  width: $content_width
+                  width: 100%
                   text_align: center
               # Hidden slider ensures LVGL compiles lv_slider for dynamic use
               - slider:
@@ -76,8 +76,8 @@ esphome:
         - lvgl.resume:
         - script.execute: clock_bar_hide
         - lambda: |-
-            lv_label_set_text(id(loading_status_title), espcontrol_i18n("Starting up"));
-            lv_label_set_text(id(loading_status_label), espcontrol_i18n("Booting"));
+            lv_label_set_text(id(loading_status_title), espcontrol_i18n_key("connecting_to_wifi"));
+            lv_label_set_text(id(loading_status_label), "");
         - lvgl.page.show: loading_page
         - delay: 100ms
         - if:
@@ -105,7 +105,7 @@ esphome:
         - if:
             condition:
               lambda: |-
-                return wifi::global_wifi_component->has_sta() &&
+                return wifi::global_wifi_component->is_connected() &&
                        (id(espcontrol_app).display().target_schedule_inactive() ||
                         screen_schedule_waiting_for_time(
                           id(screen_schedule_trigger).state,
@@ -129,8 +129,6 @@ esphome:
             condition:
               lambda: 'return wifi::global_wifi_component->has_sta();'
             then:
-              - lambda: |-
-                  lv_label_set_text(id(loading_status_label), espcontrol_i18n("Connecting to WiFi"));
               - delay: 5s
               - lambda: 'id(boot_grace_period) = false;'
               - if:
@@ -152,3 +150,24 @@ esphome:
               # The loading page already contains the live hotspot name and
               # connection instructions. Keep that proven-visible page active
               # until WiFi connects instead of replacing it during late boot.
+
+script:
+  - id: wifi_reconnect_flow
+    mode: restart
+    then:
+      - lvgl.resume:
+      - script.stop: navigate_after_api
+      - script.execute: display_mode_reconcile
+      - script.wait: display_mode_apply_transition
+      - if:
+          condition:
+            and:
+              - not:
+                  wifi.connected:
+              - lambda: 'return !id(connectivity_setup_display_active);'
+          then:
+            - script.execute: clock_bar_hide
+            - lambda: |-
+                lv_label_set_text(id(loading_status_title), espcontrol_i18n_key("connecting_to_wifi"));
+                lv_label_set_text(id(loading_status_label), "");
+            - lvgl.page.show: loading_page

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_flag_stubs.h"
+#include "ha_state_limits.h"
 
 #include <cassert>
 #include <functional>
@@ -24,7 +25,6 @@ struct BtnSlot { lv_obj_t *btn, *icon_lbl, *text_lbl, *sensor_container, *sensor
 struct DisplayProfile {};
 constexpr int LV_PART_MAIN=0, LV_OPA_70=178, LV_OBJ_FLAG_HIDDEN=1, LV_ALIGN_BOTTOM_LEFT=0, LV_ALIGN_TOP_LEFT=1;
 constexpr int LV_EVENT_SIZE_CHANGED = 1;
-constexpr size_t HA_SHORT_STATE_MAX_LEN=64;
 lv_font_t font;
 int padding_captures=0;
 void capture_card_padding(lv_obj_t *btn) { ++padding_captures; if (!btn->padding) btn->padding=16; }

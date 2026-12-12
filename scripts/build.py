@@ -3179,6 +3179,11 @@ def gen_card_contract_h(data):
         f'constexpr const char *CARD_CONTRACT_ALARM_ICON_DISPLAY_DEFAULT = {json.dumps(contract_card_option_default(cards, "alarm", "icon_display"))};\n',
         f'constexpr const char *CARD_CONTRACT_ALARM_LABEL_DISPLAY_DEFAULT = {json.dumps(contract_card_option_default(cards, "alarm", "label_display"))};\n',
         f'constexpr const char *CARD_CONTRACT_IMAGE_MODAL_MODE_DEFAULT = {json.dumps(contract_card_option_default(cards, "image", "image_modal_mode"))};\n',
+        *[
+            f'constexpr const char *CARD_CONTRACT_{kind.upper()}_SUPPORTING_INFORMATION_DEFAULT = '
+            f'{json.dumps(contract_card_option_default(cards, kind, "supporting_information"))};\n'
+            for kind in ("light_control", "fan_control", "timer", "media")
+        ],
         f'constexpr const char *CARD_CONTRACT_LIGHT_CONTROL_TABS_DEFAULT = {json.dumps(contract_card_option_default(cards, "light_control", "light_tabs"))};\n',
         f'constexpr const char *CARD_CONTRACT_CLIMATE_LABEL_DISPLAY_DEFAULT = {json.dumps(climate_behavior["defaultLabelDisplay"])};\n',
         f'constexpr const char *CARD_CONTRACT_CLIMATE_NUMBER_DISPLAY_DEFAULT = {json.dumps(climate_behavior["defaultNumberDisplay"])};\n',
@@ -3995,11 +4000,14 @@ def gen_web_icon_module(data):
     fb = data["fallback"]
     exceptions = [f'    Auto: "{fb["mdi"]}",\n']
     names = []
+    hidden_names = []
 
     for icon in data["icons"]:
         name = icon["name"]
         mdi = icon["mdi"]
         names.append(name)
+        if icon.get("hiddenInPicker", False):
+            hidden_names.append(name)
         expected = re.sub(r"[^a-z0-9 ]", "", name.lower()).replace(" ", "-")
         if expected != mdi:
             key = name if re.match(r"^[A-Za-z_$][A-Za-z0-9_$]*$", name) else f'"{name}"'
@@ -4014,6 +4022,8 @@ def gen_web_icon_module(data):
         formatted = ", ".join(f'"{n}"' for n in chunk)
         lines.append(f"    {formatted},\n")
     lines.append("  ];\n")
+    lines.append("export const GENERATED_HIDDEN_ICON_NAMES: readonly string[] = ")
+    lines.append(json.dumps(hidden_names) + ";\n")
     return "".join(lines)
 
 
