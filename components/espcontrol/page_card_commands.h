@@ -297,7 +297,7 @@ class PageCardCommands final : public PageRuntimeResources {
     if (type == "push") return PageCardCommandKind::PUSH;
     if (entity.empty()) return PageCardCommandKind::NONE;
     if (type == "webhook") return PageCardCommandKind::WEBHOOK;
-    if (type == "internal") return PageCardCommandKind::RELAY;
+    if (type == "internal" || type == "gpio_relay") return PageCardCommandKind::RELAY;
     if (type == "local" || (type == "action" && mode == "local")) return PageCardCommandKind::LOCAL;
     if (type.empty() || type == "light_switch")
       return entity.size() > 7 && entity.substr(0, 7) == "button." ? PageCardCommandKind::BUTTON

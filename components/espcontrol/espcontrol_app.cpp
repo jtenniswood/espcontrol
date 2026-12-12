@@ -40,6 +40,7 @@
 #include "ha_entity_catalog_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
+#include "gpio_relays_endpoint.h"
 #include "clock_bar_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
@@ -67,6 +68,10 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
+#ifdef USE_ESPCONTROL_GPIO_RELAYS
+  // The web server can register handlers before EspControlApp::setup().
+  espcontrol::register_gpio_relays_endpoint(*server);
+#endif
   espcontrol::clockbar::register_endpoint(*server);
   espcontrol::register_ha_entity_catalog_endpoint(*server);
   register_local_sensor_endpoint(*server);
@@ -438,6 +443,18 @@ void EspControlApp::setup() {
   esphome::wifi::global_wifi_component->add_scan_results_listener(&WifiSettingsHandler::instance());
 #endif
   screensaver_pin().setup();
+  gpio_relays().setup(gpio_relay_pin_mask_);
+  if (gpio_relays().ready()) {
+    const auto settings = gpio_relays().settings();
+    for (size_t i = 0; i < settings.controls.size(); ++i) {
+      const std::string key = "gpio_relay_" + std::to_string(i + 1);
+      const std::string label = settings.controls[i].name[0] ? settings.controls[i].name : "GPIO Control " + std::to_string(i + 1);
+      register_internal_relay(key, label,
+          [i](bool on) { gpio_relays().set(i, on); },
+          [i]() { gpio_relays().set(i, true, true); },
+          [i]() { return gpio_relays().state(i); });
+    }
+  }
   home_assistant_endpoint_.setup();
   esphome::artwork_image::TransferObserver::instance().set(
       [this](const std::string &origin) -> uint32_t {
@@ -627,6 +644,15 @@ void EspControlApp::loop() {
     retry_configuration_compatibility();
   }
   if (shutting_down_) return;
+
+  gpio_relays().loop(esphome::millis(), [](size_t i, bool on) {
+    const std::string key = "gpio_relay_" + std::to_string(i + 1);
+    if (auto *relay = find_internal_relay(key)) {
+      const auto settings = gpio_relays().settings();
+      relay->label = settings.controls[i].name[0] ? settings.controls[i].name : "GPIO Control " + std::to_string(i + 1);
+    }
+    notify_internal_relay_changed(key, on);
+  });
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
@@ -650,6 +676,8 @@ void EspControlApp::on_shutdown() {
   if (native_configuration_runtime_ != nullptr)
     native_configuration_runtime_->transactions.stop();
   if (application_scene_) application_scene_->stop();
+
+  gpio_relays().shutdown();
   esphome::artwork_image::TransferObserver::instance().set({}, {});
   cards::set_card_runtime_registry_service(nullptr);
   core_.stop();

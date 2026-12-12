@@ -34,6 +34,8 @@ struct Resolver {
   }
 };
 struct Core { bool stop() { return true; } };
+struct Relays { void shutdown() {} };
+Relays &gpio_relays() { static Relays relays; return relays; }
 struct Component {
   virtual void on_safe_shutdown() {}
   virtual void on_shutdown() {}
