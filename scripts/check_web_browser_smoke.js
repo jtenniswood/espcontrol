@@ -7647,6 +7647,74 @@ async function assertHostedCompatibility(browser) {
   } finally { await context.close(); }
 }
 
+async function assertFirmwareReleaseChannel(browser) {
+  const testCase = CASES.find(item => item.slug === "esp32-p4-86");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  await context.route("**/espcontrol/version", route => route.fulfill({ json: { version: "v2.16.0" } }));
+  await context.route("**/text_sensor/**", route => {
+    if (decodeURIComponent(new URL(route.request().url()).pathname).endsWith("Firmware: Installed Release Channel"))
+      return route.fulfill({ json: { value: "v2.16.0|Stable" } });
+    return route.fallback();
+  });
+  let savedChannel = "Stable";
+  let previousChannel = savedChannel;
+  let staleReads = 0;
+  await context.route("**/select/**", route => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    if (!path.includes("firmware__release_channel") && !path.includes("Firmware: Release Channel"))
+      return route.fallback();
+    if (path.includes("firmware__release_channel")) return route.fulfill({ status: 404 });
+    if (route.request().method() === "POST") {
+      previousChannel = savedChannel;
+      savedChannel = url.searchParams.get("option");
+      staleReads = 1;
+    } else if (staleReads > 0) {
+      staleReads--;
+      return route.fulfill({ json: { value: previousChannel } });
+    }
+    return route.fulfill({ json: { value: savedChannel, state: savedChannel } });
+  });
+  await context.route("https://jtenniswood.github.io/espcontrol/firmware/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const version = path.includes("/nightly/") ? "v0.0.0-nightly.48500700933" : path.includes("/stable/") ? "v2.16.2" : "v2.18.1";
+    const ota = { path: `${testCase.slug}.ota.bin`, md5: "0".repeat(32) };
+    const json = path.endsWith("versions.json")
+      ? { device: testCase.slug, versions: [{ version, ota }] }
+      : { version, builds: [{ ota }] };
+    return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.getByRole("tab", { name: "System" }).click();
+    const card = page.locator(".card").filter({ has: page.locator(".card-header h3", { hasText: /^Firmware$/ }) });
+    await card.locator(":scope > .card-header").click();
+    const updates = page.locator("#sp-fw-updates-panel");
+    const panel = page.locator("#sp-fw-auto-panel + #sp-fw-channel-panel");
+    const channel = panel.getByLabel("Release channel");
+    await panel.locator(".sp-disclosure-button").click();
+    await updates.locator(".sp-disclosure-button").click();
+    await updates.getByText("Stable v2.16.2", { exact: true }).waitFor();
+    assert.equal(await channel.inputValue(), "Stable");
+    for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", "Nightly v0.0.0-nightly.48500700933"], ["Stable", "Stable v2.16.2"]]) {
+      await channel.selectOption(option);
+      await updates.getByText(version, { exact: true }).waitFor();
+      await updates.getByText("Stable v2.16.0", { exact: true }).waitFor();
+      assert.equal(savedChannel, option);
+      assert.equal(await panel.getByRole("status").textContent(), "");
+      assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertFirmwareRetryFeedback(browser) {
   const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc8012p4a1-v2");
   for (const action of ["check", "install", "check_then_install"]) {
@@ -10940,6 +11008,10 @@ async function assertEditableClockBar(browser, testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_FIRMWARE_CHANNEL_ONLY === "1") {
+      await assertFirmwareReleaseChannel(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_CLOCK_BAR_BACKUP_ONLY === "1") {
       await assertClockBarBackupDiscovery(browser);
       return;
@@ -11186,6 +11258,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedDurableByteLimit(browser,testCase);
     }
     await assertHostedCompatibility(browser);
+    await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);
     await assertResetControls(browser);
     await assertRetainedBackupAdmission(browser, ACTIVE_CASES.find(testCase => testCase.slug === "guition-esp32-s3-4848s040") || ACTIVE_CASES[0]);

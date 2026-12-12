@@ -9,6 +9,7 @@
 
 substitutions:
   firmware_version: "dev"
+  firmware_channel_base: https://jtenniswood.github.io/espcontrol/firmware/${firmware_manifest_slug}
 
 esphome:
   project:
@@ -20,6 +21,14 @@ esphome:
         - text_sensor.template.publish:
             id: firmware_version_sensor
             state: "${firmware_version}"
+    - priority: -40
+      then:
+        - lambda: |-
+            id(firmware_installed_release_sensor).publish_state(id(firmware_installed_release));
+            id(firmware_update_channel).publish_state(id(firmware_channel_index) == 2 ? "Nightly" : id(firmware_channel_index) == 1 ? "Latest" : "Stable");
+            id(firmware_update).add_on_state_callback([]() {
+              id(firmware_update_check_complete) = true;
+            });
     - priority: -50
       then:
         - if:
@@ -53,6 +62,9 @@ ota:
         - script.wait: show_update_writing
     on_end:
       then:
+        - script.execute:
+            id: record_firmware_install
+            from_channel: false
         - globals.set:
             id: firmware_update_complete_pending
             value: 'true'
@@ -65,7 +77,16 @@ globals:
   - id: update_check_counter
     type: int
     initial_value: '1'
-  - id: manual_check_only
+  - id: firmware_channel_index
+    type: uint8_t
+    restore_value: true
+    initial_value: '0'
+  - id: firmware_installed_release
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 96
+    initial_value: '""'
+  - id: firmware_update_check_complete
     type: bool
     initial_value: 'false'
   - id: firmware_update_complete_pending
@@ -74,6 +95,20 @@ globals:
     initial_value: 'false'
 
 script:
+  - id: record_firmware_install
+    parameters:
+      from_channel: bool
+    then:
+      - lambda: |-
+          auto &installed = id(firmware_installed_release);
+          installed.clear();
+          if (from_channel && id(firmware_update).state == update::UPDATE_STATE_INSTALLING) {
+            const auto channel = id(firmware_channel_index) == 2 ? "Nightly" :
+                                 id(firmware_channel_index) == 1 ? "Latest" : "Stable";
+            installed = id(firmware_update).update_info.latest_version + "|" + channel;
+          }
+          ::firmware_installed_release->update();
+
   - id: show_update_starting
     mode: restart
     then:
@@ -171,45 +206,57 @@ script:
       - delay: 8s
       - script.execute: navigate_after_api
 
-  - id: firmware_install_update
+  - id: firmware_check_selected_channel
     mode: single
+    parameters:
+      install: bool
+      automatic: bool
     then:
-      - lambda: 'id(manual_check_only) = true;'
-      - component.update: firmware_update
-      - wait_until:
-          condition:
-            update.is_available: firmware_update
-          timeout: 30s
       - if:
           condition:
-            update.is_available: firmware_update
+            lambda: 'return id(firmware_update).state != update::UPDATE_STATE_INSTALLING;'
           then:
-            - script.execute: show_update_starting
-            - script.wait: show_update_starting
-            - script.execute: show_update_writing
-            - script.wait: show_update_writing
-            - update.perform: firmware_update
-      - delay: 15s
-      - lambda: 'id(manual_check_only) = false;'
+            - lambda: |-
+                id(firmware_update_check_complete) = false;
+                const auto feed = id(firmware_channel_index) == 2 ? "nightly/" : id(firmware_channel_index) == 1 ? "" : "stable/";
+                id(firmware_update).set_source_url(
+                    std::string("${firmware_channel_base}/") + feed + "native.json");
+            - component.update: firmware_update
+            - wait_until:
+                condition:
+                  lambda: 'return id(firmware_update_check_complete);'
+                timeout: 30s
+            - if:
+                condition:
+                  lambda: |-
+                    if (!id(firmware_update_check_complete) ||
+                        !(install || (automatic && id(auto_update_switch).state)) ||
+                        id(firmware_update).state != update::UPDATE_STATE_AVAILABLE)
+                      return false;
+                    const auto asset_directory = id(firmware_channel_index) == 2 ? "nightly/" : id(firmware_channel_index) == 1 ? "versions/" : "stable/";
+                    const auto prefix = std::string("${firmware_channel_base}/") +
+                                        asset_directory;
+                    const auto &info = id(firmware_update).update_info;
+                    if (info.firmware_url.compare(0, prefix.size(), prefix) != 0) return false;
+                    if (id(firmware_channel_index) == 2) {
+                      if (info.latest_version.rfind("v0.0.0-nightly.", 0) != 0) return false;
+                      if (info.current_version.rfind("v0.0.0-nightly.", 0) != 0) return install;
+                    }
+                    return espcontrol::firmware::can_install_release(info.current_version, info.latest_version, install);
+                then:
+                  - script.execute: show_update_starting
+                  - script.wait: show_update_starting
+                  - script.execute: show_update_writing
+                  - script.wait: show_update_writing
+                  - update.perform: firmware_update
 
 update:
   - platform: http_request
     id: firmware_update
     name: "${entity_firmware_update}"
     internal: true
-    source: https://jtenniswood.github.io/espcontrol/firmware/${firmware_manifest_slug}/native.json
+    source: ${firmware_channel_base}/stable/native.json
     update_interval: never
-    on_update_available:
-      then:
-        - if:
-            condition:
-              lambda: 'return id(auto_update_switch).state && !id(manual_check_only);'
-            then:
-              - script.execute: show_update_starting
-              - script.wait: show_update_starting
-              - script.execute: show_update_writing
-              - script.wait: show_update_writing
-              - update.perform: firmware_update
 
 switch:
   - platform: template
@@ -223,6 +270,27 @@ switch:
       sorting_group_id: sg_firmware
 
 select:
+  - platform: template
+    name: "Firmware: Release Channel"
+    id: firmware_update_channel
+    entity_category: config
+    icon: "mdi:source-branch"
+    options:
+      - "Stable"
+      - "Latest"
+      - "Nightly"
+    initial_option: "Stable"
+    optimistic: false
+    set_action:
+      - lambda: |-
+          if (id(firmware_check_selected_channel).is_running() ||
+              id(firmware_update).state == update::UPDATE_STATE_INSTALLING)
+            return;
+          id(firmware_channel_index) = x == "Nightly" ? 2 : x == "Latest" ? 1 : 0;
+          id(firmware_update_channel).publish_state(x);
+    web_server:
+      sorting_group_id: sg_firmware
+
   - platform: template
     name: "${entity_firmware_update_frequency}"
     id: update_frequency_select
@@ -245,10 +313,16 @@ interval:
       - lambda: |-
           if (!id(auto_update_switch).state) return;
           if (should_check_update(id(update_check_counter), id(update_frequency_select).current_option()))
-            id(firmware_update).update();
+            id(firmware_check_selected_channel).execute(false, true);
           id(update_check_counter) = id(update_check_counter) + 1;
 
 text_sensor:
+  - platform: template
+    name: "Firmware: Installed Release Channel"
+    id: firmware_installed_release_sensor
+    internal: true
+    update_interval: never
+    lambda: 'return {id(firmware_installed_release)};'
   - platform: template
     name: "${entity_firmware_version}"
     id: firmware_version_sensor
@@ -267,10 +341,10 @@ button:
     web_server:
       sorting_group_id: sg_firmware
     on_press:
-      - lambda: 'id(manual_check_only) = true;'
-      - component.update: firmware_update
-      - delay: 15s
-      - lambda: 'id(manual_check_only) = false;'
+      - script.execute:
+          id: firmware_check_selected_channel
+          install: false
+          automatic: false
 
   - platform: template
     name: "${entity_firmware_install_update}"
@@ -279,4 +353,7 @@ button:
     web_server:
       sorting_group_id: sg_firmware
     on_press:
-      - script.execute: firmware_install_update
+      - script.execute:
+          id: firmware_check_selected_channel
+          install: true
+          automatic: false

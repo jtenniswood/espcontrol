@@ -1,5 +1,7 @@
 #pragma once
 
+#include "firmware_update_policy.h"
+
 #include <array>
 #include <cstddef>
 #include <cstdint>

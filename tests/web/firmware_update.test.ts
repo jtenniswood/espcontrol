@@ -4,7 +4,7 @@ import { createFirmwareUpdateFeature } from "../../src/webserver/application/fir
 import { createStateLoaderFeature } from "../../src/webserver/application/state_loader_api";
 import { createFirmwareVersionFeature } from "../../src/webserver/application/firmware_version_state";
 import { createPublicFirmwareInstallFeature } from "../../src/webserver/application/public_firmware_install";
-import { firmwareInfoFromPublicManifest, publicFirmwareManifestUrl } from "../../src/webserver/application/firmware_metadata";
+import { compareFirmwareReleases, firmwareInfoFromPublicManifest, publicFirmwareManifestUrl, publicFirmwareVersionsUrl } from "../../src/webserver/application/firmware_metadata";
 
 function equal(actual: unknown, expected: unknown, message: string) {
   if (actual !== expected) throw new Error(`${message}: expected ${expected}, got ${actual}`);
@@ -18,6 +18,14 @@ export async function runFirmwareUpdateTests() {
   initializeAppState();
   const publicBase = "https://jtenniswood.github.io/espcontrol/firmware/test/";
   equal(publicFirmwareManifestUrl(), `${publicBase}native.json`, "editor uses the native release feed");
+  equal(publicFirmwareManifestUrl("Latest"), publicBase + "native.json", "Normal uses the published release manifest");
+  equal(publicFirmwareManifestUrl("Nightly"), publicBase + "nightly/native.json", "Nightly manifest is isolated");
+  equal(compareFirmwareReleases("v0.0.0-nightly.48500700933", "v0.0.0-nightly.48500700934"), 1, "Nightly run IDs sort numerically");
+  equal(publicFirmwareManifestUrl("Stable"), publicBase + "stable/native.json", "Stable manifest is explicit");
+  equal(publicFirmwareVersionsUrl("Latest"), publicBase + "native-versions.json", "Normal uses the published release history");
+  equal(compareFirmwareReleases("v2.17.2", "v2.16.2"), -1, "Stable rollback is detected");
+  equal(compareFirmwareReleases("v2.18.0-beta.9", "v2.18.0-beta.10"), 1, "preview numbers compare numerically");
+  equal(compareFirmwareReleases("v2.18.0-beta.1", "v2.18.0"), Infinity, "final releases follow preview builds");
   const nativeRelease = firmwareInfoFromPublicManifest({
     version: "v2.16.0",
     builds: [{ ota: { path: "versions/v2.16.0/test.ota.bin" } }],
@@ -43,7 +51,8 @@ export async function runFirmwareUpdateTests() {
   globals.clearTimeout = () => {};
   Date.now = () => now;
   const status = { style: {}, innerHTML: "", className: "" };
-  const runtime = { els: { fwStatus: status } } as any;
+  const installButton = { className: "", disabled: false };
+  const runtime = { els: { fwStatus: status, fwCheckBtn: installButton } } as any;
   let updates: ReturnType<typeof createFirmwareUpdateFeature>;
   const version = createFirmwareVersionFeature(runtime, {
     syncVersionSelect() {}, renderUpdateStatus() {},
@@ -74,6 +83,9 @@ export async function runFirmwareUpdateTests() {
     equal(state.firmwareUpdateState, "INSTALLING", "latest-release status must not cancel a downgrade");
     equal(state.firmwareVersion, "v2.11.0", "requested version is not proof of installation");
     equal(status.innerHTML, state.firmwareInstallStatus, "upload progress is visible");
+    equal(status.className, "sp-fw-status sp-update-installing", "upload progress uses the install status style");
+    equal(installButton.className.includes("sp-fw-btn-installing"), true, "the button uses the install style");
+    equal(installButton.disabled, true, "the install button cannot be pressed during an upload");
     now += 170000;
     updates.setInfo({ state: "NO UPDATE", current_version: "v2.11.0" });
     now += 10001;
@@ -131,7 +143,8 @@ export async function runFirmwareUpdateTests() {
 
     // The production loader's promise includes the actual version request.
     const responses: (() => void)[] = [];
-    const request = (_path: unknown, callback?: (data: any) => void) => {
+    const request = (path: unknown, callback?: (data: any) => void) => {
+      if (typeof path === "string" && path.startsWith("https://")) return Promise.resolve(null);
       const index = responses.length;
       return new Promise(resolve => responses.push(() => {
         if (index === 0) callback?.({ firmware_version: "v2.8.6" });
@@ -202,6 +215,17 @@ export async function runFirmwareUpdateTests() {
     upload.failPublicFirmwareUpload("Device rejected firmware upload (500).");
     updates.setInfo({ state: "NO UPDATE", current_version: "v2.11.0" });
     equal(status.innerHTML.includes("Device rejected"), true, "rejected upload remains visible after refresh");
+
+    version.set("v2.17.2");
+    updates.setReleaseChannel("Stable");
+    updates.setPublicInfo({ latest_version: "v2.16.2" });
+    state.firmwareInstallControlsSupported = true;
+    equal(updates.latestInstallAvailable(), false, "normal installs never roll back to Stable");
+    updates.setReleaseChannel("Latest");
+    equal(state.firmwareLatestVersion, "", "switching channels clears the old candidate");
+    updates.setPublicInfo({ latest_version: "v2.18.0-beta.1" });
+    equal(updates.latestInstallAvailable(), true, "Latest offers a newer preview after opting in");
+    updates.setReleaseChannel(null);
   } finally {
     updates.stopInstallRefresh();
     globals.setTimeout = realTimeout;
