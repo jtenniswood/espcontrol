@@ -505,6 +505,7 @@ public:
       return;
     reconcile_display();
     reconcile_cover();
+    view_.sample_graphs(grid_renders_cards(grid_display_));
     if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;

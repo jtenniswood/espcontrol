@@ -2266,7 +2266,42 @@ void supporting_option_lookup() {
   assert(cfg_option_value(options, "playlist_player_label") == "Office, Sonos");
   assert(cfg_option_value("supporting_information=,supporting_information=off", "supporting_information").empty());
 }
+static void sensor_graph_history() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("6/line/53E0D5/-3/15");
+  assert(g.settings.color == 0x53E0D5 && g.period() == 300000);
+  assert(!parse_sensor_graph("6/line//10/9").hours);
+  assert(!parse_sensor_graph("6/bars/AAAAAG//").hours);
+  assert(!parse_sensor_graph("2/line///").hours);
+  assert(!parse_sensor_graph("6/unknown///").hours);
+  assert(!parse_sensor_graph("6/bars//nan/2").hours);
+  assert(std::isnan(sensor_graph_value({PageEntityStatus::STALE, {}, {}, "0"})));
+  assert(std::isnan(sensor_graph_value({PageEntityStatus::AVAILABLE, {}, {}, "5.6W"})));
+  assert(sensor_graph_value({PageEntityStatus::AVAILABLE, {}, {}, "-5.2"}) == -5.2f);
+  const uint32_t start = UINT32_MAX - 200;
+  assert(!g.update(start, NAN));
+  assert(g.update(start, -1));
+  assert(g.update(start + 100, 3));
+  assert(g.used == 0 && g.point(0) == 3);
+  g.update(start + g.period(), NAN);
+  assert(g.point(1) == 3 && std::isnan(g.point(0)));
+  g.update(start + 2 * g.period(), 5);
+  assert(std::isnan(g.point(1)) && g.point(2) == 3);
+  double lo, hi;
+  assert(g.range(lo, hi, 0) && lo == -3 && hi == 15);
+  g.update(start + 100 * g.period(), 4);
+  assert(!g.used);
+  for (unsigned i = 101; i <= 200; i++) g.update(start + i * g.period(), i);
+  assert(g.used == 72 && g.point(72) == 128 && g.point(1) == 199);
+  g = {};
+  g.settings = parse_sensor_graph("1/bars///");
+  assert(g.period() == 60000 && g.intervals() == 60);
+  g.update(0, -5);
+  assert(g.range(lo, hi, 0) && lo <= -5 && hi >= 0);
+}
+
 int main() {
+  sensor_graph_history();
   supporting_option_lookup();
   display_text();
   temperature_colors();

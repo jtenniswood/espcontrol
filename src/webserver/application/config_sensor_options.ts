@@ -1,4 +1,5 @@
 import { preserveCardColorOptions } from "../model/config_primitives";
+import { normalizedSensorGraph } from "../model/sensor_graph";
 import { normalizeSensorColorOptions } from "../model/sensor_threshold_colors";
 import type { CardRegistry } from "./card_registry";
 import {
@@ -158,6 +159,7 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
             cardContractOptionSupportedFor("sensor", SENSOR_ACTIVE_COLOR_OPTION, { precision: precision })) {
             out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
         }
+        out = setConfigOptionValue(out, "sensor_graph", normalizedSensorGraph(options, precision));
         out = normalizeSensorColorOptions(options, precision, out);
         if (precision === "text" && configOptionEnabled(options, SENSOR_STATE_LABELS_OPTION)) {
             out = setConfigOption(out, SENSOR_STATE_LABELS_OPTION, true);

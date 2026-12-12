@@ -133,6 +133,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-image-age-card .sp-image-label-stack>.sp-card-sublabel{display:block}" +
         ".sp-image-label-stack:has(.sp-card-name-input){min-width:5em;max-width:100%;font-size:var(--btn-label);line-height:1.2;color:#fff}" +
         ".sp-sensor-badge{position:absolute;top:var(--sensor-top);right:var(--sensor-right);font-size:var(--sensor-fs);opacity:.5}" +
+        ".sp-graph-preview{flex:1 1 0;min-height:0;position:relative;pointer-events:none;overflow:hidden}" +
+        ".sp-graph-preview svg{position:absolute;top:10%;width:100%;height:80%}" +
         ".sp-sensor-preview{display:flex;align-items:baseline;gap:.18em;color:var(--card-text-color,var(--preview-text-primary))}" +
         ".sp-climate-temp-card>.sp-sensor-preview,.sp-climate-icon-card>.sp-btn-icon,.sp-cover-preview>.sp-btn-icon,.sp-btn:has(>.sp-card-label-stack)>.sp-btn-icon{position:relative;inset:auto;flex:none}" +
         ".sp-climate-temp-card .sp-btn-label-row{margin-top:auto}" +
