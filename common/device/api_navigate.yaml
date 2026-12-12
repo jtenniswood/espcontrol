@@ -7,6 +7,19 @@
 
 api:
   actions:
+    - action: sensor_history
+      supports_response: optional
+      variables:
+        sensor_id: string
+        hours: int
+        sample_time: string
+        samples: string
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto *scene = espcontrol::application_scene_navigation();
+              root["accepted"] = scene && scene->sensor_history(sensor_id, hours, sample_time, samples);
+
     - action: navigate
       variables:
         target: string

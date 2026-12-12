@@ -1604,6 +1604,49 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.pending_target = -1;
     }
   }
+  // Request a bounded series through the companion, pacing cards to avoid an
+  // API burst. A missing companion costs no pending callbacks or retries per tick.
+  template<typename Platform> void request_graphs(Platform& platform) {
+    auto& a = active_;
+    if (!a.graph_count) return;
+    const auto connection = platform.history_connection();
+    const auto now = lv_tick_get();
+    if (connection != a.history_connection) {
+      a.history_connection = connection;
+      a.history_cursor = 0;
+      a.history_tick = now;
+      a.history_wait = 2500;
+    }
+    if (!connection || now - a.history_tick < a.history_wait) return;
+    a.history_tick = now;
+    a.history_wait = 1000;
+    auto& graph = a.graphs[a.history_cursor];
+    const auto sensor = prepared(a)[graph.card].definition.sensor;
+    if (graph.started && !platform.request_history(sensor, graph.settings.hours)) {
+      a.history_wait = 5000;
+      return;
+    }
+    if (++a.history_cursor == a.graph_count) {
+      a.history_cursor = 0;
+      a.history_wait = 300000;
+    }
+  }
+
+  bool merge_graphs(std::string_view sensor, int hours, std::string_view csv) {
+    bool accepted = false;
+    for (size_t i = 0; i < active_.graph_count; ++i) {
+      auto& graph = active_.graphs[i];
+      if (graph.settings.hours != hours || prepared(active_)[graph.card].definition.sensor != sensor ||
+          !graph.merge_history(csv)) continue;
+      accepted = true;
+      for (const auto& shell : shells_) {
+        if (shell.token.binding && shell.token.card == graph.card && shell.definition == &prepared(active_)[graph.card])
+          lv_obj_invalidate(widgets_[shell.index].button);
+      }
+    }
+    return accepted;
+  }
+
   void sample_graphs(bool visible) {
     if (!active_.graph_count) return;
     const auto now = lv_tick_get();
@@ -1833,6 +1876,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     size_t graph_count{};
     uint32_t last_sample{};
     uint64_t graph_revision{};
+    size_t history_cursor{};
+    uint32_t history_connection{}, history_tick{}, history_wait{};
     AlarmGlyphs* alarm{nullptr};
   };
   struct LabelLayout {

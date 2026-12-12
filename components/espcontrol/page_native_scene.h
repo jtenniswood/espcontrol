@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdio>
+#include <ctime>
 
 #include "theme_palette.h"
 
@@ -79,6 +80,8 @@ public:
   virtual void apply_palette(const ThemePalette &) {}
   // Queue shared-channel metadata work outside callbacks. This owns no
   // per-widget reads or callbacks and may fail safely under memory pressure.
+  virtual uint32_t history_connection() const { return 0; }
+  virtual bool request_history(std::string_view, unsigned) { return false; }
   virtual void refresh_camera_metadata(std::string_view) {}
 };
 
@@ -506,6 +509,7 @@ public:
     reconcile_display();
     reconcile_cover();
     view_.sample_graphs(grid_renders_cards(grid_display_));
+    view_.request_graphs(platform_);
     if (grid_renders_cards(grid_display_)) renderer_.update_visible();
     if (chrome_dirty_) {
       chrome_dirty_ = false;
@@ -662,6 +666,16 @@ public:
     const auto target =
         remote_allowed() ? modal_target(entity) : ConfigurationHandle{};
     return target.index != NO_CARD && request_card(target);
+  }
+  bool sensor_history(std::string_view entity, int hours, std::string_view stamp,
+                      std::string_view csv) override {
+    if (stopped_ || changing_ || stamp.size() != 10 || stamp.find_first_not_of("0123456789") != std::string_view::npos)
+      return false;
+    int64_t when = 0;
+    for (char c : stamp) when = when * 10 + (c - '0');
+    const auto age = static_cast<int64_t>(std::time(nullptr)) - when;
+    if (age < -10 || age > 30) return false;
+    return view_.merge_graphs(entity, hours, csv);
   }
   bool can_open_subpage(std::string_view label) const override {
     return remote_allowed() && folder_target(label) != NO_PAGE;
