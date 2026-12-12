@@ -6754,7 +6754,7 @@ async function assertGuestWifiSettings(page, label) {
   await page.locator("#sp-inp-wifi-modal-tabs").click();
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   const guestEntity = page.locator("#sp-inp-wifi-guest-entity");
-  assert(await guestEntity.isVisible(), `${label}: enabling Guest Wi-Fi reveals its switch picker`);
+  await guestEntity.waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   assert.strictEqual(await guestEntity.getAttribute("aria-invalid"), "true", `${label}: an enabled guest tab requires a switch`);
   await guestEntity.fill("light.guest_wifi");
@@ -6767,8 +6767,9 @@ async function assertGuestWifiSettings(page, label) {
   assert.strictEqual(await guestTab.isChecked(), true);
   await page.locator("#sp-inp-wifi-card-type").selectOption("wifi_qr");
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
-  assert.strictEqual(await guestEntity.count(), 0, `${label}: disabling Guest Wi-Fi hides the picker`);
+  await guestEntity.waitFor({ state: "detached" });
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
+  await guestEntity.waitFor({ state: "visible" });
   assert.strictEqual(await guestEntity.inputValue(), "switch.guest_wifi", `${label}: disabled tabs retain their switch`);
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   await page.locator(".sp-settings-close").click();
