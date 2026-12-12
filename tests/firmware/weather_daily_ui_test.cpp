@@ -87,7 +87,7 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj,int opacity,int){obj->text_opa=opac
 int lv_obj_get_style_text_color(lv_obj_t *obj,int){return obj->text_color;}
 void lv_obj_set_style_text_line_space(lv_obj_t *obj,int space,int){obj->line_space=space;}
 void theme_set_content_foreground(lv_obj_t *obj){obj->flags|=LV_OBJ_FLAG_USER_2;}
-constexpr int LV_OPA_20=51, LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
+constexpr int LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
 void lv_obj_set_scroll_dir(lv_obj_t *obj,int dir){obj->scroll_dir=dir;}
 NOOP(lv_obj_set_scrollbar_mode)
 NOOP(lv_label_set_long_mode)
@@ -121,7 +121,7 @@ float convert_temperature_value_for_display_float(float v,const char *unit){
 const char *weather_icon_for_state(const std::string &state){return state=="cloudy"?"cloudy-icon":state=="unavailable"?"unavailable-icon":"icon";}
 std::string weather_label_for_state(const std::string &s){return s;}
 void notify_dashboard_content_changed(){}
-struct DisplayProfile{};
+struct DisplayProfile{struct {const lv_font_t *status_icon=&small_font;} fonts;};
 const lv_font_t *display_small_text_font(const DisplayProfile &, const lv_font_t *){return &small_font;}
 const lv_font_t *display_icon_font(const DisplayProfile &){return &icons;}
 const lv_font_t *display_media_title_font(const DisplayProfile &){return &summary_font;}
@@ -163,6 +163,26 @@ ControlModalShell control_modal_open_shell(ControlModalKind,lv_obj_t *,int,const
 }
 lv_obj_t *control_modal_create_scroll_list(lv_obj_t *parent,int,int,int){++scroll_list_creations;return lv_obj_create(parent);}
 #define ESP_LOGW(...) ((void)0)
+#include "weather_forecast_graph.h"
+namespace espcontrol::weather {
+struct ForecastGraphImage {
+  lv_obj_t *widget;
+  static inline bool fail = false;
+  static ForecastGraphImage *create(lv_obj_t *parent) {
+    auto *graph = new ForecastGraphImage{lv_obj_create(parent)};
+    lv_obj_add_event_cb(graph->widget, [](lv_event_t *event) {
+      delete static_cast<ForecastGraphImage *>(lv_event_get_user_data(event));
+    }, LV_EVENT_DELETE, graph);
+    return graph;
+  }
+  bool update(const ForecastGraph &graph, int x, int y, int) {
+    if (fail) return false;
+    lv_obj_set_pos(widget,x-graph.margin,y-graph.margin);
+    lv_obj_set_size(widget,graph.width(),graph.height());
+    return true;
+  }
+};
+}
 #include "button_grid_weather_daily_ui.h"
 void check_card_fit(const WeatherDailyCard *card){
   const int height=card->height;
@@ -204,36 +224,68 @@ void check_modal_fit(){
   for(const auto &column:ui.columns){
     assert(column.button->width==ui.columns.front().button->width);
     assert(column.button->height==ui.columns.front().button->height);
-    assert(column.temperature->font==ui.temperature_font && column.day->font==ui.font);
+    assert(column.high->font==ui.temperature_font && column.day->font==ui.font);
     assert(column.button->x==x && column.button->width<=ui.row_width);
     assert(column.button->y>=0 && column.button->y+column.button->height<=ui.forecast_height);
     x+=column.button->width+ui.day_gap;
     int bottom=0;
-    for(const auto *child:{column.day,column.icon,column.temperature,column.conditions}){
+    for(const auto *child:{column.day,column.icon,column.high,column.low,column.conditions}){
+      if(child->flags & LV_OBJ_FLAG_HIDDEN)continue;
       within(column.button,child);
-      assert(child->y>=bottom && child->text_align==LV_TEXT_ALIGN_CENTER);
+      assert(child->y>=bottom);
+      if(child!=column.conditions)assert(child->text_align==LV_TEXT_ALIGN_CENTER);
       bottom=child->y+child->height;
     }
-    assert(column.conditions->line_space==ui.text_gap);
-    assert(column.conditions->height==2*lv_font_get_line_height(ui.temperature_font)+ui.text_gap);
+    within(column.button,column.symbols);
+    if(!(column.symbols->flags & LV_OBJ_FLAG_HIDDEN)){
+      assert(column.symbols->x+column.symbols->width<=column.conditions->x);
+      assert(!column.symbols->text.empty());
+    }
   }
   assert(ui.days->y+ui.days->height<=ui.status->y);
   assert(ui.body->children.size()==4); // No selected-day rainfall/humidity footer.
   for(const auto &column:ui.columns){
     assert(!(column.button->flags & LV_OBJ_FLAG_CLICKABLE) && column.button->events.empty());
     const bool today=column.day->text==espcontrol_i18n("Today");
-    for(const auto *label:{column.day,column.icon,column.temperature}){
+    for(const auto *label:{column.day,column.icon,column.high}){
       assert(label->text_color==theme.text_primary);
       assert(label->flags & LV_OBJ_FLAG_USER_2);
     }
-    assert(column.button->bg_opa==(today?LV_OPA_20:LV_OPA_10));
+    assert(column.button->bg_opa==(today?LV_OPA_10:LV_OPA_TRANSP));
     assert(column.conditions->text_color==(today?theme.text_primary:theme.text_muted));
     assert(column.conditions->text.find("Humidity")==std::string::npos);
     const auto wind=column.conditions->text.find("km/h"),rain=column.conditions->text.find("mm");
     if(wind!=std::string::npos && rain!=std::string::npos)assert(wind<rain);
   }
 }
+void check_graph(){
+  using namespace espcontrol::weather;
+  Forecast f;
+  f.count=3;
+  f.days[0].high=10; f.days[0].low=-5;
+  f.days[1].high=25; f.days[1].low=10;
+  f.days[2].high=MISSING; f.days[2].low=-5;
+  ForecastGraph graph(f,180,120);
+  assert(graph.high[1]==0 && graph.high[0]==60 && graph.low[0]==120 && graph.high[2]==-1);
+  const int stride=graph.width()+3;
+  std::vector<uint8_t> pixels(stride*graph.height());
+  graph.render(pixels.data(),stride);
+  auto at=[&](int x,int y){return pixels[(graph.margin+y)*stride+graph.margin+x];};
+  assert(at(0,60)==255 && at(90,30)==255 && at(180,0)==255);
+  assert(at(90,45)>at(90,75) && at(90,75)>0 && at(90,90)>100);
+  assert(at(270,30)==0 && at(270,75)==0 && at(270,90)>100);
+  f.count=1;
+  f.days[0].high=f.days[0].low=0;
+  ForecastGraph flat(f,180,120);
+  assert(flat.high[0]==60 && flat.low[0]==60);
+  flat.render(pixels.data(),stride);
+  assert(at(0,60)==255);
+  f.days[0].high=f.days[0].low=MISSING;
+  ForecastGraph(f,180,120).render(pixels.data(),stride);
+  assert(std::all_of(pixels.begin(),pixels.end(),[](uint8_t value){return value==0;}));
+}
 int main(){
+  check_graph();
   assert(weather_daily_temperature(17.8f,"°C")=="18");
   assert(weather_daily_temperature(-2.6f,"°C")=="-3");
   assert(weather_daily_temperature(-0.2f,"°C")=="0");
@@ -336,8 +388,8 @@ int main(){
       assert(modal.columns.size()==4 && ha_bindings.empty());
       check_modal_fit();
       const auto &column=modal.columns[0];
-      assert(column.day->text=="Today" && column.temperature->text=="18°/10°");
-      assert(column.day->y < column.icon->y && column.icon->y < column.temperature->y);
+      assert(column.day->text=="Today" && column.high->text=="18°" && column.low->text=="10°");
+      assert(column.day->y < column.icon->y && column.icon->y < column.high->y);
       assert(column.conditions->text.find("0 mm")!=std::string::npos);
       assert(column.conditions->text.find("0%")!=std::string::npos && column.conditions->text.find("10 km/h")!=std::string::npos);
       assert(modal.columns[1].conditions->text.find("80%")!=std::string::npos && modal.columns[1].conditions->text.find("20 km/h")!=std::string::npos);
@@ -449,14 +501,19 @@ int main(){
   assert(paged.columns.back().button->x>paged.row_width);
   check_modal_fit();
   use_fahrenheit=true;weather_daily_refresh_modal();
-  assert(paged.columns[0].temperature->text=="64°/50°");
+  assert(paged.columns[0].high->text=="64°" && paged.columns[0].low->text=="50°");
   use_fahrenheit=false;weather_daily_refresh_modal();
+  espcontrol::weather::ForecastGraphImage::fail=true;
+  weather_daily_refresh_modal();
+  assert(paged.columns[0].high->text=="18°/10°" && (paged.columns[0].low->flags & LV_OBJ_FLAG_HIDDEN));
+  assert(paged.graph->widget->flags & LV_OBJ_FLAG_HIDDEN);
+  espcontrol::weather::ForecastGraphImage::fail=false;
   const auto saved_week=paged.source->forecast;
   theme.text_primary=0x333333;
   std::strcpy(paged.source->forecast.today,"2000-01-01");
   weather_daily_refresh_modal();
   assert(paged.columns.front().day->text!="Today");
-  assert(paged.columns.front().temperature->font==&small_font);
+  assert(paged.columns.front().high->font==&small_font);
   assert(paged.columns.front().button->width==paged.columns[1].button->width);
   check_modal_fit();
   theme.text_primary=0xFFFFFF;
@@ -523,7 +580,7 @@ int main(){
   rain_day.precipitation=2.4f;rain_day.wind=0;rain_day.humidity=82.4f;
   weather_daily_open_modal(wide_card);
   auto &metrics=weather_daily_modal();
-  assert(metrics.columns[0].temperature->text=="18°/10°");
+  assert(metrics.columns[0].high->text=="18°" && metrics.columns[0].low->text=="10°");
   assert(metrics.columns[0].conditions->text.find("Precipitation")==std::string::npos); // Narrow cards keep the reading.
   assert(metrics.columns[0].conditions->text.find("0 km/h")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("2.4 mm")!=std::string::npos);

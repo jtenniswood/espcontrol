@@ -14,7 +14,7 @@ struct WeatherDailyCard {
   lv_obj_t *owner = nullptr, *root = nullptr, *caption = nullptr, *placeholder_icon = nullptr;
   WeatherDailySource *source = nullptr;
   WeatherForecastView view = WeatherForecastView::DAILY;
-  const lv_font_t *font = nullptr, *icon_font = nullptr, *summary_font = nullptr, *detail_font = nullptr, *temperature_font = nullptr;
+  const lv_font_t *font = nullptr, *icon_font = nullptr, *status_icon = nullptr, *detail_font = nullptr, *temperature_font = nullptr;
   std::vector<WeatherDailyColumn> columns;
   int width = 0, height = 0;
   espcontrol::weather::CardLayout layout;
@@ -255,8 +255,7 @@ inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
   card->temperature_font = display_small_text_font(display, card->font);
   card->icon_font = display_icon_font(display);
   if (!card->icon_font) card->icon_font = card->font;
-  card->summary_font = display_media_title_font(display);
-  if (!card->summary_font) card->summary_font = card->font;
+  card->status_icon = display.fonts.status_icon;
   card->detail_font = card->font; // Match card labels; volume-label fonts are larger on some panels.
   card->root = lv_obj_create(slot.btn);
   if (!card->root) { weather_daily_release_source(source); delete card; weather_daily_unavailable_slot(slot); return; }
