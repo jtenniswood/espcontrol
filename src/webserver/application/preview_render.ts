@@ -134,12 +134,13 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         dependencies.updateClockBarItemUi();
         var main: any = els.previewMain;
         weatherLayout.disconnect();
-        // Keep the active editor and its selection through device state refreshes.
+        // Keep title focus and the active editor selection through device state refreshes.
         const editor = main.querySelector(".sp-card-name-input") as HTMLInputElement | null;
         const focused = editor && document.activeElement === editor;
-        const focusedTitle = main.contains(document.activeElement) &&
-            document.activeElement?.matches(".sp-editable-title") ? document.activeElement : null;
-        const focusedTitleSlot = focusedTitle?.closest("[data-slot]")?.getAttribute("data-slot");
+        const activeElement = document.activeElement;
+        const focusedTitleSlot = activeElement?.matches(".sp-editable-title") && main.contains(activeElement)
+            ? activeElement.closest("[data-slot]")?.getAttribute("data-slot")
+            : null;
         const selectionStart = editor?.selectionStart ?? null;
         const selectionEnd = editor?.selectionEnd ?? null;
         const editorSlot = editor?.closest("[data-slot]")?.getAttribute("data-slot");
