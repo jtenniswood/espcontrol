@@ -7912,6 +7912,31 @@ static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars) {
     assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
     renderer.activate_prepared(fixture.store);
     state.activate_prepared(fixture.store);
+    struct History {
+      uint32_t generation = 1;
+      int requests = 0;
+      uint32_t history_connection() const { return generation; }
+      bool request_history(std::string_view name, unsigned window) {
+        assert(name == "sensor.power" && window == 1);
+        ++requests;
+        return true;
+      }
+    } history;
+    subscriptions.send("sensor.power", "", "14");
+    port.sample_graphs(false);
+    port.request_graphs(history);
+    lv_tick_inc(2500);
+    port.request_graphs(history);
+    assert(history.requests == 1);
+    const auto payload = std::string(59, ',') + "9";
+    assert(!port.merge_graphs("sensor.other", 1, payload));
+    assert(!port.merge_graphs("sensor.power", 6, payload));
+    assert(port.merge_graphs("sensor.power", 1, payload));
+    history.generation++;
+    port.request_graphs(history);
+    lv_tick_inc(2500);
+    port.request_graphs(history);
+    assert(history.requests == 2);
     for (int i = 0; i <= 60; ++i) {
       subscriptions.send("sensor.power", "", i % 2 ? "15" : "17");
       lv_tick_inc(60000);

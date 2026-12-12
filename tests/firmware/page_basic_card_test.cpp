@@ -2298,6 +2298,17 @@ static void sensor_graph_history() {
   assert(g.period() == 60000 && g.intervals() == 60);
   g.update(0, -5);
   assert(g.range(lo, hi, 0) && lo <= -5 && hi >= 0);
+  g.update(60000, 32);
+  const auto csv = std::string(",2.5,,0,-4") + std::string(55, ',');
+  assert(g.merge_history(csv));
+  assert(g.used == 5 && g.live == 32 && g.point(1) == -5 && g.point(2) == 2.5f);
+  assert(std::isnan(g.point(3)) && g.point(4) == 0 && g.point(5) == -4);
+  assert(!g.merge_history("1,2") && !g.merge_history(csv + ","));
+  assert(!g.merge_history("1,nan" + std::string(58, ',')) && g.point(1) == -5);
+  g.update(120000, 41);
+  assert(g.point(1) == 32 && g.point(3) == 2.5f && g.point(6) == -4);
+  assert(g.merge_history(std::string(59, ',') + "15") && g.point(60) == 15);
+  assert(g.point(1) == 32 && g.live == 41);
 }
 
 int main() {
