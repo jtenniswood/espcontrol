@@ -68,6 +68,7 @@
     "docs:check-installer": "node scripts/check_docs_installer.js --browser"
   },
   "devDependencies": {
+    "@mdi/font": "7.4.47",
     "esbuild": "^0.28.0",
     "esp-web-tools": "10.5.2",
     "playwright": "^1.60.0",
