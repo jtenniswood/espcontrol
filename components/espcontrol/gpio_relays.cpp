@@ -98,9 +98,13 @@ void GpioRelays::loop(uint32_t now, const std::function<void(size_t, bool)> &not
           const auto &control = settings_.controls[i];
           if (control.pin < 0) continue;
           const auto pin = static_cast<gpio_num_t>(control.pin);
-          // Set the inactive latch before enabling output, including active-low relays.
-          if (gpio_set_level(pin, control.inverted ? 1 : 0) == ESP_OK &&
-              gpio_set_direction(pin, GPIO_MODE_OUTPUT) == ESP_OK) {
+          gpio_config_t output{};
+          output.pin_bit_mask = uint64_t{1} << pin;
+          output.mode = GPIO_MODE_OUTPUT;
+          output.pull_up_en = control.inverted ? GPIO_PULLUP_ENABLE : GPIO_PULLUP_DISABLE;
+          output.pull_down_en = control.inverted ? GPIO_PULLDOWN_DISABLE : GPIO_PULLDOWN_ENABLE;
+          // Preload the inactive latch before routing the pad to the GPIO peripheral.
+          if (gpio_set_level(pin, control.inverted ? 1 : 0) == ESP_OK && gpio_config(&output) == ESP_OK) {
             pins_[i] = control.pin;
             inverted_[i] = control.inverted;
           } else { release_pin(pin, control.inverted); }

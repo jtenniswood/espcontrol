@@ -32,7 +32,7 @@ int main() {
   assert(!service.state(0)); // Nothing energizes before the loop applies a change.
   service.loop(0, notify);
   assert(levels[1] == 0 && levels[2] == 1 && !service.state(0) && !service.state(1));
-  assert(gpio_calls[0].first == 'L' && gpio_calls[1].first == 'D'); // Inactive latch first.
+  assert(gpio_calls[0].first == 'L' && gpio_calls[1].first == 'C'); // Inactive latch first.
   service.set(0, true); service.set(1, true);
   assert(levels[1] == 1 && levels[2] == 0 && service.state(0) && service.state(1));
   service.set(1, false);
