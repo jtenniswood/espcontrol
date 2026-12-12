@@ -137,6 +137,9 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         // Keep the active editor and its selection through device state refreshes.
         const editor = main.querySelector(".sp-card-name-input") as HTMLInputElement | null;
         const focused = editor && document.activeElement === editor;
+        const focusedTitle = main.contains(document.activeElement) &&
+            document.activeElement?.matches(".sp-editable-title") ? document.activeElement : null;
+        const focusedTitleSlot = focusedTitle?.closest("[data-slot]")?.getAttribute("data-slot");
         const selectionStart = editor?.selectionStart ?? null;
         const selectionEnd = editor?.selectionEnd ?? null;
         const editorSlot = editor?.closest("[data-slot]")?.getAttribute("data-slot");
@@ -161,6 +164,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 editor.focus();
                 editor.setSelectionRange(selectionStart, selectionEnd);
             }
+        } else if (focusedTitleSlot) {
+            (main as HTMLElement).querySelector<HTMLElement>(
+                '[data-slot="' + focusedTitleSlot + '"] .sp-editable-title'
+            )?.focus({ preventScroll: true });
         }
         renderSelectionBar(c);
     }

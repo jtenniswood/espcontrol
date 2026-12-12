@@ -6537,7 +6537,14 @@ async function assertInlineCardNames(page, nativeState, label) {
   const renamed = nativeState.document.buttons[1];
   assert.deepStrictEqual(fields(renamed).filter((_, i) => i !== 1),
     fields(original).filter((_, i) => i !== 1), `${label}: only the label changes`);
-  await title.press("Enter");
+  await title.focus();
+  await title.evaluate(el => { el.dataset.beforeNativeRefresh = "true"; });
+  await seedNativeDocument(page, nativeState);
+  await page.waitForFunction(() => {
+    const title = document.querySelector('.sp-main [data-slot="1"] .sp-editable-title');
+    return title && !title.dataset.beforeNativeRefresh && title === document.activeElement;
+  });
+  await page.keyboard.press("Enter");
   await input.fill("Cancelled");
   await input.press("Escape");
   assert.strictEqual(nativeState.document.buttons[1], renamed, `${label}: Escape cancels`);
