@@ -137,13 +137,15 @@ public:
     return true;
   }
   bool resolve(const PageStore &store, PageId page, PageModalToken token,
-               const ParsedCfg &, PageWeatherModalStyle &e) const override {
+               const ParsedCfg &config, PageWeatherModalStyle &e) const override {
     if (!source(store, page, token))
       return false;
     e.font = fonts(page).label;
     e.icon_font = display_icon_font(profile_.display);
     e.temperature_font = display_small_text_font(profile_.display, e.font);
     e.status_icon = profile_.display.fonts.status_icon;
+    e.on_color = palette(config).on_val;
+    e.day_font = display_media_title_font_or(profile_.display, e.font);
     e.radius = profile_.radius;
     return true;
   }

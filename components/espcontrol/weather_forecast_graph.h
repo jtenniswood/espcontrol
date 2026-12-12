@@ -109,6 +109,7 @@ struct ForecastGraph {
 // The widget owns the descriptor until LVGL deletes the scroll strip.
 struct ForecastGraphImage {
   lv_obj_t *widget = nullptr;
+  lv_obj_t *highlight_widget = nullptr;
   lv_image_dsc_t image{};
   uint8_t *pixels = nullptr;
   ForecastGraph previous;
@@ -129,6 +130,25 @@ struct ForecastGraphImage {
     return graph;
   }
 
+  // Reuse the same mask, clipped by Today's opaque panel, for contrasting lines.
+  void hide_highlight() {
+    if (highlight_widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(highlight_widget, true);
+  }
+  void highlight(lv_obj_t *panel, int x, int y, lv_color_t color) {
+    if (!highlight_widget) {
+      highlight_widget = lv_image_create(panel);
+      if (!highlight_widget) return;
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(highlight_widget, false);
+      lv_obj_set_style_image_recolor_opa(highlight_widget, LV_OPA_COVER, LV_PART_MAIN);
+    } else if (lv_obj_get_parent(highlight_widget) != panel) {
+      lv_obj_set_parent(highlight_widget, panel);
+    }
+    lv_image_set_src(highlight_widget, &image);
+    lv_obj_set_pos(highlight_widget, x - ForecastGraph::margin, y - ForecastGraph::margin);
+    lv_obj_set_style_image_recolor(highlight_widget, color, LV_PART_MAIN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(highlight_widget, false);
+  }
+
   void release() {
     if (!pixels) return;
     lv_image_cache_drop(&image);
@@ -142,6 +162,7 @@ struct ForecastGraphImage {
     const int w = graph.width(), h = graph.height();
     if (w <= 0 || w > 4096 || h <= 0 || h > 512) return false;
     if (image.header.w != w || image.header.h != h) {
+      if (highlight_widget) lv_image_set_src(highlight_widget, nullptr);
       lv_image_set_src(widget, nullptr);
       release();
       const int stride = lv_draw_buf_width_to_stride(w, LV_COLOR_FORMAT_A8);

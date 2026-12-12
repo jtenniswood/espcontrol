@@ -13,8 +13,9 @@ struct WeatherDailyColumn { lv_obj_t *icon, *day, *high; };
 struct WeatherDailyCard {
   lv_obj_t *owner = nullptr, *root = nullptr, *caption = nullptr, *placeholder_icon = nullptr;
   WeatherDailySource *source = nullptr;
+  uint32_t on_color = DEFAULT_ACCENT_COLOR;
   WeatherForecastView view = WeatherForecastView::DAILY;
-  const lv_font_t *font = nullptr, *icon_font = nullptr, *status_icon = nullptr, *detail_font = nullptr, *temperature_font = nullptr;
+  const lv_font_t *font = nullptr, *icon_font = nullptr, *status_icon = nullptr, *day_font = nullptr, *temperature_font = nullptr;
   std::vector<WeatherDailyColumn> columns;
   int width = 0, height = 0;
   espcontrol::weather::CardLayout layout;
@@ -233,7 +234,7 @@ inline void weather_daily_unavailable_slot(BtnSlot &slot) {
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(slot.btn, false);
 }
 inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
-                                const DisplayProfile &display) {
+                                const DisplayProfile &display, uint32_t on_color = DEFAULT_ACCENT_COLOR) {
   if (!espcontrol::weather::entity_id_safe(config.entity) || weather_daily_cards().size() >= espcontrol::weather::MAX_CARDS) {
     weather_daily_unavailable_slot(slot); return;
   }
@@ -244,6 +245,7 @@ inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
   }
   auto *card = new (std::nothrow) WeatherDailyCard;
   if (!card) { weather_daily_release_source(source); weather_daily_unavailable_slot(slot); return; }
+  card->on_color = on_color;
   card->owner = slot.btn; card->source = source; card->caption = slot.text_lbl;
   card->view = config.precision == "rainfall" ? WeatherForecastView::RAINFALL
     : config.precision == "today" ? WeatherForecastView::TODAY
@@ -256,7 +258,7 @@ inline void weather_daily_setup(BtnSlot &slot, const ParsedCfg &config,
   card->icon_font = display_icon_font(display);
   if (!card->icon_font) card->icon_font = card->font;
   card->status_icon = display.fonts.status_icon;
-  card->detail_font = card->font; // Match card labels; volume-label fonts are larger on some panels.
+  card->day_font = display_media_title_font(display);
   card->root = lv_obj_create(slot.btn);
   if (!card->root) { weather_daily_release_source(source); delete card; weather_daily_unavailable_slot(slot); return; }
   lv_obj_set_style_bg_opa(card->root, LV_OPA_TRANSP, LV_PART_MAIN);
