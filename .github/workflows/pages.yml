@@ -123,6 +123,7 @@ jobs:
         with:
           sparse-checkout: |
             devices/manifest.json
+            /devices/*/device/device.yaml
             product/release_contract.json
             scripts/firmware_release.py
             scripts/stage_firmware_channel.py
