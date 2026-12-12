@@ -213,7 +213,10 @@ def test_pages_excludes_draft_prereleases() -> None:
     workflow = PAGES_WORKFLOW.read_text(encoding="utf-8")
     assert "select((.draft | not) and .prerelease)" in workflow
     assert "select(.prerelease)" not in workflow
-    assert workflow.count('startswith("v0.0.0-nightly.")') == 2
+    assert 'select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") | not))' in workflow
+    assert 'stage_channel stable "$STABLE_TAG"' in workflow
+    assert 'stage_channel nightly "$nightly_tag"' in workflow
+    assert 'workflows: ["Build Release", "Nightly Firmware"]' in workflow
     assert "actions: read" in workflow
     assert "name: Download verified release web assets" in workflow
     assert "run-id: ${{ github.event.workflow_run.id }}" in workflow
