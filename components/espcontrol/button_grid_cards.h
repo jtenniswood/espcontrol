@@ -1,10 +1,13 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "trigger_card_id.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
 #include "button_grid_datetime_cards.h"
+
+inline constexpr uint32_t PUSH_BUTTON_TRANSITION_MS = 400;
 
 inline void apply_push_button_transition(lv_obj_t *btn);
 inline void clear_push_button_transition(lv_obj_t *btn);
@@ -83,7 +86,7 @@ inline void apply_push_button_transition(lv_obj_t *btn) {
   static lv_style_transition_dsc_t push_trans;
   static bool push_trans_inited = false;
   if (!push_trans_inited) {
-    lv_style_transition_dsc_init(&push_trans, push_props, lv_anim_path_ease_out, 400, 0, NULL);
+    lv_style_transition_dsc_init(&push_trans, push_props, lv_anim_path_ease_out, PUSH_BUTTON_TRANSITION_MS, 0, NULL);
     push_trans_inited = true;
   }
   lv_obj_set_style_transition(btn, &push_trans,
@@ -114,7 +117,7 @@ inline void setup_internal_relay_card(BtnSlot &s, const ParsedCfg &p) {
 
 // Set icon and label on a toggle/push button based on its config
 inline void setup_toggle_visual(BtnSlot &s, const ParsedCfg &p) {
-  if (!p.entity.empty()) {
+  if (!p.entity.empty() && !uses_trigger_card_visuals(p.type, p.entity)) {
     if (!p.label.empty()) {
       lv_label_set_display_text(s.text_lbl, p.label.c_str());
     }

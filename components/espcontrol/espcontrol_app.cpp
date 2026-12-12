@@ -1,6 +1,7 @@
 #include "espcontrol_app.h"
 #include "device_reset.h"
 #include "espcontrol_mcp_endpoint.h"
+#include "display_capture_endpoint.h"
 #include "home_assistant_transport_runtime.h"
 #include "esphome/components/artwork_image/transfer_observer.h"
 
@@ -27,6 +28,7 @@
 #include "panel_config_http_context.h"
 #include "panel_config_legacy_adapter.h"
 #include "panel_config_read_endpoint.h"
+#include "panel_entity_reference_response.h"
 #include "panel_config_runtime_adapter.h"
 #include "panel_config_service_validator.h"
 #include "panel_config_storage_selection.h"
@@ -34,9 +36,12 @@
 #include "panel_config_transient_storage.h"
 #include "panel_config_write_endpoint.h"
 #include "panel_identity_endpoint.h"
+#include "wifi_settings_endpoint.h"
+#include "ha_entity_catalog_endpoint.h"
 #include "panel_backup_endpoint.h"
 #include "screensaver_pin_endpoint.h"
 #include "gpio_relays_endpoint.h"
+#include "clock_bar_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
 // loop; no HTTP-task request or full configuration read is needed.
@@ -57,13 +62,20 @@ extern "C" void espcontrol_register_web_server_handlers(
   espcontrol::reset::register_handlers(*server);
   espcontrol::mcp::register_endpoint(*server);
   espcontrol::register_panel_identity_endpoint(*server);
+#ifdef USE_CAPTIVE_PORTAL
+  server->addHandler(&espcontrol::WifiSettingsHandler::instance());
+#endif
+  espcontrol::register_display_capture_endpoint(*server);
   espcontrol::backup::register_panel_backup_endpoint(*server);
   espcontrol::register_screensaver_pin_endpoint(*server);
-  espcontrol::register_gpio_relays_endpoint(*server);
+  if (espcontrol::gpio_relays().supported()) espcontrol::register_gpio_relays_endpoint(*server);
+  espcontrol::clockbar::register_endpoint(*server);
+  espcontrol::register_ha_entity_catalog_endpoint(*server);
   register_local_sensor_endpoint(*server);
   register_local_action_endpoint(*server);
   espcontrol::configuration::register_panel_config_capabilities_endpoint(*server);
   espcontrol::configuration::register_panel_config_read_endpoint(*server);
+  espcontrol::configuration::register_panel_entity_references(*server);
   espcontrol::configuration::register_panel_config_write_endpoint(*server);
 #else
   (void) server;
@@ -424,12 +436,15 @@ void EspControlApp::retry_configuration_compatibility() {
 }
 
 void EspControlApp::setup() {
+#if defined(USE_WEBSERVER) && defined(USE_CAPTIVE_PORTAL)
+  esphome::wifi::global_wifi_component->add_scan_results_listener(&WifiSettingsHandler::instance());
+#endif
   screensaver_pin().setup();
-  gpio_relays().setup(panel_config_device_profile_);
-  if (gpio_relays().supported()) {
-    for (size_t i = 0; i < 3; ++i) {
+  gpio_relays().setup(gpio_relay_pin_mask_);
+  if (gpio_relays().ready()) {
+    const auto settings = gpio_relays().settings();
+    for (size_t i = 0; i < settings.controls.size(); ++i) {
       const std::string key = "gpio_relay_" + std::to_string(i + 1);
-      const auto settings = gpio_relays().settings();
       const std::string label = settings.controls[i].name[0] ? settings.controls[i].name : "GPIO Control " + std::to_string(i + 1);
       register_internal_relay(key, label,
           [i](bool on) { gpio_relays().set(i, on); },

@@ -12,6 +12,18 @@ code = r'''
 #include <array>
 #include <cassert>
 #include "frame_buffer_pair.h"
+#include "rgb_photo_blend.h"
+#include <cstdlib>
+#define ESP_LOGI(...)
+#define ESP_LOGW(...)
+using std::size_t;
+constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;
+uint32_t now = 0;
+size_t heap_free = 1u << 20;
+size_t heap_caps_get_free_size(int) { return heap_free; }
+void *heap_caps_malloc(size_t size, int) { return std::malloc(size); }
+void heap_caps_free(void *p) { std::free(p); }
+uint32_t millis() { return now; }
 #define LOG_STR(s) s
 using esp_err_t = int;
 constexpr int ESP_OK = 0, ESP_FAIL = -1, pdTRUE = 1;
@@ -48,12 +60,23 @@ int xSemaphoreTake(void *, uint32_t timeout) {
 namespace esphome::mipi_rgb {
 struct MipiRgb {
   bool double_buffered_ = true, frame_active_ = false, failed = false;
-  FrameBufferPair frames_;
+  FrameBufferPair frames_, photo_target_;
+  uint16_t *photo_from_{}, *photo_to_{};
+  uint16_t pending_photo_duration_ms_{}, photo_duration_ms_{};
+  bool still_photo_visible_{};
+  uint32_t photo_started_{}, photo_last_present_{}, photo_max_gap_{}, photo_frames_{};
+  struct { void start() {} void stop() {} } photo_loop_;
+  void present_frame_();
+  void screensaver_photo_ready(bool, bool, bool, uint16_t duration_ms = 1000);
+  void reset_screensaver_photo();
+  void start_photo_fade_();
+  void draw_photo_fade_();
+  void release_photo_fade_();
   int width_ = 4, height_ = 2;
   int hsync_pulse_width_ = 10, hsync_back_porch_ = 10, hsync_front_porch_ = 20;
   int vsync_pulse_width_ = 10, vsync_back_porch_ = 10, vsync_front_porch_ = 10;
   uint32_t frame_isr_core_ = 0, pclk_frequency_ = 4000000;
-  struct FrameSubmission { MipiRgb *display; esp_err_t result{ESP_FAIL}; };
+  struct FrameSubmission { MipiRgb *display; const uint16_t *pixels; esp_err_t result{ESP_FAIL}; };
   static void submit_frame_(void *);
   uint32_t frame_completion_timeout_ms_() const;
   void *handle_ = nullptr, *frame_done_ = nullptr;
@@ -67,6 +90,9 @@ code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
 code += function("void MipiRgb::end_frame() {")
+for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms)",
+                  "start_photo_fade_()", "draw_photo_fade_()", "release_photo_fade_()", "reset_screensaver_photo()"):
+    code += function("void MipiRgb::" + signature + " {")
 code += r'''
 }
 static void check_rotated_strips() {
@@ -101,8 +127,9 @@ static void check_rotated_strips() {
     frames.reset(front.data(), back.data(), panel_width, panel_height);
     assert(frames.write(x, y, width, height, pixels, source_x, source_y, pad, rotation));
     assert(front != expected && back == expected);
+    assert(frames.prepare_present() == back.data());
     frames.complete();
-    assert(front == expected && back == expected);
+    assert(back == expected && front != expected);
   }
 
   std::array<uint16_t, panel_width * panel_height> front{}, back{};
@@ -112,9 +139,105 @@ static void check_rotated_strips() {
   assert(!frames.dirty());
 }
 
+static void check_partial_frames() {
+  using namespace esphome::mipi_rgb;
+  constexpr int w = 16, h = 12;
+  std::array<uint16_t, w*h> a{}, b{}, expected{};
+  FrameBufferPair frames;
+  frames.reset(a.data(), b.data(), w, h);
+  uint32_t seed = 42;
+  auto next = [&]() { seed = seed * 1664525 + 1013904223; return seed >> 8; };
+  for (int frame = 1; frame <= 300; ++frame) {
+    const auto before = expected;
+    for (int part = 0; part < 4; ++part) {
+      const bool scrolling = frame % 8 < 4;
+      const int x = scrolling ? 2 : next() % w;
+      const int y = scrolling ? (3 - part) * 3 : next() % h;
+      const int width = scrolling ? w - 4 : 1 + next() % (w - x);
+      const int height = scrolling ? 3 : 1 + next() % (h - y);
+      std::array<uint16_t, w*h> pixels;
+      pixels.fill(frame * 4 + part);
+      assert(frames.write(x,y,width,height,reinterpret_cast<uint8_t*>(pixels.data()),0,0,0));
+      for (int row = y; row < y + height; ++row)
+        std::fill_n(expected.data() + row * w + x, width, pixels[0]);
+    }
+    const auto *pending = frames.prepare_present();
+    assert(std::equal(before.begin(), before.end(), frames.front()));
+    assert(std::equal(expected.begin(), expected.end(), pending));
+    frames.complete();
+    assert(frames.front() == pending);
+  }
+}
+
+static void check_blend_colors() {
+  using namespace esphome::mipi_rgb;
+  // Cross two block boundaries with independent red, green and blue changes.
+  std::array<uint16_t, 257> from{}, to{}, out{};
+  for (size_t i = 0; i < from.size(); ++i) {
+    from[i] = __builtin_bswap16(static_cast<uint16_t>(i * 5189 + 54773));
+    to[i] = __builtin_bswap16(static_cast<uint16_t>(i * 3121 + 12345));
+  }
+  for (unsigned weight = 0; weight <= 32; ++weight) {
+    blend_photo_frame(from.data(), to.data(), out.data(), out.size(), weight);
+    for (size_t i = 0; i < out.size(); ++i) {
+      const auto a = __builtin_bswap16(from[i]), b = __builtin_bswap16(to[i]);
+      auto component = [&](unsigned shift, unsigned mask) {
+        return ((((a >> shift) & mask) * (32 - weight) + ((b >> shift) & mask) * weight) / 32) << shift;
+      };
+      const uint16_t expected = component(11, 31) | component(5, 63) | component(0, 31);
+      assert(__builtin_bswap16(out[i]) == expected);
+    }
+  }
+}
+
+static void check_photo_fade(uint16_t duration_ms) {
+  now = 0;
+  heap_free = 1u << 20;
+  using namespace esphome::mipi_rgb;
+  MipiRgb driver;
+  std::array<uint16_t, 8> front{}, back{}, white;
+  white.fill(0xffff);
+  driver.frames_.reset(front.data(),back.data(),4,2);
+  driver.screensaver_photo_ready(false, false, true); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(true, false, true); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(false, false, false); assert(!driver.pending_photo_duration_ms_);
+  driver.screensaver_photo_ready(false, false, true, duration_ms); assert(driver.pending_photo_duration_ms_ == duration_ms);
+  driver.begin_frame();
+  driver.frames_.write(0,0,4,2,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
+  driver.end_frame(); assert(driver.photo_to_ && driver.frames_.front()[0] == 0);
+  driver.screensaver_photo_ready(true, false, true, 500); // A cached delivery cannot retime this fade.
+  now = duration_ms / 2; driver.draw_photo_fade_();
+  assert(driver.frames_.front()[0] == __builtin_bswap16(0x7bef));
+  uint16_t red = __builtin_bswap16(0xf800);
+  driver.begin_frame();
+  driver.photo_target_.write(2,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
+  driver.end_frame();
+  now = duration_ms; driver.draw_photo_fade_();
+  assert(!driver.photo_to_ && driver.frames_.front()[2] == red && driver.frames_.front()[1] == 0xffff);
+  driver.screensaver_photo_ready(false, false, true);
+  driver.begin_frame();
+  driver.frames_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
+  driver.end_frame(); assert(driver.photo_to_);
+  now += 400; driver.draw_photo_fade_();
+  const uint16_t visible = driver.frames_.front()[0];
+  driver.screensaver_photo_ready(false, false, true);
+  driver.begin_frame();
+  driver.photo_target_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
+  driver.end_frame(); assert(driver.photo_from_[0] == visible);
+  driver.reset_screensaver_photo(); assert(!driver.photo_to_ && driver.frames_.front()[0] == 0xffff);
+  driver.screensaver_photo_ready(false, false, true);
+  driver.screensaver_photo_ready(false, false, true);
+  heap_free = 0;
+  driver.begin_frame();
+  driver.frames_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
+  driver.end_frame(); assert(!driver.photo_to_ && driver.frames_.front()[0] == red);
+}
+
 int main() {
   using namespace esphome::mipi_rgb;
   check_rotated_strips();
+  check_partial_frames();
+  check_blend_colors();
   std::array<uint16_t, 8> front{}, back{};
   std::array<uint16_t, 4> strip{1, 2, 3, 4};
   MipiRgb driver;
@@ -128,7 +251,7 @@ int main() {
   driver.frames_.write(0, 1, 4, 1, reinterpret_cast<const uint8_t *>(strip.data()), 0, 0, 0);
   assert(submits == 0 && front[0] == 0);
   driver.end_frame();
-  assert(submits == 1 && waits == 1 && front == back && !driver.failed);
+  assert(submits == 1 && waits == 1 && submitted == back.data() && back[4] == 1 && !driver.failed);
   assert(last_timeout == driver.frame_completion_timeout_ms_());
   driver.end_frame();
   driver.begin_frame(); driver.end_frame();
@@ -155,7 +278,8 @@ int main() {
   // A task already on the interrupt core submits directly.
   driver.double_buffered_ = true; core = wait_core = 0; complete = true;
   driver.begin_frame(); driver.end_frame();
-  assert(!driver.failed && submits == 4 && waits == 3 && front == back);
+  assert(!driver.failed && submits == 4 && waits == 3 && submitted[0] == 99 && submitted[4] == 1);
+  for (uint16_t duration : {500, 1000, 2000}) check_photo_fade(duration);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:

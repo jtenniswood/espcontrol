@@ -47,17 +47,20 @@ std::string cover_art_media_source, cover_art_title, cover_art_artist;
 #define id(x) x
 struct Label { std::string text; bool hidden = false; };
 constexpr int LV_OBJ_FLAG_HIDDEN = 1;
+constexpr int LV_ALIGN_TOP_LEFT = 0;
 struct MediaNowPlayingCtx {
   bool source_known = false, external_source = false, cover_art_mode = false;
   bool external_source_fallback = false, show_track_details = true, play_pause_background = false;
   Label *title_lbl = nullptr, *artist_lbl = nullptr, *btn = nullptr;
+  Label *icon_lbl = nullptr, *progress_slider = nullptr;
+  struct { int left = 0, top = 0; } content_padding;
   void *cover_art = nullptr;
   char artist[10] = {};
 };
 struct MediaPlaybackState {
   bool source_known = false, external_source = false, has_state = true;
   bool available = true, playing = true;
-  std::string state_text = "playing", title, artist, source;
+  std::string state_text = "playing", title, artist, source, friendly_name, entity_id;
 };
 bool media_playback_has_current_content(MediaPlaybackState *s) { return !s->title.empty(); }
 void media_cover_art_set_idle_placeholder(MediaNowPlayingCtx*, bool) {}
@@ -66,6 +69,9 @@ void image_card_set_media_artwork_suppressed(void*, bool) {}
 void lv_label_set_display_text(Label *label, const char *text) { label->text = normalize_display_text(text); }
 void lv_obj_clear_flag(Label *label, int) { label->hidden = false; }
 void lv_obj_add_flag(Label *label, int) { label->hidden = true; }
+void lv_obj_align(Label*, int, int, int) {}
+void lv_obj_move_foreground(Label*) {}
+const char* find_icon(const char* name) { return name; }
 void media_position_now_playing_artist(MediaNowPlayingCtx*) {}
 void set_card_checked_state(Label*, bool) {}
 '''
@@ -105,22 +111,33 @@ int main() {
   MediaPlaybackState state;
   state.title = title;
   state.artist = artist;
-  Label title_label, artist_label;
+  Label title_label, artist_label, icon_label;
   MediaNowPlayingCtx card;
   card.title_lbl = &title_label;
   card.artist_lbl = &artist_label;
+  card.icon_lbl = &icon_label;
   media_playback_apply_state_to_now_playing_snapshot(&state, &card);
   assert(title_label.text == "RAINING IN OSAKA");
   assert(artist_label.text == u8"Beyoncé" && !artist_label.hidden);
+  assert(icon_label.hidden);
   assert(state.title == title && state.artist == artist);
   state.artist = u8"AAAAAAAAé";
   media_playback_apply_state_to_now_playing_snapshot(&state, &card);
   assert(artist_label.text == "AAAAAAAA");
   media_set_now_playing_artist(&card, esphome::StringRef(state.artist));
   assert(std::string(card.artist) == "AAAAAAAA");
+  state.title = state.artist = "None";
+  state.entity_id = "media_player.lounge";
+  media_playback_apply_state_to_now_playing_snapshot(&state, &card);
+  assert(title_label.hidden && !artist_label.hidden && artist_label.text == "media_player.lounge");
+  assert(!icon_label.hidden && icon_label.text == "Music");
+  state.friendly_name = "Lounge &amp; Kitchen";
   state.title = state.artist = u8"🌧️";
   media_playback_apply_state_to_now_playing_snapshot(&state, &card);
-  assert(title_label.text == "--" && artist_label.hidden);
+  assert(!artist_label.hidden && artist_label.text == "Lounge & Kitchen");
+  state.title = "Next track";
+  media_playback_apply_state_to_now_playing_snapshot(&state, &card);
+  assert(title_label.text == "Next track" && !title_label.hidden && artist_label.hidden && icon_label.hidden);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="media-display-test-") as tmp:

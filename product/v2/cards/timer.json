@@ -4,7 +4,9 @@
   "domains": [
     "timer"
   ],
-  "options": [],
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "finishes_at"], "defaultValue": "status", "omitDefault": true}
+  ],
   "default": {
     "entity": "",
     "label": "",

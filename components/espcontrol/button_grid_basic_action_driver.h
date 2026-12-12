@@ -199,12 +199,25 @@ inline FanCardCtx *basic_action_driver_bind_fan_switch(
 }
 
 inline void basic_action_driver_bind_action_state(
-    BtnSlot &slot, const ParsedCfg &config, const Context &context) {
+    BtnSlot &slot, const ParsedCfg &config, const Context &context,
+    const CardPalette &palette) {
   const std::string state_entity = action_card_state_entity(config);
+  auto colors = action_card_color_rules(config, state_entity);
+  const bool conditional = !colors.rules.empty();
+  if (conditional) {
+    uint32_t background = palette.custom_background ? palette.off_val : UINT32_MAX;
+    if (colors.fallback) {
+      const bool theme = *colors.fallback == UINT32_MAX;
+      background = theme ? UINT32_MAX : current_grid_correct_color(*colors.fallback);
+      apply_sensor_background(slot.btn,
+        theme ? current_grid_correct_color(current_theme().surface_card) : background, !theme);
+    }
+    subscribe_sensor_color_rules(slot.btn, std::move(colors), background, false);
+  }
   if (state_entity.empty()) return;
   ActionCardStateCtx *state = basic_action_driver_track(
     context, slot.btn, create_action_card_state_context(slot, config));
-  subscribe_action_card_display_state(state, state_entity);
+  subscribe_action_card_display_state(state, state_entity, !conditional);
 }
 
 inline bool basic_action_driver_bind_main(
@@ -219,7 +232,7 @@ inline bool basic_action_driver_bind_main(
       basic_action_driver_bind_toggle(slot, config, context, toggle_state);
       break;
     case Driver::ACTION:
-      basic_action_driver_bind_action_state(slot, config, context);
+      basic_action_driver_bind_action_state(slot, config, context, palette);
       break;
     case Driver::ALARM_ACTION:
       basic_action_driver_bind_alarm_action(
@@ -305,17 +318,13 @@ inline bool basic_action_driver_bind_subpage(
     case Driver::PUSH: {
       std::string label = config.label.empty()
         ? espcontrol_i18n(std::string("Push")) : config.label;
-      std::string *stored_label = grid_delete_with_owner(
-        slot.btn, new std::string(label));
+      auto *trigger = grid_delete_with_owner(
+        slot.btn, new std::pair<std::string, std::string>(std::move(label), config.entity));
       lv_obj_add_event_cb(slot.btn, [](lv_event_t *event) {
-        std::string *value = static_cast<std::string *>(
+        const auto *card = static_cast<const std::pair<std::string, std::string> *>(
           lv_event_get_user_data(event));
-        esphome::api::HomeassistantActionRequest request;
-        if (!value || !ha_action_begin(
-              request, "esphome.push_button_pressed", true, 1)) return;
-        ha_action_add_data(request, "label", value->c_str());
-        ha_action_send(request);
-      }, LV_EVENT_CLICKED, stored_label);
+        if (card) ha_send_trigger_card(card->first, card->second);
+      }, LV_EVENT_CLICKED, trigger);
       break;
     }
     case Driver::WEBHOOK: {
@@ -327,7 +336,7 @@ inline bool basic_action_driver_bind_subpage(
       break;
     }
     case Driver::ACTION: {
-      basic_action_driver_bind_action_state(slot, config, context);
+      basic_action_driver_bind_action_state(slot, config, context, environment.palette);
       if (!config.entity.empty() &&
           (config.type == "local" || !config.sensor.empty())) {
         ParsedCfg *click = grid_delete_with_owner(slot.btn, new ParsedCfg(config));
@@ -472,14 +481,7 @@ inline bool basic_action_driver_handle_main_click(
         snprintf(buffer, sizeof(buffer), "Push %d", slot_number);
         label = buffer;
       }
-      esphome::api::HomeassistantActionRequest request;
-      if (!ha_action_begin(
-            request, "esphome.push_button_pressed", true, 2)) break;
-      ha_action_add_data(request, "label", label.c_str());
-      char slot_buffer[8];
-      snprintf(slot_buffer, sizeof(slot_buffer), "%d", slot_number);
-      ha_action_add_data(request, "slot", slot_buffer);
-      ha_action_send(request);
+      ha_send_trigger_card(label, config.entity, slot_number);
       break;
     }
     case Driver::ALARM_ACTION: {

@@ -360,6 +360,9 @@ constexpr const char *card_runtime_option_name_playlist_content_type() {
 constexpr const char *card_runtime_option_name_playlist_player_source() {
   return CARD_CONTRACT_OPTION_NAME_PLAYLIST_PLAYER_SOURCE;
 }
+constexpr const char *card_runtime_option_name_playlist_player_label() {
+  return CARD_CONTRACT_OPTION_NAME_PLAYLIST_PLAYER_LABEL;
+}
 
 inline bool card_runtime_large_numbers_supported(const std::string &type,
                                                  const std::string &precision) {
@@ -546,6 +549,14 @@ inline const char *card_runtime_image_modal_mode_default() {
 
 inline bool card_runtime_light_control_tab_valid(const std::string &tab) {
   return card_contract_light_control_tab_valid(tab);
+}
+
+inline const char *card_runtime_supporting_information_default(std::string_view type) {
+  if (type == "light_control") return CARD_CONTRACT_LIGHT_CONTROL_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "fan_control") return CARD_CONTRACT_FAN_CONTROL_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "timer") return CARD_CONTRACT_TIMER_SUPPORTING_INFORMATION_DEFAULT;
+  if (type == "media") return CARD_CONTRACT_MEDIA_SUPPORTING_INFORMATION_DEFAULT;
+  return "";
 }
 
 inline const char *card_runtime_light_control_tabs_default() {

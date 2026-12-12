@@ -28,6 +28,7 @@
     "check:local-artifacts": "python3 scripts/check_tasks.py run-task local-artifacts",
     "check:local-esphome": "python3 scripts/check_tasks.py run-task local-esphome",
     "check:device-runtime-tests": "python3 scripts/check_tasks.py run-task device-runtime-tests",
+    "capture:device-logs": "python3 scripts/capture_device_logs.py",
     "test:device-runtime": "python3 scripts/test_device_runtime.py",
     "check:memory-monitor": "python3 scripts/check_tasks.py run-task memory-monitor",
     "check:model-contract": "python3 scripts/check_tasks.py run-task model-contract",

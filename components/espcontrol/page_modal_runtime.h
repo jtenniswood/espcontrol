@@ -17,6 +17,7 @@ struct PageModalToken {
   uint64_t opening{0};
   CardId card{NO_CARD};
   ControlModalKind kind{ControlModalKind::NONE};
+  bool preload{false};
 };
 enum class PageModalClose : uint8_t { USER, SWITCH, DISCONNECTED, REPLACED, TAKEOVER, FAILED, SHUTDOWN };
 struct PageModalRetirement {
@@ -130,6 +131,8 @@ class PageModalRuntime final:public PageRuntimeResources {
   PageModalRetirement last_retirement() const {
     return last_retirement_;
   }
+  bool has_context() const { return context_ || retired_; }
+  bool needs_maintenance() const { return pending_.pending || has_context(); }
   PageModalMemory memory()const;
  private:
   struct Request {

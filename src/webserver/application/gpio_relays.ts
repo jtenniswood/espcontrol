@@ -5,7 +5,7 @@ export interface GpioRelayInfo { enabled: boolean; controls: GpioRelayControl[];
 let current: GpioRelayInfo | null = null;
 let revision = 0;
 export function gpioRelayProfileSupported(profile: string): boolean {
-  return profile === "guition-esp32-p4-jc1060p470" || profile === "guition-esp32-p4-jc1060p470-v2";
+  return /^(guition-esp32-p4-(jc1060p470|jc8012p4a1)(-v[23])?|esp32-p4-86)$/.test(profile);
 }
 export function gpioRelayOptions(): { key: string; label: string }[] {
   if (!current?.enabled) return [];
@@ -38,7 +38,8 @@ export async function gpioRelayRequest(request: typeof fetch, settings?: GpioRel
   if (!response.ok) throw new Error("Could not read or save GPIO relay settings. Check the connection and try again.");
   const info = await response.json();
   if (typeof info?.enabled !== "boolean" || !Array.isArray(info.controls) || info.controls.length !== 3 ||
-      !Array.isArray(info.allowed_pins) || !info.allowed_pins.every((pin: unknown) => Number.isInteger(pin) && Number(pin) >= 1 && Number(pin) <= 3) ||
+      !Array.isArray(info.allowed_pins) || info.allowed_pins.length < 1 || info.allowed_pins.length > 3 ||
+      !info.allowed_pins.every((pin: unknown) => Number.isInteger(pin) && Number(pin) >= 0 && Number(pin) < 32) ||
       !info.controls.every((control: any) => control && Number.isInteger(control.pin) &&
         typeof control.name === "string" && typeof control.inverted === "boolean") || validateGpioRelaySettings(info)) {
     throw new Error("Invalid GPIO relay settings response.");
@@ -53,9 +54,9 @@ export function buildGpioRelaySettings(
   onVisibilityChange: (visible: boolean) => void,
 ): HTMLElement {
   const body = document.createElement("div");
-  const enabled = fields.toggleRow("Enable GPIO relay controls", "sp-gpio-enabled", false);
+  const enabled = fields.toggleRow("Arm GPIO relay outputs", "sp-gpio-enabled", false);
   const introduction = document.createElement("p");
-  introduction.textContent = "Configure external relay control signals for this display. Pins are never assigned automatically. Use a compatible relay driver or module; GPIO pins cannot power a relay coil directly.";
+  introduction.textContent = "Assign the pins reserved in your ESPHome YAML to external relay controls. Use a compatible relay module with a separate power supply.";
   const controls = document.createElement("div");
   const save = document.createElement("button");
   save.type = "button"; save.className = "sp-fw-btn"; save.textContent = "Save GPIO settings";

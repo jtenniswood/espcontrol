@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string_view>
+
 #include "esphome/components/http_request/http_request.h"
 #include "esphome/components/image/image.h"
 #include "esphome/core/component.h"
@@ -13,6 +15,7 @@
 #include "transfer_observer.h"
 
 namespace esphome {
+namespace lvgl { class LvglComponent; }
 namespace artwork_image {
 
 class GifDecoder;
@@ -186,6 +189,7 @@ class ArtworkImage : public PollingComponent,
     return this->data_start_ != nullptr && this->buffer_width_ > 0 &&
            this->buffer_height_ > 0;
   }
+  bool image_is_animated() const { return this->buffer_is_animated_; }
   bool request_is_active() const {
     return ImageService::instance().is_active(this);
   }
@@ -241,6 +245,7 @@ class ArtworkImage : public PollingComponent,
    */
   size_t resize_(int width, int height);
   size_t get_decode_buffer_size_() const { return get_buffer_size_(this->decode_buffer_width_, this->decode_buffer_height_); }
+  void initialize_decode_buffer_();
   void fill_fit_background_();
   bool fill_fit_background_(uint8_t *buffer, int width, int height,
                             int content_width, int content_height,
@@ -299,6 +304,7 @@ class ArtworkImage : public PollingComponent,
   std::unique_ptr<GifDecoder> animation_{nullptr};
 #endif
   bool gif_decoding_{false};
+  bool buffer_is_animated_{false};
   bool animation_reload_pending_{false};
   bool animation_fullscreen_{false};
   bool animation_frame_pending_{false};
@@ -411,6 +417,15 @@ class ArtworkImage : public PollingComponent,
                                               const uint8_t *data);
   friend class ImageService;
 };
+
+#ifdef USE_LVGL
+constexpr bool supports_screensaver_photo_crossfade(std::string_view panel) {
+  return panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-p4-jc4880p443" ||
+         panel == "guition-esp32-s3-4848s040";
+}
+void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled, uint16_t duration_ms = 1000);
+void reset_screensaver_photo();
+#endif
 
 template<typename... Ts> class ArtworkImageSetUrlAction : public Action<Ts...> {
  public:

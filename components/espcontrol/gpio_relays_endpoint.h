@@ -56,7 +56,7 @@ class GpioRelaysHandler final : public esphome::web_server_idf::AsyncWebHandler 
               if (!control["pin"].is<int>() || !control["inverted"].is<bool>() ||
                   !control["name"].is<const char *>()) return false;
               const int pin = control["pin"].as<int>();
-              if (pin < -1 || pin > 3) return false;
+              if (pin < -1 || pin >= 32) return false;
               auto &target = settings.controls[i++];
               target.pin = pin;
               target.inverted = control["inverted"].as<bool>();
@@ -64,7 +64,7 @@ class GpioRelaysHandler final : public esphome::web_server_idf::AsyncWebHandler 
               if (name.size() > 32 || std::memchr(name.c_str(), 0, name.size()) != nullptr) return false;
               std::memcpy(target.name, name.c_str(), name.size());
             }
-            return GpioRelays::valid(settings);
+            return gpio_relays().valid(settings);
           });
       valid_ = false;
       if (!parsed) {
@@ -77,10 +77,13 @@ class GpioRelaysHandler final : public esphome::web_server_idf::AsyncWebHandler 
       }
     }
     const auto settings = gpio_relays().settings();
+    const uint32_t pin_mask = gpio_relays().allowed_pin_mask();
     const std::string response = esphome::json::build_json([&](JsonObject root) {
       root["enabled"] = static_cast<bool>(settings.enabled);
       JsonArray pins = root["allowed_pins"].to<JsonArray>();
-      for (int pin : {1, 2, 3}) pins.add(pin);
+      for (int pin = 0; pin < 32; ++pin) {
+        if (pin_mask & (uint32_t{1} << pin)) pins.add(pin);
+      }
       JsonArray controls = root["controls"].to<JsonArray>();
       for (const auto &control : settings.controls) {
         JsonObject item = controls.add<JsonObject>();

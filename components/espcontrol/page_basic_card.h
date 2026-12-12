@@ -71,7 +71,7 @@ enum class BasicCardKind : uint8_t {
   SCREEN_LOCK
 };
 enum class BasicActionDisplay:uint8_t { NONE, ICON, TEXT, NUMBER };
-enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT };
+enum class BasicFolderMode : uint8_t { NONE, ENTITY, CLIMATE, MOWER, TIMER, CHILDREN, NUMBER, TEXT, STATUS, ALARM, POSITION, PREVIEW };
 enum class BasicAccessKind : uint8_t { GARAGE, GATE, LOCK };
 enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMIDITY, VISIBILITY, TEMPERATURE };
 struct BasicWeatherOptions {
@@ -82,9 +82,14 @@ struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
 };
+enum class BasicSupportingInformation : uint8_t {
+  OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE, MEDIA_SOURCE, MEDIA_PLAYER, MEDIA_TYPE, POWER, FINISHES_AT, TRACK_TITLE,
+  APPARENT_TEMPERATURE, HUMIDITY, IMAGE_AGE
+};
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
+  bool opens_subpage() const { return kind == BasicCardKind::FOLDER || folder_mode == BasicFolderMode::PREVIEW; }
   ClimateCardOptions climate;
   MediaActionOptions media;
   union {
@@ -98,6 +103,7 @@ struct BasicCardDefinition {
     AlarmCardOptions alarm;
     BasicImageOptions image;
     bool qr_tile;
+    bool show_status;
     bool screensaver_on_lock;
   };
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
@@ -105,7 +111,7 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload or colour rule source.
+  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
@@ -115,7 +121,9 @@ struct BasicCardDefinition {
   std::string_view qr_payload() const {
     return time_unit;
   }
-  bool text_overlay{false};
+  std::string_view media_shortcut_caption() const { return time_unit; }
+  bool text_overlay{false}, hide_sublabel{false};
+  BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};
@@ -133,8 +141,8 @@ class BasicCardTextSink {
   virtual bool copy_metadata(std::string_view value,std::string_view &stored){return copy(value,stored);}
   virtual bool copy_unit(std::string_view value,std::string_view &stored){return copy(value,stored);}
 };
-// Preparation only: reject not-yet-ported variants instead of showing a partial
-// interpretation. Fields borrow PageStore; decoded mapping/unit strings borrow
+// Preparation only: unknown types get inert placeholders. Known variants still
+// require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
@@ -163,7 +171,8 @@ struct PageAlarmCardSnapshot {
 };
 struct BasicCardState {
   bool on{false}, numeric{false}, formatted_label{false}, climate_icon_on{false}, cover_icon_open{false};
-  std::string_view label,unit,media_title,media_artist;
+  std::string_view label,unit,media_title,media_artist,sublabel;
+  bool formatted_sublabel{false};
   bool media_external_input{false}, media_idle{false}, media_source_title{false};
   PageMediaVolumeSnapshot media_volume;
   PagePercentSliderSnapshot percent_slider;
@@ -179,11 +188,19 @@ struct BasicCardState {
   uint8_t fill_percent{0},weather_condition{0};
   int8_t wind_direction{-1};
   char number[48]{},text[257]{};
+
+  // A custom weather condition and its reading both need formatting. The
+  // icon leaves the number buffer free, so no extra storage or self-view is needed.
+  std::string_view supporting_text() const {
+    if (!formatted_sublabel) return sublabel;
+    return formatted_label ? number : text;
+  }
 };
 // Pull only from the configuration-owned cache. It neither registers a callback
 // nor owns a copy of HA state. The result's views last until the next delivery.
 std::string_view basic_folder_child_indicator(const PageStore &,CardId);
 const char *basic_card_default_label(const BasicCardDefinition &,PageCardTranslate translate=nullptr);
+void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool tilt, PageCardTranslate translate);
 bool read_basic_indicator(ConfigurationHandle,std::string_view,PageEntityStateRuntime &,BasicFolderMode=BasicFolderMode::ENTITY);
 PagePercentSliderSnapshot read_basic_percent_slider(const BasicCardDefinition&, ConfigurationHandle,
                                                     PageEntityStateRuntime&, PagePercentSliderRuntime*);

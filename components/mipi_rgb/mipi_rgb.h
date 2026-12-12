@@ -9,6 +9,7 @@
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
 #include "esp_lcd_panel_rgb.h"
 #include "frame_buffer_pair.h"
+#include "esphome/core/helpers.h"
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #endif
@@ -48,8 +49,14 @@ class MipiRgb : public display::Display {
   bool check_buffer_();
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
+  void screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms = 1000);
+  void reset_screensaver_photo();
   void begin_frame();
   void end_frame();
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  // Call on the application loop, where the front buffer is presented.
+  bool copy_presented_frame(uint8_t *output, size_t size) const;
+#endif
 #endif
 
   display::ColorOrder get_color_mode() { return this->color_mode_; }
@@ -94,6 +101,7 @@ class MipiRgb : public display::Display {
                                        const esp_lcd_rgb_panel_event_data_t *event, void *context);
   struct FrameSubmission {
     MipiRgb *display;
+    const uint16_t *pixels;
     esp_err_t result{ESP_FAIL};
   };
   static void submit_frame_(void *context);
@@ -101,7 +109,23 @@ class MipiRgb : public display::Display {
   uint32_t frame_isr_core_{0};
   bool double_buffered_{false};
   bool frame_active_{false};
+#ifdef ESPCONTROL_S3_SCREEN_CAPTURE
+  bool frame_presented_{false};
+#endif
   FrameBufferPair frames_;
+  void present_frame_();
+  void start_photo_fade_();
+  void draw_photo_fade_();
+  void release_photo_fade_();
+  bool still_photo_visible_{false};
+  uint16_t pending_photo_duration_ms_{0};
+  uint16_t photo_duration_ms_{0};
+  uint16_t *photo_from_{nullptr};
+  uint16_t *photo_to_{nullptr};
+  FrameBufferPair photo_target_;  // LVGL draws clock/metadata changes into the destination snapshot.
+  uint32_t photo_started_{0}, photo_last_present_{0}, photo_max_gap_{0}, photo_frames_{0};
+  HighFrequencyLoopRequester photo_loop_;
+
   StaticSemaphore_t frame_done_storage_{};
   SemaphoreHandle_t frame_done_{nullptr};
 #endif

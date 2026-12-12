@@ -122,8 +122,8 @@ inline void screensaver_pin_refresh(bool active, const lv_font_t *label_font,
     return;
   }
   const auto layout = control_modal_calc_layout(100);
-  auto *panel = lv_obj_create(ui.overlay);
-  control_modal_style_panel(panel, control_modal_card_radius(nullptr));
+  auto *panel = control_modal_create_panel(ui.overlay, control_modal_card_radius(nullptr));
+  if (!panel) return;
   control_modal_apply_panel_layout(ui.overlay, panel, layout, 0);
   ui.label = pin_keypad_create(panel, layout, label_font, key_font, icon_font,
                               100, screensaver_pin_key_cb, espcontrol::screensaver_pin().randomize_keypad(), true,

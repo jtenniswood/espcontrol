@@ -8,10 +8,12 @@
 using namespace espcontrol;
 int main() {
   GpioRelays unsupported;
-  unsupported.setup("esp32-p4-86");
+  unsupported.setup(0);
   assert(!unsupported.supported() && !unsupported.save({}));
   GpioRelays service;
-  service.setup("guition-esp32-p4-jc1060p470");
+  constexpr uint32_t allowed_pins = (1u << 1) | (1u << 2);
+  service.setup(allowed_pins);
+  assert(service.allowed_pin_mask() == allowed_pins);
   auto notify = [](size_t, bool) {};
   service.loop(0, notify);
   assert(service.ready() && gpio_calls.empty()); // Opt-in: no pins touched on a fresh device.
@@ -21,8 +23,8 @@ int main() {
   settings.controls[0].pin = 1;
   settings.controls[1].pin = 1;
   assert(!service.save(settings)); // Duplicate pins are never accepted.
-  settings.controls[1].pin = 4;
-  assert(!service.save(settings)); // No display/network/other arbitrary pins.
+  settings.controls[1].pin = 3;
+  assert(!service.save(settings)); // GPIO3 is supported by the board but wasn't reserved in YAML.
   settings.controls[1].pin = 2;
   settings.controls[1].inverted = true;
   assert(service.save(settings));
@@ -51,7 +53,14 @@ int main() {
   service.set(0, true); assert(!service.state(0));
   assert(service.save(settings)); service.loop(103, notify); service.set(0, true);
   GpioRelays rebooted;
-  rebooted.setup("guition-esp32-p4-jc1060p470-v2"); rebooted.loop(0, notify);
+  gpio_calls.clear();
+  unsupported.loop(0, notify);
+  assert(gpio_calls.empty()); // Even saved relay settings cannot touch GPIOs in factory firmware.
+  GpioRelays narrowed;
+  narrowed.setup(1u << 2);
+  narrowed.loop(0, notify);
+  assert(!narrowed.settings().enabled && gpio_calls.empty());
+  rebooted.setup(allowed_pins); rebooted.loop(0, notify);
   assert(!rebooted.state(0) && levels[1] == 0); // Persist configuration, never energized state.
   gpio_failure = true;
   assert(rebooted.save(settings)); rebooted.loop(0, notify); rebooted.set(0, true);

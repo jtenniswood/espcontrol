@@ -10,6 +10,7 @@ import {
     normalizeLanguage,
     normalizeTemperatureUnit,
     normalizeForecastOrder,
+    VOLUME_INCREMENT_OPTIONS,
     normalizeTimeOfDay,
     normalizeThemeMode,
     normalizeThemeAutoMethod,
@@ -209,21 +210,18 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         var manualSlider: any = createRangeSlider("Brightness", state.manualBrightnessVal, function (this: any, value?: any) {
             state.manualBrightnessVal = parseFloat(value) || 100;
             postDisplayBacklightBrightness(state.manualBrightnessVal);
-        });
+        }, "sp-set-manual-brightness");
         brightnessManualField.appendChild(manualSlider.wrap);
         blBody.appendChild(brightnessManualField);
         els.setManualBrightnessField = brightnessManualField;
-        els.setManualBrightness = manualSlider.range;
-        els.setManualBrightnessVal = manualSlider.val;
+        els.setManualBrightness = manualSlider.setValue;
         var brightnessAutomaticFields: any = condField();
-        var daySlider: any = createRangeSlider("Daytime Brightness", state.brightnessDayVal, entityName("screen_daytime_brightness"));
+        var daySlider: any = createRangeSlider("Daytime Brightness", state.brightnessDayVal, entityName("screen_daytime_brightness"), "sp-set-day-brightness");
         brightnessAutomaticFields.appendChild(daySlider.wrap);
-        els.setDayBrightness = daySlider.range;
-        els.setDayBrightnessVal = daySlider.val;
-        var nightSlider: any = createRangeSlider("Nighttime Brightness", state.brightnessNightVal, entityName("screen_nighttime_brightness"));
+        els.setDayBrightness = daySlider.setValue;
+        var nightSlider: any = createRangeSlider("Nighttime Brightness", state.brightnessNightVal, entityName("screen_nighttime_brightness"), "sp-set-night-brightness");
         brightnessAutomaticFields.appendChild(nightSlider.wrap);
-        els.setNightBrightness = nightSlider.range;
-        els.setNightBrightnessVal = nightSlider.val;
+        els.setNightBrightness = nightSlider.setValue;
         var brightnessManualTimes: any = condField();
         var dawnTime: any = createTimeInput("Dawn", "sp-set-brightness-dawn-time", state.brightnessDawnTime, "06:00", function (this: any, value?: any) {
             state.brightnessDawnTime = normalizeTimeOfDay(value, "06:00");
@@ -259,10 +257,6 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         tzSelect.className = "sp-select";
         tzSelect.id = "sp-set-timezone";
         state.timezoneOptions = timezoneOptionsWithFallback(state.timezoneOptions, state.timezone);
-        state.timezoneOptions.forEach(function (this: any, opt?: any) {
-            appendTimezoneOption(tzSelect, opt);
-        });
-        tzSelect.value = state.timezone;
         tzSelect.addEventListener("change", function (this: any) {
             state.timezone = this.value;
             postSelect(entityName("screen_timezone"), this.value);
@@ -338,6 +332,20 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         syncNtpServerUi(runtime, syncInput);
         clockBody.appendChild(ntpField);
         var timeSettingsCard: any = makeCollapsibleCard("Time", clockBody, true);
+        // Formatting all GMT offsets is expensive and the panel can replace the
+        // fallback list during startup. Only build the choices when Time is open.
+        let displayedZones: string[] | undefined;
+        function syncTimezoneOptions() {
+            if (timeSettingsCard.classList.contains("collapsed")) return;
+            if (displayedZones !== state.timezoneOptions) {
+                tzSelect.replaceChildren();
+                state.timezoneOptions.forEach(opt => appendTimezoneOption(tzSelect, opt));
+                displayedZones = state.timezoneOptions;
+            }
+            tzSelect.value = state.timezone;
+        }
+        els.syncTimezoneOptions = syncTimezoneOptions;
+        timeSettingsCard.querySelector(".card-header").addEventListener("click", syncTimezoneOptions);
         var clockBarBody: any = document.createElement("div");
         var clockBar: any = toggleRow("Show Clock Bar", "sp-set-clock-bar", state.clockBarOn);
         clockBarBody.appendChild(clockBar.row);
@@ -677,18 +685,33 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             scheduleCard,
             screensaverPinCard,
         ]);
-        appendSettingsSection(deviceConfig, "Preferences", [
+        const volumeIncrement = selectField(
+            "Volume Increment", "sp-set-volume-increment",
+            VOLUME_INCREMENT_OPTIONS.map(value => [value, value + "%"]),
+            state.volumeIncrement ?? "1",
+            () => postSelect(entityName("screen_volume_increment"), volumeIncrement.select.value),
+        );
+        volumeIncrement.select.disabled = state.volumeIncrement === undefined;
+        els.setVolumeIncrement = volumeIncrement.select;
+        const mediaCard = makeCollapsibleCard("Media", volumeIncrement.field, true);
+
+        appendSettingsSection(deviceConfig, "General", [
+            systemSettingsCards.identityCard,
             languageCard,
             timeSettingsCard,
             temperatureCard,
+            mediaCard,
         ]);
-        appendSettingsSection(deviceConfig, "System", [
-            systemSettingsCards.identityCard,
-            systemSettingsCards.backupCard,
-            systemSettingsCards.aiLayoutAccessCard,
-            systemSettingsCards.firmwareCard,
+        appendSettingsSection(deviceConfig, "Services", [
             systemSettingsCards.homeAssistantSettingsCard,
+            systemSettingsCards.aiLayoutAccessCard,
+        ]);
+        appendSettingsSection(deviceConfig, "Device", [
+            systemSettingsCards.firmwareCard,
+            systemSettingsCards.backupCard,
             batteryStatusCard,
+            systemSettingsCards.diagnosticsCard,
+            systemSettingsCards.wifiCard,
             systemSettingsCards.resetCard,
         ]);
         if (gpioRelayProfileSupported(layout.deviceId)) {

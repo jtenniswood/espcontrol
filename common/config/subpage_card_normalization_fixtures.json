@@ -1,8 +1,46 @@
 [
   {
+    "name": "cover preset preserves position display",
+    "input": "cover.office;Cover;Blinds;Auto;indicator;;subpage;position;subpage_kind=cover",
+    "expected": { "entity": "cover.office", "label": "Cover", "icon": "Blinds", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "position", "options": "subpage_kind=cover" }
+  },
+  {
     "name": "generic subpage keeps supported state display",
     "input": ";Rooms;View Grid;Custom;sensor.room;C;subpage;1;large_numbers,unknown=1",
     "expected": { "entity": "", "label": "Rooms", "icon": "View Grid", "icon_on": "Custom", "sensor": "sensor.room", "unit": "C", "type": "subpage", "precision": "1", "options": "large_numbers" }
+  },
+  {
+    "name": "legacy Sensor preset migrates its entity to numeric state",
+    "input": "sensor.power;Energy;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor",
+    "canonical": "sensor.power;Energy;Gauge;Auto;sensor.power;;subpage;;subpage_kind=sensor",
+    "expected": { "entity": "", "label": "Energy", "icon": "Gauge", "icon_on": "Auto", "sensor": "sensor.power", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=sensor" }
+  },
+  {
+    "name": "legacy Sensor preset preserves a manually entered Home Assistant helper",
+    "input": "input_number.power;Energy;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor",
+    "canonical": "input_number.power;Energy;Gauge;Auto;input_number.power;;subpage;;subpage_kind=sensor",
+    "expected": { "entity": "", "label": "Energy", "icon": "Gauge", "icon_on": "Auto", "sensor": "input_number.power", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=sensor" }
+  },
+  {
+    "name": "Sensor preset preserves the sensor and numeric formatting",
+    "input": ";Power;Gauge;Auto;sensor.power;W;subpage;2;subpage_kind=sensor,large_numbers=off",
+    "expected": { "entity": "", "label": "Power", "icon": "Gauge", "icon_on": "Auto", "sensor": "sensor.power", "unit": "W", "type": "subpage", "precision": "2", "options": "subpage_kind=sensor,large_numbers=off" }
+  },
+  {
+    "name": "legacy Sensor preset shows binary sensor state as text",
+    "input": "binary_sensor.door;Door;Gauge;Auto;indicator;;subpage;;subpage_kind=sensor",
+    "expected": { "entity": "", "label": "Door", "icon": "Gauge", "icon_on": "Auto", "sensor": "binary_sensor.door", "unit": "", "type": "subpage", "precision": "text", "options": "subpage_kind=sensor" }
+  },
+  {
+    "name": "Sensor preset defaults a newly selected binary sensor to text",
+    "input": ";Door;Gauge;Auto;binary_sensor.door;;subpage;;subpage_kind=sensor",
+    "canonical": "binary_sensor.door;Door;Gauge;Auto;binary_sensor.door;;subpage;text;subpage_kind=sensor",
+    "expected": { "entity": "", "label": "Door", "icon": "Gauge", "icon_on": "Auto", "sensor": "binary_sensor.door", "unit": "", "type": "subpage", "precision": "text", "options": "subpage_kind=sensor" }
+  },
+  {
+    "name": "Sensor preset keeps explicit numeric mode at zero decimal places",
+    "input": "binary_sensor.door;Door;Gauge;Auto;binary_sensor.door;;subpage;0;subpage_kind=sensor",
+    "expected": { "entity": "", "label": "Door", "icon": "Gauge", "icon_on": "Auto", "sensor": "binary_sensor.door", "unit": "", "type": "subpage", "precision": "0", "options": "subpage_kind=sensor" }
   },
   {
     "name": "climate preset fills display defaults and uses indicator mode",

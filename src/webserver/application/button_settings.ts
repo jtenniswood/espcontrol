@@ -1,4 +1,6 @@
+import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
+import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
 import {
@@ -11,7 +13,7 @@ import { createColorSwatches } from "../components/color_swatches";
 import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
-import { escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
+import { createTypePickerOption, escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
 import type { CardEditorValidationController } from "../features/card_editor_validation_controller";
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
@@ -55,17 +57,17 @@ export function createButtonSettingsFeature(
     codec: ConfigCodecFeature,
     layout: ApplicationLayoutState,
     runtime: UiRuntimeState,
-    entityState: Pick<EntityStateFeature, "entityName" | "entityInput">,
+    entityState: Pick<EntityStateFeature, "entityName" | "entityInput" | "entityValue">,
     shell: Pick<ControlsShellFeature, "isConfigLocked" | "createActionButton" | "showBanner">,
     requestApi: Pick<ApplicationApiFeature, "postText">,
     grid: Pick<GridFeature, "ctx" | "serializeGrid">,
     iconPicker: ButtonSettingsIconPickerFeature,
     selection: Pick<ButtonSettingsSelectionFeature, "closeSettings" | "hideSettingsOverlay">,
-    preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render">,
+    preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
 ): ButtonSettingsFeature {
-    const { entityName, entityInput } = entityState;
+    const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
     const els = runtime.els;
     const { ctx, serializeGrid } = grid;
@@ -238,12 +240,21 @@ export function createButtonSettingsFeature(
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
         let syncThresholdVisibility: (() => void) | undefined;
+        let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
+        const supportingType = b.type;
+        let addedInformation = additionalSupportingMode(b);
+        function retainSupportingInformation() {
+            if (b.type === supportingType && addedInformation)
+                b.options = withSupportingMode(b.options || "", additionalSupportingModes(b), addedInformation);
+        }
         function markDraftDirty(this: any) {
             cardEditorDraftController.markDirty(state.settingsDraft, draftKey);
         }
         function saveField(this: any, field?: any, val?: any) {
+            retainSupportingInformation();
             markDraftDirty();
+            syncSupportingInformation?.();
             if (field === "precision") syncConditionalPrecision?.();
         }
         function fieldContainer(this: any, input?: any) {
@@ -285,7 +296,7 @@ export function createButtonSettingsFeature(
         function requireField(this: any, input?: any, message?: any, isActive?: any, hasValue?: any) {
             if (!input)
                 return;
-            requiredFields.push({
+        requiredFields.push({
                 input: input,
                 message: message || "Add an entity before saving.",
                 isActive: isActive || function (this: any) { return true; },
@@ -315,11 +326,11 @@ export function createButtonSettingsFeature(
                 isActive: isActive || function (this: any) { return true; },
                 allowEmpty: true,
                 isValid: function (this: any, value?: any) {
-                    return entityMatchesDomains(value, domains);
+                    return entityMatchesDomains(entityValue(input), domains);
                 },
             });
             function maybeClearError(this: any) {
-                var value: any = String(input.value || "").trim();
+                var value: any = String(entityValue(input) || "").trim();
                 if ((!isActive || isActive()) && value) {
                     if (entityMatchesDomains(value, domains))
                         clearFieldError(input);
@@ -513,8 +524,9 @@ export function createButtonSettingsFeature(
                     return;
                 b[field] = input.value;
                 markDraftDirty();
+                if (field === "sensor") syncSupportingInformation?.();
                 if (rerender)
-                    renderPreview();
+                    preview.renderDraft();
             }
             input.addEventListener("input", function (this: any) {
                 syncValue();
@@ -638,28 +650,20 @@ export function createButtonSettingsFeature(
             }
             saveField("type", b.type);
             renderButtonSettings();
+            if (settingsModal) settingsModal.scrollTop = 0;
         }
         function renderCardTypeGrid(this: any, options?: any) {
             var field: any = document.createElement("div");
             field.className = "sp-field sp-card-type-picker-field";
-            field.appendChild(fieldLabel("Card", "sp-card-type-picker"));
             var grid: any = document.createElement("div");
             grid.className = "sp-card-type-grid";
             grid.id = "sp-card-type-picker";
-            grid.setAttribute("role", "list");
+            grid.setAttribute("role", "group");
+            grid.setAttribute("aria-label", "Card type");
             (options || []).forEach(function (this: any, o?: any) {
-                var item: any = document.createElement("button");
-                item.type = "button";
-                item.className = "sp-card-type-option";
-                item.disabled = !!o.disabled;
-                item.setAttribute("data-card-type", o.key);
+                const item = createTypePickerOption(o);
+                item.dataset.cardType = o.key;
                 item.setAttribute("aria-label", o.label + " card type");
-                item.appendChild(mdiIcon(o.icon || "card-outline", "sp-card-type-icon mdi"));
-                var copy: any = document.createElement("span");
-                copy.className = "sp-card-type-copy";
-                copy.appendChild(textSpan(o.label, "sp-card-type-title"));
-                copy.appendChild(textSpan(o.description || "", "sp-card-type-description"));
-                item.appendChild(copy);
                 item.addEventListener("click", function (this: any) {
                     if (item.disabled)
                         return;
@@ -787,6 +791,7 @@ export function createButtonSettingsFeature(
             if (isNewDraftWithoutType) {
                 if (settingsModal)
                     settingsModal.classList.add("sp-card-type-picker-open");
+                title.textContent = "Choose a card";
                 panel.appendChild(renderCardTypeGrid(typeOpts));
                 container.appendChild(panel);
                 return;
@@ -809,6 +814,7 @@ export function createButtonSettingsFeature(
             fieldLabel: fieldLabel,
             textInput: textInput,
             entityInput: entityInput,
+            entityValue: entityValue,
             bindField: bindField,
             saveField: saveField,
             applyCardMetadataFields: applyCardMetadataFields,
@@ -874,11 +880,35 @@ export function createButtonSettingsFeature(
             ], cardOnPattern(b), function (this: any) {
                 setCardOnPattern(b, this.value);
                 saveField("options", b.options);
-                renderPreview();
+                preview.renderDraft();
             });
             panel.appendChild(patternField.field);
         }
-        const hasConditionalColourSettings = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
+        retainSupportingInformation();
+        const supportingInformationPanel = document.createElement("div");
+        let groupedSettings: ReturnType<typeof groupCardSettingsFields> | undefined;
+        let supportingModes: readonly string[] | undefined;
+        syncSupportingInformation = () => {
+            const modes = additionalSupportingModes(b);
+            if (supportingModes === modes) return;
+            supportingModes = modes;
+            supportingInformationPanel.replaceChildren();
+            if (!modes.length) {
+                supportingInformationPanel.remove();
+                return;
+            }
+            if (!supportingInformationPanel.parentElement)
+                (groupedSettings?.section ?? panel).appendChild(supportingInformationPanel);
+            renderAdditionalSupportingInformation(supportingInformationPanel, b, typeHelpers, modes, mode => {
+                addedInformation = mode;
+                retainSupportingInformation();
+                markDraftDirty();
+            });
+        };
+        syncSupportingInformation();
+        const sensorColours = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
+        const actionColours = actionCardSupportsConditionalColours(b) && configPersistence.supportsActionColorRules();
+        const hasConditionalColourSettings = sensorColours || actionColours;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;
         let resetConditionalColours: (() => void) | undefined;
         if (b.type !== "image" && b.type !== "wifi_qr_card") {
@@ -891,14 +921,14 @@ export function createButtonSettingsFeature(
                     b.options = setCardColor(b.options, hex);
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, () => {
                     b.options = withoutCardColorOptions(b.options);
                     resetConditionalColours?.();
                     customActiveColor = "";
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, hasConditionalColourSettings ? "Colours" : "Custom Colours");
             if (b.type !== "flights") {
                 var activeColorField = document.createElement("div");
@@ -910,7 +940,7 @@ export function createButtonSettingsFeature(
                     b.options = setCardActiveColor(b.options, mode, customActiveColor);
                     syncActiveColorControls();
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 });
                 activeColorTabs.segment.id = idPrefix + "active-colour";
                 activeColorTabs.segment.setAttribute("role", "group");
@@ -920,7 +950,7 @@ export function createButtonSettingsFeature(
                     customActiveColor = hex;
                     b.options = setCardActiveColor(b.options, "custom", hex);
                     saveField("options", b.options);
-                    renderPreview();
+                    preview.renderDraft();
                 }, "Active state colour presets", "active");
                 activeColorField.appendChild(activeColorPicker);
                 function syncActiveColorControls() {
@@ -939,18 +969,19 @@ export function createButtonSettingsFeature(
         }
         if (hasConditionalColourSettings && colourControls) {
             const { editor: staticEditor, section, reset } = colourControls;
-            const saved = configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION);
+            const saved = sensorColours ? configOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION) : "";
             const [lowerValue = "", upperValue = "", ...savedColours] = saved.split("/");
             const savedRules = decodeSensorColorRules(configOptionValue(b.options, SENSOR_COLOR_RULES_OPTION));
             const advanced = savedRules ?? { entity: "", rules: [] };
-            const canUseRules = configPersistence.supportsSensorColorRules();
-            const extended = configPersistence.supportsExtendedSensorColorRules();
+            const canUseRules = actionColours || configPersistence.supportsSensorColorRules();
+            const extended = actionColours || configPersistence.supportsExtendedSensorColorRules();
             const conditionalEditor = document.createElement("div");
             conditionalEditor.className = "sp-card-color-editor";
             const settings = document.createElement("div");
             settings.className = "sp-card-color-editor";
-            const simpleSupported = () => sensorThresholdColorsSupported(b.precision);
-            const supported = () => simpleSupported() || (canUseRules && sensorColorRulesSupported(b.precision, extended));
+            const simpleSupported = () => sensorColours && sensorThresholdColorsSupported(b.precision);
+            const supported = () => actionColours || simpleSupported() ||
+                (canUseRules && sensorColorRulesSupported(b.precision, extended));
             let mode = savedRules || !simpleSupported() ? "rules" : "thresholds";
             let colourTab: "static" | "conditional" = saved || savedRules ? "conditional" : "static";
             const useRules = () => mode === "rules" || !simpleSupported();
@@ -993,13 +1024,13 @@ export function createButtonSettingsFeature(
             const simpleValue = () => [lower.value, upper.value, ...colours.map(({ colour }) => colour.value)].join("/");
             const thresholdsReady = () => validLower() && validUpper() && colours.every(({ colour }) => colour.value);
             const renderTestCard = (sample: string | null) => {
-                const preview: any = cardRegistry.definitions.sensor?.renderPreview?.(b, {
+                const preview: any = cardRegistry.definitions[b.type]?.renderPreview?.(b, {
                     escHtml, cardSize: CARD_SIZE_SINGLE, sensorSampleValue: sample,
                 });
                 return (preview?.iconHtml || "") + (preview?.labelHtml || "");
             };
             const normalColour = (fallback: string) => {
-                const theme = defaultCardBackgroundColor("sensor", state);
+                const theme = defaultCardBackgroundColor(b.type, state);
                 return fallback === "theme" ? theme : fallback || configOptionValue(b.options, "card_off_color") || theme;
             };
             const thresholdTest = createSensorColorTest(idPrefix + "threshold-colour", fields, true, renderTestCard);
@@ -1013,7 +1044,8 @@ export function createButtonSettingsFeature(
                 thresholdTest.show(message, match?.color, match?.color || normalColour(""));
             }
             const rulesEditor = createSensorColorRulesEditor(idPrefix, advanced, fields, entityInput, updateThresholds,
-                extended, renderTestCard, normalColour);
+                extended, renderTestCard, normalColour,
+                actionColours ? "Use the State Entity or Action Entity" : undefined);
             const validRules = () => canUseRules && advanced.rules.length > 0 &&
                 advanced.rules.every(rule => validSensorColorRule(rule) &&
                     (extended || !extendedSensorColorCondition(rule.condition))) && (extended || !advanced.fallback);
@@ -1066,12 +1098,12 @@ export function createButtonSettingsFeature(
             function updateThresholds() {
                 b.options = setConfigOptionValue(b.options, SENSOR_THRESHOLD_COLORS_OPTION, simpleActive() ? simpleValue() : "");
                 b.options = setConfigOptionValue(b.options, SENSOR_COLOR_RULES_OPTION,
-                    rulesActive() ? encodeSensorColorRules(advanced, !sensorColorRulesSupported(b.precision)) : "");
+                    rulesActive() ? encodeSensorColorRules(advanced, sensorColours && !sensorColorRulesSupported(b.precision)) : "");
                 if (!simpleActive() || validUpper()) clearFieldError(upper);
                 if (validRules()) clearFieldError(rulesEditor.rules);
                 saveField("options", b.options);
                 refreshThresholdTest();
-                renderPreview();
+                preview.renderDraft();
             }
 
             syncThresholdVisibility = () => {
@@ -1134,7 +1166,7 @@ export function createButtonSettingsFeature(
                 updateThresholds();
             };
         }
-        groupCardSettingsFields(panel, idPrefix);
+        groupedSettings = groupCardSettingsFields(panel, idPrefix);
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {

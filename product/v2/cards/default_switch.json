@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": ["light", "switch", "input_boolean", "fan"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "reading"], "defaultValue": "off", "omitDefault": true},
     { "name": "large_numbers", "label": "Large Active Display Numbers", "kind": "flag", "omitDefault": true },
     { "name": "confirmation_mode", "label": "Confirmation Required", "kind": "choice", "values": ["", "off", "on", "both"], "defaultValue": "", "omitDefault": true, "storage": ["confirm_off", "confirm_on"] },
     { "name": "on_pattern", "label": "On State Pattern", "kind": "choice", "values": ["", "stripes"], "defaultValue": "", "omitDefault": true },
@@ -23,7 +24,7 @@
       "options": { "policy": "hook", "hook": "normalize_switch_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["large_numbers", "on_pattern", "confirm_off", "confirm_on", "confirm_message", "confirm_yes", "confirm_no"],
+    "canonicalOptionOrder": ["supporting_information", "large_numbers", "on_pattern", "confirm_off", "confirm_on", "confirm_message", "confirm_yes", "confirm_no"],
     "optionHook": "normalize_switch_options"
   },
   "default": {

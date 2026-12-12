@@ -13,6 +13,7 @@
 #include "button_grid_subpage_parser.h"
 #include "button_grid_weather_daily_data.h"
 #include "lvgl.h"
+#include "lvgl_object_flags.h"
 #include "modal_draw_retirement_probe.h"
 #include "modal_test_router.h"
 #include "page_forecast_runtime.h"
@@ -104,6 +105,7 @@ const char* weather_icon_for_state(const std::string&) {
   return "I";
 }
 static bool fahrenheit = false;
+bool display_forecast_low_first() { return false; }
 bool display_temperature_uses_fahrenheit() { return fahrenheit; }
 // @production-temperature-function temperature_unit_trim
 // @production-temperature-function temperature_unit_lower
@@ -152,7 +154,7 @@ Shell control_modal_open_shell(ControlModalKind kind, lv_obj_t* owner, int, cons
   assert(owner && lv_obj_has_flag(owner, LV_OBJ_FLAG_HIDDEN));
   assert(lv_obj_get_style_radius(owner, LV_PART_MAIN) == 12);
   auto* overlay = lv_obj_create(lv_layer_top());
-  auto* panel = lv_obj_create(overlay);
+  auto* panel = modal_test_create_panel(overlay);
   close_button = lv_button_create(panel);
   lv_obj_add_event_cb(
       close_button,
@@ -169,6 +171,7 @@ Shell control_modal_open_shell(ControlModalKind kind, lv_obj_t* owner, int, cons
 }
 // @production-function weather_daily_modal_container
 // @production-function weather_daily_modal_number
+// @production-function weather_daily_modal_labeled_value
 // @production-function weather_daily_modal_conditions
 // @production-function weather_daily_modal_refresh_status
 // @production-function weather_daily_modal_reserve_columns
@@ -333,19 +336,19 @@ void test_weather_modal() {
         const auto requests_before = requests.starts, retained = arena.live.size();
         const auto widget_bytes = lv_live_bytes;
         for (int change = 0; change < 100; ++change) {
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
           coordinator.inside = true;
           fahrenheit = true;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
           coordinator.inside = false;
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "68°/50°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 68°/50°");
           fahrenheit = false;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
           assert(weather_daily_modal().columns[0].button == column && forecasts.revision() == revision &&
                  requests.starts == requests_before && arena.live.size() == retained && lv_live_bytes == widget_bytes);
         }
@@ -442,6 +445,7 @@ void test_weather_modal() {
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
+  lv_obj_create(lv_screen_active());  // Dashboard card beneath the modal.
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_weather_modal();

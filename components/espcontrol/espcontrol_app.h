@@ -64,6 +64,7 @@ class EspControlApp : public esphome::Component {
     configuration_text_refresh_pending_ = true;
   }
   void set_panel_config_device_profile(const char *device_profile);
+  void set_gpio_relay_pin_mask(uint32_t pin_mask) { gpio_relay_pin_mask_ = pin_mask; }
   void set_panel_config_button_order(configuration::PanelConfigField *button_order);
   void set_panel_config_button_on_color(configuration::PanelConfigField *button_on_color);
   void set_panel_config_button(
@@ -103,6 +104,7 @@ class EspControlApp : public esphome::Component {
   };
 
   const char *panel_config_device_profile_{nullptr};
+  uint32_t gpio_relay_pin_mask_{0};
   configuration::PanelConfigField *panel_config_button_order_{nullptr};
   configuration::PanelConfigField *panel_config_button_on_color_{nullptr};
   std::array<PanelConfigTextSources, configuration::PANEL_CONFIG_TEXT_SLOT_COUNT> panel_config_button_texts_{};

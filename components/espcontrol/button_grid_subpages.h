@@ -57,7 +57,8 @@ inline std::string decode_compact_subpage_field(const std::string &value, size_t
 }
 
 inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
-  // Shared colours must survive the card-specific option cleanup below.
+  // Shared options must survive the card-specific option cleanup below.
+  const auto original_options = b.options;
   const std::string card_colors = card_color_options_normalized(b.options);
   b.options = options_without_card_colors(b.options);
   if (brightness_slider_type(b.type) && !b.sensor.empty()) b.sensor.clear();
@@ -196,6 +197,9 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
     b.options = light_control_card_options_normalized(b.options);
   }
   if (b.type == "subpage") {
+    if (normalize_subpage_kind(cfg_option_value(b.options, "subpage_kind")) == "sensor") {
+      normalize_saved_config_subpage_fields(b);
+    }
     b.options = subpage_card_options_normalized(b.options, b.sensor, b.precision);
   }
   if (b.type == "option_select") {
@@ -226,19 +230,22 @@ inline SubpageBtn normalize_subpage_btn(SubpageBtn b) {
   ParsedCfg p;
   p.type = b.type;
   p.precision = b.precision;
-  if (!b.type.empty() && b.type != "action" && b.type != "alarm" &&
+  if (b.type == "timer") {
+    b.options = card_supporting_information_options("timer", b.options);
+  } else if (!b.type.empty() && b.type != "action" && b.type != "alarm" &&
       b.type != "alarm_action" &&
       !climate_card_type(b.type) && b.type != "cover" && b.type != "garage" && b.type != "gate" &&
       b.type != "webhook" && b.type != "wifi_qr" && b.type != "wifi_qr_card" &&
       b.type != "sensor" && b.type != "door_window" && b.type != "presence" &&
       b.type != "subpage" && b.type != "light_control" && b.type != "media" &&
-      b.type != "image" && b.type != "weather" &&
+      b.type != "image" && b.type != "weather" && b.type != "flights" &&
       !fan_card_type(b.type) && !card_large_numbers_supported(p)) {
     b.options.clear();
   }
   if (b.type == "sensor") {
     b.options = sensor_card_options_normalized(b.options, b.precision);
   }
+  retain_additional_card_supporting_information(b.options, b.type, b.sensor, b.precision, original_options);
   if (!card_colors.empty()) {
     if (!b.options.empty()) b.options += ",";
     b.options += card_colors;

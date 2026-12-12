@@ -64,13 +64,18 @@ export function createControlsFieldsFeature(
         setSensorLargeNumbersEnabled,
     } = sensorOptions;
     // ── Settings helpers ───────────────────────────────────────────────────
+    let nextCardId = 0;
     function makeCollapsibleCard(this: any, title?: any, bodyElement?: any, defaultCollapsed?: any, badgeElement?: any, actionElement?: any) {
         var card: any = document.createElement("div");
         card.className = "card";
         var header: any = document.createElement("div");
         header.className = "card-header";
         var h3: any = document.createElement("h3");
-        h3.textContent = title;
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.textContent = title;
+        toggle.setAttribute("aria-expanded", String(!defaultCollapsed));
+        h3.appendChild(toggle);
         var rightWrap: any = document.createElement("div");
         rightWrap.className = "card-header-right";
         var chevron: any = createDisclosureChevron("card-chevron");
@@ -83,12 +88,17 @@ export function createControlsFieldsFeature(
         header.appendChild(rightWrap);
         var body: any = document.createElement("div");
         body.className = "card-body";
+        body.id = "sp-card-body-" + ++nextCardId;
+        toggle.setAttribute("aria-controls", body.id);
         body.appendChild(bodyElement);
         card.appendChild(header);
         card.appendChild(body);
         if (defaultCollapsed)
             card.classList.add("collapsed");
-        header.onclick = function (this: any) { card.classList.toggle("collapsed"); };
+        header.onclick = () => {
+            const collapsed = card.classList.toggle("collapsed");
+            toggle.setAttribute("aria-expanded", String(!collapsed));
+        };
         return card;
     }
     function fieldLabel(this: any, text?: any, forId?: any) {
@@ -561,7 +571,7 @@ export function createControlsFieldsFeature(
         options = options || {};
         return {
             iconHtml: cardIconHtml(cardIconSlug(b, helpers, options.iconFallback, options.iconField), options.iconExtraHtml || ""),
-            labelHtml: cardBadgeLabelHtml(helpers, options.label || "Configure", options.badge),
+            labelHtml: cardBadgeLabelHtml(helpers, options.label || "Configure", options.badge, options.sublabel),
             labelEditable: options.labelEditable !== false,
         };
     }
@@ -570,33 +580,68 @@ export function createControlsFieldsFeature(
         el.className = "sp-cond-field";
         return el;
     }
-    function createRangeSlider(this: any, label?: any, initial?: any, postName?: any) {
-        var wrap: any = document.createElement("div");
+    function createRangeSlider(this: any, label?: any, initial?: any, postName?: any, percentInputId?: string) {
+        const wrap = document.createElement("div");
         wrap.className = "sp-field";
-        wrap.appendChild(fieldLabel(label));
-        var row: any = document.createElement("div");
+        wrap.appendChild(fieldLabel(label, percentInputId));
+        const row = document.createElement("div");
         row.className = "sp-range-row";
-        var range: any = document.createElement("input");
+        const range = document.createElement("input");
         range.type = "range";
         range.className = "sp-range";
-        range.min = "10";
+        range.min = percentInputId ? "1" : "10";
         range.max = "100";
-        range.step = "5";
+        range.step = percentInputId ? "1" : "5";
         range.value = String(initial);
-        var val: any = document.createElement("span");
+        range.setAttribute("aria-label", label);
+        const val = document.createElement("span");
         val.className = "sp-range-val";
-        val.textContent = initial + "%";
-        range.addEventListener("input", function (this: any) { val.textContent = this.value + "%"; });
-        range.addEventListener("change", function (this: any) {
+        function postValue() {
             if (typeof postName === "function")
-                postName(this.value);
+                postName(range.value);
             else if (postName)
-                requestApi.postNumber(postName, this.value);
-        });
-        row.appendChild(range);
-        row.appendChild(val);
+                requestApi.postNumber(postName, range.value);
+        }
+        const percent = percentInputId ? document.createElement("input") : null;
+        if (percent && percentInputId) {
+            percent.id = percentInputId;
+            percent.type = "number";
+            percent.inputMode = "numeric";
+            percent.className = "sp-input sp-percent-input";
+            percent.min = range.min;
+            percent.max = range.max;
+            percent.step = range.step;
+            percent.required = true;
+            percent.setAttribute("aria-label", label + " (%)");
+            percent.value = range.value;
+            val.append(percent, "%");
+            percent.addEventListener("change", () => {
+                if (percent.validity.valid) {
+                    range.value = percent.value;
+                    postValue();
+                }
+                percent.value = range.value;
+            });
+            percent.addEventListener("blur", () => { percent.value = range.value; });
+            percent.addEventListener("keydown", event => {
+                if (event.key === "Enter") percent.blur();
+            });
+        } else {
+            val.textContent = initial + "%";
+        }
+        function setValue(value: number | string) {
+            range.value = String(value);
+            if (percent) {
+                if (document.activeElement !== percent) percent.value = range.value;
+            } else {
+                val.textContent = range.value + "%";
+            }
+        }
+        range.addEventListener("input", () => setValue(range.value));
+        range.addEventListener("change", postValue);
+        row.append(range, val);
         wrap.appendChild(row);
-        return { wrap: wrap, range: range, val: val };
+        return { wrap, range, val, setValue };
     }
     return {
         makeCollapsibleCard, fieldLabel, textInput, fieldWithControl, optionValue, optionLabel,

@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "button_grid_card_runtime.h"
+#include "button_grid_config_options.h"
 #include "media_control_tabs.h"
 #include "button_grid_string.h"
 #include "config_field_decode.h"
@@ -74,6 +75,7 @@ constexpr const char *MEDIA_SPEAKER_GROUP_ENTITY_OPTION = card_runtime_option_na
 constexpr const char *MEDIA_PLAYLIST_CONTENT_ID_OPTION = card_runtime_option_name_playlist_content_id();
 constexpr const char *MEDIA_PLAYLIST_CONTENT_TYPE_OPTION = card_runtime_option_name_playlist_content_type();
 constexpr const char *MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION = card_runtime_option_name_playlist_player_source();
+constexpr const char *MEDIA_PLAYLIST_PLAYER_LABEL_OPTION = card_runtime_option_name_playlist_player_label();
 // Extract the Nth semicolon-delimited field from a config string
 inline std::string cfg_field(const std::string &cfg, int idx) {
   size_t start = 0;
@@ -159,31 +161,76 @@ inline bool sensor_card_local_sensor(const ParsedCfg &p) {
   return p.type == "sensor" && p.sensor == "local";
 }
 
-inline bool cfg_option_token_present(const std::string &options, const char *name) {
-  if (!name || !*name || options.empty()) return false;
-  size_t start = 0;
-  while (start <= options.length()) {
-    size_t end = options.find(',', start);
-    if (end == std::string::npos) end = options.length();
-    if (options.compare(start, end - start, name) == 0) return true;
-    start = end + 1;
-  }
-  return false;
+inline std::string card_supporting_information(std::string_view type, const std::string &options) {
+  const auto* default_value = card_runtime_supporting_information_default(type);
+  if (!*default_value) return "";
+  const auto value = cfg_option_value(options, "supporting_information");
+  if (value == "off" ||
+      (type == "light_control" && (value == "brightness" || value == "temperature" || value == "power")) ||
+      (type == "fan_control" && (value == "speed" || value == "preset" || value == "power")) ||
+      (type == "timer" && (value == "status" || value == "finishes_at")) ||
+      (type == "media" && value == "state"))
+    return value;
+  return default_value;
 }
 
-inline std::string cfg_option_value(const std::string &options, const char *name) {
-  if (!name || !*name || options.empty()) return "";
-  std::string prefix = std::string(name) + "=";
-  size_t start = 0;
-  while (start <= options.length()) {
-    size_t end = options.find(',', start);
-    if (end == std::string::npos) end = options.length();
-    if (options.compare(start, prefix.length(), prefix) == 0) {
-      return decode_compact_field(options.substr(start + prefix.length(), end - start - prefix.length()));
-    }
-    start = end + 1;
-  }
+inline std::string card_supporting_information_options(std::string_view type, const std::string &options) {
+  const auto mode = card_supporting_information(type, options);
+  return mode == card_runtime_supporting_information_default(type) ? "" : "supporting_information=" + mode;
+}
+
+inline std::string robot_battery_entity(const std::string &options) {
+  const auto entity = cfg_option_value(options, "battery_entity");
+  return entity.size() > 7 && entity.compare(0, 7, "sensor.") == 0 &&
+         entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", 7) == std::string::npos
+             ? entity : "";
+}
+
+inline std::string additional_card_supporting_information(
+    std::string_view type, std::string_view sensor, std::string_view precision, const std::string &options) {
+  const auto mode = cfg_option_value(options, "supporting_information");
+  if (mode.empty()) return "";
+  if (mode == "reading" &&
+      ((type.empty() && !sensor.empty()) ||
+       (type == "action" && !cfg_option_value(options, "state_entity").empty()) ||
+       (type == "subpage" && !sensor.empty() && sensor != "indicator") ||
+       type == "sensor" || type == "local_sensor")) return mode;
+  if (mode == "off" && (type == "light_brightness" || type == "light_temperature" ||
+      type == "fan_speed" || type == "fan_preset" || type == "fan_direction" || type == "slider" || type == "option_select" ||
+      ((type == "vacuum" || type == "lawn_mower") && sensor == "status") ||
+      (type == "action" && (sensor == "select.select_option" || sensor == "input_select.select_option"))))
+    return mode;
+  if (type == "media" && sensor == "playlist" && (mode == "source" || mode == "player" || mode == "media_type"))
+    return mode;
+  if ((mode == "state" && type == "media" && (sensor == "play_pause" || sensor == "position")) ||
+      (mode == "group" && type == "media" && sensor == "speaker_group") ||
+      (mode == "track_title" && type == "media" && sensor == "position") ||
+      ((mode == "age" || mode == "image_age") && type == "image") ||
+      ((mode == "temperature" || mode == "apparent_temperature" || mode == "humidity") &&
+       type == "weather" && precision.empty()) ||
+      (mode == "battery" && (type == "vacuum" || type == "lawn_mower"))) return mode;
+  const bool cover_button = type == "cover" && (sensor == "toggle" || sensor == "open" ||
+      sensor == "close" || sensor == "stop" || sensor == "set_position");
+  if (mode == "position" && cover_button) return mode;
+  if (mode == "status" && (cover_button ||
+      type == "fan_switch" || type == "fan_direction" || type == "fan_oscillate" ||
+      type == "light_switch" || type == "alarm_action" ||
+      (type == "lock" && (sensor == "lock" || sensor == "unlock")) ||
+      (type == "internal" && sensor != "push") ||
+      ((type == "vacuum" || type == "lawn_mower") && sensor != "status"))) return mode;
   return "";
+}
+
+inline void retain_additional_card_supporting_information(
+    std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
+    const std::string &original) {
+  const auto mode = additional_card_supporting_information(type, sensor, precision, original);
+  if ((type == "vacuum" || type == "lawn_mower") && robot_battery_entity(options).empty()) {
+    const auto battery = robot_battery_entity(original);
+    if (!battery.empty()) options += (options.empty() ? "" : ",") + std::string("battery_entity=") + battery;
+  }
+  if (!mode.empty() && cfg_option_value(options, "supporting_information").empty())
+    options = "supporting_information=" + mode + (options.empty() ? "" : "," + options);
 }
 
 inline std::string normalize_card_color_value(std::string value) {
@@ -326,11 +373,12 @@ inline void append_media_control_tabs_option(std::string &out, const std::string
 inline std::string media_card_options_normalized(const std::string &options,
                                                  const std::string &mode) {
   if (mode == "control_modal") {
-    std::string out;
+    std::string out = card_supporting_information_options("media", options);
     const std::string power_entity = trim_saved_option_value(
       cfg_option_value(options, MEDIA_POWER_ENTITY_OPTION));
     if (!power_entity.empty()) {
-      out = std::string(MEDIA_POWER_ENTITY_OPTION) + "=" + encode_compact_field(power_entity);
+      if (!out.empty()) out += ',';
+      out += std::string(MEDIA_POWER_ENTITY_OPTION) + "=" + encode_compact_field(power_entity);
     }
     append_media_control_tabs_option(out, options);
     std::string speaker_group_entity = trim_saved_option_value(
@@ -388,6 +436,11 @@ inline std::string media_card_options_normalized(const std::string &options,
     if (!player_source.empty()) {
       if (!out.empty()) out += ",";
       out += std::string(MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION) + "=" + encode_compact_field(player_source);
+    }
+    const auto player_label = trim_saved_option_value(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION));
+    if (!player_label.empty()) {
+      if (!out.empty()) out += ",";
+      out += std::string(MEDIA_PLAYLIST_PLAYER_LABEL_OPTION) + "=" + encode_compact_field(player_label);
     }
     return out;
   }
@@ -559,8 +612,12 @@ inline std::string normalize_light_control_tabs_value(const std::string &value) 
 inline std::string light_control_card_options_normalized(const std::string &options) {
   std::string tabs = normalize_light_control_tabs_value(
     cfg_option_value(options, LIGHT_CONTROL_TABS_OPTION));
-  if (tabs == card_runtime_light_control_tabs_default()) return "";
-  return std::string(LIGHT_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  std::string out = card_supporting_information_options("light_control", options);
+  if (tabs != card_runtime_light_control_tabs_default()) {
+    if (!out.empty()) out += ',';
+    out += std::string(LIGHT_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  }
+  return out;
 }
 
 inline bool cover_control_tab_token_valid(const std::string &value) {
@@ -588,11 +645,20 @@ inline std::string normalize_cover_control_tabs_value(const std::string &value) 
 
 inline std::string cover_card_options_normalized(const std::string &options,
                                                  const std::string &mode) {
-  if (!card_runtime_cover_modal_mode(mode)) return "";
-  std::string tabs = normalize_cover_control_tabs_value(
-    cfg_option_value(options, COVER_CONTROL_TABS_OPTION));
-  if (tabs == card_runtime_cover_control_tabs_default()) return "";
-  return std::string(COVER_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  const bool modal = card_runtime_cover_modal_mode(mode);
+  if (!modal && !mode.empty() && mode != "tilt") return "";
+  std::string out;
+  const auto display = cfg_option_value(options, LABEL_DISPLAY_OPTION);
+  if (display == "off" || (modal && (display == "tilt" || display == "status")))
+    out = std::string(LABEL_DISPLAY_OPTION) + "=" + display;
+  if (modal) {
+    const auto tabs = normalize_cover_control_tabs_value(cfg_option_value(options, COVER_CONTROL_TABS_OPTION));
+    if (tabs != card_runtime_cover_control_tabs_default()) {
+      if (!out.empty()) out += ',';
+      out += std::string(COVER_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+    }
+  }
+  return out;
 }
 
 inline bool climate_control_tab_token_valid(const std::string &value) {
@@ -662,9 +728,10 @@ inline std::string fan_control_card_options_normalized(const std::string &option
   std::string default_tabs = FAN_CONTROL_DEFAULT_TABS_VALUE;
   if (!light_entity.empty()) default_tabs += "|light";
   if (tabs_value.empty()) tabs = default_tabs;
-  std::string out;
+  std::string out = card_supporting_information_options("fan_control", options);
   if (!light_entity.empty()) {
-    out = std::string(FAN_LIGHT_ENTITY_OPTION) + "=" + encode_compact_field(light_entity);
+    if (!out.empty()) out += ',';
+    out += std::string(FAN_LIGHT_ENTITY_OPTION) + "=" + encode_compact_field(light_entity);
   }
   if (tabs != default_tabs) {
     if (!out.empty()) out += ",";
@@ -926,18 +993,22 @@ inline std::optional<uint32_t> sensor_color_for_state(const std::vector<SensorCo
   return std::nullopt;
 }
 
+inline bool append_card_color_rules(std::string &out, const std::string &options,
+                                    bool extended = false) {
+  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
+  if (parse_sensor_color_rules(advanced).rules.empty()) return false;
+  if (extended && advanced[0] == '1') {
+    advanced[0] = '2';
+    advanced.insert(advanced.find('/', 2) + 1, "/");
+  }
+  if (!out.empty()) out += ",";
+  out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
+  return true;
+}
+
 inline void append_sensor_color_options(std::string &out, const std::string &options,
                                          const std::string &precision) {
-  auto advanced = cfg_option_value(options, SENSOR_COLOR_RULES_OPTION);
-  if (!parse_sensor_color_rules(advanced).rules.empty()) {
-    if ((precision == "icon" || precision == "time") && advanced[0] == '1') {
-      advanced[0] = '2';
-      advanced.insert(advanced.find('/', 2) + 1, "/");
-    }
-    if (!out.empty()) out += ",";
-    out += std::string(SENSOR_COLOR_RULES_OPTION) + "=" + encode_compact_field(advanced);
-    return;
-  }
+  if (append_card_color_rules(out, options, precision == "icon" || precision == "time")) return;
   const auto thresholds = normalized_sensor_threshold_colors(options, precision);
   if (!thresholds.empty()) {
     if (!out.empty()) out += ",";
@@ -1053,11 +1124,17 @@ inline const char *door_window_open_icon_name(const std::string &subtype) {
 }
 
 inline std::string door_window_card_options_normalized(const std::string &options) {
-  return cfg_option_token_present(options, "active_color") ? "active_color" : "";
+  std::string out;
+  for (const auto* key : {"active_color", "show_status"}) {
+    if (!cfg_option_token_present(options, key)) continue;
+    if (!out.empty()) out += ',';
+    out += key;
+  }
+  return out;
 }
 
 inline std::string presence_card_options_normalized(const std::string &options) {
-  return cfg_option_token_present(options, "active_color") ? "active_color" : "";
+  return door_window_card_options_normalized(options);
 }
 
 inline std::string normalize_climate_label_display(const std::string &value) {
@@ -1360,6 +1437,8 @@ inline std::string action_card_options_normalized(const std::string &options,
       append_config_token(out, "confirm_no=" + encode_compact_field(no));
     }
   }
+  if (action != "local" && !action_card_option_select_action(action))
+    append_card_color_rules(out, options);
   return out;
 }
 
@@ -1558,7 +1637,8 @@ inline const char *saved_config_subpage_default_icon(const std::string &kind) {
   return "";
 }
 
-inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
+template<typename CardConfig>
+inline void normalize_saved_config_subpage_fields(CardConfig &p) {
   const std::string kind = normalize_subpage_kind(cfg_option_value(p.options, "subpage_kind"));
   if (kind.empty()) return;
   const char *label_key = saved_config_subpage_default_label_key(kind);
@@ -1568,9 +1648,20 @@ inline void normalize_saved_config_subpage_fields(ParsedCfg &p) {
   }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
   p.icon_on = "Auto";
+  if (kind == "sensor") {
+    if (p.sensor.empty() || p.sensor == "indicator") {
+      p.sensor = p.entity;
+    }
+    if (p.precision.empty() &&
+        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0)) {
+      p.precision = "text";
+    }
+    p.entity.clear();
+    return;
+  }
   p.sensor = "indicator";
   p.unit.clear();
-  p.precision.clear();
+  if (kind != "cover" || p.precision != "position") p.precision.clear();
 }
 
 inline std::string normalize_saved_config_subpage_options(
@@ -1579,6 +1670,7 @@ inline std::string normalize_saved_config_subpage_options(
 }
 
 inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
+  const auto original_options = p.options;
   const std::string card_colors = card_color_options_normalized(p.options);
   p.options = options_without_card_colors(p.options);
   migrate_saved_config_action_legacy(p);
@@ -1607,7 +1699,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
       p, normalize_saved_config_date_time_fields, date_time_card_options_normalized);
   normalize_saved_config_light_control(p, normalize_saved_config_light_control_options);
   normalize_saved_config_subpage(
-      p, normalize_saved_config_subpage_fields, normalize_saved_config_subpage_options);
+      p, normalize_saved_config_subpage_fields<ParsedCfg>, normalize_saved_config_subpage_options);
   normalize_saved_config_action(p, normalize_saved_config_action_fields,
                                 action_card_options_normalized);
   if (migrate_saved_config_vacuum_legacy(p)) {
@@ -1640,6 +1732,8 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
       if (!p.options.empty()) p.options += ",";
       p.options += "icon_source=custom";
     }
+  } else if (p.type == "timer") {
+    p.options = card_supporting_information_options("timer", p.options);
   } else if (!normalized_saved_static && !normalized_saved_fan && !normalized_saved_mower && !normalized_saved_occupancy && !normalized_saved_access && !p.type.empty() && p.type != "action" && p.type != "alarm" && p.type != "alarm_action" && !climate_card_type(p.type) && p.type != "webhook" && p.type != "sensor" && p.type != "media" && p.type != "subpage" && p.type != "image" && p.type != "wifi_qr" && p.type != "wifi_qr_card" && p.type != "light_control" && p.type != "vacuum" && p.type != "weather" && !card_large_numbers_supported(p)) {
     p.options.clear();
   }
@@ -1650,6 +1744,7 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   normalize_saved_config_sensor(p, was_legacy_text_sensor,
                                 normalize_saved_config_sensor_fields,
                                 sensor_card_options_normalized);
+  retain_additional_card_supporting_information(p.options, p.type, p.sensor, p.precision, original_options);
   if (!card_colors.empty()) {
     if (!p.options.empty()) p.options += ",";
     p.options += card_colors;
@@ -1717,6 +1812,16 @@ inline bool media_control_card_show_volume_number(const ParsedCfg &p) {
 inline std::string action_card_state_entity(const ParsedCfg &p) {
   if (action_card_local_action(p)) return "";
   return p.type == "action" ? cfg_option_value(p.options, "state_entity") : "";
+}
+
+inline SensorColorRules action_card_color_rules(const ParsedCfg &p,
+                                                const std::string &state_entity) {
+  if (p.type != "action" || action_card_local_action(p) || action_card_option_select(p)) return {};
+  auto rules = parse_sensor_color_rules(cfg_option_value(p.options, SENSOR_COLOR_RULES_OPTION));
+  if (rules.rules.empty()) return {};
+  if (rules.entity.empty()) rules.entity = state_entity.empty() ? p.entity : state_entity;
+  if (rules.entity.empty() || !valid_sensor_color_entity(rules.entity)) return {};
+  return rules;
 }
 
 inline std::string action_card_state_unit(const ParsedCfg &p) {

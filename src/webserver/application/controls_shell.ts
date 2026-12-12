@@ -1,5 +1,6 @@
 import type { AppState } from "../state/types";
 import type { UiRuntimeState } from "./state";
+import { DIAGNOSTICS_CARD_ID, DIAGNOSTICS_HASH } from "./settings_diagnostics";
 
 export function renderPanelBrand(brand: Element, document: Document, name?: string): void {
     brand.textContent = "";
@@ -120,7 +121,14 @@ export function createControlsShellFeature(
             document.body.insertBefore(root, document.body.firstChild);
         }
         els.root = root;
-        switchTab("screen");
+        for (const page of [els.screenPage, els.settingsPage, els.devicePage]) {
+            page.setAttribute("role", "tabpanel");
+            page.setAttribute("aria-labelledby", page.id.replace("sp-", "sp-tab-"));
+        }
+        const openDiagnostics = document.defaultView?.location.hash === DIAGNOSTICS_HASH;
+        switchTab(openDiagnostics ? "device" : "screen");
+        if (openDiagnostics)
+            root.querySelector(`#${DIAGNOSTICS_CARD_ID} .card-header`)?.click();
     }
     function buildHeader(this: any, parent?: any) {
         var header: any = document.createElement("div");
@@ -132,19 +140,36 @@ export function createControlsShellFeature(
         var nav: any = document.createElement("nav");
         nav.className = "sp-nav";
         nav.setAttribute("aria-label", "Primary");
-        var tabs: any = [
+        const tabList = document.createElement("div");
+        tabList.setAttribute("role", "tablist");
+        tabList.setAttribute("aria-label", "Configuration");
+        nav.appendChild(tabList);
+        const tabs = [
             { id: "screen", label: "Layout" },
             { id: "settings", label: "Screen" },
             { id: "device", label: "System" },
         ];
-        tabs.forEach(function (this: any, t?: any) {
-            var tab: any = document.createElement("div");
+        tabs.forEach((t, index) => {
+            const tab = document.createElement("button");
+            tab.type = "button";
+            tab.id = "sp-tab-" + t.id;
+            tab.setAttribute("aria-controls", "sp-" + t.id);
             tab.className = "sp-tab";
             tab.setAttribute("role", "tab");
             tab.setAttribute("aria-selected", "false");
             tab.textContent = t.label;
             tab.addEventListener("click", function (this: any) { switchTab(t.id); });
-            nav.appendChild(tab);
+            tab.addEventListener("keydown", event => {
+                const next = event.key === "ArrowRight" ? index + 1 :
+                    event.key === "ArrowLeft" ? index - 1 :
+                    event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : null;
+                if (next === null) return;
+                event.preventDefault();
+                const target = tabs[(next + tabs.length) % tabs.length]!;
+                switchTab(target.id);
+                els["tab_" + target.id].focus();
+            });
+            tabList.appendChild(tab);
             els["tab_" + t.id] = tab;
         });
         var docsLink: any = document.createElement("a");
@@ -256,6 +281,7 @@ export function createControlsShellFeature(
         if (els.root)
             els.root.setAttribute("data-active-tab", tab);
         ["screen", "settings", "device"].forEach(function (this: any, t?: any) {
+            els["tab_" + t].tabIndex = tab === t ? 0 : -1;
             els["tab_" + t].className = "sp-tab" + (tab === t ? " active" : "");
             els["tab_" + t].setAttribute("aria-selected", tab === t ? "true" : "false");
         });

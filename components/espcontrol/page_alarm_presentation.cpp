@@ -65,8 +65,11 @@ void PageAlarmPresentation::reset_tracking(bool close_auto) {
 }
 void PageAlarmPresentation::loop() {
   if (running_) return;
-  state_.loop();
   acknowledgements_.loop();
+  present();
+}
+void PageAlarmPresentation::present() {
+  if (running_) return;
   if (!port_.ready()) return;
   struct Guard {
     bool& flag;
@@ -122,6 +125,16 @@ void PageAlarmPresentation::loop() {
       attempted_ = true;
     } else {
       const auto retired = modal_.last_retirement();
+      // The display takeover can close a PIN keypad and cancel the countdown
+      // request in the same frame. Retry that request without reopening a
+      // countdown the user explicitly closed.
+      const bool pin_handoff =
+          retired.reason == PageModalClose::TAKEOVER &&
+          retired.policy == ControlModalDismissPolicy::DISMISS &&
+          (retired.token.kind == ControlModalKind::ALARM_PIN || retired.token.kind == ControlModalKind::ALARM_CONTROL) &&
+          retired.token.configuration == origin_.generation && retired.source_revision == events &&
+          ((watched_.opening && retired.token.opening == watched_.opening) ||
+           (pending_ && modal_.pending_request() != pending_));
       const auto closed_after_report = [&](uint64_t opening) {
         return opening && retired.token.opening == opening && retired.source_revision == events &&
                (retired.reason == PageModalClose::USER || retired.reason == PageModalClose::SWITCH ||
@@ -153,6 +166,10 @@ void PageAlarmPresentation::loop() {
         // after the close may retry immediately; failed setup waits for one.
         if (retired.source_revision == events || !refreshed) attempted_ = true;
       }
+      if (pin_handoff) {
+        attempted_ = false;
+        suppressed_ = false;
+      }
       if (!suppressed_ && port_.connected() && !attempted_) {
         attempted_ = true;
         if (modal_.request_card(origin_, ControlModalKind::ALARM_CONTROL)) {
@@ -164,7 +181,7 @@ void PageAlarmPresentation::loop() {
     set_critical(!suppressed_);
   }
   if (publication_ != publication || !active_ || !port_.connected()) return;
-  const auto failure = acknowledgements_.take_failure();
+  const auto failure = acknowledgements_.take_pending_failure();
   if (failure.valid && failure.origin.generation == generation_ &&
       failure.connection == port_.connection_generation()) {
     ++feedback_;

@@ -3,6 +3,7 @@ import type { PanelConfigDocument } from "../model/panel_config";
 import { aiLayoutAccessEnabled } from "../model/ai_layout_access";
 import type { NativePanelConfigController } from "../controllers/native_panel_config_controller";
 import { buildResetSettings } from "./settings_reset_section";
+import { buildDiagnosticsCard } from "./settings_diagnostics";
 import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
@@ -27,10 +28,12 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
+    buildWifiCard?(): HTMLElement;
     buildIdentityCard?(): HTMLElement;
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
+    copyLayout(): void;
 }
 
 export interface SettingsSystemSectionFeature {
@@ -45,7 +48,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
+    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate" | "postSwitch">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
@@ -234,6 +237,9 @@ export function createSettingsSystemSectionFeature(
         var importBtn: any = createActionButton("sp-backup-btn", "Import", "upload");
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
+        const copyLayout = createActionButton("sp-backup-btn", "Copy layout", "content-copy");
+        copyLayout.addEventListener("click", actions.copyLayout);
+        backupRow.appendChild(copyLayout);
         backupBody.appendChild(backupRow);
         var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
         var fwBody: any = document.createElement("div");
@@ -604,10 +610,12 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant Settings", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
         return {
+            wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
+            diagnosticsCard: buildDiagnosticsCard(makeCollapsibleCard, createActionButton, toggleRow, requestApi.postSwitch),
             aiLayoutAccessCard: buildAiLayoutAccessCard(),
             resetCard: buildResetSettings(actions.exportBackup, makeCollapsibleCard, infoPanel),
             firmwareCard: firmwareCard,

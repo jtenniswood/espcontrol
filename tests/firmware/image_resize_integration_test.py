@@ -14,7 +14,7 @@ artwork_implementation = (component / "artwork_image.cpp").read_text()
 resize_geometry = artwork_implementation.split(
     "size_t ArtworkImage::resize_(int width_in, int height_in) {", 1)[1].split("  size_t new_size", 1)[0]
 fit_background = "\n".join(re.findall(
-    r"^(?:void|bool) ArtworkImage::(?:set_fit_background_color|fill_fit_background_)\([^)]*\) \{\n.*?^\}",
+    r"^(?:void|bool) ArtworkImage::(?:initialize_decode_buffer_|set_fit_background_color|fill_fit_background_)\([^)]*\) \{\n.*?^\}",
     artwork_implementation, re.M | re.S))
 
 source = r'''
@@ -57,6 +57,8 @@ class ArtworkImage {
  int fixed_width_=1, fixed_height_=1;
  ImageResizeMode resize_mode_ = ImageResizeMode::FIT;
  uint32_t fit_background_color_ = 0;
+ void initialize_decode_buffer_();
+ size_t get_buffer_size_(int w, int h) { return size_t(w)*h*bytes_per_pixel; }
  void fill_fit_background_();
  bool fill_fit_background_(uint8_t *, int, int, int, int, int, int);
  void set_fit_background_color(uint32_t color);
@@ -79,9 +81,9 @@ class ArtworkImage {
    decode_buffer_width_ = width; decode_buffer_height_ = height;
    decode_content_width_ = content_width; decode_content_height_ = content_height;
    decode_offset_x_ = offset_x; decode_offset_y_ = offset_y;
-   bytes.assign(static_cast<size_t>(width) * height * bytes_per_pixel, 0);
+   bytes.assign(static_cast<size_t>(width) * height * bytes_per_pixel, 0xa5);
    decode_buffer_ = bytes.data();
-   fill_fit_background_();
+   initialize_decode_buffer_();
    return bytes.size();
  }
  int get_bpp() { return bytes_per_pixel * 8; }
@@ -110,6 +112,20 @@ struct Decoder : ImageDecoder {
  int decode(uint8_t *, size_t) override { return 0; }
 };
 int main() {
+ // Start with dirty staging storage. Every content byte must be cleared,
+ // including the first and last row when the letterbox bands are uneven.
+ for (int bytes : {2, 3}) {
+   ArtworkImage image;
+   image.bytes_per_pixel = bytes;
+   image.fixed_width_ = 32;
+   image.fixed_height_ = 31;
+   image.fit_background_color_ = 0xffffff;
+   image.resize_(32, 16);
+   assert(image.decode_offset_y_ == 7 && image.decode_content_height_ == 16);
+   for (int y = 0; y < 31; ++y)
+     for (int i = 0; i < 32 * bytes; ++i)
+       assert(image.bytes[y * 32 * bytes + i] == ((y >= 7 && y < 23) ? 0 : 255));
+ }
  // The reported 1920x1080 snapshot on a square card must retain both edges
  // in FIT. COVER intentionally removes them. Run actual resize geometry and
  // the complete-frame decoder, with both firmware pixel byte orders.

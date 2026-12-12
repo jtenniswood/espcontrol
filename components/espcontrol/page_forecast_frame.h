@@ -59,9 +59,8 @@ struct PageForecastFrame {
       std::snprintf(output, capacity, "%s°/%s°", high, low);
   }
   static const char* weekday(const weather::Day& day, const PageForecastTextStyle& style) {
-    static const char* keys[] = {"Sun", "Mon", "Tues", "Weds", "Thurs", "Fri", "Sat"};
     const auto index = weather::weekday(day.date);
-    return index < 0 || index > 6 ? "" : translated(style, keys[index]);
+    return index < 0 || index > 6 ? "" : translated(style, weather::WEEKDAY_LABELS[index]);
   }
   static int measured(const char* text, const lv_font_t* font) {
     lv_point_t size;
@@ -115,7 +114,8 @@ struct PageForecastFrame {
                icon_height = lv_font_get_line_height(style.icon_font);
     const size_t available = view == PageForecastView::DAILY ? forecast.count : 1;
     int minimum_width = std::max<int>(icon_height, measured("-188°", style.font)), list_width = 0;
-    for (const auto* key : {"Today", "Sun", "Mon", "Tues", "Weds", "Thurs", "Fri", "Sat"})
+    minimum_width = std::max(minimum_width, measured(translated(style, "Today"), style.font));
+    for (const auto* key : weather::WEEKDAY_LABELS)
       minimum_width = std::max(minimum_width, measured(translated(style, key), style.font));
     if (rainfall_view) minimum_width = std::max(minimum_width, measured(translated(style, "Rainfall"), style.font));
     minimum_width += 24;

@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["show", "off"], "defaultValue": "show", "omitDefault": true}
+  ],
   "label": "Slider",
   "allowInSubpage": true,
   "domains": ["light", "fan", "number", "input_number"],
@@ -10,7 +13,7 @@
       "type": { "policy": "default", "value": "slider" },
       "precision": { "policy": "keep" }, "options": { "policy": "clear" }
     },
-    "unknownOptions": "drop", "canonicalOptionOrder": []
+    "unknownOptions": "drop", "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Auto", "icon_on": "Auto",

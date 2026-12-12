@@ -69,20 +69,23 @@ inline void apply_sensor_active_color(lv_obj_t *btn, bool active_color,
 }
 
 inline void apply_sensor_color_rules(lv_obj_t *btn, const std::vector<SensorColorRule> &rules,
-                                      esphome::StringRef state, uint32_t custom_sensor_color) {
+                                      esphome::StringRef state, uint32_t custom_color,
+                                      bool sensor_surface = true) {
   const auto match = sensor_color_for_state(rules, {state.c_str(), state.size()},
                                             ha_state_unavailable_ref(state));
-  const bool custom_background = custom_sensor_color != UINT32_MAX;
-  const uint32_t color = match ? current_grid_correct_color(*match) :
-    (custom_background ? custom_sensor_color : current_grid_sensor_surface_color());
+  const bool custom_background = custom_color != UINT32_MAX;
+  const uint32_t color = match ? current_grid_correct_color(*match)
+    : custom_background ? custom_color
+    : sensor_surface ? current_grid_sensor_surface_color()
+                     : current_grid_correct_color(current_theme().surface_card);
   apply_sensor_background(btn, color, match.has_value() || custom_background);
 }
 
 inline void subscribe_sensor_color_rules(lv_obj_t *btn, SensorColorRules rules,
-                                          uint32_t custom_sensor_color) {
+                                          uint32_t custom_color, bool sensor_surface = true) {
   ha_subscribe_state(rules.entity, std::function<void(esphome::StringRef)>(
-    [btn, rules = std::move(rules.rules), custom_sensor_color](esphome::StringRef state) {
-      apply_sensor_color_rules(btn, rules, state, custom_sensor_color);
+    [btn, rules = std::move(rules.rules), custom_color, sensor_surface](esphome::StringRef state) {
+      apply_sensor_color_rules(btn, rules, state, custom_color, sensor_surface);
     }));
 }
 
@@ -561,16 +564,19 @@ inline void apply_action_card_display_value(ActionCardStateCtx *ctx,
 }
 
 inline void subscribe_action_card_display_state(ActionCardStateCtx *ctx,
-                                                const std::string &entity_id) {
+                                                const std::string &entity_id,
+                                                bool highlight_active) {
   if (!ctx || entity_id.empty()) return;
   ha_subscribe_state(
     entity_id,
-    std::function<void(esphome::StringRef)>([ctx, entity_id](esphome::StringRef state) {
+    std::function<void(esphome::StringRef)>([ctx, entity_id, highlight_active](esphome::StringRef state) {
       bool unavailable = ha_entity_state_unavailable_ref(entity_id, state);
-      bool active = !unavailable && (ctx->show_numeric_state
-        ? numeric_state_positive_ref(state)
-        : is_entity_on_ref(state));
-      set_card_checked_state(ctx->btn, active);
+      if (highlight_active) {
+        const bool active = !unavailable && (ctx->show_numeric_state
+          ? numeric_state_positive_ref(state)
+          : is_entity_on_ref(state));
+        set_card_checked_state(ctx->btn, active);
+      }
       apply_action_card_display_value(ctx, state, unavailable);
     })
   );

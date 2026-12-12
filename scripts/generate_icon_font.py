@@ -14,7 +14,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.varLib.instancer import instantiateVariableFont
 
-from build import ASSET_ICON_FONT, ICONS_JSON, MDI_VERSION, ROOT, load_json, web_mdi_icon_codepoints
+from build import ASSET_ICON_FONT, ICONS_JSON, ROOT, load_json, web_mdi_icon_codepoints
 
 
 GOOGLE_REVISION = "10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7"
@@ -24,6 +24,11 @@ GOOGLE_SOURCE = (
 )
 ASSETS = ROOT / "common" / "assets"
 AXES = {"FILL": 0, "wght": 400, "GRAD": 0, "opsz": 24}
+# Keep the existing EspControl font metrics so the installed layouts keep
+# their icon size and baseline on both the panel and web.
+UNITS_PER_EM = 512
+ASCENT = 448
+DESCENT = -64
 FILLED_SYMBOLS = {
     0xF5000: "play_arrow",
     0xF5001: "pause",
@@ -54,79 +59,84 @@ def generate(source, output):
         name: int(codepoint, 16)
         for name, codepoint in (line.split() for line in (source / "symbols.codepoints").read_text().splitlines())
     }
-    replacements = {}
+    symbols = {}
     for name, symbol in mapping.items():
         slot = slots[name]
-        if slot in replacements:
+        if slot in symbols or slot in FILLED_SYMBOLS:
             raise ValueError(f"Multiple Material Symbols mapped to U+{slot:X}")
-        replacements[slot] = google_codepoints[symbol]
+        symbols[slot] = symbol
 
-    mdi = TTFont(ASSETS / "fonts" / f"materialdesignicons-webfont-{MDI_VERSION}.ttf")
+    missing = set(slots.values()) - symbols.keys() - FILLED_SYMBOLS.keys()
+    if missing:
+        codepoints = ", ".join(f"U+{codepoint:X}" for codepoint in sorted(missing))
+        raise ValueError(f"No Material Symbol mapped for {codepoints}")
+
     variable_font = TTFont(source / "symbols.ttf")
     google = instantiateVariableFont(variable_font, AXES)
     filled = instantiateVariableFont(variable_font, {**AXES, "FILL": 1}, inplace=True)
-    mdi_cmap = mdi.getBestCmap()
     google_cmap = google.getBestCmap()
     google_glyphs = google.getGlyphSet()
     filled_glyphs = filled.getGlyphSet()
-    em = mdi["head"].unitsPerEm
-    descent = mdi["hhea"].descent
-    scale = em / google["head"].unitsPerEm
+    scale = UNITS_PER_EM / google["head"].unitsPerEm
 
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
-    metrics = {".notdef": (em, 0)}
+    metrics = {".notdef": (UNITS_PER_EM, 0)}
     cmap = {}
-    for codepoint in sorted(set(slots.values())):
-        if codepoint in replacements or codepoint in FILLED_SYMBOLS:
-            name = mdi_cmap.get(codepoint, f"materialSymbol{codepoint:X}")
-            if codepoint in FILLED_SYMBOLS:
-                glyph_set = filled_glyphs
-                symbol_codepoint = google_codepoints[FILLED_SYMBOLS[codepoint]]
-            else:
-                glyph_set = google_glyphs
-                symbol_codepoint = replacements[codepoint]
-            pen = TTGlyphPen(glyph_set)
-            symbol = glyph_set[google_cmap[symbol_codepoint]]
-            # Google draws from the bottom of the em square. Match the panel
-            # font's baseline and advance so existing label layouts still fit.
-            symbol.draw(TransformPen(pen, (scale, 0, 0, scale, 0, descent)))
-            glyph = pen.glyph()
-            glyph.recalcBounds(None)
-            metric = (otRound(symbol.width * scale), glyph.xMin)
+    for codepoint, symbol_name in sorted((symbols | FILLED_SYMBOLS).items()):
+        primary, has_badge, badge_name = symbol_name.partition("+")
+        primary_name, has_variant, variant = primary.partition(":")
+        if (has_variant and variant not in {"filled", "down"}) or (has_badge and not badge_name):
+            raise ValueError(f"Invalid Material Symbols mapping for U+{codepoint:X}: {symbol_name}")
+        use_fill = codepoint in FILLED_SYMBOLS or variant == "filled"
+        glyph_set = filled_glyphs if use_fill else google_glyphs
+        symbol = glyph_set[google_cmap[google_codepoints[primary_name]]]
+        pen = TTGlyphPen(glyph_set)
+        # Leave a gap between the primary symbol and its lower-right status badge.
+        size = 0.72 if badge_name else 1
+        scale_primary = scale * size
+        if variant == "down":
+            transform = (-scale_primary, 0, 0, -scale_primary,
+                         UNITS_PER_EM * size, ASCENT)
         else:
-            name = mdi_cmap[codepoint]
-            glyph = mdi["glyf"][name]
-            if glyph.isComposite():
-                raise ValueError(f"Fallback glyph {name} must be a simple outline")
-            metric = mdi["hmtx"][name]
+            transform = (scale_primary, 0, 0, scale_primary,
+                         0, ASCENT - UNITS_PER_EM * size)
+        symbol.draw(TransformPen(pen, transform))
+        if badge_name:
+            badge = google_glyphs[google_cmap[google_codepoints[badge_name]]]
+            badge_scale = scale * 0.37
+            badge.draw(TransformPen(pen, (badge_scale, 0, 0, badge_scale,
+                                         UNITS_PER_EM * 0.63, DESCENT)))
+        glyph = pen.glyph()
+        glyph.recalcBounds(None)
+        name = f"icon{codepoint:X}"
         glyphs[name] = glyph
-        metrics[name] = metric
+        metrics[name] = (UNITS_PER_EM if badge_name else otRound(symbol.width * scale), glyph.xMin)
         cmap[codepoint] = name
 
     family = "EspControl Icons"
-    font = FontBuilder(em, isTTF=True)
+    font = FontBuilder(UNITS_PER_EM, isTTF=True)
     font.setupGlyphOrder(list(glyphs))
     font.setupCharacterMap(cmap)
     font.setupGlyf(glyphs)
     font.setupHorizontalMetrics(metrics)
-    font.setupHorizontalHeader(ascent=mdi["hhea"].ascent, descent=descent)
+    font.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     font.setupNameTable({
         "familyName": family,
         "styleName": "Regular",
         "fullName": family,
         "psName": "EspControlIcons",
         "uniqueFontIdentifier": "EspControlIcons",
-        "copyright": "Material Symbols by Google LLC and Material Design Icons by Pictogrammers.",
+        "copyright": "Material Symbols by Google LLC.",
         "licenseDescription": "Apache License, Version 2.0",
         "licenseInfoURL": "https://www.apache.org/licenses/LICENSE-2.0",
     })
     font.setupOS2(
-        sTypoAscender=mdi["OS/2"].sTypoAscender,
-        sTypoDescender=mdi["OS/2"].sTypoDescender,
-        sTypoLineGap=mdi["OS/2"].sTypoLineGap,
-        fsSelection=mdi["OS/2"].fsSelection,
-        usWinAscent=mdi["OS/2"].usWinAscent,
-        usWinDescent=mdi["OS/2"].usWinDescent,
+        sTypoAscender=ASCENT,
+        sTypoDescender=DESCENT,
+        sTypoLineGap=46,
+        fsSelection=64,
+        usWinAscent=453,
+        usWinDescent=66,
     )
     font.setupPost()
     # A fixed timestamp keeps the checked-in font reproducible.
@@ -134,8 +144,7 @@ def generate(source, output):
     font.font["head"].modified = 3786912000
     font.font.recalcTimestamp = False
     font.save(output)
-    material_count = len(replacements) + len(FILLED_SYMBOLS)
-    print(f"{material_count} Material Symbols and {len(cmap) - material_count} MDI glyphs")
+    print(f"{len(cmap)} Material Symbols")
 
 
 def main():

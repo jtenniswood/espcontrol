@@ -78,7 +78,7 @@ void lv_obj_add_event_cb(lv_obj_t *obj, void (*callback)(lv_event_t *), unsigned
 void control_modal_style_overlay(lv_obj_t *obj) { obj->full_screen = true; }
 ControlModalLayout control_modal_calc_layout(int) { ControlModalLayout layout; layout.panel_w = display.width; return layout; }
 int control_modal_card_radius(lv_obj_t *) { return 0; }
-void control_modal_style_panel(lv_obj_t *, int) {}
+lv_obj_t *control_modal_create_panel(lv_obj_t *parent, int) { return lv_obj_create(parent); }
 void control_modal_apply_panel_layout(lv_obj_t *, lv_obj_t *, const ControlModalLayout &, int) {}
 lv_obj_t *control_modal_create_title(lv_obj_t *parent, const std::string &text, int,
                                    const lv_font_t *font, int) {

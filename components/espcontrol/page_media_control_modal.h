@@ -139,10 +139,22 @@ struct PageMediaControlModalFamily {
     const auto second = static_cast<uint32_t>(
         std::clamp(std::isfinite(clock.seconds) ? std::floor(static_cast<double>(clock.seconds) + 0.5) : 0.0,
                    0.0, static_cast<double>(std::numeric_limits<uint32_t>::max())));
-    changed |= switched || state.groups_revision != group_revision || state.display_second != second ||
+    changed |= switched || state.groups_revision != group_revision ||
                state.duration != clock.duration || state.has_position != clock.has_position ||
                state.title_current != title_current || state.artist_current != artist_current;
-    if (!changed && !state.repaint && local == state.pending) return;
+    if (!changed && !state.repaint && local == state.pending) {
+      if (state.display_second == second) return;
+      // Keep time for the next tab without repainting speaker rows on each
+      // playback tick. Outstanding seeks and track changes still reconcile below.
+      const auto& ui = media_control_modal_ui();
+      if (ui.active == &ctx && ui.tab == MediaControlTab::SPEAKERS &&
+          !ctx.seek_pending && !media_control_track_position_reset_active(&ctx) && clock.has_position) {
+        ctx.position_seconds = clock.seconds;
+        ctx.position_updated_ms = state.media->now_ms();
+        state.display_second = second;
+        return;
+      }
+    }
     if (switched) {
       state.rebuild_content = true;
       ctx.entity_id.assign(entity.data(), entity.size());

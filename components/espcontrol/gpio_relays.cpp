@@ -6,24 +6,23 @@
 
 namespace espcontrol {
 GpioRelays &gpio_relays() { static GpioRelays service; return service; }
-bool GpioRelays::valid(const GpioRelaySettings &settings) {
+bool GpioRelays::valid_(const GpioRelaySettings &settings) const {
   if (settings.version != 1 || settings.enabled > 1) return false;
-  unsigned used = 0;
+  uint32_t used = 0;
   for (const auto &control : settings.controls) {
     if (control.inverted > 1 || std::memchr(control.name, 0, sizeof(control.name)) == nullptr) return false;
     if (control.pin == -1) continue;
-    // Only explicitly supported expansion pins on the JC1060P470. Never accept
-    // arbitrary chip GPIOs: display, storage and network pins are already owned.
-    if (control.pin < 1 || control.pin > 3 || (used & (1u << control.pin))) return false;
-    used |= 1u << control.pin;
+    if (control.pin < 0 || control.pin >= 32) return false;
+    const uint32_t bit = uint32_t{1} << control.pin;
+    if (!(allowed_pin_mask_ & bit) || (used & bit)) return false;
+    used |= bit;
   }
   return !settings.enabled || used != 0;
 }
-void GpioRelays::setup(const char *profile) {
+void GpioRelays::setup(uint32_t allowed_pin_mask) {
   std::lock_guard<std::mutex> guard(mutex_);
-  supported_ = profile && (std::strcmp(profile, "guition-esp32-p4-jc1060p470") == 0 ||
-                          std::strcmp(profile, "guition-esp32-p4-jc1060p470-v2") == 0);
-  if (!supported_) return;
+  allowed_pin_mask_ = allowed_pin_mask;
+  if (!allowed_pin_mask_) return;
   nvs_handle_t handle;
   if (nvs_open("espcontrol_gpio", NVS_READWRITE, &handle) != ESP_OK) return;
   GpioRelaySettings loaded;
@@ -32,13 +31,17 @@ void GpioRelays::setup(const char *profile) {
   nvs_close(handle);
   if (result != ESP_OK && result != ESP_ERR_NVS_NOT_FOUND &&
       result != ESP_ERR_NVS_INVALID_LENGTH && result != ESP_ERR_NVS_TYPE_MISMATCH) return;
-  settings_ = result == ESP_OK && size == sizeof(loaded) && valid(loaded) ? loaded : GpioRelaySettings{};
+  settings_ = result == ESP_OK && size == sizeof(loaded) && valid_(loaded) ? loaded : GpioRelaySettings{};
   ready_ = true;
   pending_ = true;
 }
+bool GpioRelays::valid(const GpioRelaySettings &settings) const {
+  std::lock_guard<std::mutex> guard(mutex_);
+  return valid_(settings);
+}
 bool GpioRelays::save(const GpioRelaySettings &settings) {
   std::lock_guard<std::mutex> guard(mutex_);
-  if (!supported_ || !ready_ || !valid(settings)) return false;
+  if (!ready_ || !valid_(settings)) return false;
   nvs_handle_t handle;
   if (nvs_open("espcontrol_gpio", NVS_READWRITE, &handle) != ESP_OK) return false;
   auto result = nvs_set_blob(handle, "settings", &settings, sizeof(settings));
@@ -65,7 +68,11 @@ void GpioRelays::release_() {
     dirty_[i] = true;
   }
 }
-void GpioRelays::shutdown() { std::lock_guard<std::mutex> guard(mutex_); release_(); }
+void GpioRelays::shutdown() {
+  std::lock_guard<std::mutex> guard(mutex_);
+  ready_ = false;
+  release_();
+}
 void GpioRelays::set(size_t index, bool on, bool pulse) {
   std::lock_guard<std::mutex> guard(mutex_);
   if (!ready_ || pending_ || !settings_.enabled || index >= pins_.size() || pins_[index] < 0) return;

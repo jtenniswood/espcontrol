@@ -1,0 +1,4 @@
+interface:
+  display_name: "Test EspControl Display"
+  short_description: "Capture and verify the physical EspControl screen"
+  default_prompt: "Use $test-display-screen to capture the current view on the 4-inch S3 and check what the panel shows."

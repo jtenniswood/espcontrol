@@ -9,47 +9,47 @@ This generated reference lists stable setup facts from the shared card contract.
 
 | Card | Type | Entity domains | Subpages | Picker grouping | Main modes and options | Status |
 |---|---|---|---|---|---|---|
-| Timer | timer | timer | Yes | Own picker item | None | Visible |
-| Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
-| Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button | Visible |
-| Vacuum | vacuum | vacuum | Yes | Own picker item | Type: status, start_stop, start_dock, dock, pause_resume, clean_spot, locate, clean_area | Visible |
-| Lawn Mower | lawn_mower | lawn_mower | Yes | Own picker item | Type: status, start_mowing, dock, pause_resume | Visible |
+| Timer | timer | timer | Yes | Own picker item | Supporting Information: off, status, finishes_at | Visible |
+| Switch | switch | light, switch, input_boolean, fan | Yes | Own picker item | Supporting Information: off, reading; Large Active Display Numbers; Confirmation Required: default, off, on, both; On State Pattern: default, stripes; Message; Confirm Button; Cancel Button | Visible |
+| Action | action | scene, script, automation, button, input_button, input_boolean, number, input_number, input_select, select | Yes | Own picker item | Supporting Information: off, reading; Large State Numbers; Confirmation Required; Fields; Message; Confirm Button; Cancel Button; Conditional colours | Visible |
+| Vacuum | vacuum | vacuum | Yes | Own picker item | Battery sensor; Supporting Information: off, status, battery; Type: status, start_stop, start_dock, dock, pause_resume, clean_spot, locate, clean_area | Visible |
+| Lawn Mower | lawn_mower | lawn_mower | Yes | Own picker item | Battery sensor; Supporting Information: off, status, battery; Type: status, start_mowing, dock, pause_resume | Visible |
 | Alarm | alarm | alarm_control_panel | Yes | Own picker item | Type: control_panel, away, home, night, vacation, disarm; PIN required for arming; PIN required for disarming; Scramble PIN keypad; Visible Actions: away, home, night, vacation, disarm; Icon Display: static, status; Label Display: name, status | Visible |
-| Alarm | alarm_action | alarm_control_panel | Yes | Alarm (alarm) | None | Visible |
+| Alarm | alarm_action | alarm_control_panel | Yes | Alarm (alarm) | Supporting Information: off, status | Visible |
 | Date & Time | calendar | sensor | Yes | Own picker item | Type: clock, datetime, default, timezone; Large Clock | Visible |
 | Date & Time | clock | None | Yes | Date & Time (calendar) | Type: clock, datetime, default, timezone; Large Clock; Center Clock | Visible |
-| Climate | climate | climate | Yes | Own picker item | Label Display: label, status, actual, target; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers | Visible |
-| All Controls | climate_control | climate | Yes | Climate (climate) | Label Display: label, status, actual, target; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers; Visible Tabs | Hidden |
-| Cover | cover | cover | Yes | Own picker item | Type: modal, default, tilt, toggle, open, close, stop, set_position; Position: 0-100; Visible Tabs: position, controls, tilt, presets | Visible |
-| Doors & Windows | door_window | binary_sensor, sensor | Yes | Own picker item | Lit When Open | Visible |
-| Presence | presence | binary_sensor, sensor, text_sensor | Yes | Own picker item | Lit When Detected | Visible |
-| Fans | fan_direction | fan | Yes | Fans (fan_speed) | None | Visible |
-| Fans | fan_oscillate | fan | Yes | Fans (fan_speed) | None | Visible |
-| Fans | fan_preset | fan | Yes | Fans (fan_speed) | None | Visible |
-| Fans | fan_speed | fan | Yes | Own picker item | None | Visible |
-| Fans | fan_control | fan | Yes | Fans (fan_speed) | Light Entity; Visible Tabs: power, speed, preset, oscillation, direction, light | Visible |
-| Fans | fan_switch | fan | Yes | Fans (fan_speed) | None | Visible |
+| Climate | climate | climate | Yes | Own picker item | Label Display: label, status, actual, target, off, fan_mode, preset; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers | Visible |
+| All Controls | climate_control | climate | Yes | Climate (climate) | Label Display: label, status, actual, target, off, fan_mode, preset; Icon & Temperatures: icon, actual, target; Temperature Step: 1, 0.5, 0.1; Large Temperature Numbers; Visible Tabs | Hidden |
+| Cover | cover | cover | Yes | Own picker item | Supporting Information: off, status, position; Type: modal, default, tilt, toggle, open, close, stop, set_position; Position: 0-100; Supporting Information: position, off, tilt, status; Visible Tabs: position, controls, tilt, presets | Visible |
+| Doors & Windows | door_window | binary_sensor, sensor | Yes | Own picker item | Lit When Open; Show Status | Visible |
+| Presence | presence | binary_sensor, sensor, text_sensor | Yes | Own picker item | Lit When Detected; Show Status | Visible |
+| Fans | fan_direction | fan | Yes | Fans (fan_speed) | Supporting Information: off, status, title | Visible |
+| Fans | fan_oscillate | fan | Yes | Fans (fan_speed) | Supporting Information: off, status | Visible |
+| Fans | fan_preset | fan | Yes | Fans (fan_speed) | Supporting Information: show, off | Visible |
+| Fans | fan_speed | fan | Yes | Own picker item | Supporting Information: show, off | Visible |
+| Fans | fan_control | fan | Yes | Fans (fan_speed) | Supporting Information: off, speed, preset, power; Light Entity; Visible Tabs: power, speed, preset, oscillation, direction, light | Visible |
+| Fans | fan_switch | fan | Yes | Fans (fan_speed) | Supporting Information: off, status | Visible |
 | Garage Door | garage | cover | Yes | Own picker item | Interaction: default, open, close; Display: label, status; Confirmation Required: default, off, on, both; Message; Confirm Button; Cancel Button | Visible |
 | Gate | gate | cover | Yes | Own picker item | Interaction: default, open, close, stop; Display: label, status | Visible |
-| Internal Switches | internal | None | Yes | Own picker item | Mode: switch, push | Visible |
-| Lights | light_brightness | light | Yes | Own picker item | None | Visible |
-| Lights | light_switch | light | Yes | Lights (light_brightness) | None | Visible |
-| Lights | light_temperature | light | Yes | Lights (light_brightness) | None | Visible |
-| Lights | light_control | light | Yes | Lights (light_brightness) | Visible Tabs: power, brightness, temperature, color | Hidden |
-| Lock | lock | lock | Yes | Own picker item | Type: default, lock, unlock | Visible |
-| Media | media | media_player | Yes | Own picker item | Type: control_modal, speaker_group, play_pause, previous, next, volume, position, now_playing, cover_art, playlist; Type: default, state; Controls: default, progress, play_pause; Show Track Details; External Source Media Entity; Maximum Volume: 1-100; Speaker Discovery Entity; Power Entity; Modal Tabs: controls, progress, volume, speakers, power; Label Display: label, status; Top Left Display: icon, volume; Media Content ID / URI; Player Source / Input; Large Media Numbers | Visible |
+| Internal Switches | internal | None | Yes | Own picker item | Supporting Information: off, status; Mode: switch, push | Visible |
+| Lights | light_brightness | light | Yes | Own picker item | Supporting Information: show, off | Visible |
+| Lights | light_switch | light | Yes | Lights (light_brightness) | Supporting Information: off, status | Visible |
+| Lights | light_temperature | light | Yes | Lights (light_brightness) | Supporting Information: show, off | Visible |
+| Lights | light_control | light | Yes | Lights (light_brightness) | Supporting Information: off, brightness, temperature, power; Visible Tabs: power, brightness, temperature, color | Hidden |
+| Lock | lock | lock | Yes | Own picker item | Supporting Information: off, status; Type: default, lock, unlock | Visible |
+| Media | media | media_player | Yes | Own picker item | Supporting Information: off, state, group, source, player, media_type, track_title; Type: control_modal, speaker_group, play_pause, previous, next, volume, position, now_playing, cover_art, playlist; Type: default, state; Controls: default, progress, play_pause; Show Track Details; External Source Media Entity; Maximum Volume: 1-100; Speaker Discovery Entity; Power Entity; Modal Tabs: controls, progress, volume, speakers, power; Label Display: label, status; Top Left Display: icon, volume; Media Content ID / URI; Player Source / Input; Destination Player Name; Large Media Numbers | Visible |
 | Option Select | option_select | select, input_select | Yes | Own picker item | None | Hidden |
 | Trigger | push | None | Yes | Own picker item | None | Visible |
 | Screensaver | screensaver | None | Yes | Own picker item | None | Visible |
-| Screen Lock | screen_lock | None | Yes | Own picker item | Screensaver on lock | Visible |
+| Screen Lock | screen_lock | None | Yes | Own picker item | Show Status; Screensaver on lock | Visible |
 | Webhook | webhook | None | Yes | Own picker item | Headers | Visible |
-| Sensor | sensor | sensor, binary_sensor, text_sensor | Yes | Own picker item | Large Sensor Numbers; Incoming Value Unit: default, seconds, minutes, hours, days; Lit When Active; Threshold colours; Conditional colours; Status Translation; Input Status; Display Text; Input Status 2; Display Text 2 | Visible |
-| Local Sensor | local_sensor | sensor, text_sensor | Yes | Sensor (sensor) | None | Hidden |
-| Slider | slider | light, fan, number, input_number | Yes | Own picker item | None | Visible |
-| Subpage | subpage | None | Yes | Own picker item | Subpage Type: default, switch, lights, climate, presence, media, alarm, cover, garage, gate, lock, vacuum, lawn_mower, weather, sensor, image; Large State Numbers | Visible |
+| Sensor | sensor | sensor, binary_sensor, text_sensor | Yes | Own picker item | Supporting Information: off, reading; Large Sensor Numbers; Incoming Value Unit: default, seconds, minutes, hours, days; Lit When Active; Threshold colours; Conditional colours; Status Translation; Input Status; Display Text; Input Status 2; Display Text 2 | Visible |
+| Local Sensor | local_sensor | sensor, text_sensor | Yes | Sensor (sensor) | Supporting Information: off, reading | Hidden |
+| Slider | slider | light, fan, number, input_number | Yes | Own picker item | Supporting Information: show, off | Visible |
+| Subpage | subpage | None | Yes | Own picker item | Supporting Information: off, reading; Subpage Type: default, switch, lights, climate, presence, media, alarm, cover, garage, gate, lock, vacuum, lawn_mower, weather, sensor, image; Large State Numbers | Visible |
 | Date & Time | timezone | None | Yes | Date & Time (calendar) | Type: clock, datetime, default, timezone; Large Clock | Visible |
-| Weather | weather | weather, sensor, input_number | Yes | Own picker item | Type: default, today, tomorrow, daily, wind, rainfall, pressure, humidity, visibility, temperature; Wind Source: weather, sensors; Rainfall Source: sensor, forecast; Air Pressure Source: sensor, forecast; Humidity Source: sensor, forecast; Temperature Source: sensor, forecast | Visible |
-| Camera Card | image | camera, image | Yes | Own picker item | Show Label; Show Icon; Image fit: fill, fit; Camera refresh: off, periodic, activity; Refresh interval: 5, 10, 30; Trigger entity | Visible |
+| Weather | weather | weather, sensor, input_number | Yes | Own picker item | Supporting Information: off, temperature, apparent_temperature, humidity; Type: default, today, tomorrow, daily, wind, rainfall, pressure, humidity, visibility, temperature; Wind Source: weather, sensors; Rainfall Source: sensor, forecast; Air Pressure Source: sensor, forecast; Humidity Source: sensor, forecast; Temperature Source: sensor, forecast | Visible |
+| Camera Card | image | camera, image | Yes | Own picker item | Supporting Information: off, age, image_age; Show Label; Show Icon; Image fit: fill, fit; Camera refresh: off, periodic, activity; Refresh interval: 5, 10, 30; Trigger entity | Visible |
 | Wifi Sharing | wifi_qr | switch | Yes | Own picker item | Network name; Security: wpa, open; Password; Hidden network; Visible Tabs: qr, credentials, guest | Visible |
 | QR Card | wifi_qr_card | switch | Yes | Wifi Sharing (wifi_qr) | Network name; Security: wpa, open; Password; Hidden network; Visible Tabs: qr, credentials, guest | Visible |
 | Weather Forecast | weather_forecast | weather | Yes | Own picker item | None | Hidden |

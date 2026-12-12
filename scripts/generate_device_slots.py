@@ -82,6 +82,7 @@ def battery_substitution_lines(device: dict) -> list[str]:
     if device["slug"] != "guition-esp32-p4-jc8012p4a1":
         return [
             '  battery_status_apply_code: ""',
+            '  clock_bar_battery_label: "nullptr"',
             '  battery_status_hide_code: ""',
         ]
     return [
@@ -95,6 +96,7 @@ def battery_substitution_lines(device: dict) -> list[str]:
         "    } else {",
         "      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
         "    }",
+        '  clock_bar_battery_label: "id(battery_status_icon_label)"',
         "  battery_status_hide_code: |-",
         "    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(battery_status_button), true);",
     ]
@@ -521,7 +523,7 @@ def native_scene_block(device: dict) -> str:
             "                *id(espcontrol_app), slots, cfg, id(main_page)->obj, id(button_on_color).state,",
             "                {[]() { return !id(connectivity_setup_display_active) && id(screen_rotation_ready); },",
             "                 []() { return !id(screensaver_wake_touch_guard_active); },",
-            "                 cfg.begin_display_takeover, cfg.end_display_takeover},",
+            "                 cfg.begin_display_takeover, cfg.end_display_takeover, id(screen_off_page)->obj},",
             '                esphome::App.get_friendly_name().c_str(), "${firmware_version}");',
             '            if (!native_started) ESP_LOGE("pooled_scene", "Native display startup failed; configuration writes are blocked");',
             "            // END GENERATED NATIVE GRID WIRING",

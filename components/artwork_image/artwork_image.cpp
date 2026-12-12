@@ -472,11 +472,15 @@ class P4ImagePipeline {
     // does not propagate HTTP_EVENT_ON_DATA callback failures.
     for (unsigned redirects = 0; redirects <= 3; ++redirects) {
       if (transfer.job->cancelled.load()) return ESP_FAIL;
+      const uint32_t started = millis();
       esp_err_t error = esp_http_client_open(this->client_, 0);
       if (error != ESP_OK) return error;
+      const uint32_t opened = millis();
       if (esp_http_client_fetch_headers(this->client_) < 0) return ESP_ERR_HTTP_FETCH_HEADER;
       if (transfer.job->cancelled.load()) return ESP_FAIL;
       const int status = esp_http_client_get_status_code(this->client_);
+      ESP_LOGD(TAG, "Snapshot HTTP status=%d open=%lu ms headers=%lu ms redirects=%u", status,
+               static_cast<unsigned long>(opened - started), static_cast<unsigned long>(millis() - opened), redirects);
       if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
         if (redirects == 3) return ESP_ERR_HTTP_MAX_REDIRECT;
         error = esp_http_client_set_redirection(this->client_);
@@ -754,8 +758,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
       this->decode_content_height_ = content_height;
       this->decode_offset_x_ = offset_x;
       this->decode_offset_y_ = offset_y;
-      memset(this->decode_buffer_, 0, new_size);
-      this->fill_fit_background_();
+      this->initialize_decode_buffer_();
       if (geometry_changed) ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
                width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
       return new_size;
@@ -784,11 +787,23 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
   this->decode_content_height_ = content_height;
   this->decode_offset_x_ = offset_x;
   this->decode_offset_y_ = offset_y;
-  memset(this->decode_buffer_, 0, new_size);
-  this->fill_fit_background_();
+  this->initialize_decode_buffer_();
   ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
            width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
   return new_size;
+}
+
+void ArtworkImage::initialize_decode_buffer_() {
+  // The margin fill overwrites every byte above and below a fitted picture.
+  // Clear just the content rows to avoid writing those PSRAM bands twice.
+  // Packed binary rows also have padding bits, so clear their full storage.
+  const bool letterboxed = this->resize_mode_ == ImageResizeMode::FIT && this->get_bpp() >= 8 &&
+                           this->decode_content_height_ < this->decode_buffer_height_;
+  const int first_row = letterboxed ? this->decode_offset_y_ : 0;
+  const int rows = letterboxed ? this->decode_content_height_ : this->decode_buffer_height_;
+  const size_t stride = this->get_buffer_size_(this->decode_buffer_width_, 1);
+  memset(this->decode_buffer_ + first_row * stride, 0, rows * stride);
+  this->fill_fit_background_();
 }
 
 void ArtworkImage::set_fit_background_color(uint32_t color) {
@@ -825,8 +840,34 @@ bool ArtworkImage::fill_fit_background_(uint8_t *buffer, int width, int height,
       static_cast<uint8_t>((this->fit_background_color_ >> 16) & 0xFF),
       static_cast<uint8_t>((this->fit_background_color_ >> 8) & 0xFF),
       static_cast<uint8_t>(this->fit_background_color_ & 0xFF), 0xFF);
-  auto fill_row = [this, buffer, width, &background](int y, int start_x, int end_x) {
-    for (int x = start_x; x < end_x; x++) this->draw_pixel_to_buffer_(buffer, width, x, y, background);
+  // Encode once so each margin uses the same byte order, alpha and chroma key
+  // as image pixels. Packed binary rows still need individual bit updates.
+  const int pixel_bytes = this->get_bpp() / 8;
+  uint8_t pixel[4]{};
+  if (pixel_bytes) this->draw_pixel_to_buffer_(pixel, 1, 0, 0, background);
+  const bool uniform = pixel_bytes && std::all_of(pixel, pixel + pixel_bytes,
+      [&](uint8_t value) { return value == pixel[0]; });
+  auto fill_row = [&](int y, int start_x, int end_x) {
+    if (start_x >= end_x) return;
+    if (!pixel_bytes) {
+      for (int x = start_x; x < end_x; ++x) this->draw_pixel_to_buffer_(buffer, width, x, y, background);
+      return;
+    }
+    auto *row = buffer + (static_cast<size_t>(y) * width + start_x) * pixel_bytes;
+    const size_t bytes = static_cast<size_t>(end_x - start_x) * pixel_bytes;
+    if (uniform) {
+      memset(row, pixel[0], bytes);
+      return;
+    }
+    // Rows within each band have identical margins. Reuse the preceding
+    // row once the first row of that band has been painted.
+    if (y > 0 && y != top && y != bottom) {
+      memcpy(row, row - static_cast<size_t>(width) * pixel_bytes, bytes);
+      return;
+    }
+    memcpy(row, pixel, pixel_bytes);
+    for (size_t filled = pixel_bytes; filled < bytes; filled *= 2)
+      memcpy(row + filled, row, std::min(filled, bytes - filled));
   };
   for (int y = 0; y < height; y++) {
     if (y < top || y >= bottom) {
@@ -865,10 +906,11 @@ void ArtworkImage::release_owner(ImageResultObserver& observer) {
 
 std::string ArtworkImage::request_update_url(const std::string& url, int max_source_dim) {
   this->result_channel_.clear();
-  int max_dim = max_source_dim > 0 ? max_source_dim : (this->fixed_width_ > 0 ? this->fixed_width_ : 600);
+  const int target_side = std::max(this->fixed_width_, this->fixed_height_);
+  const int max_dim = max_source_dim > 0 ? max_source_dim : (target_side > 0 ? target_side : 600);
   std::string effective_url = cap_artwork_url(url, max_dim);
   if (effective_url != url) {
-    ESP_LOGI(TAG, "Rewrote artwork URL to a capped JPEG (%dpx)", max_dim);
+    ESP_LOGI(TAG, "Requested sized artwork for a %dpx target", max_dim);
   }
   if (!this->validate_url_(effective_url)) {
     return "";
@@ -1974,6 +2016,12 @@ bool ArtworkImage::promote_decode_buffer_() {
 
   this->retire_active_buffer_();
   this->buffer_ = this->decode_buffer_;
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+  // Keep the classification with the published pixels even when playback
+  // cannot claim an animation slot or a later fetch fails.
+  this->buffer_is_animated_ = this->gif_decoding_ && this->decoder_ &&
+                             static_cast<GifDecoder *>(this->decoder_.get())->is_animated();
+#endif
   this->buffer_width_ = this->decode_buffer_width_;
   this->buffer_height_ = this->decode_buffer_height_;
   this->buffer_content_width_ = this->decode_content_width_;
@@ -2008,6 +2056,7 @@ void ArtworkImage::retire_active_buffer_() {
   this->retired_buffers_.push_back(RetiredBuffer{this->buffer_, this->get_buffer_size_(), millis()});
   this->buffer_ = nullptr;
   this->data_start_ = nullptr;
+  this->buffer_is_animated_ = false;
   this->buffer_width_ = 0;
   this->buffer_height_ = 0;
   this->buffer_content_width_ = 0;

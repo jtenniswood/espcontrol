@@ -99,6 +99,7 @@ export interface RuntimeSubpage {
 
 export interface AppClipboard {
   buttons: ClipboardEntry[];
+  cut?: boolean;
   native?: PageCardClipboard & { readonly cut: boolean };
 }
 
@@ -122,7 +123,10 @@ export interface AppState {
   onColor: string;
   selectedSlots: number[];
   lastClickedSlot: number;
-  clockBarSelectedItem: string;
+  clockBarLayout: import("../model/clock_bar").ClockBarLayout | null;
+  clockBarLayoutSupported: boolean;
+  clockBarLayoutSaving: boolean;
+  clockBarSelectedItems: string[];
   activeTab: string;
   _indoorOn: boolean;
   _outdoorOn: boolean;
@@ -207,6 +211,7 @@ export interface AppState {
   themeMode: string;
   cardCurve: string;
   cardCurveSupported: boolean;
+  volumeIncrement?: string;
   themeAutoMethod: string;
   themeActive: string;
   themeLightStart: string;
@@ -302,4 +307,5 @@ export interface AppState {
   settingsDraft: SettingsDraft | null;
   entityPostPaths: Record<string, string>;
   entityNames: Record<string, string[]>;
+  entityCatalogRecords: Record<string, Record<string, any>>;
 }

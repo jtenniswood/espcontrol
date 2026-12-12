@@ -1,3 +1,4 @@
+#include <ctime>
 #include "native_scene_test_support.h"
 #include "nested_page_fixture.h"
 #include <cmath>
@@ -127,6 +128,8 @@ class PageNativeModalBank : public PageRuntimeResources {
       const auto* row=store.card(card); if (!row) return ControlModalKind::NONE;
       const auto type=store.field(*row,CardField::TYPE);
       if (type=="climate" || type=="climate_control") return ControlModalKind::CLIMATE;
+      if (type == "cover" && store.field(*row, CardField::SENSOR) == "modal")
+        return ControlModalKind::COVER_CONTROL;
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
@@ -161,6 +164,10 @@ class PageNativeModalBank : public PageRuntimeResources {
     bool initialize(void*,PageModalToken t) override {
       const auto& c=context->config; const auto& s=owner.styles;
       if (t.kind==ControlModalKind::CLIMATE) { espcontrol::cards::ClimateControlDriverEnvironment e; return s.climate.resolve(s.climate.owner,t,c,e); }
+      if (t.kind == ControlModalKind::COVER_CONTROL) {
+        PageControlModalEnvironment e;
+        return s.cover.resolve(s.cover.owner, t, c, e);
+      }
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
@@ -244,7 +251,15 @@ struct Arena : PageArenaAllocator {
 };
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
-  const char* icon(std::string_view,std::string_view) const override { return "X"; }
+  const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Travel") return "T";
+    if (name == "Connecting Airports") return "A";
+    if (name == "Airplane Mode Inactive") return "E";
+    if (name == "Music") return "M";
+    if (name == "Lightbulb Off") return "I";
+    if (name == "Lightbulb") return "W";
+    return "X";
+  }
 #define TEST_STYLE(E) bool resolve(const PageStore&,PageId p,PageModalToken t,const ParsedCfg&,E&) const override { page=p; card=t.card; return true; }
   TEST_STYLE(espcontrol::cards::ClimateControlDriverEnvironment)
   TEST_STYLE(PageControlModalEnvironment)
@@ -275,7 +290,10 @@ struct Platform : PageNativeScenePlatform {
     if(grid)lv_obj_set_style_bg_color(grid,lv_color_hex(palette.background),LV_PART_MAIN);
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
+  bool dimmed{false}, screen_off{false};
   bool grid_active() const override { return shown; }
+  bool grid_dimmed() const override { return dimmed; }
+  bool grid_screen_off() const override { return screen_off; }
   bool input_allowed() const override { return input; }
   std::string_view base_url() const override { return "https://ha.example"; }
   uint32_t endpoint_generation() const override { return 1; }
@@ -283,9 +301,8 @@ struct Platform : PageNativeScenePlatform {
   uint16_t maximum_source_side(bool) const override { return 256; }
   bool retain_cache(uint16_t,uint16_t) const override { return false; }
   uint32_t cache_ttl_ms() const override { return 0; }
-  bool cache_skips_open_refresh() const override { return false; }
   void critical(bool on) override { critical_active=on; }
-  void alarm_failure(PageAlarmFailure) override {}
+  void alarm_failure(PageAlarmFailure, const lv_font_t*) override {}
   void chrome(const PageStore&,PageId p,bool active) override { ++chrome_updates; page=p; settings=active; }
 };
 struct Document {
@@ -327,7 +344,7 @@ template<size_t ProfileIndex>
 struct ProfileHarness {
   static constexpr const auto& limits=DEVICE_UI_PROFILES[ProfileIndex];
   static constexpr size_t slots=limits.slot_count, image_slots=limits.image_slot_count;
-  static_assert(ProfileIndex==0||ProfileIndex==2||ProfileIndex==6||ProfileIndex==8,"All grid sizes with actual profile budgets");
+  static_assert(ProfileIndex==0||ProfileIndex==2||ProfileIndex==6||ProfileIndex==7||ProfileIndex==8,"All grid sizes with actual profile budgets");
   static constexpr bool constrained=ProfileIndex==8;
   DeviceUiLimits scene_limits{limits};
   Arena arena; Styles styles; Platform platform; PageNetworkStatusSource network;
@@ -357,6 +374,13 @@ struct ProfileHarness {
       auto& w=widgets[i];
       w.button=lv_button_create(root);w.icon=lv_label_create(w.button);w.label=lv_label_create(w.button);
       w.sensor_container=lv_obj_create(w.button);w.value=lv_label_create(w.sensor_container);w.unit=lv_label_create(w.sensor_container);
+      if constexpr (ProfileIndex == 7) {
+        lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_align(w.sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
+        lv_obj_set_height(w.sensor_container, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(w.sensor_container, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_all(w.sensor_container, 0, LV_PART_MAIN);
+      }
       source[i]={w.button,w.icon,w.label,w.sensor_container,w.value,w.unit};
     }
     bank.emplace(source);widgets=bank->widgets;
@@ -425,6 +449,27 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   assert(invalidations>0&&!lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   lv_display_remove_event_cb_with_user_data(lv_display_get_default(),invalidated,&invalidations);
 }
+void auto_light_icons() {
+  Document doc(DEVICE_UI_PROFILES[8], "light.room;Lamp;Auto;Auto;;;light_switch;;", "9,2,3,4,5,6,7,8,1");
+  Harness h; h.apply(doc);
+  const auto& card = h.widgets[0];
+  const auto* font = lv_obj_get_style_text_font(card.icon, LV_PART_MAIN);
+  lv_font_glyph_dsc_t on{}, off{};
+  assert(lv_font_get_glyph_dsc(font, &on, 'W', 0));
+  assert(lv_font_get_glyph_dsc(font, &off, 'I', 0));
+  assert(on.ofs_x != off.ofs_x);
+  for (const auto state : {"on", "off", "on"}) {
+    coordinator.report("light.room", "", state);
+    h.scene->loop();
+    lv_obj_update_layout(h.root);
+    const bool active = std::string_view(state) == "on";
+    assert(std::string_view(lv_label_get_text(card.icon)) == (active ? "W" : "I"));
+    lv_area_t icon_content, button_content;
+    lv_obj_get_content_coords(card.icon, &icon_content);
+    lv_obj_get_content_coords(card.button, &button_content);
+    assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
+  }
+}
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
   assert(h.scene->active_page()==0 && h.platform.page==0);
@@ -462,6 +507,43 @@ void navigation_and_state() {
   assert(h.scene->active_page()==0);
   assert(h.scene->request_settings(epoch));
   PageNativeModalBank::instance->runtime().dismiss(); h.scene->loop();
+}
+void dimmed_cards_update_with_input_blocked() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  const Document doc(limits, ";;Reading;Auto;sensor.room;;sensor;text;");
+  h.apply(doc);
+  const auto& toggle = h.widgets[0];
+  const auto& sensor = h.widgets[8];
+  coordinator.report("switch.one", "", "off");
+  coordinator.report("sensor.room", "", "Before dim");
+  h.scene->loop();
+  assert(!lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "Before Dim");
+
+  h.platform.shown = false;
+  h.platform.dimmed = true;
+  h.platform.input = false;
+  coordinator.report("switch.one", "", "on");
+  coordinator.report("sensor.room", "", "While dimmed");
+  h.scene->loop();
+  assert(lv_obj_has_state(toggle.button, LV_STATE_CHECKED));
+  assert(std::string_view(lv_label_get_text(sensor.label)) == "While Dimmed");
+
+  const auto sent = sends;
+  lv_obj_send_event(toggle.button, LV_EVENT_PRESSED, nullptr);
+  h.platform.dimmed = false;
+  h.platform.shown = true;
+  h.platform.input = true;
+  h.scene->loop();
+  lv_obj_send_event(toggle.button, LV_EVENT_RELEASED, nullptr);
+  lv_obj_send_event(toggle.button, LV_EVENT_CLICKED, nullptr);
+  h.scene->loop();
+  assert(sends == sent);
+
+  click(toggle.button);
+  h.scene->loop();
+  assert(sends == sent + 1 && sent_entity == "switch.one");
 }
 void live_temperature_policy() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
@@ -600,6 +682,31 @@ void queued_producer_forecast_refresh() {
     assert(native_forecast_start_calls==initial+2);h.arena.fail=false;
   }
   tick=previous_tick;
+}
+
+void now_playing_empty_state() {
+  Document doc(DEVICE_UI_PROFILES[8], "media_player.lounge;;Auto;Auto;now_playing;;media;;");
+  Harness h;
+  h.apply(doc);
+  const auto& card = h.widgets[8];
+  const auto check = [&](std::string_view icon, std::string_view label) {
+    h.scene->loop();
+    assert(!lv_obj_has_flag(card.icon, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(card.label, LV_OBJ_FLAG_HIDDEN));
+    assert(std::string_view(lv_label_get_text(card.icon)) == icon);
+    assert(std::string_view(lv_label_get_text(card.label)) == label);
+  };
+  check("M", "media_player.lounge");
+  coordinator.report("media_player.lounge", "friendly_name", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
+  coordinator.report("media_player.lounge", "media_title", "Track");
+  coordinator.report("media_player.lounge", "media_artist", "Artist");
+  check("Track", "Artist");
+  coordinator.report("media_player.lounge", "media_title", "None");
+  coordinator.report("media_player.lounge", "media_artist", "None");
+  check("M", "Lounge");
 }
 
 void elastic_state_scene_transactions() {
@@ -821,6 +928,13 @@ void source_styles() {
   assert(control.label_font==&child_font && fan.label_font==&child_font && volume.label_font==&child_font &&
     media.label_font==&child_font && weather.font==&child_font && alarm.label_font==&child_font &&
     image.label_font==&child_font && wifi.label_font==&child_font);
+  assert(alarm.pin_font==&child_font);
+
+  lv_font_t key_font=lv_font_montserrat_14;
+  profile.display.fonts.media_title=&key_font;
+  styles.profile(profile);
+  assert(styles.resolve(store,1,token,config,alarm));
+  assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
 void slider_input() {
   Document doc(DEVICE_UI_PROFILES[8],"fan.room;Fan;Auto;Auto;;;fan_speed;;");
@@ -913,6 +1027,41 @@ void slider_background_hit_testing() {
     lv_indev_delete(pointer);
   }
 }
+void text_sensor_uses_card_height() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  Harness h;
+  auto theme = h.theme;
+  theme.label_lines = 2;
+  theme.label_lines_tall = 3;
+  assert(h.scene->reconfigure({limits.slot_count, limits.grid_columns}, theme));
+  const Document sensor(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        ";;Home;Auto;sensor.message;;sensor;text;");
+  h.apply(sensor);
+  const auto& widget = h.widgets[0];
+  const int line_height = theme.label_font->line_height;
+  const int line_space = lv_obj_get_style_text_line_space(widget.label, LV_PART_MAIN);
+  const int normal_limit = 3 * line_height + 2 * line_space;
+  coordinator.report("sensor.message", "", "One\nTwo\nThree\nFour\nFive");
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  assert(lv_obj_get_height(widget.label) == 5 * line_height + 4 * line_space);
+
+  std::string overflowing = "One";
+  for (int line = 0; line < 35; ++line) overflowing += "\nX";
+  coordinator.report("sensor.message", "", overflowing.c_str());
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  const int icon_height = theme.icon_font->line_height;
+  assert(lv_label_get_text(widget.icon)[0] != '\0');
+  assert(lv_obj_get_height(widget.label) == lv_obj_get_content_height(widget.button) - icon_height);
+
+  const Document normal(limits, "number.room;Level;Auto;Auto;;;slider;;", "1d",
+                        "switch.one;Ordinary label;Home;Auto;;;;;");
+  h.apply(normal, 18);
+  assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == normal_limit);
+  assert(lv_obj_get_style_margin_top(widget.label, LV_PART_MAIN) == 0);
+}
+
 void appearance_transactions() {
   lv_font_t child_font=lv_font_montserrat_14;
   Document doc(DEVICE_UI_PROFILES[8]);Harness h;h.apply(doc);
@@ -1071,6 +1220,18 @@ std::vector<test::Row> card_mode_graph(const DeviceUiLimits &limits, const CardM
       rows.push_back(row);
     }
   }
+  if (mode.fields[8].find("state_entity=sensor.example") != std::string_view::npos ||
+      mode.fields[8].find("battery_entity=sensor.example") != std::string_view::npos) {
+    test::Row source;
+    source.kind = test::K::STRING;
+    source.id = 120;
+    source.text = "sensor.example";
+    rows.push_back(source);
+    source.kind = test::K::ENTITY;
+    source.first = source.id;
+    source.text = {};
+    rows.push_back(source);
+  }
   return rows;
 }
 
@@ -1122,6 +1283,75 @@ void report_subpage_weather() {
   }}) coordinator.report(report[0], report[1], report[2]);
 }
 
+test::Bytes nested_preset(const DeviceUiLimits &limits, const char *entity, const char *options_text) {
+  auto records = test::authored_nested(limits);
+  for (auto &row : records)
+    if (row.kind == test::K::STRING && row.id == 76) row.text = entity;
+  test::Row options;
+  options.kind = test::K::STRING;
+  options.id = 79;
+  options.text = options_text;
+  records.push_back(options);
+  test::Row indicator = options;
+  indicator.id = 80;
+  indicator.text = "indicator";
+  records.push_back(indicator);
+  test::Row indicator_entity;
+  indicator_entity.kind = test::K::ENTITY;
+  indicator_entity.id = 65001;
+  indicator_entity.first = indicator.id;
+  records.push_back(indicator_entity);
+  for (auto &record : records) {
+    if (record.kind != test::K::CARD || (record.id != 61000 && record.id != 62000)) continue;
+    record.field_mask |= (1 << 0) | (1 << 4) | (1 << 8);
+    record.fields[0] = 65000;
+    record.fields[4] = indicator_entity.id;
+    record.fields[8] = options.id;
+  }
+  return test::wire(std::move(records));
+}
+
+void subpage_indicator_presets() {
+  struct Example {
+    const char *options, *entity, *inactive;
+    std::initializer_list<const char *> active_states;
+  };
+  const Example examples[] = {
+      {"subpage_kind=switch", "switch.fixture", "off", {"on"}},
+      {"subpage_kind=cover", "cover.fixture", "closed", {"opening", "open", "closing"}},
+      {"subpage_kind=lawn_mower", "lawn_mower.fixture", "docked", {"mowing", "returning"}},
+      {"subpage_kind=alarm", "alarm_control_panel.fixture", "disarmed",
+       {"arming", "armed_home", "armed_away", "pending", "triggered"}},
+      {"subpage_kind=alarm", "input_boolean.legacy", "off", {"on"}},
+  };
+  for (const auto &example : examples) {
+    ProfileHarness<0> h(false, true, nullptr, true);
+    const auto bytes = nested_preset(h.scene_limits, example.entity, example.options);
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(21, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    for (unsigned level = 0; level < 2; ++level) {
+      auto *button = h.widgets[level].button;
+      const auto check = [&](const char *state, bool expected) {
+        coordinator.report(example.entity, "", state);
+        h.scene->loop();
+        if (lv_obj_has_state(button, LV_STATE_CHECKED) != expected)
+          std::fprintf(stderr, "%s level %u: incorrect indicator for %s\n", example.options, level, state);
+        assert(lv_obj_has_state(button, LV_STATE_CHECKED) == expected);
+      };
+      for (const auto *active : example.active_states) {
+        check(active, true);
+        check(example.inactive, false);
+      }
+      check(*example.active_states.begin(), true);
+      check("unavailable", false);
+      click(button);
+      h.scene->loop();
+      assert(h.scene->active_page() == level + 1);
+    }
+  }
+}
+
 template <size_t ProfileIndex> void subpage_card_modes() {
   ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
   for (const auto& widget : h.widgets) {
@@ -1131,6 +1361,25 @@ template <size_t ProfileIndex> void subpage_card_modes() {
   }
   unsigned count = 0;
   uint32_t generation = 20;
+  {
+    // Use the legacy Sensor preset encoding on both levels.
+    const auto bytes = nested_preset(h.scene_limits, "sensor.temperature", "subpage_kind=sensor");
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.temperature", "", "42");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "42");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    coordinator.report("sensor.temperature", "", "53");
+    h.scene->loop();
+    assert(std::string_view(lv_label_get_text(h.widgets[1].value)) == "53");
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+  }
   for (const auto &mode : card_modes) {
     const auto type = mode.fields[6];
     if (type == "subpage" || !h.scene_limits.supports_card_type(type.data(), true)) continue;
@@ -1249,6 +1498,365 @@ template <size_t ProfileIndex> void subpage_card_modes() {
               h.scene_limits.device_profile, count);
 }
 
+struct SubpageSublabelFixture {
+  CardModeFixture card;
+  const char* entity;
+  struct Report { const char* attribute; const char* value; } initial[5];
+  const char *attribute, *updated, *before, *after, *unit;
+};
+constexpr SubpageSublabelFixture subpage_sublabels[] = {
+    {{"Number Slider", {"input_number.example", "Number Slider", "Auto", "Auto", "", "", "slider", "", ""}}, "input_number.example",
+     {{"min", "0"}, {"max", "100"}, {"step", "1"}, {"unit_of_measurement", "W"}, {"", "22"}}, "", "35", "22", "35", "W"},
+    {{"Light Brightness", {"light.example", "Light Brightness", "Auto", "Auto", "", "", "light_brightness", "", ""}}, "light.example",
+     {{"", "on"}, {"brightness", "102"}}, "brightness", "153", "40%", "60%", ""},
+    {{"Fan Speed", {"fan.example", "Fan Speed", "Auto", "Auto", "", "", "fan_speed", "", ""}}, "fan.example",
+     {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
+    {{"Blinds Position", {"cover.example", "Blinds Position", "Auto", "Auto", "", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind", {"cover.example", "Blind", "Auto", "Auto", "modal", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind without supporting text", {"cover.example", "Blind", "Auto", "Auto", "modal", "", "cover", "", "label_display=off,cover_tabs=controls"}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "", "", ""},
+    {{"Blinds Tilt", {"cover.example", "Blinds Tilt", "Auto", "Auto", "tilt", "", "cover", "", ""}}, "cover.example",
+     {{"", "open"}, {"current_tilt_position", "25"}}, "current_tilt_position", "75", "25% tilt", "75% tilt", ""},
+    {{"Light Colour Temperature", {"light.example", "Light Colour Temperature", "Auto", "Auto", "", "", "light_temperature", "", ""}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}}, "color_temp_kelvin", "4300", "2700", "4300", "K"},
+    {{"House Mode", {"input_select.example", "House Mode", "Auto", "Auto", "select.select_option", "", "action", "", ""}}, "input_select.example",
+     {{"options", "['Guest', 'Away']"}, {"", "Guest"}}, "", "Away", "Guest", "Away", ""},
+    {{"Fan Preset", {"fan.example", "Fan Preset", "Auto", "Auto", "", "", "fan_preset", "", ""}}, "fan.example",
+     {{"", "on"}, {"preset_modes", "['sleep', 'auto']"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "Sleep", "Auto", ""},
+    {{"Hidden Preset", {"fan.example", "Hidden Preset", "Auto", "Auto", "", "", "fan_preset", "", "supporting_information=off"}}, "fan.example",
+     {{"", "on"}, {"preset_modes", "['sleep', 'auto']"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "", "", ""},
+    {{"Hidden Option", {"input_select.example", "Hidden Option", "Auto", "Auto", "select.select_option", "", "action", "", "supporting_information=off"}}, "input_select.example",
+     {{"options", "['Guest', 'Away']"}, {"", "Guest"}}, "", "Away", "", "", ""},
+    {{"Front Door Lock", {"lock.example", "Front Door Lock", "Auto", "Auto", "", "", "lock", "", ""}}, "lock.example",
+     {{"", "locked"}}, "", "jammed", "Locked", "Jammed", ""},
+    {{"Garage Door", {"cover.garage", "Garage Door", "Auto", "Auto", "", "", "garage", "", ""}}, "cover.garage",
+     {{"", "closed"}}, "", "opening", "Closed", "Opening", ""},
+    {{"Driveway Gate", {"cover.gate", "Driveway Gate", "Auto", "Auto", "", "", "gate", "", ""}}, "cover.gate",
+     {{"", "closed"}}, "", "closing", "Closed", "Closing", ""},
+    {{"House Alarm", {"alarm_control_panel.example", "House Alarm", "Auto", "Auto", "", "", "alarm", "", ""}}, "alarm_control_panel.example",
+     {{"", "disarmed"}}, "", "armed_away", "Disarmed", "Armed Away", ""},
+    {{"Light Power", {"light.example", "Light Power", "Auto", "Auto", "", "", "light_control", "", "supporting_information=power"}}, "light.example",
+     {{"", "on"}}, "", "off", "On", "Off", ""},
+    {{"Room Light", {"light.example", "Room Light", "Auto", "Auto", "", "", "light_control", "", ""}}, "light.example",
+     {{"", "on"}, {"brightness", "153"}}, "brightness", "204", "60%", "80%", ""},
+    {{"Lamp", {"light.example", "Lamp", "Auto", "Auto", "", "", "light_control", "", "supporting_information=temperature"}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}}, "color_temp_kelvin", "4300", "2700 K", "4300 K", ""},
+    {{"Colour Mode Lamp", {"light.example", "Colour Mode Lamp", "Auto", "Auto", "", "", "light_control", "", "supporting_information=temperature"}}, "light.example",
+     {{"", "on"}, {"color_temp_kelvin", "2700"}, {"color_mode", "color_temp"}}, "color_mode", "rgb", "2700 K", "--", ""},
+    {{"Room Fan", {"fan.example", "Room Fan", "Auto", "Auto", "", "", "fan_control", "", ""}}, "fan.example",
+     {{"", "on"}, {"percentage", "25"}}, "percentage", "75", "25%", "75%", ""},
+    {{"Bedroom Fan", {"fan.example", "Bedroom Fan", "Auto", "Auto", "", "", "fan_control", "", "supporting_information=preset"}}, "fan.example",
+     {{"", "on"}, {"preset_mode", "sleep"}}, "preset_mode", "auto", "Sleep", "Auto", ""},
+    {{"Timer Finish Time", {"timer.example", "Timer Finish Time", "Auto", "Auto", "", "", "timer", "", "supporting_information=finishes_at"}}, "timer.example",
+     {{"", "active"}, {"finishes_at", "2031-01-01T12:30:00Z"}}, "", "paused", "local finish time", "--", ""},
+    {{"Timer", {"timer.example", "Timer", "Auto", "Auto", "", "", "timer", "", ""}}, "timer.example",
+     {{"", "paused"}, {"remaining", "0:05:00"}}, "", "idle", "Paused", "Idle", ""},
+    {{"Media", {"media_player.example", "Media", "Auto", "Auto", "control_modal", "", "media", "", ""}}, "media_player.example",
+     {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Speaker", {"media_player.example", "Speaker", "Auto", "Auto", "control_modal", "", "media", "", "number_display=volume"}}, "media_player.example",
+     {{"", "playing"}, {"volume_level", "0.42"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Heater", {"switch.example", "Heater", "Power Plug", "Auto", "sensor.example", "W", "", "0", "supporting_information=reading"}}, "sensor.example",
+     {{"", "220"}}, "", "300", "220 W", "300 W", ""},
+    {{"Movie Mode", {"scene.example", "Movie Mode", "Auto", "Auto", "scene.turn_on", "", "action", "", "state_entity=sensor.example,state_precision=text,supporting_information=reading"}}, "sensor.example",
+     {{"", "active"}}, "", "idle", "Active", "Idle", ""},
+    {{"Dryer", {"", "Dryer", "Auto", "Auto", "sensor.example", "", "sensor", "text", "supporting_information=reading"}}, "sensor.example",
+     {{"", "running"}}, "", "idle", "Running", "Idle", ""},
+    {{"Blind Toggle", {"cover.example", "Blind Toggle", "Auto", "Auto", "toggle", "", "cover", "", "supporting_information=status"}}, "cover.example",
+     {{"", "closing"}}, "", "closed", "Closing", "Closed", ""},
+    {{"Close Blind", {"cover.example", "Close Blind", "Auto", "Auto", "close", "", "cover", "", "supporting_information=position"}}, "cover.example",
+     {{"", "open"}, {"current_position", "40"}}, "current_position", "60", "40% open", "60% open", ""},
+    {{"Blind Tilt", {"cover.example", "Blind Tilt", "Auto", "Auto", "modal", "", "cover", "", "label_display=tilt"}}, "cover.example",
+     {{"", "open"}, {"current_tilt_position", "20"}}, "current_tilt_position", "60", "20% tilt", "60% tilt", ""},
+    {{"Direction", {"fan.example", "Direction", "Auto", "Auto", "", "", "fan_direction", "", "supporting_information=status"}}, "fan.example",
+     {{"", "on"}, {"direction", "forward"}}, "direction", "reverse", "Forward", "Reverse", ""},
+    {{"Fan Direction Hidden", {"fan.example", "Fan Direction Hidden", "Auto", "Auto", "", "", "fan_direction", "", "supporting_information=off"}}, "fan.example",
+     {{"", "on"}, {"direction", "forward"}}, "direction", "reverse", "", "", ""},
+    {{"Oscillation", {"fan.example", "Oscillation", "Auto", "Auto", "", "", "fan_oscillate", "", "supporting_information=status"}}, "fan.example",
+     {{"", "on"}, {"oscillating", "true"}}, "oscillating", "false", "Oscillating", "Still", ""},
+    {{"Speaker Group", {"media_player.example", "Speaker Group", "Auto", "Auto", "speaker_group", "", "media", "", "supporting_information=group"}}, "media_player.example",
+     {{"", "playing"}, {"group_members", "['media_player.example', 'media_player.other', 'media_player.other']"}}, "group_members", "['media_player.example']", "2 Speakers", "Ungrouped", ""},
+    {{"Morning Mix", {"media_player.office_sonos", "Morning Mix", "Music", "Auto", "playlist", "", "media", "", "supporting_information=source,playlist_content_id=https%3A%2F%2Fopen.spotify.com%2Fplaylist%2Ftest"}}, "media_player.office_sonos",
+     {{"", "idle"}}, "", "playing", "Spotify", "Spotify", ""},
+    {{"Office Mix", {"media_player.office_sonos", "Office Mix", "Music", "Auto", "playlist", "", "media", "", "supporting_information=player,playlist_content_id=track"}}, "media_player.office_sonos",
+     {{"", "idle"}, {"friendly_name", " Office  &amp;  Sonos 🎵 "}}, "friendly_name", "unavailable", "Office & Sonos", "Office Sonos", ""},
+    {{"Named Mix", {"media_player.office_sonos", "Named Mix", "Music", "Auto", "playlist", "", "media", "", "supporting_information=player,playlist_content_id=track,playlist_player_label=Studio%20Sonos"}}, "media_player.office_sonos",
+     {{"", "idle"}, {"friendly_name", "Office Sonos"}}, "friendly_name", "Kitchen", "Studio Sonos", "Studio Sonos", ""},
+    {{"Favorite Album", {"media_player.office_sonos", "Favorite Album", "Music", "Auto", "playlist", "", "media", "", "supporting_information=media_type,playlist_content_id=track,playlist_content_type=album"}}, "media_player.office_sonos",
+     {{"", "idle"}}, "", "playing", "Album", "Album", ""},
+    {{"Track Position", {"media_player.example", "Track Position", "Auto", "Auto", "position", "", "media", "", "supporting_information=track_title"}}, "media_player.example",
+     {{"", "playing"}, {"media_title", "First Track"}, {"media_position", "42"}, {"media_duration", "120"}}, "media_title", "Second Track", "First Track", "Second Track", ""},
+    {{"Play/Pause", {"media_player.example", "Play/Pause", "Auto", "Auto", "play_pause", "", "media", "", "supporting_information=state"}}, "media_player.example",
+     {{"", "playing"}}, "", "paused", "Playing", "Paused", ""},
+    {{"Light Switch", {"light.example", "Light Switch", "Auto", "Auto", "", "", "light_switch", "", "supporting_information=status"}}, "light.example",
+     {{"", "on"}}, "", "off", "On", "Off", ""},
+    {{"Lock Door", {"lock.example", "Lock Door", "Auto", "Auto", "lock", "", "lock", "", "supporting_information=status"}}, "lock.example",
+     {{"", "unlocked"}}, "", "locked", "Unlocked", "Locked", ""},
+    {{"Robot Sensor Battery", {"vacuum.example", "Robot Sensor Battery", "Auto", "Auto", "status", "", "vacuum", "", "supporting_information=battery,battery_entity=sensor.example"}}, "sensor.example",
+     {{"", "82"}}, "", "unavailable", "82%", "60%", ""},
+    {{"Quiet Robot", {"vacuum.example", "Quiet Robot", "Auto", "Auto", "status", "", "vacuum", "", "supporting_information=off"}}, "vacuum.example",
+     {{"", "docked"}}, "", "cleaning", "", "", ""},
+    {{"Robot Battery", {"vacuum.example", "Robot Battery", "Auto", "Auto", "dock", "", "vacuum", "", "supporting_information=battery"}}, "vacuum.example",
+     {{"", "docked"}, {"battery_level", "60"}}, "battery_level", "85", "60%", "85%", ""},
+    {{"Feels Like", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=apparent_temperature"}}, "weather.example",
+     {{"", "cloudy"}, {"apparent_temperature", "16"}, {"temperature_unit", "°C"}}, "", "unavailable", "16 °C", "--", ""},
+    {{"Custom condition", {"weather.example", "Partly Cloudy Night", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
+     {{"", "partly-cloudy-night"}, {"humidity", "62"}}, "humidity", "unknown", "62 %", "--", ""},
+    {{"Room Humidity", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=humidity"}}, "weather.example",
+     {{"", "cloudy"}, {"humidity", "65"}}, "humidity", "70", "65 %", "70 %", ""},
+    {{"Cloudy", {"weather.example", "Cloudy", "Auto", "Auto", "", "", "weather", "", "supporting_information=temperature"}}, "weather.example",
+     {{"", "cloudy"}, {"temperature", "17"}, {"temperature_unit", "°C"}}, "temperature", "20", "17 °C", "20 °C", ""},
+    {{"Dimming", {"light.example", "Dimming", "Auto", "Auto", "", "", "light_brightness", "", "supporting_information=off"}}, "light.example",
+     {{"", "on"}, {"brightness", "102"}}, "brightness", "153", "", "", ""},
+    {{"Room Climate", {"climate.example", "Room Climate", "Auto", "Auto", "", "", "climate", "", "label_display=status"}}, "climate.example",
+     {{"", "heat"}, {"temperature", "21"}, {"hvac_action", "heating"}}, "hvac_action", "idle", "Heating", "Idle", "°C"},
+    {{"Climate Fan", {"climate.example", "Climate Fan", "Auto", "Auto", "", "", "climate", "", "label_display=fan_mode"}}, "climate.example",
+     {{"", "heat"}, {"temperature", "21"}, {"fan_mode", "low"}}, "fan_mode", "high", "Low", "High", "°C"},
+    {{"Robot Vacuum", {"vacuum.example", "Robot Vacuum", "Auto", "Auto", "status", "", "vacuum", "", ""}}, "vacuum.example",
+     {{"", "docked"}}, "", "cleaning", "Docked", "Cleaning", ""},
+    {{"Robot Mower", {"lawn_mower.example", "Robot Mower", "Auto", "Auto", "status", "", "lawn_mower", "", ""}}, "lawn_mower.example",
+     {{"", "docked"}}, "", "mowing", "Docked", "Mowing", ""},
+    {{"Patio Door", {"", "Patio Door", "Auto", "Auto", "binary_sensor.door", "", "door_window", "door", "show_status"}}, "binary_sensor.door",
+     {{"", "off"}}, "", "on", "Closed", "Open", ""},
+    {{"Office Window", {"", "Office Window", "Auto", "Auto", "binary_sensor.window", "", "door_window", "window", "show_status"}}, "binary_sensor.window",
+     {{"", "on"}}, "", "unavailable", "Open", "Unavailable", ""},
+    {{"Office Presence", {"", "Office Presence", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", "show_status"}}, "binary_sensor.presence",
+     {{"", "on"}}, "", "off", "Detected", "Clear", ""},
+    {{"Presence Icon Only", {"", "Presence Icon Only", "Auto", "Auto", "binary_sensor.presence", "", "presence", "", ""}}, "binary_sensor.presence",
+     {{"", "on"}}, "", "off", "", "", ""},
+};
+
+template <size_t ProfileIndex> void subpage_sublabel_updates() {
+  ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  for (const auto& widget : h.widgets) {
+    lv_obj_set_height(widget.sensor_container, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(widget.sensor_container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(widget.sensor_container, 0, LV_PART_MAIN);
+  }
+  uint32_t generation = 20;
+  for (const auto& fixture : subpage_sublabels) {
+    const auto bytes = test::wire(card_mode_graph(h.scene_limits, fixture.card));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    for (const auto& report : fixture.initial) {
+      if (report.attribute) coordinator.report(fixture.entity, report.attribute, report.value);
+    }
+    if (std::string_view(fixture.card.name) == "Heater") coordinator.report("switch.example", "", "on");
+    if (fixture.entity == std::string_view("sensor.example") && fixture.card.fields[6] == "vacuum") {
+      coordinator.report("vacuum.example", "", "docked");
+      coordinator.report("vacuum.example", "battery_level", "60");
+    }
+    const auto check = [&](size_t slot, const char* expected) {
+      const auto& widget = h.widgets[slot];
+      const auto type = fixture.card.fields[6];
+      const auto options = fixture.card.fields[8];
+      const bool climate = type == "climate";
+      const bool volume = type == "media" && options.find("number_display=volume") != std::string_view::npos;
+      const bool track = type == "media" && options == "supporting_information=track_title";
+      const bool numeric = climate || type == "timer" || volume || track;
+      char local_finish[16]{};
+      if (std::string_view(expected) == "local finish time") {
+        const std::time_t timestamp = 1925037000;
+        std::tm local{};
+        assert(localtime_r(&timestamp, &local));
+        assert(std::strftime(local_finish, sizeof(local_finish), "%H:%M", &local));
+        expected = local_finish;
+      }
+      auto* sublabel = numeric ? widget.icon : widget.value;
+      const std::string_view title = lv_label_get_text(widget.label);
+      const std::string_view detail = lv_label_get_text(sublabel);
+      const std::string_view unit = lv_label_get_text(widget.unit);
+      const auto expected_title = type == "weather" && std::string_view(expected) == "--" &&
+                                          options == "supporting_information=apparent_temperature"
+                                      ? "Unavailable" : fixture.card.fields[1];
+      if (title != expected_title || detail != expected || unit != fixture.unit) {
+        std::fprintf(stderr, "%s page %u: expected %s / %s / %s, saw %s / %s / %s\n",
+                     h.scene_limits.device_profile, h.scene->active_page(), fixture.card.name, expected,
+                     fixture.unit, title.data(), detail.data(), unit.data());
+        std::abort();
+      }
+      if (*expected) {
+        assert(!lv_obj_has_flag(numeric ? sublabel : widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+        lv_obj_update_layout(widget.button);
+        lv_area_t title_bounds{}, detail_bounds{};
+        lv_obj_get_coords(widget.label, &title_bounds);
+        lv_obj_get_coords(numeric ? sublabel : widget.sensor_container, &detail_bounds);
+        assert(title_bounds.y2 < detail_bounds.y1);
+        assert(lv_obj_get_style_text_opa(sublabel, LV_PART_MAIN) == LV_OPA_70);
+        if (climate) assert(std::string_view(lv_label_get_text(widget.value)) == "21");
+        if (type == "timer") assert(std::string_view(lv_label_get_text(widget.value)).find(':') != std::string_view::npos);
+        if (volume) assert(std::string_view(lv_label_get_text(widget.value)) == "42");
+        if (track) assert(std::string_view(lv_label_get_text(widget.value)).find(':') != std::string_view::npos);
+        if constexpr (ProfileIndex == 7) {
+          if (type == "light_control" || type == "fan_control" || type == "timer" || type == "media") {
+            const auto* title_font = lv_obj_get_style_text_font(widget.label, LV_PART_MAIN);
+            const auto* detail_font = lv_obj_get_style_text_font(sublabel, LV_PART_MAIN);
+            assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == title_font->line_height);
+            assert(lv_obj_get_height(sublabel) == detail_font->line_height);
+          }
+        }
+      } else {
+        assert(lv_obj_has_flag(widget.sensor_container, LV_OBJ_FLAG_HIDDEN));
+      }
+    };
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    check(2, fixture.before);
+
+    click(h.widgets[1].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 2);
+    check(1, fixture.before);
+    const bool climate = fixture.card.fields[6] == "climate";
+    const bool cover_modal = fixture.card.fields[6] == "cover" && fixture.card.fields[4] == "modal";
+    if (climate || cover_modal) {
+      auto& modal = PageNativeModalBank::instance->runtime();
+      click(h.widgets[1].button);
+      h.scene->loop();
+      const auto kind = climate ? ControlModalKind::CLIMATE : ControlModalKind::COVER_CONTROL;
+      assert(modal.token().kind == kind && h.styles.page == 2);
+      h.scene->close_modal();
+      h.scene->loop();
+    }
+    coordinator.report(fixture.entity, fixture.attribute, fixture.updated);
+    h.scene->loop();
+    check(1, fixture.after);
+
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 1);
+    check(2, fixture.after);
+    click(h.widgets[0].button);
+    h.scene->loop();
+    assert(h.scene->active_page() == 0);
+  }
+  std::printf("%s: %zu supporting label cases updated across both subpage levels\n",
+              h.scene_limits.device_profile, std::size(subpage_sublabels));
+}
+
+template <size_t ProfileIndex> void flights_layout(int width, int height) {
+  ProfileHarness<ProfileIndex> h(false, true, nullptr, true);
+  lv_obj_set_size(h.root, width, height);
+  static const lv_font_t small = lv_font_montserrat_14;
+  h.theme.forecast_small_font = &small;
+  assert(h.scene->reconfigure({h.limits.slot_count, h.limits.grid_columns}, h.theme));
+  for (const auto& widget : h.widgets) {
+    lv_obj_set_height(widget.sensor_container, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(widget.sensor_container, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_all(widget.sensor_container, 0, LV_PART_MAIN);
+  }
+  const auto check = [&](size_t slot, const char* icon, const char* count, const char* caption) {
+    const auto& w = h.widgets[slot];
+    lv_obj_update_layout(w.button);
+    assert(std::string_view(lv_label_get_text(w.icon)) == icon);
+    assert(std::string_view(lv_label_get_text(w.label)) == count);
+    assert(std::string_view(lv_label_get_text(w.value)) == caption);
+    assert(lv_obj_get_style_text_font(w.label, LV_PART_MAIN) == h.theme.label_font);
+    assert(lv_obj_get_style_text_font(w.value, LV_PART_MAIN) == &small);
+    assert(!lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_text_opa(w.value, LV_PART_MAIN) == LV_OPA_70);
+    lv_area_t glyph{}, title{}, detail{};
+    lv_obj_get_coords(w.icon, &glyph);
+    lv_obj_get_coords(w.label, &title);
+    lv_obj_get_coords(w.sensor_container, &detail);
+    assert(glyph.y2 < title.y1 && title.y2 + CARD_SUBLABEL_GAP + 1 == detail.y1);
+    assert(glyph.x1 == title.x1 && title.x1 == detail.x1);
+  };
+  h.apply(Document(h.scene_limits, "sensor.planes;;Travel;Auto;;;flights;;", "1d,9",
+                   "sensor.planes;A long custom flight area caption that wraps onto two lines;Travel;Auto;;;flights;;"));
+  const auto& tall = h.widgets[0];
+  lv_obj_update_layout(tall.button);
+  const int two_lines = 2 * small.line_height + lv_obj_get_style_text_line_space(tall.value, LV_PART_MAIN);
+  assert(lv_obj_get_height(tall.value) == two_lines);
+  check(1, "T", "--", "Current in area");
+  coordinator.report("sensor.planes", "", "12");
+  h.scene->loop();
+  check(1, "T", "12", "Current in area");
+
+  uint32_t generation = 20;
+  struct View { const char *options, *icon, *caption; };
+  for (const View view : {View{"area=entered", "A", "Entered area"},
+                          View{"area=exited", "E", "Exited area"},
+                          View{"area=exited,title_source=sensor,icon_source=custom", "M", "Departures"}}) {
+    const CardModeFixture card{"Flights", {"sensor.planes", "", "Music", "Auto", "", "", "flights", "", view.options}};
+    const auto bytes = test::wire(card_mode_graph(h.scene_limits, card));
+    assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+    assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+    h.scene->loop();
+    coordinator.report("sensor.planes", "", "0");
+    coordinator.report("sensor.planes", "friendly_name", "Departures");
+    click(h.widgets[0].button);
+    h.scene->loop();
+    check(2, view.icon, "0", view.caption);
+    click(h.widgets[1].button);
+    h.scene->loop();
+    coordinator.report("sensor.planes", "", "5");
+    h.scene->loop();
+    check(1, view.icon, "5", view.caption);
+  }
+}
+
+void compact_sublabel_layout() {
+  ProfileHarness<7> h(false, true, nullptr, true);
+  uint32_t generation = 40;
+  for (const bool climate : {false, true}) {
+    for (const bool off : {false, true}) {
+      const CardModeFixture card = climate
+          ? CardModeFixture{"Climate", {"climate.room", "Test Room Climate With A Long Name", "Auto",
+                                       "Auto", "", "", "climate", "",
+                                       off ? "label_display=off" : "label_display=status"}}
+          : CardModeFixture{"Cover", {"cover.blinds", "Test Blinds Position With A Long Name", "Auto",
+                                     "Auto", "", "", "cover", "", off ? "label_display=off" : ""}};
+      const auto bytes = test::wire(card_mode_graph(h.scene_limits, card));
+      assert(h.scene->prepare(2, bytes.data(), bytes.size()));
+      assert(h.scene->activate_prepared(++generation, 2, bytes.data(), bytes.size()));
+      h.scene->loop();
+      if (climate) {
+        coordinator.report("climate.room", "", "off");
+        coordinator.report("climate.room", "temperature", "22");
+      } else {
+        coordinator.report("cover.blinds", "", "open");
+        coordinator.report("cover.blinds", "current_position", "40");
+      }
+      for (const size_t slot : {2, 1}) {
+        click(h.widgets[slot == 2 ? 0 : 1].button);
+        h.scene->loop();
+        assert(h.scene->active_page() == (slot == 2 ? 1 : 2));
+        const auto& w = h.widgets[slot];
+        lv_obj_update_layout(w.button);
+        auto* const top = climate ? w.sensor_container : w.icon;
+        auto* const detail = climate ? w.icon : w.sensor_container;
+        lv_area_t title_bounds, reading_bounds, detail_bounds;
+        lv_obj_get_coords(w.label, &title_bounds);
+        lv_obj_get_coords(top, &reading_bounds);
+        lv_obj_get_coords(detail, &detail_bounds);
+        const int line_height = lv_obj_get_style_text_font(w.label, LV_PART_MAIN)->line_height;
+        assert(!lv_obj_has_flag(top, LV_OBJ_FLAG_HIDDEN));
+        assert(reading_bounds.y2 < title_bounds.y1);
+        assert(lv_obj_has_flag(detail, LV_OBJ_FLAG_HIDDEN) == off);
+        if (off) {
+          assert(lv_obj_get_height(w.label) > line_height);
+        } else {
+          assert(lv_obj_get_height(w.label) == line_height);
+          assert(title_bounds.y2 < detail_bounds.y1);
+          auto* const detail_label = climate ? w.icon : w.value;
+          assert(lv_obj_get_height(detail_label) ==
+                 lv_obj_get_style_text_font(detail_label, LV_PART_MAIN)->line_height);
+        }
+        if (climate) assert(std::string_view(lv_label_get_text(w.value)) == "22");
+      }
+      for (int i = 0; i < 2; ++i) {
+        click(h.widgets[0].button);
+        h.scene->loop();
+      }
+    }
+  }
+}
+
 void nested_remote_navigation() {
   for(unsigned scenario=0;scenario<3;++scenario) {
     Harness h(false,false,nullptr,true);
@@ -1263,7 +1871,7 @@ void nested_remote_navigation() {
     test::Row rooms;rooms.kind=test::K::STRING;rooms.id=79;rooms.text="Rooms";records.push_back(rooms);
     if(scenario) {
       auto root=records[3];root.id=60020;root.second=3;root.fields[1]=scenario==1?74:80;
-      test::Row other;other.kind=test::K::STRING;other.id=80;other.text="Other";
+      test::Row other;other.kind=test::K::STRING;other.id=80;other.text="Rooms";
       test::Row page;page.kind=test::K::PAGE;page.id=62002;page.second=root.id;page.third=72;
       test::Row nav;nav.kind=test::K::NAVIGATION;nav.id=root.id;nav.first=page.id;
       records.insert(records.end(),{root,other,page,nav});
@@ -1274,11 +1882,38 @@ void nested_remote_navigation() {
         records.insert(records.end(),{owner,nested,nested_nav});
       }
     }
-    const auto source=test::wire(std::move(records));
+    const auto source=test::wire(records);
     assert(h.scene->prepare(2,source.data(),source.size()));
     assert(h.scene->activate_prepared(18,2,source.data(),source.size()));
     h.scene->loop();h.scene->loop();h.scene->loop();
     auto &navigation=static_cast<ApplicationSceneNavigation&>(*h.scene);
+    assert(navigation.visible_page_path()=="Home");
+    PanelPageChoices listing;
+    assert(navigation.list_panel_pages(0,listing));
+    assert(listing.pages.size()==(scenario==0?2:scenario==1?3:4));
+    assert(!listing.more);
+    PanelPageChoices remaining;
+    assert(navigation.list_panel_pages(listing.pages.size()-1,remaining));
+    assert(remaining.pages.size()==1 && remaining.pages[0].key==listing.pages.back().key);
+    PanelPageChoices empty;
+    assert(navigation.list_panel_pages(listing.pages.size(),empty) && empty.pages.empty());
+    std::string saved_key;
+    // Each exact selection must open the advertised path, even when labels repeat.
+    for(const auto &folder:listing.pages) {
+      assert(navigation.can_open_page_key(folder.key));
+      assert(navigation.open_page_key(folder.key));
+      h.scene->loop();
+      assert(navigation.visible_page_path()==folder.path);
+      if(folder.path.size()>13 && folder.path.compare(folder.path.size()-6,6,"Nested")==0) saved_key=folder.key;
+    }
+    assert(!saved_key.empty());
+    auto modified=saved_key; modified.back()=modified.back()=='0'?'1':'0';
+    assert(!navigation.can_open_page_key(modified));
+    assert(navigation.open_page_key(saved_key));
+    locked=true; h.scene->loop();
+    assert(!navigation.can_open_page_key(saved_key));
+    locked=false;
+    assert(navigation.home());h.scene->loop();
     assert(navigation.can_open_modal("climate.nested") && navigation.open_modal("climate.nested"));
     h.scene->loop();assert(h.styles.page==(scenario?3:2) && h.scene->active_page()==0);
     navigation.close_modal();h.scene->loop();
@@ -1287,13 +1922,31 @@ void nested_remote_navigation() {
     const PageId expected=scenario==2?4:2;
     if(h.scene->active_page()!=expected)std::fprintf(stderr,"nested remote scenario %u: expected page %u, got %u\n",scenario,expected,h.scene->active_page());
     assert(h.scene->active_page()==expected);
+    const std::string parent=scenario==0?"Rooms":scenario==1?"Nested":"Rooms [slot 3]";
+    assert(navigation.visible_page_path()=="Home / "+parent+(scenario==1?"":" / Nested"));
     assert(navigation.close_subpage());h.scene->loop();assert(h.scene->active_page()==0);
+    assert(navigation.visible_page_path()=="Home");
     // navigate retains its home-only targeting; close_subpage returns Home,
     // while tapping Back from a nested page returns its actual parent.
     if(scenario!=1)assert(!navigation.navigate("Nested"));
     assert(navigation.open_subpage("Nested"));h.scene->loop();
     click(h.widgets[0].button);h.scene->loop();
     assert(h.scene->active_page()==(scenario==1?0:scenario==2?2:1));
+    assert(navigation.visible_page_path()==(scenario==1?"Home":"Home / "+parent));
+    if(scenario==0) {
+      for(auto &row:records)if(row.kind==test::K::STRING && row.id==74) row.text="Renamed";
+      const auto renamed=test::wire(std::move(records));
+      assert(h.scene->prepare(2,renamed.data(),renamed.size()));
+      assert(h.scene->activate_prepared(19,2,renamed.data(),renamed.size()));
+      h.scene->loop();
+      assert(!navigation.can_open_page_key(saved_key));
+      PanelPageChoices refreshed;
+      assert(navigation.list_panel_pages(0,refreshed));
+      assert(refreshed.pages.back().path=="Home / Rooms / Renamed");
+      assert(navigation.open_page_key(refreshed.pages.back().key));
+      h.scene->loop();
+      assert(navigation.visible_page_path()=="Home / Rooms / Renamed");
+    }
   }
 }
 void remote_navigation() {
@@ -1301,7 +1954,16 @@ void remote_navigation() {
   auto& navigation=static_cast<ApplicationSceneNavigation&>(*h.scene);
   application_scene_navigation()=&navigation;
   assert(!navigation.navigation_ready() && !navigation.home());
+  assert(navigation.visible_page_path().empty());
   h.apply(doc);
+  assert(navigation.visible_page_path()=="Home");
+  std::string long_label(254, 'a');
+  long_label += "é";
+  limit_home_assistant_page_state(long_label);
+  assert(long_label==std::string(254, 'a'));
+  auto full_character=std::string(253, 'a') + "éz";
+  limit_home_assistant_page_state(full_character);
+  assert(full_character==std::string(253, 'a') + "é");
   const auto count=objects(h.root);
   assert(navigation.navigation_ready() && navigation.subpage_slot()==0);
   assert(navigation.can_open_subpage(" rOoMs ") && !navigation.can_open_subpage("missing"));
@@ -1310,14 +1972,22 @@ void remote_navigation() {
   assert(!modal.memory().active_contexts && objects(h.root)==count);
   assert(navigation.open_modal(" climate.child "));h.scene->loop();
   assert(h.styles.page==1 && h.scene->active_page()==0);
+  assert(navigation.visible_page_path()=="Home");
   const auto opening=modal.token();
   navigation.close_modal();assert(modal.valid(opening) && !modal.interactive(opening));
   h.scene->loop();assert(!modal.memory().active_contexts);
+  assert(navigation.open_subpage("Rooms"));
+  assert(navigation.visible_page_path()=="Home");
+  locked=true;
+  h.scene->loop();assert(h.scene->active_page()==0);
+  locked=false;
   assert(navigation.open_subpage("Rooms"));h.scene->loop();
   assert(h.scene->active_page()==1 && navigation.subpage_slot()==2 && navigation.subpage_label()=="Rooms");
+  assert(navigation.visible_page_path()=="Home / Rooms");
   assert(navigation.open_settings());h.scene->loop();assert(h.platform.settings);
   navigation.close_settings();h.scene->loop();assert(!h.platform.settings && h.scene->active_page()==1);
   h.platform.shown=false;h.scene->loop();
+  assert(navigation.visible_page_path().empty());
   assert(navigation.home());h.scene->loop();assert(h.scene->active_page()==1);
   h.platform.shown=true;h.scene->loop();assert(h.scene->active_page()==0);
   coordinator.report("switch.one","","off");h.scene->loop();
@@ -1362,6 +2032,17 @@ void remote_selection_order() {
     const auto sent=sends;
     assert(h.scene->navigate("toggle"));h.scene->loop();h.scene->loop();
     assert(sends==sent+1 && sent_entity=="switch.nine");
+    // Both reports arrive before the next paint. Neither card may consume the
+    // other card's update, even when the next tap follows within one second.
+    for (int i = 0; i < 4; ++i) {
+      const bool on = i % 2 == 0;
+      lv_tick_inc(100);
+      coordinator.report("switch.nine", "", on ? "on" : "off");
+      coordinator.report("switch.one", "", on ? "on" : "off");
+      h.scene->loop();
+      assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_CHECKED) == on);
+      assert(lv_obj_has_state(h.widgets[8].button, LV_STATE_CHECKED) == on);
+    }
   }
 }
 void selected_scene_write_admission() {
@@ -1402,6 +2083,99 @@ void selected_scene_write_admission() {
   const auto image_reserved=h.counted.memory().reserved_bytes,image_subscriptions=coordinator.entries.size();
   assert(!h.scene->prepare_write(1,candidate.bytes.data(),candidate.size)&&h.scene->preparation_capacity_exceeded());
   assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
+}
+
+void radar_frames_and_screen_off() {
+  ProfileHarness<0> h;  // 7-inch P4, 1024 x 600
+  Document doc(h.limits);
+  PanelConfigWriter writer(doc.bytes.data(), doc.bytes.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  const std::string profile = h.limits.device_profile;
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.data()), profile.size()) ==
+         PanelConfigStatus::OK);
+  std::string order;
+  for (unsigned i = 1; i <= h.slots; ++i) {
+    const std::string card = i == 5 ? "image.front;Radar;Auto;Auto;;;image;;image_label"
+                                    : "switch.light" + std::to_string(i) + ";Light;Auto;Auto;;;;;";
+    assert(writer.append_button(i, reinterpret_cast<const uint8_t*>(card.data()), card.size()) ==
+           PanelConfigStatus::OK);
+    if (i > 1) order += ",";
+    order += std::to_string(i);
+  }
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                               reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
+         PanelConfigStatus::OK);
+  assert(writer.finish(&doc.size) == PanelConfigStatus::OK);
+  h.apply(doc);
+  coordinator.report("image.front", "", "first");
+  coordinator.report("image.front", "entity_picture", "/api/image/picture");
+  tick += 5000;
+  h.scene->loop();
+  h.scene->loop();
+  auto& image = h.a;
+  assert(image.request);
+  image.ready = true;
+  image.reply();
+  h.scene->loop();
+  h.scene->loop();
+  auto* display = lv_display_get_default();
+  lv_refr_now(display);
+
+  // Image downloader zero belongs to the fifth card on this page. Capture
+  // the actual LVGL damage rectangles, including those from the scene loop.
+  struct Damage { lv_area_t card; size_t count{0}; } damage;
+  lv_obj_get_coords(h.widgets[4].button, &damage.card);
+  const auto invalidated = [](lv_event_t* event) {
+    auto& damage = *static_cast<Damage*>(lv_event_get_user_data(event));
+    const auto& area = *static_cast<const lv_area_t*>(lv_event_get_param(event));
+    assert(area.x1 >= damage.card.x1 && area.y1 >= damage.card.y1 &&
+           area.x2 <= damage.card.x2 && area.y2 <= damage.card.y2);
+    ++damage.count;
+  };
+  lv_display_add_event_cb(display, invalidated, LV_EVENT_INVALIDATE_AREA, &damage);
+  assert(image.visible());
+  image.redraw();
+  h.scene->loop();
+  assert(damage.count > 0);
+  lv_display_remove_event_cb_with_user_data(display, invalidated, &damage);
+  lv_refr_now(display);
+
+  const auto completed = image.request;
+  const auto releases = image.releases;
+  const auto sleep = [&] {
+    h.platform.shown = false;
+    h.platform.screen_off = true;
+    h.scene->loop();
+    assert(!image.visible() && image.ready && image.releases == releases);
+  };
+  const auto wake = [&] {
+    h.platform.screen_off = false;
+    h.platform.shown = true;
+    h.scene->loop();
+    h.scene->loop();
+    assert(image.visible() && image.ready && image.releases == releases);
+    assert(std::string_view(lv_label_get_text(h.widgets[4].label)) != "Loading");
+  };
+  sleep();
+  wake();
+  assert(image.request == completed);
+
+  // An HA source change during sleep still refreshes on wake. Keep the
+  // completed frame visible while the new image is in flight.
+  sleep();
+  coordinator.report("image.front", "", "second");
+  tick += 5000;
+  h.scene->loop();
+  assert(image.request == completed);
+  wake();
+  assert(image.request != completed);
+  image.reply();
+
+  // Changing from Screen Off to a screensaver gives up the retained pixels.
+  sleep();
+  h.platform.screen_off = false;
+  h.scene->loop();
+  assert(!image.ready && h.scene->memory().image_leases == 0);
 }
 
 void qr_images_and_transactions() {
@@ -1543,11 +2317,20 @@ int main(int argc,char** argv) {
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(subpage_modes) {
+    subpage_indicator_presets();
     rainfall_forecast_reading();
     subpage_card_modes<0>();
     subpage_card_modes<2>();
     subpage_card_modes<6>();
     subpage_card_modes<8>();
+    subpage_sublabel_updates<0>();
+    subpage_sublabel_updates<2>();
+    subpage_sublabel_updates<6>();
+    subpage_sublabel_updates<7>();
+    subpage_sublabel_updates<8>();
+    flights_layout<6>(1280, 800);
+    flights_layout<7>(480, 480);
+    compact_sublabel_layout();
   } else if(nested) {
     nested_remote_navigation();
   } else if(six) {
@@ -1556,6 +2339,7 @@ int main(int argc,char** argv) {
     queued_producer_content_refresh<2>();queued_producer_forecast_refresh<2>();
     maximum_profile_disjoint_replacements<2>();
   } else if(fifteen) {
+    radar_frames_and_screen_off();
     hidden_state_does_not_redraw_home<0>();
     queued_image_refresh<0>();
     queued_producer_content_refresh<0>();queued_producer_forecast_refresh<0>();
@@ -1568,6 +2352,8 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    dimmed_cards_update_with_input_blocked();
+    text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();
     hidden_state_does_not_redraw_home<8>(true);
     selected_scene_write_admission();
@@ -1575,7 +2361,7 @@ int main(int argc,char** argv) {
     queued_image_refresh<8>();
     queued_producer_content_refresh<8>();queued_producer_forecast_refresh<8>();
     maximum_climate_cache_replacements<8>();
-    navigation_and_state();live_temperature_policy();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
+    auto_light_icons();navigation_and_state();live_temperature_policy();now_playing_empty_state();elastic_state_scene_transactions();maximum_profile_disjoint_replacements<8>();panels_and_retirement();mode_and_feedback();source_styles();slider_input();slider_background_hit_testing();appearance_transactions();live_palette_policy<8>();initial_appearance();appearance_wake_without_intermediate_maintenance();remote_navigation();
     assert(!application_scene_navigation());
     remote_selection_order();qr_images_and_transactions();
   }

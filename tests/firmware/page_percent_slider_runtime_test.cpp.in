@@ -221,6 +221,32 @@ void copied_snapshots() {
     assert(runtime.read({17, 0}).percent == 0 && runtime.read({17, 0}).icon_on);
   }
 }
+void fan_speed_while_off() {
+  Fixture fixture(17);
+  for (bool copied : {false, true}) {
+    for (bool power_first : {true, false}) {
+      Arena arena;
+      Subscriptions subscriptions;
+      PagePercentSliderRuntime runtime(arena, subscriptions);
+      assert(runtime.prepare(fixture.store));
+      runtime.activate_prepared(fixture.store);
+      const auto power = [&]() { runtime.observed(17, "fan.room", "", "off", copied); };
+      const auto speed = [&]() { runtime.observed(17, "fan.room", "percentage", "100", copied); };
+      if (power_first) {
+        power();
+        speed();
+      } else {
+        speed();
+        power();
+      }
+      const auto off = runtime.read({17, 0});
+      assert(off.available && off.fill_known && !off.icon_on && off.percent == 0);
+      runtime.observed(17, "fan.room", "", "on", false);
+      const auto on = runtime.read({17, 0});
+      assert(on.icon_on && on.percent == 100);
+    }
+  }
+}
 void graph_snapshots() {
   struct GraphSubscriptions : PageEntitySubscriptions {
     struct Binding {
@@ -260,7 +286,7 @@ void graph_snapshots() {
   state.activate_prepared(first.store);
   subscriptions.send("", "off");
   subscriptions.send("percentage", "60");
-  assert(runtime.read({17, 0}).percent == 60);
+  assert(runtime.read({17, 0}).percent == 0);
   assert(runtime.preview({17, 0}, 30));
   assert(runtime.prepare(second.store) && state.prepare(second.store));
   assert(runtime.read({17, 0}).percent == 30 && runtime.read({17, 0}).preview);
@@ -269,7 +295,7 @@ void graph_snapshots() {
   state.activate_prepared(second.store);
   // A new configuration replays attribute then primary, regardless of the
   // graph's globally deduplicated channel ordering. Preview state is retired.
-  assert(runtime.read({18, 0}).percent == 0 && !runtime.read({18, 0}).preview);
+  assert(runtime.read({18, 0}).percent == 60 && !runtime.read({18, 0}).preview);
   subscriptions.send("percentage", "60");
   assert(runtime.read({18, 0}).percent == 60);
   assert(runtime.preview({18, 0}, 25));
@@ -369,6 +395,7 @@ void lifetime() {
 }
 }  // namespace
 int main() {
+  fan_speed_while_off();
   parity();
   copied_snapshots();
   graph_snapshots();

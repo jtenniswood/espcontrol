@@ -1,4 +1,7 @@
+import { rekeySubpageTriggers, rekeyTriggerCard } from "../model/trigger_card_id";
 import { copyText } from "./clipboard_text";
+import { CLOCK_BAR_MAX_ITEMS, createClockBarElement, parseClockBarLayout } from "../model/clock_bar";
+import type { ClockBarFeature } from "./clock_bar_state";
 import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import { sizeFromToken } from "../model/grid";
@@ -19,6 +22,7 @@ import type { GridFeature } from "./grid";
 import type { NativePageTransfersFeature } from "./native_page_transfers";
 export interface PreviewClipboardDependencies {
     readonly nativeTransfers?: NativePageTransfersFeature;
+    readonly clockBar: Pick<ClockBarFeature, "layout" | "saveLayout" | "availableTypes">;
     readonly configPersistence: ConfigPersistenceFeature;
     readonly document: Document;
     readonly layout: ApplicationLayoutState;
@@ -45,6 +49,8 @@ export interface PreviewClipboardFeature {
     cutButtons(slots?: any): void;
     showCopyCode(slots?: any): void;
     showPasteCode(position?: any, targetIsSubpage?: any): void;
+    copyClockBarCode(ids: readonly string[]): Promise<void>;
+    showPasteClockBarCode(): void;
     pasteButton(position?: any): void;
     pasteSubpageButton(position?: any): void;
 }
@@ -333,6 +339,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) { void dependencies.nativeTransfers.copy([Number(slot)], true); return; }
         copySlot(slot);
+        if (state.clipboard) state.clipboard.cut = true;
         deleteSlot(slot);
     }
     function cutButtons(this: any, slots?: any) {
@@ -343,6 +350,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) { void dependencies.nativeTransfers.copy(cardSlots.map(Number), true); return; }
         copyButtons(cardSlots);
+        if (state.clipboard) state.clipboard.cut = true;
         deleteButtons(cardSlots);
     }
     function cloneSizeMap(sizes: any) {
@@ -477,7 +485,7 @@ export function createPreviewClipboardFeature(
         }
         return { subpage: subpage, slots: slots, resized: resized };
     }
-    async function performClipboardPaste(entries: any, pos: any, targetIsSubpage: any) {
+    async function performClipboardPaste(entries: any, pos: any, targetIsSubpage: any, move = false) {
         if (isConfigLocked())
             return { ok: false, error: "Configuration is locked." };
         if (!entries || !entries.length)
@@ -490,6 +498,10 @@ export function createPreviewClipboardFeature(
             return { ...result, count: result.ok ? entries.length : 0,
                 error: result.ok ? "" : "The cards could not be pasted. Check the saved pages before trying again." };
         }
+        if (!move) entries = entries.map((entry: any) => ({
+            ...rekeyTriggerCard(entry),
+            subpageConfig: entry.subpageConfig ? rekeySubpageTriggers(entry.subpageConfig) : null,
+        }));
         if (!canAddImageCards(imageCardCountInClipboardEntries(entries))) {
             showImageCardLimitBanner();
             return { ok: false, error: imageSlotCapacityMessage() };
@@ -527,7 +539,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) return dependencies.nativeTransfers.paste(Number(pos), 0);
         if (state.clipboard.native) { showBanner("These copied pages require firmware with nested-page support.", "error"); return; }
-        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, false);
+        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, false, state.clipboard.cut);
         if (!result.ok)
             return result;
         state.clipboard = null;
@@ -540,7 +552,7 @@ export function createPreviewClipboardFeature(
             return;
         if (dependencies.nativeTransfers?.available()) return dependencies.nativeTransfers.paste(Number(pos), state.editingSubpage ?? 0);
         if (state.clipboard.native) { showBanner("These copied pages require firmware with nested-page support.", "error"); return; }
-        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, true);
+        var result: any = await performClipboardPaste(state.clipboard.buttons, pos, true, state.clipboard.cut);
         if (!result.ok)
             return result;
         state.clipboard = null;
@@ -615,63 +627,94 @@ export function createPreviewClipboardFeature(
         showBanner(copied ? "Card code copied to clipboard." : "Could not copy card code. Check your browser clipboard permissions and try again.",
             copied ? "success" : "error");
     }
-    function showPasteCardCode(pos: any, targetIsSubpage: any) {
-        const targetPage = targetIsSubpage ? state.editingSubpage : null;
-        var dialog: any = createCardTransferDialog("Paste Code");
-        var intro: any = document.createElement("p");
+    function showPasteTransferDialog(title: string, label: string, onPaste: (code: string) => Promise<void>) {
+        const dialog = createCardTransferDialog(title);
+        const intro = document.createElement("p");
         intro.textContent = "Paste the code below. Nothing is changed until you choose Paste.";
         dialog.appendChild(intro);
-        var textarea: any = document.createElement("textarea");
+        const textarea = document.createElement("textarea");
         textarea.className = "sp-input sp-textarea sp-transfer-code";
         textarea.placeholder = "Paste the code here";
-        textarea.setAttribute("aria-label", "Card transfer code");
+        textarea.setAttribute("aria-label", label);
         dialog.appendChild(textarea);
-        var errorText: any = document.createElement("div");
+        const errorText = document.createElement("div");
         errorText.className = "sp-transfer-error";
         errorText.setAttribute("aria-live", "assertive");
         dialog.appendChild(errorText);
-        var actions: any = document.createElement("div");
+        const actions = document.createElement("div");
         actions.className = "sp-transfer-actions sp-btn-row";
-        var cancel: any = createActionButton("sp-action-btn sp-cancel-btn", "Cancel");
+        const cancel = createActionButton("sp-action-btn sp-cancel-btn", "Cancel");
         cancel.addEventListener("click", closeCardTransferDialog);
         actions.appendChild(cancel);
-        var paste: any = createActionButton("sp-action-btn sp-save-btn", "Paste");
-        paste.addEventListener("click", async function () {
+        const paste = createActionButton("sp-action-btn sp-save-btn", "Paste") as HTMLButtonElement;
+        paste.addEventListener("click", async () => {
             errorText.textContent = "";
+            paste.disabled = true;
             try {
-                if (state.editingSubpage !== targetPage) throw cardTransferError("The destination page changed. Open Paste Code again.");
-                var envelope: any = EspControlModel.parseCardTransferCode(textarea.value);
-                var converted: any = clipboardEntriesFromCardTransfer(envelope, targetIsSubpage);
-                var result: any = await performClipboardPaste(converted.entries, pos, targetIsSubpage);
-                if (!result.ok) {
-                    errorText.textContent = result.error || "The cards could not be pasted.";
-                    return;
-                }
-                closeCardTransferDialog();
-                var message: any = result.count === 1 ? "Card pasted." : result.count + " cards pasted.";
-                var warning: any = false;
-                if (result.resized || converted.warnings.cardResized) {
-                    message += " Some were resized to fit.";
-                    warning = true;
-                }
-                if (converted.warnings.local) {
-                    message += " Review local device references on this controller.";
-                    warning = true;
-                }
-                if (converted.warnings.subpageResized) {
-                    message += " A subpage layout was resized to fit.";
-                    warning = true;
-                }
-                showBanner(message, warning ? "warning" : "success");
-            }
-            catch (error: any) {
-                errorText.textContent = error.cardTransferMessage || error.message || "Invalid card code.";
+                await onPaste(textarea.value);
+                if (dialog.isConnected) closeCardTransferDialog();
+            } catch (error: any) {
+                errorText.textContent = error.cardTransferMessage || error.message || "Invalid configuration code.";
+            } finally {
+                paste.disabled = false;
             }
         });
         actions.appendChild(paste);
         dialog.appendChild(actions);
-        textarea.addEventListener("input", function () { errorText.textContent = ""; });
+        textarea.addEventListener("input", () => { errorText.textContent = ""; });
         textarea.focus();
+    }
+    function showPasteCardCode(pos: any, targetIsSubpage: any) {
+        const targetPage = targetIsSubpage ? state.editingSubpage : null;
+        showPasteTransferDialog("Paste Code", "Card transfer code", async code => {
+            if (state.editingSubpage !== targetPage) throw cardTransferError("The destination page changed. Open Paste Code again.");
+            const envelope = EspControlModel.parseCardTransferCode(code);
+            const converted = clipboardEntriesFromCardTransfer(envelope, targetIsSubpage);
+            const result = await performClipboardPaste(converted.entries, pos, targetIsSubpage);
+            if (!result.ok) throw cardTransferError(result.error || "The cards could not be pasted.");
+            let message = result.count === 1 ? "Card pasted." : result.count + " cards pasted.";
+            if (result.resized || converted.warnings.cardResized) message += " Some were resized to fit.";
+            if (converted.warnings.local) message += " Review local device references on this controller.";
+            if (converted.warnings.subpageResized) message += " A subpage layout was resized to fit.";
+            const warning = result.resized || converted.warnings.cardResized || converted.warnings.local || converted.warnings.subpageResized;
+            showBanner(message, warning ? "warning" : "success");
+        });
+    }
+    async function copyClockBarCode(ids: readonly string[]) {
+        const items = dependencies.clockBar.layout().items.filter(item => ids.includes(item.id));
+        if (!items.length) return;
+        const copied = await copyText(document, JSON.stringify({ version: 1, items }));
+        showBanner(copied ? "Clock bar code copied to clipboard." :
+            "Could not copy clock bar code. Check your browser clipboard permissions and try again.", copied ? "success" : "error");
+    }
+    function showPasteClockBarCode() {
+        showPasteTransferDialog("Paste Config", "Clock bar configuration code", async code => {
+            if (isConfigLocked() || !state.clockBarLayoutSupported || state.clockBarLayoutSaving)
+                throw new Error("The clock bar cannot be edited right now.");
+            let incoming;
+            try {
+                incoming = parseClockBarLayout(code.trim());
+            } catch {
+                throw new Error("Invalid clock bar configuration code.");
+            }
+            if (!incoming?.items.length) throw new Error("The code contains no clock bar elements.");
+            const items = [...dependencies.clockBar.layout().items];
+            if (items.length + incoming.items.length > CLOCK_BAR_MAX_ITEMS)
+                throw new Error("A clock bar supports up to 12 elements.");
+            const availableTypes = dependencies.clockBar.availableTypes();
+            for (const item of incoming.items) {
+                if (!availableTypes.includes(item.type))
+                    throw new Error("The code contains an element this device does not support.");
+                const { id } = createClockBarElement(item.type, item.group, items);
+                items.push({ ...item, id });
+            }
+            if (!await dependencies.clockBar.saveLayout({ version: 1, items }))
+                throw new Error("The clock bar elements could not be pasted. Try again.");
+            const message = incoming.items.length === 1 ? "Clock bar element pasted." : incoming.items.length + " clock bar elements pasted.";
+            const hasLocalSensor = incoming.items.some(item => item.source === "local");
+            showBanner(hasLocalSensor ? message + " Review local device references on this controller." : message,
+                hasLocalSensor ? "warning" : "success");
+        });
     }
     return {
         buildEntry: buildClipboardEntry,
@@ -682,6 +725,8 @@ export function createPreviewClipboardFeature(
         cutButtons,
         showCopyCode: showCopyCardCode,
         showPasteCode: showPasteCardCode,
+        copyClockBarCode,
+        showPasteClockBarCode,
         pasteButton,
         pasteSubpageButton,
     };

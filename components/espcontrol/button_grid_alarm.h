@@ -73,6 +73,8 @@ struct AlarmPinModalUi {
   AlarmActionCtx *active = nullptr;
   AlarmActionCtx active_action;
   std::string pin;
+  const char *status = nullptr;
+  bool waiting = false;
 };
 
 struct AlarmControlModalUi {
@@ -761,7 +763,8 @@ inline lv_coord_t alarm_failure_banner_width(AlarmCardCtx *ctx) {
   return width;
 }
 
-inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message) {
+inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message,
+                               const lv_font_t *label_font = nullptr) {
   alarm_hide_toast();
   AlarmToastUi &ui = alarm_toast_ui();
   lv_coord_t width = alarm_failure_banner_width(ctx);
@@ -770,7 +773,8 @@ inline void alarm_show_failure(AlarmCardCtx *ctx, const std::string &message) {
 
   lv_obj_t *label = lv_label_create(ui.box);
   lv_label_set_display_text(label, message.empty() ? espcontrol_i18n("Alarm action failed") : espcontrol_i18n(message).c_str());
-  if (ctx && ctx->label_font) lv_obj_set_style_text_font(label, ctx->label_font, LV_PART_MAIN);
+  if (ctx && !label_font) label_font = ctx->label_font;
+  if (label_font) lv_obj_set_style_text_font(label, label_font, LV_PART_MAIN);
   lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   lv_label_set_long_mode(label, LV_LABEL_LONG_WRAP);
@@ -1012,7 +1016,7 @@ inline void alarm_pin_update_display() {
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
   if (!ui.pin_lbl) return;
   if (ui.pin.empty()) {
-    lv_label_set_display_text(ui.pin_lbl, espcontrol_i18n("Enter Pin"));
+    lv_label_set_display_text(ui.pin_lbl, espcontrol_i18n(ui.status ? ui.status : "Enter Pin"));
     return;
   }
   std::string masked(ui.pin.size(), '*');
@@ -1021,10 +1025,11 @@ inline void alarm_pin_update_display() {
 
 inline void alarm_pin_submit() {
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
-  if (!ui.active || ui.pin.empty()) return;
+  if (!ui.active || ui.pin.empty() || ui.waiting) return;
   AlarmActionCtx *action = ui.active;
   if (alarm_modal_managed(action->card)) {
-    alarm_defer_action(action, ui.pin, true);
+    ui.waiting = alarm_modal_defer(action->card, action->mode, ui.pin, true);
+    ui.status = ui.waiting ? "Checking PIN" : "Alarm action failed";
     alarm_clear_pin(ui.pin);
     alarm_pin_update_display();
     return;
@@ -1037,7 +1042,9 @@ inline void alarm_pin_key_cb(lv_event_t *e) {
   const char *key = static_cast<const char *>(lv_event_get_user_data(e));
   if (!key) return;
   AlarmPinModalUi &ui = alarm_pin_modal_ui();
+  if (ui.waiting) return;
   if (strcmp(key, "back") == 0) {
+    ui.status = nullptr;
     alarm_clear_pin(ui.pin);
     alarm_pin_update_display();
     return;
@@ -1047,6 +1054,7 @@ inline void alarm_pin_key_cb(lv_event_t *e) {
     return;
   }
   if (ui.pin.size() < 16 && key[0] >= '0' && key[0] <= '9' && key[1] == '\0') {
+    ui.status = nullptr;
     ui.pin.push_back(key[0]);
     alarm_pin_update_display();
   }

@@ -20,23 +20,19 @@ export function registerAlarmCardTypes(
     cardUi: CardUiServices,
 ): void {
     const { renderButtonSettings } = cardUi;
-    const { condField } = fields;
+    const { cardBadgeLabelHtml, condField } = fields;
     const {
         alarmBehaviorSpec,
         alarmActionSpecs,
         alarmMaxVisibleActions,
         alarmActionIconIsGenerated,
         alarmActionInfo,
-        alarmPinRequired,
-        setAlarmPinRequired,
         alarmPinScrambleEnabled,
         setAlarmPinScramble,
         alarmVisibleActions,
         setAlarmVisibleActions,
         alarmIconDisplayMode,
         setAlarmIconDisplayMode,
-        alarmLabelDisplayMode,
-        setAlarmLabelDisplayMode,
         normalizeAlarmOptions,
     } = accessOptions;
     // Alarm cards: one-tap alarm_control_panel actions.
@@ -150,13 +146,6 @@ export function registerAlarmCardTypes(
             rerender: true,
             requiredMessage: "Add an alarm_control_panel entity before saving.",
         },
-        labelDisplay: {
-            label: "Label Display",
-            options: [
-                ["name", "Name"],
-                ["status", "Status"],
-            ],
-        },
         iconDisplay: {
             label: "Icon Display",
             options: [
@@ -216,17 +205,6 @@ export function registerAlarmCardTypes(
         syncInputs(visible);
         panel.appendChild(field);
         return field;
-    }
-    function renderAlarmPinRequiredToggle(panel: HTMLElement, button: any, helpers: any, mode: string, label: string, idSuffix: string) {
-        helpers.renderCardOptionToggle(panel, button, helpers, {
-            label,
-            idSuffix,
-            checked: () => alarmPinRequired(button, mode),
-            onChange: (_button: any, _helpers: any, checked: boolean) => {
-                setAlarmPinRequired(button, mode, checked);
-                helpers.saveField("options", button.options);
-            },
-        });
     }
     function renderAlarmPinScrambleToggle(panel: HTMLElement, button: any, helpers: any) {
         helpers.renderCardOptionToggle(panel, button, helpers, {
@@ -290,9 +268,7 @@ export function registerAlarmCardTypes(
                 placeholder: "e.g. House Alarm",
                 rerender: true,
             });
-            function setLabelVisible(this: any, value?: any) {
-                labelHost.classList.toggle("sp-visible", value === "name");
-            }
+            labelHost.classList.add("sp-visible");
             var iconHost: any = condField();
             helpers.renderCardIconPicker(iconHost, b, helpers, {
                 pickerIdSuffix: "alarm-icon-picker",
@@ -317,40 +293,23 @@ export function registerAlarmCardTypes(
             });
             setIconVisible(alarmIconDisplayMode(b));
             cardSettings.appendChild(iconHost);
-            helpers.renderCardSegmentControl(cardSettings, b, helpers, {
-                segment: Object.assign({}, ALARM_CARD_METADATA.labelDisplay, {
-                    value: function (this: any) { return alarmLabelDisplayMode(b); },
-                    onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                        setAlarmLabelDisplayMode(button, value);
-                        cardHelpers.saveField("options", button.options);
-                        setLabelVisible(value);
-                        renderQueue.schedule();
-                    },
-                }),
-            });
-            setLabelVisible(alarmLabelDisplayMode(b));
             cardSettings.appendChild(labelHost);
             panel.appendChild(cardSettingsDisclosure.panel);
             renderAlarmVisibleActionsField(modalSettings, b, helpers);
             const divider = document.createElement("hr");
             divider.className = "sp-alarm-pin-divider";
             modalSettings.appendChild(divider);
-            renderAlarmPinRequiredToggle(modalSettings, b, helpers, "arm", "PIN required for arming", "alarm-pin-arm");
-            renderAlarmPinRequiredToggle(modalSettings, b, helpers, "disarm", "PIN required for disarming", "alarm-pin-disarm");
             renderAlarmPinScrambleToggle(modalSettings, b, helpers);
             panel.appendChild(modalSettingsDisclosure.panel);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = (b.label && b.label.trim()) || (b.entity && b.entity.trim()) || "Alarm";
-            if (alarmLabelDisplayMode(b) === "status")
-                label = "Disarmed";
             var iconName: any = iconSlug(b.icon && b.icon !== "Auto" ? b.icon : "Security");
             if (alarmIconDisplayMode(b) === "status")
                 iconName = iconSlug("Shield Off");
             return {
                 iconHtml: '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>',
-                labelHtml: '<span class="sp-btn-label">' + helpers.escHtml(label) + '</span>',
-                labelEditable: alarmLabelDisplayMode(b) === "name",
+                labelHtml: cardBadgeLabelHtml(helpers, label, undefined, "Disarmed"),
             };
         },
     });
@@ -396,8 +355,6 @@ export function registerAlarmCardTypes(
                 fallback: function (this: any) { return alarmActionInfo(b.sensor).icon; },
                 label: "Icon",
             });
-            const pinMode = b.sensor === "disarm" ? "disarm" : "arm";
-            renderAlarmPinRequiredToggle(panel, b, helpers, pinMode, "PIN required", "alarm-action-pin");
             renderAlarmPinScrambleToggle(panel, b, helpers);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {

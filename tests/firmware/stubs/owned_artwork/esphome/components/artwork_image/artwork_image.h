@@ -30,7 +30,8 @@ class ArtworkImage {
   ImageRequestPriority priority{ImageRequestPriority::COVER_ART};
   size_t cancels{0}, releases{0};
   bool ready{false}, legacy_owned{false}, accept{true};
-  bool resource_failure{false};
+  bool resource_failure{false}, animated{false};
+  bool image_is_animated() const { return animated; }
   bool last_failure_was_resource() const { return resource_failure; }
   bool claim_owner(ImageResultObserver& owner) {
     return !legacy_owned && !visible && !redraw && !screen_active && channel.claim(owner);
@@ -86,6 +87,7 @@ class ArtworkImage {
     cancel_update();
     ++releases;
     ready = false;
+    animated = false;
   }
 #ifdef ESPCONTROL_REAL_LVGL_TEST
   const lv_image_dsc_t* get_lv_image_dsc() {

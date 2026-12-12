@@ -8,7 +8,7 @@
 #include <cstring>
 #include <inttypes.h>
 
-#include "driver/jpeg_decode.h"
+#include "p4_jpeg_layout.h"
 #include "driver/ppa.h"
 #include "esp_heap_caps.h"
 #include "esphome/core/hal.h"
@@ -61,10 +61,6 @@ static ppa_client_handle_t scaler() {
     if (ppa_register_client(&config, &handle) != ESP_OK) handle = nullptr;
   }
   return handle;
-}
-
-static uint32_t align_up(uint32_t value, uint32_t alignment) {
-  return (value + alignment - 1) / alignment * alignment;
 }
 
 static bool ensure_decoder_buffer(uint8_t *&buffer, size_t &capacity, size_t required,
@@ -151,12 +147,12 @@ bool try_decode_p4_jpeg(const uint8_t *data, size_t size, int target_width, int 
     return false;
   }
 
-  uint32_t padded_width = align_up(info.width, 16);
-  uint32_t padded_height = align_up(info.height, 16);
-  size_t output_bytes = static_cast<size_t>(padded_width) * padded_height * 2;
+  const auto layout = p4::jpeg_layout(info);
+  if (!layout.bytes) return false;
+  const uint32_t padded_width = layout.stride;
   P4JpegWorkspace &memory = workspace();
   if (!ensure_decoder_buffer(memory.input, memory.input_capacity, size, JPEG_DEC_ALLOC_INPUT_BUFFER) ||
-      !ensure_decoder_buffer(memory.output, memory.output_capacity, output_bytes, JPEG_DEC_ALLOC_OUTPUT_BUFFER)) {
+      !ensure_decoder_buffer(memory.output, memory.output_capacity, layout.bytes, JPEG_DEC_ALLOC_OUTPUT_BUFFER)) {
     ESP_LOGW(TAG, "JPEG hardware workspace allocation failed; using software");
     release_p4_jpeg_workspace();
     return false;
@@ -172,7 +168,7 @@ bool try_decode_p4_jpeg(const uint8_t *data, size_t size, int target_width, int 
   uint32_t started_at = millis();
   esp_err_t error = jpeg_decoder_process(handle, &config, memory.input, size, memory.output,
                                          memory.output_capacity, &actual_output_bytes);
-  if (error != ESP_OK || actual_output_bytes < output_bytes) {
+  if (error != ESP_OK || actual_output_bytes != layout.bytes) {
     ESP_LOGD(TAG, "JPEG hardware rejected input (%d); using software", error);
     release_p4_jpeg_workspace();
     return false;

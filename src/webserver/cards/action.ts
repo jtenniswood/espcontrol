@@ -339,7 +339,7 @@ export function registerActionCardTypes(
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, ACTION_CARD_METADATA);
             panel.appendChild(numericSection);
             function saveStateOptions(this: any) {
-                stateEntity = stateEntityInp.value;
+                stateEntity = helpers.entityValue(stateEntityInp);
                 stateUnit = stateUnitInp.value;
                 helpers.saveField("options", setActionCardStateOptions(b, stateEntity, stateMode, stateUnit, statePrecision));
             }
@@ -395,8 +395,8 @@ export function registerActionCardTypes(
             }
             if (actionCardIsOptionSelect(b)) {
                 return {
-                    iconHtml: cardSensorPreviewHtml(b, helpers, "Option", null),
-                    labelHtml: cardBadgeLabelHtml(helpers, label, ACTION_CARD_METADATA.preview.optionBadge),
+                    iconHtml: '<span class="sp-btn-icon mdi mdi-check"></span>',
+                    labelHtml: cardBadgeLabelHtml(helpers, label, ACTION_CARD_METADATA.preview.optionBadge, "Guest"),
                 };
             }
             var iconName: any = b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : "flash";

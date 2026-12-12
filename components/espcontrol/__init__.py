@@ -15,7 +15,8 @@ from esphome.components.esp32 import (
     get_esp32_variant,
 )
 import esphome.config_validation as cv
-from esphome.const import CONF_FRAMEWORK, CONF_ID, __version__
+from esphome import pins
+from esphome.const import CONF_FRAMEWORK, CONF_ID, CONF_NUMBER, __version__
 from esphome.core import CORE, CoroPriority, Version, coroutine_with_priority
 import os
 
@@ -23,6 +24,18 @@ CODEOWNERS = ["@jtenniswood"]
 AUTO_LOAD = ["mdns", "json", "socket"]
 
 CONF_ACTION_RESPONSES = "action_responses"
+CONF_GPIO_RELAY_PINS = "gpio_relay_pins"
+
+# Expansion pins verified against board pinouts and the device packages.
+_GPIO_RELAY_PINS_BY_PROFILE = {
+    "guition-esp32-p4-jc1060p470": (1, 2, 3),
+    "guition-esp32-p4-jc1060p470-v2": (1, 2, 3),
+    "guition-esp32-p4-jc1060p470-v3": (1, 2, 3),
+    "guition-esp32-p4-jc8012p4a1": (2, 3, 4),
+    "guition-esp32-p4-jc8012p4a1-v2": (2, 3, 4),
+    "guition-esp32-p4-jc8012p4a1-v3": (2, 3, 4),
+    "esp32-p4-86": (2, 3, 4),
+}
 CONF_PANEL_CONFIG = "panel_config"
 CONF_DEVICE_PROFILE = "device_profile"
 CONF_BUTTON_ORDER = "button_order"
@@ -70,6 +83,10 @@ CONFIG_SCHEMA = cv.Schema(
         cv.GenerateID("reset_boot_id"): cv.declare_id(ResetBoot),
         cv.Optional(CONF_ACTION_RESPONSES, default=True): cv.boolean,
         cv.Optional(CONF_PANEL_CONFIG): PANEL_CONFIG_SCHEMA,
+        cv.Optional(CONF_GPIO_RELAY_PINS): cv.All(
+            cv.ensure_list(cv.All(cv.string_strict, pins.internal_gpio_output_pin_schema)),
+            cv.Length(min=1, max=3),
+        ),
         cv.Optional(CONF_WEB_AUTH_USERNAME, default=""): cv.string_strict,
         cv.Optional(CONF_WEB_AUTH_PASSWORD, default=""): cv.sensitive(cv.string_strict),
     }
@@ -85,7 +102,22 @@ def _consume_endpoint_socket(config):
     return config
 
 
-CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _consume_endpoint_socket)
+def _validate_gpio_relay_pins(config):
+    selected = config.get(CONF_GPIO_RELAY_PINS)
+    if selected is None:
+        return config
+    profile = config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE)
+    allowed = _GPIO_RELAY_PINS_BY_PROFILE.get(profile)
+    if get_esp32_variant() != VARIANT_ESP32P4 or not allowed:
+        raise cv.Invalid("GPIO Relay cards are unsupported on this device", path=[CONF_GPIO_RELAY_PINS])
+    for index, pin in enumerate(selected):
+        if pin[CONF_NUMBER] not in allowed:
+            choices = ", ".join(f"GPIO{number}" for number in allowed)
+            raise cv.Invalid(f"Choose a GPIO relay pin from {choices}", path=[CONF_GPIO_RELAY_PINS, index])
+    return config
+
+
+CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _validate_gpio_relay_pins, _consume_endpoint_socket)
 
 
 @coroutine_with_priority(CoroPriority.FINAL)
@@ -126,6 +158,11 @@ async def to_code(config):
         else:
             cg.add_build_flag("-Wl,--wrap=esp_hosted_slave_ota_begin")
     cg.add_global(cg.RawStatement('#include "esphome/components/espcontrol/device_reset.h"'), prepend=True)
+    if "captive_portal" in CORE.config and "web_server" in CORE.config:
+        from esphome.components import wifi
+
+        wifi.request_wifi_scan_results()
+        wifi.request_wifi_scan_results_listener()
     compiled_networks = bool(CORE.config.get("wifi", {}).get("networks", []))
     # Directly configured ESPHome web authentication must protect our native
     # endpoints too, even when the convenience auth add-on was not included.
@@ -176,6 +213,12 @@ async def to_code(config):
                 for source in button_sources[CONF_SUBPAGE_CHUNKS]
             ]
             cg.add(var.set_panel_config_button(slot, button, *subpages))
+
+    if CONF_GPIO_RELAY_PINS in config:
+        pin_mask = 0
+        for pin in config[CONF_GPIO_RELAY_PINS]:
+            pin_mask |= 1 << pin[CONF_NUMBER]
+        cg.add(var.set_gpio_relay_pin_mask(pin_mask))
 
     if panel_config is not None and "web_server" in CORE.config:
         from .backup import configured_backup_fields, register_backup

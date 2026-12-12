@@ -1,5 +1,6 @@
 #pragma once
 
+#include "expanded_image_back_button.h"
 #include "lvgl_object_flags.h"
 
 #include "page_scene_selection.h"
@@ -48,7 +49,6 @@ constexpr size_t IMAGE_CARD_MEMORY_HEADROOM_BYTES =
     esphome::artwork_image::IMAGE_PIPELINE_S3_PSRAM_HEADROOM_BYTES;
 constexpr size_t IMAGE_CARD_CONSTRAINED_INTERNAL_FREE_BYTES = 40 * 1024;
 constexpr size_t IMAGE_CARD_CONSTRAINED_INTERNAL_LARGEST_BYTES = 24 * 1024;
-constexpr lv_coord_t IMAGE_CARD_COMPACT_PORTRAIT_MODAL_BACK_BUTTON_REF_PX = 58;
 constexpr const char *IMAGE_CARD_LOADING_ICON = "\U000F02E9";
 
 struct ImageCardCtx {
@@ -357,20 +357,6 @@ inline void image_card_log_diagnostics(ImageCardCtx *ctx, const char *stage,
            static_cast<unsigned long>(tile_age),
            static_cast<unsigned long>(modal_request_age));
 #endif
-}
-
-inline void image_card_style_modal_back_button(lv_obj_t *btn,
-                                               const ControlModalLayout &layout) {
-  if (!btn) return;
-  control_modal_style_translucent_chrome_button(btn);
-  if (!control_modal_uses_compact_portrait_tuning(layout)) return;
-
-  lv_coord_t size = control_modal_scaled_px(
-    IMAGE_CARD_COMPACT_PORTRAIT_MODAL_BACK_BUTTON_REF_PX, layout.short_side);
-  if (size <= layout.back_size) return;
-  lv_obj_set_size(btn, size, size);
-  lv_obj_set_style_radius(btn, size / 2, LV_PART_MAIN);
-  lv_obj_align(btn, LV_ALIGN_TOP_LEFT, layout.back_inset_x, layout.back_inset_y);
 }
 
 inline bool image_card_modal_active_for(ImageCardCtx *ctx) {

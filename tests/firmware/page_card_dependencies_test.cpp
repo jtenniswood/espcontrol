@@ -198,9 +198,8 @@ void fixtures_and_failure_propagation() {
     for (const auto &fixture:PAGE_STORE_GOLDENS) {
       Document doc(limits);doc.button(1,fixture.input);auto store=doc.finish();Sink sink;
       const bool known = cards::context_for(fixture.expected[6],fixture.expected[4]).known;
-      const bool prepared = PageCardDependencies().enumerate(store,sink);
-      if (prepared != known) std::cerr << "Dependency mismatch: " << fixture.input << '\n';
-      assert(prepared == known);
+      assert(PageCardDependencies().enumerate(store, sink));
+      if (!known) assert(sink.entries.empty());
       if (sink.entries.empty()) continue;
       Sink failed;failed.remaining=0;assert(!PageCardDependencies().enumerate(store,failed));
     }
@@ -226,7 +225,7 @@ void alarm_name_dependencies() {
   Sink sink;
   assert(PageCardDependencies().enumerate(store, sink));
   assert(sink.pairs(0).count("alarm_control_panel.home/friendly_name") == 1);
-  assert(sink.pairs(1).count("alarm_control_panel.home/friendly_name") == 0);
+  assert(sink.pairs(1).count("alarm_control_panel.home/friendly_name") == 1);
   assert(sink.pairs(2).count("alarm_control_panel.home/friendly_name") == 0);
 }
 void reordered_retained_card_membership() {
@@ -323,5 +322,6 @@ int main() {
   sensor_fields_and_modes();
   actions_and_numeric_controls();
   complex_and_external_sources();
+  assert(declarations("calendar.room;Family Calendar;Auto;Auto;;;family_calendar;;calendar_view=day").empty());
   folder_and_hidden_state();fixtures_and_failure_propagation();maximum_live_sensor_dependencies();
 }
