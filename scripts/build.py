@@ -40,8 +40,9 @@ from sensor_colour_casefold import outputs as sensor_colour_casefold_outputs
 
 ROOT = Path(__file__).resolve().parent.parent
 MDI_VERSION = "7.4.47"
-MATERIAL_SYMBOL_SLUG_PREFIX = "material-symbol-"
+LEGACY_MATERIAL_SYMBOL_SLUG_PREFIX = "material-symbol-"
 MDI_CSS_URL = f"https://cdn.jsdelivr.net/npm/@mdi/font@{MDI_VERSION}/css/materialdesignicons.css"
+MDI_ICON_ALIASES = ROOT / "common" / "assets" / "mdi_icon_aliases.json"
 ASSET_ICON_FONT = ROOT / "common" / "assets" / "fonts" / "espcontrol-icons.ttf"
 INTER_WEB_FONT = ROOT / "node_modules" / "vitepress" / "dist" / "client" / "theme-default" / "fonts" / "inter-roman-latin.woff2"
 ROBOTO_WEB_FONT = ROOT / "common" / "assets" / "fonts" / "roboto-latin.woff2"
@@ -3880,26 +3881,26 @@ def check_mdi_versions():
 
 
 def validate_icon_data(data):
-    """Verify legacy MDI codepoints and reserved slots for Google-only icons."""
+    """Verify MDI codepoints and compatibility slots for saved layouts."""
     errors = []
     errors.extend(check_duplicate_icon_fields(data))
     errors.extend(check_mdi_versions())
     errors.extend(check_firmware_icon_literals(data))
 
     mdi_codepoints = load_mdi_codepoints()
-    material_symbols = load_json(ROOT / "common" / "assets" / "material_symbols.json")
+    mdi_aliases = load_json(MDI_ICON_ALIASES)
     material_slots = set()
     for item in icon_items(data):
         mdi = item["mdi"]
         actual = item["codepoint"].upper()
-        if mdi.startswith(MATERIAL_SYMBOL_SLUG_PREFIX):
-            symbol = material_symbols.get(mdi, "")
-            if not re.fullmatch(r"[a-z0-9_]+", symbol) or mdi != MATERIAL_SYMBOL_SLUG_PREFIX + symbol.replace("_", "-"):
-                errors.append(f"{item['name']} needs a matching Material Symbols entry for {mdi}")
+        if mdi.startswith(LEGACY_MATERIAL_SYMBOL_SLUG_PREFIX):
+            source_icon = mdi_aliases.get(mdi)
+            if source_icon not in mdi_codepoints:
+                errors.append(f"{item['name']} needs a valid MDI alias for {mdi}")
             if not re.fullmatch(r"F4[0-9A-F]{3}", actual):
-                errors.append(f"{item['name']} must use a Material Symbols slot from F4000 to F4FFF")
+                errors.append(f"{item['name']} must use a compatibility slot from F4000 to F4FFF")
             elif actual in material_slots:
-                errors.append(f"{item['name']} reuses Material Symbols slot {actual}")
+                errors.append(f"{item['name']} reuses compatibility slot {actual}")
             material_slots.add(actual)
             continue
         expected = mdi_codepoints.get(mdi)
@@ -3961,7 +3962,7 @@ def gen_icon_glyphs(data):
         seen_codepoints.add(icon["codepoint"])
         cp = icon["codepoint"]
         slug = icon["mdi"]
-        comment = slug if slug.startswith(MATERIAL_SYMBOL_SLUG_PREFIX) else f"mdi-{slug}"
+        comment = slug if slug.startswith(LEGACY_MATERIAL_SYMBOL_SLUG_PREFIX) else f"mdi-{slug}"
         lines.append(f'- "\\U{cp:>08s}"  # {comment}\n')
     return "".join(lines)
 

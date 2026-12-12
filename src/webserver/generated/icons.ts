@@ -258,7 +258,7 @@ export const GENERATED_ICON_NAMES: readonly string[] = [
     "Water Loss", "Water pH", "Water Tap", "Water Valve", "Wi-Fi Device", "Wi-Fi Setup Mode",
     "Window Contact Sensor", "Window Sensor", "Wired Camera", "Travel", "Connecting Airports", "Airplane Mode Inactive",
   ];
-export const GENERATED_HIDDEN_ICON_NAMES: readonly string[] = ["Battery 10%", "Battery 40%", "Battery 70%", "Battery Charging 70", "Lightbulb On 50"];
+export const GENERATED_HIDDEN_ICON_NAMES: readonly string[] = [];
 // --- GENERATED:ICONS END ---
 
 // --- GENERATED:DOMAIN_ICONS START ---
