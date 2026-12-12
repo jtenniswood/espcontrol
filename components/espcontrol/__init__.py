@@ -31,6 +31,8 @@ _GPIO_RELAY_PINS_BY_PROFILE = {
     "guition-esp32-p4-jc1060p470": (1, 2, 3),
     "guition-esp32-p4-jc1060p470-v2": (1, 2, 3),
     "guition-esp32-p4-jc1060p470-v3": (1, 2, 3),
+    "guition-esp32-p4-jc4880p443": (28, 29, 30),
+    "guition-esp32-p4-jc4880p443-v3": (28, 29, 30),
     "guition-esp32-p4-jc8012p4a1": (2, 3, 4),
     "guition-esp32-p4-jc8012p4a1-v2": (2, 3, 4),
     "guition-esp32-p4-jc8012p4a1-v3": (2, 3, 4),

@@ -10179,17 +10179,18 @@ async function assertGpioRelaySettings(browser) {
     assert.equal(await page.evaluate(() => window.__ESPCONTROL_TEST_HOOKS__.config.buttonTypeVisibleInPickerFor("gpio_relay", false)), false);
   } finally { await factory.close(); }
 
-  const gpio = { info: {enabled: false, allowed_pins: [2, 4], controls:
+  const gpio = { info: {enabled: false, allowed_pins: [28, 30], controls:
     [0, 1, 2].map(() => ({pin: -1, name: "", inverted: false}))}, posts: [], failSave: false };
   const context = await browser.newContext({viewport: {width: 1280, height: 1000}});
-  await installRoutes(context, slug, {gpioRelayState: gpio});
+  const optedInSlug = "guition-esp32-p4-jc4880p443-v3";
+  await installRoutes(context, optedInSlug, {gpioRelayState: gpio});
   const page = await context.newPage();
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await page.addInitScript(() => { window.__ESPCONTROL_TEST_HOOKS__ = {}; });
   await installFakeEventSource(page);
   const available = () => page.evaluate(() => window.__ESPCONTROL_TEST_HOOKS__.config.buttonTypeVisibleInPickerFor("gpio_relay", false));
   try {
-    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.goto(`http://espcontrol.test/${optedInSlug}?events=1`);
     await page.waitForSelector("#sp-app");
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await page.evaluate(events => window.__seedEspState(events), seededEvents());
@@ -10204,10 +10205,10 @@ async function assertGpioRelaySettings(browser) {
     await save.click();
     await card.getByRole("status").filter({hasText: "Assign a GPIO pin"}).waitFor();
     assert.equal(gpio.posts.length, 0);
-    assert.deepEqual(await page.locator("#sp-gpio-control-1-pin option").evaluateAll(options => options.map(option => option.value)), ["-1", "2", "4"]);
-    await page.locator("#sp-gpio-control-1-pin").selectOption("4");
+    assert.deepEqual(await page.locator("#sp-gpio-control-1-pin option").evaluateAll(options => options.map(option => option.value)), ["-1", "28", "30"]);
+    await page.locator("#sp-gpio-control-1-pin").selectOption("30");
     await page.locator("#sp-gpio-control-1-name").fill("Porch");
-    await page.locator("#sp-gpio-control-2-pin").selectOption("4");
+    await page.locator("#sp-gpio-control-2-pin").selectOption("30");
     await save.click();
     await card.getByRole("status").filter({hasText: "only be assigned"}).waitFor();
     assert.equal(gpio.posts.length, 0);
@@ -10216,7 +10217,7 @@ async function assertGpioRelaySettings(browser) {
     await save.click();
     await card.getByRole("status").filter({hasText: "Saved."}).waitFor();
     assert.equal(gpio.posts.length, 1);
-    assert.deepEqual(gpio.posts[0].controls[0], {pin: 4, name: "Porch", inverted: true});
+    assert.deepEqual(gpio.posts[0].controls[0], {pin: 30, name: "Porch", inverted: true});
     assert.equal(await available(), true);
     await page.screenshot({path: "/tmp/gpio-relay-settings.png", fullPage: true});
     await page.reload();
@@ -10226,7 +10227,7 @@ async function assertGpioRelaySettings(browser) {
     await page.getByRole("tab", {name: "System", exact: true}).click();
     await card.locator(".card-header").click();
     await page.waitForFunction(() => !document.querySelector("#sp-gpio-enabled").disabled);
-    assert.equal(await page.locator("#sp-gpio-control-1-pin").inputValue(), "4");
+    assert.equal(await page.locator("#sp-gpio-control-1-pin").inputValue(), "30");
     assert.equal(await page.locator("#sp-gpio-control-1-name").inputValue(), "Porch");
     gpio.failSave = true;
     await page.locator("#sp-gpio-enabled + .sp-toggle-track").click();

@@ -5,7 +5,7 @@ export interface GpioRelayInfo { enabled: boolean; controls: GpioRelayControl[];
 let current: GpioRelayInfo | null = null;
 let revision = 0;
 export function gpioRelayProfileSupported(profile: string): boolean {
-  return /^(guition-esp32-p4-(jc1060p470|jc8012p4a1)(-v[23])?|esp32-p4-86)$/.test(profile);
+  return /^(guition-esp32-p4-(jc1060p470|jc8012p4a1)(-v[23])?|guition-esp32-p4-jc4880p443(-v3)?|esp32-p4-86)$/.test(profile);
 }
 export function gpioRelayOptions(): { key: string; label: string }[] {
   if (!current?.enabled) return [];

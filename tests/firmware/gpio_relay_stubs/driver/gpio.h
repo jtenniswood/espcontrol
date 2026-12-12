@@ -7,8 +7,8 @@
 using gpio_num_t = int;
 constexpr int GPIO_MODE_INPUT = 0, GPIO_MODE_OUTPUT = 1;
 constexpr int GPIO_PULLUP_ONLY = 1, GPIO_PULLDOWN_ONLY = 2;
-inline std::array<int, 5> pulls{};
-inline std::array<int, 5> levels{}, directions{};
+inline std::array<int, 32> pulls{};
+inline std::array<int, 32> levels{}, directions{};
 inline std::vector<std::pair<char, int>> gpio_calls;
 inline bool gpio_failure = false;
 inline int gpio_set_level(int pin, int level) { gpio_calls.push_back({'L', pin}); if (gpio_failure) return 1; levels[pin] = level; return 0; }

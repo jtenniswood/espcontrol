@@ -67,5 +67,13 @@ int main() {
   assert(!rebooted.state(0));
   gpio_failure = false;
   service.shutdown(); assert(levels[1] == 0);
+  GpioRelays portrait;
+  portrait.setup((1u << 28) | (1u << 30));
+  settings.controls[0].pin = 30;
+  settings.controls[1].pin = 28;
+  assert(portrait.save(settings));
+  portrait.loop(0, notify);
+  assert(levels[30] == 0 && levels[28] == 1);
+  portrait.shutdown();
   std::cout << "GPIO relay runtime tests passed\n";
 }
