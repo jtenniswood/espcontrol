@@ -7877,6 +7877,58 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   std::printf("%s: on-state patterns, corrected colours, plain/Back reuse, 1000 bounded navigation cycles\n", limits.device_profile);
 }
 
+static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars) {
+  constexpr size_t slots = 15;
+  Fixture fixture(limits, bars ? std::string_view(";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/bars/00FF00//")
+                               : std::string_view(";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/line/00FF00//"));
+  Arena arena;
+  Subscriptions subscriptions;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {128, 128, 8192});
+  auto* page = lv_obj_create(lv_screen_active());
+  lv_obj_set_size(page, 480, 480);
+  std::array<lv_coord_t, 6> columns{160, 60, 60, 60, 60, LV_GRID_TEMPLATE_LAST};
+  std::array<lv_coord_t, 4> rows{160, 130, 130, LV_GRID_TEMPLATE_LAST};
+  lv_obj_set_grid_dsc_array(page, columns.data(), rows.data());
+  std::array<PageBasicWidgets, slots> widgets{};
+  for (auto& w : widgets) {
+    w.button = lv_button_create(page);
+    w.icon = lv_label_create(w.button);
+    w.label = lv_label_create(w.button);
+    lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    w.sensor_container = lv_obj_create(w.button);
+    lv_obj_set_size(w.sensor_container, 100, 32);
+    w.value = lv_label_create(w.sensor_container);
+    w.unit = lv_label_create(w.sensor_container);
+  }
+  PageBasicTheme theme;
+  Actions<slots> actions;
+  {
+    PageBasicLvglPort<slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
+                                  actions.callbacks());
+    assert(port.initialize());
+    PageRendererRuntime<slots> renderer(limits, arena, port);
+    actions.renderer = &renderer;
+    assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+    renderer.activate_prepared(fixture.store);
+    state.activate_prepared(fixture.store);
+    for (int i = 0; i <= 60; ++i) {
+      subscriptions.send("sensor.power", "", i % 2 ? "15" : "17");
+      lv_tick_inc(60000);
+      port.sample_graphs(false);
+    }
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) > 30);
+    renderer.retire_active();
+    state.retire_active();
+  }
+  assert(!arena.live);
+  lv_obj_delete(page);
+}
+
+
 int main() {
   std::setvbuf(stdout, nullptr, _IOLBF, 0);
   lv_init();
@@ -7899,6 +7951,13 @@ int main() {
     const char* filter = std::getenv("ESPCONTROL_TEST_DEVICE");
     if (filter && std::strcmp(filter, limits.device_profile) != 0) continue;
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
+    if (!family || std::strcmp(family, "sensor_graph") == 0) {
+      if (limits.slot_count == 15) {
+        sensor_graph_pixels(limits, false);
+        sensor_graph_pixels(limits, true);
+      }
+      if (family) continue;
+    }
     if (!family || std::strcmp(family, "on_pattern") == 0) {
       switch (limits.slot_count) {
         case 6: on_pattern_profile<6>(limits); break;
