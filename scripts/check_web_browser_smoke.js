@@ -10200,8 +10200,18 @@ async function assertGpioRelaySettings(browser) {
     await page.waitForFunction(() => !document.querySelector("#sp-gpio-enabled").disabled);
     assert.equal(await available(), false, "GPIO cards are unavailable until explicitly configured and enabled");
     assert.equal(await page.locator("#sp-gpio-enabled").isChecked(), false);
-    await page.locator("#sp-gpio-enabled + .sp-toggle-track").click();
     const save = page.getByRole("button", {name: "Save GPIO settings", exact: true});
+    assert.equal(await save.isVisible(), false);
+    await page.locator("#sp-gpio-enabled + .sp-toggle-track").click();
+    const name = page.locator("#sp-gpio-control-1-name");
+    const pin = page.locator("#sp-gpio-control-1-pin");
+    assert.ok(Math.abs((await name.boundingBox()).y - (await pin.boundingBox()).y) < 3);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok((await pin.boundingBox()).y > (await name.boundingBox()).y);
+      assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    await page.setViewportSize({width: 1280, height: 1000});
     await save.click();
     await card.getByRole("status").filter({hasText: "Assign a GPIO pin"}).waitFor();
     assert.equal(gpio.posts.length, 0);
@@ -10209,6 +10219,7 @@ async function assertGpioRelaySettings(browser) {
     await page.locator("#sp-gpio-control-1-pin").selectOption("30");
     await page.locator("#sp-gpio-control-1-name").fill("Porch");
     await page.locator("#sp-gpio-control-2-pin").selectOption("30");
+    assert.equal(await card.getByRole("status", {includeHidden: true}).textContent(), "");
     await save.click();
     await card.getByRole("status").filter({hasText: "only be assigned"}).waitFor();
     assert.equal(gpio.posts.length, 0);
@@ -10216,6 +10227,7 @@ async function assertGpioRelaySettings(browser) {
     await page.locator("#sp-gpio-control-1-inverted + .sp-toggle-track").click();
     await save.click();
     await card.getByRole("status").filter({hasText: "Saved."}).waitFor();
+    assert.equal(await save.isVisible(), false);
     assert.equal(gpio.posts.length, 1);
     assert.deepEqual(gpio.posts[0].controls[0], {pin: 30, name: "Porch", inverted: true});
     assert.equal(await available(), true);

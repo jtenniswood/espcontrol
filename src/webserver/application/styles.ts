@@ -611,6 +611,13 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-panel-name-row{display:flex;align-items:center;gap:12px}" +
         ".sp-panel-name-row .sp-input{flex:1;min-width:0;margin:0}" +
         ".sp-panel-name-row .sp-fw-btn{flex:none;white-space:nowrap;margin:0}" +
+        ".sp-gpio-controls{container-type:inline-size}" +
+        ".sp-gpio-control{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(11rem,1fr) auto;gap:16px;align-items:end}" +
+        ".sp-gpio-control+.sp-gpio-control{border-top:1px solid var(--border);margin-top:16px;padding-top:16px}" +
+        ".sp-gpio-control>.sp-field{margin:0;min-width:0}.sp-gpio-control>.sp-toggle-row{gap:12px;min-height:40px}" +
+        "@container (max-width:34rem){.sp-gpio-control{grid-template-columns:minmax(0,1fr) auto;gap:12px}" +
+        ".sp-gpio-control>.sp-field:first-child{grid-column:1/-1}}" +
+        "@container (max-width:19rem){.sp-gpio-control{grid-template-columns:minmax(0,1fr)}}" +
         ".sp-pin-row{display:flex;align-items:center;gap:12px;width:100%}" +
         ".sp-pin-row .sp-input{flex:1;min-width:0;margin:0}" +
         ".sp-pin-actions{display:flex;align-items:center;gap:8px;flex:none}" +

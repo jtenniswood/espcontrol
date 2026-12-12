@@ -1,3 +1,4 @@
+import type { SettingsUiFeature } from "../features/settings";
 import type { ControlsFieldsFeature } from "./controls_fields";
 
 export interface GpioRelayControl { pin: number; name: string; inverted: boolean }
@@ -51,40 +52,67 @@ export async function gpioRelayRequest(request: typeof fetch, settings?: GpioRel
 export function buildGpioRelaySettings(
   document: Document, request: typeof fetch,
   fields: Pick<ControlsFieldsFeature, "toggleRow" | "fieldLabel" | "textInput">,
+  helpers: Pick<SettingsUiFeature, "infoPanel">, badge: HTMLElement,
   onVisibilityChange: (visible: boolean) => void,
 ): HTMLElement {
   const body = document.createElement("div");
   const enabled = fields.toggleRow("Arm GPIO relay outputs", "sp-gpio-enabled", false);
-  const introduction = document.createElement("p");
-  introduction.textContent = "Assign the pins reserved in your ESPHome YAML to external relay controls. Use a compatible relay module with a separate power supply.";
+  const introduction = helpers.infoPanel(
+    "sp-gpio-description",
+    "Use a compatible relay module with a separate power supply. Only pins reserved in ESPHome YAML are available.",
+  );
+  enabled.input.setAttribute("aria-describedby", introduction.id);
   const controls = document.createElement("div");
+  controls.className = "sp-gpio-controls";
+  const actions = document.createElement("div");
+  actions.className = "sp-fw-actions sp-fw-actions-full";
   const save = document.createElement("button");
   save.type = "button"; save.className = "sp-fw-btn"; save.textContent = "Save GPIO settings";
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  body.append(introduction, enabled.row, controls, save, status);
+  actions.append(save);
+  body.append(enabled.row, introduction, controls, actions, status);
+  function message(text: string, error = false): void {
+    status.className = error ? "sp-fw-status sp-update-error" : "sp-fw-status";
+    status.textContent = text;
+  }
+  message("");
   let info: GpioRelayInfo | null = null;
   let busy = true;
   const inputs: { pin: HTMLSelectElement; name: HTMLInputElement; inverted: HTMLInputElement }[] = [];
   function sync(): void {
-    enabled.input.disabled = save.disabled = busy || !info;
+    badge.classList.toggle("sp-hidden", !info?.enabled);
+    const savedInfo = info;
+    const changed = savedInfo && (enabled.input.checked !== savedInfo.enabled || inputs.some((input, index) => {
+      const saved = savedInfo.controls[index]!;
+      return Number(input.pin.value) !== saved.pin || input.name.value.trim() !== saved.name ||
+        input.inverted.checked !== saved.inverted;
+    }));
+    enabled.input.disabled = busy || !info;
+    save.disabled = busy || !changed;
+    actions.style.display = changed ? "" : "none";
     controls.hidden = !enabled.input.checked;
     for (const input of inputs) {
       input.pin.disabled = input.name.disabled = input.inverted.disabled = busy || !enabled.input.checked;
     }
   }
-  enabled.input.addEventListener("change", sync);
+  body.addEventListener("input", () => {
+    message("");
+    sync();
+  });
   save.addEventListener("click", async () => {
     if (busy || !info) return;
     const settings: GpioRelayInfo = { enabled: enabled.input.checked, allowed_pins: info.allowed_pins,
       controls: inputs.map(input => ({ pin: Number(input.pin.value), name: input.name.value.trim(), inverted: input.inverted.checked })) };
     const error = validateGpioRelaySettings(settings);
-    if (error) { status.textContent = error; return; }
+    if (error) { message(error, true); return; }
     busy = true; sync();
     try {
       info = await gpioRelayRequest(request, settings);
-      status.textContent = "Saved. GPIO outputs are off. Add a GPIO Relay card to control an assigned pin.";
-    } catch (error) { status.textContent = (error as Error).message; }
+      message(info?.enabled
+        ? "Saved. Outputs are off. Add a GPIO Relay card to control a relay."
+        : "Saved. GPIO outputs are disarmed.");
+    } catch (error) { message((error as Error).message, true); }
     finally { busy = false; sync(); }
   });
   sync();
@@ -95,8 +123,10 @@ export function buildGpioRelaySettings(
     enabled.input.checked = info.enabled;
     info.controls.forEach((control, index) => {
       const prefix = "sp-gpio-control-" + (index + 1);
-      const section = document.createElement("div"); section.className = "sp-field";
-      const title = document.createElement("h4"); title.textContent = "Control " + (index + 1);
+      const section = document.createElement("div");
+      section.className = "sp-gpio-control";
+      section.setAttribute("role", "group");
+      section.setAttribute("aria-label", "Control " + (index + 1));
       const pin = document.createElement("select"); pin.id = prefix + "-pin"; pin.className = "sp-select";
       for (const value of [-1, ...info!.allowed_pins]) {
         const option = document.createElement("option"); option.value = String(value);
@@ -107,13 +137,13 @@ export function buildGpioRelaySettings(
       name.maxLength = 32;
       const inverted = fields.toggleRow("Active low", prefix + "-inverted", control.inverted);
       const nameField = document.createElement("div"); nameField.className = "sp-field";
-      nameField.append(fields.fieldLabel("Name", name.id), name);
+      nameField.append(fields.fieldLabel("Control " + (index + 1) + " name", name.id), name);
       const pinField = document.createElement("div"); pinField.className = "sp-field";
       pinField.append(fields.fieldLabel("GPIO pin", pin.id), pin);
-      section.append(title, nameField, pinField, inverted.row);
+      section.append(nameField, pinField, inverted.row);
       controls.append(section); inputs.push({ pin, name, inverted: inverted.input });
     });
-  }).catch(error => { onVisibilityChange(true); status.textContent = (error as Error).message; })
+  }).catch(error => { onVisibilityChange(true); message((error as Error).message, true); })
     .finally(() => { busy = false; sync(); });
   return body;
 }
