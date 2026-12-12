@@ -6517,6 +6517,9 @@ async function assertInlineCardNames(page, nativeState, label) {
   await input.press("Enter");
   await waitForNativeState(nativeState,
     () => fields(nativeState.document.buttons[1])[1] === 'Kitchen <&> "; café', `${label}: Enter saves`);
+  await page.waitForFunction(name =>
+    document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === name,
+    'Kitchen <&> "; café');
   assert.strictEqual(await title.textContent(), 'Kitchen <&> "; café', `${label}: names render as text`);
   assert.strictEqual(await input.count(), 0);
   const renamed = nativeState.document.buttons[1];
@@ -10022,6 +10025,10 @@ async function assertNestedWriterLimits(browser,testCase) {
         assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(nativeState.document)),"reader-only export retains exact graph bytes and inactive pages after the firmware's v1 HTTP422");
         assert.strictEqual(nativeState.puts.length,0,"reader-only backup performs no writes");
       } else {
+        // Wait for the native snapshot before injecting legacy settings events.
+        await page.waitForFunction(() =>
+          document.querySelector('.sp-main [data-pos="0"][data-slot="1"]') &&
+          document.querySelector('#sp-set-on-color input[type="color"]')?.value === '#112233');
         let heldReads=0,releaseRead;
         const held=new Promise(resolve=>{releaseRead=resolve;});
         nativeState.beforeRead=async()=>{++heldReads;await held;};
