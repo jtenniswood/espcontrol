@@ -715,20 +715,13 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             systemSettingsCards.resetCard,
         ]);
         if (gpioRelayProfileSupported(layout.deviceId)) {
-            let gpioCard: HTMLElement | undefined;
-            const advancedSection = document.createElement("div");
-            advancedSection.hidden = true;
             const gpioBadge = statusBadge("GPIO relay outputs armed", "Armed");
             gpioBadge.className = "sp-card-badge sp-hidden";
             const gpioSettings = buildGpioRelaySettings(document, resetAwareFetch, fields, helpers, gpioBadge, visible => {
-                if (gpioCard) gpioCard.hidden = !visible;
-                advancedSection.hidden = !visible;
-                if (!visible) advancedSection.remove();
+                if (!visible) return;
+                const gpioCard = makeCollapsibleCard("GPIO Relays", gpioSettings, true, gpioBadge);
+                appendSettingsSection(deviceConfig, "Advanced", [gpioCard]);
             });
-            gpioCard = makeCollapsibleCard("GPIO Relays", gpioSettings, true, gpioBadge);
-            gpioCard!.hidden = true;
-            appendSettingsSection(advancedSection, "Advanced", [gpioCard]);
-            deviceConfig.appendChild(advancedSection);
         }
         page.appendChild(config);
         page.appendChild(buildApplyBar());

@@ -10196,7 +10196,20 @@ async function assertGpioRelaySettings(browser) {
     await page.evaluate(events => window.__seedEspState(events), seededEvents());
     await page.getByRole("tab", {name: "System", exact: true}).click();
     const card = page.locator("#sp-device .card").filter({has: page.locator("#sp-gpio-enabled")});
-    await card.locator(".card-header").click();
+    const neighbour = page.locator("#sp-device .sp-config > .card.collapsed:visible").filter({hasNot: page.locator("#sp-gpio-enabled")}).last();
+    const headerMetrics = panel => panel.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const header = el.querySelector(".card-header").getBoundingClientRect();
+      const title = el.querySelector("h3 button").getBoundingClientRect();
+      return [rect.height, header.height, header.top - rect.top, title.left - rect.left];
+    });
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({width, height: 1000});
+      assert.deepEqual(await headerMetrics(card), await headerMetrics(neighbour), "Collapsed GPIO matches System cards");
+      await card.locator(".card-header").click();
+      assert.deepEqual((await headerMetrics(card)).slice(1), (await headerMetrics(neighbour)).slice(1), "Opening GPIO keeps header spacing");
+      if (width === 375) await card.locator(".card-header").click();
+    }
     await page.waitForFunction(() => !document.querySelector("#sp-gpio-enabled").disabled);
     assert.equal(await available(), false, "GPIO cards are unavailable until explicitly configured and enabled");
     assert.equal(await page.locator("#sp-gpio-enabled").isChecked(), false);
