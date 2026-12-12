@@ -6537,7 +6537,14 @@ async function assertInlineCardNames(page, nativeState, label) {
   const renamed = nativeState.document.buttons[1];
   assert.deepStrictEqual(fields(renamed).filter((_, i) => i !== 1),
     fields(original).filter((_, i) => i !== 1), `${label}: only the label changes`);
-  await title.press("Enter");
+  await title.focus();
+  await title.evaluate(el => { el.dataset.beforeNativeRefresh = "true"; });
+  await seedNativeDocument(page, nativeState);
+  await page.waitForFunction(() => {
+    const title = document.querySelector('.sp-main [data-slot="1"] .sp-editable-title');
+    return title && !title.dataset.beforeNativeRefresh && title === document.activeElement;
+  });
+  await page.keyboard.press("Enter");
   await input.fill("Cancelled");
   await input.press("Escape");
   assert.strictEqual(nativeState.document.buttons[1], renamed, `${label}: Escape cancels`);
@@ -6754,7 +6761,7 @@ async function assertGuestWifiSettings(page, label) {
   await page.locator("#sp-inp-wifi-modal-tabs").click();
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   const guestEntity = page.locator("#sp-inp-wifi-guest-entity");
-  assert(await guestEntity.isVisible(), `${label}: enabling Guest Wi-Fi reveals its switch picker`);
+  await guestEntity.waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   assert.strictEqual(await guestEntity.getAttribute("aria-invalid"), "true", `${label}: an enabled guest tab requires a switch`);
   await guestEntity.fill("light.guest_wifi");
@@ -6767,8 +6774,9 @@ async function assertGuestWifiSettings(page, label) {
   assert.strictEqual(await guestTab.isChecked(), true);
   await page.locator("#sp-inp-wifi-card-type").selectOption("wifi_qr");
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
-  assert.strictEqual(await guestEntity.count(), 0, `${label}: disabling Guest Wi-Fi hides the picker`);
+  await guestEntity.waitFor({ state: "detached" });
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
+  await guestEntity.waitFor({ state: "visible" });
   assert.strictEqual(await guestEntity.inputValue(), "switch.guest_wifi", `${label}: disabled tabs retain their switch`);
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   await page.locator(".sp-settings-close").click();
@@ -9631,7 +9639,9 @@ async function assertFlightsPreviewLayout(browser) {
     const icon = card.locator(".mdi-" + iconClass);
     assert.strictEqual(await icon.count(), 1);
     assert.strictEqual(await card.locator(".sp-type-badge,.sp-sensor-preview").count(), 0);
-    const layout = await card.evaluate((node, iconClass) => {
+    const layout = await card.evaluate(async (node, iconClass) => {
+      // The icon and title use web fonts, whose fallback metrics differ on CI.
+      await document.fonts.ready;
       const boundary = node.getBoundingClientRect();
       const icon = node.querySelector(".mdi-" + iconClass).getBoundingClientRect();
       const count = node.querySelector(".sp-flights-count");
