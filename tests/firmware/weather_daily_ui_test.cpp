@@ -31,7 +31,7 @@ struct lv_obj_t {
   std::vector<lv_obj_t *> children;
   std::vector<Binding> events;
   const lv_font_t *font = &::font;
-  int scroll_dir = 0;
+  int scroll_dir = 0, bg_opa = 0;
   int width = 460, height = 160, flags = 0, x = 0, y = 0, text_align = 0, text_color = 0, text_opa = 255, line_space = 0;
   std::string text;
   explicit lv_obj_t(lv_obj_t *parent) : parent(parent) { ++live; if (parent) parent->children.push_back(this); }
@@ -87,7 +87,7 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj,int opacity,int){obj->text_opa=opac
 int lv_obj_get_style_text_color(lv_obj_t *obj,int){return obj->text_color;}
 void lv_obj_set_style_text_line_space(lv_obj_t *obj,int space,int){obj->line_space=space;}
 void theme_set_content_foreground(lv_obj_t *obj){obj->flags|=LV_OBJ_FLAG_USER_2;}
-constexpr int LV_OPA_COVER=255, LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
+constexpr int LV_OPA_20=51, LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
 void lv_obj_set_scroll_dir(lv_obj_t *obj,int dir){obj->scroll_dir=dir;}
 NOOP(lv_obj_set_scrollbar_mode)
 NOOP(lv_label_set_long_mode)
@@ -98,7 +98,8 @@ void lv_obj_add_flag(lv_obj_t *obj,int flag){obj->flags|=flag;}
 void lv_obj_clear_flag(lv_obj_t *obj,int flag){obj->flags&=~flag;}
 void lv_obj_align(lv_obj_t *obj,int,int x,int y){obj->x=(obj->parent?obj->parent->width-obj->width:0)/2+x;obj->y=y;}
 NOOP(lv_obj_set_style_bg_color) NOOP(lv_obj_center)
-NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_bg_opa) NOOP(lv_obj_set_style_border_width) NOOP(lv_obj_set_style_pad_all)
+void lv_obj_set_style_bg_opa(lv_obj_t *obj,int opacity,int){obj->bg_opa=opacity;}
+NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_border_width) NOOP(lv_obj_set_style_pad_all)
 NOOP(lv_obj_add_state) NOOP(lv_obj_clear_state) NOOP(apply_text_width_compensation)
 NOOP(control_modal_apply_pressed_fill) NOOP(set_clock_bar_modal_label)
 int lv_color_hex(int c){return c;} int lv_pct(int n){return n;}
@@ -222,10 +223,11 @@ void check_modal_fit(){
     assert(!(column.button->flags & LV_OBJ_FLAG_CLICKABLE) && column.button->events.empty());
     const bool today=column.day->text==espcontrol_i18n("Today");
     for(const auto *label:{column.day,column.icon,column.temperature}){
-      assert(label->text_color==(today?0xFFFFFF:theme.text_primary));
+      assert(label->text_color==theme.text_primary);
       assert(label->flags & LV_OBJ_FLAG_USER_2);
     }
-    assert(column.conditions->text_color==(today?0xE0EEFF:theme.text_muted));
+    assert(column.button->bg_opa==(today?LV_OPA_20:LV_OPA_10));
+    assert(column.conditions->text_color==(today?theme.text_primary:theme.text_muted));
     assert(column.conditions->text.find("Humidity")==std::string::npos);
     const auto wind=column.conditions->text.find("km/h"),rain=column.conditions->text.find("mm");
     if(wind!=std::string::npos && rain!=std::string::npos)assert(wind<rain);

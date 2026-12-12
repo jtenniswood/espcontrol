@@ -158,8 +158,8 @@ inline void weather_daily_refresh_modal() {
     lv_obj_set_size(col.button, tile_width, height);
     lv_obj_set_pos(col.button, x, (ui.forecast_height - height) / 2);
     x += tile_width + ui.day_gap;
-    lv_obj_set_style_bg_color(col.button, lv_color_hex(today ? 0x205798 : current_theme().text_primary), LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(col.button, today ? LV_OPA_COVER : LV_OPA_10, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(col.button, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(col.button, today ? LV_OPA_20 : LV_OPA_10, LV_PART_MAIN);
     int y = (height - lines - gap * 4) / 2;
     auto place = [&](lv_obj_t *label, int h, int space) {
       lv_obj_set_size(label, content_width, h);
@@ -171,9 +171,9 @@ inline void weather_daily_refresh_modal() {
     place(col.temperature, small, gap * 2);
     place(col.conditions, details, 0);
     for (auto *label : {col.day, col.icon, col.temperature})
-      lv_obj_set_style_text_color(label, lv_color_hex(today ? 0xFFFFFF : current_theme().text_primary), LV_PART_MAIN);
+      lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
     lv_obj_set_style_text_color(col.conditions,
-        lv_color_hex(today ? 0xE0EEFF : current_theme().text_muted), LV_PART_MAIN);
+        lv_color_hex(today ? current_theme().text_primary : current_theme().text_muted), LV_PART_MAIN);
     lv_label_set_display_text(col.day, weather_daily_date_label(day, forecast).c_str());
     lv_label_set_display_text(col.icon, weather_icon_for_state(day.condition));
     lv_label_set_display_text(col.temperature, temperature.c_str());
