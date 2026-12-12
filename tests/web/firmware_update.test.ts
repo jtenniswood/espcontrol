@@ -51,7 +51,8 @@ export async function runFirmwareUpdateTests() {
   globals.clearTimeout = () => {};
   Date.now = () => now;
   const status = { style: {}, innerHTML: "", className: "" };
-  const runtime = { els: { fwStatus: status } } as any;
+  const installButton = { className: "", disabled: false };
+  const runtime = { els: { fwStatus: status, fwCheckBtn: installButton } } as any;
   let updates: ReturnType<typeof createFirmwareUpdateFeature>;
   const version = createFirmwareVersionFeature(runtime, {
     syncVersionSelect() {}, renderUpdateStatus() {},
@@ -82,6 +83,9 @@ export async function runFirmwareUpdateTests() {
     equal(state.firmwareUpdateState, "INSTALLING", "latest-release status must not cancel a downgrade");
     equal(state.firmwareVersion, "v2.11.0", "requested version is not proof of installation");
     equal(status.innerHTML, state.firmwareInstallStatus, "upload progress is visible");
+    equal(status.className, "sp-fw-status sp-update-installing", "upload progress uses the install status style");
+    equal(installButton.className.includes("sp-fw-btn-installing"), true, "the button uses the install style");
+    equal(installButton.disabled, true, "the install button cannot be pressed during an upload");
     now += 170000;
     updates.setInfo({ state: "NO UPDATE", current_version: "v2.11.0" });
     now += 10001;

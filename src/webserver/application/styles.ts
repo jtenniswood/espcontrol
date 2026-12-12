@@ -735,7 +735,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-fw-status{font-size:.8rem;color:var(--text2);line-height:1.4;margin:8px 0 0;text-align:right}" +
         ".sp-fw-status:empty{display:none}" +
         ".sp-fw-status.sp-update-available{color:#3dd68c}" +
-        ".sp-fw-status.sp-update-installing{color:#f9b44e}" +
+        ".sp-fw-status.sp-update-installing{color:var(--accent-hover)}" +
         ".sp-fw-status.sp-update-error{color:var(--danger)}" +
         ".sp-fw-status a{color:inherit;text-decoration:underline;text-underline-offset:2px}" +
         ".sp-fw-btn{background:var(--surface2);color:var(--text);border:1px solid var(--border);" +
@@ -746,6 +746,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-fw-btn.sp-fw-btn-busy{background:rgba(35,37,43,.5);color:#8a8d94;" +
         "border-color:rgba(74,77,84,.45);border-radius:999px;padding:8px 28px;opacity:1}" +
         ".sp-fw-btn.sp-fw-btn-busy:hover{background:rgba(35,37,43,.5);border-color:rgba(74,77,84,.45)}" +
+        ".sp-fw-btn.sp-fw-btn-installing{color:var(--accent-hover);border-color:var(--accent)}" +
         ".sp-btn-label-row{display:flex;align-items:baseline;width:100%;overflow:hidden;position:relative;z-index:1}" +
         ".sp-btn-label-row .sp-btn-label{flex:1;min-width:0}" +
         ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;" +

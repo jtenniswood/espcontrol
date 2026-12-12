@@ -296,6 +296,8 @@ export function createFirmwareUpdateFeature(
         }
         else if (state.firmwareInstallStatus) {
             status = escHtml(state.firmwareInstallStatus);
+            if (state.firmwareUpdateState === "INSTALLING")
+                cls += " sp-update-installing";
         }
         els.fwStatus.className = cls;
         els.fwStatus.innerHTML = status;
@@ -303,6 +305,7 @@ export function createFirmwareUpdateFeature(
             var isBusy: any = state.firmwareUpdateState === "INSTALLING" || state.firmwareChecking;
             els.fwCheckBtn.className = "sp-fw-btn" + (isBusy ? " sp-fw-btn-busy" : "");
             if (state.firmwareUpdateState === "INSTALLING") {
+                els.fwCheckBtn.className += " sp-fw-btn-installing";
                 els.fwCheckBtn.disabled = true;
                 els.fwCheckBtn.textContent = "Installing\u2026";
             }
