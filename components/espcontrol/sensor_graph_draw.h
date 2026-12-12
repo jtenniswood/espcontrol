@@ -78,7 +78,7 @@ inline void draw_sensor_graph(lv_layer_t* layer, const SensorGraph& graph, lv_ar
   line.opa = LV_OPA_COVER;
   line.width = stroke;
   if (graph.settings.bars) {
-    line.width = std::max(1, lv_area_get_width(&box) / (intervals + 1) - 2);
+    line.width = std::max<int>(1, lv_area_get_width(&box) / (intervals + 1) - 2);
     box.x1 += line.width / 2;
     box.x2 -= line.width / 2;
   }
