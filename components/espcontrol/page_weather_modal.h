@@ -13,7 +13,7 @@
 #include "button_grid_weather_daily_ui.h"
 namespace espcontrol::pages {
 struct PageWeatherModalStyle {
-  const lv_font_t *font{nullptr}, *icon_font{nullptr}, *temperature_font{nullptr};
+  const lv_font_t *font{nullptr}, *icon_font{nullptr}, *temperature_font{nullptr}, *status_icon{nullptr}, *day_font{nullptr};
   int radius{12};
   size_t gesture_capacity{128}, internal_free_min{24 * 1024}, internal_largest_min{8 * 1024};
   void* owner{nullptr};
@@ -111,10 +111,11 @@ class PageWeatherModalPort final : public PageModalPort {
                         : config.precision == "tomorrow" || config.type == "weather_forecast"
                             ? WeatherForecastView::TOMORROW
                             : WeatherForecastView::DAILY;
-    record->card.detail_font = environment.font;
     record->card.font = environment.font;
+    record->card.day_font = environment.day_font;
     record->card.icon_font = environment.icon_font;
     record->card.temperature_font = environment.temperature_font;
+    record->card.status_icon = environment.status_icon;
     record->radius = environment.radius;
     record_ = record;
     return record;

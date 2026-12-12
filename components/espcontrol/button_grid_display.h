@@ -25,6 +25,7 @@ struct DisplayFontRoles {
   const lv_font_t *climate_option_title = nullptr;
   const lv_font_t *climate_option_value = nullptr;
   const lv_font_t *volume_icon = nullptr;
+  const lv_font_t *status_icon = nullptr;
 };
 
 struct DisplayWidthTokens {

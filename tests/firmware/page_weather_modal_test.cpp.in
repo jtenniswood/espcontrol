@@ -14,6 +14,7 @@
 #include "button_grid_weather_daily_data.h"
 #include "lvgl.h"
 #include "lvgl_object_flags.h"
+#include "weather_forecast_graph.h"
 #include "modal_draw_retirement_probe.h"
 #include "modal_test_router.h"
 #include "page_forecast_runtime.h"
@@ -171,7 +172,6 @@ Shell control_modal_open_shell(ControlModalKind kind, lv_obj_t* owner, int, cons
 }
 // @production-function weather_daily_modal_container
 // @production-function weather_daily_modal_number
-// @production-function weather_daily_modal_labeled_value
 // @production-function weather_daily_modal_conditions
 // @production-function weather_daily_modal_refresh_status
 // @production-function weather_daily_modal_reserve_columns
@@ -307,7 +307,7 @@ void test_weather_modal() {
     assert(!request_without_allocation(modal, {17, 2}));
     assert(request_without_allocation(modal, {17, 0}));
     modal.loop();
-    assert(weather_daily_modal().overlay && weather_daily_modal().columns.size() == 6 &&
+    assert(weather_daily_modal().overlay && weather_daily_modal().columns.size() == 8 &&
            clock_label == "Weather");
     assert(std::strcmp(lv_label_get_text(weather_daily_modal().message), "Loading") == 0);
     lv_obj_send_event(close_button, LV_EVENT_CLICKED, nullptr);
@@ -328,27 +328,42 @@ void test_weather_modal() {
       modal.loop();
       auto* source = weather_daily_modal().source;
       assert(source && source->forecast.count == 8 && source->users == 1 &&
-             weather_daily_modal().columns.size() == 6);
+             weather_daily_modal().columns.size() == 8);
       assert(weather_daily_cards().empty() && weather_daily_sources().empty());
       if (i == 0) {
+        auto *strip = weather_daily_modal().days;
+        lv_obj_update_layout(strip);
+        assert(lv_obj_get_scroll_dir(strip) == LV_DIR_HOR);
+        assert(lv_obj_get_scrollbar_mode(strip) == LV_SCROLLBAR_MODE_OFF);
+        const auto end = lv_obj_get_scroll_right(strip);
+        assert(end > 0);
+        lv_obj_scroll_to_x(strip, end, LV_ANIM_OFF);
+        lv_obj_update_layout(strip);
+        assert(lv_obj_get_scroll_x(strip) == end);
         const auto *column = weather_daily_modal().columns[0].button;
         const auto revision = forecasts.revision();
         const auto requests_before = requests.starts, retained = arena.live.size();
         const auto widget_bytes = lv_live_bytes;
         for (int change = 0; change < 100; ++change) {
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].high)) == "20°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].low)) == "10°");
           coordinator.inside = true;
           fahrenheit = true;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].high)) == "20°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].low)) == "10°");
           coordinator.inside = false;
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 68°/50°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].high)) == "68°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].low)) == "50°");
           fahrenheit = false;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].high)) == "20°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].low)) == "10°");
+          lv_obj_update_layout(strip);
+          assert(lv_obj_get_scroll_x(strip) == end);
           assert(weather_daily_modal().columns[0].button == column && forecasts.revision() == revision &&
                  requests.starts == requests_before && arena.live.size() == retained && lv_live_bytes == widget_bytes);
         }
@@ -371,7 +386,7 @@ void test_weather_modal() {
     forecasts.loop();
     requests.reply(2);
     modal.loop();
-    assert(weather_daily_modal().columns.size() == 6 &&
+    assert(weather_daily_modal().columns.size() == 8 &&
            weather_daily_modal().columns[0].button == first_panel &&
            lv_obj_has_flag(weather_daily_modal().columns[2].button, LV_OBJ_FLAG_HIDDEN));
     requests.online = false;
@@ -442,6 +457,47 @@ void test_weather_modal() {
   }
   assert(arena.live.empty() && weather_daily_cards().empty() && weather_daily_sources().empty());
 }
+// Exercise the actual A8 image decoder and clipping in a partial RGB565 display buffer.
+void test_graph_pixels(lv_display_t *display) {
+  alignas(LV_DRAW_BUF_ALIGN) static uint16_t buffer[480 * 32];
+  static uint16_t frame[480][480];
+  lv_display_set_buffers(display, buffer, nullptr, sizeof(buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *area, uint8_t *data) {
+    const size_t width = area->x2 - area->x1 + 1;
+    for (int y = area->y1; y <= area->y2; ++y) {
+      std::memcpy(&frame[y][area->x1], data, width * sizeof(uint16_t));
+      data += width * sizeof(uint16_t);
+    }
+    lv_display_flush_ready(d);
+  });
+  auto *strip = lv_obj_create(lv_screen_active());
+  lv_obj_remove_style_all(strip);
+  lv_obj_set_size(strip, 480, 480);
+  lv_obj_set_style_bg_color(strip, lv_color_black(), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(strip, LV_OPA_COVER, LV_PART_MAIN);
+  weather::Forecast forecast;
+  forecast.count = 4;
+  for (auto &day : forecast.days) {
+    day.high = 20;
+    day.low = 10;
+  }
+  auto *image = weather::ForecastGraphImage::create(strip);
+  assert(image && image->update({forecast, 200, 100}, 40, 60, lv_color_white()));
+  lv_refr_now(display);
+  assert(frame[60][40] == 0xffff && frame[60][140] == 0xffff);
+  assert(frame[90][140] > frame[130][140] && frame[130][140] != 0);
+  assert(frame[160][140] > frame[90][140] && frame[160][40] == 0);
+  auto *pixels = image->pixels;
+  forecast.days[0].high = weather::MISSING;
+  assert(image->update({forecast, 200, 100}, 40, 60, lv_color_white()));
+  lv_refr_now(display);
+  assert(image->pixels == pixels && frame[60][140] == 0 && frame[90][140] == 0);
+  lv_obj_scroll_to_x(strip, 160, LV_ANIM_OFF);
+  lv_refr_now(display);
+  assert(frame[60][80] == 0xffff && frame[60][180] == 0xffff);
+  lv_obj_delete(strip);
+}
+
 int main() {
   lv_init();
   auto* display = lv_display_create(480, 480);
@@ -449,6 +505,7 @@ int main() {
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_weather_modal();
+  test_graph_pixels(display);
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);
