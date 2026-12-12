@@ -2,7 +2,7 @@
 
 #include "lvgl_object_flags.h"
 
-// Six visible day panels share the card's bounded eight-day forecast snapshot.
+// The scroll strip shares the card's bounded forecast snapshot.
 // Each panel reuses one evenly spaced two-line label for wind and rain data.
 struct WeatherDailyModalColumn { lv_obj_t *button, *day, *icon, *temperature, *conditions; };
 struct WeatherDailyModal {
@@ -10,12 +10,11 @@ struct WeatherDailyModal {
   lv_obj_t *placeholder_icon = nullptr, *message = nullptr;
   lv_obj_t *days = nullptr, *status = nullptr;
   WeatherDailySource *source = nullptr;
-  const lv_font_t *font = nullptr, *icon_font = nullptr, *temperature_font = nullptr;
+  const lv_font_t *font = nullptr, *icon_font = nullptr, *temperature_font = nullptr, *summary_font = nullptr;
   std::vector<WeatherDailyModalColumn> columns;
-  size_t day_limit = 6, columns_per_row = 3;
-  int row_width = 0, row_height = 0, forecast_height = 0;
-  int gap = 6, day_gap = 0, day_padding = 8, day_vertical_padding = 8, text_gap = 2;
-  bool side_header = false;
+  static constexpr size_t day_limit = espcontrol::weather::MAX_DAYS;
+  int row_width = 0, forecast_height = 0;
+  int gap = 6, day_gap = 0, day_padding = 8, text_gap = 2;
 };
 inline WeatherDailyModal &weather_daily_modal() { static WeatherDailyModal ui; return ui; }
 inline void weather_daily_hide_modal() {
@@ -93,49 +92,26 @@ inline void weather_daily_modal_refresh_status(WeatherDailyModal &ui) {
 }
 inline void weather_daily_modal_reserve_columns(WeatherDailyModal &ui, size_t count) {
   if (ui.columns.size() == count) return;
-  const int available = ui.row_width - ui.day_gap * 2;
-  const int width = available / 3, remainder = available % 3;
   lv_obj_clean(ui.days);
   ui.columns.clear();
-  const int icon_height = lv_font_get_line_height(ui.icon_font);
-  const int text_height = lv_font_get_line_height(ui.font);
-  const int small_height = lv_font_get_line_height(ui.temperature_font);
-  const int icon_y = ui.day_vertical_padding;
-  const int day_y = ui.side_header ? icon_y : icon_y + icon_height + ui.text_gap;
-  const int temperature_y = day_y + text_height + ui.text_gap;
-  const int info_y = ui.side_header
-                         ? std::max(icon_y + icon_height, temperature_y + small_height) + ui.text_gap
-                         : temperature_y + small_height + ui.text_gap;
+  ui.columns.reserve(count);
   for (size_t i = 0; i < count; ++i) {
-    const int column = static_cast<int>(i % 3), row = static_cast<int>(i / 3);
-    const int column_width = width + (column < remainder ? 1 : 0);
-    auto* button = weather_daily_modal_container(ui.days, column_width, ui.row_height);
-    lv_obj_set_pos(button, column * (width + ui.day_gap) + std::min(column, remainder),
-                   row * (ui.row_height + ui.gap));
-    auto make = [&](const lv_font_t* font, int y, int x) {
-      auto* label = weather_daily_label(button, font);
-      lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_LEFT, LV_PART_MAIN);
-      lv_obj_set_width(label, column_width - ui.day_padding - x);
-      lv_obj_set_pos(label, x, y);
-      return label;
-    };
-    const int header_x = ui.day_padding + (ui.side_header ? icon_height + 4 : 0);
-    WeatherDailyModalColumn col{button, make(ui.font, day_y, header_x),
-                                make(ui.icon_font, icon_y, ui.day_padding),
-                                make(ui.temperature_font, temperature_y, header_x),
-                                make(ui.temperature_font, info_y, ui.day_padding)};
-    lv_obj_set_width(col.icon, icon_height);
+    auto *button = weather_daily_modal_container(ui.days, 1, 1);
+    auto make = [&](const lv_font_t *font) { return weather_daily_label(button, font); };
+    WeatherDailyModalColumn col{button, make(ui.font), make(ui.icon_font),
+                                make(ui.font), make(ui.temperature_font)};
     lv_obj_set_style_text_line_space(col.conditions, ui.text_gap, LV_PART_MAIN);
-    lv_obj_set_height(col.conditions, small_height * 2 + ui.text_gap);
+    lv_obj_set_style_radius(button, ui.day_gap, LV_PART_MAIN);
     theme_set_content_foreground(col.day);
     theme_set_content_foreground(col.icon);
+    theme_set_content_foreground(col.temperature);
     ui.columns.push_back(col);
   }
 }
 inline void weather_daily_refresh_modal() {
   auto &ui = weather_daily_modal();
   if (!ui.overlay || !weather_modal_context_current(ui.source)) return;
-  lv_obj_set_style_text_color(ui.placeholder_icon, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
+  lv_obj_set_style_text_color(ui.placeholder_icon, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
   lv_obj_set_style_text_color(ui.message, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
   const auto &forecast = ui.source->forecast;
   if (!forecast.count) {
@@ -154,8 +130,12 @@ inline void weather_daily_refresh_modal() {
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.placeholder_icon, true);
   const size_t count = std::min(ui.day_limit, forecast.count);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.days, false);
-  const int available = ui.row_width - ui.day_gap * 2;
-  const int width = available / 3, remainder = available % 3;
+  const int line = lv_font_get_line_height(ui.font);
+  const int small = lv_font_get_line_height(ui.temperature_font);
+  const int icon = lv_font_get_line_height(ui.icon_font);
+  const int padding = ui.day_padding;
+  const int width = std::min(ui.row_width, std::max(small * 11 + padding * 2, ui.row_width / 4));
+  int x = 0;
   weather_daily_modal_reserve_columns(ui, weather_modal_managed(ui.source) ? ui.day_limit : count);
   for (size_t i = 0; i < ui.columns.size(); ++i) {
     if (i < count) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.columns[i].button, false);
@@ -164,22 +144,45 @@ inline void weather_daily_refresh_modal() {
   for (size_t i = 0; i < count; ++i) {
     const auto &day = forecast.days[i];
     const auto &col = ui.columns[i];
-    const int column_width = width + (static_cast<int>(i % 3) < remainder ? 1 : 0);
-    auto date = weather_daily_date_label(day, forecast);
+    const bool today = std::strcmp(day.date, forecast.today) == 0;
+    const int tile_width = count == 1 ? ui.row_width :
+        today ? std::min(ui.row_width, std::max(width * 4 / 3, ui.row_width * 2 / 5)) : width;
+    const int content_width = tile_width - padding * 2;
+    const auto temperature = weather_daily_temperature_range(day, forecast.temperature_unit);
+    const auto *large = today ? ui.summary_font : ui.font;
     lv_point_t measured;
-    lv_text_get_size(&measured, date.c_str(), ui.font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    const int content_width = column_width - ui.day_padding * 2;
-    const int header_width = content_width - (ui.side_header ? static_cast<int>(lv_font_get_line_height(ui.icon_font)) + 4 : 0);
-    if (measured.x > header_width)
-      date = weather_daily_weekday_label(day);
-    lv_label_set_display_text(col.day, date.c_str());
-    lv_obj_set_style_text_color(col.day, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    lv_obj_set_style_text_color(col.icon, lv_color_hex(0xFFFFFF), LV_PART_MAIN);
-    for (auto *data : {col.temperature, col.conditions})
-      lv_obj_set_style_text_color(data, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
+    lv_text_get_size(&measured, temperature.c_str(), large, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+    if (measured.x > content_width ||
+        lv_font_get_line_height(large) + line + icon + 2 * small + ui.text_gap + 2 * padding > ui.forecast_height)
+      large = ui.font;
+    const int range = lv_font_get_line_height(large);
+    const int details = small * 2 + ui.text_gap;
+    const int lines = line + icon + range + details;
+    // Leave twice the normal gap between the temperature and the two detail lines.
+    const int gap = std::clamp((ui.forecast_height - lines - 2 * padding) / 4, 0, today ? line : line / 2);
+    const int height = std::min(ui.forecast_height, lines + gap * 4 + 2 * line);
+    lv_obj_set_size(col.button, tile_width, height);
+    lv_obj_set_pos(col.button, x, (ui.forecast_height - height) / 2);
+    x += tile_width + ui.day_gap;
+    lv_obj_set_style_bg_color(col.button, lv_color_hex(today ? 0x205798 : current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(col.button, today ? LV_OPA_COVER : LV_OPA_10, LV_PART_MAIN);
+    lv_obj_set_style_text_font(col.temperature, large, LV_PART_MAIN);
+    int y = (height - lines - gap * 4) / 2;
+    auto place = [&](lv_obj_t *label, int h, int space) {
+      lv_obj_set_size(label, content_width, h);
+      lv_obj_set_pos(label, padding, y);
+      y += h + space;
+    };
+    place(col.day, line, gap);
+    place(col.icon, icon, gap);
+    place(col.temperature, range, gap * 2);
+    place(col.conditions, details, 0);
+    for (auto *label : {col.day, col.icon, col.temperature})
+      lv_obj_set_style_text_color(label, lv_color_hex(today ? 0xFFFFFF : current_theme().text_primary), LV_PART_MAIN);
+    lv_obj_set_style_text_color(col.conditions,
+        lv_color_hex(today ? 0xE0EEFF : current_theme().text_muted), LV_PART_MAIN);
+    lv_label_set_display_text(col.day, weather_daily_date_label(day, forecast).c_str());
     lv_label_set_display_text(col.icon, weather_icon_for_state(day.condition));
-    const auto temperature = weather_daily_modal_labeled_value("Temp.",
-      weather_daily_temperature_range(day, forecast.temperature_unit), ui.temperature_font, header_width);
     lv_label_set_display_text(col.temperature, temperature.c_str());
     const auto info = weather_daily_modal_conditions(ui, day, content_width);
     lv_label_set_display_text(col.conditions, info.c_str());
@@ -209,27 +212,17 @@ inline void weather_daily_open_modal(WeatherDailyCard *card) {
   const int small_height = lv_font_get_line_height(ui.temperature_font);
   ui.row_width = shell.content_w; ui.day_gap = weather_daily_day_gap(ui.font);
   ui.forecast_height = height - small_height - ui.gap;
-  ui.row_height = (ui.forecast_height - ui.gap) / 2;
-  // Keep the existing header arrangement, then use the spare height for more
-  // generous, equal gaps without clipping text or changing the six-day grid.
-  const int vertical_text_height = icon_height + text_height + small_height * 3;
-  ui.side_header = vertical_text_height + ui.text_gap * 4 + 8 > ui.row_height;
-  const int available_height = ui.row_height - 8;
-  const int maximum_gap = ui.side_header
-    ? std::min((available_height - icon_height - small_height * 2) / 2,
-               (available_height - text_height - small_height * 3) / 3)
-    : (available_height - vertical_text_height) / 4;
-  ui.text_gap = std::max(ui.text_gap, std::min(std::max(6, text_height / 4), maximum_gap));
-  const int vertical_content = vertical_text_height + ui.text_gap * 4;
-  const int content_height = ui.side_header ? std::max(icon_height, text_height + ui.text_gap + small_height)
-      + ui.text_gap * 2 + small_height * 2
-    : vertical_content;
-  ui.day_vertical_padding = std::max(4, std::min(8, (ui.row_height - content_height) / 2));
+  ui.summary_font = card->summary_font ? card->summary_font : ui.font;
+  ui.text_gap = std::max(4, text_height / 4);
   ui.body = weather_daily_modal_container(shell.panel, ui.row_width, height);
   lv_obj_align(ui.body, LV_ALIGN_TOP_MID, 0, top);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(shell.panel, false);
   ui.days = weather_daily_modal_container(ui.body, ui.row_width, ui.forecast_height);
   lv_obj_set_pos(ui.days, 0, 0);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.days, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.days, true);
+  lv_obj_set_scroll_dir(ui.days, LV_DIR_HOR);
+  lv_obj_set_scrollbar_mode(ui.days, LV_SCROLLBAR_MODE_AUTO);
   ui.status = weather_daily_label(ui.body, ui.temperature_font);
   lv_obj_set_size(ui.status, ui.row_width, small_height);
   lv_obj_set_pos(ui.status, 0, ui.forecast_height + ui.gap);

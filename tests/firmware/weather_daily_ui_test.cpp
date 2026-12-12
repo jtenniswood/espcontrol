@@ -31,6 +31,7 @@ struct lv_obj_t {
   std::vector<lv_obj_t *> children;
   std::vector<Binding> events;
   const lv_font_t *font = &::font;
+  int scroll_dir = 0;
   int width = 460, height = 160, flags = 0, x = 0, y = 0, text_align = 0, text_color = 0, text_opa = 255, line_space = 0;
   std::string text;
   explicit lv_obj_t(lv_obj_t *parent) : parent(parent) { ++live; if (parent) parent->children.push_back(this); }
@@ -86,6 +87,9 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj,int opacity,int){obj->text_opa=opac
 int lv_obj_get_style_text_color(lv_obj_t *obj,int){return obj->text_color;}
 void lv_obj_set_style_text_line_space(lv_obj_t *obj,int space,int){obj->line_space=space;}
 void theme_set_content_foreground(lv_obj_t *obj){obj->flags|=LV_OBJ_FLAG_USER_2;}
+constexpr int LV_OPA_COVER=255, LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
+void lv_obj_set_scroll_dir(lv_obj_t *obj,int dir){obj->scroll_dir=dir;}
+NOOP(lv_obj_set_scrollbar_mode)
 NOOP(lv_label_set_long_mode)
 void lv_obj_set_style_text_align(lv_obj_t *obj,int align,int){obj->text_align=align;}
 void lv_obj_set_pos(lv_obj_t *obj,int x,int y){obj->x=x;obj->y=y;}
@@ -98,7 +102,7 @@ NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_bg_opa) NOOP(lv_obj_set_styl
 NOOP(lv_obj_add_state) NOOP(lv_obj_clear_state) NOOP(apply_text_width_compensation)
 NOOP(control_modal_apply_pressed_fill) NOOP(set_clock_bar_modal_label)
 int lv_color_hex(int c){return c;} int lv_pct(int n){return n;}
-struct Theme { int text_primary=0, surface_secondary=0, surface_card=0, text_muted=0xB0B0B0; } theme;
+struct Theme { int text_primary=0xFFFFFF, surface_secondary=0, surface_card=0, text_muted=0xB0B0B0; } theme;
 const Theme &current_theme(){return theme;}
 std::string translated_today;
 std::string espcontrol_i18n(const std::string &s){return s=="Today" && !translated_today.empty()?translated_today:s;}
@@ -188,39 +192,36 @@ void check_modal_fit(){
   auto within=[](const lv_obj_t *parent,const lv_obj_t *child){
     if(child->flags & LV_OBJ_FLAG_HIDDEN)return;
     assert(child->x>=0 && child->y>=0 && child->x+child->width<=parent->width && child->y+child->height<=parent->height);
-    assert(!(child->flags & LV_OBJ_FLAG_SCROLLABLE));
+
   };
   within(ui.body->parent,ui.body);
-  assert(ui.day_gap==weather_daily_day_gap(ui.font) && ui.columns_per_row==3 && ui.day_limit==6);
-  assert(ui.text_gap>=2 && ui.text_gap<=std::max(6,lv_font_get_line_height(ui.font)/4));
+  assert((ui.days->flags & LV_OBJ_FLAG_SCROLLABLE) && (ui.days->flags & LV_OBJ_FLAG_CLICKABLE));
+  assert(ui.days->scroll_dir==LV_DIR_HOR);
   for(const auto *child:ui.body->children)within(ui.body,child);
-  for(size_t i=0;i<ui.columns.size();++i){
-    const auto &column=ui.columns[i];
-    within(ui.days,column.button);
-    assert(column.button->y==static_cast<int>(i/3)*(ui.row_height+ui.gap));
-    for(const auto *child:column.button->children)within(column.button,child);
-    assert(column.icon->y==ui.day_vertical_padding && column.icon->x==ui.day_padding);
-    assert(column.day->x==column.temperature->x && column.conditions->x==ui.day_padding);
-    assert(column.conditions->y+column.conditions->height+ui.day_vertical_padding<=column.button->height);
-    if(ui.side_header){
-      assert(column.day->x>=column.icon->x+column.icon->width);
-      assert(column.conditions->y==std::max(column.icon->y+column.icon->height,column.temperature->y+column.temperature->height)+ui.text_gap);
-    } else {
-      assert(column.icon->y+column.icon->height+ui.text_gap==column.day->y);
-      assert(column.temperature->y+column.temperature->height+ui.text_gap==column.conditions->y);
+  int x=0;
+  for(const auto &column:ui.columns){
+    assert(column.button->x==x && column.button->width<=ui.row_width);
+    assert(column.button->y>=0 && column.button->y+column.button->height<=ui.forecast_height);
+    x+=column.button->width+ui.day_gap;
+    int bottom=0;
+    for(const auto *child:{column.day,column.icon,column.temperature,column.conditions}){
+      within(column.button,child);
+      assert(child->y>=bottom && child->text_align==LV_TEXT_ALIGN_CENTER);
+      bottom=child->y+child->height;
     }
-    assert(column.day->y+column.day->height+ui.text_gap==column.temperature->y);
     assert(column.conditions->line_space==ui.text_gap);
     assert(column.conditions->height==2*lv_font_get_line_height(ui.temperature_font)+ui.text_gap);
-    assert(column.icon->text_align==LV_TEXT_ALIGN_LEFT && column.day->text_align==LV_TEXT_ALIGN_LEFT && column.temperature->text_align==LV_TEXT_ALIGN_LEFT && column.conditions->text_align==LV_TEXT_ALIGN_LEFT);
   }
   assert(ui.days->y+ui.days->height<=ui.status->y);
   assert(ui.body->children.size()==4); // No selected-day rainfall/humidity footer.
   for(const auto &column:ui.columns){
     assert(!(column.button->flags & LV_OBJ_FLAG_CLICKABLE) && column.button->events.empty());
-    assert(column.day->text_color==0xFFFFFF && (column.day->flags & LV_OBJ_FLAG_USER_2));
-    assert(column.icon->text_color==0xFFFFFF && (column.icon->flags & LV_OBJ_FLAG_USER_2));
-    assert(column.temperature->text_color==theme.text_muted && column.conditions->text_color==theme.text_muted);
+    const bool today=column.day->text==espcontrol_i18n("Today");
+    for(const auto *label:{column.day,column.icon,column.temperature}){
+      assert(label->text_color==(today?0xFFFFFF:theme.text_primary));
+      assert(label->flags & LV_OBJ_FLAG_USER_2);
+    }
+    assert(column.conditions->text_color==(today?0xE0EEFF:theme.text_muted));
     assert(column.conditions->text.find("Humidity")==std::string::npos);
     const auto wind=column.conditions->text.find("km/h"),rain=column.conditions->text.find("mm");
     if(wind!=std::string::npos && rain!=std::string::npos)assert(wind<rain);
@@ -330,7 +331,7 @@ int main(){
       check_modal_fit();
       const auto &column=modal.columns[0];
       assert(column.day->text=="Today" && column.temperature->text=="18°/10°");
-      assert(column.icon->y < column.day->y && column.day->y < column.temperature->y);
+      assert(column.day->y < column.icon->y && column.icon->y < column.temperature->y);
       assert(column.conditions->text.find("0 mm")!=std::string::npos);
       assert(column.conditions->text.find("0%")!=std::string::npos && column.conditions->text.find("10 km/h")!=std::string::npos);
       assert(modal.columns[1].conditions->text.find("80%")!=std::string::npos && modal.columns[1].conditions->text.find("20 km/h")!=std::string::npos);
@@ -438,46 +439,33 @@ int main(){
   font.line_height=16;small_font.line_height=12;icons.line_height=32;measured_font_pixels=0;
   weather_daily_open_modal(wide_card);
   auto &paged=weather_daily_modal();
-  assert(paged.day_limit==6 && paged.columns.size()==6);
-  assert(paged.columns_per_row==3); // Six day panels in exactly two rows.
-  assert(paged.columns[2].button->y==0 && paged.columns[3].button->y>0);
-  assert(paged.columns[2].button->x+paged.columns[2].button->width==paged.row_width);
-  assert(paged.columns[5].button->x+paged.columns[5].button->width==paged.row_width);
-  emit(paged.columns[5].button,LV_EVENT_CLICKED);check_modal_fit();
+  assert(paged.columns.size()==8);
+  assert(paged.columns.back().button->x>paged.row_width);
+  check_modal_fit();
   use_fahrenheit=true;weather_daily_refresh_modal();
   assert(paged.columns[0].temperature->text=="64°/50°");
   use_fahrenheit=false;weather_daily_refresh_modal();
   const auto saved_week=paged.source->forecast;
+  theme.text_primary=0x333333;
+  std::strcpy(paged.source->forecast.today,"2000-01-01");
+  weather_daily_refresh_modal();
+  assert(paged.columns.front().day->text!="Today");
+  assert(paged.columns.front().temperature->font==&font);
+  assert(paged.columns.front().button->width==paged.columns[1].button->width);
+  check_modal_fit();
+  theme.text_primary=0xFFFFFF;
+  paged.source->forecast=saved_week;
   paged.source->forecast=espcontrol::weather::Forecast{};paged.source->loading=true;
   weather_daily_refresh_modal();
   assert(paged.columns.empty() && paged.message->text=="Loading");
   assert(paged.placeholder_icon->text=="\U000F18F6" && (paged.days->flags & LV_OBJ_FLAG_HIDDEN));
-  paged.source->forecast=saved_week;weather_daily_refresh_modal();assert(paged.columns.size()==6);
-  const size_t old_capacity=paged.columns_per_row;
+  paged.source->forecast=saved_week;weather_daily_refresh_modal();assert(paged.columns.size()==8);
+
   paged.source->forecast.count=1;weather_daily_refresh_modal();
   assert(paged.columns.size()==1);
-  assert(paged.columns_per_row==old_capacity && paged.columns[0].button->width<paged.row_width);
+  assert(paged.columns[0].button->width==paged.row_width);
   weather_daily_hide_modal();assert(ha_bindings.empty());
   wide_card->source->forecast=saved_week;
-  const long screens[][3]={{480,480,6},{720,720,6},{480,800,6},{800,480,6},
-    {1024,600,6},{600,1024,6},{1280,800,6},{800,1280,6}};
-  for(const auto &screen:screens){
-    screen_width=screen[0];screen_height=screen[1];modal_width=screen_width-44;
-    weather_daily_open_modal(wide_card);
-    auto &modal=weather_daily_modal();
-    assert(modal.day_limit==static_cast<size_t>(screen[2]) && modal.columns.size()==6);
-    for(size_t i=0;i<modal.columns.size();++i){
-      const auto *button=modal.columns[i].button;
-      assert(button->width>modal.day_padding*2);
-      if(i && button->y==modal.columns[i-1].button->y){
-        const auto *previous=modal.columns[i-1].button;
-        assert(button->x==previous->x+previous->width+modal.day_gap);
-      } else assert(button->x==0);
-      if((i+1)%modal.columns_per_row==0)assert(button->x+button->width==modal.row_width);
-    }
-    emit(modal.columns.back().button,LV_EVENT_CLICKED);check_modal_fit();
-    weather_daily_hide_modal();assert(ha_bindings.empty());
-  }
   // Supported resolutions, both rotations, conservative real font line heights,
   // and the production shell geometry including the clock-bar/page padding.
   const int displays[][7]={{480,480,22,26,44,41,40},{720,720,33,40,66,63,60},
@@ -501,6 +489,13 @@ int main(){
       weather_daily_open_modal(wide_card);
       auto &ui=weather_daily_modal();
       assert(ui.columns.size()==std::min(ui.day_limit,available));
+      assert(ui.columns.front().day->text==today_label);
+      assert(ui.columns.front().temperature->font==&summary_font);
+      if(available>1){
+        assert(ui.columns.front().button->width>ui.columns[1].button->width);
+        assert(ui.columns.front().button->height>=ui.columns[1].button->height);
+        assert(ui.columns[1].temperature->font==&font);
+      }
       assert(ui.text_gap>=4); // More breathing room, including the shortest supported rotation.
       assert(ui.message->flags & LV_OBJ_FLAG_HIDDEN);
       check_modal_fit();
@@ -524,7 +519,7 @@ int main(){
   rain_day.precipitation=2.4f;rain_day.wind=0;rain_day.humidity=82.4f;
   weather_daily_open_modal(wide_card);
   auto &metrics=weather_daily_modal();
-  assert(metrics.columns[0].temperature->text=="Temp. 18°/10°");
+  assert(metrics.columns[0].temperature->text=="18°/10°");
   assert(metrics.columns[0].conditions->text.find("Precipitation 2.4 mm")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("0 km/h")!=std::string::npos);
   assert(metrics.columns[0].conditions->text.find("2.4 mm")!=std::string::npos);
@@ -615,7 +610,7 @@ int main(){
     for(int i=0;i<20;++i)weather_daily_refresh_visuals();
     assert(lv_obj_t::live==live); // Single-day refreshes also reuse widgets.
     weather_daily_open_modal(card);
-    check_modal_fit(); // Single-day cards open the same non-selectable forecast grid.
+    check_modal_fit(); // Single-day cards open the same scrollable forecast strip.
     weather_daily_hide_modal();
     // Omit the requested day while other dates are still available.
     auto &f=card->source->forecast;

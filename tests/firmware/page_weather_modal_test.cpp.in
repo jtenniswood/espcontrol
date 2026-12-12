@@ -307,7 +307,7 @@ void test_weather_modal() {
     assert(!request_without_allocation(modal, {17, 2}));
     assert(request_without_allocation(modal, {17, 0}));
     modal.loop();
-    assert(weather_daily_modal().overlay && weather_daily_modal().columns.size() == 6 &&
+    assert(weather_daily_modal().overlay && weather_daily_modal().columns.size() == 8 &&
            clock_label == "Weather");
     assert(std::strcmp(lv_label_get_text(weather_daily_modal().message), "Loading") == 0);
     lv_obj_send_event(close_button, LV_EVENT_CLICKED, nullptr);
@@ -328,27 +328,37 @@ void test_weather_modal() {
       modal.loop();
       auto* source = weather_daily_modal().source;
       assert(source && source->forecast.count == 8 && source->users == 1 &&
-             weather_daily_modal().columns.size() == 6);
+             weather_daily_modal().columns.size() == 8);
       assert(weather_daily_cards().empty() && weather_daily_sources().empty());
       if (i == 0) {
+        auto *strip = weather_daily_modal().days;
+        lv_obj_update_layout(strip);
+        assert(lv_obj_get_scroll_dir(strip) == LV_DIR_HOR);
+        const auto end = lv_obj_get_scroll_right(strip);
+        assert(end > 0);
+        lv_obj_scroll_to_x(strip, end, LV_ANIM_OFF);
+        lv_obj_update_layout(strip);
+        assert(lv_obj_get_scroll_x(strip) == end);
         const auto *column = weather_daily_modal().columns[0].button;
         const auto revision = forecasts.revision();
         const auto requests_before = requests.starts, retained = arena.live.size();
         const auto widget_bytes = lv_live_bytes;
         for (int change = 0; change < 100; ++change) {
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
           coordinator.inside = true;
           fahrenheit = true;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
           coordinator.inside = false;
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 68°/50°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "68°/50°");
           fahrenheit = false;
           port.refresh_temperature_unit();
           modal.loop();
-          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "Temp. 20°/10°");
+          assert(std::string(lv_label_get_text(weather_daily_modal().columns[0].temperature)) == "20°/10°");
+          lv_obj_update_layout(strip);
+          assert(lv_obj_get_scroll_x(strip) == end);
           assert(weather_daily_modal().columns[0].button == column && forecasts.revision() == revision &&
                  requests.starts == requests_before && arena.live.size() == retained && lv_live_bytes == widget_bytes);
         }
@@ -371,7 +381,7 @@ void test_weather_modal() {
     forecasts.loop();
     requests.reply(2);
     modal.loop();
-    assert(weather_daily_modal().columns.size() == 6 &&
+    assert(weather_daily_modal().columns.size() == 8 &&
            weather_daily_modal().columns[0].button == first_panel &&
            lv_obj_has_flag(weather_daily_modal().columns[2].button, LV_OBJ_FLAG_HIDDEN));
     requests.online = false;
