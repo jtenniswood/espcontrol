@@ -31,7 +31,7 @@ struct lv_obj_t {
   std::vector<lv_obj_t *> children;
   std::vector<Binding> events;
   const lv_font_t *font = &::font;
-  int scroll_dir = 0, bg_opa = 0, bg_color = 0;
+  int scroll_dir = 0, bg_opa = 0;
   int width = 460, height = 160, flags = 0, x = 0, y = 0, text_align = 0, text_color = 0, text_opa = 255, line_space = 0;
   std::string text;
   explicit lv_obj_t(lv_obj_t *parent) : parent(parent) { ++live; if (parent) parent->children.push_back(this); }
@@ -87,7 +87,7 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj,int opacity,int){obj->text_opa=opac
 int lv_obj_get_style_text_color(lv_obj_t *obj,int){return obj->text_color;}
 void lv_obj_set_style_text_line_space(lv_obj_t *obj,int space,int){obj->line_space=space;}
 void theme_set_content_foreground(lv_obj_t *obj){obj->flags|=LV_OBJ_FLAG_USER_2;}
-constexpr int LV_OPA_COVER=255, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_OFF=0;
+constexpr int LV_DIR_HOR=3, LV_SCROLLBAR_MODE_OFF=0;
 void lv_obj_set_scroll_dir(lv_obj_t *obj,int dir){obj->scroll_dir=dir;}
 NOOP(lv_obj_set_scrollbar_mode)
 NOOP(lv_label_set_long_mode)
@@ -97,8 +97,7 @@ void lv_obj_set_y(lv_obj_t *obj,int y){obj->y=y;}
 void lv_obj_add_flag(lv_obj_t *obj,int flag){obj->flags|=flag;}
 void lv_obj_clear_flag(lv_obj_t *obj,int flag){obj->flags&=~flag;}
 void lv_obj_align(lv_obj_t *obj,int,int x,int y){obj->x=(obj->parent?obj->parent->width-obj->width:0)/2+x;obj->y=y;}
-void lv_obj_set_style_bg_color(lv_obj_t *obj,int color,int){obj->bg_color=color;}
-NOOP(lv_obj_center)
+NOOP(lv_obj_set_style_bg_color) NOOP(lv_obj_center)
 void lv_obj_set_style_bg_opa(lv_obj_t *obj,int opacity,int){obj->bg_opa=opacity;}
 NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_border_width) NOOP(lv_obj_set_style_pad_all)
 NOOP(lv_obj_add_state) NOOP(lv_obj_clear_state) NOOP(apply_text_width_compensation)
@@ -176,8 +175,6 @@ struct ForecastGraphImage {
     }, LV_EVENT_DELETE, graph);
     return graph;
   }
-  void hide_highlight() {}
-  void highlight(lv_obj_t *, int, int, int) {}
   bool update(const ForecastGraph &graph, int x, int y, int) {
     if (fail) return false;
     lv_obj_set_pos(widget,x-graph.margin,y-graph.margin);
@@ -186,8 +183,6 @@ struct ForecastGraphImage {
   }
 };
 }
-#include "display_color.h"
-constexpr uint32_t DEFAULT_ACCENT_COLOR = 0xFF8C00;
 #include "button_grid_weather_daily_ui.h"
 void check_card_fit(const WeatherDailyCard *card){
   const int height=card->height;
@@ -229,9 +224,7 @@ void check_modal_fit(){
   for(const auto &column:ui.columns){
     assert(column.button->width==ui.columns.front().button->width);
     assert(column.button->height==ui.columns.front().button->height);
-    assert(column.high->font==ui.temperature_font);
-    assert(column.button->y==0 && column.button->height==ui.days->height);
-    assert(column.day->font==ui.day_font || column.day->font==ui.font);
+    assert(column.high->font==ui.temperature_font && column.day->font==ui.font);
     assert(column.button->x==x && column.button->width<=ui.row_width);
     assert(column.button->y>=0 && column.button->y+column.button->height<=ui.forecast_height);
     x+=column.button->width+ui.day_gap;
@@ -255,16 +248,13 @@ void check_modal_fit(){
   assert(ui.status->x+ui.status->width<=ui.body->parent->width-modal_inset-modal_back);
   for(const auto &column:ui.columns){
     assert(!(column.button->flags & LV_OBJ_FLAG_CLICKABLE) && column.button->events.empty());
-    const bool today=column.day->text==espcontrol_i18n("Today");
-    const int on_text=display_text_color_for_bg(ui.on_color);
     for(const auto *label:{column.day,column.icon,column.high}){
-      assert(label->text_color==(today?on_text:theme.text_primary));
+      assert(label->text_color==theme.text_primary);
       assert(label->flags & LV_OBJ_FLAG_USER_2);
     }
-    assert(column.button->bg_opa==(today?LV_OPA_COVER:LV_OPA_TRANSP));
-    if(today) assert(column.button->bg_color==static_cast<int>(ui.on_color));
-    for(const auto *label:{column.conditions,column.low,column.symbols})
-      assert(label->text_color==(today?on_text:theme.text_muted));
+    assert(column.button->bg_opa==LV_OPA_TRANSP);
+    assert(column.conditions->text_color==theme.text_primary);
+    assert(column.button->y==0 && column.button->height==ui.days->height);
     assert(column.conditions->text.find("Humidity")==std::string::npos);
     const auto wind=column.conditions->text.find("km/h"),rain=column.conditions->text.find("mm");
     if(wind!=std::string::npos && rain!=std::string::npos)assert(wind<rain);
@@ -435,7 +425,7 @@ int main(){
   // Add days at the minimum-width boundaries and fill the width even after all eight fit.
   auto *wide_owner=lv_obj_create(nullptr);
   BtnSlot wide_slot{wide_owner,lv_label_create(wide_owner),lv_label_create(wide_owner)};
-  weather_daily_setup(wide_slot,{"weather.week",""},{},0xFFFFAA);
+  weather_daily_setup(wide_slot,{"weather.week",""},{});
   auto *wide_card=weather_daily_card_for(wide_owner);
   std::string week="WF1|2026-10-11|2026-10-12|°C|mm|km/h\n";
   for(int day=11;day<19;++day)week+="2026-10-"+std::to_string(day)+"|sunny|18|10||||\n";
@@ -510,7 +500,6 @@ int main(){
   weather_daily_open_modal(wide_card);
   auto &paged=weather_daily_modal();
   assert(paged.columns.size()==8);
-  assert(paged.on_color==0xFFFFAA && paged.columns.front().day->text_color==0x212121);
   assert(paged.columns.back().button->x>paged.row_width);
   check_modal_fit();
   use_fahrenheit=true;weather_daily_refresh_modal();
@@ -536,7 +525,6 @@ int main(){
   assert(paged.columns.empty() && paged.message->text=="Loading");
   assert(paged.placeholder_icon->text=="\U000F18F6" && (paged.days->flags & LV_OBJ_FLAG_HIDDEN));
   paged.source->forecast=saved_week;weather_daily_refresh_modal();assert(paged.columns.size()==8);
-  assert(paged.on_color==0xFFFFAA && paged.columns.front().day->text_color==0x212121);
 
   paged.source->forecast.count=1;weather_daily_refresh_modal();
   assert(paged.columns.size()==1);
@@ -567,17 +555,9 @@ int main(){
       auto &ui=weather_daily_modal();
       assert(ui.columns.size()==std::min(ui.day_limit,available));
       assert(ui.columns.front().day->text==today_label);
-      assert(ui.day_font==&summary_font);
       assert(ui.body->y+ui.body->height==frame.panel_height-frame.inset);
       assert(!(ui.graph->widget->flags & LV_OBJ_FLAG_HIDDEN));
       assert(ui.graph->widget->height<=512);
-      if(screen_width==1024 || (screen_width==480 && screen_height==480)){
-        assert(ui.columns[0].day->font==(translated_today=="Today"?&summary_font:&font));
-        if(available>1){
-          assert(ui.columns[1].day->font==&summary_font);
-          assert(ui.columns[0].icon->y==ui.columns[1].icon->y);
-        }
-      }
       if(screen_width==1024 && available==7){
         assert(ui.columns[4].button->x+ui.columns[4].button->width<=ui.row_width);
         assert(ui.columns[5].button->x>=ui.row_width);

@@ -60,7 +60,7 @@ inline bool weather_driver_setup_visual(
   if (weather_driver_shows_forecast(config)) {
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, true);
-    weather_daily_setup(slot, config, display, palette.has_on ? palette.on_val : DEFAULT_ACCENT_COLOR);
+    weather_daily_setup(slot, config, display);
     return true;
   }
 

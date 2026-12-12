@@ -20,7 +20,7 @@
 #include "page_forecast_runtime.h"
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
-#include "button_grid_style.h"
+#include "theme_palette.h"
 #include "weather_card_layout.h"
 #include "weather_card_view.h"
 using namespace espcontrol;
