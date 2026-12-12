@@ -40,8 +40,8 @@ jobs:
     needs: changes
     if: inputs.validate_only || needs.changes.outputs.build == 'true'
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
-    # The full browser suite can take close to 15 minutes before setup time.
-    timeout-minutes: 30
+    # Allow the full suite to run while self-hosted runners are building firmware.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: source

@@ -1154,10 +1154,14 @@ async function assertRotationStartupOrdering(browser) {
   });
   await installFakeEventSource(fallbackPage);
   try {
+    const clockStart = new Date("2026-01-01T00:00:00Z");
+    await fallbackPage.clock.install({ time: clockStart });
+    await fallbackPage.clock.pauseAt(new Date(clockStart.getTime() + 10000));
     await fallbackPage.goto(`http://espcontrol.test/${slug}?events=1`, {
       waitUntil: "domcontentloaded",
     });
     await fallbackPage.waitForSelector("#sp-app");
+    await fallbackPage.clock.runFor(1);
     await fallbackPage.waitForFunction(
       () => window.__eventSources && window.__eventSources.length > 0,
     );
@@ -1172,6 +1176,8 @@ async function assertRotationStartupOrdering(browser) {
       layout.loading,
       "rotation fallback: grid should wait briefly when rotation support exists but no value has arrived",
     );
+    await fallbackPage.clock.runFor(1200);
+    await fallbackPage.clock.resume();
     await fallbackPage.waitForFunction(
       () => {
         var main = document.querySelector(".sp-main");
