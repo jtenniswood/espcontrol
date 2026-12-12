@@ -164,7 +164,7 @@ inline void weather_daily_refresh_modal() {
   const int row_height = std::max(small, static_cast<int>(lv_font_get_line_height(ui.status_icon)));
   const int details = 2 * row_height + ui.text_gap;
   const int fixed = line + icon + 2 * small + details + 20;
-  // Reserve the bottom of the viewport for the horizontal scrollbar.
+  // Keep the graph clear of the forecast status below the strip.
   const int height = std::min(ui.forecast_height - 3 * padding, fixed + 9 * line);
   const int gap = std::clamp((height - fixed) / 10, 0, line / 2);
   const int graph_top = line + icon + small + 3 * gap + 10;
@@ -253,7 +253,7 @@ inline void weather_daily_open_modal(WeatherDailyCard *card) {
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.days, true);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.days, true);
   lv_obj_set_scroll_dir(ui.days, LV_DIR_HOR);
-  lv_obj_set_scrollbar_mode(ui.days, LV_SCROLLBAR_MODE_AUTO);
+  lv_obj_set_scrollbar_mode(ui.days, LV_SCROLLBAR_MODE_OFF);
   ui.status = weather_daily_label(ui.body, ui.temperature_font);
   lv_obj_set_size(ui.status, ui.row_width, small_height);
   lv_obj_set_pos(ui.status, 0, ui.forecast_height + ui.gap);

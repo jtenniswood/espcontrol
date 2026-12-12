@@ -334,6 +334,7 @@ void test_weather_modal() {
         auto *strip = weather_daily_modal().days;
         lv_obj_update_layout(strip);
         assert(lv_obj_get_scroll_dir(strip) == LV_DIR_HOR);
+        assert(lv_obj_get_scrollbar_mode(strip) == LV_SCROLLBAR_MODE_OFF);
         const auto end = lv_obj_get_scroll_right(strip);
         assert(end > 0);
         lv_obj_scroll_to_x(strip, end, LV_ANIM_OFF);

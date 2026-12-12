@@ -87,7 +87,7 @@ void lv_obj_set_style_text_opa(lv_obj_t *obj,int opacity,int){obj->text_opa=opac
 int lv_obj_get_style_text_color(lv_obj_t *obj,int){return obj->text_color;}
 void lv_obj_set_style_text_line_space(lv_obj_t *obj,int space,int){obj->line_space=space;}
 void theme_set_content_foreground(lv_obj_t *obj){obj->flags|=LV_OBJ_FLAG_USER_2;}
-constexpr int LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_AUTO=1;
+constexpr int LV_OPA_10=25, LV_DIR_HOR=3, LV_SCROLLBAR_MODE_OFF=0;
 void lv_obj_set_scroll_dir(lv_obj_t *obj,int dir){obj->scroll_dir=dir;}
 NOOP(lv_obj_set_scrollbar_mode)
 NOOP(lv_label_set_long_mode)
