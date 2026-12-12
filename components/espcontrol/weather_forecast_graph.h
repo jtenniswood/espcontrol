@@ -53,7 +53,7 @@ struct ForecastGraph {
   // range. LVGL applies the active theme colour and clips it while scrolling.
   void render(uint8_t *pixels, int stride) const {
     std::memset(pixels, 0, static_cast<size_t>(stride) * height());
-    const int shoulder = std::min(pitch / 4, 40);
+    const int shoulder = std::min(pitch / 4, 32);
     for (int i = 1; i < count; ++i) {
       for (int dx = 0; dx <= pitch; ++dx) {
         const float t = std::clamp(float(dx - shoulder) / (pitch - 2 * shoulder), 0.0f, 1.0f);
@@ -66,8 +66,11 @@ struct ForecastGraph {
         auto *column = pixels + margin + (i - 1) * pitch + dx;
         if (upper >= 0 && lower > upper) {
           const float gradient = 34 / (lower - upper);
+          // Ordered dithering softens the visible bands on RGB565 displays.
+          static constexpr int8_t dither[4][4] = {
+              {-4, 0, -3, 1}, {2, -2, 3, -1}, {-3, 1, -4, 0}, {3, -1, 2, -2}};
           for (int y = static_cast<int>(upper) + 1; y < lower; ++y)
-            column[y * stride] = static_cast<uint8_t>(48 - (y - upper) * gradient);
+            column[y * stride] = static_cast<uint8_t>(48 - (y - upper) * gradient + dither[y % 4][dx % 4]);
         }
         auto stroke = [&](float center, float radius, int opacity) {
           if (center < 0) return;
@@ -90,8 +93,9 @@ struct ForecastGraph {
             const float radius = std::sqrt(float(x*x + y*y));
             if (radius >= 5.5f) continue;
             const float edge = filled ? 5.5f - radius : 1.5f - std::abs(radius - 4);
-            pixels[(margin + row + y) * stride + margin + i * pitch + x] =
-                static_cast<uint8_t>(std::clamp(edge, 0.0f, 1.0f) * (filled ? 255 : 145));
+            auto &pixel = pixels[(margin + row + y) * stride + margin + i * pitch + x];
+            const auto alpha = static_cast<uint8_t>(std::clamp(edge, 0.0f, 1.0f) * (filled ? 255 : 145));
+            pixel = radius > 4 ? std::max(pixel, alpha) : alpha;
           }
         }
       };

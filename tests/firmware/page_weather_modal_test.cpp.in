@@ -458,7 +458,8 @@ void test_weather_modal() {
 }
 // Exercise the actual A8 image decoder and clipping in a partial RGB565 display buffer.
 void test_graph_pixels(lv_display_t *display) {
-  static uint16_t buffer[480 * 32], frame[480][480];
+  alignas(LV_DRAW_BUF_ALIGN) static uint16_t buffer[480 * 32];
+  static uint16_t frame[480][480];
   lv_display_set_buffers(display, buffer, nullptr, sizeof(buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *area, uint8_t *data) {
     const size_t width = area->x2 - area->x1 + 1;

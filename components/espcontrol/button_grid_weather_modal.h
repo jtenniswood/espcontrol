@@ -164,14 +164,15 @@ inline void weather_daily_refresh_modal() {
   const int row_height = std::max(small, static_cast<int>(lv_font_get_line_height(ui.status_icon)));
   const int details = 2 * row_height + ui.text_gap;
   const int fixed = line + icon + 2 * small + details + 20;
-  const int height = std::min(ui.forecast_height - padding, fixed + 9 * line);
+  // Reserve the bottom of the viewport for the horizontal scrollbar.
+  const int height = std::min(ui.forecast_height - 3 * padding, fixed + 9 * line);
   const int gap = std::clamp((height - fixed) / 10, 0, line / 2);
   const int graph_top = line + icon + small + 3 * gap + 10;
   const int span = std::max(0, height - fixed - 5 * gap);
   const int pitch = tile_width + ui.day_gap;
   const int strip_width = static_cast<int>(count) * pitch - ui.day_gap;
   int x = std::max(0, (ui.row_width - strip_width) / 2);
-  const int top = (ui.forecast_height - height) / 2;
+  const int top = (ui.forecast_height - height - 2 * padding) / 2;
   const espcontrol::weather::ForecastGraph graph(forecast, pitch, span);
   weather_daily_modal_reserve_columns(ui, weather_modal_managed(ui.source) ? ui.day_limit : count);
   const auto primary = lv_color_hex(current_theme().text_primary);
