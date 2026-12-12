@@ -144,6 +144,7 @@ public:
     e.icon_font = display_icon_font(profile_.display);
     e.temperature_font = display_small_text_font(profile_.display, e.font);
     e.status_icon = profile_.display.fonts.status_icon;
+    e.day_font = display_media_title_font_or(profile_.display, e.font);
     e.radius = profile_.radius;
     return true;
   }

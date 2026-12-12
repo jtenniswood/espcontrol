@@ -42,7 +42,7 @@ constexpr int LV_PART_MAIN=0, LV_TEXT_ALIGN_CENTER=0, LV_LABEL_LONG_DOT=0;
 using lv_text_align_t=int;
 constexpr int LV_TEXT_ALIGN_LEFT=1;
 constexpr int LV_ALIGN_TOP_MID=0, LV_ALIGN_TOP_LEFT=0;
-constexpr int LV_OPA_70=178;
+constexpr int LV_OPA_20=51, LV_OPA_70=178;
 constexpr int LV_OPA_TRANSP=0, LV_OBJ_FLAG_SCROLLABLE=1, LV_OBJ_FLAG_CLICKABLE=2, LV_COORD_MAX=32767, LV_TEXT_FLAG_NONE=0;
 constexpr int LV_OBJ_FLAG_HIDDEN=4, LV_OBJ_FLAG_USER_2=1<<28;
 constexpr int LV_EVENT_ALL=0, LV_EVENT_DELETE=1, LV_EVENT_SIZE_CHANGED=2, LV_EVENT_CLICKED=3, LV_EVENT_STYLE_CHANGED=4;
@@ -224,7 +224,14 @@ void check_modal_fit(){
   for(const auto &column:ui.columns){
     assert(column.button->width==ui.columns.front().button->width);
     assert(column.button->height==ui.columns.front().button->height);
-    assert(column.high->font==ui.temperature_font && column.day->font==ui.font);
+    assert(column.high->font==ui.temperature_font);
+    assert(column.day->font==ui.day_font || column.day->font==ui.font);
+    if(&column==&ui.columns.front()) assert(!column.divider);
+    else {
+      assert(column.divider && column.divider->width==1 && column.divider->bg_opa==LV_OPA_20);
+      assert(column.divider->x==x-ui.day_gap/2 && column.divider->height>0);
+      assert(!(column.divider->flags & (LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_HIDDEN)));
+    }
     assert(column.button->x==x && column.button->width<=ui.row_width);
     assert(column.button->y>=0 && column.button->y+column.button->height<=ui.forecast_height);
     x+=column.button->width+ui.day_gap;
@@ -558,6 +565,14 @@ int main(){
       assert(ui.body->y+ui.body->height==frame.panel_height-frame.inset);
       assert(!(ui.graph->widget->flags & LV_OBJ_FLAG_HIDDEN));
       assert(ui.graph->widget->height<=512);
+      if(screen_width==1024 || (screen_width==480 && screen_height==480)){
+        assert(ui.columns[0].day->font==(translated_today=="Today"?&summary_font:&font));
+        if(available>1){
+          assert(ui.columns[1].day->font==&summary_font);
+          assert(ui.columns[0].icon->y==ui.columns[1].icon->y);
+        }
+      }
+
       if(screen_width==1024 && available==7){
         assert(ui.columns[4].button->x+ui.columns[4].button->width<=ui.row_width);
         assert(ui.columns[5].button->x>=ui.row_width);
