@@ -51,4 +51,12 @@ inline bool is_upgrade(std::string_view current, std::string_view target) {
   return from.prerelease && to.sequence > from.sequence;
 }
 
+inline bool can_install_release(std::string_view current, std::string_view target, bool manual) {
+  if (manual && (current == "dev" || current.substr(0, 4) == "dev-")) {
+    ReleaseVersion release;
+    return parse_release_version(target, release);
+  }
+  return is_upgrade(current, target);
+}
+
 }  // namespace espcontrol::firmware

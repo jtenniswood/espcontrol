@@ -37,6 +37,9 @@ void operator delete[](void* p, size_t) noexcept {
 }
 namespace {
 uint32_t now = 100;
+int64_t image_epoch_now() {
+  return 1767225900 + now / 1000;
+}
 uint32_t clock_now() {
   return now;
 }
@@ -183,7 +186,7 @@ struct Port final : PageRendererPort {
   std::array<PageBindingToken, Shells> tokens{};
   std::array<size_t, Shells> slots{};
   camera::RefreshMode mode{camera::RefreshMode::OFF};
-  bool fit{false};
+  bool fit{false}, show_age{false}, show_image_age{false};
   std::function<void(PageBindingToken)> on_bind;
   Port(const DeviceUiLimits& l, PageImageRuntime<Images>& i, PageImageTileRuntime<Images>& t)
       : limits(l), images(i), tiles(t) {
@@ -216,7 +219,7 @@ struct Port final : PageRendererPort {
     if (entity == "media_player.primary")
       slots[shell] = images.acquire(token);
     else if (page_image_entity_kind(entity) != PageImageEntityKind::UNSUPPORTED) {
-      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit});
+      slots[shell] = tiles.bind(token, {entity, "binary_sensor.motion", mode, 5000, fit, show_age, show_image_age});
       tiles.size(token, 800, 200, 0x123456);
     }
     if (on_bind) on_bind(token);
@@ -256,9 +259,9 @@ struct Fixture {
   PageStore store;
   Fixture(const DeviceUiLimits& limits, bool peer = false,
           camera::RefreshMode mode = camera::RefreshMode::OFF, uint64_t nonce = 1,
-          uint64_t first_transfer = 1, bool home_images = true)
+          uint64_t first_transfer = 1, bool home_images = true, bool show_age = false, bool show_image_age = false)
       : images(requests, origin, nonce),
-        tiles(state, images, environment, clock_now, first_transfer),
+        tiles(state, images, environment, clock_now, first_transfer, image_epoch_now),
         port(limits, images, tiles),
         renderer(limits, arena, port) {
     now = 100;
@@ -298,6 +301,8 @@ struct Fixture {
     assert(renderer.prepare(store));
     origin.bound = [&](PageBindingToken t) { return renderer.bound(t); };
     port.mode = mode;
+    port.show_age = show_age;
+    port.show_image_age = show_image_age;
     port.on_bind = [&](PageBindingToken t) { assert(renderer.bound(t) && !renderer.valid(t)); };
     renderer.activate_prepared(store);
     state.activate_prepared(store);
@@ -398,8 +403,7 @@ void refresh_handoff() {
     f.preload();
     f.tick();
     f.ready();
-    f.ready();
-    assert(f.requests.starts == 2);
+    assert(f.requests.starts == 1);
     f.tick(2000);
     ExpandedObserver expanded(f);
     assert(expanded.begin().transfer && expanded.policy.schedule.next_due == 5100);
@@ -741,7 +745,6 @@ void actual_modal_handoff_lifetime() {
   F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
   f.preload();
   f.tick();
-  f.ready();
   f.ready();
   ExpandedObserver expanded(f);
   struct Port final : PageModalPort {
@@ -1543,6 +1546,50 @@ void expanded_idle_preload() {
     pipeline.close();
   }
 }
+void periodic_preload_budget() {
+  for (const uint32_t start : {100u, UINT32_MAX - 40000u}) {
+    F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
+    now = start;
+    f.send("", "unavailable", "camera.other");
+    f.send("", "unavailable", "image.still");
+    f.preload();
+    f.tick();
+    f.ready();
+    ExpandedPipeline pipeline(f);
+    pipeline.port.caching = pipeline.port.preload_enabled = true;
+    pipeline.port.ttl = 0;
+    pipeline.tick(250);
+    assert(f.requests.starts == 1 && pipeline.requests.starts == 1);
+    pipeline.ready();
+    assert(pipeline.images.parked(0));
+    // Six updates without a tap must not trigger six more large downloads.
+    for (size_t i = 0; i < 6; ++i) {
+      f.tick(4750);
+      assert(f.requests.starts == i + 2);
+      f.ready();
+      pipeline.tick(250);
+      assert(pipeline.requests.starts == 1);
+    }
+    const auto token = pipeline.open();
+    pipeline.tick();
+    const auto frame = pipeline.source.snapshot(token);
+    assert(!frame.asset && frame.preview.binding == f.token().binding && frame.pending);
+    pipeline.tick(100);
+    assert(pipeline.requests.starts == 2 && pipeline.requests.options[0].priority == PageImagePriority::MODAL);
+    pipeline.ready();
+    pipeline.close();
+    // A recently viewed camera may warm the cache again, including across clock wrap.
+    f.tick(5000);
+    f.ready();
+    pipeline.tick(250);
+    assert(pipeline.requests.starts == 3 && pipeline.requests.options[0].priority == PageImagePriority::BACKGROUND);
+    pipeline.ready();
+    f.tick(24750);
+    f.ready();
+    pipeline.tick(250);
+    assert(pipeline.requests.starts == 3);
+  }
+}
 void expanded_activity_preload_cadence() {
   F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::ACTIVITY);
   for (const char* entity : {"camera.front", "image.still", "camera.other"}) f.preload(entity);
@@ -1849,26 +1896,61 @@ void retry_and_admission() {
   f.tick();
   assert(f.requests.starts == 4);
 }
+void pending_source_work() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
+  f.preload();
+  f.preload("image.still");
+  f.tick();
+  const auto idle_ticks = [&] {
+    const auto count = allocations, starts = f.requests.starts;
+    for (unsigned i = 0; i < 100; ++i) f.tick(10);
+    assert(allocations == count && f.requests.starts == starts);
+  };
+  idle_ticks();
+  f.send("", "idle");
+  f.send("", "new", "image.still");
+  f.tick();
+  idle_ticks();
+  const auto old = f.requests.jobs[0];
+  f.send("access_token", "rotated");
+  f.tick();
+  assert(f.requests.starts == 3 && f.requests.urls[0].find("token=rotated") != std::string::npos);
+  old.reply();
+  assert(f.tiles.snapshot(f.token()).pending);
+  idle_ticks();
+  f.ready(1);
+  assert(f.requests.starts == 4);  // The coalesced image revision still loads.
+  f.ready(1);
+  f.ready();
+  assert(f.requests.starts == 4);
+  f.tick(5000);
+  assert(f.requests.starts == 5);
+  f.tiles.refresh();
+  f.tick();
+  idle_ticks();
+  const auto starts = f.requests.starts;
+  f.ready();
+  assert(f.requests.starts == starts + 1);  // Explicit refresh survived the pending request.
+}
 void periodic_and_activity() {
   {
     F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::PERIODIC);
     f.preload();
     f.tick();
+    f.tick(8000);  // Even a slow initial request counts from its completion.
     f.ready();
-    // Legacy initial fetch is separate from its periodic cadence.
-    assert(f.requests.starts == 2);
-    f.ready();
+    assert(f.requests.starts == 1);
     f.tick(4999);
-    assert(f.requests.starts == 2);
+    assert(f.requests.starts == 1);
     f.tick(1);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 2);
     f.requests.jobs[0].reply(false);
     f.tick();
     assert(f.tiles.snapshot(f.token()).status == PageImageTileStatus::READY);
     f.tick(4999);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 2);
     f.tick(1);
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 3);
     f.environment.shown = false;
     f.tick();
     const auto count = f.requests.starts;
@@ -1885,18 +1967,21 @@ void periodic_and_activity() {
     f.send("", "on", "binary_sensor.motion");
     f.tick();
     assert(f.requests.starts == 2);
+    f.send("access_token", "rotated-during-motion");
+    f.tick();
+    assert(f.requests.starts == 3 && f.requests.urls[0].find("rotated-during-motion") != std::string::npos);
     f.ready();
     f.tick(4999);
-    assert(f.requests.starts == 2);
-    f.tick(1);
     assert(f.requests.starts == 3);
+    f.tick(1);
+    assert(f.requests.starts == 4);
     f.ready();
     f.environment.modal = true;
     f.tick(5000);
-    assert(f.requests.starts == 3);
+    assert(f.requests.starts == 4);
     f.environment.modal = false;
     f.tick();
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 5);
     f.ready();
     f.environment.shown = false;
     f.tick();
@@ -1904,7 +1989,7 @@ void periodic_and_activity() {
     f.send("", "on", "binary_sensor.motion");
     f.environment.shown = true;
     f.tick(60000);
-    assert(f.requests.starts == 4);
+    assert(f.requests.starts == 5);
   }
 }
 void connection_geometry_and_reentrancy() {
@@ -2206,8 +2291,44 @@ void expanded_resource_failure_preserves_tile() {
   }
 }
 
+void snapshot_age_tracks_the_loaded_image() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::OFF, 1, 1, true, true);
+  f.preload();
+  f.tick();
+  assert(f.tiles.snapshot(f.token()).age_seconds == UINT32_MAX);
+  f.ready();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 0);
+  f.tick(1000);
+  assert(f.tiles.snapshot(f.token()).age_seconds == 1);
+  f.tick(60500);
+  const auto revision = f.tiles.revision();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 60);
+  f.tick(1000);
+  assert(f.tiles.revision() == revision);
+  f.tiles.refresh();
+  f.tick();
+  f.ready();
+  assert(f.tiles.snapshot(f.token()).age_seconds == 0);
+}
+
+void snapshot_age_tracks_the_provider_image() {
+  F f(DEVICE_UI_PROFILES[8], false, camera::RefreshMode::OFF, 1, 1, true, false, true);
+  f.send("access_token", "secret", "image.still");
+  f.send("", "2026-01-01T00:00:00Z", "image.still");
+  f.tick();
+  f.ready(1);
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 300);
+  f.send("", "2026-01-01T00:03:00Z", "image.still");
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 300);
+  f.tick(2000);
+  f.ready(1);
+  assert(f.tiles.snapshot(f.token(1)).age_seconds == 120);
+}
+
 int main() {
   camera_preview_yields_to_visible_tiles();
+  snapshot_age_tracks_the_loaded_image();
+  snapshot_age_tracks_the_provider_image();
   expanded_resource_failure_preserves_tile();
   explicit_tile_refresh();
   expanded_source_lifecycle();
@@ -2222,6 +2343,7 @@ int main() {
   expanded_source_cache();
   expanded_animated_image_skips_idle_preload();
   expanded_idle_preload();
+  periodic_preload_budget();
   expanded_activity_preload_cadence();
   expanded_preload_switch_cards();
   expanded_source_cache_revision_and_wrap();
@@ -2238,6 +2360,7 @@ int main() {
   final_transfer_nonce();
   sources_and_revisions();
   retry_and_admission();
+  pending_source_work();
   periodic_and_activity();
   connection_geometry_and_reentrancy();
   startup_and_exhaustion();

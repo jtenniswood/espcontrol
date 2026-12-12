@@ -4,6 +4,7 @@
 
 namespace espcontrol::pages {
 enum class PagePercentSliderKind : uint8_t { NONE, LIGHT, FAN, COVER_POSITION, COVER_TILT };
+bool parse_percent_slider_level(PagePercentSliderKind kind, std::string_view value, uint8_t& percent);
 struct PagePercentSliderSnapshot {
   PagePercentSliderKind kind{PagePercentSliderKind::NONE};
   uint8_t percent{0};

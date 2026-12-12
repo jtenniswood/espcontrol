@@ -497,6 +497,7 @@ class PageForecastRuntime {};
 static ControlModalKind wanted_kind = ControlModalKind::NONE, fail_install = ControlModalKind::NONE;
 static size_t live_contexts = 0, peak_contexts = 0, installed_families = 0;
 static bool qr_decoder_busy = false;
+static size_t family_readiness_checks = 0;
 template <ControlModalKind Kind>
 struct TestModalFamily {
   static constexpr auto kind = Kind;
@@ -546,7 +547,10 @@ class TestModalPort : public PageModalPort {
   bool valid_local_origin(PageLocalModalOrigin, ControlModalKind requested) const override {
     return local_kind(requested) == requested;
   }
-  bool ready() const override { return page_native_command_ready() && (Kind != ControlModalKind::WIFI_QR || !qr_decoder_busy); }
+  bool ready() const override {
+    ++family_readiness_checks;
+    return page_native_command_ready() && (Kind != ControlModalKind::WIFI_QR || !qr_decoder_busy);
+  }
   bool connected() const override { return Kind == ControlModalKind::NETWORK_STATUS || online; }
   uint32_t connection_generation() const override {
     return Kind == ControlModalKind::NETWORK_STATUS ? 1 : epoch;
@@ -633,6 +637,32 @@ void bank_composition() {
   bank.discard_prepared();
   assert(bank.prepare(f.store));
   bank.activate_prepared(f.store);
+  family_readiness_checks = 0;
+  for (int i = 0; i < 1000; ++i) bank.loop();
+  assert(family_readiness_checks == 0);
+  // Cancellation can leave a confirmation plan after its opening is gone.
+  wanted_kind = ControlModalKind::SWITCH_CONFIRMATION;
+  assert(bank.confirmations().request(f.token(), epoch, false));
+  assert(bank.runtime().cancel_request(bank.runtime().pending_request()));
+  assert(!bank.runtime().needs_maintenance() && bank.confirmations().needs_maintenance());
+  bank.loop();
+  assert(!bank.confirmations().needs_maintenance());
+  family_readiness_checks = 0;
+  // A pending opening still waits for the retiring family's draw fence.
+  wanted_kind = ControlModalKind::CLIMATE;
+  assert(bank.runtime().request_card({f.store.generation(), 0}, wanted_kind));
+  qr_decoder_busy = true;
+  bank.loop();
+  assert(family_readiness_checks && bank.runtime().needs_maintenance() && !live_contexts);
+  qr_decoder_busy = false;
+  bank.loop();
+  assert(live_contexts == 1);
+  bank.runtime().dismiss();
+  bank.loop();
+  assert(!live_contexts && !bank.runtime().needs_maintenance());
+  family_readiness_checks = 0;
+  bank.loop();
+  assert(!family_readiness_checks);
   for (int cycle = 0; cycle < 1000; ++cycle) {
     for (auto kind :
          {ControlModalKind::MEDIA_VOLUME, ControlModalKind::CLIMATE, ControlModalKind::SWITCH_CONFIRMATION,

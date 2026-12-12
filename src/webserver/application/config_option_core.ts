@@ -53,6 +53,7 @@ import {
     var MEDIA_PLAYLIST_CONTENT_ID_OPTION: any = cardContractOptionName("playlist_content_id");
     var MEDIA_PLAYLIST_CONTENT_TYPE_OPTION: any = cardContractOptionName("playlist_content_type");
     var MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION: any = cardContractOptionName("playlist_player_source");
+    const MEDIA_PLAYLIST_PLAYER_LABEL_OPTION = cardContractOptionName("playlist_player_label");
     var MEDIA_COVER_ART_OPTION: any = cardContractOptionName("media_cover_art");
     var MEDIA_COVER_ART_DETAILS_OPTION: any = cardContractOptionName("cover_art_details");
     var MEDIA_COVER_ART_SECONDARY_ENTITY_OPTION: any = cardContractOptionName("cover_art_secondary_entity");
@@ -150,6 +151,7 @@ export {
     MEDIA_PLAYLIST_CONTENT_ID_OPTION,
     MEDIA_PLAYLIST_CONTENT_TYPE_OPTION,
     MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION,
+    MEDIA_PLAYLIST_PLAYER_LABEL_OPTION,
     MEDIA_COVER_ART_OPTION,
     MEDIA_COVER_ART_DETAILS_OPTION,
     MEDIA_COVER_ART_SECONDARY_ENTITY_OPTION,

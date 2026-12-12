@@ -45,8 +45,11 @@ PageAccessHistory PageAccessStateRuntime::classify(const PageStore& store, CardI
   const auto type = store.field(*card, CardField::TYPE);
   if (type != "lock" && type != "garage" && type != "gate") return PageAccessHistory::NONE;
   const std::string mode(store.field(*card, CardField::SENSOR));
-  if (type == "lock")
-    return card_runtime_lock_command_mode(mode) ? PageAccessHistory::NONE : PageAccessHistory::LOCK;
+  if (type == "lock") {
+    const std::string options(store.field(*card, CardField::OPTIONS));
+    return card_runtime_lock_command_mode(mode) && cfg_option_value(options, "supporting_information") != "status"
+               ? PageAccessHistory::NONE : PageAccessHistory::LOCK;
+  }
   if (type != "garage" && type != "gate") return PageAccessHistory::NONE;
   const std::string options(store.field(*card, CardField::OPTIONS));
   const auto label = cfg_option_value(options, "label_display");

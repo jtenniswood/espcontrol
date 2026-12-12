@@ -15,6 +15,7 @@
 #include "esphome/components/json/json_util.h"
 #include "esphome/components/network/ip_address.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
+#include "esphome/core/helpers.h"
 #include "panel_identity.h"
 
 namespace espcontrol {
@@ -332,7 +333,14 @@ class HaEntityCatalogHandler final
     }
     const std::string field = request->arg("field").empty() ? "entity" : request->arg("field");
     const std::string area = request->arg("area");
-    const std::string device_id = request->arg("device_id");
+    std::string device_id;
+    if (field == catalog_contract::PANEL_ROOM_FIELD) {
+      char mac[esphome::MAC_ADDRESS_BUFFER_SIZE];
+      esphome::get_mac_address_into_buffer(mac);
+      device_id = mac;
+    } else {
+      device_id = request->arg("device_id");
+    }
     const std::string capabilities = request->arg("capabilities");
     const bool include_hidden = request->arg("include_hidden") == "1" ||
                                 request->arg("include_hidden") == "true";

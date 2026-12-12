@@ -11,6 +11,7 @@
 #include "page_image_source_url.h"
 #include "page_image_tile_policy.h"
 #include "page_modal_image_runtime.h"
+#include "timer_state_policy.h"
 
 namespace espcontrol::pages {
 struct PageImageTileSource {
@@ -18,7 +19,7 @@ struct PageImageTileSource {
   std::string_view entity, trigger;
   camera::RefreshMode refresh{camera::RefreshMode::OFF};
   uint32_t interval_ms{10000};
-  bool fit{false};
+  bool fit{false}, show_age{false}, show_image_age{false};
 };
 class PageImageTileEnvironment : public PageImageEnvironment {
  public:
@@ -37,6 +38,7 @@ struct PageImageTileSnapshot {
   bool bound{false}, pending{false}, can_open{false}, animated{false};
   PageImageTileStatus status{PageImageTileStatus::UNAVAILABLE};
   uint64_t asset{0};
+  uint32_t age_seconds{UINT32_MAX};
 };
 // A fixed policy record per leased downloader, sharing the pool with cover art.
 // Bind/unbind/observer work never allocates or starts I/O. Pump image maintenance,
@@ -45,12 +47,14 @@ template <size_t Slots>
 class PageImageTileRuntime final : public PageEntityObserver {
  public:
   using Now = uint32_t (*)();
+  using Epoch = int64_t (*)();
   PageImageTileRuntime(PageEntityStateRuntime& state, PageImageRuntime<Slots>& images,
-                       PageImageTileEnvironment& environment, Now now, uint64_t first_transfer = 1)
+                       PageImageTileEnvironment& environment, Now now, uint64_t first_transfer = 1, Epoch epoch = nullptr)
       : state_(state),
         images_(images),
         environment_(environment),
         now_(now),
+        epoch_(epoch),
         next_transfer_(first_transfer) {}
   ~PageImageTileRuntime() override {
     retire();
@@ -101,7 +105,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     for (size_t i = 0; i < Slots; ++i) {
       const auto& r = records_[i];
       if (!r.token.binding || !environment_.visible(r.token)) continue;
-      const auto tile = snapshot(r.token);
+      const auto tile = snapshot_at(i, r.token);
       if (tile.pending || tile.status == PageImageTileStatus::LOADING) return {};
       if (tile.status != PageImageTileStatus::READY || tile.animated || r.dirty || r.selected.empty()) continue;
       if (!selected.asset || (preferred.generation == r.token.configuration && preferred.index == r.token.card))
@@ -282,23 +286,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     ++revision_;
   }
   PageImageTileSnapshot snapshot(PageBindingToken token) const {
-    const auto slot = find(token);
-    if (slot == Slots || !images_.owns(slot, token)) return {};
-    const auto& r = records_[slot];
-    const auto image = images_.snapshot(slot, token);
-    PageImageTileSnapshot result{true, image.pending, image.ready || !r.selected.empty()};
-    if (r.exhausted || r.policy.unavailable || r.stale_unavailable ||
-        (image.failed && (!r.request_scheduled || !image.ready)))
-      return result;
-    if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
-      result.status = PageImageTileStatus::READY;
-      result.asset = image.asset;
-      result.animated = image.animated;
-      return result;
-    }
-    if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
-      result.status = PageImageTileStatus::LOADING;
-    return result;
+    return snapshot_at(find(token), token);
   }
   uint64_t revision() const {
     return revision_ + images_.revision();
@@ -334,8 +322,9 @@ class PageImageTileRuntime final : public PageEntityObserver {
     }
   }
   void refresh() {
-    for (auto& r : records_) {
-      if (!r.token.binding || delegated(r) || !images_.owns(find(r.token), r.token) ||
+    for (size_t slot = 0; slot < Slots; ++slot) {
+      auto& r = records_[slot];
+      if (!r.token.binding || delegated(r) || !images_.owns(slot, r.token) ||
           !environment_.visible(r.token) || environment_.expanded(r.token))
         continue;
       r.dirty = r.forced = true;
@@ -348,9 +337,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
       maintain(slot);
       auto& r = records_[slot];
       if (!r.token.binding) continue;
-      const auto status = snapshot(r.token).status;
-      if (status != r.status) {
-        r.status = status;
+      const auto surface = snapshot_at(slot, r.token);
+      if (surface.status != r.status || surface.age_seconds != r.age_seconds) {
+        r.status = surface.status;
+        r.age_seconds = surface.age_seconds;
         ++revision_;
       }
     }
@@ -371,7 +361,8 @@ class PageImageTileRuntime final : public PageEntityObserver {
     PageImageRefreshState policy;
     std::string selected;
     uint64_t serial{0}, handled_asset{0};
-    uint32_t started{0}, deadline{0}, endpoint{0};
+    int64_t image_epoch{0}, requested_image_epoch{0}, applied_image_epoch{0};
+    uint32_t started{0}, deadline{0}, endpoint{0}, age_seconds{UINT32_MAX};
     PageImageTileStatus status{PageImageTileStatus::LOADING};
     bool dirty{false}, forced{false}, stale_unavailable{false}, cancelled_unavailable{false};
     bool request_scheduled{false}, deferred_scheduled{false}, failure_seen{false}, waiting{false},
@@ -447,6 +438,8 @@ class PageImageTileRuntime final : public PageEntityObserver {
     r.policy.schedule.in_flight = false;
   }
   void observe_primary(Record& r, std::string_view value) {
+    if (r.source.show_image_age && r.kind == PageImageEntityKind::IMAGE)
+      r.image_epoch = timer_state::parse_finish(value);
     const auto update = r.policy.primary(r.kind, value, now_());
     if (update == PageImagePrimaryUpdate::IGNORED) return;
     const bool unavailable = update == PageImagePrimaryUpdate::UNAVAILABLE;
@@ -491,6 +484,32 @@ class PageImageTileRuntime final : public PageEntityObserver {
   std::string source_url(const Record& r) {
     return page_image_select_source(state_, {r.token.configuration, r.token.card}, r.source.entity, r.kind,
                                     r.policy.picture_event, environment_.base_url());
+  }
+  PageImageTileSnapshot snapshot_at(size_t slot, PageBindingToken token) const {
+    if (slot == Slots || !images_.owns(slot, token)) return {};
+    const auto& r = records_[slot];
+    const auto image = images_.snapshot(slot, token);
+    PageImageTileSnapshot result{true, image.pending, image.ready || !r.selected.empty()};
+    if (r.exhausted || r.policy.unavailable || r.stale_unavailable ||
+        (image.failed && (!r.request_scheduled || !image.ready)))
+      return result;
+    if (r.endpoint == environment_.endpoint_generation() && !r.geometry_stale && image.ready) {
+      result.status = PageImageTileStatus::READY;
+      result.asset = image.asset;
+      result.animated = image.animated;
+      if (r.source.show_age && r.policy.last_tile_completed) {
+        const auto elapsed = (now_() - r.policy.last_tile_completed) / 1000;
+        result.age_seconds = elapsed < 60 ? elapsed : elapsed - elapsed % 60;
+      } else if (r.source.show_image_age && epoch_ && r.applied_image_epoch > 0) {
+        const auto elapsed = epoch_() - r.applied_image_epoch;
+        if (elapsed >= 0 && elapsed < UINT32_MAX)
+          result.age_seconds = static_cast<uint32_t>(elapsed < 60 ? elapsed : elapsed - elapsed % 60);
+      }
+      return result;
+    }
+    if (!r.admission_failed && (image.pending || !due(now_(), r.started + 45000)))
+      result.status = PageImageTileStatus::LOADING;
+    return result;
   }
   void maintain(size_t slot) {
     auto& r = records_[slot];
@@ -537,9 +556,14 @@ class PageImageTileRuntime final : public PageEntityObserver {
     if (image.ready && !image.pending && !image.failed && image.asset != r.handled_asset) {
       r.handled_asset = image.asset;
       r.policy.picture.tile_applied = r.policy.picture.tile_requested;
+      r.applied_image_epoch = r.requested_image_epoch;
       r.policy.tile_succeeded(now);
       r.stale_unavailable = r.admission_failed = r.failure_seen = r.retry = false;
-      if (r.request_scheduled && r.policy.schedule.open) r.policy.schedule.finished(now, true);
+      // A successful initial or source-driven fetch also satisfies a periodic
+      // refresh. Keep activity edges independent of the initial tile load.
+      if (r.policy.schedule.open &&
+          (r.request_scheduled || r.policy.schedule.mode == camera::RefreshMode::PERIODIC))
+        r.policy.schedule.finished(now, true);
       r.request_scheduled = false;
       ++revision_;
     }
@@ -577,7 +601,13 @@ class PageImageTileRuntime final : public PageEntityObserver {
     }
     if (r.waiting && !due(now, r.deadline)) return;
     r.waiting = false;
-    const bool scheduled = (r.deferred_scheduled && r.policy.schedule.open) ||
+    // Image revisions coalesce until completion. Only a camera source report
+    // can replace a pending transfer, so avoid rebuilding its URL on every tick.
+    if (image.pending && (r.kind == PageImageEntityKind::IMAGE || !r.dirty)) return;
+    // A changed camera URL replaces the outstanding job, including its
+    // schedule ownership. Otherwise activity refresh can stay in flight forever.
+    const bool scheduled = (image.pending && r.request_scheduled) ||
+                           (r.deferred_scheduled && r.policy.schedule.open) ||
                            (!r.dirty && !r.forced && r.policy.schedule.due(now, true));
     const bool revision_dirty = r.kind == PageImageEntityKind::IMAGE && r.policy.picture.tile_dirty();
     if (!r.dirty && !r.forced && !scheduled && !revision_dirty) return;
@@ -594,7 +624,10 @@ class PageImageTileRuntime final : public PageEntityObserver {
       r.dirty = false;
       return;
     }
-    if (image.pending && (r.kind == PageImageEntityKind::IMAGE || !changed)) return;
+    if (image.pending && !changed) {
+      r.dirty = false;  // A forced refresh still runs after the current request.
+      return;
+    }
     if (!scheduled && !r.forced && !revision_dirty && !changed && image.ready &&
         r.policy.camera_errors == 0 && r.policy.last_tile_completed &&
         static_cast<uint32_t>(now - r.policy.last_tile_completed) < 30000) {
@@ -617,6 +650,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
     r.options.max_source_dimension =
         page_image_size_source(url, r.options.width, r.options.height, environment_.maximum_source_side());
     r.policy.picture.tile_requested = r.policy.picture.latest;
+    r.requested_image_epoch = r.image_epoch;
     r.failure_seen = r.dirty = r.forced = r.admission_failed = false;
     r.request_scheduled = scheduled;
     r.deferred_scheduled = false;
@@ -629,6 +663,7 @@ class PageImageTileRuntime final : public PageEntityObserver {
   PageImageRuntime<Slots>& images_;
   PageImageTileEnvironment& environment_;
   Now now_;
+  Epoch epoch_;
   std::array<Record, Slots> records_{};
   std::array<Preview, Slots> previews_{};
   uint64_t revision_{0}, serial_{0}, next_transfer_{1};

@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": ["scene", "script", "automation", "button", "input_button", "input_boolean", "number", "input_number", "input_select", "select"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "reading"], "defaultValue": "off", "omitDefault": true},
     { "name": "large_numbers", "label": "Large State Numbers", "kind": "flag", "omitDefault": true, "applicabilityHook": "action_large_numbers_supported" },
     { "name": "state_entity", "label": "State Entity", "kind": "text", "hidden": true, "docsHidden": true, "omitDefault": true },
     {
@@ -66,7 +67,7 @@
       "options": { "policy": "hook", "hook": "normalize_action_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["state_entity", "state_unit", "state_precision", "large_numbers", "script_fields", "confirm_on", "confirm_message", "confirm_yes", "confirm_no", "color_rules"],
+    "canonicalOptionOrder": ["supporting_information", "state_entity", "state_unit", "state_precision", "large_numbers", "script_fields", "confirm_on", "confirm_message", "confirm_yes", "confirm_no", "color_rules"],
     "optionHook": "normalize_action_options",
     "migrationActions": ["legacy_local_action", "legacy_option_select", "legacy_vacuum_start", "legacy_vacuum_dock"]
   },

@@ -242,7 +242,7 @@ script:
                       if (info.latest_version.rfind("v0.0.0-nightly.", 0) != 0) return false;
                       if (info.current_version.rfind("v0.0.0-nightly.", 0) != 0) return install;
                     }
-                    return espcontrol::firmware::is_upgrade(info.current_version, info.latest_version);
+                    return espcontrol::firmware::can_install_release(info.current_version, info.latest_version, install);
                 then:
                   - script.execute: show_update_starting
                   - script.wait: show_update_starting

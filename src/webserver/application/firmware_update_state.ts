@@ -2,7 +2,7 @@ import { state } from "../state/app_instance";
 import { firmwareVersionWithChannel, compareFirmwareReleases, firmwareVersionsSame, isSpecificFirmwareVersion, type FirmwareReleaseChannel } from "./firmware_metadata";
 import { escHtml } from "./ui_primitives";
 import type { UiRuntimeState } from "./state";
-import type { FirmwareVersionFeature } from "./firmware_version_state";
+import { DEVELOPMENT_FIRMWARE_LABEL, type FirmwareVersionFeature } from "./firmware_version_state";
 
 export interface FirmwareUpdateFeature {
     updateAvailable(): boolean;
@@ -75,6 +75,8 @@ export function createFirmwareUpdateFeature(
     function publicFirmwareVersionCanInstall() {
         if (state.firmwareReleaseChannel === "Nightly" && !/^v0\.0\.0-nightly\.\d+$/.test(state.firmwareVersion))
             return /^v0\.0\.0-nightly\.\d+$/.test(state.firmwareLatestVersion);
+        if (state.firmwareReleaseChannel && state.firmwareVersion === DEVELOPMENT_FIRMWARE_LABEL)
+            return compareFirmwareReleases(state.firmwareLatestVersion, state.firmwareLatestVersion) === 0;
         return state.firmwareReleaseChannel
             ? (compareFirmwareReleases(state.firmwareVersion, state.firmwareLatestVersion) ?? 0) > 0
             : !installedFirmwareMatchesPublicRelease();

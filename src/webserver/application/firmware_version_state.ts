@@ -2,6 +2,8 @@ import { state } from "../state/app_instance";
 import { isSpecificFirmwareVersion, firmwareVersionWithChannel, parseFirmwareReleaseChannel } from "./firmware_metadata";
 import type { UiRuntimeState } from "./state";
 
+export const DEVELOPMENT_FIRMWARE_LABEL = "Dev build";
+
 export interface FirmwareVersionFeature {
     render(): void;
     set(version?: any): void;
@@ -21,7 +23,6 @@ export function createFirmwareVersionFeature(
     const els = runtime.els;
     // ── Firmware Version State ─────────────────────────────────────────────
     const checkingLabel = "Checking version...";
-    const devLabel = "Dev build";
     const unknownLabel = "Version unknown";
     let installedRelease = "";
     function setInstalledRelease(release: unknown) {
@@ -51,7 +52,7 @@ export function createFirmwareVersionFeature(
             return unknownLabel;
         if (version === unknownLabel)
             return unknownLabel;
-        return isSpecificFirmwareVersion(version) ? version : devLabel;
+        return isSpecificFirmwareVersion(version) ? version : DEVELOPMENT_FIRMWARE_LABEL;
     }
     function label() {
         if (!state.firmwareVersion && state.firmwareVersionRefreshPending) {

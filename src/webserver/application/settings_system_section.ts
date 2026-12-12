@@ -27,10 +27,12 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
+    buildWifiCard?(): HTMLElement;
     buildIdentityCard?(): HTMLElement;
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
+    copyLayout(): void;
 }
 
 export interface SettingsSystemSectionFeature {
@@ -232,6 +234,9 @@ export function createSettingsSystemSectionFeature(
         var importBtn: any = createActionButton("sp-backup-btn", "Import", "upload");
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
+        const copyLayout = createActionButton("sp-backup-btn", "Copy layout", "content-copy");
+        copyLayout.addEventListener("click", actions.copyLayout);
+        backupRow.appendChild(copyLayout);
         backupBody.appendChild(backupRow);
         var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
         var fwBody: any = document.createElement("div");
@@ -653,8 +658,9 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant Settings", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
         return {
+            wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
             diagnosticsCard: buildDiagnosticsCard(makeCollapsibleCard, createActionButton, toggleRow, requestApi.postSwitch),
