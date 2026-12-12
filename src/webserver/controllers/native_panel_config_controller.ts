@@ -95,6 +95,18 @@ export class NativePanelConfigController {
   readNavigationDepth(): number { return this.client_?.readNavigationDepth() ?? 1; }
   writableNavigationDepth(): number { return this.client_?.writableNavigationDepth() ?? 1; }
 
+  async readInitialDocument(): Promise<PanelConfigDocument | "unavailable" | "legacy"> {
+    for (;;) {
+      const revision = this.revision_;
+      const client = this.client_;
+      if (!client) return "legacy";
+      await this.saveQueue_;
+      const document = await client.readDocument();
+      // A slow startup read can finish after an edit has already saved.
+      if (revision === this.revision_ && client === this.client_) return document;
+    }
+  }
+
   readSnapshot(signal?: AbortSignal): Promise<NativePanelConfigSnapshot | null> {
     const precedingSave = this.saveQueue_, client = this.client_;
     const read = precedingSave.then(() => client?.readSnapshot(this.dependencies.deviceProfile(), signal) ?? null);

@@ -41,7 +41,7 @@ from sensor_colour_casefold import outputs as sensor_colour_casefold_outputs
 ROOT = Path(__file__).resolve().parent.parent
 MDI_VERSION = "7.4.47"
 LEGACY_MATERIAL_SYMBOL_SLUG_PREFIX = "material-symbol-"
-MDI_CSS_URL = f"https://cdn.jsdelivr.net/npm/@mdi/font@{MDI_VERSION}/css/materialdesignicons.css"
+MDI_PACKAGE = ROOT / "node_modules" / "@mdi" / "font"
 MDI_ICON_ALIASES = ROOT / "common" / "assets" / "mdi_icon_aliases.json"
 ASSET_ICON_FONT = ROOT / "common" / "assets" / "fonts" / "espcontrol-icons.ttf"
 INTER_WEB_FONT = ROOT / "node_modules" / "vitepress" / "dist" / "client" / "theme-default" / "fonts" / "inter-roman-latin.woff2"
@@ -3711,10 +3711,12 @@ def icon_items(data):
 def load_mdi_codepoints():
     """Load the codepoint map from the same MDI CSS version used by the web UI."""
     try:
-        with urllib.request.urlopen(MDI_CSS_URL, timeout=20) as response:
-            css = response.read().decode("utf-8")
-    except Exception as exc:
-        raise BuildError(f"Unable to fetch pinned MDI CSS from {MDI_CSS_URL}: {exc}") from exc
+        version = load_json(MDI_PACKAGE / "package.json")["version"]
+        css = (MDI_PACKAGE / "css" / "materialdesignicons.css").read_text(encoding="utf-8")
+    except FileNotFoundError as exc:
+        raise BuildError("The pinned @mdi/font package is missing. Run 'npm ci' to install it.") from exc
+    if version != MDI_VERSION:
+        raise BuildError(f"Installed @mdi/font {version}, expected {MDI_VERSION}. Run 'npm ci'.")
 
     return {
         match.group(1): match.group(2).upper()

@@ -6,13 +6,15 @@ on:
     paths:
       - 'devices/manifest.json'
       - 'scripts/check_public_firmware.py'
+      - 'scripts/stage_firmware_channel.py'
+      - 'scripts/firmware_release.py'
       - 'scripts/redirect_published_docs.py'
       - 'scripts/build.py'
       - 'scripts/prepare_release_web_assets.py'
       - 'scripts/prune_actions_cache.sh'
       - '.github/workflows/pages.yml'
   workflow_run:
-    workflows: ["Build Release"]
+    workflows: ["Build Release", "Nightly Firmware"]
     types: [completed]
   workflow_dispatch:
 
@@ -35,7 +37,8 @@ jobs:
     name: Prepare legacy redirects and web assets
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
     runs-on: self-hosted
     steps:
       - name: Prepare self-hosted workspace
@@ -56,7 +59,7 @@ jobs:
           bash scripts/prune_actions_cache.sh "${NPM_CACHE}" "${ESPCONTROL_NPM_CACHE_MAX_MB}" --strategy reset
 
       - name: Download verified release web assets
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Build Release'
         uses: actions/download-artifact@v8
         with:
           name: release-web-assets
@@ -66,16 +69,16 @@ jobs:
           run-id: ${{ github.event.workflow_run.id }}
 
       - name: Use verified release web assets
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Build Release'
         run: cp -a release-web-assets/. docs/public/webserver/
 
       - name: Prepare published release web assets
-        if: github.event_name != 'workflow_run'
+        if: github.event_name != 'workflow_run' || github.event.workflow_run.name == 'Nightly Firmware'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASE_TAG=$(gh release list --limit 30 --json tagName,isDraft \
-            --jq '[.[] | select(.isDraft == false) | .tagName][0] // ""')
+          RELEASE_TAG=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("v0.0.0-nightly.") | not)) | .tag_name' | sed -n '1p')
           if [ -z "${RELEASE_TAG}" ]; then
             echo "No published release exists yet; keeping the checked-in web asset compatibility list."
             exit 0
@@ -109,7 +112,8 @@ jobs:
     name: Download Firmware
     if: >-
       github.event_name != 'workflow_run' ||
-      github.event.workflow_run.conclusion == 'success'
+      (github.event.workflow_run.conclusion == 'success' &&
+       (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
     runs-on: self-hosted
     steps:
       - name: Prepare self-hosted workspace
@@ -120,6 +124,8 @@ jobs:
           sparse-checkout: |
             devices/manifest.json
             product/release_contract.json
+            scripts/firmware_release.py
+            scripts/stage_firmware_channel.py
           sparse-checkout-cone-mode: false
 
       - name: Set device slugs
@@ -131,10 +137,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          RELEASES_JSON=$(curl -fsSL \
-            -H "Authorization: Bearer ${GH_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=30")
+          RELEASES_JSON=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.tag_name | startswith("v0.0.0-nightly.") | not)' | jq -sc '.[0:30]')
           STABLE_RELEASES_JSON=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and (.prerelease | not))][0:5]')
           # Older firmware and its immutable editor need the read/import-only
           # release even after it rolls out of the normal version history.
@@ -328,7 +332,7 @@ jobs:
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=20")
-          BETA_ASSETS=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and .prerelease)][0].assets // []')
+          BETA_ASSETS=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") | not))][0].assets // []')
 
           if [ "${BETA_ASSETS}" != "[]" ]; then
             download_beta_asset() {
@@ -355,6 +359,33 @@ jobs:
             done
             wait
           fi
+
+      - name: Stage verified firmware channels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STABLE_TAG: ${{ vars.ESPCONTROL_STABLE_RELEASE_TAG || 'v2.16.0' }}
+        run: |
+          channel_root=$(mktemp -d)
+          trap 'rm -rf "$channel_root"' EXIT
+          stage_channel() {
+            python3 -B scripts/stage_firmware_channel.py \
+              --repo "$GITHUB_REPOSITORY" --channel "$1" --tag "$2" \
+              --output "$channel_root/$1"
+            cp -a "$channel_root/$1/firmware/." firmware/
+          }
+          stage_channel stable "$STABLE_TAG"
+          nightly_tag=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select((.draft | not) and .prerelease) | .tag_name' |
+            awk '/^v0[.]0[.]0-nightly[.][0-9]+$/' | sort -t. -k4,4n | tail -n 1)
+          if [[ -n "$nightly_tag" ]]; then
+            stage_channel nightly "$nightly_tag"
+          fi
+          for slug in $DEVICE_SLUGS; do
+            if [[ -f "firmware/$slug/native.json" && ! -f "firmware/$slug/stable/native.json" ]]; then
+              echo "::error::Stable release $STABLE_TAG does not cover $slug"
+              exit 1
+            fi
+          done
 
       - name: Verify firmware assets
         run: |
@@ -458,7 +489,8 @@ jobs:
     if: >-
       github.repository == 'jtenniswood/espcontrol' &&
       github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success'
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.name == 'Build Release'
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     permissions: {}
     steps:
