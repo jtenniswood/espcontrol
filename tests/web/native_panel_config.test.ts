@@ -130,13 +130,14 @@ export async function runNativePanelConfigBackupTests(): Promise<void> {
         events.push(`save:${current.settings.button_order}`);
         return response(204);
       }
+      const documentAtRead = encodePanelConfig(current);
       if (blockRead) {
         blockRead = false;
         events.push("snapshot-start");
         await new Promise<void>((resolve) => { releaseRead = resolve; });
         events.push("snapshot-end");
       }
-      return response(failRead ? 503 : 200, encodePanelConfig(current), '"12"');
+      return response(failRead ? 503 : 200, documentAtRead, '"12"');
     },
     deviceProfile: () => "panel-a", slotCount: () => 9,
     entityName: (name) => name, entityNameForSlot: (name, slot) => `${name}_${slot}`,
@@ -156,6 +157,17 @@ export async function runNativePanelConfigBackupTests(): Promise<void> {
   equal(decodePanelConfig((await snapshot)!).settings.button_order, "1d", "the snapshot includes the preceding saved change");
   equal(await later, "saved", "later edits resume after the snapshot");
   deepEqual(events, ["save:1d", "snapshot-start", "snapshot-end", "save:1w"], "snapshot and saves remain ordered");
+  blockRead = true;
+  releaseRead = undefined;
+  const startup = controller.readInitialDocument();
+  for (let i = 0; i < 20 && !releaseRead; i += 1) await Promise.resolve();
+  equal(typeof releaseRead, "function", "startup has captured an older snapshot");
+  equal(await controller.writeText("button_config_1", "light.kitchen;Renamed"), "saved",
+    "a local rename saves while the startup response is delayed");
+  releaseRead!();
+  const refreshed = await startup;
+  equal(typeof refreshed === "string" ? refreshed : refreshed.buttons[1], "light.kitchen;Renamed",
+    "startup retries an outdated response before the editor applies it");
   failRead = true;
   await rejects(controller.readForBackup(), "a failed snapshot is reported");
   failRead = false;
