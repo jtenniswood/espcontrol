@@ -9177,6 +9177,56 @@ async function assertWeatherReadingEditors(browser) {
   }
 }
 
+async function assertSensorGraphs(browser) {
+  const slug = "guition-esp32-p4-jc1060p470-v2";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = ";Power;Auto;Auto;sensor.total_power;W;sensor;1;card_off_color=202D42";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 940 } });
+  try {
+    await installRoutes(context, slug, { nativeState });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    const card = page.locator('.sp-main [data-slot="1"]');
+    const edit = async () => {
+      await card.click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    };
+    const graph = key => page.locator("#sp-inp-sensor-graph-" + key);
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    await edit();
+    assert.strictEqual(await graph("style").inputValue(), "");
+    assert(!(await graph("hours").isVisible()));
+    await graph("style").selectOption("bars");
+    await graph("hours").selectOption("1");
+    await graph("axis-range").selectOption("fixed");
+    await graph("min").fill("-100");
+    await graph("max").fill("-200");
+    await save.click();
+    assert(await graph("max").isVisible());
+    assert(!nativeState.document.buttons[1].includes("sensor_graph"));
+    await graph("max").fill("500");
+    await save.click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("sensor_graph=1/bars//-100/500"),
+      "Numeric graph saved with axis bounds");
+    assert(nativeState.document.buttons[1].includes("card_off_color=202D42"));
+    await card.locator(".sp-graph-preview svg").waitFor();
+    await edit();
+    assert.strictEqual(await graph("style").inputValue(), "bars");
+    assert.strictEqual(await graph("min").inputValue(), "-100");
+    await page.locator("#sp-inp-sensor-type").selectOption("text");
+    assert(!(await graph("style").isVisible()));
+    await save.click();
+    await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("sensor_graph"),
+      "Text mode drops numeric graph settings");
+    console.log("Numeric sensor graph settings, validation, preview and mode transition passed.");
+  } finally { await context.close(); }
+}
+
+
 async function assertSensorThresholdColours(browser) {
   const slug = "esp32-p4-86";
   const nativeState = nativeConfigState(slug);
@@ -10935,6 +10985,7 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
+      await assertSensorGraphs(browser);
       await assertSensorThresholdColours(browser);
       await assertAdvancedSensorColours(browser);
       await assertExtendedSensorColours(browser);
@@ -11139,6 +11190,7 @@ async function assertEditableClockBar(browser, testCase) {
 
     await assertRainfallEditor(browser);
     await assertWeatherReadingEditors(browser);
+    await assertSensorGraphs(browser);
     await assertSensorThresholdColours(browser);
     await assertAdvancedSensorColours(browser);
     await assertExtendedSensorColours(browser);
