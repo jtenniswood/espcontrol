@@ -221,6 +221,12 @@ export async function runFirmwareUpdateTests() {
     updates.setPublicInfo({ latest_version: "v2.16.2" });
     state.firmwareInstallControlsSupported = true;
     equal(updates.latestInstallAvailable(), false, "normal installs never roll back to Stable");
+    updates.setPublicVersions([{ latest_version: "v2.16.2" }], [
+      { latest_version: "v2.17.2" }, { latest_version: "v2.16.1" },
+    ]);
+    equal(state.firmwareLatestVersion, "v2.16.2", "Standard history cannot change the Stable offer");
+    equal(updates.previousInstallAvailable(), true, "explicit rollback stays available on Stable");
+    equal(updates.selectedPreviousInfo()?.latest_version, "v2.16.1", "rollback uses Standard release history");
     updates.setReleaseChannel("Latest");
     equal(state.firmwareLatestVersion, "", "switching channels clears the old candidate");
     updates.setPublicInfo({ latest_version: "v2.18.0-beta.1" });

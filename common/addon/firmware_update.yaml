@@ -207,7 +207,8 @@ script:
       - script.execute: navigate_after_api
 
   - id: firmware_check_selected_channel
-    mode: single
+    mode: queued
+    max_runs: 2
     parameters:
       install: bool
       automatic: bool
@@ -312,7 +313,8 @@ interval:
     then:
       - lambda: |-
           if (!id(auto_update_switch).state) return;
-          if (should_check_update(id(update_check_counter), id(update_frequency_select).current_option()))
+          if (!id(firmware_check_selected_channel).is_running() &&
+              should_check_update(id(update_check_counter), id(update_frequency_select).current_option()))
             id(firmware_check_selected_channel).execute(false, true);
           id(update_check_counter) = id(update_check_counter) + 1;
 
@@ -341,10 +343,9 @@ button:
     web_server:
       sorting_group_id: sg_firmware
     on_press:
-      - script.execute:
-          id: firmware_check_selected_channel
-          install: false
-          automatic: false
+      - lambda: |-
+          if (!id(firmware_check_selected_channel).is_running())
+            id(firmware_check_selected_channel).execute(false, false);
 
   - platform: template
     name: "${entity_firmware_install_update}"

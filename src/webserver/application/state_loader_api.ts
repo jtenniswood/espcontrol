@@ -189,12 +189,15 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
             const selected = state.firmwareReleaseChannel;
             const manifest = publicFirmwareManifestUrl(selected);
             const versions = publicFirmwareVersionsUrl(selected);
+            const standardHistory = publicFirmwareVersionsUrl("Latest");
             return Promise.all([
                 getJsonQuietly(manifest, undefined, { credentials: "omit" }),
                 getJsonQuietly(versions, undefined, { credentials: "omit" }),
-            ]).then(([manifestData, versionsData]) => {
+                selected && selected !== "Latest" ? getJsonQuietly(standardHistory, undefined, { credentials: "omit" }) : null,
+            ]).then(([manifestData, versionsData, historyData]) => {
                 if (feedRefresh !== firmwareFeedRefresh || state.firmwareReleaseChannel !== selected) return;
-                if (!setPublicFirmwareVersions(firmwareInfosFromPublicVersions(versionsData, versions)))
+                if (!setPublicFirmwareVersions(firmwareInfosFromPublicVersions(versionsData, versions),
+                    firmwareInfosFromPublicVersions(historyData, standardHistory)))
                     setPublicFirmwareInfo(firmwareInfoFromPublicManifest(manifestData, manifest));
                 renderFirmwareUpdateStatus();
             });

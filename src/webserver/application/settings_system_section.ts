@@ -270,13 +270,29 @@ export function createSettingsSystemSectionFeature(
         els.fwActions = fwActions;
         var fwCheckBtn: any = createActionButton("sp-fw-btn", "Check for Update");
         fwCheckBtn.id = "sp-fw-check-btn";
-        fwCheckBtn.addEventListener("click", function (this: any) {
-            if (!firmwareUpdateControlsVisible())
+        fwCheckBtn.addEventListener("click", async function (this: any) {
+            if (!firmwareUpdateControlsVisible() || state.firmwareChecking || state.firmwareUpdateState === "INSTALLING")
                 return;
             state.firmwareInstallError = "";
             state.firmwareInstallStatus = "";
             var installAction: any = latestFirmwareInstallAction();
             if (installAction !== "check") {
+                const channel = state.firmwareReleaseChannel;
+                if (channel) {
+                    const offered = state.firmwareLatestVersion;
+                    state.firmwareChecking = true;
+                    renderFirmwareUpdateStatus();
+                    const result = await requestApi.getJsonFirst(firmwareReleaseChannelPaths);
+                    state.firmwareChecking = false;
+                    const actual = parseFirmwareReleaseChannel(result?.value ?? result?.state);
+                    if (actual !== channel || state.firmwareReleaseChannel !== channel || state.firmwareLatestVersion !== offered) {
+                        if (actual && state.firmwareReleaseChannel === channel) firmwareUpdate.setReleaseChannel(actual);
+                        state.firmwareInstallError = "The release channel or available version could not be confirmed. Check the available update and try again.";
+                        renderFirmwareUpdateStatus();
+                        void stateLoader.refreshFirmwareVersion();
+                        return;
+                    }
+                }
                 var latestInfo: any = latestFirmwareInfo();
                 state.firmwareInstallTargetVersion = latestInfo && latestInfo.latest_version ?
                     latestInfo.latest_version :

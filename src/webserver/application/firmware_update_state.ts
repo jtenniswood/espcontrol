@@ -21,7 +21,7 @@ export interface FirmwareUpdateFeature {
     syncVersionSelect(): void;
     syncPreviousUi(): void;
     setPublicInfo(info?: any): boolean;
-    setPublicVersions(infos?: any): boolean;
+    setPublicVersions(infos?: any, standardHistory?: any[]): boolean;
     controlsVisible(): boolean;
     syncCardBadge(): void;
     syncUi(): void;
@@ -157,8 +157,6 @@ export function createFirmwareUpdateFeature(
         var info: any = selectedPreviousFirmwareInfo();
         return state.firmwareInstallControlsSupported === true &&
             !!info &&
-            (!state.firmwareReleaseChannel ||
-                (compareFirmwareReleases(state.firmwareVersion, info.latest_version) ?? 0) > 0) &&
             !firmwareVersionsSame(info.latest_version, state.firmwareVersion);
     }
     function firmwareVersionSelectorVisible(this: any) {
@@ -217,18 +215,16 @@ export function createFirmwareUpdateFeature(
         renderFirmwareUpdateStatus();
         return true;
     }
-    function setPublicFirmwareVersions(this: any, infos?: any) {
-        if (!Array.isArray(infos) || !infos.length)
-            return false;
-        state.firmwareVersionOptions = infos;
+    function setPublicFirmwareVersions(infos?: any, standardHistory: any[] = []) {
+        const versions = Array.isArray(infos) ? infos : [];
+        if (!versions.length && !standardHistory.length) return false;
+        state.firmwareVersionOptions = [...versions, ...standardHistory.filter(previous =>
+            !versions.some(info => firmwareVersionsSame(info.latest_version, previous.latest_version)))];
         state.firmwareVersionIndexLoaded = true;
-        if (!state.firmwareSelectedVersion || !findFirmwareVersionInfo(state.firmwareSelectedVersion)) {
-            state.firmwareSelectedVersion = infos[0].latest_version;
-        }
-        setPublicFirmwareInfo(infos[0]);
+        if (versions.length) return setPublicFirmwareInfo(versions[0]);
         syncFirmwareVersionSelect();
         renderFirmwareUpdateStatus();
-        return true;
+        return false;
     }
     function publicFirmwareReleaseKnown(this: any) {
         return isSpecificFirmwareVersion(state.firmwareLatestVersion);

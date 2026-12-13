@@ -7665,6 +7665,14 @@ async function assertFirmwareReleaseChannel(browser) {
       return route.fulfill({ json: { value: "v2.16.0|Stable" } });
     return route.fallback();
   });
+  let installPosts = 0;
+  await context.route("**/button/**", route => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname).toLowerCase();
+    if (route.request().method() !== "POST" || !path.includes("firmware") || !path.includes("install"))
+      return route.fallback();
+    installPosts++;
+    return route.fulfill({ status: 200 });
+  });
   let savedChannel = "Stable";
   let previousChannel = savedChannel;
   let staleReads = 0;
@@ -7699,7 +7707,9 @@ async function assertFirmwareReleaseChannel(browser) {
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
     await page.waitForSelector("#sp-app");
     await page.waitForFunction(() => window.__eventSources?.length > 0);
-    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.evaluate(events => window.__seedEspState(events), [
+      ...seededEvents(), { id: "button-firmware__install_update", state: "" },
+    ]);
     await page.getByRole("tab", { name: "System" }).click();
     const card = page.locator(".card").filter({ has: page.locator(".card-header h3", { hasText: /^Firmware$/ }) });
     await card.locator(":scope > .card-header").click();
@@ -7718,6 +7728,17 @@ async function assertFirmwareReleaseChannel(browser) {
       assert.equal(await panel.getByRole("status").textContent(), "");
       assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");
     }
+    savedChannel = "Latest";
+    await updates.getByRole("button", { name: "Install Update", exact: true }).click();
+    await updates.getByText("Standard v2.18.1", { exact: true }).waitFor();
+    assert.equal(installPosts, 0, "a stale Stable offer cannot start a Standard install");
+
+    savedChannel = "Nightly";
+    await page.evaluate(() => window.__seedEspState([{
+      id: "select-firmware__release_channel", state: "Nightly",
+    }]));
+    await updates.getByText("Nightly v0.0.0-nightly.48500700933", { exact: true }).waitFor();
+    assert.equal(await channel.inputValue(), "Nightly", "an external channel change refreshes the selector");
   } finally {
     await context.close();
   }
