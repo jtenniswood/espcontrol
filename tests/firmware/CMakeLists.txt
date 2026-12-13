@@ -1574,6 +1574,12 @@ add_test(NAME wifi_reset_boot_codegen_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_reset_boot_codegen_test.py)
 add_test(NAME wifi_setup_package_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/wifi_setup_package_test.py)
+add_executable(firmware_update_policy_test firmware_update_policy_test.cpp)
+target_compile_features(firmware_update_policy_test PRIVATE cxx_std_17)
+target_compile_options(firmware_update_policy_test PRIVATE -Wall -Wextra -Werror)
+target_include_directories(firmware_update_policy_test PRIVATE ../../components)
+add_test(NAME firmware_update_policy_test COMMAND firmware_update_policy_test)
+
 add_executable(panel_identity_test panel_identity_test.cpp)
 target_compile_features(panel_identity_test PRIVATE cxx_std_17)
 target_compile_options(panel_identity_test PRIVATE -Wall -Wextra -Werror)
