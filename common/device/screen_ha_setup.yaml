@@ -17,6 +17,8 @@ globals:
   - id: ha_connection_warning_active
     type: bool
     initial_value: 'false'
+  - id: ha_connection_warning
+    type: espcontrol::HaConnectionWarning
 
 lvgl:
   pages:
@@ -92,6 +94,34 @@ lvgl:
                         width: 100%
                         text_align: center
 
+                    - button:
+                        id: ha_connection_warning_back
+                        hidden: true
+                        width: $setup_action_button_width
+                        height: $setup_action_button_height
+                        bg_color: $theme_setup_action_color
+                        radius: $setup_action_button_radius
+                        shadow_width: 0
+                        on_short_click:
+                          then:
+                            - if:
+                                condition:
+                                  lambda: |-
+                                    return id(ha_connection_warning_active) &&
+                                           id(espcontrol_app).display().target_source_is(
+                                               espcontrol::DisplayRequestSource::HA_CONNECTION);
+                                then:
+                                  - lambda: 'id(ha_connection_warning).dismiss();'
+                                  - script.execute: ha_connection_warning_clear
+                                  - script.execute: screensaver_wake
+                        widgets:
+                          - label:
+                              id: ha_connection_warning_back_label
+                              align: center
+                              text: ""
+                              text_font: $setup_body_font_id
+                              text_color: $theme_text_primary_color
+
 script:
   - id: ha_setup_text_refresh
     mode: restart
@@ -101,6 +131,7 @@ script:
             lv_label_set_text(id(ha_setup_title), espcontrol_i18n_key("ha_disconnected_title"));
             lv_label_set_text(id(ha_setup_instructions), espcontrol_i18n_key("ha_disconnected_instructions"));
             lv_label_set_text(id(ha_setup_path), espcontrol_i18n_key("ha_disconnected_path"));
+            lv_label_set_text(id(ha_connection_warning_back_label), espcontrol_i18n_key("back"));
             return;
           }
           lv_label_set_text(id(ha_setup_title), espcontrol_i18n("Home Assistant"));
@@ -145,6 +176,7 @@ script:
       - lambda: |-
           id(espcontrol_app).display().clear(
               espcontrol::DisplayRequestSource::HA_CONNECTION);
+      - lvgl.widget.hide: ha_connection_warning_back
       - script.execute: ha_setup_text_refresh
       - if:
           condition:
@@ -159,10 +191,16 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          static espcontrol::HaConnectionWarning warning;
-          const bool show = warning.update(
-              millis(), esphome::network::is_connected(),
-              !id(button_order).state.empty(), ha_api_state_connected());
+          const bool connected = esphome::network::is_connected();
+          const bool configured = !id(button_order).state.empty();
+          const bool ha_subscribed = ha_api_state_connected();
+          const auto *scene = espcontrol::application_scene_navigation();
+          const bool local_relay = connected && configured && !ha_subscribed &&
+                                   scene && scene->has_local_relay_control();
+          const bool show = id(ha_connection_warning).update(
+              millis(), connected, configured, ha_subscribed, local_relay);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(
+              id(ha_connection_warning_back), !show || !local_relay);
           if (show &&
               (!id(ha_connection_warning_active) ||
                (!id(ha_connection_warning_show).is_running() &&

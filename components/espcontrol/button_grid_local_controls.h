@@ -345,10 +345,10 @@ inline void register_internal_relay(
   relays.push_back(r);
 }
 
-inline InternalRelayControl *find_internal_relay(const std::string &key) {
+inline InternalRelayControl *find_internal_relay(std::string_view key) {
   auto &relays = internal_relay_registry();
   for (auto &relay : relays) {
-    if (relay.key == key) return &relay;
+    if (std::string_view(relay.key) == key) return &relay;
   }
   return nullptr;
 }
