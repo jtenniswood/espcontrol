@@ -2,6 +2,9 @@
 
 #include "lvgl.h"
 #include "lvgl_object_flags.h"
+#ifdef USE_ESP32
+#include "esphome/core/log.h"
+#endif
 
 #include <algorithm>
 #include <array>
@@ -1291,6 +1294,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
                                   uses_numeric_sublabel(definition);
     const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
+#ifdef USE_ESP32
+    ESP_LOGW("carddbg", "ns=%d cap=%zu nc=%zu sup=%.*s fl=%d num=%d kind=%d sec=%zu",
+             (int)numeric_sublabel, active_.numeric_sublabel_capacity, active_.number_capacity,
+             (int)supporting_text.size(), supporting_text.data(), (int)value.formatted_label,
+             (int)value.numeric, (int)definition.kind, definition.secondary_sensor().size());
+#endif
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
