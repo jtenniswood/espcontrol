@@ -268,5 +268,35 @@
       "precision": "text",
       "options": "state_labels,state_input=high,state_output=Running"
     }
+  },
+  {
+    "name": "numeric sensor keeps a second entity for the reading line",
+    "input": "sensor.bedroom;Bedroom;Auto;Auto;sensor.bedroom_temp;;sensor;;secondary_entity=sensor.bedroom_humidity",
+    "expected": {
+      "entity": "sensor.bedroom",
+      "label": "Bedroom",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.bedroom_temp",
+      "unit": "",
+      "type": "sensor",
+      "precision": "",
+      "options": "secondary_entity=sensor.bedroom_humidity"
+    }
+  },
+  {
+    "name": "icon and text layouts drop a second entity they cannot show",
+    "input": "sensor.bedroom;Bedroom;Auto;Auto;sensor.bedroom_temp;;sensor;icon;secondary_entity=sensor.bedroom_humidity",
+    "expected": {
+      "entity": "sensor.bedroom",
+      "label": "Bedroom",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "sensor.bedroom_temp",
+      "unit": "",
+      "type": "sensor",
+      "precision": "icon",
+      "options": ""
+    }
   }
 ]

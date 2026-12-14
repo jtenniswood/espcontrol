@@ -21,6 +21,7 @@ import {
     SENSOR_STATE_OUTPUT_2_OPTION,
     SENSOR_STATE_OUTPUT_OPTION,
     SENSOR_TIME_UNIT_OPTION,
+    SENSOR_SECONDARY_ENTITY_OPTION,
     cardContractOptionSupportedFor,
     copyLargeNumbersOption,
     largeNumbersExplicitlyDisabled,
@@ -168,6 +169,8 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         }
         if (precision === "time")
             out = setConfigOptionValue(out, SENSOR_TIME_UNIT_OPTION, normalizeSensorTimeUnit(configOptionValue(options, SENSOR_TIME_UNIT_OPTION)));
+        if (precision !== "icon" && precision !== "text" && precision !== "time")
+            out = setConfigOptionValue(out, SENSOR_SECONDARY_ENTITY_OPTION, configOptionValue(options, SENSOR_SECONDARY_ENTITY_OPTION));
         return preserveCardColorOptions(options, out);
     }
     function normalizeDateTimeOptions(this: any, type?: any, options?: any, precision?: any) {

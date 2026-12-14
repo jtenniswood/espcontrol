@@ -47,6 +47,7 @@ constexpr const char *SENSOR_STATE_INPUT_2_OPTION = card_runtime_option_name_sta
 constexpr const char *SENSOR_STATE_OUTPUT_2_OPTION = card_runtime_option_name_state_output_2();
 constexpr const char *SENSOR_STATE_LOW_LABEL_OPTION = card_runtime_option_name_state_low_label();
 constexpr const char *SENSOR_STATE_HIGH_LABEL_OPTION = card_runtime_option_name_state_high_label();
+constexpr const char *SENSOR_SECONDARY_ENTITY_OPTION = card_runtime_option_name_secondary_entity();
 constexpr const char *SENSOR_TIME_UNIT_OPTION = card_runtime_option_name_time_unit();
 constexpr const char *SENSOR_THRESHOLD_COLORS_OPTION = card_runtime_option_name_threshold_colors();
 constexpr const char *SENSOR_COLOR_RULES_OPTION = card_runtime_option_name_color_rules();
@@ -1067,6 +1068,12 @@ inline std::string sensor_card_options_normalized(const std::string &options,
       if (!out.empty()) out += ",";
       out += std::string(SENSOR_TIME_UNIT_OPTION) + "=" + time_unit;
     }
+  }
+  const std::string secondary_entity = cfg_option_value(options, SENSOR_SECONDARY_ENTITY_OPTION);
+  if (!secondary_entity.empty() && precision != "icon" && precision != "text" &&
+      precision != "time") {
+    if (!out.empty()) out += ",";
+    out += std::string(SENSOR_SECONDARY_ENTITY_OPTION) + "=" + encode_compact_field(secondary_entity);
   }
   return out;
 }

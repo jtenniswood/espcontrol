@@ -402,6 +402,7 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
     }
   }
   if (config.precision === "time") { const timeUnit = optionValue(source, "time_unit"); if (["seconds", "minutes", "hours", "days"].indexOf(timeUnit) >= 0) out.push("time_unit=" + timeUnit); }
+  if (config.precision !== "icon" && config.precision !== "text" && config.precision !== "time") { const secondaryEntity = optionValue(source, "secondary_entity"); if (secondaryEntity) out.push("secondary_entity=" + encodeOptionValue(secondaryEntity)); }
   config.options = out.join(","); return config;
 }
 

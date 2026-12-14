@@ -25,6 +25,27 @@ inline bool sensor_driver_is_text(
     : is_text_sensor_card(config);
 }
 
+// Second entity shown under the value, using the label line. Only numeric
+// Home Assistant cards qualify: local sensors have no Home Assistant entity,
+// and the icon, text and duration layouts have no reading line to share.
+inline std::string sensor_driver_secondary_entity(
+    const ParsedCfg &config, const Context &context) {
+  if (sensor_driver_is_local(config, context)) return "";
+  if (config.precision == "icon" || config.precision == "text" ||
+      config.precision == "time") return "";
+  const std::string entity = cfg_option_value(config.options, SENSOR_SECONDARY_ENTITY_OPTION);
+  return entity.find('.') == std::string::npos ? "" : entity;
+}
+
+inline void sensor_driver_set_secondary_placeholder(
+    BtnSlot &slot, const ParsedCfg &config, const std::string &entity) {
+  if (entity.empty() || !slot.text_lbl) return;
+  std::string text = config.label;
+  if (!text.empty()) text += "\n";
+  text += "--";
+  set_wrapped_button_label_text(slot.text_lbl, text);
+}
+
 inline void sensor_driver_apply_background(
     BtnSlot &slot, const CardPalette &palette) {
   if (!palette.has_sensor_color) return;
@@ -73,6 +94,8 @@ inline bool sensor_driver_setup_visual(
     lv_label_set_display_text(slot.unit_lbl, unit.c_str());
   }
   if (!config.label.empty()) lv_label_set_display_text(slot.text_lbl, config.label.c_str());
+  sensor_driver_set_secondary_placeholder(
+    slot, config, sensor_driver_secondary_entity(config, context));
   return true;
 }
 
@@ -225,7 +248,12 @@ inline bool sensor_driver_bind_data(
       if (colors.entity.empty()) colors.entity = config.sensor;
       subscribe_sensor_color_rules(slot.btn, std::move(colors), background);
     }
-    if (!text && config.label.empty()) subscribe_friendly_name(slot.text_lbl, config.sensor);
+    const std::string secondary = sensor_driver_secondary_entity(config, context);
+    if (!secondary.empty()) {
+      subscribe_sensor_secondary_value(slot.text_lbl, config.label, secondary);
+    } else if (!text && config.label.empty()) {
+      subscribe_friendly_name(slot.text_lbl, config.sensor);
+    }
   }
   return true;
 }

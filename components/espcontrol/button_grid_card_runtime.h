@@ -281,6 +281,10 @@ constexpr const char *card_runtime_option_name_state_high_label() {
   return CARD_CONTRACT_OPTION_NAME_STATE_HIGH_LABEL;
 }
 
+constexpr const char *card_runtime_option_name_secondary_entity() {
+  return CARD_CONTRACT_OPTION_NAME_SECONDARY_ENTITY;
+}
+
 constexpr const char *card_runtime_option_name_image_label() {
   return CARD_CONTRACT_OPTION_NAME_IMAGE_LABEL;
 }
