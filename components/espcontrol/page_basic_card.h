@@ -111,7 +111,8 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
+  // Only one applies: duration unit, image activity, QR payload colour rule
+  // source, media shortcut override or a numeric sensor's second entity.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
@@ -122,6 +123,12 @@ struct BasicCardDefinition {
     return time_unit;
   }
   std::string_view media_shortcut_caption() const { return time_unit; }
+  // A numeric sensor card keeps the entity of its second reading in the text
+  // mapping slot, which that kind leaves unused, so the colour rule source in
+  // time_unit stays available.
+  std::string_view secondary_sensor() const {
+    return kind == BasicCardKind::NUMBER ? text_input : std::string_view{};
+  }
   bool text_overlay{false}, hide_sublabel{false};
   BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};

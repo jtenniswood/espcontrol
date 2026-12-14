@@ -70,6 +70,19 @@ void format_cover_sublabel(char* text, size_t capacity, unsigned percent, bool t
   std::snprintf(text, capacity, "%u%% %s", percent, caption);
 }
 
+static std::string_view option_value_view(std::string_view options, std::string_view key) {
+  size_t pos = 0;
+  while (pos < options.size()) {
+    const size_t end = options.find(',', pos);
+    const auto part = options.substr(pos, end == std::string_view::npos ? std::string_view::npos : end - pos);
+    if (part.size() > key.size() && part.substr(0, key.size()) == key && part[key.size()] == '=')
+      return part.substr(key.size() + 1);
+    if (end == std::string_view::npos) break;
+    pos = end + 1;
+  }
+  return {};
+}
+
 bool basic_card_is_forecast(const PageStore &store,CardId id) {
   const auto* card = store.card(id);
   if (!card) return false;
@@ -121,6 +134,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if(value.empty()){stored={};return true;}
     return strings&&strings->copy(value,stored);
   };
+  // A numeric sensor may carry a second entity; the text mapping slot of that
+  // kind is free, so the pooled copy keeps it alive for rendering.
+  if (type == "sensor" && out.sensor != "local" && precision != "icon" && precision != "text" &&
+      precision != "time" &&
+      !copy(std::string(option_value_view(options, "secondary_entity")), out.text_input))
+    return false;
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
@@ -1819,6 +1838,31 @@ std::string_view clean_media_shortcut_label(char* output, size_t capacity, std::
   return media::normalize_media_display_text_bounded(output, capacity, text);
 }
 
+// A numeric sensor card may carry a second entity in its spare text slot; it is
+// shown as the supporting line beneath the value, independent of the card's
+// supporting-information mode.
+void apply_secondary_sensor_reading(BasicCardState& result, const BasicCardDefinition& card,
+                                    ConfigurationHandle handle, PageEntityStateRuntime& state) {
+  const auto secondary = find(state, handle, card.secondary_sensor());
+  if (!result.numeric || !*result.number || !available(secondary) || secondary.value.empty()) {
+    result.formatted_sublabel = false;
+    result.sublabel = "--";
+    return;
+  }
+  const auto unit = find(state, handle, card.secondary_sensor(), "unit_of_measurement");
+  const bool unit_readable = unit.status == PageEntityStatus::AVAILABLE &&
+      !equal_state(unit.value, "none") && !equal_state(unit.value, "null") &&
+      !equal_state(unit.value, "unknown") && !equal_state(unit.value, "unavailable");
+  const auto unit_text = unit_readable ? unit.value.substr(0, HA_SHORT_STATE_MAX_LEN) : std::string_view{};
+  const auto text = secondary.value.substr(0, HA_TEXT_SENSOR_STATE_MAX_LEN);
+  std::snprintf(result.text, sizeof(result.text), "%.*s%s%.*s", static_cast<int>(text.size()), text.data(),
+                unit_text.empty() ? "" : " ", static_cast<int>(unit_text.size()),
+                unit_text.empty() ? "" : unit_text.data());
+  result.formatted_sublabel = true;
+  result.sublabel = {};
+  if (result.unit.empty()) result.unit = card.unit;
+}
+
 void apply_card_supporting_information(BasicCardState& result, const BasicCardDefinition& card,
                                        ConfigurationHandle handle, PageEntityStateRuntime& state,
                                        PageCardTranslate translate, bool screen_locked) {
@@ -2021,6 +2065,9 @@ BasicCardState read_basic_card(
                                      alarm_owner, screen_locked);
   if (card.supporting_information != BasicSupportingInformation::OFF)
     apply_card_supporting_information(result, card, handle, state, translate, screen_locked);
+  if (card.kind == BasicCardKind::NUMBER && !card.secondary_sensor().empty() &&
+      card.supporting_information != BasicSupportingInformation::HIDE)
+    apply_secondary_sensor_reading(result, card, handle, state);
   return result;
 }
 

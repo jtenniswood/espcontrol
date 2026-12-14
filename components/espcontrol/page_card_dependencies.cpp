@@ -171,7 +171,12 @@ class CardEmitter {
         if (config.precision == "text" && detail != "reading") return true;
         if (config.precision == "time" && cfg_option_value(config.options,SENSOR_TIME_UNIT_OPTION).empty() &&
             !pair(config.sensor,"unit_of_measurement")) return false;
-        return friendly(config,config.sensor);
+        if (!friendly(config,config.sensor)) return false;
+        if (config.precision == "icon" || config.precision == "text" || config.precision == "time") return true;
+        // A numeric sensor may show a second reading beneath its value.
+        const auto secondary = cfg_option_value(config.options, "secondary_entity");
+        return secondary.empty() ||
+               (pair(secondary) && pair(secondary, "unit_of_measurement"));
       }
       case Driver::VACUUM:
       case Driver::LAWN_MOWER: {

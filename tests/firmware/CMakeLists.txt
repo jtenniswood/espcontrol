@@ -1,6 +1,14 @@
 cmake_minimum_required(VERSION 3.20)
 project(espcontrol_firmware_tests LANGUAGES CXX)
 
+# Targets that do not request a standard must not inherit a newer compiler
+# default: from C++20 on, u8"..." literals are const char8_t[] rather than
+# const char[], which breaks the fixtures that pass them to std::string.
+if(NOT CMAKE_CXX_STANDARD)
+  set(CMAKE_CXX_STANDARD 17)
+  set(CMAKE_CXX_STANDARD_REQUIRED ON)
+endif()
+
 enable_testing()
 include(CheckCXXSourceCompiles)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

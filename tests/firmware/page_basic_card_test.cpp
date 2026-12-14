@@ -263,6 +263,25 @@ void profile(const DeviceUiLimits &limits) {
       assert(reading.on == (card.action_display == BasicActionDisplay::ICON));
     }
   }
+  {
+    // A numeric sensor card with a second entity shows that reading beneath its value.
+    const Fixture dual(limits, ";;Gauge;Gauge;sensor.temp; °C ;sensor;0;secondary_entity=sensor.humidity");
+    BasicCardDefinition card;
+    TextPool dual_text;
+    assert(prepare_basic_card(dual.store, 0, card, &dual_text));
+    assert(card.kind == BasicCardKind::NUMBER && card.secondary_sensor() == "sensor.humidity");
+    PageCardDependencies deps;Arena dual_arena;Subscriptions dual_subs;
+    PageEntityStateRuntime dual_state(deps, dual_arena, dual_subs, {32, 32, 2048});
+    assert(dual_state.prepare(dual.store));dual_state.activate_prepared(dual.store);
+    dual_subs.send("sensor.temp", "", "22");dual_subs.send("sensor.temp", "unit_of_measurement", "°C");
+    dual_subs.send("sensor.humidity", "", "48");dual_subs.send("sensor.humidity", "unit_of_measurement", "%");
+    const auto reading = read_basic_card(card, {17, 0}, dual_state);
+    assert(reading.numeric && std::strcmp(reading.number, "22") == 0 && reading.unit == "°C");
+    assert(reading.supporting_text() == "48 %");
+    dual_subs.send("sensor.humidity", "", "unavailable");
+    const auto missing = read_basic_card(card, {17, 0}, dual_state);
+    assert(missing.numeric && missing.supporting_text() == "--");
+  }
   Fixture sensor(limits,";;Gauge;Gauge;sensor.temp; °C ;sensor;1;active_color,card_off_color=336699,card_active_color=custom,card_on_color=FF8C00");
   BasicCardDefinition definition;assert(prepare_basic_card(sensor.store,0,definition));assert(definition.kind==BasicCardKind::NUMBER);
   assert(definition.unit==u8"°C"&&definition.precision==1&&definition.active_color);assert(definition.custom_off&&definition.custom_on);

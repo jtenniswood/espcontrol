@@ -1162,6 +1162,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         return detail == Detail::STATE || detail == Detail::TRACK_TITLE;
       case BasicCardKind::MEDIA_CONTROL:
         return card.media.volume_number && detail == Detail::STATE;
+      case BasicCardKind::NUMBER:
+        // A numeric sensor with a second entity shows that reading beneath.
+        return !card.secondary_sensor().empty();
       default:
         return false;
     }
@@ -1219,7 +1222,9 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
-      if (definition.supporting_information == BasicSupportingInformation::READING) number = false;
+      if (definition.supporting_information == BasicSupportingInformation::READING &&
+          !(definition.kind == BasicCardKind::NUMBER && !definition.secondary_sensor().empty()))
+        number = false;
       const bool state_icon =
           definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY ||
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||
