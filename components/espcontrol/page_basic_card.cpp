@@ -1,4 +1,7 @@
 #include "page_basic_card.h"
+#ifdef USE_ESP32
+#include "esphome/core/log.h"
+#endif
 
 #include <cmath>
 #include <cstdio>
@@ -140,6 +143,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       precision != "time" &&
       !copy(std::string(option_value_view(options, "secondary_entity")), out.text_input))
     return false;
+#ifdef USE_ESP32
+  ESP_LOGW("carddbg", "prep type=%.*s prec=%.*s sec=%zu", (int)type.size(), type.data(),
+           (int)precision.size(), precision.data(), out.text_input.size());
+#endif
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
