@@ -3861,6 +3861,39 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
             "text"
           ]
         }
+      },
+      {
+        "name": "secondary_entity",
+        "label": "Second Entity",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
       }
     ],
     "normalization": {
@@ -3911,7 +3944,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "state_input",
         "state_output",
         "state_input_2",
-        "state_output_2"
+        "state_output_2",
+        "secondary_entity"
       ],
       "optionHook": "normalize_sensor_options",
       "migrationActions": [
@@ -5754,6 +5788,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "rainfall_source": "rainfall_source",
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
+  "secondary_entity": "secondary_entity",
   "security": "security",
   "show_status": "show_status",
   "speaker_group_entity": "speaker_group_entity",

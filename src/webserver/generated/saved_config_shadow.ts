@@ -115,7 +115,8 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "state_input",
       "state_output",
       "state_input_2",
-      "state_output_2"
+      "state_output_2",
+      "secondary_entity"
     ],
     "optionHook": "normalize_sensor_options",
     "migrationActions": [
