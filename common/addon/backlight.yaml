@@ -1053,8 +1053,14 @@ script:
             - if:
                 condition:
                   lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    // Snow bypasses the LVGL draw hooks, so each invisible
+                    // block waits for RGB scanout and can delay touch polling.
+                    return true;
+                    #else
                     return id(screen_rotation_select).current_option() == "90" ||
                            id(screen_rotation_select).current_option() == "270";
+                    #endif
                 then:
                   - lvgl.pause:
                 else:
