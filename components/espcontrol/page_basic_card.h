@@ -152,6 +152,10 @@ class BasicCardTextSink {
 // require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
+// Reports whether a card draws a second reading beneath its value. The pooled
+// layout sizes that buffer before any text view exists, so this reads the
+// configuration instead of the prepared definition.
+bool basic_card_has_secondary_sensor(const PageStore&, CardId);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
                         PageLocalRelayRuntime* relay = nullptr);
 struct PageCoverCommandSnapshot {

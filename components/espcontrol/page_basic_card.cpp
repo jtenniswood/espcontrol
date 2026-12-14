@@ -1,7 +1,4 @@
 #include "page_basic_card.h"
-#ifdef USE_ESP32
-#include "esphome/core/log.h"
-#endif
 
 #include <cmath>
 #include <cstdio>
@@ -92,6 +89,16 @@ bool basic_card_is_forecast(const PageStore &store,CardId id) {
   return card_runtime_weather_forecast_supported() && admission::daily_forecast(store.field(*card, CardField::TYPE),
       store.field(*card, CardField::PRECISION), store.field(*card, CardField::OPTIONS));
 }
+bool basic_card_has_secondary_sensor(const PageStore& store, CardId id) {
+  const auto* card = store.card(id);
+  if (card == nullptr) return false;
+  const auto type = store.field(*card, CardField::TYPE);
+  const auto precision = store.field(*card, CardField::PRECISION);
+  if (type != "sensor" || store.field(*card, CardField::SENSOR) == "local" || precision == "icon" ||
+      precision == "text" || precision == "time")
+    return false;
+  return !option_value_view(store.field(*card, CardField::OPTIONS), "secondary_entity").empty();
+}
 bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& out,
                         BasicCardTextSink* strings, PageLocalRelayRuntime* relay) {
   out={};const auto *card=store.card(id);if(card==nullptr)return false;
@@ -143,10 +150,6 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       precision != "time" &&
       !copy(std::string(option_value_view(options, "secondary_entity")), out.text_input))
     return false;
-#ifdef USE_ESP32
-  ESP_LOGW("carddbg", "prep type=%.*s prec=%.*s sec=%zu", (int)type.size(), type.data(),
-           (int)precision.size(), precision.data(), out.text_input.size());
-#endif
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
