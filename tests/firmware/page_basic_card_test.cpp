@@ -40,6 +40,10 @@ struct Subscriptions:PageEntitySubscriptions {
   void send(const char *entity,const char *attribute,std::string_view value){for(auto &b:bindings)if(std::strcmp(b.entity,entity)==0&&std::strcmp(b.attribute,attribute)==0)b.deliver(b.owner,b.revision,b.channel,value);}
   uint32_t generation{1};
 };
+// Mirrors the pooled layout pass, which sizes buffers before text views exist.
+struct CountingPool:BasicCardTextSink {
+  bool copy(std::string_view,std::string_view &stored)override{stored={};return true;}
+};
 struct TextPool:BasicCardTextSink {
   bool copy(std::string_view value,std::string_view &stored)override{if(value.size()>text.size()-used)return false;std::memcpy(text.data()+used,value.data(),value.size());stored={text.data()+used,value.size()};used+=value.size();return true;}
   std::array<char,8192>text{};size_t used{0};
@@ -278,6 +282,13 @@ void profile(const DeviceUiLimits &limits) {
     const auto reading = read_basic_card(card, {17, 0}, dual_state);
     assert(reading.numeric && std::strcmp(reading.number, "22") == 0 && reading.unit == "°C");
     assert(reading.supporting_text() == "48 %");
+    // The layout pass counts bytes with a sink that discards every view, so the
+    // presence of the second entity must stay readable from the configuration.
+    CountingPool counting;
+    BasicCardDefinition sized;
+    assert(prepare_basic_card(dual.store, 0, sized, &counting) && sized.secondary_sensor().empty());
+    assert(basic_card_has_secondary_sensor(dual.store, 0));
+    assert(!basic_card_has_secondary_sensor(dual.store, 1));
     dual_subs.send("sensor.humidity", "", "unavailable");
     const auto missing = read_basic_card(card, {17, 0}, dual_state);
     assert(missing.numeric && missing.supporting_text() == "--");
