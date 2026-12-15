@@ -542,13 +542,18 @@ export function createControlsFieldsFeature(
             markCardPrimaryField(control.segment.parentNode, segment.primary === true ? "type" : segment.primary);
         return control;
     }
-    function cardSensorPreviewHtml(this: any, b?: any, helpers?: any, value?: any, unit?: any, extraClass?: any, valueClass?: any) {
+    function cardSensorPreviewHtml(this: any, b?: any, helpers?: any, value?: any, unit?: any, extraClass?: any, valueClass?: any, reading?: any) {
         var className: any = "sp-sensor-preview" + (extraClass ? " " + extraClass : "") +
             (cardLargeNumbersActiveForCardSize(b, helpers) ? " sp-sensor-preview-large" : "");
-        return '<span class="' + className + '">' +
+        var preview: any = '<span class="' + className + '">' +
             '<span class="sp-sensor-value' + (valueClass ? " " + valueClass : "") + '">' + helpers.escHtml(value) + '</span>' +
             (unit != null ? '<span class="sp-sensor-unit">' + helpers.escHtml(unit) + '</span>' : "") +
             '</span>';
+        // A second reading is drawn under the value, at two thirds of its size.
+        if (reading == null || reading === "")
+            return preview;
+        return '<span class="sp-sensor-stack">' + preview +
+            '<span class="sp-sensor-reading">' + helpers.escHtml(reading) + '</span></span>';
     }
     function cardBadgeLabelHtml(this: any, helpers?: any, label?: any, _badgeIcon?: any, sublabel?: string) {
         const rowClass = sublabel ? "sp-btn-label-row sp-card-label-stack" : "sp-btn-label-row";

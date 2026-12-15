@@ -139,6 +139,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn:has(>.sp-card-label-stack)>.sp-sensor-preview{flex:none}" +
         ".sp-sensor-preview-large .sp-sensor-value{font-size:var(--sensor-value-large);font-weight:300}" +
         ".sp-sensor-preview-large .sp-sensor-unit{transform:translateY(var(--large-sensor-unit-offset-y,-20px))}" +
+        ".sp-sensor-stack{display:flex;flex-direction:column;align-items:flex-start;gap:.1em}" +
+        ".sp-sensor-reading{font-size:calc(var(--sensor-value) * .66);line-height:1;font-weight:300;opacity:.7}" +
+        ".sp-sensor-preview-large+.sp-sensor-reading{font-size:calc(var(--sensor-value-large) * .66)}" +
         ".sp-clock-large .sp-sensor-value{font-size:var(--sensor-value-large);font-family:Roboto,sans-serif;font-weight:300}" +
         ".sp-clock-left-mid{justify-content:center;align-items:flex-start}" +
         ".sp-clock-centered{justify-content:center;align-items:center}" +

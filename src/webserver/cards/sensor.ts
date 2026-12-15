@@ -10,6 +10,7 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import { escHtml, iconSlug } from "../application/ui_primitives";
+import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import type { ConfigSensorOptionsFeature } from "../application/config_sensor_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
@@ -168,6 +169,20 @@ export function registerSensorCardTypes(
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SENSOR_CARD_METADATA);
+            // A numeric card can show a second Home Assistant reading under its value.
+            var secondaryField: any = helpers.entityField("Second Entity", helpers.idPrefix + "secondary-entity",
+                configOptionValue(b.options, "secondary_entity"), "Optional, e.g. sensor.bedroom_humidity",
+                ["sensor"], "", false);
+            var secondaryNote: any = document.createElement("div");
+            secondaryNote.className = "sp-apply-note";
+            secondaryNote.textContent = "Shown under the value at two thirds of its size.";
+            secondaryField.field.appendChild(secondaryNote);
+            helpers.requireEntityDomain(secondaryField.input, ["sensor"], "Choose a Home Assistant sensor for the second reading.");
+            secondaryField.input.addEventListener("change", () => {
+                b.options = setConfigOptionValue(b.options, "secondary_entity", secondaryField.input.value.trim());
+                helpers.saveField("options", b.options);
+            });
+            numericSection.appendChild(secondaryField.field);
             panel.appendChild(numericSection);
             var timeSection: any = condField();
             helpers.renderCardTextField(timeSection, b, helpers, {
@@ -368,8 +383,11 @@ export function registerSensorCardTypes(
             const sample = helpers?.sensorSampleValue;
             var sampleVal: any = sample == null ? (0).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
+            // The second entity's own state is not part of this card's sample, so the
+            // preview keeps a neutral reading to show the two-line layout.
+            var secondReading: any = configOptionValue(b.options, "secondary_entity") ? (0).toFixed(prec) : "";
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit),
+                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit, undefined, undefined, secondReading),
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },

@@ -18,7 +18,7 @@ A Sensor card is read-only. It displays a Home Assistant `sensor`, `binary_senso
 
 | Type | What it shows |
 |---|---|
-| **Numeric** | A live number, optional unit, and label. **Large Sensor Numbers** is available on Large cards. |
+| **Numeric** | A live number, optional unit, and label. **Second Entity** can add a second reading. **Large Sensor Numbers** is available on Large cards. |
 | **Time** | A compact duration such as `36m` or `1h 30m`. Leave **Incoming Value Unit** on Auto unless the entity does not report a usable unit. |
 | **Text** | The live state beside a chosen icon. Advanced settings can replace up to two raw states with friendlier text. |
 | **Icon** | A normal and optional active icon for a status-style sensor. |
@@ -47,6 +47,7 @@ Numeric rules use the live reading before display rounding or duration formattin
 - A Time card needs a value in days, hours, minutes, seconds, milliseconds, or microseconds. You can select the unit manually when Auto cannot identify it.
 - Icon cards show a dimmed dash while waiting for a reading or when the entity is unknown or unavailable. Their chosen icons return when valid data arrives. Door/Window and Presence cards use the same treatment, so missing data never looks like a confirmed closed or clear state.
 - Numeric and Time cards show a placeholder for unknown, unavailable, or invalid values.
+- **Second Entity** on a Numeric card shows a second reading directly under the main value, at two thirds of its size. The second reading carries its own unit, the card's precision applies to the main value, and the label stays at the bottom. Time, Text, and Icon cards ignore the setting.
 - Text values wrap on the panel. Make the card taller to show more lines.
 - Changes made in Home Assistant update the panel automatically.
 - To show a device-local sensor, change **Source** to **Local Sensor** and follow the [Local Sensor](/card-types/local-sensors) setup.
