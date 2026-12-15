@@ -190,8 +190,9 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
           : std::string_view{};
   if (!copy(std::string(secondary), out.text_input)) return false;
   // A second reading can carry its own unit and rounding; with no second entity
-  // there is nothing for either to describe, so both stay empty.
-  if (!out.text_input.empty()) {
+  // there is nothing for either to describe, so both stay empty. The gate reads
+  // the configuration, not the stored view: the counting pass keeps no views.
+  if (!secondary.empty()) {
     const auto secondary_unit = trim_display_unit(cfg_option_value(options, "secondary_unit"));
     if (!secondary_unit.empty() &&
         (!strings || !strings->copy_unit(secondary_unit, out.text_output))) return false;

@@ -7974,6 +7974,12 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
       {"1d", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
       {"1b", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
       {"1", "1", "secondary_entity=sensor.humidity", "22.4", "°C", "Lisa", "47 %", false},
+      // The reading can replace the unit it reports and round its own value.
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25", "22", "°C", "Lisa", "47 %", false},
+      {"1", "1", "secondary_entity=sensor.humidity,secondary_unit=%25,secondary_precision=1", "22.4", "°C",
+       "Lisa", "47.0 %", false},
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25,card_off_color=3E8AC7", "22", "°C",
+       "Lisa", "47 %", false},
       {"1", "", "", "22", "°C", "Lisa", "", false},
       {"1", "icon", "secondary_entity=sensor.humidity", "", "", "Lisa", "", false},
       {"1", "text", "secondary_entity=sensor.humidity", "", "", "22.4", "", false},
@@ -8123,7 +8129,11 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
         subscriptions.send("sensor.humidity", "unit_of_measurement", "%");
         renderer.update_visible();
         lv_obj_update_layout(page);
-        assert(std::strcmp(lv_label_get_text(widget.icon), "47 %") == 0);
+        if (std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) != 0)
+          std::fprintf(stderr, "%s %s/%s options='%s': reading='%s' expected='%s'\n",
+                       limits.device_profile, scenario.order, scenario.precision, scenario.options,
+                       lv_label_get_text(widget.icon), scenario.supporting);
+        assert(std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) == 0);
         assert(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == 171);
       }
       renderer.retire_active();
