@@ -88,6 +88,26 @@ struct Fixture {
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
   }
+  // One card in a chosen slot size, e.g. "1w" for a two-column card.
+  struct SensorSize {
+    const char* order;
+    const char* card;
+  };
+  Fixture(const DeviceUiLimits& limits, SensorSize spec) {
+    PanelConfigWriter writer(document.data(), document.size());
+    assert(writer.begin() == PanelConfigStatus::OK);
+    assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                        std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+    assert(writer.append_button(1, reinterpret_cast<const uint8_t*>(spec.card),
+                                std::strlen(spec.card)) == PanelConfigStatus::OK);
+    const std::string order = spec.order;
+    assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                                 reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
+           PanelConfigStatus::OK);
+    assert(writer.finish(&size) == PanelConfigStatus::OK);
+    assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
+           PageStoreStatus::OK);
+  }
   struct DeviceCommands {};
   Fixture(const DeviceUiLimits& limits, DeviceCommands) {
     PanelConfigWriter writer(document.data(), document.size());
@@ -7951,6 +7971,8 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
   const Scenario scenarios[] = {
       {"1", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
       {"1w", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1d", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1b", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
       {"1", "1", "secondary_entity=sensor.humidity", "22.4", "°C", "Lisa", "47 %", false},
       {"1", "", "", "22", "°C", "Lisa", "", false},
       {"1", "icon", "secondary_entity=sensor.humidity", "", "", "Lisa", "", false},
@@ -7958,10 +7980,12 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
       {"1", "", "secondary_entity=sensor.humidity,supporting_information=reading", "22 °C", "",
        "Lisa", "", true}};
   for (const auto& scenario : scenarios) {
-    if (std::strcmp(scenario.order, "1w") == 0 && limits.grid_columns < 2) continue;
+    const auto grid_rows = (Slots + limits.grid_columns - 1) / limits.grid_columns;
+    if (std::strcmp(scenario.order, "1b") == 0 && (limits.grid_columns < 2 || grid_rows < 2)) continue;
+    if (std::strcmp(scenario.order, "1d") == 0 && grid_rows < 2) continue;
     const std::string card = std::string("sensor.room;Lisa;Auto;Auto;sensor.room;°C;sensor;") +
                              scenario.precision + ";" + scenario.options;
-    Fixture fixture(limits, card);
+    Fixture fixture(limits, Fixture::SensorSize{scenario.order, card.c_str()});
     Arena arena;
     Subscriptions subscriptions;
     PageCardDependencies dependencies;
@@ -8070,7 +8094,18 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
       }
       assert(second_entity == (dual ? 2u : 0u) && second_unit == (dual ? 1u : 0u));
       if (dual) {
-        assert(icon_area.y1 >= label_area.y2);
+        // The reading follows the value at two thirds of its size; the title keeps
+        // the bottom line, as on every other card.
+        const auto* value_font = lv_obj_get_style_text_font(widget.value, LV_PART_MAIN);
+        assert(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) == value_font);
+        assert(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) == 171 &&
+               lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == 171);
+        if (!(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2))
+          std::fprintf(stderr, "%s %s/%s: value=%d..%d icon=%d..%d label=%d..%d content=%d..%d\n",
+                       limits.device_profile, scenario.order, scenario.precision, value_area.y1,
+                       value_area.y2, icon_area.y1, icon_area.y2, label_area.y1, label_area.y2,
+                       content_area.y1, content_area.y2);
+        assert(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2);
         // An unavailable second reading keeps the large number in place instead of
         // falling back to the stacked detail line.
         subscriptions.send("sensor.humidity", "", "unavailable");
@@ -8082,11 +8117,14 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
         assert(value_area.y1 == content_area.y1);
         assert(lv_obj_get_style_text_opa(widget.value, LV_PART_MAIN) == LV_OPA_COVER);
         assert(lv_obj_get_height(widget.label) >= title_font->line_height);
+        lv_obj_get_coords(widget.icon, &icon_area);
+        assert(icon_area.y1 >= value_area.y2);
         subscriptions.send("sensor.humidity", "", "47");
         subscriptions.send("sensor.humidity", "unit_of_measurement", "%");
         renderer.update_visible();
         lv_obj_update_layout(page);
         assert(std::strcmp(lv_label_get_text(widget.icon), "47 %") == 0);
+        assert(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == 171);
       }
       renderer.retire_active();
       state.retire_active();
