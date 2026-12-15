@@ -22,6 +22,8 @@ import {
     SENSOR_STATE_OUTPUT_OPTION,
     SENSOR_TIME_UNIT_OPTION,
     SENSOR_SECONDARY_ENTITY_OPTION,
+    SENSOR_SECONDARY_PRECISION_OPTION,
+    SENSOR_SECONDARY_UNIT_OPTION,
     cardContractOptionSupportedFor,
     copyLargeNumbersOption,
     largeNumbersExplicitlyDisabled,
@@ -145,6 +147,10 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         b.options = normalizeSensorOptions(options, b.precision);
         return b.options;
     }
+    function normalizeSecondaryPrecision(this: any, value?: any) {
+        var text: any = String(value == null ? "" : value).trim();
+        return text === "0" || text === "1" || text === "2" ? text : "";
+    }
     function normalizeSensorOptions(this: any, options?: any, precision?: any) {
         var out: any = "";
         if (configOptionEnabled(options, SENSOR_LARGE_NUMBERS_OPTION) &&
@@ -169,8 +175,16 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         }
         if (precision === "time")
             out = setConfigOptionValue(out, SENSOR_TIME_UNIT_OPTION, normalizeSensorTimeUnit(configOptionValue(options, SENSOR_TIME_UNIT_OPTION)));
-        if (precision !== "icon" && precision !== "text" && precision !== "time")
-            out = setConfigOptionValue(out, SENSOR_SECONDARY_ENTITY_OPTION, configOptionValue(options, SENSOR_SECONDARY_ENTITY_OPTION));
+        // A second reading carries its own unit and precision, so they only mean
+        // something while the card names a second entity for a numeric variant.
+        if (precision !== "icon" && precision !== "text" && precision !== "time") {
+            var secondaryEntity: any = configOptionValue(options, SENSOR_SECONDARY_ENTITY_OPTION);
+            out = setConfigOptionValue(out, SENSOR_SECONDARY_ENTITY_OPTION, secondaryEntity);
+            out = setConfigOptionValue(out, SENSOR_SECONDARY_UNIT_OPTION,
+                secondaryEntity ? configOptionValue(options, SENSOR_SECONDARY_UNIT_OPTION) : "");
+            out = setConfigOptionValue(out, SENSOR_SECONDARY_PRECISION_OPTION,
+                secondaryEntity ? normalizeSecondaryPrecision(configOptionValue(options, SENSOR_SECONDARY_PRECISION_OPTION)) : "");
+        }
         return preserveCardColorOptions(options, out);
     }
     function normalizeDateTimeOptions(this: any, type?: any, options?: any, precision?: any) {

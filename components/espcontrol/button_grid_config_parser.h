@@ -48,6 +48,8 @@ constexpr const char *SENSOR_STATE_OUTPUT_2_OPTION = card_runtime_option_name_st
 constexpr const char *SENSOR_STATE_LOW_LABEL_OPTION = card_runtime_option_name_state_low_label();
 constexpr const char *SENSOR_STATE_HIGH_LABEL_OPTION = card_runtime_option_name_state_high_label();
 constexpr const char *SENSOR_SECONDARY_ENTITY_OPTION = card_runtime_option_name_secondary_entity();
+constexpr const char *SENSOR_SECONDARY_UNIT_OPTION = card_runtime_option_name_secondary_unit();
+constexpr const char *SENSOR_SECONDARY_PRECISION_OPTION = card_runtime_option_name_secondary_precision();
 constexpr const char *SENSOR_TIME_UNIT_OPTION = card_runtime_option_name_time_unit();
 constexpr const char *SENSOR_THRESHOLD_COLORS_OPTION = card_runtime_option_name_threshold_colors();
 constexpr const char *SENSOR_COLOR_RULES_OPTION = card_runtime_option_name_color_rules();
@@ -1074,6 +1076,19 @@ inline std::string sensor_card_options_normalized(const std::string &options,
       precision != "time") {
     if (!out.empty()) out += ",";
     out += std::string(SENSOR_SECONDARY_ENTITY_OPTION) + "=" + encode_compact_field(secondary_entity);
+    // The reading's own presentation follows its entity; with no second entity
+    // there is nothing for a unit or precision to describe.
+    const std::string secondary_unit = cfg_option_value(options, SENSOR_SECONDARY_UNIT_OPTION);
+    if (!secondary_unit.empty()) {
+      out += ",";
+      out += std::string(SENSOR_SECONDARY_UNIT_OPTION) + "=" + encode_compact_field(secondary_unit);
+    }
+    const std::string secondary_precision =
+        cfg_option_value(options, SENSOR_SECONDARY_PRECISION_OPTION);
+    if (secondary_precision == "0" || secondary_precision == "1" || secondary_precision == "2") {
+      out += ",";
+      out += std::string(SENSOR_SECONDARY_PRECISION_OPTION) + "=" + secondary_precision;
+    }
   }
   return out;
 }

@@ -3894,6 +3894,89 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
             "time"
           ]
         }
+      },
+      {
+        "name": "secondary_unit",
+        "label": "Second Unit",
+        "kind": "text",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "option",
+            "name": "secondary_entity",
+            "operator": "present"
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
+      },
+      {
+        "name": "secondary_precision",
+        "label": "Second Precision",
+        "kind": "choice",
+        "values": [
+          "",
+          "0",
+          "1",
+          "2"
+        ],
+        "defaultValue": "",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "sensor",
+            "operator": "equals",
+            "value": "local",
+            "negate": true
+          },
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "in",
+            "value": [
+              "icon",
+              "text",
+              "time"
+            ],
+            "negate": true
+          },
+          {
+            "source": "option",
+            "name": "secondary_entity",
+            "operator": "present"
+          }
+        ],
+        "supportedWhen": {
+          "precisionNot": [
+            "icon",
+            "text",
+            "time"
+          ]
+        }
       }
     ],
     "normalization": {
@@ -3945,7 +4028,9 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "state_output",
         "state_input_2",
         "state_output_2",
-        "secondary_entity"
+        "secondary_entity",
+        "secondary_unit",
+        "secondary_precision"
       ],
       "optionHook": "normalize_sensor_options",
       "migrationActions": [
@@ -5789,6 +5874,8 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "secondary_entity": "secondary_entity",
+  "secondary_precision": "secondary_precision",
+  "secondary_unit": "secondary_unit",
   "security": "security",
   "show_status": "show_status",
   "speaker_group_entity": "speaker_group_entity",

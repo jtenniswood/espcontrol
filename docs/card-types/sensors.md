@@ -15,6 +15,7 @@ A Sensor card is read-only. It displays a Home Assistant `sensor`, `binary_senso
 1. Select a card and change its type to **Sensor**.
 2. Leave **Source** as **Home Assistant**, choose the display type, and enter the sensor entity.
 3. Set a label, unit, and icon as needed.
+4. On a Numeric card, fill **Second Entity** to show a second sensor under the value. **Second Unit** and **Second Unit Precision** sit right below it.
 
 | Type | What it shows |
 |---|---|
@@ -47,7 +48,7 @@ Numeric rules use the live reading before display rounding or duration formattin
 - A Time card needs a value in days, hours, minutes, seconds, milliseconds, or microseconds. You can select the unit manually when Auto cannot identify it.
 - Icon cards show a dimmed dash while waiting for a reading or when the entity is unknown or unavailable. Their chosen icons return when valid data arrives. Door/Window and Presence cards use the same treatment, so missing data never looks like a confirmed closed or clear state.
 - Numeric and Time cards show a placeholder for unknown, unavailable, or invalid values.
-- **Second Entity** on a Numeric card shows a second reading directly under the main value, at two thirds of its size. The second reading carries its own unit, the card's precision applies to the main value, and the label stays at the bottom. Time, Text, and Icon cards ignore the setting.
+- **Second Entity** on a Numeric card shows a second reading directly under the main value, at two thirds of its size. The card stays a single-value card when the field is empty, and the label stays at the bottom. **Second Unit** replaces the unit the second sensor reports, and **Second Unit Precision** rounds the reading; leave both on their defaults (`As reported`) to show the value exactly as Home Assistant sends it. Time, Text, and Icon cards ignore the setting.
 - Text values wrap on the panel. Make the card taller to show more lines.
 - Changes made in Home Assistant update the panel automatically.
 - To show a device-local sensor, change **Source** to **Local Sensor** and follow the [Local Sensor](/card-types/local-sensors) setup.

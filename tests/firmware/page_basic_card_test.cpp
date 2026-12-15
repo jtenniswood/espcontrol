@@ -73,7 +73,10 @@ void display_text() {
   assert(allocations==before);
 }
 void profile(const DeviceUiLimits &limits) {
-  static_assert(sizeof(BasicCardDefinition) <= 280);
+  // A numeric sensor card's second reading added one byte (its decimal count),
+  // which crosses an 8-byte boundary in the prepared definition: 288 stays one
+  // cache line per card and costs 120 bytes across the 15-card screen.
+  static_assert(sizeof(BasicCardDefinition) <= 288);
   for (const auto& spec : std::array<std::pair<const char*, bool>, 17>{
            {{"switch.test;;;;;;;;", true},
             {"script.test;;;;script.turn_on;;action;;", true},
@@ -292,6 +295,50 @@ void profile(const DeviceUiLimits &limits) {
     dual_subs.send("sensor.humidity", "", "unavailable");
     const auto missing = read_basic_card(card, {17, 0}, dual_state);
     assert(missing.numeric && missing.supporting_text() == "--");
+  }
+  {
+    // The second reading carries its own unit and rounding: a card can drop the
+    // reported unit for its own text, and round the state to its own decimals.
+    struct Case {
+      const char* options;
+      const char* state;
+      const char* reported_unit;
+      const char* expected;
+    };
+    for (const auto& test : {
+             Case{"secondary_entity=sensor.humidity", "48.26", "%", "48.26 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_precision=0", "48.6", "%", "49 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_precision=1", "48.26", "%", "48.3 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_precision=2", "48.264", "%", "48.26 %"},
+             // A "%" unit survives the compact encoding the options string uses.
+             Case{"secondary_entity=sensor.humidity,secondary_unit=%25,secondary_precision=1", "48.26", "%", "48.3 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_unit=RH", "48.26", "%", "48.26 RH"},
+             Case{"secondary_entity=sensor.humidity,secondary_unit=RH,secondary_precision=1", "48.26", "unavailable", "48.3 RH"},
+             // Anything that is not a bare number keeps the text it reports.
+             Case{"secondary_entity=sensor.humidity,secondary_precision=1", "1h 30m", "h", "1h 30m h"},
+         }) {
+      const Fixture tuned(limits, std::string(";;Gauge;Gauge;sensor.temp; °C ;sensor;0;") + test.options);
+      BasicCardDefinition tuned_card;
+      TextPool tuned_text;
+      assert(prepare_basic_card(tuned.store, 0, tuned_card, &tuned_text));
+      PageCardDependencies tuned_deps;
+      Arena tuned_arena;
+      Subscriptions tuned_subs;
+      PageEntityStateRuntime tuned_state(tuned_deps, tuned_arena, tuned_subs, {32, 32, 2048});
+      assert(tuned_state.prepare(tuned.store));
+      tuned_state.activate_prepared(tuned.store);
+      tuned_subs.send("sensor.temp", "", "22");
+      tuned_subs.send("sensor.temp", "unit_of_measurement", "°C");
+      tuned_subs.send("sensor.humidity", "", test.state);
+      tuned_subs.send("sensor.humidity", "unit_of_measurement", test.reported_unit);
+      const auto tuned_reading = read_basic_card(tuned_card, {17, 0}, tuned_state);
+      assert(tuned_reading.numeric);
+      if (tuned_reading.supporting_text() != test.expected) {
+        std::fprintf(stderr, "second reading %s: expected %s, received %s\n", test.options,
+                     test.expected, std::string(tuned_reading.supporting_text()).c_str());
+        assert(false);
+      }
+    }
   }
   Fixture sensor(limits,";;Gauge;Gauge;sensor.temp; °C ;sensor;1;active_color,card_off_color=336699,card_active_color=custom,card_on_color=FF8C00");
   BasicCardDefinition definition;assert(prepare_basic_card(sensor.store,0,definition));assert(definition.kind==BasicCardKind::NUMBER);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alarm_card_view.h"
+#include "button_grid_config_options.h"
 #include "cleaning_card_policy.h"
 #include "clock_card_view.h"
 #include "cover_command_policy.h"
@@ -25,6 +26,10 @@
 #include "weather_card_view.h"
 
 namespace espcontrol::pages {
+// A numeric sensor card's second reading keeps the text its entity reports unless
+// the card picks a decimal count, so the definition carries the sentinel instead
+// of a second "is set" flag.
+constexpr uint8_t kSecondaryAsReported = 0xFF;
 enum class BasicCardKind : uint8_t {
   EMPTY,
   TOGGLE,
@@ -129,11 +134,18 @@ struct BasicCardDefinition {
   std::string_view secondary_sensor() const {
     return kind == BasicCardKind::NUMBER ? text_input : std::string_view{};
   }
+  // The reading may override the unit its entity reports; that copy lives in the
+  // second text-mapping slot, which a numeric sensor card also leaves unused.
+  std::string_view secondary_unit() const {
+    return kind == BasicCardKind::NUMBER ? text_output : std::string_view{};
+  }
   bool text_overlay{false}, hide_sublabel{false};
   BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};
+  // Decimals for the second reading; kSecondaryAsReported keeps its text as is.
+  uint8_t secondary_precision{kSecondaryAsReported};
   bool needs_confirmation(bool currently_on) const {
     return confirmation & (currently_on ? PAGE_CONFIRM_OFF : PAGE_CONFIRM_ON);
   }
@@ -159,9 +171,16 @@ bool basic_card_has_secondary_sensor(const PageStore&, CardId);
 // A numeric sensor card may name a second entity in its options. The reading only
 // applies to the variants that keep a large number and a supporting line: a local
 // sensor, the icon/text/time variants and a card that already prints its reading
-// in the value row have no room for it.
-bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
-                                         std::string_view precision, std::string_view options);
+// in the value row have no room for it. Inline because the subscription emitter
+// reads the same rule without linking the renderer.
+inline bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
+                                               std::string_view precision,
+                                               std::string_view options) {
+  if (type != "sensor" || sensor == "local") return false;
+  if (precision == "icon" || precision == "text" || precision == "time") return false;
+  // The reading variant already prints the value in the row the second line needs.
+  return cfg_option_value(std::string(options), "supporting_information") != "reading";
+}
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
                         PageLocalRelayRuntime* relay = nullptr);
 struct PageCoverCommandSnapshot {

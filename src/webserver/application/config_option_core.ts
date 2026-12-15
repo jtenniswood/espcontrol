@@ -21,6 +21,8 @@ import {
     var SENSOR_LARGE_NUMBERS_OFF_VALUE: any = "off";
     var SENSOR_TIME_UNIT_OPTION: any = cardContractOptionName("time_unit");
     var SENSOR_SECONDARY_ENTITY_OPTION: any = cardContractOptionName("secondary_entity");
+    var SENSOR_SECONDARY_UNIT_OPTION: any = cardContractOptionName("secondary_unit");
+    var SENSOR_SECONDARY_PRECISION_OPTION: any = cardContractOptionName("secondary_precision");
     var SENSOR_ACTIVE_COLOR_OPTION: any = cardContractOptionName("active_color");
     var SWITCH_CONFIRM_OFF_OPTION: any = cardContractOptionName("confirm_off");
     var SWITCH_CONFIRM_ON_OPTION: any = cardContractOptionName("confirm_on");
@@ -120,6 +122,8 @@ export {
     SENSOR_LARGE_NUMBERS_OFF_VALUE,
     SENSOR_TIME_UNIT_OPTION,
     SENSOR_SECONDARY_ENTITY_OPTION,
+    SENSOR_SECONDARY_UNIT_OPTION,
+    SENSOR_SECONDARY_PRECISION_OPTION,
     SENSOR_ACTIVE_COLOR_OPTION,
     SWITCH_CONFIRM_OFF_OPTION,
     SWITCH_CONFIRM_ON_OPTION,

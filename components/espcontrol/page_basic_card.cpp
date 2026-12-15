@@ -83,18 +83,50 @@ static std::string_view option_value_view(std::string_view options, std::string_
   return {};
 }
 
+// Rounds a finite value to the requested decimals. The integer path keeps the
+// rounding the value row has always used; the float fallback covers its former
+// overflow.
+static void format_rounded_number(char* out, size_t capacity, float value, uint8_t precision) {
+  const int digits = std::min<int>(precision, 3);
+  int scale = 1;
+  for (int i = 0; i < digits; ++i) scale *= 10;
+  const float rounded = std::fabs(value) * scale + 0.5f;
+  if (static_cast<double>(rounded) < 2147483648.0) {
+    const int scaled = static_cast<int>(rounded), whole = scaled / scale, fraction = scaled % scale;
+    const char* sign = value < 0 ? "-" : "";
+    if (digits == 0) std::snprintf(out, capacity, "%s%d", sign, whole);
+    else std::snprintf(out, capacity, "%s%d.%0*d", sign, whole, digits, fraction);
+  } else {
+    std::snprintf(out, capacity, "%.*f", digits, static_cast<double>(value));
+  }
+}
+
+// The second reading keeps the text the entity reports unless the card asks for
+// decimals. A state that carries more than a number, such as a duration with a
+// unit, stays verbatim so rounding can never invent a value.
+static std::string_view format_secondary_reading(char* out, size_t capacity,
+                                                 std::string_view value, bool rounded,
+                                                 uint8_t precision) {
+  const auto verbatim = [&]() { return value.substr(0, HA_TEXT_SENSOR_STATE_MAX_LEN); };
+  if (!rounded || value.empty()) return verbatim();
+  char input[HA_TEXT_SENSOR_STATE_MAX_LEN + 1];
+  if (value.size() > sizeof(input) - 1) return verbatim();
+  std::memcpy(input, value.data(), value.size());
+  input[value.size()] = '\0';
+  char* end = nullptr;
+  const float number = std::strtof(input, &end);
+  if (end == input || !std::isfinite(number)) return verbatim();
+  while (end < input + value.size() && std::isspace(static_cast<unsigned char>(*end))) ++end;
+  if (end != input + value.size()) return verbatim();
+  format_rounded_number(out, capacity, number, precision);
+  return std::string_view(out, std::strlen(out));
+}
+
 bool basic_card_is_forecast(const PageStore &store,CardId id) {
   const auto* card = store.card(id);
   if (!card) return false;
   return card_runtime_weather_forecast_supported() && admission::daily_forecast(store.field(*card, CardField::TYPE),
       store.field(*card, CardField::PRECISION), store.field(*card, CardField::OPTIONS));
-}
-bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
-                                         std::string_view precision, std::string_view options) {
-  if (type != "sensor" || sensor == "local") return false;
-  if (precision == "icon" || precision == "text" || precision == "time") return false;
-  // The reading variant already prints the value in the row the second line needs.
-  return cfg_option_value(std::string(options), "supporting_information") != "reading";
 }
 bool basic_card_has_secondary_sensor(const PageStore& store, CardId id) {
   const auto* card = store.card(id);
@@ -157,6 +189,16 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
           ? option_value_view(options, "secondary_entity")
           : std::string_view{};
   if (!copy(std::string(secondary), out.text_input)) return false;
+  // A second reading can carry its own unit and rounding; with no second entity
+  // there is nothing for either to describe, so both stay empty.
+  if (!out.text_input.empty()) {
+    const auto secondary_unit = trim_display_unit(cfg_option_value(options, "secondary_unit"));
+    if (!secondary_unit.empty() &&
+        (!strings || !strings->copy_unit(secondary_unit, out.text_output))) return false;
+    const auto secondary_digits = cfg_option_value(options, "secondary_precision");
+    if (secondary_digits == "0" || secondary_digits == "1" || secondary_digits == "2")
+      out.secondary_precision = static_cast<uint8_t>(secondary_digits[0] - '0');
+  }
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";
@@ -1792,17 +1834,7 @@ static BasicCardState read_basic_card_base(
       std::memcpy(text,number.value.data(),number.value.size());text[number.value.size()]='\0';
       char *end=nullptr;const float value=std::strtof(text,&end);
       if(end!=text&&std::isfinite(value)) {
-        // Keep the existing formatter's fast integer path and rounding for
-        // normal values. A bounded float fallback handles its former overflow.
-        const int precision=std::min<int>(card.precision,3);
-        int scale=1;for(uint8_t i=0;i<precision;++i)scale*=10;
-        const float rounded=std::fabs(value)*scale+0.5f;
-        if(static_cast<double>(rounded)<2147483648.0) {
-          const int scaled=static_cast<int>(rounded),whole=scaled/scale,fraction=scaled%scale;
-          const char *sign=value<0?"-":"";
-          if(precision==0)std::snprintf(result.number,sizeof(result.number),"%s%d",sign,whole);
-          else std::snprintf(result.number,sizeof(result.number),"%s%d.%0*d",sign,whole,precision,fraction);
-        } else std::snprintf(result.number,sizeof(result.number),"%.*f",precision,static_cast<double>(value));
+        format_rounded_number(result.number, sizeof(result.number), value, card.precision);
         result.numeric=true;
         if(action_number)result.on=value>0;
         if(card.kind==BasicCardKind::NUMBER&&card.active_color&&value>0)result.on=true;
@@ -1866,18 +1898,23 @@ void apply_secondary_sensor_reading(BasicCardState& result, const BasicCardDefin
     result.sublabel = "--";
     return;
   }
-  const auto unit = find(state, handle, card.secondary_sensor(), "unit_of_measurement");
-  const bool unit_readable = unit.status == PageEntityStatus::AVAILABLE &&
-      !equal_state(unit.value, "none") && !equal_state(unit.value, "null") &&
-      !equal_state(unit.value, "unknown") && !equal_state(unit.value, "unavailable");
-  const auto unit_text = unit_readable ? unit.value.substr(0, HA_SHORT_STATE_MAX_LEN) : std::string_view{};
-  const auto text = secondary.value.substr(0, HA_TEXT_SENSOR_STATE_MAX_LEN);
-  std::snprintf(result.text, sizeof(result.text), "%.*s%s%.*s", static_cast<int>(text.size()), text.data(),
-                unit_text.empty() ? "" : " ", static_cast<int>(unit_text.size()),
+  char number[HA_TEXT_SENSOR_STATE_MAX_LEN + 1];
+  const auto reading = format_secondary_reading(number, sizeof(number), secondary.value,
+                                               card.secondary_precision != kSecondaryAsReported,
+                                               card.secondary_precision);
+  std::string_view unit_text = card.secondary_unit();
+  if (unit_text.empty()) {
+    const auto unit = find(state, handle, card.secondary_sensor(), "unit_of_measurement");
+    const bool unit_readable = unit.status == PageEntityStatus::AVAILABLE &&
+        !equal_state(unit.value, "none") && !equal_state(unit.value, "null") &&
+        !equal_state(unit.value, "unknown") && !equal_state(unit.value, "unavailable");
+    if (unit_readable) unit_text = unit.value.substr(0, HA_SHORT_STATE_MAX_LEN);
+  }
+  std::snprintf(result.text, sizeof(result.text), "%.*s%s%.*s", static_cast<int>(reading.size()),
+                reading.data(), unit_text.empty() ? "" : " ", static_cast<int>(unit_text.size()),
                 unit_text.empty() ? "" : unit_text.data());
   result.formatted_sublabel = true;
   result.sublabel = {};
-  if (result.unit.empty()) result.unit = card.unit;
 }
 
 void apply_card_supporting_information(BasicCardState& result, const BasicCardDefinition& card,

@@ -243,6 +243,9 @@ export function createControlsFieldsFeature(
             name: false,
             type: false,
             entity: false,
+            // A card may name a second entity, which stays beside the first one
+            // instead of moving into Card Settings with the rest.
+            secondary: false,
         };
         var movable: any = [];
         var firstDisclosure: any = null;
