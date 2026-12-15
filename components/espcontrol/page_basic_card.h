@@ -156,6 +156,12 @@ bool basic_card_is_forecast(const PageStore &,CardId);
 // layout sizes that buffer before any text view exists, so this reads the
 // configuration instead of the prepared definition.
 bool basic_card_has_secondary_sensor(const PageStore&, CardId);
+// A numeric sensor card may name a second entity in its options. The reading only
+// applies to the variants that keep a large number and a supporting line: a local
+// sensor, the icon/text/time variants and a card that already prints its reading
+// in the value row have no room for it.
+bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
+                                         std::string_view precision, std::string_view options);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
                         PageLocalRelayRuntime* relay = nullptr);
 struct PageCoverCommandSnapshot {

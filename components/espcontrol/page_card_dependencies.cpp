@@ -6,6 +6,7 @@
 #include "button_grid_subpage_parser.h"
 #include "guest_wifi_state.h"
 #include "media_group_discovery.h"
+#include "page_basic_card.h"
 #include "page_modal_admission.h"
 #include "wifi_qr_codec.h"
 
@@ -174,6 +175,9 @@ class CardEmitter {
         if (!friendly(config,config.sensor)) return false;
         if (config.precision == "icon" || config.precision == "text" || config.precision == "time") return true;
         // A numeric sensor may show a second reading beneath its value.
+        if (!basic_card_secondary_sensor_applies(config.type, config.sensor, config.precision,
+                                                 config.options))
+          return true;
         const auto secondary = cfg_option_value(config.options, "secondary_entity");
         return secondary.empty() ||
                (pair(secondary) && pair(secondary, "unit_of_measurement"));

@@ -89,15 +89,21 @@ bool basic_card_is_forecast(const PageStore &store,CardId id) {
   return card_runtime_weather_forecast_supported() && admission::daily_forecast(store.field(*card, CardField::TYPE),
       store.field(*card, CardField::PRECISION), store.field(*card, CardField::OPTIONS));
 }
+bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
+                                         std::string_view precision, std::string_view options) {
+  if (type != "sensor" || sensor == "local") return false;
+  if (precision == "icon" || precision == "text" || precision == "time") return false;
+  // The reading variant already prints the value in the row the second line needs.
+  return cfg_option_value(std::string(options), "supporting_information") != "reading";
+}
 bool basic_card_has_secondary_sensor(const PageStore& store, CardId id) {
   const auto* card = store.card(id);
   if (card == nullptr) return false;
-  const auto type = store.field(*card, CardField::TYPE);
-  const auto precision = store.field(*card, CardField::PRECISION);
-  if (type != "sensor" || store.field(*card, CardField::SENSOR) == "local" || precision == "icon" ||
-      precision == "text" || precision == "time")
-    return false;
-  return !option_value_view(store.field(*card, CardField::OPTIONS), "secondary_entity").empty();
+  const auto options = store.field(*card, CardField::OPTIONS);
+  return basic_card_secondary_sensor_applies(store.field(*card, CardField::TYPE),
+                                             store.field(*card, CardField::SENSOR),
+                                             store.field(*card, CardField::PRECISION), options) &&
+         !option_value_view(options, "secondary_entity").empty();
 }
 bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& out,
                         BasicCardTextSink* strings, PageLocalRelayRuntime* relay) {
@@ -146,10 +152,11 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   };
   // A numeric sensor may carry a second entity; the text mapping slot of that
   // kind is free, so the pooled copy keeps it alive for rendering.
-  if (type == "sensor" && out.sensor != "local" && precision != "icon" && precision != "text" &&
-      precision != "time" &&
-      !copy(std::string(option_value_view(options, "secondary_entity")), out.text_input))
-    return false;
+  const auto secondary =
+      basic_card_secondary_sensor_applies(type, out.sensor, precision, options)
+          ? option_value_view(options, "secondary_entity")
+          : std::string_view{};
+  if (!copy(std::string(secondary), out.text_input)) return false;
   const auto set_light_icons = [&out]() {
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Lightbulb Off";
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = "Lightbulb";

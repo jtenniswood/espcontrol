@@ -1344,10 +1344,19 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_width(w.label, s.label_layout.width);
       lv_obj_set_style_max_height(w.label, s.title_max_height, LV_PART_MAIN);
       lv_label_set_long_mode(w.label, s.label_layout.mode);
+      // The stacked reading moved the value row to the bottom line, dimmed it and
+      // borrowed the sublabel font for the unit; the next mode owns the captured
+      // row geometry and full opacity instead.
+      lv_obj_set_align(w.sensor_container, s.sensor_align);
+      lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       lv_obj_set_width(w.sensor_container, s.sensor_width);
       lv_obj_set_width(w.value, s.value_width);
       lv_obj_set_style_max_height(w.value, s.value_max_height, LV_PART_MAIN);
       lv_label_set_long_mode(w.value, s.value_mode);
+      for (auto* reading : {w.value, w.unit})
+        lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
+      if (s.unit_font) lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
+      lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
     }
     if (s.bound_title) {
       lv_obj_set_align(w.label, LV_ALIGN_BOTTOM_LEFT);
