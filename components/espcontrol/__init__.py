@@ -126,6 +126,11 @@ async def to_code(config):
         else:
             cg.add_build_flag("-Wl,--wrap=esp_hosted_slave_ota_begin")
     cg.add_global(cg.RawStatement('#include "esphome/components/espcontrol/device_reset.h"'), prepend=True)
+    if "captive_portal" in CORE.config and "web_server" in CORE.config:
+        from esphome.components import wifi
+
+        wifi.request_wifi_scan_results()
+        wifi.request_wifi_scan_results_listener()
     compiled_networks = bool(CORE.config.get("wifi", {}).get("networks", []))
     # Directly configured ESPHome web authentication must protect our native
     # endpoints too, even when the convenience auth add-on was not included.

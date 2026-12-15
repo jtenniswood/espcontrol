@@ -3,7 +3,7 @@
 #include "page_entity_state_runtime.h"
 
 namespace espcontrol::pages {
-enum class ClimateCardLabel : uint8_t { LABEL, STATUS, ACTUAL, TARGET };
+enum class ClimateCardLabel : uint8_t { LABEL, STATUS, ACTUAL, TARGET, OFF };
 enum class ClimateCardNumber : uint8_t { TARGET, ACTUAL, ICON };
 struct ClimateCardOptions {
   ClimateCardLabel label{ClimateCardLabel::LABEL};

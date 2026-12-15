@@ -299,6 +299,15 @@ void lifecycle() {
     ++esphome::now_ms;
     runtime.loop();
     assert(runtime.read({17, 1}).seconds == 300);
+    esphome::now_ms += 250;
+    runtime.loop();  // Settle the expiry if it landed between polls.
+    for (const auto* mode : {"idle", "paused", "unavailable"}) {
+      report("", mode);
+      const auto quiet = runtime.revision();
+      esphome::now_ms += 1000;
+      runtime.loop();
+      assert(runtime.revision() == quiet);
+    }
     report("remaining", "0:05:00");
     report("", "active");
     const auto revision = runtime.revision();
@@ -310,6 +319,8 @@ void lifecycle() {
     assert(runtime.revision() == after && after >= revision);
     esphome::now_ms += 1000;
     assert(runtime.read({17, 0}).seconds == 299);
+    runtime.loop();
+    assert(runtime.revision() == after + 1);
     const auto allocations = cpp_allocations, calls = arena.calls;
     for (int i = 0; i < 1000; ++i) {
       report("remaining", "0:05:00");

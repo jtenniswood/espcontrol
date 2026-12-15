@@ -65,8 +65,11 @@ void PageAlarmPresentation::reset_tracking(bool close_auto) {
 }
 void PageAlarmPresentation::loop() {
   if (running_) return;
-  state_.loop();
   acknowledgements_.loop();
+  present();
+}
+void PageAlarmPresentation::present() {
+  if (running_) return;
   if (!port_.ready()) return;
   struct Guard {
     bool& flag;
@@ -178,7 +181,7 @@ void PageAlarmPresentation::loop() {
     set_critical(!suppressed_);
   }
   if (publication_ != publication || !active_ || !port_.connected()) return;
-  const auto failure = acknowledgements_.take_failure();
+  const auto failure = acknowledgements_.take_pending_failure();
   if (failure.valid && failure.origin.generation == generation_ &&
       failure.connection == port_.connection_generation()) {
     ++feedback_;

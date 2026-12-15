@@ -71,6 +71,7 @@
 #include "button_grid_grid.h"
 
 #include "button_grid_remote_modal.h"
+#include "button_grid_navigation_receipt.h"
 
 // Compiled adapter; production selection waits for complete renderer parity.
 #include "page_climate_modal.h"

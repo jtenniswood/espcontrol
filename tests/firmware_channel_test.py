@@ -12,11 +12,48 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 
 from firmware_release import FirmwareReleaseError, PROJECT_NAME, load_manifest, md5sum, release_asset_hashes
 import stage_firmware_channel as channel_stage
+import nightly_firmware
+from prepare_release_web_assets import supported_versions
 
 
 SLUG = "guition-esp32-s3-4848s040"
 TAG = "v2.16.0"
 REVISION = "a" * 40
+
+
+NIGHTLY = "v0.0.0-nightly.123"
+
+
+class NightlyTest(unittest.TestCase):
+    def test_only_published_revisions_suppress_builds(self):
+        release = {"tag_name": NIGHTLY, "draft": False, "prerelease": True, "target_commitish": REVISION}
+        self.assertTrue(nightly_firmware.already_released([release], [], REVISION))
+        self.assertFalse(nightly_firmware.already_released([release], [], "b" * 40))
+        self.assertFalse(nightly_firmware.already_released([{**release, "draft": True}], [NIGHTLY], REVISION))
+        self.assertFalse(nightly_firmware.already_released([], [], REVISION))
+        full = {"tag_name": TAG, "draft": False, "target_commitish": "main"}
+        self.assertTrue(nightly_firmware.already_released([full], [TAG], REVISION))
+        self.assertFalse(nightly_firmware.already_released([full], [], REVISION))
+
+    def test_draft_retry_must_match_commit_and_channel(self):
+        draft = {"tag_name": NIGHTLY, "draft": True, "prerelease": True, "target_commitish": REVISION}
+        with patch.object(nightly_firmware, "run_gh") as github:
+            nightly_firmware.prepare_draft("owner/repo", NIGHTLY, REVISION, [draft])
+            for changed in ({"target_commitish": "main"}, {"prerelease": False}, {"draft": False}):
+                with self.assertRaises(ValueError):
+                    nightly_firmware.prepare_draft("owner/repo", NIGHTLY, REVISION, [{**draft, **changed}])
+            github.assert_not_called()
+            nightly_firmware.prepare_draft("owner/repo", NIGHTLY, REVISION, [])
+            self.assertIn("--prerelease", github.call_args.args[0])
+            self.assertIn(REVISION, github.call_args.args[0])
+
+    def test_nightly_does_not_replace_beta(self):
+        versions = supported_versions(TAG, [
+            {"tagName": NIGHTLY, "isDraft": False, "isPrerelease": True},
+            {"tagName": "v2.18.0-beta.1", "isDraft": False, "isPrerelease": True},
+        ])
+        self.assertNotIn(NIGHTLY, versions)
+        self.assertIn("v2.18.0-beta.1", versions)
 
 
 class ChannelStagingTest(unittest.TestCase):
@@ -88,6 +125,11 @@ class ChannelStagingTest(unittest.TestCase):
 
     def test_drafts_and_stable_prereleases_are_rejected_before_download(self):
         for channel, tag, draft, prerelease in (
+            ("stable", NIGHTLY, False, True),
+            ("latest", NIGHTLY, False, True),
+            ("nightly", TAG, False, False),
+            ("nightly", NIGHTLY, False, False),
+            ("nightly", NIGHTLY, True, True),
             ("stable", TAG, True, False),
             ("latest", TAG, True, False),
             ("stable", f"{TAG}-beta.1", False, True),

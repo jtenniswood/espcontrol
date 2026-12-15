@@ -29,7 +29,7 @@ export function normalizeEntityModeCardConfig(this: any, button?: any, options?:
         button.unit = "";
     }
     button.precision = "";
-    button.options = preserveCardColorOptions(button.options, "");
+    button.options = options.normalizeOptions?.(button) ?? preserveCardColorOptions(button.options, "");
     button.icon_on = "Auto";
     if (!button.icon || button.icon === "Auto")
         button.icon = options.defaultIcon(mode);
@@ -53,7 +53,7 @@ export function applyEntityModeCardModeChange(
         helpers.saveField("unit", "");
     }
     button.precision = "";
-    button.options = preserveCardColorOptions(button.options, "");
+    button.options = options.normalizeOptions?.(button) ?? preserveCardColorOptions(button.options, "");
     button.icon_on = "Auto";
     helpers.saveField("sensor", nextMode);
     helpers.saveField("precision", "");

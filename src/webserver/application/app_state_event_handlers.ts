@@ -79,7 +79,7 @@ export function createAppStateEventHandlersFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     clockBar: ClockBarFeature,
-    statusPreview: Pick<AppStatusPreviewFeature, "appendTimezoneOption" | "normalizeNetworkTransport" | "normalizeWifiStrengthPercent" | "syncInput" | "updateClock" | "updateClockBarItemUi" | "updateNetworkPreview" | "updateSunInfo" | "updateTempPreview">,
+    statusPreview: Pick<AppStatusPreviewFeature, "normalizeNetworkTransport" | "normalizeWifiStrengthPercent" | "syncInput" | "updateClock" | "updateClockBarItemUi" | "updateNetworkPreview" | "updateSunInfo" | "updateTempPreview">,
     grid: Pick<GridFeature, "applyButtonOrderValue">,
     settingsHelpers: Pick<SettingsPageHelpersFeature, "syncAlarmDelayAudioUi" | "syncClockScreensaverControls" | "syncCoverArtScreensaverUi" | "syncMediaPlayerSleepPreventionUi">,
     preview: Pick<PreviewRenderFeature, "render">,
@@ -113,7 +113,6 @@ export function createAppStateEventHandlersFeature(
         syncTemperatureUi,
     } = clockBar;
     const {
-        appendTimezoneOption,
         normalizeNetworkTransport,
         normalizeWifiStrengthPercent,
         syncInput,
@@ -566,15 +565,8 @@ export function createAppStateEventHandlersFeature(
                 state.timezone = d.value || val || state.timezone;
                 if (Array.isArray(d.option)) {
                     state.timezoneOptions = timezoneOptionsWithFallback(d.option, state.timezone, true);
-                    if (els.setTimezone) {
-                        els.setTimezone.innerHTML = "";
-                        state.timezoneOptions.forEach(function (this: any, opt?: any) {
-                            appendTimezoneOption(els.setTimezone, opt);
-                        });
-                    }
                 }
-                if (els.setTimezone)
-                    els.setTimezone.value = state.timezone;
+                els.syncTimezoneOptions?.();
                 if (normalizeTemperatureUnit(state.temperatureUnit) === "Auto") {
                     updateTempPreview();
                     renderPreview();

@@ -1,3 +1,4 @@
+import { configOptionEnabled, setConfigOption } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -106,6 +107,15 @@ export function registerDoorWindowCardTypes(
             var closedIconPicker: any = iconPickers.off;
             var openIconPicker: any = iconPickers.on;
             helpers.renderCardActiveColorToggle(panel, b, helpers, DOOR_WINDOW_CARD_METADATA.activeColor, setDoorWindowActiveColorEnabled);
+            helpers.renderCardOptionToggle(panel, b, helpers, {
+                label: "Show Status",
+                idSuffix: "show-status",
+                checked: () => configOptionEnabled(b.options, "show_status"),
+                onChange: (button: typeof b, cardHelpers: typeof helpers, checked: boolean) => {
+                    button.options = setConfigOption(button.options, "show_status", checked);
+                    cardHelpers.saveField("options", button.options);
+                },
+            });
             function syncIconPicker(this: any, picker?: any, value?: any) {
                 var preview: any = picker.querySelector(".sp-icon-picker-preview");
                 if (preview)
@@ -141,6 +151,7 @@ export function registerDoorWindowCardTypes(
             return cardBadgePreview(b, helpers, {
                 label: label,
                 iconFallback: doorWindowClosedIcon(subtype),
+                sublabel: configOptionEnabled(b.options, "show_status") ? "Closed" : undefined,
                 badge: subtype === "window" ? "window-closed" : "door",
             });
         },

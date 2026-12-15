@@ -220,6 +220,18 @@ int main() {
     port.dispatch(snapshot);
     assert(event.data[0].second == "Custom");
   }
+  snapshot.config.entity = "trigger_0123456789abcdef0123456789abcdef";
+  snapshot.root = true;
+  port.dispatch(snapshot);
+  assert(event.data.size() == 3 && event.data[2].first == "card_id");
+  assert(event.data[2].second == snapshot.config.entity);
+  snapshot.root = false;
+  port.dispatch(snapshot);
+  assert(event.data.size() == 2 && event.data[1].first == "card_id");
+  assert(event.data[1].second == snapshot.config.entity);
+  snapshot.config.entity = "sensor.legacy";
+  port.dispatch(snapshot);
+  assert(event.data.size() == 1 && event.data[0].first == "label");
   force_screensaver_action() = {};
   set_espcontrol_language("en");
   snapshot.kind = PageCardCommandKind::PERCENT;

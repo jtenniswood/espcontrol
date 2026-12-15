@@ -167,12 +167,7 @@ class AsyncWebServerRequest {
     return res;
   }
   // NOLINTNEXTLINE(readability-identifier-naming)
-  AsyncWebServerResponse *beginResponse(int code, const char *content_type, const uint8_t *data,
-                                        const size_t data_size) {
-    auto *res = new AsyncWebServerResponseProgmem(this, data, data_size);  // NOLINT(cppcoreguidelines-owning-memory)
-    this->init_response_(res, code, content_type);
-    return res;
-  }
+  AsyncWebServerResponse *beginResponse(int code, const char *content_type, const uint8_t *data, size_t data_size);
   // NOLINTNEXTLINE(readability-identifier-naming)
   AsyncResponseStream *beginResponseStream(const char *content_type) {
     auto *res = new AsyncResponseStream(this);  // NOLINT(cppcoreguidelines-owning-memory)
@@ -230,7 +225,8 @@ class AsyncWebServerRequest {
 #endif
   AsyncWebServerRequest(httpd_req_t *req) : req_(req) {}
   AsyncWebServerRequest(httpd_req_t *req, std::string post_query) : req_(req), post_query_(std::move(post_query)) {}
-  void init_response_(AsyncWebServerResponse *rsp, int code, const char *content_type);
+  void init_response_(AsyncWebServerResponse *rsp, int code, const char *content_type,
+                      const char *etag = nullptr);
 };
 
 class AsyncWebHandler;
@@ -346,7 +342,10 @@ class AsyncEventSourceResponse {
   void deq_push_back_with_dedup_(void *source, message_generator_t *message_generator);
   json::SerializationBuffer<> generate_state_json_(void *source, message_generator_t *message_generator);
   void process_deferred_queue_();
+  bool ready_to_send_() const { return fd_.load() != 0 && !close_requested_ && event_buffer_.empty(); }
   void process_buffer_();
+  void refresh_lru_();
+  static void refresh_lru_callback_(void *arg);
   void close_();
   static void close_callback_(void *arg);
 
@@ -355,6 +354,9 @@ class AsyncEventSourceResponse {
   httpd_handle_t hd_{};
   std::atomic<int> fd_{};
   std::vector<DeferredEvent> deferred_queue_;
+  size_t deferred_head_{0};
+  // Bound listing and catch-up work per connection so the display can keep rendering.
+  static constexpr size_t MAX_STATES_PER_LOOP = 4;
   esphome::web_server::WebServer *web_server_;
   esphome::web_server::ListEntitiesIterator entities_iterator_;
   std::string event_buffer_{""};
@@ -365,6 +367,9 @@ class AsyncEventSourceResponse {
   bool close_requested_{false};
   bool close_queued_{false};
   std::atomic<bool> close_work_pending_{false};
+  std::atomic<bool> lru_work_pending_{false};
+  uint32_t last_lru_refresh_ms_{0};
+  static constexpr uint32_t LRU_REFRESH_INTERVAL_MS = 1000;
   static constexpr uint16_t MAX_CONSECUTIVE_SEND_FAILURES = 2500;  // ~20 seconds at 125Hz loop rate
 };
 
@@ -409,6 +414,9 @@ class AsyncEventSource : public AsyncWebHandler {
   // Linear search is faster than red-black tree overhead for this small dataset.
   // Only operations needed: add session, remove session, iterate sessions - no need for sorted order.
   std::vector<AsyncEventSourceResponse *> sessions_;
+  // ListEntitiesIterator calls back through the shared source synchronously.
+  // Only its owning session needs those details. Live changes still go to all sessions.
+  AsyncEventSourceResponse *listing_session_{nullptr};
   connect_handler_t on_connect_{};
   esphome::web_server::WebServer *web_server_;
 };

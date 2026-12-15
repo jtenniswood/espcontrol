@@ -138,3 +138,66 @@ test("entity catalog can fetch the page at the highest supported cursor", async 
   assert.equal(requestedCursor, lastCursor);
   assert.equal(records.length, lastCursor + pageSize);
 });
+
+test("cancelling a browse drains the current page and skips the next one", async () => {
+  const controller = new AbortController();
+  const requests = [];
+  const client = createEntityCatalogClient(undefined, async (url) => {
+    requests.push(url);
+    if (requests.length === 1) return response(200, { status: "pending", request_id: 14 });
+    return response(200, { protocol_version: 1, entities: [{ entity_id: "light.first" }], next_cursor: 25 });
+  });
+  await assert.rejects(client.search("", ["light"], {
+    signal: controller.signal,
+    onPage: records => {
+      assert.equal(records[0].entity_id, "light.first");
+      controller.abort();
+    },
+  }), { name: "AbortError" });
+  assert.equal(requests.length, 2);
+  assert.match(requests[0], /query=&field=light/);
+  assert.match(requests[1], /request_id=14/);
+});
+
+test("one page resolves without fetching the next and the cursor can be resumed for the same room", async () => {
+  const requests = [];
+  const client = createEntityCatalogClient(undefined, async (url) => {
+    const params = new URL(url, "http://panel").searchParams;
+    if (!params.has("request_id")) {
+      requests.push(params);
+      return response(202, { request_id: requests.length });
+    }
+    const first = params.get("request_id") === "1";
+    return response(200, { protocol_version: 1,
+      entities: [{ entity_id: first ? "light.first" : "light.next" }],
+      next_cursor: first ? 25 : null });
+  });
+
+  const first = await client.searchPage("light", ["light"], { area: "Kitchen" });
+  assert.equal(requests.length, 1);
+  assert.equal(first.entities[0].entity_id, "light.first");
+  const next = await client.searchPage("light", ["light"], { area: "Kitchen" }, first.next_cursor);
+  assert.equal(requests[1].get("area"), "Kitchen");
+  assert.equal(requests[1].get("cursor"), "25");
+  assert.equal(next.entities[0].entity_id, "light.next");
+  assert.equal(next.next_cursor, null);
+});
+
+test("room lookup shares one request and does not filter with an older companion", async () => {
+  for (const room of ["Kitchen", null, undefined]) {
+    const calls = [];
+    const client = createEntityCatalogClient(undefined, async (url) => {
+      calls.push(String(url));
+      return calls.length === 1
+        ? response(200, { status: "pending", request_id: 5 })
+        : response(200, { protocol_version: 1, entities: [], next_cursor: null, panel_area: room });
+    });
+    const [first, second] = await Promise.all([client.panelRoom(), client.panelRoom()]);
+    assert.equal(first, room ?? null);
+    assert.equal(second, first);
+    assert.equal(await client.panelRoom(), first);
+    assert.equal(calls.length, 2);
+    assert.match(calls[0], /field=panel_room&limit=1/);
+    assert.doesNotMatch(calls[0], /device_id=/);
+  }
+});

@@ -1,4 +1,4 @@
-import { state } from "../state/app_instance";
+import { newTriggerCardId, triggerCardId } from "../model/trigger_card_id";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -51,9 +51,33 @@ export function registerPushCardTypes(registry: CardRegistry, fields: ControlsFi
         onSelect: function (this: any, b?: any) {
             var defaults: any = cardContractDefaultConfig("push");
             Object.keys(defaults).forEach(function (this: any, key?: any) { b[key] = defaults[key]; });
+            b.entity = newTriggerCardId();
         },
         renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
             helpers.renderBasicCardFields(panel, b, helpers, PUSH_CARD_METADATA);
+            const id = helpers.idPrefix + "trigger-id";
+            const input = fields.textInput(id, triggerCardId(b.entity), "");
+            input.readOnly = true;
+            const controls = panel.ownerDocument.createElement("div");
+            controls.className = "sp-field";
+            controls.appendChild(helpers.fieldLabel("Trigger ID", id));
+            controls.appendChild(input);
+            if (!input.value) {
+                const assign = panel.ownerDocument.createElement("button");
+                assign.className = "sp-action-btn";
+                assign.type = "button";
+                assign.textContent = "Assign trigger ID";
+                assign.addEventListener("click", () => {
+                    b.entity = newTriggerCardId();
+                    input.value = b.entity;
+                    helpers.saveField("entity", b.entity);
+                    input.focus();
+                    input.select();
+                    assign.remove();
+                });
+                controls.appendChild(assign);
+            }
+            panel.appendChild(controls);
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = b.label || "Trigger";

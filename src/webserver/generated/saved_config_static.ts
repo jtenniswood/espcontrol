@@ -45,7 +45,7 @@ export function normalizeSavedConfigStatic(config: CardConfig): boolean {
     config.unit = "";
     config.type = "screen_lock";
     config.precision = "";
-    config.options = ["screensaver_on_lock"].filter(name => configOptionEnabled(config.options, name)).join(",");
+    config.options = ["screensaver_on_lock", "show_status"].filter(name => configOptionEnabled(config.options, name)).join(",");
     return true;
   }
   if (config.type === "screensaver") {

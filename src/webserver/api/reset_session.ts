@@ -1,3 +1,5 @@
+import { createPanelFetch } from "./panel_fetch";
+
 export type ResetMode = "customization" | "factory";
 export interface ResetStatus { modes: ResetMode[]; epoch: number; pending: boolean }
 
@@ -85,7 +87,7 @@ export class ResetSession {
 }
 let browserSession: ResetSession | null = null;
 export function resetSession(): ResetSession {
-  if (!browserSession) browserSession = new ResetSession(globalThis.fetch.bind(globalThis), () => {
+  if (!browserSession) browserSession = new ResetSession(createPanelFetch(globalThis.fetch.bind(globalThis)), () => {
     document.dispatchEvent(new Event("espcontrol-reset-stale"));
   });
   return browserSession;

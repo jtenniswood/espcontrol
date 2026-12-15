@@ -14,6 +14,12 @@ globals:
   - id: camera_screensaver_subscribed_generation
     type: uint32_t
     initial_value: '0'
+  - id: camera_screensaver_crossfade
+    type: bool
+    initial_value: 'true'
+  - id: camera_screensaver_crossfade_duration_ms
+    type: uint16_t
+    initial_value: '1000'
   - id: camera_screensaver_access_token
     type: std::string
     initial_value: '""'
@@ -81,6 +87,18 @@ artwork_image:
             - lvgl.image.update:
                 id: camera_screensaver_image
                 src: camera_screensaver_downloaded_image
+            - lambda: |-
+                if (esphome::artwork_image::supports_screensaver_photo_crossfade("${device_slug}") &&
+                    id(screensaver_camera_entity).state.rfind("image.", 0) == 0) {
+                  #if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(USE_MIPI_RGB_DOUBLE_BUFFER)
+                  id(my_display).screensaver_photo_ready(cached, id(camera_screensaver_downloaded_image)->image_is_animated(),
+                                                        id(camera_screensaver_crossfade), id(camera_screensaver_crossfade_duration_ms));
+                  #else
+                  esphome::artwork_image::present_screensaver_photo(
+                      id(main_lvgl), cached, id(camera_screensaver_downloaded_image)->image_is_animated(),
+                      id(camera_screensaver_crossfade), id(camera_screensaver_crossfade_duration_ms));
+                  #endif
+                }
             - lvgl.widget.hide: camera_screensaver_unavailable
             - lvgl.widget.hide: camera_screensaver_loading
             - lvgl.widget.show: camera_screensaver_image
@@ -161,6 +179,15 @@ lvgl:
                 hidden: true
 
 script:
+  - id: camera_screensaver_reset_photo
+    then:
+      - lambda: |-
+          #if defined(CONFIG_IDF_TARGET_ESP32S3) && defined(USE_MIPI_RGB_DOUBLE_BUFFER)
+          id(my_display).reset_screensaver_photo();
+          #else
+          esphome::artwork_image::reset_screensaver_photo();
+          #endif
+
   - id: camera_screensaver_apply_dimming
     mode: restart
     then:
@@ -190,6 +217,7 @@ script:
     mode: restart
     then:
       - lambda: |-
+          id(camera_screensaver_reset_photo).execute();
           ha_release_callbacks_for_owner(&id(camera_screensaver_subscribed_entity));
           id(camera_screensaver_downloaded_image)->cancel_update();
       - globals.set: { id: camera_screensaver_subscribed_entity, value: '""' }
@@ -262,6 +290,9 @@ script:
                   if (id(camera_screensaver_subscribed_entity) != entity) {
                     id(camera_screensaver_use_sized_request) = false;
                   }
+                  // Older image entities omit these optional attributes.
+                  id(camera_screensaver_crossfade) = true;
+                  id(camera_screensaver_crossfade_duration_ms) = 1000;
                   ha_release_callbacks_for_owner(camera_owner);
                   id(camera_screensaver_subscribed_entity) = entity;
                   id(camera_screensaver_subscribed_generation) = subscription_generation;
@@ -270,6 +301,25 @@ script:
                   id(camera_screensaver_entity_unavailable) = false;
                   {
                     HaCallbackOwnerScope camera_subscription_owner(camera_owner);
+                    if (esphome::artwork_image::supports_screensaver_photo_crossfade("${device_slug}") &&
+                        entity.rfind("image.", 0) == 0) {
+                      ha_subscribe_attribute(entity, std::string("espcontrol_crossfade"),
+                        std::function<void(esphome::StringRef)>([entity, subscription_generation](esphome::StringRef preference) {
+                          if (subscription_generation != ha_subscription_generation() ||
+                              entity != id(screensaver_camera_entity).state) return;
+                          // The ESPHome integration forwards HA boolean attributes as "on"/"off".
+                          id(camera_screensaver_crossfade) = preference != "off";
+                        }), HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                      ha_subscribe_attribute(entity, std::string("espcontrol_crossfade_speed"),
+                        std::function<void(esphome::StringRef)>([entity, subscription_generation](esphome::StringRef speed) {
+                          if (subscription_generation != ha_subscription_generation() ||
+                              entity != id(screensaver_camera_entity).state) return;
+                          uint16_t duration_ms = 1000;
+                          if (speed == "slow") duration_ms = 2000;
+                          if (speed == "fast") duration_ms = 500;
+                          id(camera_screensaver_crossfade_duration_ms) = duration_ms;
+                        }), HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                    }
                     ha_subscribe_state(entity,
                       std::function<void(esphome::StringRef)>([entity, subscription_generation](esphome::StringRef state) {
                         if (subscription_generation != ha_subscription_generation() ||
@@ -280,6 +330,7 @@ script:
                         if (id(camera_screensaver_entity_unavailable)) {
                           id(camera_screensaver_downloaded_image)->cancel_update();
                           id(camera_screensaver_request_pending) = false;
+                          id(camera_screensaver_reset_photo).execute();
                           id(camera_screensaver_image_available) = false;
                           id(camera_screensaver_show_unavailable).execute();
                           return;
@@ -421,6 +472,7 @@ script:
       - globals.set: { id: camera_screensaver_use_sized_request, value: 'false' }
       - lambda: 'id(camera_screensaver_downloaded_image)->cancel_update();'
       - lambda: |-
+          id(camera_screensaver_reset_photo).execute();
           #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
           ::lv_image_set_src(id(camera_screensaver_image),
                              static_cast<const void *>(nullptr));

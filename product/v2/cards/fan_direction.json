@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "title"], "defaultValue": "title", "omitDefault": true}
+  ],
   "label": "Fans",
   "allowInSubpage": true,
   "pickerKey": "fan_speed",
@@ -16,7 +19,7 @@
       "options": { "policy": "clear" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": []
+    "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Swap Horizontal", "icon_on": "Auto",

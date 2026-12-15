@@ -1,10 +1,13 @@
+import hashlib
+
+import esphome.codegen as cg
 from esphome.components.esp32 import (
     add_idf_sdkconfig_option,
     include_builtin_idf_component,
 )
 import esphome.config_validation as cv
 from esphome.const import __version__
-from esphome.core import Version
+from esphome.core import CORE, Version
 
 CODEOWNERS = ["@dentra"]
 
@@ -26,6 +29,14 @@ def _web_ota_source_filter(previous):
 
 
 async def to_code(config):
+    # Mirror ESPHome's UTF-8 input before gzip. A weak validator survives
+    # compression metadata changes, even on local builds with the same version.
+    js_include = CORE.config.get("web_server", {}).get("js_include")
+    if js_include:
+        script = CORE.relative_config_path(js_include).read_text(encoding="utf-8")
+        digest = hashlib.sha256(script.encode("utf-8")).hexdigest()
+        cg.add_define("ESPCONTROL_EDITOR_ETAG", f'W/"{digest}"')
+
     version = Version.parse(__version__)
     if (version.major, version.minor) < (2026, 11):
         from esphome.components.web_server import ota as web_server_ota

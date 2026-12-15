@@ -18,13 +18,14 @@ class PageEntityObserverSet final : public PageEntityObserver {
   PageEntityObserverSet(const PageEntityObserverSet&) = delete;
   PageEntityObserverSet& operator=(const PageEntityObserverSet&) = delete;
 
-  bool add(PageEntityObserver& observer) {
+  bool add(PageEntityObserver& observer, uint16_t interests = 0) {
     if (dispatching_) return false;
     for (auto* item : observers_)
       if (item == &observer) return false;
-    for (auto& item : observers_)
-      if (!item) {
-        item = &observer;
+    for (size_t i = 0; i < Count; ++i)
+      if (!observers_[i]) {
+        observers_[i] = &observer;
+        interests_[i] = interests;
         return true;
       }
     return false;
@@ -41,11 +42,16 @@ class PageEntityObserverSet final : public PageEntityObserver {
   }
   void observed_update(uint32_t generation, std::string_view entity, std::string_view attribute,
                        std::string_view value, bool copied, std::string_view previous) override {
+    observed_channel(UINT16_MAX, generation, entity, attribute, value, copied, previous);
+  }
+  void observed_channel(uint16_t mask, uint32_t generation, std::string_view entity,
+                        std::string_view attribute, std::string_view value, bool copied,
+                        std::string_view previous) override {
     Guard guard(dispatching_);
     // Fetch one pointer at a time: removing the next observer from a callback
     // prevents a later call into an object which has already been retired.
     for (size_t i = 0; i < Count; ++i)
-      if (auto* observer = observers_[i])
+      if (auto* observer = observers_[i]; observer && (!interests_[i] || (interests_[i] & mask)))
         observer->observed_update(generation, entity, attribute, value, copied, previous);
   }
 
@@ -61,6 +67,7 @@ class PageEntityObserverSet final : public PageEntityObserver {
     }
   };
   std::array<PageEntityObserver*, Count> observers_{};
+  std::array<uint16_t, Count> interests_{};  // Zero is an unfiltered listener.
   bool dispatching_{false};
 };
 }  // namespace espcontrol::pages

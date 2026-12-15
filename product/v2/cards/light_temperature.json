@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["show", "off"], "defaultValue": "show", "omitDefault": true}
+  ],
   "label": "Lights",
   "allowInSubpage": true,
   "pickerKey": "light_brightness",
@@ -49,7 +52,7 @@
       }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": []
+    "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "",

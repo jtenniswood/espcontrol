@@ -1052,7 +1052,7 @@ void channel_growth_uses_the_configured_allocator_and_preserves_delivery() {
   }
 }
 
-void temporary_and_pending_callback_storage_use_the_configured_allocator() {
+void shared_delivery_avoids_snapshot_allocation_with_pending_reads() {
   TrackingAllocatorState::reset();
   TrackingCoordinator coordinator;
   int owner = 0;
@@ -1073,11 +1073,45 @@ void temporary_and_pending_callback_storage_use_the_configured_allocator() {
   coordinator.transport().publish(0, "ready");
   require(calls == 3,
           "shared subscriptions and pending callback did not all run");
-  require(TrackingAllocatorState::allocation_calls > before_publish,
-          "dispatch snapshot bypassed the configured allocator");
+  require(TrackingAllocatorState::allocation_calls == before_publish,
+          "shared dispatch allocated a callback snapshot");
   coordinator.release_owner(&owner);
   require(TrackingAllocatorState::deallocation_calls > 0,
           "released callback storage did not use the configured allocator");
+}
+
+void shared_delivery_survives_nested_replacement_and_growth() {
+  Coordinator coordinator;
+  int retiring, replacement;
+  std::string order;
+  auto subscribe = [&](auto callback, void *owner = nullptr) {
+    require(coordinator.subscribe("sensor.shared", "", callback, 1u, owner,
+                                  true, false, false),
+            "shared subscription failed");
+  };
+  subscribe([&](auto value) {
+    order += value == "outer" ? 'A' : 'a';
+    if (value != "outer") return;
+    coordinator.release_owner(&retiring);
+    for (int i = 0; i < 128; ++i)
+      coordinator.subscribe("sensor.other_" + std::to_string(i), "", [](auto) {}, 2u);
+    subscribe([&](auto) { order += 'd'; }, &replacement);
+    coordinator.transport().publish(0, "nested");
+  });
+  subscribe([&](auto) { order += 'B'; }, &retiring);
+  subscribe([&](auto value) { order += value == "outer" ? 'C' : 'c'; });
+  require(coordinator.read_retained("sensor.shared", "", [&](auto) {
+            order += 'P';
+            subscribe([&](auto) { order += 'e'; });
+          }, false, 0, 0),
+          "pending read failed");
+
+  coordinator.transport().publish(0, "outer");
+  require(order == "PAacedC",
+          "nested update lost order, called a retired listener or extended the outer delivery");
+  order.clear();
+  coordinator.transport().publish(0, "next");
+  require(order == "aced", "compaction did not preserve registration order");
 }
 
 void retained_policy_cache_tracks_reentrant_owner_replacement() {
@@ -1215,6 +1249,7 @@ void unique_graph_registration_indexes_old_pairs_without_retaining_scratch() {
 }  // namespace
 
 int main() {
+  shared_delivery_survives_nested_replacement_and_growth();
   retained_policy_cache_tracks_reentrant_owner_replacement();
   single_consumer_delivery_avoids_snapshot_allocation_after_shared_retirement();
   unique_graph_registration_indexes_old_pairs_without_retaining_scratch();
@@ -1259,6 +1294,6 @@ int main() {
   app_owned_callback_owner_is_used_when_bound();
   core_owns_binding_service_lifetime();
   channel_growth_uses_the_configured_allocator_and_preserves_delivery();
-  temporary_and_pending_callback_storage_use_the_configured_allocator();
+  shared_delivery_avoids_snapshot_allocation_with_pending_reads();
   return EXIT_SUCCESS;
 }

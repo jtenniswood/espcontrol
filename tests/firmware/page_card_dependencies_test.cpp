@@ -225,7 +225,7 @@ void alarm_name_dependencies() {
   Sink sink;
   assert(PageCardDependencies().enumerate(store, sink));
   assert(sink.pairs(0).count("alarm_control_panel.home/friendly_name") == 1);
-  assert(sink.pairs(1).count("alarm_control_panel.home/friendly_name") == 0);
+  assert(sink.pairs(1).count("alarm_control_panel.home/friendly_name") == 1);
   assert(sink.pairs(2).count("alarm_control_panel.home/friendly_name") == 0);
 }
 void reordered_retained_card_membership() {

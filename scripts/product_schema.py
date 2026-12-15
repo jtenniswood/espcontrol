@@ -819,6 +819,8 @@ def validate_icon_registry(data: dict[str, Any]) -> list[str]:
         comment = entry.get("comment")
         if comment is not None and not isinstance(comment, str):
             errors.append(path_error(f"{entry_path}.comment", "must be a string"))
+        if "hiddenInPicker" in entry and not isinstance(entry["hiddenInPicker"], bool):
+            errors.append(path_error(f"{entry_path}.hiddenInPicker", "must be a boolean"))
 
     validate_icon(data.get("fallback"), "fallback")
 

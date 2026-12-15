@@ -301,3 +301,34 @@ for (const profile of [{ slots: 6, columns: 2 }, layout, { slots: 15, columns: 3
     });
   }
 }
+
+test("a saved trigger ID follows a moved card while copies and folder descendants get new IDs", () => {
+  const document = source();
+  const original = "trigger_0123456789abcdef0123456789abcdef";
+  const childId = "trigger_fedcba9876543210fedcba9876543210";
+  document.buttons[3] = original + ";Front Door;Gesture Tap;Auto;;;push";
+  document.settings.button_order = "1,2,3";
+  document.subpages[1] += "|P," + childId + ",Front Door";
+  document.subpages[1] = document.subpages[1].replace(",1,2|", ",1,2,3|");
+  const captured = transfer.capturePageCards(document, 0, [3], layout);
+  const renamed = comparable(document);
+  renamed.buttons[3] = renamed.buttons[3].replace("Front Door", "Welcome");
+  const current = transfer.capturePageCards(renamed, 0, [3], layout);
+  const moved = transfer.planPageCardPaste(renamed, 2, 2, current.entries, layout, current.origin);
+  assert.equal(parsed(moved.document.subpages[2]).buttons[moved.slots[0] - 1].entity, original);
+  assert.equal(parsed(moved.document.subpages[2]).buttons[moved.slots[0] - 1].label, "Welcome");
+  const roundTrip = graph.decodePanelPageDocument(graph.encodePanelPageDocument(moved.document));
+  assert.equal(parsed(roundTrip.subpages[2]).buttons[moved.slots[0] - 1].entity, original);
+
+  const duplicate = transfer.planPageCardDuplicate(document, captured, layout);
+  const duplicateId = model.parseRawButtonConfig(duplicate.document.buttons[duplicate.slots[0]]).entity;
+  assert.match(duplicateId, /^trigger_[0-9a-f]{32}$/);
+  assert.notEqual(duplicateId, original);
+  const folder = transfer.capturePageCards(document, 0, [1], layout);
+  const copiedFolder = transfer.planPageCardPaste(document, 0, 3, folder.entries, layout);
+  const copiedChild = parsed(copiedFolder.document.subpages[copiedFolder.slots[0]]).buttons[2];
+  assert.equal(copiedChild.label, "Front Door");
+  assert.match(copiedChild.entity, /^trigger_[0-9a-f]{32}$/);
+  assert.notEqual(copiedChild.entity, childId);
+  assert.equal(parsed(document.subpages[1]).buttons[2].entity, childId);
+});

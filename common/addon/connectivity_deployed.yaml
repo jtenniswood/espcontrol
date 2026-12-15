@@ -13,6 +13,7 @@ wifi:
     - script.execute: ntp_servers_apply_after_network
     - lambda: 'id(espcontrol_app).home_assistant_endpoint().request_discovery();'
     - script.stop: wifi_reconnect_flow
+    - script.execute: display_mode_reconcile
     - script.execute: setup_screen_dim_cancel
     - lambda: |-
         ESP_LOGI("connectivity", "WiFi connected (%lu ms)", millis());
@@ -20,19 +21,23 @@ wifi:
     - delay: 200ms
     - if:
         condition:
-          lambda: 'return ha_api_state_connected();'
+          wifi.connected:
         then:
-          - script.execute: navigate_after_api
-        else:
           - if:
               condition:
-                lambda: 'return id(button_order).state.empty();'
+                lambda: 'return ha_api_state_connected();'
               then:
-                - script.execute: clock_bar_hide
-                - lvgl.page.show: ha_setup_page
-                - script.execute: setup_screen_dim
-              else:
                 - script.execute: navigate_after_api
+              else:
+                - if:
+                    condition:
+                      lambda: 'return id(button_order).state.empty();'
+                    then:
+                      - script.execute: clock_bar_hide
+                      - lvgl.page.show: ha_setup_page
+                      - script.execute: setup_screen_dim
+                    else:
+                      - script.execute: navigate_after_api
   on_disconnect:
     - script.execute: network_status_refresh
     - lambda: |-
@@ -66,18 +71,6 @@ script:
                       else:
                         - script.execute: navigate_after_api
 
-  - id: wifi_show_reconnecting
-    mode: restart
-    then:
-      - script.execute: clock_bar_hide
-      - lambda: |-
-          lv_label_set_text(id(wifi_setup_title), espcontrol_i18n("WiFi Disconnected"));
-          lv_label_set_text(
-              id(wifi_setup_instructions),
-              espcontrol_i18n("Trying to reconnect\nto your saved network"));
-      - lvgl.page.show: wifi_setup_page
-      - script.execute: setup_screen_dim
-
   - id: wifi_show_hotspot_setup
     mode: restart
     then:
@@ -89,17 +82,6 @@ script:
               espcontrol_i18n("No saved WiFi connection\nReinstall by USB to reconfigure"));
       - lvgl.page.show: wifi_setup_page
       - script.execute: setup_screen_dim
-
-  - id: wifi_reconnect_flow
-    mode: restart
-    then:
-      - delay: 60s
-      - if:
-          condition:
-            not:
-              wifi.connected:
-          then:
-            - script.execute: wifi_show_reconnecting
 
   - id: navigate_after_api
     mode: restart

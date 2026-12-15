@@ -47,6 +47,9 @@ class PageRendererPort {
   virtual void bind(size_t shell,const PageStore &,const PageCellLayout &,
                     PageBackStyleView,PageBindingToken) = 0;
   virtual void update(size_t shell,PageBindingToken) = 0;
+  // Incremental updates may reuse an existing layout. Navigation and
+  // explicit refreshes always take the full update path.
+  virtual void update_changed(size_t shell, PageBindingToken token) { update(shell, token); }
   // Complete batched widget layout after every visible shell has updated.
   virtual void finish_update() {}
   virtual void suspend() = 0;
@@ -132,9 +135,13 @@ class PageRendererRuntime final : public PageRuntimeResources {
     Guard guard(changing_);
     const bool all = refresh_;
     refresh_ = false;
-    for (size_t shell = 0; shell < Slots; ++shell)
-      if (bindings_[shell].binding && (all || port_.shell_changed(shell)))
+    for (size_t shell = 0; shell < Slots; ++shell) {
+      if (!bindings_[shell].binding) continue;
+      if (all)
         port_.update(shell, bindings_[shell]);
+      else if (port_.shell_changed(shell))
+        port_.update_changed(shell, bindings_[shell]);
+    }
     port_.finish_update();
   }
   PageBindingToken binding(size_t shell)const{return shell<Slots?bindings_[shell]:PageBindingToken{};}

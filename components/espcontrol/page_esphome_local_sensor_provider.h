@@ -101,8 +101,9 @@ class PageESPHomeLocalSensorProvider final : public PageLocalSensorProvider {
 #endif
     return {};
   }
+  uint64_t report_epoch() const override { return epoch(); }
   size_t fixed_bytes() const override {
-    return sizeof(*this) + sizeof(states());
+    return sizeof(*this) + sizeof(states()) + sizeof(epoch());
   }
   size_t callbacks() const override {
     size_t count = 0;
@@ -119,7 +120,12 @@ class PageESPHomeLocalSensorProvider final : public PageLocalSensorProvider {
     static std::array<Producer, Numeric + Text> records;
     return records;
   }
+  static uint64_t& epoch() {
+    static uint64_t value = 1;
+    return value;
+  }
   static void reported(uint32_t index) {
+    if (++epoch() == 0) ++epoch();
     auto& revision = states()[index].revision;
     if (++revision == 0) ++revision;
   }

@@ -72,6 +72,7 @@ class PageGuestWifiRuntime {
     ++revision_;
     return true;
   }
+  bool needs_maintenance() const { return record_.token.opening != 0; }
   PageGuestWifiDispatch loop() {
     if (dispatching_ || !record_.token.opening) return PageGuestWifiDispatch::NONE;
     const bool queued = record_.queued;

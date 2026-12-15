@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "reading"], "defaultValue": "off", "omitDefault": true}
+  ],
   "label": "Local Sensor",
   "allowInSubpage": true,
   "pickerKey": "sensor",

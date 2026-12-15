@@ -5,6 +5,7 @@
     "media_player"
   ],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "state", "group", "source", "player", "media_type", "track_title"], "defaultValue": "state", "omitDefault": true},
     {
       "name": "media_mode",
       "label": "Type",
@@ -267,6 +268,20 @@
       ]
     },
     {
+      "name": "playlist_player_label",
+      "label": "Destination Player Name",
+      "kind": "text",
+      "omitDefault": true,
+      "applicability": [
+        {
+          "source": "field",
+          "name": "sensor",
+          "operator": "equals",
+          "value": "playlist"
+        }
+      ]
+    },
+    {
       "name": "large_numbers",
       "label": "Large Media Numbers",
       "kind": "flag",
@@ -322,6 +337,7 @@
     },
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
+      "supporting_information",
       "label_display",
       "number_display",
       "cover_art_details",
@@ -333,6 +349,7 @@
       "playlist_content_id",
       "playlist_content_type",
       "playlist_player_source",
+      "playlist_player_label",
       "large_numbers"
     ],
     "optionHook": "normalize_media_options"

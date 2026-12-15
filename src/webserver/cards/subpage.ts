@@ -206,6 +206,17 @@ export function registerSubpageCardTypes(
                 helpers.renderCardEntityField(panel, b, helpers, {
                     entity: SUBPAGE_CARD_METADATA.presetEntity,
                 });
+                if (kind === "cover") {
+                    helpers.renderCardSegmentControl(panel, b, helpers, {
+                        label: "Value Display",
+                        options: [["state", "State"], ["position", "Position (%)"]],
+                        value: () => b.precision === "position" ? "position" : "state",
+                        onSelect: (_button: any, _helpers: any, value: string) => {
+                            b.precision = value === "position" ? "position" : "";
+                            helpers.saveField("precision", b.precision);
+                        },
+                    });
+                }
                 appendEditSubpageButton(panel, slot);
                 return;
             }

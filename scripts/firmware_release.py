@@ -646,6 +646,7 @@ def publish_draft_release(
         "release", "edit", version,
         "--notes-file", str(notes_file),
         "--draft=false", "--repo", repo,
+        *(["--prerelease", "--latest=false"] if version.startswith("v0.0.0-nightly.") else []),
     ])
     published = load_release_from_github(repo, version, gh_runner)
     if published.get("draft") is not False:

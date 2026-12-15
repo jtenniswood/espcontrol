@@ -160,8 +160,11 @@ class PageQrRuntime {
   // Copy the payload before crossing those boundaries. Old output is never
   // published to a replacement binding; no borrowed configuration text survives.
   void loop() {
-    if (!available() || busy_) return;
+    if (!reset_pending_ || !available() || busy_) return;
     Guard guard(busy_);
+    // Clear before callbacks so a reentrant change to an earlier slot
+    // schedules another pass. A busy draw fence must also be retried.
+    reset_pending_ = false;
     for (size_t i = 0; i < capacity_; ++i) {
       auto& s = slots_[i];
       if (!s.reset) continue;
@@ -172,7 +175,10 @@ class PageQrRuntime {
       const auto length = s.length;
       std::array<char, PAGE_QR_PAYLOAD_MAX> payload{};
       if (length) std::memcpy(payload.data(), s.payload.data(), length);
-      if (!frames_.wait_for_draw()) continue;
+      if (!frames_.wait_for_draw()) {
+        reset_pending_ = true;
+        continue;
+      }
       if (!unchanged(i, token, request)) continue;
       s.reset = false;
       frames_.reset_after_draw(i);
@@ -190,7 +196,7 @@ class PageQrRuntime {
       const bool assigned = frames_.assign_after_draw(i, s.matrix);
       if (!unchanged(i, token, request) || !current(i, token)) {
         frames_.hide(i);
-        s.reset = true;
+        reset_pending_ = s.reset = true;
         continue;
       }
       if (!assigned) frames_.hide(i);
@@ -212,6 +218,7 @@ class PageQrRuntime {
     for (size_t i = 0; i < capacity_; ++i) slots_[i].~Slot();
     allocator_.release(slots_, reserved_bytes());
     slots_ = nullptr;
+    reset_pending_ = false;
     stopping_ = false;
     return true;
   }
@@ -248,7 +255,7 @@ class PageQrRuntime {
     auto& s = slots_[slot];
     s.request = 0;
     s.state = {};
-    s.reset = true;
+    reset_pending_ = s.reset = true;
     frames_.hide(slot);
     ++revision_;
   }
@@ -259,6 +266,6 @@ class PageQrRuntime {
   size_t capacity_;
   Slot* slots_{nullptr};
   uint64_t next_{1}, revision_{0};
-  bool busy_{false}, stopping_{false};
+  bool busy_{false}, stopping_{false}, reset_pending_{false};
 };
 }  // namespace espcontrol::pages

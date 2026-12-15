@@ -18,8 +18,11 @@ jobs:
   pr-process:
     # Keep the existing check name so it can be required independently of CI Gate.
     name: PR Process
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
+      # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
+        with:
+          path: source
       - name: Check PR documentation decision
-        run: python3 scripts/check_pr_process.py
+        run: python3 source/scripts/check_pr_process.py

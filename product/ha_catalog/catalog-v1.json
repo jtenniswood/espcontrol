@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.3.0",
   "wire_version": 1,
   "transports": {
     "native": {
@@ -23,6 +23,8 @@
     "device_id": 120,
     "capability": 80
   },
+  "panel_areas_field": "panel_areas",
+  "panel_room_field": "panel_room",
   "pagination": "Sort by case-folded friendly name, then exact entity ID. Cursor is an offset, not a snapshot token. Registry changes between pages may shift results; retry from zero. next_cursor is null at the end. Native requests reject out-of-range pagination; legacy HTTP clamps page size to 1\u2013100 and negative cursor to zero.",
   "field_domains": {
     "entity": null,
@@ -116,6 +118,9 @@
       "script",
       "select"
     ]
+  },
+  "optional_metadata": {
+    "mirror_source_entity_id": "string"
   },
   "metadata": {
     "entity_id": "string",

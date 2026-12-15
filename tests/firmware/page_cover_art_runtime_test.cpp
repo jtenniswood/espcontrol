@@ -58,6 +58,7 @@ struct Subscriptions final : PageEntitySubscriptions {
   std::array<Entry, 128> entries{};
   size_t used{0};
   uint32_t generation{1};
+  mutable size_t checks{0};
   bool subscribe(const char* entity, const char* attribute, void* owner, uint32_t revision, uint32_t channel,
                  Deliver deliver) override {
     assert(used < entries.size());
@@ -69,6 +70,7 @@ struct Subscriptions final : PageEntitySubscriptions {
       if (entry.owner == owner) entry.owner = nullptr;
   }
   uint32_t connection_generation() const override {
+    ++checks;
     return generation;
   }
   void send(const char* entity, const char* attribute, std::string_view value) {
@@ -177,21 +179,26 @@ struct Fixture {
   PageImageRuntime<Slots> images{requests, origin};
   Environment environment;
   PageCoverArtRuntime<Slots> cover{state, media, images, environment};
-  explicit Fixture(const DeviceUiLimits& limits) {
+  explicit Fixture(const DeviceUiLimits& limits, bool shared_playback = false) {
     PanelConfigWriter writer(document.data(), document.size());
     assert(writer.begin() == PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
                                         std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
     const std::string config =
         "media_player.primary;;;;cover_art;;media;;cover_art_secondary_entity=media_player.secondary";
-    for (uint8_t slot = 1; slot <= 3; ++slot)
-      assert(writer.append_button(slot, reinterpret_cast<const uint8_t*>(config.data()), config.size()) ==
+    for (uint8_t slot = 1; slot <= 3; ++slot) {
+      const std::string row = shared_playback
+          ? (slot == 1 ? "media_player.primary;;;;now_playing;;media;;"
+                       : ";State;;;media_player.primary;;sensor;text;")
+          : config;
+      assert(writer.append_button(slot, reinterpret_cast<const uint8_t*>(row.data()), row.size()) ==
              PanelConfigStatus::OK);
+    }
     size_t bytes = 0;
     assert(writer.finish(&bytes) == PanelConfigStatus::OK);
     assert(PageStore::stage_v1(document.data(), bytes, limits, 17, storage.data(), storage.size(), &store) ==
            PageStoreStatus::OK);
-    assert(observers.add(media) && observers.add(cover));
+    assert(observers.add(media, page_observers::MEDIA) && observers.add(cover, page_observers::ARTWORK));
     assert(media.prepare(store) && state.prepare(store));
     media.activate_prepared(store);
     state.activate_prepared(store);
@@ -413,9 +420,38 @@ void explicit_cover_refresh() {
   f.tick();assert(f.requests.starts==starts);f.tick(75);assert(f.requests.starts==starts+1);
   f.requests.deliveries[0].reply();f.tick();
   f.cover.retire();f.cover.refresh();f.tick();assert(f.requests.starts==starts+1);
+  for (int i = 0; i < 1000; ++i) f.tick(10);
+  assert(f.bind(f.token()) == 0);
+  f.tick();
+  f.tick(75);
+  assert(f.requests.starts == starts + 2);
 }
 
 int main() {
+  {
+    Fixture<2> f(DEVICE_UI_PROFILES[8], true);
+    f.send("", "playing");
+    PageMediaSourceSnapshot player;
+    assert(f.media.source_snapshot({17, 0}, "media_player.primary", player));
+    assert(player.state_known && player.usable);
+    assert(f.state.read_attribute({17, 0}, "media_player.primary", "").status == PageEntityStatus::STALE);
+  }
+  {
+    Fixture<2> f(DEVICE_UI_PROFILES[8]);
+    f.send("", "playing");
+    f.send("media_title", "Title");
+    assert(f.bind(f.token()) == 0);
+    f.tick();
+    f.tick(75);
+    const auto checks = f.subscriptions.checks;
+    for (int i = 0; i < 1000; ++i) f.tick(10);
+    assert(f.subscriptions.checks == checks && f.requests.starts == 0);
+    f.send("entity_picture", "/art");
+    f.tick();
+    f.tick(75);
+    f.tick(300);
+    assert(f.requests.starts == 1 && f.requests.url == "https://ha/art");
+  }
   explicit_cover_refresh();
   for (const auto& limits : DEVICE_UI_PROFILES) {
     lifecycle<2>(limits);

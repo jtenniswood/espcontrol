@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "trigger_card_id.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -116,7 +117,7 @@ inline void setup_internal_relay_card(BtnSlot &s, const ParsedCfg &p) {
 
 // Set icon and label on a toggle/push button based on its config
 inline void setup_toggle_visual(BtnSlot &s, const ParsedCfg &p) {
-  if (!p.entity.empty()) {
+  if (!p.entity.empty() && !uses_trigger_card_visuals(p.type, p.entity)) {
     if (!p.label.empty()) {
       lv_label_set_display_text(s.text_lbl, p.label.c_str());
     }

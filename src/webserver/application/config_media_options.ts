@@ -1,3 +1,4 @@
+import { additionalSupportingMode, normalizeSupportingInformation, preserveAdditionalSupportingInformation } from "./card_supporting_information";
 import { normalizeMediaControlTabs } from "../model/media_control_tabs";
 import type { DeviceConfig } from "../state/types";
 import {
@@ -16,6 +17,7 @@ import {
     MEDIA_PLAYLIST_CONTENT_ID_OPTION,
     MEDIA_PLAYLIST_CONTENT_TYPE_OPTION,
     MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION,
+    MEDIA_PLAYLIST_PLAYER_LABEL_OPTION,
     MEDIA_SPEAKER_GROUP_ENTITY_OPTION,
     MEDIA_CONTROL_TABS_OPTION,
     MEDIA_POWER_ENTITY_OPTION,
@@ -24,6 +26,12 @@ import {
     cardContractOptionSpec,
     copyLargeNumbersOption,
 } from "./config_option_core";
+function titleFromMediaIdentifier(value: string): string {
+    return value.replace(/_/g, " ").trim().replace(/\s+/g, " ")
+        .replace(/(^|[\s-])(\p{L})(\p{L}*)/gu, (_word, separator, initial, tail) =>
+            separator + initial.toUpperCase() + tail.toLowerCase());
+}
+
 export function createConfigMediaOptionsFeature(
     deviceProfile: Pick<DeviceConfig, "disabledCardTypes">,
 ) {
@@ -181,7 +189,7 @@ export function createConfigMediaOptionsFeature(
     function normalizeMediaOptions(this: any, options?: any, mode?: any) {
         mode = mediaEditorMode(mode);
         if (mode === "control_modal") {
-            var controlOut: any = normalizeMediaModalOptions("", options);
+            var controlOut: any = normalizeMediaModalOptions(normalizeSupportingInformation("media", options), options);
             var controlGroupEntity: any = normalizeMediaSpeakerGroupEntity(configOptionValue(options, MEDIA_SPEAKER_GROUP_ENTITY_OPTION));
             if (controlGroupEntity) {
                 controlOut = setConfigOptionValue(controlOut, MEDIA_SPEAKER_GROUP_ENTITY_OPTION, controlGroupEntity);
@@ -225,7 +233,11 @@ export function createConfigMediaOptionsFeature(
             var playerSource: any = configOptionValue(options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION).trim();
             if (playerSource)
                 playlistOut = setConfigOptionValue(playlistOut, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION, playerSource);
-            return preserveCardColorOptions(options, playlistOut);
+            const playerLabel = playlistPlayerLabel({ options });
+            if (playerLabel)
+                playlistOut = setConfigOptionValue(playlistOut, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION, playerLabel);
+            const normalized = { type: "media", sensor: "playlist", options: playlistOut };
+            return preserveCardColorOptions(options, preserveAdditionalSupportingInformation(normalized, options));
         }
         if (mode === "cover_art") {
             var coverArtOut: any = "";
@@ -375,6 +387,40 @@ export function createConfigMediaOptionsFeature(
         b.options = normalizeMediaOptions(b.options, b.sensor);
         return b.options;
     }
+    function playlistPlayerLabel(b: { options?: string }): string {
+        return configOptionValue(b.options, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION).trim();
+    }
+    function updatePlaylistPlayerLabel(b: { options: string }, value: string) {
+        b.options = setConfigOptionValue(b.options, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION, value.trim());
+    }
+    function mediaPlaylistSupportingText(b: { entity?: string; options?: string; type: string; sensor: string }): string {
+        const mode = additionalSupportingMode(b);
+        if (mode === "player") {
+            return playlistPlayerLabel(b).replace(/\s+/g, " ") ||
+                titleFromMediaIdentifier((b.entity || "").replace(/^media_player\./, "")) || "—";
+        }
+        if (mode === "media_type") {
+            const type = mediaPlaylistContentType(b).trim();
+            return mediaPlaylistContentTypeOptions().find(([id]: string[]) => id === type.toLowerCase())?.[1] ||
+                titleFromMediaIdentifier(type);
+        }
+        if (mode === "source") {
+            const id = mediaPlaylistContentId(b).trim();
+            const scheme = (id.split(":", 1)[0] ?? "").toLowerCase();
+            if (id.includes(":") && scheme !== "http" && scheme !== "https") {
+                if (scheme === "media-source") return "Media Source";
+                const provider = mediaPlaylistSourceDefinitions.find((entry: {prefix: string}) => entry.prefix === scheme);
+                if (provider) return provider.label;
+            }
+            const urlHost = id.match(/^https?:\/\/([^/?#]+)/i)?.[1]?.toLowerCase();
+            if (urlHost === "open.spotify.com") return "Spotify";
+            if (urlHost === "music.apple.com") return "Apple Music";
+            if (urlHost === "music.youtube.com") return "YouTube Music";
+            if (urlHost) return "Web URL";
+            return mediaPlaylistPlayerSource(b).trim().replace(/\s+/g, " ") || (id ? "Custom" : "—");
+        }
+        return "";
+    }
     function mediaPlaylistPlayerSource(this: any, b?: any) {
         return configOptionValue(b && b.options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION);
     }
@@ -429,6 +475,9 @@ export function createConfigMediaOptionsFeature(
         mediaPlaylistContentType,
         setMediaPlaylistContentId,
         setMediaPlaylistContentType,
+        playlistPlayerLabel,
+        updatePlaylistPlayerLabel,
+        mediaPlaylistSupportingText,
         mediaPlaylistPlayerSource,
         setMediaPlaylistPlayerSource,
     };

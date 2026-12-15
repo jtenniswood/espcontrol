@@ -107,7 +107,7 @@ class HaReadCoordinator {
   const Transport &transport() const { return transport_; }
   HeapProbe &heap_probe() { return heap_probe_; }
 
-  bool dispatching() const { return callback_depth_ != 0 || channel_dispatch_depth_ != 0; }
+  bool dispatching() const { return callback_depth_ != 0; }
   bool available() const { return transport_.available(); }
   bool state_connected() const { return transport_.state_connected(); }
   uint32_t generation() const { return generation_; }
@@ -186,7 +186,7 @@ class HaReadCoordinator {
       channel.refresh_due = now + 1000;
       if (!state_connected() ||
           !heap_probe_.available("fresh Home Assistant metadata request", min_free, min_largest)) continue;
-      if (request_fresh(channel.entity_id, channel.attribute)) channel.refresh_scopes = 0;
+      if (request_fresh_on_channel(i)) subscription_channels_[i].refresh_scopes = 0;
       // Leave room for normal state traffic in the native API send queue.
       if (++attempts == 4) break;
     }
@@ -298,7 +298,7 @@ class HaReadCoordinator {
     if(!owner || callback_depth_!=0 || !available() || !state_connected())return 0;
     const auto generation=generation_,connection=connection_generation_;
     const size_t count=subscriptions_.size();size_t delivered=0;
-    ++callback_depth_; // Keep release/reset compaction out of this iteration.
+    CallbackGuard guard(*this);
     for(size_t index=0;index<count&&index<subscriptions_.size();++index) {
       if(generation!=generation_||connection!=connection_generation_)break;
       const auto &entry=subscriptions_[index];
@@ -308,12 +308,12 @@ class HaReadCoordinator {
       auto snapshot=source(std::string_view(channel.entity_id),std::string_view(channel.attribute));
       if(generation!=generation_||connection!=connection_generation_)break;
       // Source/earlier callbacks may retire this owner or deliver a live value.
-      if(!snapshot||!snapshot->data()||!snapshot->current()||!mark_initial_delivery(callback))continue;
+      if(!snapshot||!snapshot->data()||!snapshot->current())continue;
+      // The guard prevents compaction, but source may have grown the vector.
+      auto &current = subscriptions_[index];
+      if (current.pending_release || current.initial_delivery) continue;
+      current.initial_delivery = true;
       invoke(callback,State(snapshot->data(),snapshot->size()));++delivered;
-    }
-    --callback_depth_;
-    if(pending_subscription_compaction_) {
-      pending_subscription_compaction_=false;compact_released_subscriptions();
     }
     return delivered;
   }
@@ -322,22 +322,7 @@ class HaReadCoordinator {
                     std::string_view attribute) {
     if (!state_connected() || entity_id.empty() || attribute.empty()) return false;
     const size_t channel = find_subscription_channel(entity_id, attribute, true);
-    if (channel == subscription_channels_.size()) return false;
-    bool has_active_callback = false;
-    for (const auto &ref : subscriptions_) {
-      if (!ref.pending_release && ref.channel == channel && ref.callback && *ref.callback) {
-        has_active_callback = true;
-        break;
-      }
-    }
-    if (!has_active_callback) return false;
-    if (subscription_channels_[channel].fresh_request_pending) return true;
-    // Replies use the existing subscription dispatcher, with no additional
-    // native callback or borrowed request strings retained after this call.
-    subscription_channels_[channel].fresh_request_pending = true;
-    if (request_transport(transport_, entity_id, attribute, 0)) return true;
-    subscription_channels_[channel].fresh_request_pending = false;
-    return false;
+    return channel < subscription_channels_.size() && request_fresh_on_channel(channel);
   }
 
   void flush(size_t max_requests,
@@ -442,7 +427,8 @@ class HaReadCoordinator {
                              uint32_t scope, void *owner, bool retain_latest,
                              bool retain_replay, bool initial_replay,
                              size_t channel) {
-     if (!available() || entity_id.empty() || !callback)
+     if (!available() || entity_id.empty() || !callback ||
+         subscriptions_.size() >= MAX_SUBSCRIPTIONS)
        return false;
      auto callback_ref = CallbackLease::create(std::move(callback));
      const bool new_channel = channel == subscription_channels_.size();
@@ -482,17 +468,7 @@ class HaReadCoordinator {
      }
      subscriptions_.push_back({callback_ref, scope, owner, channel,
                                retain_latest, false, retain_replay});
-     auto &registered_channel = subscription_channels_[channel];
-     registered_channel.maintenance_flags |=
-         CHANNEL_ACTIVE | (retain_latest ? CHANNEL_RETAINED_READS : 0) |
-         (retain_replay ? CHANNEL_REPLAY : 0);
-     if (!(registered_channel.maintenance_flags & CHANNEL_SHARED)) {
-       if (registered_channel.maintenance_index == UINT32_MAX)
-         registered_channel.maintenance_index =
-             static_cast<uint32_t>(subscriptions_.size() - 1);
-       else
-         registered_channel.maintenance_flags |= CHANNEL_SHARED;
-     }
+     index_callback(static_cast<uint32_t>(subscriptions_.size() - 1));
      // A grid rebuild re-subscribes on an existing channel; replay the last
      // value so rebuilt cards reflect the live state immediately.
      if (initial_replay && !new_channel &&
@@ -524,18 +500,29 @@ class HaReadCoordinator {
     uint32_t generation = 0;
   };
 
+  // Use one word for the link and the flags so the index costs no extra RAM.
+  // Configuration consumers can opt out of the legacy widget replay cache.
+  static constexpr size_t MAX_SUBSCRIPTIONS = size_t{1} << 28;
   struct SubscriptionRef {
     CallbackLease callback;
-    uint32_t scope = 0;
-    void *owner = nullptr;
-    size_t channel = 0;
-    bool retain_latest = false;
-    bool pending_release = false;
-    // Configuration-owned consumers keep state in their own bounded cache.
-    // Existing widget consumers retain the legacy rebuild replay behaviour.
-    bool retain_replay = true;
-    bool initial_delivery = false;
+    uint32_t scope;
+    void *owner;
+    size_t channel;
+    uint32_t next : 28;
+    uint32_t retain_latest : 1;
+    uint32_t pending_release : 1;
+    uint32_t retain_replay : 1;
+    uint32_t initial_delivery : 1;
+
+    SubscriptionRef(CallbackLease callback, uint32_t scope, void *owner, size_t channel,
+                    bool retain_latest, bool pending_release, bool retain_replay)
+        : callback(std::move(callback)), scope(scope), owner(owner), channel(channel),
+          next(0), retain_latest(retain_latest), pending_release(pending_release),
+          retain_replay(retain_replay), initial_delivery(false) {}
   };
+
+  static_assert(sizeof(void *) != 4 || sizeof(SubscriptionRef) == 20,
+                "Channel links must not grow the ESP32 subscription table");
 
   struct SubscriptionChannel {
     uint32_t id = 0;
@@ -557,7 +544,6 @@ class HaReadCoordinator {
   static constexpr uint8_t CHANNEL_ACTIVE = 1;
   static constexpr uint8_t CHANNEL_REPLAY = 2;
   static constexpr uint8_t CHANNEL_RETAINED_READS = 4;
-  static constexpr uint8_t CHANNEL_SHARED = 8;
 
   static constexpr size_t MAX_DEFERRED_REQUESTS = 64;
   static constexpr size_t MAX_PENDING_READS = 64;
@@ -619,75 +605,71 @@ class HaReadCoordinator {
     }
   }
 
-  bool mark_initial_delivery(const CallbackLease &callback) {
-    for(auto &entry:subscriptions_) {
-      if(entry.callback!=callback||entry.pending_release||entry.initial_delivery)continue;
-      entry.initial_delivery=true;return true;
+  // Keep indices stable across pending reads, nested deliveries and owner
+  // replacement. Appending may move the vector, so never retain a reference
+  // into it across a callback.
+  struct CallbackGuard {
+    HaReadCoordinator &coordinator;
+    explicit CallbackGuard(HaReadCoordinator &owner) : coordinator(owner) {
+      ++coordinator.callback_depth_;
     }
-    return false;
-  }
+    ~CallbackGuard() {
+      if (--coordinator.callback_depth_ == 0 && coordinator.pending_subscription_compaction_) {
+        coordinator.pending_subscription_compaction_ = false;
+        coordinator.compact_released_subscriptions();
+      }
+    }
+  };
 
   void invoke(const CallbackLease &callback, State state) {
     if (!callback || !*callback) return;
-    callback_depth_++;
+    CallbackGuard guard(*this);
     (*callback)(state);
-    callback_depth_--;
-    if (callback_depth_ == 0 && pending_subscription_compaction_) {
-      pending_subscription_compaction_ = false;
-      compact_released_subscriptions();
+  }
+
+  // Each channel stores the tail of a circular list in registration order.
+  // The first link follows the tail, so both append and snapshot are O(1).
+  void index_callback(uint32_t index) {
+    auto &ref = subscriptions_[index];
+    auto &channel = subscription_channels_[ref.channel];
+    const auto last = channel.maintenance_index;
+    if (last == UINT32_MAX) {
+      ref.next = index;
+    } else {
+      ref.next = subscriptions_[last].next;
+      subscriptions_[last].next = index;
     }
+    channel.maintenance_index = index;
+    channel.maintenance_flags |=
+        CHANNEL_ACTIVE | (ref.retain_replay ? CHANNEL_REPLAY : 0) |
+        (ref.retain_latest ? CHANNEL_RETAINED_READS : 0);
+  }
+
+  struct CallbackRange {
+    uint32_t first, last;
+  };
+
+  CallbackRange callback_range(const SubscriptionChannel &channel) const {
+    const auto last = channel.maintenance_index;
+    return {last == UINT32_MAX ? UINT32_MAX : subscriptions_[last].next, last};
   }
 
   void invoke_subscription_channel(size_t channel, State state) {
     if (channel >= subscription_channels_.size()) return;
-    struct Guard {
-      uint32_t &depth;
-      explicit Guard(uint32_t &value) : depth(value) { ++depth; }
-      ~Guard() { --depth; }
-    } guard(channel_dispatch_depth_);
-    SubscriptionChannel &subscription = subscription_channels_[channel];
+    CallbackGuard guard(*this);
+    auto &subscription = subscription_channels_[channel];
     subscription.fresh_request_pending = false;
     AllocatedVector<CallbackRef> pending_reads;
     pending_reads.swap(subscription.pending_reads);
-    CallbackLease single_callback;
-    AllocatedVector<CallbackLease> callbacks;
-    bool retain_latest = false, retain_replay = false;
-    if (!(subscription.maintenance_flags & CHANNEL_SHARED)) {
-      const auto index = subscription.maintenance_index;
-      if (index < subscriptions_.size()) {
-        auto &ref = subscriptions_[index];
-        if (!ref.pending_release && ref.channel == channel && ref.callback &&
-            *ref.callback) {
-          ref.initial_delivery = true;
-          single_callback = ref.callback;
-          retain_latest = ref.retain_latest;
-          retain_replay = ref.retain_replay;
-        }
-      }
+    // Capture both ends before pending reads can append a new listener.
+    const auto range = callback_range(subscription);
+    if (subscription.maintenance_flags & CHANNEL_REPLAY) {
+      retain_replay_state(channel, state);
     } else {
-      size_t matching_callbacks = 0;
-      for (const auto &ref : subscriptions_)
-        if (!ref.pending_release && ref.channel == channel && ref.callback &&
-            *ref.callback)
-          ++matching_callbacks;
-      callbacks.reserve(matching_callbacks);
-      for (auto &ref : subscriptions_) {
-        if (!ref.pending_release && ref.channel == channel && ref.callback &&
-            *ref.callback) {
-          ref.initial_delivery = true;
-          callbacks.push_back(ref.callback);
-          retain_latest = retain_latest || ref.retain_latest;
-          retain_replay = retain_replay || ref.retain_replay;
-        }
-      }
-    }
-    if (!retain_replay) {
       release_string_storage(subscription.last_state);
       subscription.has_last_state = false;
-    } else {
-      retain_replay_state(channel, state);
     }
-    if (retain_latest) {
+    if (subscription.maintenance_flags & CHANNEL_RETAINED_READS) {
       subscription.cached_state.assign(state.c_str(), state.size());
       subscription.has_cached_state = true;
     } else {
@@ -697,27 +679,14 @@ class HaReadCoordinator {
     for (const auto &callback_ref : pending_reads) {
       if (owner_generation_current(callback_ref)) invoke(callback_ref.callback, state);
     }
-    if (single_callback) {
-      // Pending reads can retire/rebuild the owner or add another consumer.
-      // Validate against the current cache after their reentrant callbacks.
-      const auto &current = subscription_channels_[channel];
-      const auto index = current.maintenance_index;
-      const bool active =
-          (current.maintenance_flags & CHANNEL_SHARED)
-              ? subscription_callback_active(single_callback)
-              : index < subscriptions_.size() &&
-                    !subscriptions_[index].pending_release &&
-                    subscriptions_[index].channel == channel &&
-                    subscriptions_[index].callback == single_callback &&
-                    *single_callback;
-      if (active)
-        invoke(single_callback, state);
-    }
-    for (const auto &callback : callbacks) {
-      // An earlier callback can reset this scope while the channel snapshot is
-      // being dispatched. Skip callbacks marked by that reset, but keep the
-      // currently executing std::function alive until it returns.
-      if (subscription_callback_active(callback)) invoke(callback, state);
+    for (auto i = range.first; i != UINT32_MAX; i = subscriptions_[i].next) {
+      auto &ref = subscriptions_[i];
+      if (!ref.pending_release) {
+        ref.initial_delivery = true;
+        const auto callback = ref.callback;
+        invoke(callback, state);
+      }
+      if (i == range.last) break;
     }
   }
 
@@ -771,20 +740,12 @@ class HaReadCoordinator {
   }
 
   uint32_t active_channel_scopes(size_t channel) const {
-    const auto &entry = subscription_channels_[channel];
-    if (!(entry.maintenance_flags & CHANNEL_SHARED)) {
-      const auto index = entry.maintenance_index;
-      if (index >= subscriptions_.size())
-        return 0;
-      const auto &ref = subscriptions_[index];
-      return !ref.pending_release && ref.channel == channel && ref.callback &&
-                     *ref.callback
-                 ? ref.scope
-                 : 0;
-    }
+    const auto range = callback_range(subscription_channels_[channel]);
     uint32_t scopes = 0;
-    for (const auto &ref : subscriptions_) {
-      if (!ref.pending_release && ref.channel == channel && ref.callback && *ref.callback) scopes |= ref.scope;
+    for (auto i = range.first; i != UINT32_MAX; i = subscriptions_[i].next) {
+      const auto &ref = subscriptions_[i];
+      if (!ref.pending_release) scopes |= ref.scope;
+      if (i == range.last) break;
     }
     return scopes;
   }
@@ -793,13 +754,6 @@ class HaReadCoordinator {
     return channel < subscription_channels_.size() &&
            (subscription_channels_[channel].maintenance_flags &
             CHANNEL_RETAINED_READS);
-  }
-
-  bool subscription_callback_active(const CallbackLease &callback) const {
-    for (const auto &ref : subscriptions_) {
-      if (!ref.pending_release && ref.callback == callback && ref.callback && *ref.callback) return true;
-    }
-    return false;
   }
 
   void retain_replay_state(size_t channel, const State &state) {
@@ -824,7 +778,7 @@ class HaReadCoordinator {
 
   void mark_channel_activity() {
     for (auto &channel : subscription_channels_)
-      channel.maintenance_flags &= CHANNEL_SHARED;
+      channel.maintenance_flags = 0;
     for (const auto &ref : subscriptions_) {
       if (ref.pending_release || ref.channel >= subscription_channels_.size() ||
           !ref.callback || !*ref.callback)
@@ -853,6 +807,19 @@ class HaReadCoordinator {
 
   static void release_callback_storage(AllocatedVector<CallbackRef> &callbacks) {
     AllocatedVector<CallbackRef>().swap(callbacks);
+  }
+
+  bool request_fresh_on_channel(size_t channel) {
+    auto &entry = subscription_channels_[channel];
+    if (entry.attribute.empty() || !(entry.maintenance_flags & CHANNEL_ACTIVE)) return false;
+    if (entry.fresh_request_pending) return true;
+    const std::string_view entity_id = entry.entity_id, attribute = entry.attribute;
+    // Replies use the existing subscription dispatcher, with no additional
+    // native callback or borrowed request strings retained after this call.
+    entry.fresh_request_pending = true;
+    if (request_transport(transport_, entity_id, attribute, 0)) return true;
+    subscription_channels_[channel].fresh_request_pending = false;
+    return false;
   }
 
   // Production accepts borrowed views and encodes the request synchronously.
@@ -914,14 +881,13 @@ class HaReadCoordinator {
       if (write_index != read_index) subscriptions_[write_index] = std::move(ref);
       write_index++;
     }
-    subscriptions_.resize(write_index);
+    subscriptions_.erase(subscriptions_.begin() + write_index, subscriptions_.end());
     if (subscriptions_.empty()) AllocatedVector<SubscriptionRef>().swap(subscriptions_);
     rebuild_callback_index();
   }
 
   void rebuild_callback_index() {
-    // Reuse the remapping word outside channel reclamation. A single native
-    // consumer needs neither a global scan nor an allocated callback snapshot.
+    // Channel reclamation borrows the tail index for its old-to-new map.
     for (auto &channel : subscription_channels_) {
       channel.maintenance_index = UINT32_MAX;
       channel.maintenance_flags = 0;
@@ -931,14 +897,7 @@ class HaReadCoordinator {
       if (ref.pending_release || !ref.callback || !*ref.callback ||
           ref.channel >= subscription_channels_.size())
         continue;
-      auto &channel = subscription_channels_[ref.channel];
-      channel.maintenance_flags |=
-          CHANNEL_ACTIVE | (ref.retain_latest ? CHANNEL_RETAINED_READS : 0) |
-          (ref.retain_replay ? CHANNEL_REPLAY : 0);
-      if (channel.maintenance_index == UINT32_MAX)
-        channel.maintenance_index = static_cast<uint32_t>(i);
-      else
-        channel.maintenance_flags |= CHANNEL_SHARED;
+      index_callback(static_cast<uint32_t>(i));
     }
   }
 
@@ -965,10 +924,9 @@ class HaReadCoordinator {
   uint32_t connection_generation_ = 1;
   uint32_t next_owner_generation_ = 1;
   uint32_t next_channel_id_ = 1;
-  uint32_t channel_dispatch_depth_ = 0;
   bool channels_need_reclamation_ = false;
   bool pending_subscription_compaction_ = false;
-  uint8_t callback_depth_ = 0;
+  uint32_t callback_depth_ = 0;
   uint32_t *unique_batch_index_ = nullptr;
   size_t unique_batch_count_ = 0;
   bool unique_batch_active_ = false;

@@ -39,6 +39,8 @@ void compare(std::string_view primary, std::string_view raw) {
     media_group_append_unique(members, entity);
   const auto before = allocations;
   const bool grouped = espcontrol::pages::media_group_has_multiple(primary, raw);
+  const auto count = espcontrol::pages::media_group_member_count(primary, raw);
+  assert(count == std::min(members.size(), espcontrol::pages::MEDIA_GROUP_COUNT_LIMIT + 1));
   assert(allocations == before);
   if (grouped != (members.size() > 1)) {
     std::fprintf(stderr, "group mismatch primary=%.*s raw=%.*s\n", int(primary.size()), primary.data(),

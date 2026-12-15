@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": ["cover"],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status", "position"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "cover_mode",
       "label": "Type",
@@ -22,6 +23,14 @@
       "min": 0,
       "max": 100,
       "step": 1
+    },
+    {
+      "name": "label_display",
+      "label": "Supporting Information",
+      "kind": "choice",
+      "values": ["position", "off", "tilt", "status"],
+      "defaultValue": "position",
+      "omitDefault": true
     },
     {
       "name": "cover_tabs",
@@ -45,7 +54,7 @@
       "options": { "policy": "hook", "hook": "normalize_access_options" }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["cover_tabs"],
+    "canonicalOptionOrder": ["supporting_information", "label_display", "cover_tabs"],
     "optionHook": "normalize_access_options"
   },
   "behavior": {

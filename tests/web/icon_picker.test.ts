@@ -166,6 +166,33 @@ export function runIconPickerTests(): void {
         "The current built-in icon must stay marked as selected");
     }
 
+    {
+      const restored = [
+        "Battery 10%",
+        "Battery 40%",
+        "Battery 70%",
+        "Battery Charging 70",
+        "Lightbulb On 50",
+      ];
+      for (const name of restored) {
+        const existing = buildPicker(name);
+        existing.input.dispatch("focus");
+        const current = existing.rows().find((row) => row.labelText === name);
+        check(current?.classes.has("sp-active"), `Saved ${name} icon must stay selected`);
+
+        const picker = buildPicker("Lightbulb");
+        picker.type(name);
+        check(picker.rows()[0]?.labelText === name, `${name} must be offered on other cards`);
+        picker.key("Enter");
+        check(picker.selected[0] === name, `${name} must be selectable on other cards`);
+      }
+
+      const picker = buildPicker("Lightbulb");
+      picker.type("Lightbulb in Circle");
+      check(picker.rows()[0]?.labelText === "Lightbulb in Circle",
+        "The alternate label must remain available");
+    }
+
     // Typing a codepoint on its own offers it as a custom icon.
     {
       const picker = buildPicker("Lightbulb");

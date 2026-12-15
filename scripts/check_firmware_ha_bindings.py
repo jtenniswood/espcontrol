@@ -366,14 +366,18 @@ def firmware_action_card_availability_errors(firmware_dir: Path, root: Path) -> 
             "subscribe_action_card_display_state",
             "case Driver::PUSH:",
             '"Push %d"',
-            'ha_action_add_data(request, "slot", slot_buffer)',
-            '"esphome.push_button_pressed"',
+            'ha_send_trigger_card(label, config.entity, slot_number)',
         )
         for needle in required:
             if needle not in driver_text:
                 errors.append(
                     f"{driver_rel}: preserve shared Action state and Trigger event behavior ({needle})"
                 )
+        event_path = firmware_dir / "trigger_card_event.h"
+        event_text = event_path.read_text(encoding="utf-8") if event_path.exists() else ""
+        for needle in ('"esphome.push_button_pressed"', 'request, "slot"', 'request, "label"', 'request, "card_id"'):
+            if needle not in event_text:
+                errors.append(f"{event_path.relative_to(root)}: missing Trigger event field {needle}")
         if "register_ha_control_availability" in driver_text:
             errors.append(
                 f"{driver_rel}: keep stateless Action and Trigger cards tappable while Home Assistant availability is pending"

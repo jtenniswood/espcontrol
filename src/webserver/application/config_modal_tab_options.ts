@@ -1,3 +1,4 @@
+import { normalizeSupportingInformation } from "./card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import {
@@ -10,7 +11,7 @@ import {
     cardContractOptionDefaultValue,
     cardContractOptionSpec,
 } from "./config_option_core";
-import { normalizeCoverMode } from "./config_cover_contract";
+import { coverSupportingInformation, coverSupportsSupportingInformation, normalizeCoverMode } from "./config_cover_contract";
 export interface ConfigModalTabOptionsDependencies {
     readonly document: Document;
     readonly renderButtonSettings: () => void;
@@ -72,10 +73,11 @@ export function createConfigModalTabOptionsFeature(
         return true;
     }
     function normalizeLightControlOptions(this: any, options?: any) {
-        var tabs: any = normalizeLightControlTabs(configOptionValue(options, LIGHT_CONTROL_TABS_OPTION));
+        const tabs = normalizeLightControlTabs(configOptionValue(options, LIGHT_CONTROL_TABS_OPTION));
+        const out = normalizeSupportingInformation("light_control", options);
         return preserveCardColorOptions(options, lightControlTabsAreDefault(tabs)
-            ? ""
-            : setConfigOptionValue("", LIGHT_CONTROL_TABS_OPTION, tabs.join("|")));
+            ? out
+            : setConfigOptionValue(out, LIGHT_CONTROL_TABS_OPTION, tabs.join("|")));
     }
     function setLightControlTabs(this: any, b?: any, tabs?: any) {
         if (!b)
@@ -136,13 +138,18 @@ export function createConfigModalTabOptionsFeature(
         return tabListIsDefault(normalizeCoverControlTabs((tabs || []).join("|")), coverControlDefaultTabs());
     }
     function normalizeCoverOptions(this: any, options?: any) {
-        var tabs: any = normalizeCoverControlTabs(configOptionValue(options, COVER_CONTROL_TABS_OPTION));
-        return preserveCardColorOptions(options, coverControlTabsAreDefault(tabs)
-            ? ""
-            : setConfigOptionValue("", COVER_CONTROL_TABS_OPTION, tabs.join("|")));
+        const tabs = normalizeCoverControlTabs(configOptionValue(options, COVER_CONTROL_TABS_OPTION));
+        const detail = coverSupportingInformation(options, "modal");
+        let out = detail === "position" ? "" : setConfigOptionValue("", "label_display", detail);
+        if (!coverControlTabsAreDefault(tabs))
+            out = setConfigOptionValue(out, COVER_CONTROL_TABS_OPTION, tabs.join("|"));
+        return preserveCardColorOptions(options, out);
     }
     function normalizeCoverOptionsForMode(this: any, options?: any, mode?: any) {
-        return preserveCardColorOptions(options, normalizeCoverMode(mode, true) === "modal" ? normalizeCoverOptions(options) : "");
+        const coverMode = normalizeCoverMode(mode, true);
+        if (coverMode === "modal") return normalizeCoverOptions(options);
+        return preserveCardColorOptions(options, coverSupportsSupportingInformation(coverMode) && coverSupportingInformation(options) === "off"
+            ? setConfigOptionValue("", "label_display", "off") : "");
     }
     function setCoverControlTabs(this: any, b?: any, tabs?: any) {
         if (!b)
@@ -226,7 +233,7 @@ export function createConfigModalTabOptionsFeature(
         var defaultTabs: any = fanControlDefaultTabs();
         if (lightEntity)
             defaultTabs = defaultTabs.concat(["light"]);
-        var out: any = "";
+        var out: any = normalizeSupportingInformation("fan_control", options);
         if (lightEntity)
             out = setConfigOptionValue(out, FAN_LIGHT_ENTITY_OPTION, lightEntity);
         var effectiveTabs: any = configuredTabs ? tabs : defaultTabs;

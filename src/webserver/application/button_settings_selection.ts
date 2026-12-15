@@ -41,12 +41,12 @@ export interface ButtonSettingsSelectionDependencies {
     readonly openVoiceServicesSettings: () => void;
 }
 
-export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, clockBar: ClockBarFeature, entityState: Pick<EntityStateFeature, "entityInput" | "entityValue">, shell: Pick<ControlsShellFeature, "isConfigLocked" | "createActionButton">, statusPreview: Pick<AppStatusPreviewFeature, "clockBarItemActive" | "clockBarItemLabel" | "clockBarItems" | "isClockBarTemperatureItem" | "updateClockBarItemUi">, grid: Pick<GridFeature, "ctx">, renderQueue: ButtonSettingsRenderQueueFeature, dependencies: ButtonSettingsSelectionDependencies): ButtonSettingsSelectionFeature {
+export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, clockBar: ClockBarFeature, entityState: Pick<EntityStateFeature, "entityInput" | "entityValue">, shell: Pick<ControlsShellFeature, "isConfigLocked" | "createActionButton">, statusPreview: Pick<AppStatusPreviewFeature, "clockBarItemActive" | "clockBarItemLabel" | "clockBarItems" | "isClockBarTemperatureItem">, grid: Pick<GridFeature, "ctx">, renderQueue: ButtonSettingsRenderQueueFeature, dependencies: ButtonSettingsSelectionDependencies): ButtonSettingsSelectionFeature {
     const { document, fields: { fieldLabel, toggleRow, selectField }, renderPreview, renderButtonSettings, showSelectionMenu, openVoiceServicesSettings } = dependencies;
     const { entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton } = shell;
     const els = runtime.els;
-    const { clockBarItemActive, clockBarItemLabel, clockBarItems, isClockBarTemperatureItem, updateClockBarItemUi } = statusPreview;
+    const { clockBarItemActive, clockBarItemLabel, clockBarItems, isClockBarTemperatureItem } = statusPreview;
     const { ctx } = grid;
     const {
         primaryTemperatureEntity: primaryClockBarTemperatureEntity,
@@ -188,7 +188,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         state.settingsDraft = null;
         ctx().setSelected([]);
         state.clockBarSelectedItems = [];
-        updateClockBarItemUi();
         renderPreview();
     }
     function clearCardSelection(this: any) {
@@ -199,7 +198,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         c.setLastClicked(-1);
         state.clockBarSelectedItems = [];
         hideSettingsOverlay();
-        updateClockBarItemUi();
         renderPreview();
         renderButtonSettings();
     }
@@ -244,7 +242,6 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
         c.setLastClicked(-1);
         hideSettingsOverlay();
         state.clockBarSelectedItems = ids;
-        updateClockBarItemUi();
         renderPreview();
         renderButtonSettings();
     }

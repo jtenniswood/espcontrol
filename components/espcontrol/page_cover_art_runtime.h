@@ -136,7 +136,12 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     }
   }
   void loop() {
-    for (size_t slot = 0; slot < Slots; ++slot) maintain(slot);
+    if (!maintenance_pending_) return;
+    maintenance_pending_ = false;
+    for (size_t slot = 0; slot < Slots; ++slot) {
+      if (records_[slot].token.binding) maintenance_pending_ = true;
+      maintain(slot);
+    }
   }
 
  private:
@@ -159,6 +164,9 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     return static_cast<int32_t>(now - deadline) >= 0;
   }
   void reset(Record& record) {
+    // Binding and unbinding both pass through reset, including when a
+    // request callback replaces a slot already visited by loop().
+    maintenance_pending_ = true;
     // Keep capacity through allocation-free navigation; release unused URL
     // storage from ordinary maintenance, after all page owners activate.
     auto selected = std::move(record.selected);
@@ -190,7 +198,7 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     auto& record = records_[slot];
     const auto token = record.token;
     if (!token.binding) {
-      if (record.selected.capacity()) std::string().swap(record.selected);
+      if (record.selected.capacity() > std::string{}.capacity()) std::string().swap(record.selected);
       return;
     }
     if (!images_.owns(slot, token)) {
@@ -252,15 +260,6 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       record.deadline = now;
     }
     if (!record.dirty) return;
-    const auto signature =
-        PageCoverArtSignature::make(attribute(card, route.entity, "media_content_id", true),
-                                    attribute(card, route.entity, "media_title", true),
-                                    attribute(card, route.entity, "media_artist", true),
-                                    route.state.state_known, attribute(card, route.entity, ""));
-    if (record.signature != signature) {
-      record.signature = signature;
-      record.forced = true;
-    }
     if (!record.waiting) {
       record.waiting = true;
       record.deadline = now + 75;
@@ -268,7 +267,11 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     }
     if (!due(now, record.deadline)) return;
     const auto remote_raw = state_.read_attribute(card, route.entity, "entity_picture");
-    if (remote_raw.status != PageEntityStatus::AVAILABLE) return;
+    if (remote_raw.status != PageEntityStatus::AVAILABLE) {
+      // A picture report, route change, reconnect or refresh will wake this binding.
+      record.dirty = record.waiting = false;
+      return;
+    }
     const auto base = environment_.base_url();
     const auto remote = PageArtworkUrl::join(base, remote_raw.value.substr(0, 4096));
     if (remote.empty()) {
@@ -280,6 +283,15 @@ class PageCoverArtRuntime final : public PageEntityObserver {
     if (!record.retry_selected && local_raw.status != PageEntityStatus::AVAILABLE &&
         !due(now, record.deadline + 300))
       return;
+    const auto signature =
+        PageCoverArtSignature::make(attribute(card, route.entity, "media_content_id", true),
+                                    attribute(card, route.entity, "media_title", true),
+                                    attribute(card, route.entity, "media_artist", true),
+                                    route.state.state_known, attribute(card, route.entity, ""));
+    if (record.signature != signature) {
+      record.signature = signature;
+      record.forced = true;
+    }
     const auto local = PageArtworkUrl::join(base, local_raw.status == PageEntityStatus::AVAILABLE
                                                       ? local_raw.value.substr(0, 4096)
                                                       : std::string_view{});
@@ -323,5 +335,6 @@ class PageCoverArtRuntime final : public PageEntityObserver {
   PageCoverArtEnvironment& environment_;
   std::array<Record, Slots> records_{};
   uint64_t revision_{0};
+  bool maintenance_pending_{false};
 };
 }  // namespace espcontrol::pages

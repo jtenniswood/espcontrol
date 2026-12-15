@@ -224,19 +224,15 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
        : slot(slot), store(store), count_limit(count), names_limit(names),
          channels_limit(channels), lookup(lookup), lookup_size(lookup_size),
          edge_lookup(edge_lookup), edge_lookup_size(edge_lookup_size) {}
-   bool add(CardId card, std::string_view entity,
-            std::string_view attribute) override {
-     if (!valid || card >= store.card_count() ||
-         entity.empty() || !valid_name(entity) || !valid_name(attribute))
-       return valid = false;
+   size_t find_channel(std::string_view entity, std::string_view attribute, size_t &bucket) const {
      const auto matches = [&](size_t channel) {
        const auto &entry = slot.channels[channel];
        return std::string_view(slot.names + entry.entity_offset,
                                entry.entity_size) == entity &&
-              std::string_view(slot.names + entry.attribute_offset,
+              std::string_view(slot.names + entry.attribute_offset(),
                                entry.attribute_size) == attribute;
      };
-     size_t channel = slot.channel_count, bucket = 0;
+     size_t channel = slot.channel_count;
      if (lookup != nullptr) {
        bucket = channel_hash(entity, attribute) & (lookup_size - 1);
        while (lookup[bucket] != UINT32_MAX) {
@@ -251,6 +247,20 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
          if (matches(channel))
            break;
      }
+     return channel;
+   }
+   void observe_existing_state(std::string_view entity, uint16_t mask) override {
+     size_t bucket = 0;
+     const auto channel = find_channel(entity, {}, bucket);
+     if (channel != slot.channel_count) slot.channels[channel].observers |= mask;
+   }
+   bool add(CardId card, std::string_view entity,
+            std::string_view attribute) override {
+     if (!valid || card >= store.card_count() ||
+         entity.empty() || !valid_name(entity) || !valid_name(attribute))
+       return valid = false;
+     size_t bucket = 0;
+     const auto channel = find_channel(entity, attribute, bucket);
      if (channel == slot.channel_count) {
        size_t bytes = entity.size();
        if (channel >= channels_limit || !add_size(bytes, attribute.size()) ||
@@ -262,7 +272,6 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
        std::memcpy(slot.names + slot.names_used, entity.data(), entity.size());
        slot.names_used += entity.size();
        slot.names[slot.names_used++] = '\0';
-       entry.attribute_offset = static_cast<uint32_t>(slot.names_used);
        entry.attribute_size = static_cast<uint32_t>(attribute.size());
        if (!attribute.empty())
          std::memcpy(slot.names + slot.names_used, attribute.data(),
@@ -411,6 +420,7 @@ bool PageEntityStateRuntime::prepare(const PageStore &store) {
     // setup.
   if (!index_dependencies(slot))
     return fail();
+  index_attributes(slot, store);
   if (!subscriptions_.prepare_batch(slot.subscription_batch, &slot,
                                     slot.revision, slot.channel_count, deliver))
     return fail();
@@ -426,7 +436,7 @@ bool PageEntityStateRuntime::prepare(const PageStore &store) {
       const auto &entry = source.channels[channel];
       return std::pair<std::string_view, std::string_view>{
           {source.names + entry.entity_offset, entry.entity_size},
-          {source.names + entry.attribute_offset, entry.attribute_size}};
+          {source.names + entry.attribute_offset(), entry.attribute_size}};
     };
     if (old != nullptr && old->channel_count > 16) {
       if (!add_size(preparation_scratch_bytes_, old->channel_count,
@@ -511,7 +521,7 @@ bool PageEntityStateRuntime::prepare(const PageStore &store) {
   for (size_t i = 0; i < slot.channel_count; ++i) {
     const auto &entry = slot.channels[i];
     synchronize_connection();
-    if (!subscriptions_.subscribe(slot.names + entry.entity_offset, slot.names + entry.attribute_offset,
+    if (!subscriptions_.subscribe(slot.names + entry.entity_offset, slot.names + entry.attribute_offset(),
           &slot, slot.revision, static_cast<uint32_t>(i), deliver)) return fail();
   }
   return true;
@@ -548,6 +558,35 @@ bool PageEntityStateRuntime::index_dependencies(Slot &slot) {
   return true;
 }
 
+// Tiny cards need fewer comparisons than a hash computation. Larger cards
+// use one bucket per declared edge, with full key comparison on collisions.
+namespace {
+bool indexed_row(size_t count) { return count > 4 && count <= UINT16_MAX; }
+}
+void PageEntityStateRuntime::index_attributes(Slot &slot, const PageStore &store) {
+  if (!slot.edge_count) return;
+  for (size_t card = 0; card < slot.card_count; ++card) {
+    const size_t begin = slot.card_offsets[card];
+    const size_t count = slot.card_offsets[card + 1] - begin;
+    if (!count) continue;
+    auto *row = slot.edges + begin;
+    const auto mask = source_.observer_mask(store, static_cast<CardId>(card));
+    for (size_t i = 0; i < count; ++i)
+      slot.channels[row[i].channel].observers |= mask;
+    if (!indexed_row(count)) continue;
+    for (size_t i = 0; i < count; ++i) row[i].head = UINT16_MAX;
+    // Entry zero is checked directly, before hashing.
+    for (size_t i = 1; i < count; ++i) {
+      const auto &entry = slot.channels[row[i].channel];
+      const auto hash = channel_hash({slot.names + entry.entity_offset, entry.entity_size},
+                                     {slot.names + entry.attribute_offset(), entry.attribute_size});
+      auto &head = row[hash % count].head;
+      row[i].next = head;
+      head = static_cast<uint16_t>(i);
+    }
+  }
+}
+
 void PageEntityStateRuntime::release_slot(int index) {
   if (index < 0) return;
   auto &slot = slots_[index];
@@ -574,15 +613,35 @@ void PageEntityStateRuntime::activate_prepared(uint32_t generation) {
   advance_revision();
 }
 
+// Only nonempty values belong to the chain. Traverse backwards from the
+// packed tail so alternating hot values touch only the neighbours they move.
+void PageEntityStateRuntime::resize_links(Slot &slot, Channel &entry, size_t size) {
+  const auto index = static_cast<uint32_t>(&entry - slot.channels);
+  if (!entry.value_size) {
+    if (size) {
+      entry.previous_value = slot.last_value;
+      slot.last_value = index;
+    }
+    return;
+  }
+  auto *link = &slot.last_value;
+  while (*link != index) {
+    auto &other = slot.channels[*link];
+    other.value_offset = static_cast<uint32_t>(other.value_offset - entry.value_size + size);
+    link = &other.previous_value;
+  }
+  if (!size) {
+    *link = entry.previous_value;
+    entry.previous_value = UINT32_MAX;
+  }
+}
+
 void PageEntityStateRuntime::remove_value(Slot &slot, Channel &channel) {
   const size_t offset = channel.value_offset, bytes = channel.value_size;
   if (bytes != 0) {
     std::memmove(slot.values + offset, slot.values + offset + bytes, slot.values_used - offset - bytes);
     slot.values_used -= bytes;
-    for (size_t i = 0; i < slot.channel_count; ++i) {
-      auto &other = slot.channels[i];
-      if (other.value_size != 0 && other.value_offset > offset) other.value_offset -= bytes;
-    }
+    resize_links(slot, channel, 0);
   }
   channel.value_offset = 0;
   channel.value_size = 0;
@@ -601,13 +660,13 @@ bool PageEntityStateRuntime::receive(Slot &slot, uint32_t revision,
   }
   synchronize_connection();
   auto &entry = slot.channels[channel];
-  const std::string_view attribute(slot.names+entry.attribute_offset,entry.attribute_size);
-  if(observer_)observer_->observed_update(slot.generation,
+  const std::string_view attribute(slot.names+entry.attribute_offset(),entry.attribute_size);
+  if(observer_)observer_->observed_channel(entry.observers, slot.generation,
       {slot.names+entry.entity_offset,entry.entity_size},attribute,value,copied,
       entry.status==PageEntityStatus::AVAILABLE
           ? std::string_view(slot.values+entry.value_offset,entry.value_size) : std::string_view{});
   if(attribute=="current_position"||attribute=="current_tilt_position") {
-    uint8_t percent;if(parse_bounded_percent(value,percent)){entry.percent=percent;entry.percent_known=true;}
+    parse_bounded_percent(value, entry.percent);
   }
   if (entry.status == PageEntityStatus::AVAILABLE &&
       entry.value_size == value.size() &&
@@ -643,6 +702,11 @@ bool PageEntityStateRuntime::receive(Slot &slot, uint32_t revision,
     entry.status = PageEntityStatus::EXHAUSTED;
     return false;
   }
+  // Move a changing external value to the end once. Subsequent size changes
+  // reuse the pool tail without shifting neighbours or scanning their offsets.
+  // Keep borrowed input in place until the overlap-safe copy below.
+  if (!borrowed && entry.value_size && entry.value_offset + entry.value_size != slot.values_used)
+    remove_value(slot, entry);
   const size_t offset =
       entry.value_size == 0 ? slot.values_used : entry.value_offset;
   const size_t tail = offset + entry.value_size;
@@ -675,17 +739,7 @@ bool PageEntityStateRuntime::receive(Slot &slot, uint32_t revision,
       std::memmove(slot.values + offset, value.data(), value.size());
     }
   }
-  // Appending an initial/copied value or resizing the final packed value
-  // moves no neighbours. Avoid rescanning every channel for each copied key.
-  if (tail != slot.values_used) {
-    for (size_t i = 0; i < slot.channel_count; ++i) {
-      auto &other = slot.channels[i];
-      if (&other != &entry && other.value_size != 0 &&
-          other.value_offset >= tail)
-        other.value_offset = static_cast<uint32_t>(
-            other.value_offset - entry.value_size + value.size());
-    }
-  }
+  resize_links(slot, entry, value.size());
   entry.value_offset = static_cast<uint32_t>(offset);
   entry.value_size = static_cast<uint32_t>(value.size());
   slot.values_used = required;
@@ -725,11 +779,13 @@ void PageEntityStateRuntime::invalidate_disconnected_state() {
   connection_generation_ = subscriptions_.connection_generation();
   for (auto &slot : slots_) {
     slot.values_used = 0;
+    slot.last_value = UINT32_MAX;
     for (size_t i = 0; i < slot.channel_count; ++i) {
       auto &entry = slot.channels[i];
       entry.value_offset = entry.value_size = 0;
       entry.status = PageEntityStatus::UNKNOWN;
-      entry.percent_known=false;
+      entry.previous_value = UINT32_MAX;
+      entry.percent = UINT8_MAX;
       entry.revision = revision;
     }
   }
@@ -772,9 +828,35 @@ PageEntityValue PageEntityStateRuntime::dependency(ConfigurationHandle card, siz
   if (card.index >= slot.card_count || slot.edge_count == 0) return {};
   const size_t begin = slot.card_offsets[card.index], end = slot.card_offsets[card.index + 1];
   if (ordinal >= end - begin) return {};
-  const auto &entry = slot.channels[slot.edges[begin + ordinal].channel];
+  return value_of(slot, slot.channels[slot.edges[begin + ordinal].channel]);
+}
+PageEntityValue PageEntityStateRuntime::read_attribute(ConfigurationHandle card, std::string_view entity,
+                                                       std::string_view attribute) {
+  const size_t count = dependency_count(card);
+  if (!count) return {};
+  synchronize_connection();
+  const auto &slot = slots_[active_];
+  const auto *row = slot.edges + slot.card_offsets[card.index];
+  const auto matches = [&](const Channel &entry) {
+    return entry.attribute_size == attribute.size() && entry.entity_size == entity.size() &&
+           std::string_view(slot.names + entry.attribute_offset(), entry.attribute_size) == attribute &&
+           std::string_view(slot.names + entry.entity_offset, entry.entity_size) == entity;
+  };
+  // Most drivers declare their primary state first.
+  const auto &first = slot.channels[row[0].channel];
+  if (matches(first)) return value_of(slot, first);
+  const bool indexed = indexed_row(count);
+  size_t i = indexed ? row[channel_hash(entity, attribute) % count].head : 1;
+  while (i < count) {
+    const auto &entry = slot.channels[row[i].channel];
+    if (matches(entry)) return value_of(slot, entry);
+    i = indexed ? row[i].next : i + 1;
+  }
+  return {};
+}
+PageEntityValue PageEntityStateRuntime::value_of(const Slot &slot, const Channel &entry) {
   return {entry.status, {slot.names + entry.entity_offset, entry.entity_size},
-      {slot.names + entry.attribute_offset, entry.attribute_size},
+      {slot.names + entry.attribute_offset(), entry.attribute_size},
       {slot.values + entry.value_offset, entry.value_size}, entry.revision};
 }
 std::optional<uint8_t> PageEntityStateRuntime::last_percent(ConfigurationHandle card,size_t ordinal) {
@@ -784,7 +866,7 @@ std::optional<uint8_t> PageEntityStateRuntime::last_percent(ConfigurationHandle 
   const auto begin=slot.card_offsets[card.index],end=slot.card_offsets[card.index+1];
   if(ordinal>=end-begin)return std::nullopt;
   const auto &entry=slot.channels[slot.edges[begin+ordinal].channel];
-  return entry.percent_known?std::optional<uint8_t>(entry.percent):std::nullopt;
+  return entry.percent == UINT8_MAX ? std::nullopt : std::optional<uint8_t>(entry.percent);
 }
 PageEntityMemory PageEntityStateRuntime::memory() const {
   auto result = memory_;

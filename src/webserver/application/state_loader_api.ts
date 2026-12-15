@@ -1,3 +1,4 @@
+import { eventStreamEnabled } from "../api/panel_fetch";
 import { state } from "../state/app_instance";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { ENTITY_CATALOG } from "../generated/entity_catalog";
@@ -7,9 +8,12 @@ import type { ApplicationLayoutState } from "./application_context";
 import {
     FIRMWARE_VERSION_METADATA_PATH,
     firmwareInfoFromPublicManifest,
+    firmwareReleaseChannelPaths,
+    parseFirmwareReleaseChannel,
     firmwareInfosFromPublicVersions,
     firmwareVersionFromMetadata,
     publicFirmwareManifestUrl,
+    installedFirmwareChannelPath,
     publicFirmwareVersionsUrl,
 } from "./firmware_metadata";
 import type { ScreensaverTimeoutFeature } from "./screensaver_timeout";
@@ -47,6 +51,7 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
     const { applyState: applyScreensaverTimeoutState } = screensaverTimeout;
     const { render: renderFirmwareVersion, set: setFirmwareVersion } = firmwareVersion;
     const {
+        setReleaseChannel,
         setPublicInfo: setPublicFirmwareInfo,
         setPublicVersions: setPublicFirmwareVersions,
         setInfo: setFirmwareUpdateInfo,
@@ -60,14 +65,6 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
         syncUi: syncC6FirmwareUi,
     } = c6Firmware;
     // ── State Loader API ──────────────────────────────────────────────────
-    function eventStreamEnabled(this: any) {
-        try {
-            return new URLSearchParams(window.location.search).get("events") === "1";
-        }
-        catch (_) {
-            return false;
-        }
-    }
     function cardStateEntities(this: any) {
         return entityStateItems(ENTITY_CATALOG.groups.card)
             .concat(entityStateItemsForSlots(ENTITY_CATALOG.groups.card_slot));
@@ -159,8 +156,10 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
             catch (error) { if (pending === initialRead) throw error; }
         } while (pending !== initialRead);
     }
+    let firmwareFeedRefresh = 0;
     function refreshFirmwareVersion(this: any): Promise<void> {
-        var pending: any = 13;
+        const feedRefresh = ++firmwareFeedRefresh;
+        let pending = 13;
         let completeRefresh!: () => void;
         const completed = new Promise<void>(resolve => { completeRefresh = resolve; });
         if (!state.firmwareVersion) {
@@ -178,12 +177,31 @@ export function createStateLoaderFeature(runtime: UiRuntimeState, layout: Applic
         getJsonQuietly(FIRMWARE_VERSION_METADATA_PATH, function (this: any, d?: any) {
             setFirmwareVersion(firmwareVersionFromMetadata(d));
         }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
-        getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-            setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
-        }, { credentials: "omit" }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
-        getJsonQuietly(publicFirmwareVersionsUrl(), function (this: any, d?: any) {
-            setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d));
-        }, { credentials: "omit" }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
+        getJsonFirst([installedFirmwareChannelPath]).then(data => {
+            if (feedRefresh === firmwareFeedRefresh) firmwareVersion.setInstalledRelease(data?.value ?? data?.state);
+        }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
+        // The device owns the setting. Choose the public feed only after
+        // reading it, and drop responses for a channel that has since changed.
+        getJsonFirst(firmwareReleaseChannelPaths).then(data => {
+            if (feedRefresh !== firmwareFeedRefresh) return;
+            const channel = parseFirmwareReleaseChannel(data?.value ?? data?.state);
+            if (channel || !state.firmwareReleaseChannel) setReleaseChannel(channel);
+            const selected = state.firmwareReleaseChannel;
+            const manifest = publicFirmwareManifestUrl(selected);
+            const versions = publicFirmwareVersionsUrl(selected);
+            const standardHistory = publicFirmwareVersionsUrl("Latest");
+            return Promise.all([
+                getJsonQuietly(manifest, undefined, { credentials: "omit" }),
+                getJsonQuietly(versions, undefined, { credentials: "omit" }),
+                selected && selected !== "Latest" ? getJsonQuietly(standardHistory, undefined, { credentials: "omit" }) : null,
+            ]).then(([manifestData, versionsData, historyData]) => {
+                if (feedRefresh !== firmwareFeedRefresh || state.firmwareReleaseChannel !== selected) return;
+                if (!setPublicFirmwareVersions(firmwareInfosFromPublicVersions(versionsData, versions),
+                    firmwareInfosFromPublicVersions(historyData, standardHistory)))
+                    setPublicFirmwareInfo(firmwareInfoFromPublicManifest(manifestData, manifest));
+                renderFirmwareUpdateStatus();
+            });
+        }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);
         getJsonFirst(entityDetailPaths("text_sensor", entityLookupNames("firmware_version")), function (this: any, d?: any) {
             setFirmwareVersion(d.state || d.value);
         }).then(finishFirmwareVersionRefresh, finishFirmwareVersionRefresh);

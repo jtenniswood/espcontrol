@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": [],
   "options": [
+    {"name": "show_status", "label": "Show Status", "kind": "flag", "omitDefault": true},
     {"name": "screensaver_on_lock", "label": "Screensaver on lock", "kind": "flag", "omitDefault": true}
   ],
   "normalization": {
@@ -14,7 +15,7 @@
       "type": { "policy": "default", "value": "screen_lock" },
       "precision": { "policy": "clear" }, "options": { "policy": "keep" }
     },
-    "unknownOptions": "drop", "canonicalOptionOrder": ["screensaver_on_lock"]
+    "unknownOptions": "drop", "canonicalOptionOrder": ["screensaver_on_lock", "show_status"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Lock", "icon_on": "Lock Open",

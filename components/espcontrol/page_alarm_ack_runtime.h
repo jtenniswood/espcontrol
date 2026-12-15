@@ -37,6 +37,7 @@ class PageAlarmAckRuntime final : public PageRuntimeResources, public PageEntity
   void cancel_pin(ConfigurationHandle, uint64_t opening);
   void loop();
   PageAlarmFailure take_failure();
+  PageAlarmFailure take_pending_failure();  // After loop() in the same pass.
   bool pending(ConfigurationHandle) const;
   PageAlarmAckMemory memory() const;
 

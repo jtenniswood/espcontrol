@@ -160,6 +160,7 @@ export function registerLockCardTypes(
                 label: label,
                 iconFallback: lockModeDefaultIcon(mode),
                 badge: LOCK_CARD_METADATA.preview.badge,
+                sublabel: lockCommandMode(mode) ? undefined : "Locked",
             });
         },
     });

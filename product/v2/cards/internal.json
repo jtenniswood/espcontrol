@@ -3,6 +3,7 @@
   "allowInSubpage": true,
   "domains": [],
   "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true},
     {
       "name": "internal_mode",
       "label": "Mode",
@@ -27,7 +28,7 @@
       "type": { "policy": "default", "value": "internal" },
       "precision": { "policy": "keep" }, "options": { "policy": "clear" }
     },
-    "unknownOptions": "drop", "canonicalOptionOrder": []
+    "unknownOptions": "drop", "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Lightbulb Outline", "icon_on": "Lightbulb",

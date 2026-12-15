@@ -240,18 +240,14 @@ void AsyncWebServer::begin() {
   // P4 panels can overflow the ESP-IDF default while serving entity details.
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
 #if defined(CONFIG_IDF_TARGET_ESP32S3)
-  // The S3 display has a much smaller internal-heap margin than P4 panels.
-  // Keep the configuration UI available while returning 4 KiB to the
-  // artwork/networking paths.
+  // Keep the smaller S3 stack for artwork and networking.
   config.stack_size = 12288;
-  config.max_open_sockets = 3;
 #else
   config.stack_size = 16384;
-  // Keep browser bursts from opening several web sessions at once. The config
-  // UI fetches details sequentially, so two client sockets are enough and leave
-  // more internal heap available for LVGL/display work on P4 panels.
-  config.max_open_sockets = 5;
 #endif
+  // Two live tabs each use a stream and a read socket. A reload can open
+  // a replacement connection before the previous one has closed.
+  config.max_open_sockets = 5;
   config.backlog_conn = 2;
   ESP_LOGI(TAG, "HTTP server policy: stack=%u sockets=%u", (unsigned) config.stack_size,
            (unsigned) config.max_open_sockets);
@@ -493,7 +489,33 @@ void AsyncWebServerRequest::redirect(const std::string &url) {
   httpd_resp_send(*this, nullptr, 0);
 }
 
-void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code, const char *content_type) {
+AsyncWebServerResponse *AsyncWebServerRequest::beginResponse(int code, const char *content_type, const uint8_t *data,
+                                                            size_t data_size) {
+  const char *etag = nullptr;
+#if defined(USE_WEBSERVER_JS_INCLUDE) && defined(ESPCONTROL_EDITOR_ETAG)
+  // ESPHome has already routed and authenticated this response. Only the
+  // embedded script may be reused, never configuration, HTML or error pages.
+  if (code == 200 && method() == HTTP_GET && data == ESPHOME_WEBSERVER_JS_INCLUDE) {
+    etag = ESPCONTROL_EDITOR_ETAG;
+    char validator[sizeof(ESPCONTROL_EDITOR_ETAG)];
+    const size_t length = get_header_to("If-None-Match", validator);
+    // Browsers return our single weak tag. A missing, stale or oversized
+    // validator safely falls back to the complete script.
+    if (length == sizeof(validator) - 1 && memcmp(validator, etag, length) == 0) {
+      code = 304;
+      // IDF writes Content-Length from data_size and only sends a body for
+      // non-null data. A 304 must advertise the same length as the full 200.
+      data = nullptr;
+    }
+  }
+#endif
+  auto *res = new AsyncWebServerResponseProgmem(this, data, data_size);  // NOLINT(cppcoreguidelines-owning-memory)
+  init_response_(res, code, content_type, etag);
+  return res;
+}
+
+void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code, const char *content_type,
+                                           const char *etag) {
   // Set status code. Keep the complete set used by custom handlers here; the
   // old adapter silently converted every less-common status to HTTP 500,
   // which made structured catalog errors indistinguishable from server bugs.
@@ -513,6 +535,9 @@ void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code
       break;
     case 200:
       status = HTTPD_200;
+      break;
+    case 304:
+      status = "304 Not Modified";
       break;
     case 404:
       status = HTTPD_404;
@@ -542,7 +567,12 @@ void AsyncWebServerRequest::init_response_(AsyncWebServerResponse *rsp, int code
     httpd_resp_set_type(*this, content_type);
   }
   httpd_resp_set_hdr(*this, "Accept-Ranges", "none");
-  apply_no_cache_headers(*this);
+  if (etag) {
+    httpd_resp_set_hdr(*this, "Cache-Control", "private, no-cache");
+    httpd_resp_set_hdr(*this, "ETag", etag);
+  } else {
+    apply_no_cache_headers(*this);
+  }
 
   for (const auto &header : DefaultHeaders::Instance().headers_) {
     httpd_resp_set_hdr(*this, header.name, header.value);
@@ -1027,33 +1057,30 @@ void AsyncWebServerResponse::addHeader(const char *name, const char *value) {
   httpd_resp_set_hdr(*this->req_, name, value);
 }
 
-void AsyncResponseStream::print(float value) {
-  // Use stack buffer to avoid temporary string allocation
-  // Size: sign (1) + digits (10) + decimal (1) + precision (6) + exponent (5) + null (1) = 24, use 32 for safety
-  char buf[32];
-  int len = snprintf(buf, sizeof(buf), "%f", value);
-  this->content_.append(buf, len);
-}
+void AsyncResponseStream::print(float value) { this->printf("%f", value); }
 
 void AsyncResponseStream::printf(const char *fmt, ...) {
+  // Most fields (including individual Wi-Fi scan results) fit in one pass.
+  // snprintf returns the required length even when its output was truncated.
+  char buffer[96];
   va_list args;
-
   va_start(args, fmt);
-  const int length = vsnprintf(nullptr, 0, fmt, args);
+  const int length = vsnprintf(buffer, sizeof(buffer), fmt, args);
   va_end(args);
-  if (length < 0) {
+  if (length <= 0)
+    return;
+  if (static_cast<size_t>(length) < sizeof(buffer)) {
+    content_.append(buffer, length);
     return;
   }
 
-  std::string str;
-  str.resize(length + 1);
-
+  // Format longer fields directly into the response, including space for NUL.
+  const size_t offset = content_.size();
+  content_.resize(offset + length + 1);
   va_start(args, fmt);
-  vsnprintf(str.data(), str.size(), fmt, args);
+  const int written = vsnprintf(content_.data() + offset, length + 1, fmt, args);
   va_end(args);
-  str.resize(length);
-
-  this->print(str);
+  content_.resize(written == length ? offset + length : offset);
 }
 
 #ifdef USE_WEBSERVER
@@ -1085,7 +1112,7 @@ bool AsyncEventSource::loop() {
   for (size_t i = 0; i < this->sessions_.size();) {
     auto *ses = this->sessions_[i];
     // If the session has a dead socket (marked by destroy callback)
-    if (ses->fd_.load() == 0 && !ses->close_work_pending_.load()) {
+    if (ses->fd_.load() == 0 && !ses->close_work_pending_.load() && !ses->lru_work_pending_.load()) {
       ESP_LOGD(TAG, "Removing dead event source session");
       delete ses;  // NOLINT(cppcoreguidelines-owning-memory)
       // Remove by swapping with last element (O(1) removal, order doesn't matter for sessions)
@@ -1110,9 +1137,12 @@ void AsyncEventSource::try_send_nodefer(const char *message, size_t message_len,
 
 void AsyncEventSource::deferrable_send_state(void *source, const char *event_type,
                                              message_generator_t *message_generator) {
-  // Skip if no connected clients to avoid unnecessary processing
-  if (this->empty())
+  // ESPHome sends each iterator's initial details through this shared source.
+  // A second tab must not replay the full listing to already connected tabs.
+  if (this->listing_session_ && event_type && strcmp(event_type, "state_detail_all") == 0) {
+    this->listing_session_->deferrable_send_state(source, event_type, message_generator);
     return;
+  }
   for (auto *ses : this->sessions_) {
     if (ses->fd_.load() != 0) {  // Skip dead sessions
       ses->deferrable_send_state(source, event_type, message_generator);
@@ -1168,12 +1198,6 @@ AsyncEventSourceResponse::AsyncEventSourceResponse(const AsyncWebServerRequest *
 #endif
 
   this->entities_iterator_.begin(ws->include_internal_);
-
-  // just dump them all up-front and take advantage of the deferred queue
-  //     on second thought that takes too long, but leaving the commented code here for debug purposes
-  // while(!this->entities_iterator_.completed()) {
-  //  this->entities_iterator_.advance();
-  //}
 }
 
 void AsyncEventSourceResponse::destroy(void *ptr) {
@@ -1186,17 +1210,21 @@ void AsyncEventSourceResponse::destroy(void *ptr) {
   // shutdown() before close() to prevent lwIP race conditions
 }
 
-// helper for allowing only unique entries in the queue
 void AsyncEventSourceResponse::deq_push_back_with_dedup_(void *source, message_generator_t *message_generator) {
-  DeferredEvent item(source, message_generator);
-
-  // Use range-based for loop instead of std::find_if to reduce template instantiation overhead and binary size
-  for (auto &event : this->deferred_queue_) {
-    if (event == item) {
-      return;  // Already in queue, no need to update since items are equal
-    }
+  const DeferredEvent item(source, message_generator);
+  // Only unsent entries can absorb a new update. A source already delivered
+  // during this backlog must be able to join the end of the queue again.
+  for (size_t i = deferred_head_; i < deferred_queue_.size(); ++i) {
+    if (deferred_queue_[i] == item)
+      return;
   }
-  this->deferred_queue_.push_back(item);
+  // Reuse consumed slots before growing the vector, without shifting every
+  // remaining item after every send.
+  if (deferred_head_ && deferred_queue_.size() == deferred_queue_.capacity()) {
+    deferred_queue_.erase(deferred_queue_.begin(), deferred_queue_.begin() + deferred_head_);
+    deferred_head_ = 0;
+  }
+  deferred_queue_.push_back(item);
 }
 
 json::SerializationBuffer<> AsyncEventSourceResponse::generate_state_json_(void *source,
@@ -1212,16 +1240,37 @@ json::SerializationBuffer<> AsyncEventSourceResponse::generate_state_json_(void 
 }
 
 void AsyncEventSourceResponse::process_deferred_queue_() {
-  while (this->fd_.load() != 0 && !this->close_requested_ && !deferred_queue_.empty()) {
-    DeferredEvent &de = deferred_queue_.front();
-    auto message = this->generate_state_json_(de.source_, de.message_generator_);
-    if (this->try_send_nodefer(message.c_str(), message.size(), "state")) {
-      // O(n) but memory efficiency is more important than speed here which is why std::vector was chosen
-      deferred_queue_.erase(deferred_queue_.begin());
-    } else {
-      break;
+  for (size_t sent = 0; sent < MAX_STATES_PER_LOOP && !deferred_queue_.empty() && ready_to_send_(); ++sent) {
+    const DeferredEvent item = deferred_queue_[deferred_head_];
+    auto message = generate_state_json_(item.source_, item.message_generator_);
+    if (!try_send_nodefer(message.c_str(), message.size(), "state"))
+      return;
+    if (++deferred_head_ == deferred_queue_.size()) {
+      deferred_queue_.clear();
+      deferred_head_ = 0;
     }
   }
+}
+
+// IDF tracks incoming requests, so a healthy stream otherwise ages out
+// before an idle keep-alive connection. Only httpd may touch its session table.
+void AsyncEventSourceResponse::refresh_lru_() {
+  const uint32_t now = millis();
+  if (now - last_lru_refresh_ms_ < LRU_REFRESH_INTERVAL_MS || lru_work_pending_.load())
+    return;
+  last_lru_refresh_ms_ = now;
+  lru_work_pending_.store(true);
+  if (httpd_queue_work(hd_, refresh_lru_callback_, this) != ESP_OK)
+    lru_work_pending_.store(false);
+}
+
+void AsyncEventSourceResponse::refresh_lru_callback_(void *arg) {
+  auto *rsp = static_cast<AsyncEventSourceResponse *>(arg);
+  const int fd = rsp->fd_.load();
+  if (fd != 0 && httpd_sess_get_ctx(rsp->hd_, fd) == rsp)
+    httpd_sess_update_lru_counter(rsp->hd_, fd);
+  // The main loop may delete the response as soon as this flag clears.
+  rsp->lru_work_pending_.store(false);
 }
 
 void AsyncEventSourceResponse::close_() {
@@ -1310,16 +1359,31 @@ void AsyncEventSourceResponse::loop() {
     this->close_();
     return;
   }
+  // Retry a partial send once per loop. While blocked, leave queued state
+  // lazy and pause the initial listing instead of accumulating more work.
   process_buffer_();
-  if (this->fd_.load() == 0 || this->close_requested_) {
+  if (!ready_to_send_())
+    return;
+  // Leave blocked clients eligible for eviction.
+  refresh_lru_();
+  if (!deferred_queue_.empty()) {
+    process_deferred_queue_();
+    if (!ready_to_send_() || !entities_iterator_.completed())
+      return;
+  }
+  if (!entities_iterator_.completed()) {
+    // Slow display loops otherwise stretch a full listing over tens of seconds.
+    // Stop between individual entries as soon as the socket stops accepting data.
+    server_->listing_session_ = this;
+    for (size_t step = 0; step < MAX_STATES_PER_LOOP && ready_to_send_() && !entities_iterator_.completed(); ++step)
+      entities_iterator_.try_advance(1);
+    server_->listing_session_ = nullptr;
     return;
   }
-  process_deferred_queue_();
   // Native-only edits may leave every compatibility text entity unchanged.
   // Retry under backpressure and coalesce to the newest durable generation.
   uint32_t generation = 0;
-  if (this->fd_.load() != 0 && !this->close_requested_ && this->entities_iterator_.completed() &&
-      espcontrol_native_configuration_generation &&
+  if (espcontrol_native_configuration_generation &&
       espcontrol_native_configuration_generation(&generation) &&
       (!configuration_generation_sent_ || configuration_generation_ != generation)) {
     char message[40];
@@ -1329,20 +1393,12 @@ void AsyncEventSourceResponse::loop() {
       configuration_generation_sent_ = true;
     }
   }
-  if (this->fd_.load() != 0 && !this->close_requested_ && !this->entities_iterator_.completed())
-    this->entities_iterator_.try_advance(1);
 }
 
 bool AsyncEventSourceResponse::try_send_nodefer(const char *message, size_t message_len, const char *event, uint32_t id,
                                                 uint32_t reconnect) {
-  if (this->fd_.load() == 0 || this->close_requested_) {
+  if (!ready_to_send_())
     return false;
-  }
-  process_buffer_();
-  if (this->fd_.load() == 0 || this->close_requested_ || !event_buffer_.empty()) {
-    // there is still pending event data to send first
-    return false;
-  }
 
   // 8 spaces are standing in for the hexidecimal chunk length to print later
   const char chunk_len_header[] = "        " CRLF_STR;
@@ -1475,39 +1531,27 @@ void AsyncEventSourceResponse::deferrable_send_state(void *source, const char *e
   if (this->fd_.load() == 0 || this->close_requested_) {
     return;
   }
-  // allow all json "details_all" to go through before publishing bare state events, this avoids unnamed entries showing
-  // up in the web GUI and reduces event load during initial connect
-  if (!this->entities_iterator_.completed() && 0 != strcmp(event_type, "state_detail_all"))
+  if (!source || !event_type || !message_generator)
     return;
-
-  if (source == nullptr)
-    return;
-  if (event_type == nullptr)
-    return;
-  if (message_generator == nullptr)
-    return;
-
-  if (0 != strcmp(event_type, "state_detail_all") && 0 != strcmp(event_type, "state")) {
-    ESP_LOGE(TAG, "Can't defer non-state event");
-  }
-
-  process_buffer_();
-  process_deferred_queue_();
-
-  if (this->fd_.load() == 0 || this->close_requested_) {
-    return;
-  }
-  if (!event_buffer_.empty() || !deferred_queue_.empty()) {
-    // outgoing event buffer or deferred queue still not empty which means downstream tcp send buffer full, no point
-    // trying to send first
-    deq_push_back_with_dedup_(source, message_generator);
-  } else {
-    auto message = this->generate_state_json_(source, message_generator);
-    if (!this->try_send_nodefer(message.c_str(), message.size(), "state") &&
-        this->fd_.load() != 0 && !this->close_requested_) {
-      deq_push_back_with_dedup_(source, message_generator);
+  // Bare states have no names. Wait for the full entity listing first.
+  if (strcmp(event_type, "state_detail_all") != 0) {
+    if (strcmp(event_type, "state") != 0) {
+      ESP_LOGE(TAG, "Can't defer non-state event");
+      return;
     }
+    if (!entities_iterator_.completed())
+      return;
   }
+
+  // Publishers only enqueue while busy. Retrying here would turn a burst of
+  // sensor changes into a burst of failed sends against the same full socket.
+  if (!event_buffer_.empty() || !deferred_queue_.empty()) {
+    deq_push_back_with_dedup_(source, message_generator);
+    return;
+  }
+  auto message = generate_state_json_(source, message_generator);
+  if (!try_send_nodefer(message.c_str(), message.size(), "state") && fd_.load() != 0 && !close_requested_)
+    deq_push_back_with_dedup_(source, message_generator);
 }
 #endif
 

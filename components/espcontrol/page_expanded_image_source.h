@@ -66,7 +66,6 @@ class PageExpandedImageSource final : public PageEntityObserver {
     const bool claimed = preload_.opening && preload_.configuration == token.configuration &&
         preload_.card == token.card && images_.claim_preload(0, preload_, token);
     cancel_preload();
-    preferred_ = {token.configuration, token.card};
     if (images_.acquire(token) != 0) return false;
     if (!origin_.valid(token)) {
       if (images_.bound_to(0, token)) images_.unbind(0);
@@ -114,6 +113,10 @@ class PageExpandedImageSource final : public PageEntityObserver {
     if (!same(record_.token, token)) return;
     const auto transfer = record_.transfer;
     const auto policy = record_.policy;
+    if (!retiring_) {
+      preferred_ = {token.configuration, token.card};
+      preferred_closed_at_ = now_();
+    }
     const bool owned = images_.bound_to(0, token);
     const bool retain = owned && same(cache_.candidate, token) && cache_.asset == record_.handled_asset &&
                         cache_.asset && !record_.dirty && !record_.forced && !record_.queued &&
@@ -136,6 +139,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
     retiring_ = true;
     cancel_preload();
     attempted_asset_ = 0;
+    preloaded_binding_ = 0;
     preferred_ = {};
     if (record_.token.opening) unbind(record_.token);
     purge_cache();
@@ -438,6 +442,11 @@ class PageExpandedImageSource final : public PageEntityObserver {
     const auto now = now_();
     if (!preload_.opening && static_cast<uint32_t>(now - preload_check_) < 250) return;
     preload_check_ = now;
+    // Keep the last opened camera warm for quick reopens. Do not change
+    // selection mid-transfer just because the preference window elapsed.
+    if (!preload_.opening && preferred_.index != NO_CARD &&
+        static_cast<uint32_t>(now - preferred_closed_at_) >= 30000)
+      preferred_ = {};
     const auto tile = tiles_.preload_candidate(preferred_);
     const PageModalToken token{tile.token.configuration, tile.token.binding, tile.token.card,
                                ControlModalKind::IMAGE_CARD, true};
@@ -459,6 +468,11 @@ class PageExpandedImageSource final : public PageEntityObserver {
       return;
     }
     if (!tile.asset || tile.asset == attempted_asset_ || !origin_.valid(token)) return;
+    // Each page binding gets one speculative camera load. A new snapshot
+    // alone is not a reason to keep downloading a second, larger image.
+    const bool camera = page_image_entity_kind(tile.entity) == PageImageEntityKind::CAMERA;
+    const bool recent = preferred_.generation == token.configuration && preferred_.index == token.card;
+    if (camera && preloaded_binding_ == tile.token.binding && !recent) return;
     uint32_t background = 0;
     const auto size = environment_.preload_size(token, background);
     const auto target = page_image_limit_size(size.width, size.height, environment_.maximum_source_side());
@@ -466,8 +480,8 @@ class PageExpandedImageSource final : public PageEntityObserver {
     if (cache_.lease && cache_.entity == tile.entity && cache_.url == tile.url &&
         cache_.picture.timestamp() == tile.picture->timestamp() && cache_.width == target.width &&
         cache_.height == target.height && cache_.fit == tile.fit && (!tile.fit || cache_.background == background) &&
-        (page_image_entity_kind(tile.entity) == PageImageEntityKind::IMAGE ||
-         now - cache_.fetched_at <= now - tile.completed_at)) {
+        (!camera || now - cache_.fetched_at <= now - tile.completed_at)) {
+      if (camera) preloaded_binding_ = tile.token.binding;
       attempted_asset_ = tile.asset;
       return;
     }
@@ -487,6 +501,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
     next.connection = graph_.connection_generation();
     next.endpoint = environment_.endpoint_generation();
     if (images_.acquire(token) != 0) return;
+    if (camera) preloaded_binding_ = tile.token.binding;
     cache_ = std::move(next);  // request() replaces any previously parked surface.
     preload_ = token;
     attempted_asset_ = tile.asset;
@@ -537,7 +552,12 @@ class PageExpandedImageSource final : public PageEntityObserver {
   }
   void try_cache() {
     auto& r = record_;
-    if (!matches_cache_key()) {
+    const auto now = now_();
+    const uint32_t age = now - cache_.fetched_at;
+    // Leave the newer tile on screen while fetching the full-size image.
+    const bool newer_tile = r.kind == PageImageEntityKind::CAMERA && r.policy.last_tile_completed &&
+                            now - r.policy.last_tile_completed < age;
+    if (!matches_cache_key() || newer_tile) {
       purge_cache();
       return;
     }
@@ -552,16 +572,12 @@ class PageExpandedImageSource final : public PageEntityObserver {
     r.source_version = r.requested_source = r.applied_source = 1;
     r.handled_asset = images_.snapshot(0, r.token).asset;
     r.policy.picture.modal_requested = r.policy.picture.modal_applied = r.policy.picture.latest;
-    const auto now = now_();
     const auto& schedule = r.policy.schedule;
-    const uint32_t age = now - cache_.fetched_at;
-    const bool newer_tile = r.policy.last_tile_completed && now - r.policy.last_tile_completed < age;
     const uint32_t lifetime = schedule.mode == camera::RefreshMode::OFF ? 30000u : schedule.interval();
     const bool waiting_for_activity = schedule.mode == camera::RefreshMode::ACTIVITY && !schedule.enabled(now);
-    const bool fresh = r.kind == PageImageEntityKind::IMAGE ||
-                       (!newer_tile && (waiting_for_activity || age < lifetime));
+    const bool fresh = r.kind == PageImageEntityKind::IMAGE || waiting_for_activity || age < lifetime;
 #ifdef USE_ESP32
-    ESP_LOGD("image_cache", "adopt fresh=%d age=%lu newer_tile=%d", fresh, (unsigned long)age, newer_tile);
+    ESP_LOGD("image_cache", "adopt fresh=%d age=%lu", fresh, (unsigned long)age);
 #endif
     r.dirty = r.forced = !fresh;
     // Keep the frame's original completion time when resuming either schedule.
@@ -647,7 +663,7 @@ class PageExpandedImageSource final : public PageEntityObserver {
   ConfigurationHandle preferred_;
   PageModalToken preload_;
   uint64_t attempted_asset_{0};
-  uint32_t preload_check_{0};
+  uint32_t preload_check_{0}, preloaded_binding_{0}, preferred_closed_at_{0};
   Record record_;
   Cache cache_;
   bool retiring_{false};

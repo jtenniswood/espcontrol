@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true}
+  ],
   "label": "Alarm",
   "allowInSubpage": true,
   "pickerKey": "alarm",
@@ -14,7 +17,7 @@
       "precision": { "policy": "clear" },
       "options": { "policy": "hook", "hook": "normalize_security_options" }
     },
-    "unknownOptions": "drop", "canonicalOptionOrder": [], "optionHook": "normalize_security_options"
+    "unknownOptions": "drop", "canonicalOptionOrder": ["supporting_information"], "optionHook": "normalize_security_options"
   },
   "default": {
     "entity": "", "label": "Arm Away", "icon": "Shield Lock", "icon_on": "Auto",

@@ -115,6 +115,16 @@ class FrameBufferPair {
     return true;
   }
 
+  // The caller will replace every physical pixel before submitting the buffer.
+  uint16_t *overwrite_full_frame() {
+    this->stale_top_ = this->stale_bottom_ = 0;
+    this->left_ = this->top_ = 0;
+    this->right_ = this->width_;
+    this->bottom_ = this->height_;
+    this->dirty_ = true;
+    return this->back_;
+  }
+
   // Call only after the RGB driver signals the old front buffer is reusable.
   void complete() {
     if (!this->dirty_) return;

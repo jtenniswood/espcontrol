@@ -267,6 +267,7 @@ void early_startup(bool compiled_networks, const char *username, const char *pas
   initialized.store(true);
   esphome::ota::get_global_ota_callback()->add_global_state_listener(&ota_listener);
 }
+uint32_t station_preference_key() { return storage.wifi_key; }
 void apply_wifi_override() {
 #ifdef USE_WIFI
   // Never clear this override on connection: ESPHome must keep selecting the

@@ -145,7 +145,7 @@ ClimateCardPresentation read_climate_card(std::string_view entity,std::string_vi
       char fallback[257];format_sensor_text(fallback,sizeof(fallback),text);
       copy_display_text(out.label,sizeof(out.label),translated(fallback));
     }
-  } else {
+  } else if (options.label != ClimateCardLabel::OFF) {
     const char *label=options.label==ClimateCardLabel::ACTUAL?actual_text:target_text;
     const size_t used=copy_display_text(out.label,sizeof(out.label),label).bytes;
     if(std::strcmp(label,"--")!=0)copy_display_text(out.label+used,sizeof(out.label)-used,unit);

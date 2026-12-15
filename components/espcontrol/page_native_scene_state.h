@@ -79,12 +79,17 @@ public:
                     &timezones, &alarms, &acknowledgements, &graph}}),
         metadata_limit_(budget.metadata_bytes) {
     configured_ = budget.cards && budget.keys && timezone_resolver.resolve &&
-                  observers.add(media) && observers.add(fans) &&
-                  observers.add(percent) && observers.add(number) &&
-                  observers.add(temperature) && observers.add(timers) &&
-                  observers.add(covers) && observers.add(access) &&
-                  observers.add(calendar) && observers.add(alarms) &&
-                  observers.add(acknowledgements);
+                  observers.add(media, page_observers::MEDIA) &&
+                  observers.add(fans, page_observers::FAN) &&
+                  observers.add(percent, page_observers::PERCENT) &&
+                  observers.add(number, page_observers::NUMBER) &&
+                  observers.add(temperature, page_observers::TEMPERATURE) &&
+                  observers.add(timers, page_observers::TIMER) &&
+                  observers.add(covers, page_observers::COVER) &&
+                  observers.add(access, page_observers::ACCESS) &&
+                  observers.add(calendar, page_observers::CALENDAR) &&
+                  observers.add(alarms, page_observers::ALARM) &&
+                  observers.add(acknowledgements, page_observers::ALARM);
   }
   ~PageNativeSceneState() override {
     assert(!running_);
@@ -177,8 +182,7 @@ public:
     timers.loop();
     covers.loop();
     access.loop();
-    alarms.loop();
-    acknowledgements.loop();
+    acknowledgements.loop();  // Advances the alarm state first.
     if (!stopped_)
       forecasts.loop();
     running_ = false;

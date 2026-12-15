@@ -9,7 +9,7 @@ Capture the rendered pixels from the physical panel and use the PNG as evidence 
 
 ## Put the panel in the requested view
 
-For a current-screen check, capture the panel as it is. For a particular page or modal, use an available and authorized panel navigation action for the verified device. The firmware's [navigation actions](../../../common/device/api_navigate.yaml) and [modal and subpage actions](../../../common/device/api_open_modal.yaml) document the accepted parameters. Prefer `open_modal` to activating a card when testing its controls. If remote navigation is unavailable, ask the user to wake the panel and open the requested view.
+For a current-screen check, capture the panel as it is. For a particular page or modal, use an available and authorized panel navigation action for the verified device. The firmware's [navigation actions](../../../common/device/api_navigate.yaml) and [modal and subpage actions](../../../common/device/api_open_modal.yaml) document the accepted parameters. Prefer `open_modal` to activating a card when testing its controls. When the requested check exercises a touch interaction, capture the awake panel first. On firmware exposing the native ESPHome `emulate_touch` action, send `x`, `y`, `end_x`, `end_y` in capture pixels and `duration_ms` (1–5000). Use matching points for a tap or hold and different points for a drag. An accepted response starts the gesture. After it finishes, capture again and verify the visible outcome. Choose a target whose actual panel action the user authorized. If the necessary remote action is unavailable, ask the user to wake the panel and open the requested view.
 
 Keep capture read-only by default. Use the `flash-displays` skill if the user also requests firmware installation.
 

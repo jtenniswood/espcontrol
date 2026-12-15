@@ -122,6 +122,7 @@ inline DisplayProfile display_profile_from_grid_config(const GridConfig &cfg) {
   profile.fonts.climate_option_title = cfg.climate_option_title_font;
   profile.fonts.climate_option_value = cfg.climate_option_value_font;
   profile.fonts.volume_icon = cfg.volume_icon_font;
+  profile.fonts.status_icon = cfg.subpage_chevron_font;
   profile.width.vertical_axis = cfg.width_compensation_vertical;
   profile.width.main_percent = cfg.width_compensation_percent;
   profile.width.text_percent = cfg.text_width_compensation_percent;
@@ -2686,14 +2687,20 @@ inline void grid_phase3(
     ha_subscribe_state(
       presence_entity,
       std::function<void(esphome::StringRef)>(
-        [presence_detected_ptr, wake_callback, sleep_callback](esphome::StringRef state) {
-          if (state == "on") {
-            *presence_detected_ptr = true;
+        [presence_detected_ptr, wake_callback, sleep_callback,
+         has_presence_state = false](esphome::StringRef state) mutable {
+          const bool detected = state == "on";
+          if (!detected && state != "off") return;
+          // A reconnect or refresh can replay the current state after touch wake.
+          // Only the initial state and actual changes may request wake or sleep.
+          if (has_presence_state && detected == *presence_detected_ptr) return;
+          has_presence_state = true;
+          *presence_detected_ptr = detected;
+          if (detected) {
             lv_disp_trig_activity(NULL);
             if (wake_callback) wake_callback();
-          } else if (state == "off") {
-            *presence_detected_ptr = false;
-            if (sleep_callback) sleep_callback();
+          } else if (sleep_callback) {
+            sleep_callback();
           }
         }),
       HA_SUBSCRIPTION_SCOPE_PHASE3

@@ -751,7 +751,7 @@ const switchOptionSpecs = hooks.cardContractOptions("");
 const switchOptionByName = Object.fromEntries(switchOptionSpecs.map((option) => [option.name, option]));
 assert.deepStrictEqual(
   Array.from(switchOptionSpecs, (option) => option.name),
-  ["large_numbers", "confirmation_mode", "on_pattern", "confirm_message", "confirm_yes", "confirm_no"],
+  ["supporting_information", "large_numbers", "confirmation_mode", "on_pattern", "confirm_message", "confirm_yes", "confirm_no"],
   "switch option specs preserve current option order"
 );
 assert.deepStrictEqual(
@@ -777,7 +777,7 @@ const sensorOptionSpecs = hooks.cardContractOptions("sensor");
 const sensorOptionByName = Object.fromEntries(sensorOptionSpecs.map((option) => [option.name, option]));
 assert.deepStrictEqual(
   Array.from(sensorOptionSpecs, (option) => option.name),
-  ["large_numbers", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
+  ["supporting_information", "large_numbers", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
   "sensor option specs preserve current option order"
 );
 assert.strictEqual(sensorOptionByName.threshold_colors.label, "Threshold colours");
@@ -1649,6 +1649,38 @@ assert.strictEqual(
   true,
   "saved alarm action subtype remains represented in subpages");
 
+for (const [type, entity, sensor, unit, mode, otherOptions] of [
+  ["light_control", "light.office", "", "", "temperature", "light_tabs=power"],
+  ["light_control", "light.office", "", "", "power", ""],
+  ["fan_control", "fan.office", "", "", "power", ""],
+  ["vacuum", "vacuum.office", "status", "", "battery", "battery_entity=sensor.vacuum_battery"],
+  ["lawn_mower", "lawn_mower.yard", "status", "", "off", ""],
+  ["timer", "timer.office", "", "3", "finishes_at", ""],
+  ["weather", "weather.home", "", "", "humidity", ""],
+  ["media", "media_player.office", "position", "", "track_title", ""],
+  ["image", "image.driveway", "", "", "image_age", "image_label"],
+  ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
+  ["timer", "timer.office", "confirm", "3", "off", ""],
+  ["media", "media_player.office", "control_modal", "", "off", "label_display=label,number_display=volume"],
+  ["", "switch.office", "sensor.power", "W", "reading", "confirm_off"],
+  ["action", "script.office", "script.turn_on", "", "reading", "state_entity=sensor.power,state_precision=text"],
+  ["cover", "cover.office", "close", "", "position", ""],
+  ["media", "media_player.office", "speaker_group", "", "group", ""],
+  ["media", "media_player.office", "playlist", "", "source", "playlist_content_id=spotify%3Aplaylist%3Aabc"],
+  ["media", "media_player.office", "playlist", "", "player", "playlist_content_id=track,playlist_player_label=Studio%2C Sonos"],
+  ["media", "media_player.office", "playlist", "", "media_type", "playlist_content_id=track,playlist_content_type=album"],
+  ["image", "camera.office", "", "", "age", "image_label"],
+  ["sensor", "", "sensor.power", "W", "reading", ""],
+]) {
+  const card = {
+    type, entity, sensor, unit, label: "Office", icon: type === "image" ? "Auto" : "Fan", icon_on: "Auto", precision: "",
+    options: ["supporting_information=" + mode, otherOptions].filter(Boolean).join(","),
+  };
+  assertButtonRoundTrip(hooks, type + " supporting information", card, false);
+  assertSubpageRoundTrip(hooks, type + " subpage supporting information",
+    { order: ["B", "1"], buttons: [card] }, true);
+}
+
 assertButtonRoundTrip(hooks, "cover toggle button", {
   entity: "cover.office_blind",
   label: "Office Blind",
@@ -1671,7 +1703,7 @@ assertButtonRoundTrip(hooks, "cover tilt button", {
   precision: "",
 }, false);
 
-assertButtonRoundTrip(hooks, "cover modal custom tabs", {
+assertButtonRoundTrip(hooks, "cover modal custom tabs with supporting information off", {
   entity: "cover.office_blind",
   label: "Office Blind",
   icon: "Blinds",
@@ -1680,7 +1712,7 @@ assertButtonRoundTrip(hooks, "cover modal custom tabs", {
   unit: "",
   type: "cover",
   precision: "",
-  options: "cover_tabs=controls%7Cposition",
+  options: "label_display=off,cover_tabs=controls%7Cposition",
 }, false);
 
 assertButtonMigration(hooks, "cover non-modal clears modal tabs", "cover.office_blind;Office Blind;Blinds;Blinds Open;toggle;;cover;;cover_tabs=controls%7Cposition", {

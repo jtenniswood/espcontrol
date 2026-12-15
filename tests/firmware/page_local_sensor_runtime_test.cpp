@@ -291,7 +291,35 @@ void bindings_follow_configuration_size() {
     assert(arena.live.empty());
   }
 }
+void idle_provider_waits_for_reports() {
+  struct ReportingProvider : Provider {
+    uint64_t epoch{1};
+    mutable size_t reads{0};
+    uint64_t report_epoch() const override { return epoch; }
+    PageLocalSensorSample read(uint32_t id) const override {
+      ++reads;
+      return Provider::read(id);
+    }
+  } provider;
+  Arena arena;
+  Fixture first(17), second(18);
+  PageLocalSensorRuntime runtime(arena, provider, {16, 8, 512});
+  assert(runtime.prepare(first.store));
+  runtime.activate_prepared(first.store);
+  const auto reads = provider.reads;
+  for (int i = 0; i < 1000; ++i) runtime.loop();
+  assert(provider.reads == reads);
+  assert(runtime.prepare(second.store));
+  provider.values[0].number = 42;
+  ++provider.values[0].revision;
+  ++provider.epoch;
+  runtime.loop();
+  assert(number(runtime, 17, 0, "temp") == 42);
+  runtime.activate_prepared(second.store);
+  assert(number(runtime, 18, 0, "temp") == 42);
+}
 int main() {
+  idle_provider_waits_for_reports();
   bindings_follow_configuration_size();
   cycles();
   failures();

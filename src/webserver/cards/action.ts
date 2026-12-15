@@ -395,8 +395,8 @@ export function registerActionCardTypes(
             }
             if (actionCardIsOptionSelect(b)) {
                 return {
-                    iconHtml: cardSensorPreviewHtml(b, helpers, "Option", null),
-                    labelHtml: cardBadgeLabelHtml(helpers, label, ACTION_CARD_METADATA.preview.optionBadge),
+                    iconHtml: '<span class="sp-btn-icon mdi mdi-check"></span>',
+                    labelHtml: cardBadgeLabelHtml(helpers, label, ACTION_CARD_METADATA.preview.optionBadge, "Guest"),
                 };
             }
             var iconName: any = b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : "flash";

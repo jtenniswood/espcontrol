@@ -87,8 +87,7 @@ struct PageBindingImageIdentity {
   }
 };
 
-// Empty base keeps ordinary grid leases unchanged. Only the one-slot modal
-// specialization opts in to a parked pixel identity, independent of its opening.
+// A parked pixel identity survives the binding that originally requested it.
 template <bool Enabled>
 struct PageImageParkingSlot {};
 template <>
@@ -101,7 +100,7 @@ struct PageImageParkingSlot<true> {
 // Only value tokens are kept; no URL, configuration, entity or widget is borrowed.
 // The view detaches its image source BEFORE unbind/suspend/config retirement.
 template <size_t Slots, typename Token = PageBindingToken, typename Origin = PageImageOrigin,
-          typename Identity = PageBindingImageIdentity, bool Parking = false>
+          typename Identity = PageBindingImageIdentity, bool Parking = true>
 class PageImageRuntime final : public PageImageFrames {
  public:
   static_assert(Slots > 0 && Slots <= UINT16_MAX);
@@ -133,8 +132,16 @@ class PageImageRuntime final : public PageImageFrames {
       return Slots;
     for (size_t i = 0; i < Slots; ++i)
       if (same(slots_[i].binding, binding)) return i;
-    for (size_t i = 0; i < Slots; ++i)
-      if (!Identity::active(slots_[i].binding) && bind(i, binding)) return i;
+    if constexpr (std::is_same_v<Token, PageBindingToken>) {
+      // Prefer empty grid slots; a visible card can evict a parked preview.
+      for (size_t i = 0; i < Slots; ++i)
+        if (vacant(i) && !parked(i) && bind(i, binding)) return i;
+    }
+    for (size_t i = 0; i < Slots; ++i) {
+      if (!vacant(i)) continue;
+      if constexpr (std::is_same_v<Token, PageBindingToken>) discard(i, parked(i));
+      if (bind(i, binding)) return i;
+    }
     return Slots;
   }
 
@@ -204,7 +211,7 @@ class PageImageRuntime final : public PageImageFrames {
   // Detach the view before parking. Admission may already be revoked during
   // real modal retirement, so exact binding + live connection is sufficient.
   // Publish the id before cancel can reenter; caller must preserve a replacement.
-  bool park(size_t slot, Token binding, uint64_t& id) {
+  bool park(size_t slot, Token binding, uint64_t& id, bool camera_preview = false) {
     id = 0;
     if constexpr (!Parking)
       return false;
@@ -213,9 +220,10 @@ class PageImageRuntime final : public PageImageFrames {
           slots_[slot].connection != origin_.connection_generation() || next_request_ == 0)
         return false;
       auto& s = slots_[slot];
-      if (s.parked || !s.state.ready || s.state.pending || s.state.failed || !s.state.asset) return false;
+      if (s.parked || !s.state.ready || (camera_preview ? s.state.animated : s.state.pending) || s.state.failed || !s.state.asset) return false;
       const auto change = ++s.change;
       id = s.parked = next_request_++;
+      s.state.pending = false;
       s.binding = {};
       s.request = 0;
       s.release = false;

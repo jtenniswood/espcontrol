@@ -131,6 +131,8 @@ class PageModalRuntime final:public PageRuntimeResources {
   PageModalRetirement last_retirement() const {
     return last_retirement_;
   }
+  bool has_context() const { return context_ || retired_; }
+  bool needs_maintenance() const { return pending_.pending || has_context(); }
   PageModalMemory memory()const;
  private:
   struct Request {

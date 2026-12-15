@@ -1,4 +1,7 @@
 {
+  "options": [
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["show", "off"], "defaultValue": "show", "omitDefault": true}
+  ],
   "label": "Fans",
   "allowInSubpage": true,
   "domains": [
@@ -38,7 +41,7 @@
       }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": []
+    "canonicalOptionOrder": ["supporting_information"]
   },
   "default": {
     "entity": "",

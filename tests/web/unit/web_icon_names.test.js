@@ -52,3 +52,8 @@ test("compiler helper strings do not become browser glyphs", () => {
   const sources = [{ file: "private.ts", source: "class Counter { #count = 1; get() { return this.#count; } }" }];
   assert.deepEqual(runtimeIconNames(sources, ["symbol"]), []);
 });
+
+test("DOM element tags do not count as icon literals", () => {
+  const sources = [{ file: "dialog.ts", source: 'document.createElement("details"); addIcon("home");' }];
+  assert.deepEqual(runtimeIconNames(sources, ["details", "home"]), ["home"]);
+});

@@ -8,6 +8,7 @@
 #include "page_media_command_policy.h"
 #include "page_modal_admission.h"
 #include "page_native_device_commands.h"
+#include "trigger_card_event.h"
 
 namespace espcontrol::pages {
 class PageNativeCardCommandPort final : public PageCardCommandPort {
@@ -128,15 +129,7 @@ class PageNativeCardCommandPort final : public PageCardCommandPort {
           } else
             label = espcontrol_i18n(std::string("Push"));
         }
-        esphome::api::HomeassistantActionRequest request;
-        if (!ha_action_begin(request, "esphome.push_button_pressed", true, snapshot.root ? 2 : 1)) break;
-        ha_action_add_data(request, "label", label.c_str());
-        if (snapshot.root) {
-          char buffer[8];
-          snprintf(buffer, sizeof(buffer), "%u", static_cast<unsigned>(snapshot.slot));
-          ha_action_add_data(request, "slot", buffer);
-        }
-        ha_action_send(request);
+        ha_send_trigger_card(label, config.entity, snapshot.root ? snapshot.slot : 0);
         break;
       }
       case PageCardCommandKind::NONE:

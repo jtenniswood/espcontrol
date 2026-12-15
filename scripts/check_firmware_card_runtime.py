@@ -641,7 +641,7 @@ def check_root(root: Path) -> list[str]:
             "send_webhook_action",
             "send_internal_relay_action",
             "screen_lock_activate",
-            "esphome.push_button_pressed",
+            "ha_send_trigger_card",
         )
         for needle in required:
             if needle not in text:

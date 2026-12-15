@@ -8,10 +8,9 @@ import { state } from "../state/app_instance";
 import { normalizeHomeAssistantArtworkEndpointMode, normalizeHomeAssistantArtworkPort, normalizeHomeAssistantArtworkProtocol } from "../model/settings";
 import type { UiRuntimeState } from "./state";
 import {
-    firmwareInfoFromPublicManifest,
-    firmwareInfosFromPublicVersions,
-    publicFirmwareManifestUrl,
-    publicFirmwareVersionsUrl,
+    firmwareReleaseChannelPaths,
+    parseFirmwareReleaseChannel,
+    firmwareChannelLabel,
 } from "./firmware_metadata";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
 import type { FirmwareUpdateFeature } from "./firmware_update_state";
@@ -28,10 +27,12 @@ import { formatHomeAssistantArtworkEndpointStatus, type SettingsPageHelpersFeatu
 const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layout-setup";
 
 export interface SettingsSystemSectionActions {
+    buildWifiCard?(): HTMLElement;
     buildIdentityCard?(): HTMLElement;
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
+    copyLayout(): void;
 }
 
 export interface SettingsSystemSectionFeature {
@@ -46,7 +47,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonQuietly" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate" | "postSwitch">,
+    requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
@@ -67,8 +68,6 @@ export function createSettingsSystemSectionFeature(
         clearWebOtaFallback: clearFirmwareWebOtaFallback,
         startInstallRefresh: startFirmwareInstallRefresh,
         scheduleWebOtaFallback: scheduleFirmwareWebOtaFallback,
-        setPublicInfo: setPublicFirmwareInfo,
-        setPublicVersions: setPublicFirmwareVersions,
         syncUi: syncFirmwareUpdateUi,
         syncPreviousUi: syncPreviousFirmwareUi,
         selectedPreviousInfo: selectedPreviousFirmwareInfo,
@@ -235,6 +234,9 @@ export function createSettingsSystemSectionFeature(
         var importBtn: any = createActionButton("sp-backup-btn", "Import", "upload");
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
+        const copyLayout = createActionButton("sp-backup-btn", "Copy layout", "content-copy");
+        copyLayout.addEventListener("click", actions.copyLayout);
+        backupRow.appendChild(copyLayout);
         backupBody.appendChild(backupRow);
         var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
         var fwBody: any = document.createElement("div");
@@ -267,13 +269,30 @@ export function createSettingsSystemSectionFeature(
         fwActions.className = "sp-fw-actions sp-fw-actions-full";
         els.fwActions = fwActions;
         var fwCheckBtn: any = createActionButton("sp-fw-btn", "Check for Update");
-        fwCheckBtn.addEventListener("click", function (this: any) {
-            if (!firmwareUpdateControlsVisible())
+        fwCheckBtn.id = "sp-fw-check-btn";
+        fwCheckBtn.addEventListener("click", async function (this: any) {
+            if (!firmwareUpdateControlsVisible() || state.firmwareChecking || state.firmwareUpdateState === "INSTALLING")
                 return;
             state.firmwareInstallError = "";
             state.firmwareInstallStatus = "";
             var installAction: any = latestFirmwareInstallAction();
             if (installAction !== "check") {
+                const channel = state.firmwareReleaseChannel;
+                if (channel) {
+                    const offered = state.firmwareLatestVersion;
+                    state.firmwareChecking = true;
+                    renderFirmwareUpdateStatus();
+                    const result = await requestApi.getJsonFirst(firmwareReleaseChannelPaths);
+                    state.firmwareChecking = false;
+                    const actual = parseFirmwareReleaseChannel(result?.value ?? result?.state);
+                    if (actual !== channel || state.firmwareReleaseChannel !== channel || state.firmwareLatestVersion !== offered) {
+                        if (actual && state.firmwareReleaseChannel === channel) firmwareUpdate.setReleaseChannel(actual);
+                        state.firmwareInstallError = "The release channel or available version could not be confirmed. Check the available update and try again.";
+                        renderFirmwareUpdateStatus();
+                        void stateLoader.refreshFirmwareVersion();
+                        return;
+                    }
+                }
                 var latestInfo: any = latestFirmwareInfo();
                 state.firmwareInstallTargetVersion = latestInfo && latestInfo.latest_version ?
                     latestInfo.latest_version :
@@ -300,19 +319,13 @@ export function createSettingsSystemSectionFeature(
             state.firmwareChecking = true;
             renderFirmwareUpdateStatus();
             postFirmwareUpdateCheck();
-            requestApi.getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
-            }, { credentials: "omit" });
-            requestApi.getJsonQuietly(publicFirmwareVersionsUrl(), function (this: any, d?: any) {
-                setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d));
-            }, { credentials: "omit" });
-            setTimeout(function (this: any) {
+            void stateLoader.refreshFirmwareVersion().finally(() => {
                 state.firmwareChecking = false;
-                stateLoader.refreshFirmwareVersion();
                 renderFirmwareUpdateStatus();
-            }, 10000);
+            });
         });
         fwActions.appendChild(fwCheckBtn);
+
         els.fwCheckBtn = fwCheckBtn;
         fwOverview.appendChild(fwActions);
         var fwStatus: any = document.createElement("div");
@@ -371,6 +384,62 @@ export function createSettingsSystemSectionFeature(
         els.autoUpdateBadge = autoUpdateBadge;
         els.autoUpdatePanel = autoUpdatePanel;
         firmwareSubpanels.appendChild(autoUpdatePanel);
+        const channelField = document.createElement("div");
+        channelField.className = "sp-field";
+        const channelSelect = document.createElement("select");
+        channelSelect.className = "sp-select";
+        channelSelect.id = "sp-set-firmware-channel";
+        for (const channel of ["Stable", "Latest", "Nightly"] as const) {
+            const option = document.createElement("option");
+            option.value = channel;
+            option.textContent = firmwareChannelLabel(channel);
+            channelSelect.appendChild(option);
+        }
+        const channelStatus = document.createElement("div");
+        channelStatus.role = "status";
+        let savingChannel = false;
+        channelSelect.addEventListener("change", async () => {
+            const channel = parseFirmwareReleaseChannel(channelSelect.value);
+            if (!channel || !state.firmwareReleaseChannel || savingChannel) return;
+            savingChannel = true;
+            channelSelect.disabled = true;
+            channelStatus.textContent = "Saving…";
+            state.firmwareChecking = true;
+            renderFirmwareUpdateStatus();
+            try {
+                const query = "/set?option=" + encodeURIComponent(channel);
+                const response = await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
+                if (!response?.ok) {
+                    channelStatus.textContent = "Could not save the release channel.";
+                    return;
+                }
+                // ESPHome acknowledges the POST before its main loop applies the option.
+                for (let attempt = 0; attempt < 8; attempt++) {
+                    if (attempt) await new Promise(resolve => setTimeout(resolve, 250));
+                    const result = await requestApi.getJsonFirst(firmwareReleaseChannelPaths);
+                    if (parseFirmwareReleaseChannel(result?.value ?? result?.state) === channel) {
+                        firmwareUpdate.setReleaseChannel(channel);
+                        channelStatus.textContent = "";
+                        void stateLoader.refreshFirmwareVersion();
+                        return;
+                    }
+                }
+                channelStatus.textContent = "Could not confirm the saved channel. Reopen this panel to check.";
+                void stateLoader.refreshFirmwareVersion();
+            } finally {
+                savingChannel = false;
+                channelSelect.disabled = false;
+                state.firmwareChecking = false;
+                renderFirmwareUpdateStatus();
+            }
+        });
+        channelField.append(fieldLabel("Release channel", channelSelect.id), channelSelect, channelStatus);
+        const channelPanel = inlineDisclosure("Release channel", channelField, false);
+        channelPanel.id = "sp-fw-channel-panel";
+        channelPanel.hidden = !state.firmwareReleaseChannel;
+        firmwareSubpanels.appendChild(channelPanel);
+        els.fwChannelWrap = channelPanel;
+        els.fwChannelSelect = channelSelect;
         var wifiFirmwareBody: any = document.createElement("div");
         var c6CurrentRow: any = document.createElement("div");
         c6CurrentRow.className = "sp-fw-row sp-fw-info-row";
@@ -605,8 +674,9 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant Settings", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
         return {
+            wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),
             backupCard: backupCard,
             diagnosticsCard: buildDiagnosticsCard(makeCollapsibleCard, createActionButton, toggleRow, requestApi.postSwitch),

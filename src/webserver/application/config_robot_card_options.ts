@@ -1,4 +1,4 @@
-import { preserveCardColorOptions } from "../model/config_primitives";
+import { configOptionValue, preserveCardColorOptions, setConfigOptionValue } from "../model/config_primitives";
 import {
     normalizeSavedConfigVacuumIconOn,
     normalizeSavedConfigVacuumOptions,
@@ -11,6 +11,24 @@ import {
     normalizeEntityMode,
     normalizeEntityModeCardConfig,
 } from "../cards/entity_mode_card";
+
+import { preserveAdditionalSupportingInformation } from "./card_supporting_information";
+
+export function normalizeRobotSupportingOptions(button: { type: string; sensor: string; options?: string }, base = ""): string {
+    const raw = button.options;
+    return preserveCardColorOptions(raw, preserveAdditionalSupportingInformation({ ...button, options: base }, raw));
+}
+
+export function renderRobotBatterySensor(panel: HTMLElement, button: { options?: string }, helpers: any) {
+    const field = helpers.entityField("Battery sensor", helpers.idPrefix + "battery-entity",
+        configOptionValue(button.options, "battery_entity"), "Optional, e.g. sensor.robot_battery", ["sensor"], "", false);
+    panel.appendChild(field.field);
+    helpers.requireEntityDomain(field.input, ["sensor"], "Choose a Home Assistant battery sensor.");
+    field.input.addEventListener("change", () => {
+        button.options = setConfigOptionValue(button.options, "battery_entity", field.input.value.trim());
+        helpers.saveField("options", button.options);
+    });
+}
 
 export const LAWN_MOWER_CARD_MODES = [
     ["status", "Status"],
@@ -60,6 +78,7 @@ export function createConfigRobotCardOptionsFeature() {
         normalizeEntityModeCardConfig(button, {
             normalizeMode: normalizeLawnMowerMode,
             defaultIcon: lawnMowerModeDefaultIcon,
+            normalizeOptions: normalizeRobotSupportingOptions,
         });
     }
 
@@ -107,7 +126,7 @@ export function createConfigRobotCardOptionsFeature() {
         button.sensor = normalizeSavedConfigVacuumSensor(String(button.sensor || ""));
         button.unit = vacuumModeNeedsArea(button.sensor) ? (button.unit || "") : "";
         button.precision = normalizeSavedConfigVacuumPrecision(String(button.precision || ""));
-        button.options = preserveCardColorOptions(button.options, normalizeSavedConfigVacuumOptions(String(button.options || "")));
+        button.options = normalizeRobotSupportingOptions(button, normalizeSavedConfigVacuumOptions(String(button.options || "")));
         button.icon_on = normalizeSavedConfigVacuumIconOn(String(button.icon_on || ""));
         if (!button.icon || button.icon === "Auto")
             button.icon = vacuumModeDefaultIcon(button.sensor);

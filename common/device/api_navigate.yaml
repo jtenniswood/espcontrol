@@ -11,8 +11,28 @@ api:
       variables:
         target: string
       then:
+        - lambda: 'remote_navigation_gate().cancel();'
         - script.stop: open_entity_modal
         - script.stop: open_remote_subpage
         - script.execute:
             id: remote_navigate
             target: !lambda 'return target;'
+
+    - action: request_return_home
+      supports_response: optional
+      then: !include
+        file: api_navigation_receipt.yaml
+        vars: { intent: HOME, value: '""' }
+
+    - action: emulate_touch
+      supports_response: only
+      variables:
+        x: int
+        y: int
+        end_x: int
+        end_y: int
+        duration_ms: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["status"] = espcontrol::emulate_touch(x, y, end_x, end_y, duration_ms);

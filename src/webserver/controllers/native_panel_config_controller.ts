@@ -13,7 +13,7 @@ import type { PanelConfigDocument } from "../model";
 import { pageDepth, parentPageKey } from "../model/page_keys";
 import { AI_LAYOUT_ACCESS_SETTING, aiLayoutAccessEnabled } from "../model/ai_layout_access";
 
-export type NativePanelConfigUpdate = (document: PanelConfigDocument) => PanelConfigDocument;
+export type NativePanelConfigUpdate = (document: PanelConfigDocument, etag: string) => PanelConfigDocument;
 export type NativePanelConfigSaveOutcome = NativePanelConfigSaveResult | "legacy-fallback";
 
 export interface NativePanelConfigControllerDependencies {
@@ -95,6 +95,18 @@ export class NativePanelConfigController {
   readNavigationDepth(): number { return this.client_?.readNavigationDepth() ?? 1; }
   writableNavigationDepth(): number { return this.client_?.writableNavigationDepth() ?? 1; }
 
+  async readInitialDocument(): Promise<PanelConfigDocument | "unavailable" | "legacy"> {
+    for (;;) {
+      const revision = this.revision_;
+      const client = this.client_;
+      if (!client) return "legacy";
+      await this.saveQueue_;
+      const document = await client.readDocument();
+      // A slow startup read can finish after an edit has already saved.
+      if (revision === this.revision_ && client === this.client_) return document;
+    }
+  }
+
   readSnapshot(signal?: AbortSignal): Promise<NativePanelConfigSnapshot | null> {
     const precedingSave = this.saveQueue_, client = this.client_;
     const read = precedingSave.then(() => client?.readSnapshot(this.dependencies.deviceProfile(), signal) ?? null);
@@ -153,7 +165,7 @@ export class NativePanelConfigController {
     return this.waitForDiscovery(attempts + 1);
   }
 
-  schedule(update: NativePanelConfigUpdate): Promise<NativePanelConfigSaveOutcome> | null {
+  schedule(update: NativePanelConfigUpdate, options?: { retryConflicts?: boolean }): Promise<NativePanelConfigSaveOutcome> | null {
     const client = this.client_;
     if (!client) return null;
     ++this.revision_;
@@ -162,12 +174,12 @@ export class NativePanelConfigController {
       .then(async () => this.supported() || await this.waitForDiscovery())
       .then(async (supported) => supported === "legacy-fallback" || supported === "failed"
         ? supported
-        : supported ? client.save(update) : "unsupported" as const)
+        : supported ? client.save(update, options) : "unsupported" as const)
       .then(async (result) => {
         if (result !== "unsupported" || !client.retryable()) return result;
         const supported = await this.waitForDiscovery();
         if (supported === "legacy-fallback" || supported === "failed") return supported;
-        return supported ? client.save(update) : result;
+        return supported ? client.save(update, options) : result;
       })
       .then((result) => {
         const document = client.lastDocument();

@@ -1,3 +1,4 @@
+import { rekeySubpageTriggers, rekeyTriggerCard } from "../model/trigger_card_id";
 import { CLOCK_BAR_MAX_ITEMS, moveClockBarElements, type ClockBarGroup } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
 import { state } from "../state/app_instance";
@@ -1000,7 +1001,7 @@ export function createPreviewInteractionsFeature(
             if (isImageCard(source)) extraImageCards++;
             if (sourceSubpage) extraImageCards += imageCardCountInSubpage(sourceSubpage);
 
-            buttons[newSlot - 1] = { ...source };
+            buttons[newSlot - 1] = { ...rekeyTriggerCard(source) };
             if (placement.size === 1) delete sizes[newSlot];
             else sizes[newSlot] = placement.size;
             placeSlotAt(grid, newSlot, placement.pos, placement.size);
@@ -1029,7 +1030,7 @@ export function createPreviewInteractionsFeature(
             newSlots.forEach((newSlot, index) => {
                 const sourceSubpage = state.subpages[sourceSlots[index]!];
                 if (sourceSubpage) {
-                    const copy = parseSubpageConfig(serializeSubpageConfig(sourceSubpage));
+                    const copy = parseSubpageConfig(rekeySubpageTriggers(serializeSubpageConfig(sourceSubpage)));
                     copy.sizes = {};
                     buildSubpageGrid(copy);
                     state.subpages[newSlot] = copy;

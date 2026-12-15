@@ -1,3 +1,4 @@
+import { renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
 import { state } from "../state/app_instance";
 import { configOptionEnabled, configOptionValue } from "../model/config_primitives";
 import {
@@ -73,6 +74,9 @@ export function registerMediaCardTypes(
         mediaPlaylistContentType,
         setMediaPlaylistContentId,
         setMediaPlaylistContentType,
+        playlistPlayerLabel,
+        updatePlaylistPlayerLabel,
+        mediaPlaylistSupportingText,
         mediaPlaylistPlayerSource,
         setMediaPlaylistPlayerSource,
     } = mediaOptions;
@@ -155,11 +159,11 @@ export function registerMediaCardTypes(
             ],
         },
         controlLabelDisplay: {
-            label: "Label",
+            label: "Title",
             inputId: "media-control-label-display",
             options: [
-                ["label", "Label"],
-                ["status", "State"],
+                ["label", "Card name"],
+                ["status", "Playback state"],
             ],
         },
         controlNumberDisplay: {
@@ -621,18 +625,21 @@ export function registerMediaCardTypes(
                         fallback: "Play Pause",
                     });
                 }
-                var labelDisplay: any = helpers.renderCardSegmentControl(panel, b, helpers, {
-                    segment: Object.assign({}, MEDIA_CARD_METADATA.controlLabelDisplay, {
-                        inputId: helpers.idPrefix + "media-control-label-display",
-                        value: function (this: any) { return mediaLabelDisplayMode(b); },
-                        onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                            setMediaLabelDisplayMode(button, value);
-                            cardHelpers.saveField("options", button.options);
-                            renderButtonSettings();
-                        },
-                    }),
-                });
-                labelDisplay.segment.classList.add("sp-segment-scroll");
+                renderSupportingInformation(panel, b, helpers, renderButtonSettings);
+                if (supportingInformation("media", b.options) === "off") {
+                    var labelDisplay: any = helpers.renderCardSegmentControl(panel, b, helpers, {
+                        segment: Object.assign({}, MEDIA_CARD_METADATA.controlLabelDisplay, {
+                            inputId: helpers.idPrefix + "media-control-label-display",
+                            value: function (this: any) { return mediaLabelDisplayMode(b); },
+                            onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
+                                setMediaLabelDisplayMode(button, value);
+                                cardHelpers.saveField("options", button.options);
+                                renderButtonSettings();
+                            },
+                        }),
+                    });
+                    labelDisplay.segment.classList.add("sp-segment-scroll");
+                }
             }
             if (b.sensor !== "now_playing" &&
                 b.sensor !== "cover_art" &&
@@ -840,6 +847,17 @@ export function registerMediaCardTypes(
                     placeholder: "e.g. Morning Playlist",
                     rerender: true,
                 });
+                const playerName = helpers.renderCardTextField(playlistCardSettings, b, helpers, {
+                    label: "Destination Player Name",
+                    idSuffix: "playlist-player-label",
+                    bindName: "",
+                    placeholder: "Optional, e.g. Office Sonos",
+                    value: () => playlistPlayerLabel(b),
+                });
+                playerName.input.addEventListener("change", () => {
+                    updatePlaylistPlayerLabel(b, playerName.input.value);
+                    helpers.saveField("options", b.options);
+                });
             }
             if (b.sensor !== "play_pause" && b.sensor !== "now_playing" &&
                 b.sensor !== "cover_art" &&
@@ -886,13 +904,16 @@ export function registerMediaCardTypes(
             var mode: any = info.mode;
             var label: any = (b.label && b.label.trim()) || info.label;
             if (mode === "control_modal") {
+                const showState = supportingInformation("media", b.options) === "state";
+                const showName = showState || mediaLabelDisplayMode(b) === "label";
                 var controlIcon: any = b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : info.icon;
                 return {
                     iconHtml: mediaNumberDisplayMode(b) === "volume"
                         ? cardSensorPreviewHtml(b, helpers, "42", null)
                         : '<span class="sp-btn-icon mdi mdi-' + controlIcon + '"></span>',
-                    labelHtml: cardBadgeLabelHtml(helpers, mediaLabelDisplayMode(b) === "status" ? "Playing" : label, MEDIA_CARD_METADATA.preview.badge),
-                    labelEditable: mediaLabelDisplayMode(b) === "label",
+                    labelHtml: cardBadgeLabelHtml(helpers, showName ? label : "Playing",
+                        MEDIA_CARD_METADATA.preview.badge, showState ? "Playing" : undefined),
+                    labelEditable: showName,
                 };
             }
             if (mode === "speaker_group") {
@@ -975,7 +996,8 @@ export function registerMediaCardTypes(
             }
             return {
                 iconHtml: '<span class="sp-btn-icon mdi mdi-' + (b.icon && b.icon !== "Auto" ? iconSlug(b.icon) : info.icon) + '"></span>',
-                labelHtml: cardBadgeLabelHtml(helpers, mode === "play_pause" && b.precision === "state" ? "Playing" : label, MEDIA_CARD_METADATA.preview.badge),
+                labelHtml: cardBadgeLabelHtml(helpers, mode === "play_pause" && b.precision === "state" ? "Playing" : label,
+                    MEDIA_CARD_METADATA.preview.badge, mode === "playlist" ? mediaPlaylistSupportingText(b) : undefined),
                 labelEditable: mode !== "play_pause" || b.precision !== "state",
             };
         },

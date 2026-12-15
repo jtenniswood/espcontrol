@@ -14,6 +14,7 @@ const categoryBySlug = new Map(
 )
 
 const icons = catalog.icons
+  .filter((icon) => !('hiddenInPicker' in icon && icon.hiddenInPicker))
   .map(({ name, codepoint, mdi }) => ({
     name,
     category: categoryBySlug.get(mdi) ?? 'General',

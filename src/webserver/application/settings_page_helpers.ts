@@ -193,7 +193,8 @@ export function createSettingsPageHelpersFeature(
         if (isConfigLocked() || !els.voiceServicesCard)
             return;
         switchTab("settings");
-        els.voiceServicesCard.classList.remove("collapsed");
+        if (els.voiceServicesCard.classList.contains("collapsed"))
+            els.voiceServicesCard.querySelector(".card-header")?.click();
         els.voiceServicesCard.scrollIntoView({ block: "center", behavior: "smooth" });
         if (els.setVoiceServicesToggle) {
             window.setTimeout(function (this: any) { els.setVoiceServicesToggle.focus(); }, 150);

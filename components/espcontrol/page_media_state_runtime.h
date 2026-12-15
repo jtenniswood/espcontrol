@@ -81,6 +81,10 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
   uint32_t group_revision(ConfigurationHandle, std::string_view entity) const;
   void loop();
   uint64_t revision() const {
+    return revision_ + playback_ticks_;
+  }
+  // A clock tick changes progress, but leaves metadata and controls intact.
+  uint64_t state_revision() const {
     return revision_;
   }
   PageMediaMemory memory() const;
@@ -97,8 +101,6 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
     media::MediaInputState input;
     uint64_t content_fingerprint{0};
     uint32_t title_refresh_started_ms{0}, group_revision{0}, seek_revision{0};
-    media::MediaItemKind content_kind{media::MediaItemKind::UNKNOWN},
-        type_kind{media::MediaItemKind::UNKNOWN};
     bool title_awaiting_refresh{false}, metadata_refresh{false};
   };
   static constexpr uint16_t NO_SOURCE = UINT16_MAX;
@@ -128,7 +130,7 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
   Slot slots_[2];
   int active_{-1}, staged_{-1};
   uint32_t connection_, tick_ms_, next_seek_revision_{0};
-  uint64_t revision_{0};
+  uint64_t revision_{0}, playback_ticks_{0};
   PageMediaMemory memory_;
 };
 }  // namespace espcontrol::pages

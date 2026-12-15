@@ -24,6 +24,8 @@ class PageLocalSensorProvider {
   virtual uint32_t resolve(std::string_view key, bool text) const = 0;
   virtual bool watch(uint32_t source) = 0;
   virtual PageLocalSensorSample read(uint32_t source) const = 0;
+  // A nonzero epoch changes on every producer report. Poll providers without callbacks.
+  virtual uint64_t report_epoch() const { return 0; }
   virtual size_t fixed_bytes() const {
     return 0;
   }
@@ -61,6 +63,9 @@ class PageLocalSensorRuntime final : public PageRuntimeResources {
   bool install_manual_feed(bool legacy_renderer_retired);
   uint64_t revision() {
     return graph_.revision();
+  }
+  bool changed_since(ConfigurationHandle card, uint64_t revision) {
+    return graph_.changed_since(card, revision);
   }
   PageEntityValue read(ConfigurationHandle, std::string_view key, bool text);
   PageLocalSensorMemory memory() const;
@@ -106,6 +111,7 @@ class PageLocalSensorRuntime final : public PageRuntimeResources {
     PageArenaAllocator& allocator;
     PageLocalSensorProvider& provider;
     std::array<Batch, 2> batches{};
+    uint64_t seen_epoch{0};
     void* staged_owner{nullptr};
     size_t max_channels{0}, bytes{0}, peak{0}, live{0};
   };

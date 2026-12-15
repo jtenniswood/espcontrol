@@ -16,6 +16,7 @@ class AsyncWebServer;
 namespace espcontrol {
 void configure_display_capture(esphome::display::Display *display, esphome::lvgl::LvglComponent *lvgl);
 void set_diagnostics_enabled(bool enabled);
+const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms);
 void record_diagnostic_log(const char *message);
 void register_display_capture_endpoint(esphome::web_server_idf::AsyncWebServer &server);
 }  // namespace espcontrol

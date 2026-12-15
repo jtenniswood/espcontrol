@@ -143,15 +143,18 @@ jobs:
         with:
           node-version: 26
 
-      - name: Install pinned timezone data
+      - name: Install pinned timezone and font tools
         shell: bash
         run: |
           TZDATA_VENV="${RUNNER_TEMP}/espcontrol-tzdata"
           python3 -m venv "${TZDATA_VENV}"
-          "${TZDATA_VENV}/bin/python" -m pip install --disable-pip-version-check "tzdata==2026.3"
+          "${TZDATA_VENV}/bin/python" -m pip install --disable-pip-version-check "tzdata==2026.3" "fonttools==4.60.2"
           TZDATA_SITE="$("${TZDATA_VENV}/bin/python" -c 'import site; print(site.getsitepackages()[0])')"
           echo "PYTHONPATH=${TZDATA_SITE}${PYTHONPATH:+:${PYTHONPATH}}" >> "${GITHUB_ENV}"
           echo "PYTHONTZPATH=${TZDATA_SITE}/tzdata/zoneinfo" >> "${GITHUB_ENV}"
+
+      - name: Check generated icon font
+        run: python3 scripts/generate_icon_font.py --check
 
       - name: Ensure CMake is available
         shell: bash
@@ -231,7 +234,7 @@ jobs:
     name: CI Gate
     needs: validate
     if: always() && github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     steps:
       - name: Verify required CI jobs passed
         run: |

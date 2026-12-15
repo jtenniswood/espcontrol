@@ -256,13 +256,12 @@ def test_s3_low_heap_policy() -> None:
     assert "falling back to internal RAM" in artwork and "config.buffer_size = HTTP_CLIENT_BUFFER_SIZE" in artwork, (
         "S3 artwork transfer must retain an internal-stack fallback and bounded HTTP buffer"
     )
-    conditional = server.split("#if defined(CONFIG_IDF_TARGET_ESP32S3)", 1)[1].split("#endif", 1)[0]
+    conditional, shared = server.split("#if defined(CONFIG_IDF_TARGET_ESP32S3)", 1)[1].split("#endif", 1)
     s3_server, p4_server = conditional.split("#else", 1)
-    assert "config.stack_size = 12288;" in s3_server and "config.max_open_sockets = 3;" in s3_server, (
-        "S3 web server policy must use the reduced stack and socket count"
-    )
-    assert "config.stack_size = 16384;" in p4_server and "config.max_open_sockets = 5;" in p4_server, (
-        "P4 web server policy must remain unchanged"
+    assert "config.stack_size = 12288;" in s3_server, "S3 must retain the reduced web server stack"
+    assert "config.stack_size = 16384;" in p4_server, "P4 web server stack must remain unchanged"
+    assert "config.max_open_sockets = 5;" in shared.split("httpd_start(", 1)[0], (
+        "Two live editors need four sockets plus one spare during reload"
     )
 
 

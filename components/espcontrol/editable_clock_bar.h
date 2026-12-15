@@ -24,6 +24,8 @@ struct Runtime {
   lv_obj_t *title = nullptr;
   lv_obj_t *temperature = nullptr, *clock = nullptr, *network = nullptr, *night = nullptr, *settings = nullptr, *battery = nullptr;
   int height = 40;
+  int rendered_width = -1;
+  std::string rendered_title;
   bool night_active = false;
   bool rebuilding = false, raising_settings = false;
   lv_obj_t *settings_layer = nullptr;
@@ -33,6 +35,7 @@ struct Runtime {
 inline Runtime &runtime() { static Runtime value; return value; }
 inline void hide() {
   auto &state = runtime();
+  state.rendered_width = -1;
   for (auto &widget : state.widgets) clock_bar_set_widget_hidden(widget.box, true);
   clock_bar_set_widget_hidden(state.title, true);
 }
@@ -180,12 +183,25 @@ inline void refresh(bool visible) {
   // Match the preview's 4 px horizontal padding and 2 px selection border.
   constexpr int item_inset = 6;
   const int max_item_width = width * 35 / 100;
-  std::vector<MeasuredItem> measured;
+  // Keep sampling live sources, but leave LVGL alone when nothing visible
+  // changed. Compare the original text, since DOT labels can be truncated.
+  const bool refresh_all = state.rendered_width != screen_width;
+  const auto &title = clock_bar_left_title();
+  auto same_style = [](lv_obj_t *label, lv_obj_t *font_source, lv_obj_t *color_source) {
+    return lv_obj_get_style_text_font(label, LV_PART_MAIN) == lv_obj_get_style_text_font(font_source, LV_PART_MAIN) &&
+           lv_color_eq(lv_obj_get_style_text_color(label, LV_PART_MAIN),
+                       lv_obj_get_style_text_color(color_source, LV_PART_MAIN));
+  };
+  bool changed = refresh_all || title != state.rendered_title || !same_style(state.title, state.clock, state.clock);
   for (size_t index = 0; index < state.widgets.size(); index++) {
     auto &widget = state.widgets[index];
     const auto &item = widget.config;
     auto &reading = state.readings[index];
-    reading.width = 0;
+    if ((item.type == "night" && !state.night_active) || (item.type == "device_battery" && !state.battery)) {
+      changed |= reading.width != 0;
+      reading.width = 0;
+      continue;
+    }
     lv_obj_t *prototype = state.clock;
     std::string text;
     bool icon = false;
@@ -195,7 +211,7 @@ inline void refresh(bool visible) {
 #ifdef USE_SENSOR
         for (auto *sensor : esphome::App.get_sensors()) {
           char object_id[128];
-          if (std::string(sensor->get_object_id_to(object_id).c_str()) == item.entity) { widget.value = sensor->state; break; }
+          if (item.entity == sensor->get_object_id_to(object_id).c_str()) { widget.value = sensor->state; break; }
         }
 #endif
       }
@@ -216,12 +232,15 @@ inline void refresh(bool visible) {
     } else if (item.type == "time") text = lv_label_get_text(state.clock);
     else if (item.type == "network") { prototype = state.network; text = lv_label_get_text(prototype); icon = true; }
     else if (item.type == "night") {
-      if (!state.night_active) continue;
       prototype = state.night; text = lv_label_get_text(prototype); icon = true;
     } else if (item.type == "device_battery") {
-      if (!state.battery) continue;
       prototype = state.battery; text = lv_label_get_text(prototype); icon = true;
     }
+    if (!refresh_all && reading.width && reading.text == text &&
+        same_style(widget.label, prototype, prototype) &&
+        (!widget.sensor_icon || same_style(widget.sensor_icon, state.network, prototype)))
+      continue;
+    changed = true;
     const lv_font_t *font = lv_obj_get_style_text_font(prototype, LV_PART_MAIN);
     lv_obj_set_style_text_font(widget.label, font, LV_PART_MAIN);
     // DOT mode needs a bounded height; content height would wrap long readings into the card area.
@@ -235,11 +254,17 @@ inline void refresh(bool visible) {
     const int desired = std::min(max_item_width, std::max(icon ? 44 : 28, content_width + 2 * item_inset));
     const int inset = centre && widget.sensor_icon ? std::max(item_inset, (desired - content_width) / 2) : item_inset;
     size_content(widget, desired, inset);
-    measured.push_back({index, item.group, desired});
     reading = {desired, std::move(text)};
   }
+  if (!changed) return;
+  state.rendered_width = screen_width;
+  state.rendered_title = title;
+  std::vector<MeasuredItem> measured;
+  measured.reserve(state.widgets.size());
+  for (size_t index = 0; index < state.widgets.size(); ++index)
+    if (state.readings[index].width)
+      measured.push_back({index, state.widgets[index].config.group, state.readings[index].width});
   configuration().publish_preview(state.serialized, screen_width, state.readings);
-  const auto &title = clock_bar_left_title();
   const lv_font_t *title_font = lv_obj_get_style_text_font(state.clock, LV_PART_MAIN);
   const int title_height = std::min(state.height, static_cast<int>(lv_font_get_line_height(title_font)));
   lv_obj_set_style_text_font(state.title, title_font, LV_PART_MAIN);
@@ -268,6 +293,7 @@ inline void refresh(bool visible) {
 inline bool apply(const std::string &serialized, bool visible, int height, lv_obj_t *temperature, lv_obj_t *clock,
                   lv_obj_t *network, lv_obj_t *night, lv_obj_t *settings, bool night_active, lv_obj_t *battery = nullptr) {
   auto &state = runtime();
+  state.rendered_width = -1;  // Reapply after configuration, theme or visibility changes.
   state.temperature = temperature; state.clock = clock; state.network = network; state.night = night;
   state.settings = settings; state.height = height; state.night_active = night_active; state.battery = battery;
   if (!serialized.empty()) register_settings_access(lv_obj_get_parent(settings));

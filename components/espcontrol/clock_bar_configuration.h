@@ -120,6 +120,7 @@ class Configuration {
   }
   bool ready() const { std::lock_guard<std::mutex> lock(mutex_); return ready_; }
   std::string value() const { std::lock_guard<std::mutex> lock(mutex_); return value_; }
+  std::vector<Element> reference_items() const { std::lock_guard<std::mutex> lock(mutex_); return items_; }
   bool take_changed() { return changed_.exchange(false); }
   void publish_preview(const std::string &layout, int screen_width, const std::vector<PreviewReading> &readings) {
     std::lock_guard<std::mutex> lock(mutex_);

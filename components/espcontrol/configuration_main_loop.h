@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <mutex>
@@ -62,7 +63,7 @@ class ConfigurationMainLoop {
   Request submit(Request request, std::chrono::milliseconds queue_timeout);
   mutable std::mutex mutex_;
   std::condition_variable changed_;
-  State state_{State::IDLE};
+  std::atomic<State> state_{State::IDLE};
   bool stopped_{false};
   Request request_{};
 };

@@ -19,6 +19,7 @@ class ResetBoot : public esphome::Component {
   void setup() override;
   float get_setup_priority() const override { return esphome::setup_priority::HARDWARE + 1.0f; }
 };
+uint32_t station_preference_key();
 uint32_t epoch();
 bool pending();
 bool ready();

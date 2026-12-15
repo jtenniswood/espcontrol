@@ -1,10 +1,14 @@
 import {
   GENERATED_DOMAIN_ICONS,
   GENERATED_ICON_EXCEPTIONS,
+  GENERATED_HIDDEN_ICON_NAMES,
   GENERATED_ICON_NAMES,
 } from "../generated/icons";
 
-export const iconOptions: readonly string[] = ["Auto"].concat(GENERATED_ICON_NAMES).sort();
+export const hiddenIconNames: ReadonlySet<string> = new Set(GENERATED_HIDDEN_ICON_NAMES);
+export const iconOptions: readonly string[] = ["Auto", ...GENERATED_ICON_NAMES.filter(
+  (name) => !hiddenIconNames.has(name),
+)].sort();
 export const domainIcons: Readonly<Record<string, string>> = GENERATED_DOMAIN_ICONS;
 
 export function uniqueOptions(options?: unknown[]): string[] {

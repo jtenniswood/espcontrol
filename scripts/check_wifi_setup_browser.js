@@ -39,6 +39,89 @@ const names = ["Unifi-Devices", 'Guest & "Family" café', "<img src=x onerror=al
   assert.ok(executablePath, "Install Chromium with npx playwright install chromium, or set CHROME_BIN");
   const browser = await chromium.launch({ executablePath, headless: true });
   try {
+    const wifiEditor = require("esbuild").buildSync({
+      entryPoints: [path.join(__dirname, "../src/webserver/application/wifi_settings.ts")],
+      bundle: true, format: "iife", globalName: "wifiEditor", write: false,
+    }).outputFiles[0].text;
+    for (const scenario of ["keep", "change", "open", "empty-scan", "retry-scan", "failed-scan", "manual", "clear", "rejected", "unsupported"]) {
+      const page = await browser.newPage();
+      const writes = [];
+      let scans = 0;
+      await page.route("http://display.test/**", async route => {
+        const req = route.request();
+        if (new URL(req.url()).pathname === "/") return route.fulfill({ contentType: "text/html", body: "<main></main>" });
+        assert.equal(new URL(req.url()).pathname, "/api/v1/wifi");
+        if (req.method() === "GET") return route.fulfill({
+          status: scenario === "unsupported" ? 404 : 200,
+          json: { ssid: "Home", password_saved: true, can_scan: true, networks: scenario === "empty-scan" ? ["Earlier network"] : [] },
+        });
+        assert.equal(req.headers()["x-espcontrol-request"], "wifi");
+        if (req.postData() === "action=scan") {
+          scans++;
+          const empty = scenario === "empty-scan" || (scenario === "retry-scan" && scans === 1);
+          return route.fulfill({
+            status: scenario === "failed-scan" ? 503 : 200,
+            json: { networks: empty ? [] : [names[1], names[1]] },
+          });
+        }
+        writes.push(Object.fromEntries(new URLSearchParams(req.postData())));
+        await route.fulfill({ status: scenario === "rejected" ? 400 : 200, json: {} });
+      });
+      await page.goto("http://display.test/");
+      await page.addScriptTag({ content: wifiEditor });
+      await page.evaluate(async () => {
+        const card = wifiEditor.buildWifiSettingsCard(fetch, (_, form) => form,
+          async () => { document.body.dataset.restarted = "yes"; }, async () => {}, (_, message) => Object.assign(document.createElement("div"), { textContent: message }));
+        document.body.append(card);
+      });
+      const form = page.locator("form");
+      if (scenario === "unsupported") {
+        await page.waitForLoadState("networkidle");
+        assert.ok(await form.isHidden());
+      } else {
+        await form.waitFor();
+        assert.equal(await page.getByLabel("Password", { exact: true }).inputValue(), "••••••••");
+        assert.ok(await page.getByLabel("Network name (SSID)").isHidden());
+        assert.equal(await page.getByLabel("Wi-Fi network").inputValue(), "Home");
+        await page.getByRole("button", { name: "Scan networks" }).click();
+        if (scenario === "empty-scan" || scenario === "failed-scan") {
+          await page.getByRole("status").filter({ hasText: scenario === "empty-scan" ? "No networks found" : "Scan failed" }).waitFor();
+          assert.equal(await page.getByRole("combobox").inputValue(), "Home");
+          if (scenario === "empty-scan") {
+            assert.equal(scans, 2);
+            assert.equal(await page.locator("select option").filter({ hasText: "Earlier network" }).count(), 1);
+          }
+        } else {
+          await page.locator("select option").filter({ hasText: names[1] }).waitFor({ state: "attached" });
+          assert.equal(await page.locator("select option").count(), 4);
+          await page.getByRole("status").filter({ hasText: "1 network found." }).waitFor();
+          assert.equal(scans, scenario === "retry-scan" ? 2 : 1);
+        }
+        if (scenario === "change" || scenario === "open") {
+          await page.getByRole("combobox").selectOption(names[1]);
+          assert.ok(await page.getByLabel("Network name (SSID)").isHidden());
+          if (scenario === "change") await page.getByLabel("Password", { exact: true }).fill("password + &");
+        }
+        if (scenario === "manual") {
+          await page.getByRole("combobox").selectOption({ label: "Enter a network name…" });
+          await page.getByLabel("Network name (SSID)").fill("Hidden");
+        }
+        if (scenario === "clear") await page.getByLabel("Password", { exact: true }).fill("");
+        await page.getByRole("button", { name: "Save network" }).click();
+        if (scenario === "rejected") {
+          await page.getByRole("status").filter({ hasText: "32 bytes" }).waitFor();
+          assert.equal(await page.locator("body").getAttribute("data-restarted"), null);
+        } else {
+          await page.locator("body[data-restarted=yes]").waitFor();
+        }
+        assert.deepEqual(writes, [scenario === "change" || scenario === "open"
+          ? { ssid: names[1], password: scenario === "open" ? "" : "password + &" }
+          : scenario === "manual" ? { ssid: "Hidden", password: "" }
+          : scenario === "clear" ? { ssid: "Home", password: "" }
+          : { ssid: "Home", keep_password: "1" }]);
+      }
+      await page.close();
+    }
     for (const width of [320, 360, 640]) {
       for (const scenario of ["selection", "empty", "offline", "saved", "confirmation"]) {
         const page = await browser.newPage({ viewport: { width, height: 900 } });
