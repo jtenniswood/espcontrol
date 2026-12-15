@@ -545,7 +545,7 @@ function composeApplicationContext(): ApplicationContext {
     {
       subpageEntityKeys: configurationPersistence.subpageEntityKeys,
       connectEvents: () => appEvents.connect(),
-      readNativeLayout: () => nativePanelConfig.client?.readDocument() ?? Promise.resolve("legacy"),
+      readNativeLayout: () => nativePanelConfig.readInitialDocument(),
       applyNativeLayout: (document) => {
         configEvents.applyNativeLayout(document);
         systemSection.syncAiLayoutAccessBadge(document);

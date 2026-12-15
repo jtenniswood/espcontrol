@@ -1154,10 +1154,14 @@ async function assertRotationStartupOrdering(browser) {
   });
   await installFakeEventSource(fallbackPage);
   try {
+    const clockStart = new Date("2026-01-01T00:00:00Z");
+    await fallbackPage.clock.install({ time: clockStart });
+    await fallbackPage.clock.pauseAt(new Date(clockStart.getTime() + 10000));
     await fallbackPage.goto(`http://espcontrol.test/${slug}?events=1`, {
       waitUntil: "domcontentloaded",
     });
     await fallbackPage.waitForSelector("#sp-app");
+    await fallbackPage.clock.runFor(1);
     await fallbackPage.waitForFunction(
       () => window.__eventSources && window.__eventSources.length > 0,
     );
@@ -1172,6 +1176,8 @@ async function assertRotationStartupOrdering(browser) {
       layout.loading,
       "rotation fallback: grid should wait briefly when rotation support exists but no value has arrived",
     );
+    await fallbackPage.clock.runFor(1200);
+    await fallbackPage.clock.resume();
     await fallbackPage.waitForFunction(
       () => {
         var main = document.querySelector(".sp-main");
@@ -3272,6 +3278,9 @@ async function assertContextColourPicker(browser, testCase) {
       while (!predicate() && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 25));
       assert(predicate(), `${label}: colour change persisted`);
     };
+    const waitForWrites = () => page.evaluate(async () => {
+      await window.__ESPCONTROL_TEST_HOOKS__.config.postQueueIdle();
+    });
     const card = slot => page.locator(`.sp-main [data-slot="${slot}"]`);
     const menu = page.locator(".sp-ctx-menu");
     const openPicker = async target => {
@@ -3441,6 +3450,7 @@ async function assertContextColourPicker(browser, testCase) {
           await card(1).click({ modifiers: ["ControlOrMeta"] });
         }
         const originals = await Promise.all([back, card(1)].map(el => el.evaluate(el => el.style.backgroundColor)));
+        await waitForWrites();
         const writesBefore = configurationWrites.length;
         await openPicker(limit.target === "back" ? back : card(1));
         await menu.locator('[data-color="6036B2"]').click();
@@ -3484,6 +3494,7 @@ async function assertContextColourPicker(browser, testCase) {
         await seedNativeDocument(page, fixture);
         await page.locator(".sp-brand").click();
         const originalBackground = await card(1).evaluate(el => el.style.backgroundColor);
+        await waitForWrites();
         const writesBefore = configurationWrites.length;
         await openPicker(card(1));
         await menu.locator('[data-color="6036B2"]').click();
@@ -3511,6 +3522,7 @@ async function assertContextColourPicker(browser, testCase) {
       await card(1).click({ position: { x: 12, y: 12 } });
       await card(2).click({ modifiers: ["ControlOrMeta"] });
       const originalBackgrounds = await Promise.all([1, 2].map(slot => card(slot).evaluate(el => el.style.backgroundColor)));
+      await waitForWrites();
       const writesBeforeBulk = configurationWrites.length;
       await openPicker(card(1));
       await menu.locator('[data-color="6036B2"]').click();
@@ -6517,12 +6529,22 @@ async function assertInlineCardNames(page, nativeState, label) {
   await input.press("Enter");
   await waitForNativeState(nativeState,
     () => fields(nativeState.document.buttons[1])[1] === 'Kitchen <&> "; café', `${label}: Enter saves`);
+  await page.waitForFunction(name =>
+    document.querySelector('.sp-main [data-slot="1"] .sp-editable-title')?.textContent === name,
+    'Kitchen <&> "; café');
   assert.strictEqual(await title.textContent(), 'Kitchen <&> "; café', `${label}: names render as text`);
   assert.strictEqual(await input.count(), 0);
   const renamed = nativeState.document.buttons[1];
   assert.deepStrictEqual(fields(renamed).filter((_, i) => i !== 1),
     fields(original).filter((_, i) => i !== 1), `${label}: only the label changes`);
-  await title.press("Enter");
+  await title.focus();
+  await title.evaluate(el => { el.dataset.beforeNativeRefresh = "true"; });
+  await seedNativeDocument(page, nativeState);
+  await page.waitForFunction(() => {
+    const title = document.querySelector('.sp-main [data-slot="1"] .sp-editable-title');
+    return title && !title.dataset.beforeNativeRefresh && title === document.activeElement;
+  });
+  await page.keyboard.press("Enter");
   await input.fill("Cancelled");
   await input.press("Escape");
   assert.strictEqual(nativeState.document.buttons[1], renamed, `${label}: Escape cancels`);
@@ -6739,7 +6761,7 @@ async function assertGuestWifiSettings(page, label) {
   await page.locator("#sp-inp-wifi-modal-tabs").click();
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   const guestEntity = page.locator("#sp-inp-wifi-guest-entity");
-  assert(await guestEntity.isVisible(), `${label}: enabling Guest Wi-Fi reveals its switch picker`);
+  await guestEntity.waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Save", exact: true }).click();
   assert.strictEqual(await guestEntity.getAttribute("aria-invalid"), "true", `${label}: an enabled guest tab requires a switch`);
   await guestEntity.fill("light.guest_wifi");
@@ -6752,8 +6774,9 @@ async function assertGuestWifiSettings(page, label) {
   assert.strictEqual(await guestTab.isChecked(), true);
   await page.locator("#sp-inp-wifi-card-type").selectOption("wifi_qr");
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
-  assert.strictEqual(await guestEntity.count(), 0, `${label}: disabling Guest Wi-Fi hides the picker`);
+  await guestEntity.waitFor({ state: "detached" });
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
+  await guestEntity.waitFor({ state: "visible" });
   assert.strictEqual(await guestEntity.inputValue(), "switch.guest_wifi", `${label}: disabled tabs retain their switch`);
   await page.locator("#sp-inp-wifi-tab-guest + .sp-toggle-track").click();
   await page.locator(".sp-settings-close").click();
@@ -7630,6 +7653,95 @@ async function assertHostedCompatibility(browser) {
     assert(uploads[0].postData().includes(`${testCase.slug}.ota.bin`), "the upload retains the device firmware filename");
     await page.getByText("Firmware uploaded. Waiting for device to restart…", { exact: true }).waitFor();
   } finally { await context.close(); }
+}
+
+async function assertFirmwareReleaseChannel(browser) {
+  const testCase = CASES.find(item => item.slug === "esp32-p4-86");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  await context.route("**/espcontrol/version", route => route.fulfill({ json: { version: "v2.16.0" } }));
+  await context.route("**/text_sensor/**", route => {
+    if (decodeURIComponent(new URL(route.request().url()).pathname).endsWith("Firmware: Installed Release Channel"))
+      return route.fulfill({ json: { value: "v2.16.0|Stable" } });
+    return route.fallback();
+  });
+  let installPosts = 0;
+  await context.route("**/button/**", route => {
+    const path = decodeURIComponent(new URL(route.request().url()).pathname).toLowerCase();
+    if (route.request().method() !== "POST" || !path.includes("firmware") || !path.includes("install"))
+      return route.fallback();
+    installPosts++;
+    return route.fulfill({ status: 200 });
+  });
+  let savedChannel = "Stable";
+  let previousChannel = savedChannel;
+  let staleReads = 0;
+  await context.route("**/select/**", route => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    if (!path.includes("firmware__release_channel") && !path.includes("Firmware: Release Channel"))
+      return route.fallback();
+    if (path.includes("firmware__release_channel")) return route.fulfill({ status: 404 });
+    if (route.request().method() === "POST") {
+      previousChannel = savedChannel;
+      savedChannel = url.searchParams.get("option");
+      staleReads = 1;
+    } else if (staleReads > 0) {
+      staleReads--;
+      return route.fulfill({ json: { value: previousChannel } });
+    }
+    return route.fulfill({ json: { value: savedChannel, state: savedChannel } });
+  });
+  await context.route("https://jtenniswood.github.io/espcontrol/firmware/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    const version = path.includes("/nightly/") ? "v0.0.0-nightly.48500700933" : path.includes("/stable/") ? "v2.16.2" : "v2.18.1";
+    const ota = { path: `${testCase.slug}.ota.bin`, md5: "0".repeat(32) };
+    const json = path.endsWith("versions.json")
+      ? { device: testCase.slug, versions: [{ version, ota }] }
+      : { version, builds: [{ ota }] };
+    return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
+  });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), [
+      ...seededEvents(), { id: "button-firmware__install_update", state: "" },
+    ]);
+    await page.getByRole("tab", { name: "System" }).click();
+    const card = page.locator(".card").filter({ has: page.locator(".card-header h3", { hasText: /^Firmware$/ }) });
+    await card.locator(":scope > .card-header").click();
+    const updates = page.locator("#sp-fw-updates-panel");
+    const panel = page.locator("#sp-fw-auto-panel + #sp-fw-channel-panel");
+    const channel = panel.getByLabel("Release channel");
+    await panel.locator(".sp-disclosure-button").click();
+    await updates.locator(".sp-disclosure-button").click();
+    await updates.getByText("Stable v2.16.2", { exact: true }).waitFor();
+    assert.equal(await channel.inputValue(), "Stable");
+    for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", "Nightly v0.0.0-nightly.48500700933"], ["Stable", "Stable v2.16.2"]]) {
+      await channel.selectOption(option);
+      await updates.getByText(version, { exact: true }).waitFor();
+      await updates.getByText("Stable v2.16.0", { exact: true }).waitFor();
+      assert.equal(savedChannel, option);
+      assert.equal(await panel.getByRole("status").textContent(), "");
+      assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");
+    }
+    savedChannel = "Latest";
+    await updates.getByRole("button", { name: "Install Update", exact: true }).click();
+    await updates.getByText("Standard v2.18.1", { exact: true }).waitFor();
+    assert.equal(installPosts, 0, "a stale Stable offer cannot start a Standard install");
+
+    savedChannel = "Nightly";
+    await page.evaluate(() => window.__seedEspState([{
+      id: "select-firmware__release_channel", state: "Nightly",
+    }]));
+    await updates.getByText("Nightly v0.0.0-nightly.48500700933", { exact: true }).waitFor();
+    assert.equal(await channel.inputValue(), "Nightly", "an external channel change refreshes the selector");
+  } finally {
+    await context.close();
+  }
 }
 
 async function assertFirmwareRetryFeedback(browser) {
@@ -9548,7 +9660,9 @@ async function assertFlightsPreviewLayout(browser) {
     const icon = card.locator(".mdi-" + iconClass);
     assert.strictEqual(await icon.count(), 1);
     assert.strictEqual(await card.locator(".sp-type-badge,.sp-sensor-preview").count(), 0);
-    const layout = await card.evaluate((node, iconClass) => {
+    const layout = await card.evaluate(async (node, iconClass) => {
+      // The icon and title use web fonts, whose fallback metrics differ on CI.
+      await document.fonts.ready;
       const boundary = node.getBoundingClientRect();
       const icon = node.querySelector(".mdi-" + iconClass).getBoundingClientRect();
       const count = node.querySelector(".sp-flights-count");
@@ -9954,6 +10068,10 @@ async function assertNestedWriterLimits(browser,testCase) {
         assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(nativeState.document)),"reader-only export retains exact graph bytes and inactive pages after the firmware's v1 HTTP422");
         assert.strictEqual(nativeState.puts.length,0,"reader-only backup performs no writes");
       } else {
+        // Wait for the native snapshot before injecting legacy settings events.
+        await page.waitForFunction(() =>
+          document.querySelector('.sp-main [data-pos="0"][data-slot="1"]') &&
+          document.querySelector('#sp-set-on-color input[type="color"]')?.value === '#112233');
         let heldReads=0,releaseRead;
         const held=new Promise(resolve=>{releaseRead=resolve;});
         nativeState.beforeRead=async()=>{++heldReads;await held;};
@@ -10921,6 +11039,10 @@ async function assertEditableClockBar(browser, testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_FIRMWARE_CHANNEL_ONLY === "1") {
+      await assertFirmwareReleaseChannel(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_CLOCK_BAR_BACKUP_ONLY === "1") {
       await assertClockBarBackupDiscovery(browser);
       return;
@@ -11167,6 +11289,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedDurableByteLimit(browser,testCase);
     }
     await assertHostedCompatibility(browser);
+    await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);
     await assertResetControls(browser);
     await assertRetainedBackupAdmission(browser, ACTIVE_CASES.find(testCase => testCase.slug === "guition-esp32-s3-4848s040") || ACTIVE_CASES[0]);

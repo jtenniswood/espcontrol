@@ -3,17 +3,12 @@
 This directory contains internal firmware assets for icons and glyph sets. It is
 repository documentation for maintainers and is not part of the public docs site.
 
-The panel and configurator use the same `fonts/espcontrol-icons.ttf` asset,
-built from Google Material Symbols Outlined. `material_symbols.json` maps
-all built-in icon slugs to Google symbol names. The generated font places
-the artwork at existing codepoints so firmware, preview, and saved layouts
-continue to use the same icon identifiers. A saved icon can share artwork
-with another icon when Google has one symbol for both.
-
-A mapping can use `:filled` to select Google's filled variant or `:down` to
-rotate a directional symbol 180 degrees. For states without a dedicated
-symbol, `base+badge` adds a smaller Material Symbol in the lower-right
-corner. For example, `lightstrip:filled+block` shows an inactive strip.
+The panel and configurator use the same `fonts/espcontrol-icons.ttf` subset
+of the vendored Pictogrammers Material Design Icons font. The generator prefers
+outline artwork where the source has an outline variant. Most icons use their
+original Pictogrammers codepoints. `mdi_icon_aliases.json` maps older reserved
+identifiers to compatible Pictogrammers glyphs, so saved layouts keep their
+icon selections. Several identifiers can share artwork.
 
 ## Font style names
 
@@ -102,17 +97,14 @@ All button icons are defined once in [`icons.json`](../../product/v2/icons.json)
 
 ## 1. Choose a symbol
 
-Find the identifier in [Material Symbols Outlined](https://fonts.google.com/icons).
-Give it a user-facing name and the next unused codepoint in `F4000`–`F4FFF`.
-Use `material-symbol-` followed by the Google identifier with hyphens in
-the catalog's `mdi` field. That field also supplies the browser's icon class.
-Existing entries retain their original names, slugs, and codepoints.
+Find the icon in [Pictogrammers Material Design Icons](https://pictogrammers.com/library/mdi/).
+Use its published slug in the catalog's `mdi` field and its published
+codepoint in the `codepoint` field. Keep existing identifiers and codepoints
+when changing artwork.
 
 ## 2. Add the entry to `icons.json`
 
 Open `product/v2/icons.json` and add an object to the `"icons"` array.
-Map its catalog slug to the Google identifier in `material_symbols.json`.
-For example, the existing `material-symbol-airwave` entry maps to `airwave`.
 
 The array order determines display order in the LVGL font glyph list and the C++ lookup table. The YAML select options and JS picker sort alphabetically, so position doesn't matter for those.
 
@@ -144,10 +136,9 @@ python3 scripts/build.py icons --check
 python3 scripts/generate_icon_font.py --check
 ```
 
-The catalog check verifies published MDI codepoints and reserved slots for
-Google-only symbols. The font check regenerates the asset against the pinned
-upstream Material Symbols font, checks that every built-in slot has a mapping,
-and compares it with the bundled copy.
+The catalog check verifies published Pictogrammers codepoints and the reserved
+slots used by existing layouts. The font check regenerates the asset from the
+checked-in Pictogrammers font and compares it with the bundled subset.
 
 ## Custom icons
 

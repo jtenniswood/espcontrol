@@ -27,6 +27,9 @@ export function isFirmwareVersionEvent(id: string, event: EntityEvent): boolean 
 export function isFirmwareUpdateEvent(id: string, event: EntityEvent): boolean {
   return matches(firmwareEventFields(id, event), "update/firmware: update", "update", "firmware: update", ["firmware", "update"]);
 }
+export function isFirmwareReleaseChannelEvent(id: string, event: EntityEvent): boolean {
+  return matches(firmwareEventFields(id, event), "select/firmware: release channel", "select", "firmware: release channel", ["firmware", "release", "channel"]);
+}
 export function isFirmwareCheckButtonEvent(id: string, event: EntityEvent): boolean {
   return matches(firmwareEventFields(id, event), "button/firmware: check for update", "button", "firmware: check for update", ["firmware", "check", "update"]);
 }

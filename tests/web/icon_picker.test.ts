@@ -167,21 +167,30 @@ export function runIconPickerTests(): void {
     }
 
     {
-      const existing = buildPicker("Battery Charging 70");
-      existing.input.dispatch("focus");
-      check(existing.rows()[0]?.labelText === "Battery Charging 70",
-        "A saved retired icon must stay visible");
-      check(existing.rows()[0]?.classes.has("sp-active"), "A saved retired icon must stay selected");
+      const restored = [
+        "Battery 10%",
+        "Battery 40%",
+        "Battery 70%",
+        "Battery Charging 70",
+        "Lightbulb On 50",
+      ];
+      for (const name of restored) {
+        const existing = buildPicker(name);
+        existing.input.dispatch("focus");
+        const current = existing.rows().find((row) => row.labelText === name);
+        check(current?.classes.has("sp-active"), `Saved ${name} icon must stay selected`);
+
+        const picker = buildPicker("Lightbulb");
+        picker.type(name);
+        check(picker.rows()[0]?.labelText === name, `${name} must be offered on other cards`);
+        picker.key("Enter");
+        check(picker.selected[0] === name, `${name} must be selectable on other cards`);
+      }
 
       const picker = buildPicker("Lightbulb");
-      picker.type("Battery Charging");
-      check(picker.rows().some((row) => row.labelText === "Battery Charging"),
-        "The general charging icon must remain selectable");
-      check(!picker.rows().some((row) => row.labelText === "Battery Charging 70"),
-        "A retired icon must not be offered on other cards");
       picker.type("Lightbulb in Circle");
       check(picker.rows()[0]?.labelText === "Lightbulb in Circle",
-        "The descriptive replacement must be offered by name");
+        "The alternate label must remain available");
     }
 
     // Typing a codepoint on its own offers it as a custom icon.

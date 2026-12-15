@@ -267,8 +267,7 @@
     {
       "name": "Battery 10%",
       "codepoint": "F007A",
-      "mdi": "battery-10",
-      "hiddenInPicker": true
+      "mdi": "battery-10"
     },
     {
       "name": "Battery 20%",
@@ -283,8 +282,7 @@
     {
       "name": "Battery 40%",
       "codepoint": "F007D",
-      "mdi": "battery-40",
-      "hiddenInPicker": true
+      "mdi": "battery-40"
     },
     {
       "name": "Battery 50%",
@@ -299,8 +297,7 @@
     {
       "name": "Battery 70%",
       "codepoint": "F0080",
-      "mdi": "battery-70",
-      "hiddenInPicker": true
+      "mdi": "battery-70"
     },
     {
       "name": "Battery 80%",
@@ -330,8 +327,7 @@
     {
       "name": "Battery Charging 70",
       "codepoint": "F089E",
-      "mdi": "battery-charging-70",
-      "hiddenInPicker": true
+      "mdi": "battery-charging-70"
     },
     {
       "name": "Battery High",
@@ -1041,8 +1037,7 @@
     {
       "name": "Lightbulb On 50",
       "codepoint": "F1A52",
-      "mdi": "lightbulb-on-50",
-      "hiddenInPicker": true
+      "mdi": "lightbulb-on-50"
     },
     {
       "name": "Lightbulb in Circle",
