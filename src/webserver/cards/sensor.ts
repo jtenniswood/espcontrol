@@ -14,6 +14,11 @@ import { configOptionValue, setConfigOptionValue } from "../model/config_primiti
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import type { ConfigSensorOptionsFeature } from "../application/config_sensor_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
+// Placeholder readings for the setup preview: a plausible room value and a
+// plausible humidity, so an unconfigured card never reads as a real zero.
+const SENSOR_PREVIEW_VALUE = 21;
+const SENSOR_PREVIEW_SECOND_VALUE = 56;
+
 export function registerSensorCardTypes(
     registry: CardRegistry,
     sensorOptions: ConfigSensorOptionsFeature,
@@ -413,7 +418,9 @@ export function registerSensorCardTypes(
             var unit: any = b.unit || "";
             var prec: any = parseInt(b.precision || "0", 10) || 0;
             const sample = helpers?.sensorSampleValue;
-            var sampleVal: any = sample == null ? (0).toFixed(prec)
+            // Without a live sample the preview shows a plausible reading instead of a
+            // zero, so a room card looks like a room card while it is being set up.
+            var sampleVal: any = sample == null ? (SENSOR_PREVIEW_VALUE).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
             // The second entity's own state is not part of this card's sample, so the
             // preview keeps a neutral reading to show the two-line layout: the card's
@@ -421,7 +428,8 @@ export function registerSensorCardTypes(
             var secondReading: any = "";
             if (configOptionValue(b.options, "secondary_entity")) {
                 var secondDigits: any = configOptionValue(b.options, "secondary_precision");
-                var secondValue: any = secondDigits === "" ? sampleVal : (0).toFixed(Number(secondDigits) || 0);
+                var secondValue: any = secondDigits === "" ? String(SENSOR_PREVIEW_SECOND_VALUE)
+                    : (SENSOR_PREVIEW_SECOND_VALUE).toFixed(Number(secondDigits) || 0);
                 var secondUnit: any = configOptionValue(b.options, "secondary_unit");
                 secondReading = secondUnit ? secondValue + " " + secondUnit : secondValue;
             }
