@@ -5512,6 +5512,10 @@ async function openPasteCardCodeDialog(page) {
   assert.strictEqual(menuLabels[0].trim(), "Create Card", "empty-slot menu starts with Create Card");
   const createSubpageIndex = menuLabels.findIndex((text) => text.trim() === "Create Subpage");
   assert.strictEqual(createSubpageIndex, 1, "home empty-slot menu shows Create Subpage second");
+  assert.ok(
+    !menuLabels.some((text) => text.trim() === "Suggest Room Layout"),
+    "home empty-slot menu does not offer room layout suggestions",
+  );
   assert.strictEqual(menuLabels.at(-1).trim(), "Paste Code", "empty-slot menu ends with Paste Code");
   const trailingMenuStructure = await menu.locator(":scope > *").evaluateAll((elements) =>
     elements.slice(-2).map((element) =>
