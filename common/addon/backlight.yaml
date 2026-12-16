@@ -444,7 +444,14 @@ script:
             # direct hand-off makes the dismissal feel substantially quicker.
             - if:
                 condition:
-                  lambda: 'return previous_mode != static_cast<int>(espcontrol::DisplayMode::COVER_ART);'
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    // Select the dashboard before LVGL can redraw the black sleep page.
+                    if (previous_mode == static_cast<int>(espcontrol::DisplayMode::DISPLAY_OFF)) {
+                      return false;
+                    }
+                    #endif
+                    return previous_mode != static_cast<int>(espcontrol::DisplayMode::COVER_ART);
                 then:
                   - delay: 100ms
                   - lambda: |-
@@ -1053,8 +1060,14 @@ script:
             - if:
                 condition:
                   lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    // Snow bypasses the LVGL draw hooks, so each invisible
+                    // block waits for RGB scanout and can delay touch polling.
+                    return true;
+                    #else
                     return id(screen_rotation_select).current_option() == "90" ||
                            id(screen_rotation_select).current_option() == "270";
+                    #endif
                 then:
                   - lvgl.pause:
                 else:
