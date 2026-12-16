@@ -16,9 +16,11 @@ conflict-resolution workflows, then merge it when GitHub reports that it is
 ready. Invoking this skill authorizes the merge attempt for that pull request;
 it does not authorize bypassing protections, merging unrelated work, closing
 issues, or claiming that physical device testing occurred. An explicit request
-from the repository owner to "just merge it" or merge without testing waives
-manual testing for the identified PR. A normal request to merge, including
-`/merge` on its own, still requires testing confirmation.
+from the repository owner to "just merge it" waives only manual testing of the
+PR's firmware image, including any build or flash done solely for that test.
+Follow every other merge step and run all other applicable checks and tests.
+A normal request to merge, including `/merge` on its own, still requires the
+usual testing confirmation.
 
 ## Workflow
 
@@ -59,50 +61,59 @@ next action needed.
 ### 4. Recheck Merge Readiness
 
 After every review fix, conflict resolution, base-branch update, and other push
-is complete, record any explicit waiver in the PR description. For a checklist
-PR, select "Ready to merge with manual testing waived by the repository owner"
-as its sole PR status. For a free-form PR, record the waiver in the testing
-notes. Keep the testing guidance and any affected device details available.
+is complete, record any explicit firmware image testing waiver in the PR's
+testing notes. Keep the testing guidance and any affected device details
+available.
 
 Refresh GitHub state and record the current head as the candidate head SHA.
-Wait for checks for that exact commit, including PR Process if the description
-was edited. Before merging, require all of the following for the candidate head:
+Wait for checks for that exact commit, including PR Process after any
+description edit. Before merging, require all of the following for the
+candidate head:
 
 - the PR is open and not a draft;
+- the candidate head contains the latest base branch tip, verified by fetching
+  the base ref and running `git merge-base --is-ancestor <base-sha> <candidate-head-sha>`;
 - GitHub reports it mergeable with no conflicts;
 - no actionable unresolved review threads or change requests remain;
 - all required reviews and required status checks have passed;
-- the user has explicitly confirmed testing the candidate head's relevant
-  behavior after the last head-changing push, or the repository owner has
-  explicitly waived manual testing for this PR as part of this merge request;
+- the user has explicitly confirmed all applicable manual testing on the candidate
+  head after the last head-changing push, with only firmware image testing
+  exempted when the repository owner explicitly waived it for this PR;
 - branch protection does not report another unmet requirement.
 
 Run any focused local check required by the two nested skills. Do not treat a
 local build as physical device testing, and do not waive a required check
 because a similar local command passed.
 
-If the user has neither confirmed testing nor explicitly waived it, prepare the
-PR as far as possible, leave it open, and ask them to test it. Any later
-head-changing push invalidates the readiness result and any prior testing
-confirmation. Repeat this step for the new candidate head. An explicit waiver
+If required testing is still unconfirmed, prepare the PR as far as possible,
+leave it open, and ask the user to test it. Any later head-changing push
+invalidates the readiness result and any prior testing confirmation. Repeat
+this step for the new candidate head. An explicit firmware image testing waiver
 covers review fixes and base-branch updates made during the same merge attempt
-for the same PR. Get fresh authorization if its scope materially changes. Do
-not infer a waiver from the PR description alone.
+for the same PR. Get fresh authorization if its scope materially changes.
+Require the owner's explicit request in the current merge attempt.
 
-If GitHub is still calculating mergeability, refresh briefly. If checks are
-pending, wait for them rather than enabling auto-merge. If any gate fails, leave
+When a checklist PR with a waiver is otherwise ready to merge, select
+"Ready to merge with firmware image testing waived by the repository owner."
+as its sole PR status and wait for PR Process to pass after that edit.
+
+If the base tip has advanced or GitHub reports conflicts, return to step 3 and
+repeat the readiness checks. If GitHub is still calculating mergeability,
+refresh briefly. If checks are pending, wait for them rather than enabling auto-merge. If any gate fails, leave
 the PR open and report the exact blocker with links where possible. Never use an
 administrator override or otherwise bypass branch protection.
 
 ### 5. Merge
 
-Refresh the PR once more and compare its current head SHA with the candidate head
-recorded and validated in step 4. If they differ, do not merge; return to step 4
-and validate the new head. Merge the identified PR using the repository's
-established merge method, preferring squash when no clear convention is
-available. Bind the merge to the unchanged candidate head SHA so it fails safely
-if another commit arrives. Prefer GitHub connector tools when available and pass
-their expected-head equivalent; otherwise use
+Refresh the PR and fetch the base branch again immediately before merging. If
+the base tip is no longer an ancestor of the current PR head or GitHub reports
+conflicts, return to step 3 to update the branch and repeat the readiness checks.
+If the head SHA changed, validate the new head in step 4. Merge the identified
+PR once GitHub confirms it is still mergeable and the validated head is current.
+Use the repository's established merge method, preferring squash when no clear
+convention is available. Bind the merge to the unchanged candidate head SHA so
+it fails safely if another commit arrives. Prefer GitHub connector tools when
+available and pass their expected-head equivalent; otherwise use
 `gh pr merge <number> --squash --match-head-commit <candidate-head-sha>` (or the
 established method's equivalent).
 
@@ -122,5 +133,5 @@ Keep the result concise and include:
 - the PR number, title, and URL;
 - review feedback addressed or confirmation that none remained;
 - conflict/base-branch update performed;
-- final checks, review state, and whether manual testing was waived;
+- final checks, review state, and whether firmware image testing was waived;
 - the verified merge result, or the precise blocker if it stayed open.

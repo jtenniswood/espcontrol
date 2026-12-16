@@ -22,9 +22,11 @@
 - If a request starts to include unrelated work, keep the extra work out of the branch unless the user explicitly asks to include it.
 - Commit completed changes and push the branch.
 - Open a pull request marked ready for review so automated checks and review systems run, instead of merging directly to `main`.
-- Leave the pull request open until the user confirms they tested it or explicitly
-  waives manual testing for that PR, for example by asking to "just merge it".
-  Required GitHub checks and reviews still apply.
+- Leave the pull request open until the user confirms the required testing.
+  An explicit request to "just merge it" waives only manual firmware image
+  testing for that PR. Update the PR branch to the latest base branch and
+  verify it has no merge conflicts. All other applicable tests and required
+  GitHub checks and reviews still apply.
 - Do not close related GitHub issues until the user confirms the fix works.
 - Only work directly on `main` when the user explicitly asks for it, or for a tiny emergency/documentation-only change where a PR would add no value.
 - After a pull request is merged, clean up its local worktree and branch when practical.

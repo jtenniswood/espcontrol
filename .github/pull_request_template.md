@@ -21,7 +21,7 @@ Docs notes:
 ## Testing
 
 - [ ] Automated/local checks passed or were run where practical.
-- [ ] Device testing is required before merge unless the repository owner waives it.
+- [ ] Device testing is required before merge. The repository owner may waive firmware image testing.
 - [ ] Device testing is not required; explain why in Notes for testing.
 
 Affected display/device, if applicable:
@@ -40,7 +40,7 @@ Affected display/device, if applicable:
 - [ ] Device test failed; details below.
 - [ ] Device tested successfully.
 - [ ] Ready to merge after user confirmation.
-- [ ] Ready to merge with manual testing waived by the repository owner.
+- [ ] Ready to merge with firmware image testing waived by the repository owner.
 
 ## Issue handling
 
