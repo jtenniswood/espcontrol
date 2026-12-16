@@ -122,7 +122,8 @@ jobs:
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
   validate:
-    name: Validate Generated Files
+    # Report the required GitHub check directly from the job that runs validation.
+    name: ${{ github.event_name == 'pull_request' && 'CI Gate' || 'Validate Generated Files' }}
     needs: sync-icons
     if: >-
       always() &&
@@ -229,17 +230,3 @@ jobs:
           name: check-task-graph-summary
           path: check-task-summary.json
           if-no-files-found: warn
-
-  ci-gate:
-    name: CI Gate
-    needs: validate
-    if: always() && github.event_name == 'pull_request'
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
-    steps:
-      - name: Verify required CI jobs passed
-        run: |
-          if [ "${{ needs.validate.result }}" != "success" ]; then
-            echo "::error::Required CI jobs did not pass."
-            echo "Validate Generated Files: ${{ needs.validate.result }}"
-            exit 1
-          fi

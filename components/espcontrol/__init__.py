@@ -6,7 +6,7 @@ EspControlApp owns long-lived firmware services while YAML continues to supply
 device-specific wiring.
 """
 import esphome.codegen as cg
-from esphome.components import text
+from esphome.components import ota, text
 from esphome.components.esp32 import (
     CONF_SDKCONFIG_OPTIONS,
     VARIANT_ESP32P4,
@@ -103,7 +103,14 @@ async def to_code(config):
     if CORE.config.get("preferences", {}).get("rtc_storage", False):
         raise cv.Invalid("EspControl reset requires flash preferences; remove preferences.rtc_storage")
     CORE.add_job(_apply_psram_allocator_choice)
-    cg.add_define("USE_OTA_STATE_LISTENER")
+    version = Version.parse(__version__)
+    if (version.major, version.minor) >= (2026, 12):
+        cg.add_define("ESPCONTROL_SDK_HA_ACTION_IDS")
+        cg.add_build_flag("-Wl,--wrap=_ZNK7esphome3api9APIServer13get_state_subEj")
+    if request_ota_listener := getattr(ota, "request_ota_state_listeners", None):
+        request_ota_listener()
+    else:
+        cg.add_define("USE_OTA_STATE_LISTENER")
     if (get_esp32_variant() == VARIANT_ESP32P4 and
             config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) == "esp32-p4-86"):
         cg.add_define("ESPCONTROL_RESTART_ON_PRIMARY_CORE")
@@ -118,7 +125,6 @@ async def to_code(config):
     for operation in ("begin", "end", "abort"):
         cg.add_build_flag(f"-Wl,--wrap=esp_ota_{operation}")
     if "esp32_hosted" in CORE.config:
-        version = Version.parse(__version__)
         # ESP-Hosted 3.x redirects the legacy API to the new linker symbol.
         if (version.major, version.minor) >= (2026, 11):
             cg.add_define("ESPCONTROL_HOSTED_OTA_V3")
