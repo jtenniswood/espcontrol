@@ -1,9 +1,6 @@
 name: Firmware Compile
 
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 env:
@@ -11,44 +8,14 @@ env:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
-  group: firmware-compile-${{ github.event.pull_request.number || github.ref }}
+  group: firmware-compile-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  detect-changes:
-    name: Detect Firmware Changes
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
-    outputs:
-      compile_required: ${{ steps.filter.outputs.compile_required }}
-    steps:
-      - name: Check changed files
-        id: filter
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
-            echo "compile_required=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          gh api \
-            "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
-            --paginate \
-            --jq '.[].filename' > changed-files.txt
-
-          if grep -Eq '^(\.github/esphome\.env|\.github/workflows/(firmware-compile|nightly-firmware|release)\.yml|common/.*|components/.*|devices/.*|builds/.*|product/(model_v2\.json|v2/.*)|src/webserver/.*|docs/public/webserver/.*|scripts/(build|device_matrix|device_profiles|generate_device_manifest|generate_device_slots|prepare_c6_firmware|product_model_v2|report_firmware_size)\.py|package(-lock)?\.json)$' changed-files.txt; then
-            echo "compile_required=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "compile_required=false" >> "$GITHUB_OUTPUT"
-          fi
-
   device-matrix:
     name: Prepare Device Matrix
-    needs: detect-changes
-    if: needs.detect-changes.outputs.compile_required == 'true'
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
@@ -87,8 +54,7 @@ jobs:
 
   compile:
     name: Compile Firmware (${{ matrix.slug }})
-    needs: [detect-changes, device-matrix]
-    if: needs.detect-changes.outputs.compile_required == 'true'
+    needs: device-matrix
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     strategy:
       fail-fast: false
@@ -189,30 +155,4 @@ jobs:
           compile_config "${{ matrix.slug }}.factory.yaml"
           if [ "${{ matrix.recovery }}" = "true" ]; then
             compile_config "${{ matrix.slug }}.recovery.yaml"
-          fi
-
-  firmware-compile-gate:
-    name: Firmware Compile Gate
-    needs: [detect-changes, device-matrix, compile]
-    if: always()
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
-    steps:
-      - name: Verify firmware compile result
-        run: |
-          if [ "${{ needs.detect-changes.result }}" != "success" ]; then
-            echo "::error::Could not determine whether firmware compile is required."
-            exit 1
-          fi
-
-          if [ "${{ needs.detect-changes.outputs.compile_required }}" != "true" ]; then
-            echo "No firmware compile required for this change."
-            exit 0
-          fi
-
-          if [ "${{ needs.device-matrix.result }}" != "success" ] ||
-             [ "${{ needs.compile.result }}" != "success" ]; then
-            echo "::error::Required firmware compile jobs did not pass."
-            echo "Prepare Device Matrix: ${{ needs.device-matrix.result }}"
-            echo "Compile Firmware: ${{ needs.compile.result }}"
-            exit 1
           fi

@@ -27,11 +27,12 @@ export interface ArtworkPostApiFeature {
     postHomeAssistantArtworkProtocol(value?: any): any;
     postHomeAssistantArtworkHost(value?: any): any;
     postHomeAssistantArtworkEndpointMode(value?: any): any;
+    readHomeAssistantArtworkEndpointState(field: "status" | "health"): Promise<string>;
 }
 
 export function createArtworkPostApiFeature(
     entityState: Pick<EntityStateFeature, "entityName" | "entityObjectIds" | "entityPostUrls">,
-    requestApi: Pick<ApplicationApiFeature, "post" | "postTextWithObjectIds" | "postSwitchWithObjectIds" | "postSelectWithObjectIds">,
+    requestApi: Pick<ApplicationApiFeature, "post" | "postTextWithObjectIds" | "postSwitchWithObjectIds" | "postSelectWithObjectIds" | "getJsonFirst" | "entityDetailPaths">,
 ): ArtworkPostApiFeature {
     const { entityName, entityObjectIds, entityPostUrls } = entityState;
     const { post, postTextWithObjectIds, postSwitchWithObjectIds, postSelectWithObjectIds } = requestApi;
@@ -112,6 +113,12 @@ export function createArtworkPostApiFeature(
     function postHomeAssistantArtworkEndpointMode(this: any, value?: any) {
         return postSelectWithObjectIds(entityName("home_assistant_artwork_endpoint_mode"), entityObjectIds("home_assistant_artwork_endpoint_mode"), normalizeHomeAssistantArtworkEndpointMode(value));
     }
+    async function readHomeAssistantArtworkEndpointState(field: "status" | "health"): Promise<string> {
+        const key = field === "status" ? "home_assistant_artwork_endpoint_status" : "home_assistant_artwork_endpoint_health";
+        const paths = requestApi.entityDetailPaths("text_sensor", [entityName(key), ...entityObjectIds(key)], "state");
+        const data = await requestApi.getJsonFirst(paths);
+        return String(data?.state ?? data?.value ?? "");
+    }
     return {
         postPresenceSensorEntity,
         postScreensaverCameraEntity,
@@ -138,5 +145,6 @@ export function createArtworkPostApiFeature(
         postHomeAssistantArtworkProtocol,
         postHomeAssistantArtworkHost,
         postHomeAssistantArtworkEndpointMode,
+        readHomeAssistantArtworkEndpointState,
     };
 }

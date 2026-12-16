@@ -18,17 +18,25 @@ class Loader(yaml.SafeLoader):
 
 Loader.add_constructor("!lambda", lambda loader, node: loader.construct_scalar(node))
 
-def generate(root):
+def generate(root, device_slug):
     scripts = {}
     for filename in ("addon/backlight.yaml", "addon/backlight_schedule.yaml",
                      "device/screen_cover_art.yaml"):
         text = (root / "common" / filename).read_text()
         scripts.update({s["id"]: s for s in yaml.load(text[text.index("script:\n"):], Loader)["script"]})
-    board = root / "devices/guition-esp32-s3-4848s040"
+    board = root / "devices" / device_slug
     device = yaml.load((board / "device/device.yaml").read_text(), yaml.BaseLoader)
     profile = yaml.load((board / "packages.yaml").read_text(), yaml.BaseLoader)
-    profile_flag = next(flag for flag in profile["esphome"]["build_flags"]
-                        if flag.startswith("-DESPCONTROL_UI_PROFILE_"))
+    profile_flags = [
+        flag for flag in profile["esphome"]["build_flags"]
+        if flag.startswith("-DESPCONTROL_UI_PROFILE_")
+    ]
+    if device["esp32"].get("variant") == "esp32p4":
+        profile_flags.append("-DUSE_ESP32_VARIANT_ESP32P4")
+    profile_flags.extend(
+        flag for flag in device["esphome"]["build_flags"]
+        if flag.startswith("-DESPCONTROL_KEEP_LVGL_ACTIVE_ON_DISPLAY_OFF")
+    )
     scripts["touchscreen_press"] = {"then": device["touchscreen"][0]["on_touch"]}
     selected = {"display_mode_reconcile", "screen_schedule_check", "screen_schedule_wake",
                 "display_mode_apply_transition", "display_mode_effect_active", "display_mode_effect_off",
@@ -45,6 +53,11 @@ def generate(root):
                   str(a["if"]["condition"]))
     active["if"].pop("else", None)
     scripts["display_mode_apply_transition"]["then"] = [active]
+    scripts["prepare_display_presentation"] = {
+        "parameters": {"target_mode": "int"},
+        "then": [adapter[0]],
+    }
+    selected.add("prepare_display_presentation")
     declarations = set(selected)
 
     def actions(items, owner):
@@ -97,26 +110,33 @@ def generate(root):
     display_config = (root / "common/config/display.yaml").read_text().split("  - id: clock_bar_apply\n", 1)[1]
     clock_bar_mode = display_config[display_config.index("          const auto &display ="):
                                     display_config.index("          ClockBarVisibility visibility")]
+    clock_bar = (root / "components/espcontrol/clock_bar.h").read_text()
+    visibility = clock_bar[clock_bar.index("inline ClockBarVisibility clock_bar_resolve_visibility("):
+                          clock_bar.index("inline bool clock_bar_should_reserve_space(")]
     return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups),
-            helpers, clock_bar_mode, profile_flag)
+            helpers, visibility, clock_bar_mode, profile_flags)
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--compiler", default="c++")
     args = parser.parse_args()
-    declarations, setup, helpers, clock_bar_mode, profile_flag = generate(args.root)
-    source = (ROOT / "tests/firmware/display_schedule_test.cpp.in").read_text()
-    source = source.replace("// SCRIPT_DECLARATIONS", declarations).replace("// SCRIPT_SETUP", setup).replace("// SCHEDULE_HELPERS", helpers)
-    source = source.replace("// CLOCK_BAR_MODE", clock_bar_mode)
-    with tempfile.TemporaryDirectory() as tmp:
-        cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
-        cpp.write_text(source)
-        subprocess.run([args.compiler, "-std=c++17", profile_flag, "-include",
-                        str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall",
-                        "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"),
-                        str(cpp), "-o", str(binary)], check=True)
-        subprocess.run([str(binary)], check=True)
+    template = (ROOT / "tests/firmware/display_schedule_test.cpp.in").read_text()
+    for device in ("guition-esp32-s3-4848s040", "guition-esp32-p4-jc1060p470-v2", "guition-esp32-p4-jc8012p4a1-v3"):
+        declarations, setup, helpers, visibility, clock_bar_mode, profile_flags = generate(args.root, device)
+        source = (template.replace("// SCRIPT_DECLARATIONS", declarations)
+                  .replace("// SCRIPT_SETUP", setup)
+                  .replace("// SCHEDULE_HELPERS", helpers)
+                  .replace("// CLOCK_BAR_VISIBILITY", visibility)
+                  .replace("// CLOCK_BAR_MODE", clock_bar_mode))
+        with tempfile.TemporaryDirectory() as tmp:
+            cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
+            cpp.write_text(source)
+            subprocess.run([args.compiler, "-std=c++17", *profile_flags, "-include",
+                            str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall",
+                            "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"),
+                            str(cpp), "-o", str(binary)], check=True)
+            subprocess.run([str(binary)], check=True)
 
 if __name__ == "__main__":
     main()

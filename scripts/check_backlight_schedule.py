@@ -113,12 +113,11 @@ def check_recovery(source: str) -> None:
         (output / "backlight_force_off.inc").write_text(
             force_off_adapter(fade_source), encoding="utf-8"
         )
-        adapter = textwrap.dedent(source[start:end])
-        # ESPHome passes an entity pointer in function arguments. The host
-        # fixture stores the light directly.
-        adapter = adapter.replace("write_state(id(display_backlight))",
-                                  "write_state(&id(display_backlight))")
-        (output / "backlight_brightness_adapter.inc").write_text(adapter, encoding="utf-8")
+        (output / "backlight_brightness_adapter.inc").write_text(
+            textwrap.dedent(source[start:end]).replace(
+                "->write_state(id(display_backlight))", "->write_state(&id(display_backlight))"
+            ), encoding="utf-8"
+        )
         (output / "backlight_fade_start.inc").write_text(
             textwrap.dedent(fade_source[fade_start:fade_end]), encoding="utf-8"
         )
@@ -129,7 +128,7 @@ def check_recovery(source: str) -> None:
             str(ROOT / "tests" / "firmware" / "backlight_recovery_test.cpp"),
             "-o", str(binary),
         ]
-        for flags in ([], ["-DESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040"]):
+        for flags in ([], ["-DESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040"], ["-DUSE_ESP32_VARIANT_ESP32P4"]):
             subprocess.run(command + flags, check=True)
             subprocess.run([str(binary)], check=True)
     print("backlight interrupted-fade recovery and reported off state: ok")

@@ -14,6 +14,7 @@ import { createSensorColorRulesEditor, createSensorColorTest } from "../componen
 import { defaultCardBackgroundColor } from "../state/preview_theme";
 import { applySpans, CARD_SIZE_SINGLE, clearSpans } from "../model/grid";
 import { createTypePickerOption, escHtml, iconSlug, mdiIcon, textSpan } from "./ui_primitives";
+import type { CardPickerOption } from "../features/preview";
 import type { CardEditorDraftController } from "../features/card_editor_draft_controller";
 import type { CardEditorValidationController } from "../features/card_editor_validation_controller";
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
@@ -24,7 +25,7 @@ import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_opt
 import type { ConfigCodecFeature } from "./config_codec";
 import type { ApplicationLayoutState } from "./application_context";
 import type { UiRuntimeState } from "./state";
-import type { EntityStateFeature } from "./entity_state";
+import type { EntityPickerOptions, EntityStateFeature } from "./entity_state";
 import type { ControlsShellFeature } from "./controls_shell";
 import type { ApplicationApiFeature } from "./api";
 import type { GridFeature } from "./grid";
@@ -190,7 +191,7 @@ export function createButtonSettingsFeature(
         container.innerHTML = "";
         var settingsModal: any = els.settingsOverlay ? els.settingsOverlay.querySelector(".sp-settings-modal") : null;
         if (settingsModal)
-            settingsModal.classList.remove("sp-card-type-picker-open");
+            settingsModal.classList.remove("sp-card-type-picker-open", "sp-card-chooser-open");
         var c: any = ctx();
         if (isConfigLocked()) {
             hideSettingsOverlay();
@@ -567,8 +568,8 @@ export function createButtonSettingsFeature(
             iconPicker.init(picker, currentVal, onSelect);
             return icf;
         }
-        function entityField(this: any, labelText?: any, inputId?: any, value?: any, placeholder?: any, domains?: any, bindName?: any, rerender?: any, requiredMessage?: any) {
-            var input: any = entityInput(inputId, value, placeholder, domains);
+        function entityField(this: any, labelText?: any, inputId?: any, value?: any, placeholder?: any, domains?: any, bindName?: any, rerender?: any, requiredMessage?: any, picker?: EntityPickerOptions) {
+            var input: any = entityInput(inputId, value, placeholder, domains, picker);
             var field: any = fieldWithControl(labelText, inputId, input);
             if (bindName)
                 bindField(input, bindName, rerender);
@@ -652,27 +653,22 @@ export function createButtonSettingsFeature(
             renderButtonSettings();
             if (settingsModal) settingsModal.scrollTop = 0;
         }
-        function renderCardTypeGrid(this: any, options?: any) {
-            var field: any = document.createElement("div");
-            field.className = "sp-field sp-card-type-picker-field";
-            var grid: any = document.createElement("div");
-            grid.className = "sp-card-type-grid";
-            grid.id = "sp-card-type-picker";
-            grid.setAttribute("role", "group");
-            grid.setAttribute("aria-label", "Card type");
-            (options || []).forEach(function (this: any, o?: any) {
-                const item = createTypePickerOption(o);
-                item.dataset.cardType = o.key;
-                item.setAttribute("aria-label", o.label + " card type");
-                item.addEventListener("click", function (this: any) {
-                    if (item.disabled)
-                        return;
-                    selectCardType(o.key);
+        function renderCardTypeList(options: CardPickerOption[]) {
+            const list = document.createElement("div");
+            list.className = "sp-card-type-list";
+            list.id = "sp-card-type-picker";
+            list.setAttribute("role", "group");
+            list.setAttribute("aria-label", "Card type");
+            for (const { key, label, icon, disabled } of options) {
+                const item = createTypePickerOption({ label, icon, disabled });
+                item.dataset.cardType = key;
+                item.setAttribute("aria-label", label + " card type");
+                item.addEventListener("click", () => {
+                    if (!item.disabled) selectCardType(key);
                 });
-                grid.appendChild(item);
-            });
-            field.appendChild(grid);
-            return field;
+                list.appendChild(item);
+            }
+            return list;
         }
         function renderActiveDisplaySettings(this: any, panel?: any, button?: any, idPrefix?: any) {
             var hasIconOn: any = button.icon_on && button.icon_on !== "Auto";
@@ -790,9 +786,9 @@ export function createButtonSettingsFeature(
             var typeOpts: any = buttonTypePickerOptionList(c.isSub, selectedTypeKey);
             if (isNewDraftWithoutType) {
                 if (settingsModal)
-                    settingsModal.classList.add("sp-card-type-picker-open");
+                    settingsModal.classList.add("sp-card-chooser-open");
                 title.textContent = "Choose a card";
-                panel.appendChild(renderCardTypeGrid(typeOpts));
+                panel.appendChild(renderCardTypeList(typeOpts));
                 container.appendChild(panel);
                 return;
             }

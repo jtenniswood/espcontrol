@@ -69,4 +69,24 @@ int main() {
  probe_test_run_task();
  assert(probe.take(result) && result.outcome == EndpointProbeOutcome::RESPONSE && result.error == -3);
  assert(probe_test_client_allocations == calls_before_public_advertisement);
+
+ const std::string image_origin = "http://10.1.2.3:8123";
+ const std::string png = "\x89PNG\r\n\x1a\n" + std::string(630, '\0');
+ probe_test_body = png;
+ probe_test_content_type = "image/png";
+ assert(probe.start(image_origin, 13, true, EndpointProbeTarget::IMAGE));
+ probe_test_run_task();
+ assert(probe_test_url == image_origin + "/static/icons/favicon-32x32.png");
+ assert(probe_test_headers["Accept"] == "image/png");
+ assert(probe_test_body_offset == png.size()); // Even when buffered before read.
+ assert(probe.take(result) && result.outcome == EndpointProbeOutcome::IMAGE_RECEIVED);
+ probe_test_body = "<html>Not an image</html>";
+ assert(probe.start(image_origin, 14, true, EndpointProbeTarget::IMAGE));
+ probe_test_run_task();
+ assert(probe.take(result) && result.outcome == EndpointProbeOutcome::RESPONSE);
+ probe_test_body = png;
+ probe_test_complete = false;
+ assert(probe.start(image_origin, 15, true, EndpointProbeTarget::IMAGE));
+ probe_test_run_task();
+ assert(probe.take(result) && result.outcome == EndpointProbeOutcome::RESPONSE);
 }

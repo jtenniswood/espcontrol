@@ -32,7 +32,6 @@ export interface SettingsSystemSectionActions {
     nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
     exportBackup(): void;
     importBackup(): void;
-    copyLayout(): void;
 }
 
 export interface SettingsSystemSectionFeature {
@@ -50,7 +49,7 @@ export function createSettingsSystemSectionFeature(
     requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
-    artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
+    artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode" | "readHomeAssistantArtworkEndpointState">,
     publicFirmwareInstall: Pick<PublicFirmwareInstallFeature, "installPublicFirmwareViaWebOta">,
     fields: Pick<ControlsFieldsFeature, "fieldLabel" | "makeCollapsibleCard" | "toggleRow">,
     helpers: Pick<SettingsPageHelpersFeature, "disclosureBadge" | "inlineDisclosure" | "statusBadge" | "infoPanel">,
@@ -234,9 +233,6 @@ export function createSettingsSystemSectionFeature(
         var importBtn: any = createActionButton("sp-backup-btn", "Import", "upload");
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
-        const copyLayout = createActionButton("sp-backup-btn", "Copy layout", "content-copy");
-        copyLayout.addEventListener("click", actions.copyLayout);
-        backupRow.appendChild(copyLayout);
         backupBody.appendChild(backupRow);
         var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
         var fwBody: any = document.createElement("div");
@@ -558,6 +554,8 @@ export function createSettingsSystemSectionFeature(
         syncC6FirmwareUi();
         stateLoader.refreshFirmwareVersion();
         var homeAssistantSettingsBody: any = document.createElement("div");
+        const homeAssistantBadge: HTMLElement = statusBadge("Home Assistant connected", "Connected");
+        homeAssistantBadge.className = "sp-card-badge sp-hidden";
         var haModeField: any = document.createElement("div");
         haModeField.className = "sp-field";
         haModeField.appendChild(fieldLabel("Connection", "sp-set-ha-artwork-endpoint-mode"));
@@ -574,12 +572,32 @@ export function createSettingsSystemSectionFeature(
             state.homeAssistantArtworkEndpointMode,
             state.homeAssistantArtworkProtocol,
             state.coverArtHomeAssistantPort);
-        haModeSelect.addEventListener("change", function (this: any) {
-            state.homeAssistantArtworkEndpointMode = normalizeHomeAssistantArtworkEndpointMode(
-                this.value, state.homeAssistantArtworkProtocol, state.coverArtHomeAssistantPort);
-            this.value = state.homeAssistantArtworkEndpointMode;
-            postHomeAssistantArtworkEndpointMode(state.homeAssistantArtworkEndpointMode);
+        let endpointModeChange = 0;
+        haModeSelect.addEventListener("change", async () => {
+            const change = ++endpointModeChange;
+            const previousMode = state.homeAssistantArtworkEndpointMode;
+            const previousHealth = state.homeAssistantArtworkEndpointHealth;
+            const previousStatus = state.homeAssistantArtworkEndpointStatus;
+            const mode = normalizeHomeAssistantArtworkEndpointMode(
+                haModeSelect.value, state.homeAssistantArtworkProtocol, state.coverArtHomeAssistantPort);
+            state.homeAssistantArtworkEndpointMode = haModeSelect.value = mode;
+            if (mode === "Automatic") {
+                state.homeAssistantArtworkEndpointHealth = "Checking connection";
+                state.homeAssistantArtworkEndpointStatus = "Discovering";
+            }
             syncHomeAssistantEndpointFields();
+            syncHomeAssistantArtworkEndpoint();
+            const response = await postHomeAssistantArtworkEndpointMode(mode);
+            if (change !== endpointModeChange || !haModeSelect.isConnected) return;
+            if (!response?.ok) {
+                state.homeAssistantArtworkEndpointMode = haModeSelect.value = previousMode;
+                state.homeAssistantArtworkEndpointHealth = previousHealth;
+                state.homeAssistantArtworkEndpointStatus = previousStatus;
+                syncHomeAssistantEndpointFields();
+                syncHomeAssistantArtworkEndpoint();
+                return;
+            }
+            await waitForArtworkEndpointStatus(mode, change);
         });
         haModeField.appendChild(haModeSelect);
         homeAssistantSettingsBody.appendChild(haModeField);
@@ -588,19 +606,68 @@ export function createSettingsSystemSectionFeature(
         var haStatusText: any = haStatus.lastElementChild;
         haStatusText.textContent = "Home Assistant artwork endpoint:";
         haStatusText.appendChild(document.createTextNode(" "));
-        var haStatusOutput: any = document.createElement("code");
-        haStatusOutput.textContent = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);
+        const haStatusOutput = document.createElement("code");
         haStatusText.appendChild(haStatusOutput);
         haStatusText.appendChild(document.createTextNode("."));
-        homeAssistantSettingsBody.appendChild(haStatus);
-        els.homeAssistantArtworkEndpointStatus = haStatus;
-        els.homeAssistantArtworkEndpointStatusOutput = haStatusOutput;
-        var haHealth: any = document.createElement("p");
+        const haHealth = document.createElement("p");
         haHealth.id = "sp-ha-artwork-endpoint-health";
-        haHealth.textContent = state.homeAssistantArtworkEndpointHealth;
-        haHealth.hidden = !state.homeAssistantArtworkEndpointHealth;
-        homeAssistantSettingsBody.appendChild(haHealth);
-        els.homeAssistantArtworkEndpointHealth = haHealth;
+        haHealth.setAttribute("role", "status");
+        const haCheck = document.createElement("span");
+        haCheck.className = "mdi mdi-check";
+        haCheck.setAttribute("aria-hidden", "true");
+        const haHealthText = document.createTextNode("");
+        haHealth.append(haCheck, haHealthText);
+        homeAssistantSettingsBody.append(haStatus, haHealth);
+        async function waitForArtworkEndpointStatus(mode: string, change: number) {
+            const isCurrent = () => change === endpointModeChange && haModeSelect.isConnected &&
+                state.homeAssistantArtworkEndpointMode === mode;
+            // The default editor has no event stream. Keep the bounded refresh
+            // active long enough for the firmware's first probe retry.
+            for (let attempt = 0; attempt < 24; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 750));
+                if (!isCurrent()) return;
+                const health = await artworkPostApi.readHomeAssistantArtworkEndpointState("health");
+                if (!isCurrent()) return;
+                if (!health || (mode === "Manual") !== (health === "Manual connection") ||
+                    health === "Checking connection") continue;
+                // The resolver also reports this while waiting to retry a
+                // failed probe. Keep checking without rereading the same status.
+                const canRetry = health === "Connection failed";
+                if (canRetry && state.homeAssistantArtworkEndpointHealth === health) continue;
+                const status = await artworkPostApi.readHomeAssistantArtworkEndpointState("status");
+                if (!isCurrent()) return;
+                state.homeAssistantArtworkEndpointHealth = health;
+                if (status) state.homeAssistantArtworkEndpointStatus = status;
+                syncHomeAssistantArtworkEndpoint();
+                if (!canRetry) return;
+            }
+            const health = state.homeAssistantArtworkEndpointHealth;
+            if (mode === "Automatic" && isCurrent() &&
+                (!health || health === "Checking connection" || health === "Manual connection")) {
+                state.homeAssistantArtworkEndpointHealth = "Check timed out. Refresh the page for the latest status.";
+                syncHomeAssistantArtworkEndpoint();
+            } else if (mode === "Automatic" && isCurrent() && health === "Connection failed") {
+                state.homeAssistantArtworkEndpointHealth = "Connection failed. Refresh the page for the latest status.";
+                syncHomeAssistantArtworkEndpoint();
+            }
+        }
+        function syncHomeAssistantArtworkEndpoint() {
+            const automatic = state.homeAssistantArtworkEndpointMode === "Automatic";
+            const endpoint = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);
+            const health = automatic && state.homeAssistantArtworkEndpointHealth === "Manual connection"
+                ? "Checking connection" : state.homeAssistantArtworkEndpointHealth;
+            const imagesReceived = automatic && health === "Images received";
+            const connected = imagesReceived || (automatic && health === "Connection checked");
+            homeAssistantBadge.classList.toggle("sp-hidden", !connected);
+            haStatus.hidden = imagesReceived;
+            haStatusOutput.textContent = automatic && endpoint.startsWith("Manual — ") ? "Discovering" : endpoint;
+            haHealth.hidden = !health;
+            haHealth.className = imagesReceived ? "sp-info-panel sp-success" : "";
+            haCheck.hidden = !imagesReceived;
+            if (haHealthText.data !== health) haHealthText.data = health;
+        }
+        els.syncHomeAssistantArtworkEndpoint = syncHomeAssistantArtworkEndpoint;
+        syncHomeAssistantArtworkEndpoint();
         var haProtocolField: any = document.createElement("div");
         haProtocolField.className = "sp-field";
         haProtocolField.appendChild(fieldLabel("Home Assistant Protocol", "sp-set-ha-artwork-protocol"));
@@ -674,7 +741,7 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true, homeAssistantBadge);
         return {
             wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),

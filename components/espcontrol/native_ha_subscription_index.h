@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <type_traits>
 
 // Prepared lookup over the native SDK's own registration positions. It owns
 // no names/callbacks and allocates nothing. Its caller owns the row buffer and
@@ -87,7 +88,11 @@ class NativeHaSubscriptionIndex {
       const auto &entry = subscriptions[(row++)->native_index];
       if (!equal(entity, entry.entity_id)) continue;
       if (entry.attribute ? !equal(attribute, entry.attribute) : attribute.size() != 0) continue;
-      entry.callback(state);
+      if constexpr (std::is_invocable_v<decltype(entry.callback), const State &>) {
+        entry.callback(state);
+      } else {
+        entry.callback.call(state);
+      }
     }
     return current(subscriptions, epoch) ? Result::COMPLETE : Result::INTERRUPTED;
   }

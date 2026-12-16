@@ -1119,19 +1119,19 @@ script:
           call.set_brightness(target);
           #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
           const auto &display = id(espcontrol_app).display();
-          const bool waking_from_off = display.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
-                                       display.target_mode_is(espcontrol::DisplayMode::ACTIVE);
-          call.set_transition_length(waking_from_off ? 0 : 400);
+          const bool write_output_immediately = display.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
+                                                display.target_mode_is(espcontrol::DisplayMode::ACTIVE);
+          #elif defined(USE_ESP32_VARIANT_ESP32P4)
+          const bool write_output_immediately = espcontrol::p4_dashboard_wake().revealing;
           #else
-          call.set_transition_length(400);
+          const bool write_output_immediately = false;
           #endif
+          call.set_transition_length(write_output_immediately ? 0 : 400);
           call.perform();
-          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
-          if (waking_from_off) {
+          if (write_output_immediately) {
             // A full LVGL redraw can otherwise delay the next light loop.
             id(display_backlight).get_output()->write_state(id(display_backlight));
           }
-          #endif
           id(backlight_force_next_write) = false;
 
   # ---------------------------------------------------------------------------

@@ -242,6 +242,21 @@ script:
                   espcontrol::screensaver_pin().arm(id(espcontrol_app).display().resolve());
                   screensaver_pin_hide();
                 }
+                #ifdef USE_ESP32_VARIANT_ESP32P4
+                if (mode == espcontrol::DisplayMode::DISPLAY_OFF) {
+                  const auto &display = id(espcontrol_app).display();
+                  const auto transition = display.resolve();
+                  const bool automatic = transition.winning_source == espcontrol::DisplayRequestSource::IDLE_TIMER ||
+                                         transition.winning_source == espcontrol::DisplayRequestSource::PRESENCE_SENSOR;
+                  const bool retain = automatic && transition.previous_mode == espcontrol::DisplayMode::ACTIVE &&
+                                      !display.takeover_active(espcontrol::DisplayTakeoverKind::INTERACTIVE) &&
+                                      !display.takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) &&
+                                      lv_scr_act() == id(main_page)->obj && !id(my_display).is_failed() &&
+                                      !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked();
+                  // Decide before the overlay cleanup can apply clock-bar visibility.
+                  espcontrol::p4_dashboard_wake().rotation = retain ? static_cast<int>(id(main_lvgl).get_rotation()) : -1;
+                }
+                #endif
 
             - lambda: |-
                 const auto transition = id(espcontrol_app).display().resolve();
@@ -440,7 +455,36 @@ script:
                 ESP_LOGD("display_mode", "Restored retained dashboard before redraw at %u ms",
                          static_cast<unsigned>(
                              id(espcontrol_app).display().transition_elapsed_ms(millis())));
-      - lvgl.resume:
+      - lambda: |-
+          #ifdef USE_ESP32_VARIANT_ESP32P4
+          auto &dashboard = espcontrol::p4_dashboard_wake();
+          const auto &display = id(espcontrol_app).display();
+          if (previous_mode != static_cast<int>(espcontrol::DisplayMode::DISPLAY_OFF) ||
+              !display.transition_is_current(static_cast<uint32_t>(generation), espcontrol::DisplayMode::ACTIVE) ||
+              display.takeover_active(espcontrol::DisplayTakeoverKind::INTERACTIVE) ||
+              display.takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) ||
+              !dashboard.matches(static_cast<int>(id(main_lvgl).get_rotation())) ||
+              lv_scr_act() != id(main_page)->obj || id(my_display).is_failed() ||
+              espcontrol::screensaver_pin().enabled() || espcontrol::screensaver_pin().locked()) {
+            dashboard.rotation = -1;
+            return;
+          }
+          dashboard.revealing = true;
+          id(backlight_apply_brightness).execute();
+          dashboard.revealing = false;
+          ESP_LOGD("display_mode", "Revealed retained P4 dashboard at %u ms",
+                   static_cast<unsigned>(display.transition_elapsed_ms(millis())));
+          #endif
+      - if:
+          condition:
+            lambda: |-
+              #ifdef USE_ESP32_VARIANT_ESP32P4
+              // A P4 that stayed active already has a current dashboard in scanout.
+              if (espcontrol::p4_dashboard_wake().rotation >= 0) return id(main_lvgl).is_paused();
+              #endif
+              return true;
+          then:
+            - lvgl.resume:
       - script.execute: screensaver_pin_refresh_ui
       - lvgl.widget.hide: dim_screensaver_touch_guard
       - if:
@@ -476,6 +520,9 @@ script:
                       return false;
                     }
                     #endif
+                    #ifdef USE_ESP32_VARIANT_ESP32P4
+                    if (espcontrol::p4_dashboard_wake().rotation >= 0) return false;
+                    #endif
                     return previous_mode != static_cast<int>(espcontrol::DisplayMode::COVER_ART);
                 then:
                   - delay: 100ms
@@ -491,7 +538,11 @@ script:
                   - script.execute: navigate_after_api
             - if:
                 condition:
-                  lambda: 'return previous_mode != static_cast<int>(espcontrol::DisplayMode::COVER_ART);'
+                  lambda: |-
+                    #ifdef USE_ESP32_VARIANT_ESP32P4
+                    if (espcontrol::p4_dashboard_wake().rotation >= 0) return false;
+                    #endif
+                    return previous_mode != static_cast<int>(espcontrol::DisplayMode::COVER_ART);
                 then:
                   - delay: 50ms
                   - lambda: |-
@@ -502,6 +553,9 @@ script:
             - script.execute: clock_bar_apply
             - script.execute: backlight_apply_brightness
       - lambda: |-
+          #ifdef USE_ESP32_VARIANT_ESP32P4
+          espcontrol::p4_dashboard_wake().rotation = -1;
+          #endif
           image_card_resume_pipeline();
       # Re-arm the cover art delay whenever the display settles back on the plain
       # active screen while media is playing. The delay timer is armed on wake and
@@ -1090,6 +1144,10 @@ script:
                     // block waits for RGB scanout and can delay touch polling.
                     return true;
                     #else
+                    #ifdef USE_ESP32_VARIANT_ESP32P4
+                    // Snow writes over the retained DSI dashboard.
+                    if (espcontrol::p4_dashboard_wake().rotation >= 0) return true;
+                    #endif
                     return id(screen_rotation_select).current_option() == "90" ||
                            id(screen_rotation_select).current_option() == "270";
                     #endif
@@ -1166,9 +1224,17 @@ script:
       - script.stop: screensaver_idle_check
       - script.stop: home_screen_idle_check
       - script.stop: cover_art_delay_timer
-      - lvgl.resume:
-      - script.execute: clock_bar_hide
-      - script.wait: clock_bar_hide
+      - if:
+          condition:
+            lambda: |-
+              #ifdef USE_ESP32_VARIANT_ESP32P4
+              if (espcontrol::p4_dashboard_wake().rotation >= 0) return false;
+              #endif
+              return true;
+          then:
+            - lvgl.resume:
+            - script.execute: clock_bar_hide
+            - script.wait: clock_bar_hide
       - lambda: |-
           if (!id(espcontrol_app).display().transition_is_current(
                 static_cast<uint32_t>(generation), espcontrol::DisplayMode::DISPLAY_OFF)) {
@@ -1207,11 +1273,19 @@ script:
                 id(s3_retained_dashboard_rotation) = static_cast<int>(id(main_lvgl).get_rotation());
                 return false;
               }
+              #elif defined(USE_ESP32_VARIANT_ESP32P4)
+              auto &dashboard = espcontrol::p4_dashboard_wake();
+              if (dashboard.matches(static_cast<int>(id(main_lvgl).get_rotation())) &&
+                  lv_scr_act() == id(main_page)->obj && !id(my_display).is_failed() &&
+                  !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked()) {
+                return false;
+              }
+              dashboard.rotation = -1;
               #endif
               return true;
           then:
             - lvgl.page.show: screen_off_page
-      - script.execute: clock_bar_hide
+            - script.execute: clock_bar_hide
       - delay: 50ms
       - lambda: |-
           if (!id(espcontrol_app).display().transition_is_current(

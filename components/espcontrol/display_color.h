@@ -88,16 +88,22 @@ constexpr uint32_t lighter_card_color(uint32_t rgb) {
          (blue + ((255 - blue) * 30 + 50) / 100);
 }
 
+constexpr uint32_t darker_card_color(uint32_t rgb) {
+  const auto shade = [](uint32_t channel) { return (channel * 75 + 50) / 100; };
+  return (shade((rgb >> 16) & 0xFF) << 16) |
+         (shade((rgb >> 8) & 0xFF) << 8) | shade(rgb & 0xFF);
+}
+
 // Give custom cards a distinct on state, including pale colours and white.
 // Match activeCardColor in the browser before applying display correction.
 constexpr uint32_t active_card_color(uint32_t rgb) {
   const uint32_t red = (rgb >> 16) & 0xFF;
   const uint32_t green = (rgb >> 8) & 0xFF;
   const uint32_t blue = rgb & 0xFF;
-  const bool pale = red * 299 + green * 587 + blue * 114 >= 160000;
-  const auto active_channel = [pale](uint32_t channel) {
-    return pale ? (channel * 75 + 50) / 100
-                : channel + ((255 - channel) * 40 + 50) / 100;
+  if (red * 299 + green * 587 + blue * 114 >= 160000)
+    return darker_card_color(rgb);
+  const auto active_channel = [](uint32_t channel) {
+    return channel + ((255 - channel) * 40 + 50) / 100;
   };
   return (active_channel(red) << 16) | (active_channel(green) << 8) |
          active_channel(blue);

@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "display_mode_controller.h"
+#include "p4_dashboard_wake.h"
 using namespace espcontrol;
 #define id(x) x
 #define ESP_LOGD(...) log_stub(__VA_ARGS__)
@@ -132,25 +133,33 @@ struct TestPin {
   bool cover_art_playback_allowed() const { return true; }
   bool enabled() const { return protected_sleep; }
   bool locked() const { return protected_sleep; }
+  void arm(const DisplayTransition &) {}
 };
 TestPin &screensaver_pin() { static TestPin pin; return pin; }
 }
 bool lvgl_paused = false, lvgl_snow = false;
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
 bool clock_bar_visible = false, scanout_has_clock_bar = false;
 int s3_retained_dashboard_rotation = -1;
+#endif
 struct {
   int rotation = 0;
   bool is_paused() const { return lvgl_paused; }
   int get_rotation() const { return rotation; }
 } main_lvgl;
 struct { bool is_failed() const { return false; } } my_display;
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
 void lv_refr_now(void *) {
   assert(!lvgl_paused);
   scanout_has_clock_bar = clock_bar_visible;
 }
+#endif
+using lv_obj_t = void;
+struct ClockBarVisibility { bool reserve_space; bool visible; };
+bool clock_bar_active_on_button_grid_page(lv_obj_t *main_page) { return lv_scr_act() == main_page; }
+// CLOCK_BAR_VISIBILITY
 void pause_lvgl(bool snow) { lvgl_paused = true; lvgl_snow = snow; }
 void resume_lvgl() { lvgl_paused = lvgl_snow = false; }
-void backlight_close_modals_for_display_takeover() {}
 std::string cover_art_active_media_player_entity;
 struct CoverArtPlaybackControl {
   bool retains_pause(const std::string &) const { return false; }
@@ -158,6 +167,8 @@ struct CoverArtPlaybackControl {
 } cover_art_playback_control;
 bool alarm_display_takeover_active() { return espcontrol_app.display().takeover_active(DisplayTakeoverKind::CRITICAL); }
 void image_card_resume_pipeline() {}
+void backlight_close_modals_for_display_takeover() {}
+void screensaver_pin_hide() {}
 // SCHEDULE_HELPERS
 Script cover_art_playback_started;
 // SCRIPT_DECLARATIONS
@@ -184,10 +195,17 @@ void reset(DisplayMode night_mode = DisplayMode::CLOCK) {
   manual_wake_ms = 0; presence_detected = false; screensaver_mode.state = "timer";
   screensaver_action_clock = screensaver_action_dimmed = screensaver_action_camera = false;
   screensaver_action_sensor_value = false;
+  lvgl_paused = lvgl_snow = false;
   screensaver_pin().protected_sleep = false;
+#ifdef USE_ESP32_VARIANT_ESP32P4
+  p4_dashboard_wake() = {};
+#endif
+  main_lvgl.rotation = 0;
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
   s3_retained_dashboard_rotation = -1;
   scanout_has_clock_bar = false;
-  main_lvgl.rotation = 0;
+  clock_bar_visible = false;
+#endif
   cover_art_screensaver_enabled.state = media_player_sleep_prevention_enabled.state = false;
   media_player_playing = false;
   espcontrol_app.controller = {};
@@ -436,6 +454,7 @@ int main() {
   display_active_finalize.execute(); advance(100);
   assert(screensaver_idle_check.is_running());
 
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
   // The 4-inch S3 uses a scanout wait for each draw outside an LVGL frame.
   // Display Off must pause without snow, and the board's raw touch must wake it.
   for (const char *rotation : {"0", "90", "180", "270"}) {
@@ -473,7 +492,8 @@ int main() {
   clock_bar_hide.io = [] { clock_bar_visible = false; };
   clock_bar_apply.io = [] {
     // CLOCK_BAR_MODE
-    clock_bar_visible = clock_bar_enabled.state && presentation_mode == DisplayMode::ACTIVE;
+    clock_bar_visible = clock_bar_resolve_visibility(
+        clock_bar_enabled.state, home.obj, presentation_mode, display.target_schedule_inactive()).visible;
   };
   for (const auto test : {SleepCase{DisplayRequestSource::IDLE_TIMER, false, false},
                           SleepCase{DisplayRequestSource::PRESENCE_SENSOR, false, false},
@@ -512,5 +532,65 @@ int main() {
     assert(screensaver_idle_check.is_running());
     backlight_apply_brightness.io = {};
   }
-  std::cout << "Schedule callbacks, idle expiry, manual sleep, boot and S3 touch wake passed\n";
+#endif
+#ifdef USE_ESP32_VARIANT_ESP32P4
+  struct SleepCase {
+    DisplayRequestSource source;
+    bool pin_during_sleep = false;
+    bool pin_during_wake = false;
+    bool rotates = false;
+    bool subpage = false;
+  };
+  for (const auto test : {SleepCase{DisplayRequestSource::IDLE_TIMER},
+                          SleepCase{DisplayRequestSource::PRESENCE_SENSOR},
+                          SleepCase{DisplayRequestSource::MANUAL_SLEEP},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, true, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, false, true}}) {
+    reset(DisplayMode::ACTIVE);
+    schedule_enabled.state = false;
+    controller.clear(DisplayRequestSource::SCREEN_SCHEDULE);
+    screensaver_pin().protected_sleep = test.pin_during_sleep;
+    if (test.subpage) active_page = actions.obj;
+    controller.request(test.source, DisplayMode::DISPLAY_OFF);
+    const auto sleep = controller.resolve();
+    assert(controller.start_transition(sleep, millis()));
+    prepare_display_presentation.execute(static_cast<int>(DisplayMode::DISPLAY_OFF));
+    display_mode_effect_off.execute(sleep.generation);
+    advance(200);
+    assert(controller.complete_transition(sleep, millis()));
+
+    const bool retain = test.source != DisplayRequestSource::MANUAL_SLEEP && !test.pin_during_sleep && !test.subpage;
+    assert(active_page == (retain ? home.obj : off.obj));
+    assert(clock_bar_resolve_visibility(true, home.obj, DisplayMode::DISPLAY_OFF, false).visible == retain);
+    assert(!clock_bar_resolve_visibility(false, home.obj, DisplayMode::DISPLAY_OFF, false).visible);
+    assert(!clock_bar_resolve_visibility(true, home.obj, DisplayMode::DISPLAY_OFF, true).visible);
+#ifdef ESPCONTROL_KEEP_LVGL_ACTIVE_ON_DISPLAY_OFF
+    assert(!lvgl_paused);
+#else
+    assert(lvgl_paused);
+    if (retain) assert(!lvgl_snow);
+#endif
+    if (test.rotates) main_lvgl.rotation = 90;
+    screensaver_pin().protected_sleep = test.pin_during_wake;
+    bool revealed = false;
+    backlight_apply_brightness.io = [&] {
+      if (!p4_dashboard_wake().revealing) return;
+      assert(active_page == home.obj);
+#ifndef ESPCONTROL_KEEP_LVGL_ACTIVE_ON_DISPLAY_OFF
+      assert(lvgl_paused);
+#endif
+      revealed = true;
+    };
+    touchscreen_press.execute();
+    assert(revealed == (retain && !test.rotates && !test.pin_during_wake));
+    advance(500);
+    assert(controller.current_mode_is(DisplayMode::ACTIVE));
+    assert(!lvgl_paused && active_page == home.obj);
+    assert(p4_dashboard_wake().rotation == -1);
+    backlight_apply_brightness.io = {};
+  }
+#endif
+  std::cout << "Schedule callbacks, idle expiry, manual sleep, boot and touch wake passed\n";
 }

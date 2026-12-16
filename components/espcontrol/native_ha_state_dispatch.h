@@ -6,8 +6,10 @@
 // Main-loop native API lookup. No SDK class layout or protected parent access.
 #include "prepared_native_ha_subscription_index.h"
 #include "device_ui_limits.h"
+#include "external_memory_allocator.h"
 #include "esphome/components/api/api_server.h"
 #include "esphome/core/helpers.h"
+#include "esphome/core/version.h"
 
 namespace espcontrol::ha::native_lookup {
 using Row = NativeHaSubscriptionIndex<>::Row;
@@ -25,26 +27,40 @@ inline Owner &owner() {
                      64, maximum_rows);
   return value;
 }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+using Subscription = esphome::api::APIServer::HomeAssistantStateSubscription;
+using RuntimeSubscriptions = std::vector<Subscription, EspControlExternalAllocator<Subscription>>;
+RuntimeSubscriptions &runtime_subscriptions();
+size_t stock_subscription_count(const esphome::api::APIServer &server);
+#else
+inline const auto &runtime_subscriptions() {
+  return esphome::api::global_api_server->get_state_subs();
+}
+#endif
+
 inline void maintain(uint32_t now_ms) {
   auto *server = esphome::api::global_api_server;
-  if (server) owner().maintain(server, server->get_state_subs(), now_ms);
+  if (server) owner().maintain(server, runtime_subscriptions(), now_ms);
   else owner().reset();
+}
+inline bool owns_connection(const esphome::api::APIServer &server, esphome::api::APIConnection *connection) {
+  for (const auto &client : server.active_clients()) {
+    if (client && &*client == connection) return true;
+  }
+  return false;
 }
 template<typename Message>
 bool dispatch(esphome::api::APIConnection *connection, const Message &message) {
   auto *server = esphome::api::global_api_server;
   if (!server) return false;
-  bool member = false;
-  for (const auto &client : server->active_clients())
-    if (client && client.get() == connection) { member = true; break; }
-  if (!member || !owner().current(server, server->get_state_subs())) return false;
+  if (!owns_connection(*server, connection) || !owner().current(server, runtime_subscriptions())) return false;
   // Match the original handler's ordering: empty entity does not touch state.
   if (message.entity_id.size() == 0) { ++fast_frames; return true; }
   // Decode/authentication still run in the unchanged generated dispatcher.
   // The SDK reserves the trailing byte and null-terminates the same view here.
   if (message.state.size() != 0)
     const_cast<char *>(message.state.c_str())[message.state.size()] = '\0';
-  const auto result = owner().dispatch(server, server->get_state_subs(),
+  const auto result = owner().dispatch(server, runtime_subscriptions(),
       message.entity_id, message.attribute, message.state);
   if (result == Owner::Result::FALLBACK) return false;
   ++fast_frames;

@@ -1013,8 +1013,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(w.value) != s.value_mode) lv_label_set_long_mode(w.value, s.value_mode);
     if (w.slider) lv_slider_set_range(w.slider, 0, 100);
     s.token=token;s.pressed={};s.cell=cell;s.back=back;
-    // USER_1 selects alarm-only pressed colors without masking another family's existing press style.
-    if (s.definition && s.definition->definition.kind == BasicCardKind::ALARM)
+    // USER_1 enables the reserved press styles for cards with their own press colour.
+    if (s.definition && has_pressed_color(s.definition->definition))
       lv_obj_add_state(w.button, LV_STATE_USER_1);
     else
       lv_obj_clear_state(w.button, LV_STATE_USER_1);
@@ -1440,7 +1440,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool inline_qr = definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile;
     if (inline_qr) background = 0xFFFFFF;
     const bool alarm_card = definition.kind == BasicCardKind::ALARM;
-    uint32_t pressed_background = background;
+    const bool custom_pressed = has_pressed_color(definition);
+    uint32_t pressed_background = custom_pressed && !alarm_card
+                                      ? correct(darker_card_color(definition.off_color))
+                                      : background;
     if (alarm_card) {
       const auto configured_on = definition.custom_on ? correct(definition.on_color)
                                  : definition.custom_off && !definition.theme_active
@@ -1452,13 +1455,12 @@ class PageBasicLvglPort final:public PageRendererPort {
         background = pressed_background;
       else if (!definition.custom_off && definition.alarm.theme_off)
         background = theme_.alarm_surface;
-    } else
-      pressed_background = background;
+    }
     const auto foreground =
         alarm_card || checked || definition.custom_off || value.sensor_color ? display_text_color_for_bg(background) : theme_.text;
-    const auto pressed_foreground = alarm_card ? display_text_color_for_bg(pressed_background) : foreground;
+    const auto pressed_foreground = custom_pressed ? display_text_color_for_bg(pressed_background) : foreground;
     const auto paint_foreground =
-        alarm_card && lv_obj_has_state(w.button, LV_STATE_PRESSED) ? pressed_foreground : foreground;
+        custom_pressed && lv_obj_has_state(w.button, LV_STATE_PRESSED) ? pressed_foreground : foreground;
     const auto pressed_selector =
         static_cast<lv_style_selector_t>(LV_PART_MAIN) | LV_STATE_PRESSED | LV_STATE_USER_1;
     const auto pressed_color = [&](lv_style_prop_t property, uint32_t raw) {
@@ -1477,7 +1479,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                 LV_STATE_USER_2})
         lv_obj_set_style_bg_color(w.button, lv_color_white(), selector);
     }
-    if (alarm_card) {
+    if (custom_pressed) {
       pressed_color(LV_STYLE_BG_COLOR, pressed_background);
       pressed_color(LV_STYLE_TEXT_COLOR, pressed_foreground);
     }
@@ -3051,7 +3053,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void position_reading_title(const Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const auto* top = lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN) || shell.numeric_sublabel
+    const auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
                           ? w.sensor_container : w.icon;
     const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
@@ -3086,6 +3088,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_obj_get_style_max_height(w.label, LV_PART_MAIN) != maximum)
       lv_obj_set_style_max_height(w.label, maximum, LV_PART_MAIN);
   }
+  static bool has_pressed_color(const BasicCardDefinition& definition) {
+    return definition.kind == BasicCardKind::ALARM ||
+           (definition.custom_off && !definition.custom_on && !definition.theme_active &&
+            !(definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile));
+  }
   static void event(lv_event_t *event) {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
     if (port->stop_covered_input(event)) return;
@@ -3117,18 +3124,45 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (code == LV_EVENT_PRESS_LOST) {
       shell->pressed = {};
       if (shell->definition &&
-          shell->definition->definition.kind == BasicCardKind::ALARM)
+          has_pressed_color(shell->definition->definition))
         port->paint(shell->index, shell->token);
       return;
     }
     if (code == LV_EVENT_RELEASED && shell->definition &&
-        shell->definition->definition.kind == BasicCardKind::ALARM) {
+        has_pressed_color(shell->definition->definition)) {
       port->paint(shell->index, shell->token);
       return;
     }
     if (code != LV_EVENT_CLICKED)
       return;
     port->click(*shell);
+  }
+  static bool activates_on_press(const BasicCardDefinition &card) {
+    if (card.confirmation) return false;
+    switch (card.kind) {
+      case BasicCardKind::TOGGLE: {
+        // Only the Switch card's supported domains. Legacy button entities
+        // also use TOGGLE but send a one-shot action on release.
+        const auto dot = card.entity.find('.');
+        if (dot == std::string_view::npos || dot + 1 == card.entity.size()) return false;
+        const auto domain = card.entity.substr(0, dot);
+        return domain == "switch" || domain == "light" || domain == "input_boolean" || domain == "fan";
+      }
+      case BasicCardKind::LIGHT:
+      case BasicCardKind::CLIMATE:
+      case BasicCardKind::COVER:
+      case BasicCardKind::FAN_CONTROL:
+      case BasicCardKind::FAN_PRESET:
+      case BasicCardKind::OPTION_SELECT:
+      case BasicCardKind::MEDIA_CONTROL:
+      case BasicCardKind::MEDIA_COVER_ART:
+      case BasicCardKind::FORECAST:
+      case BasicCardKind::WIFI_QR:
+      case BasicCardKind::IMAGE:
+        return true;
+      default:
+        return false;
+    }
   }
   void press(Shell &item) {
     auto *shell = &item;
@@ -3160,8 +3194,14 @@ class PageBasicLvglPort final:public PageRendererPort {
          shell->definition->definition.kind == BasicCardKind::IMAGE ||
          shell->definition->definition.confirmation))
       shell->gesture_connection = port->state_.connection_generation();
+    if (shell->definition && activates_on_press(shell->definition->definition)) {
+      // Reuse the click checks after capturing the connection. click() consumes
+      // the press token, including when both edges arrive in the same read.
+      port->click(*shell);
+      return;
+    }
     if (shell->definition &&
-        shell->definition->definition.kind == BasicCardKind::ALARM)
+        has_pressed_color(shell->definition->definition))
       port->paint(shell->index, shell->token);
     if (timer_card(*shell)) {
       port->timer_->loop();

@@ -477,6 +477,11 @@ public:
       commands_.cancel();
     else
       commands_.loop();
+    // Release the redraw even if a lock, disconnect or overlay cancelled the tap.
+    if (refresh_deferred_) {
+      refresh_deferred_ = false;
+      lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));
+    }
     if (stopped_)
       return;
     reconcile_display();
@@ -844,6 +849,8 @@ private:
     bool remote_page{false};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
+  bool refresh_deferred_{false};
+  uint32_t last_deferred_{0};
   static std::string_view trim(std::string_view text) {
     const auto space = [](char c) {
       return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f' ||
@@ -1191,8 +1198,14 @@ private:
   }
   void open(PageBindingToken t,
             ControlModalKind kind = ControlModalKind::NONE) {
-    if (grid_valid(this, t) && modals_.runtime().request(t, kind))
+    if (grid_valid(this, t) && modals_.runtime().request(t, kind)) {
       origin_ = {modals_.runtime().pending_request(), t};
+      // A held finger must not operate the controls that appear underneath it.
+      auto *pointer = lv_indev_active();
+      if (pointer && lv_indev_get_type(pointer) == LV_INDEV_TYPE_POINTER &&
+          lv_indev_get_state(pointer) == LV_INDEV_STATE_PRESSED)
+        lv_indev_wait_release(pointer);
+    }
   }
   void confirm(PageBindingToken t, uint32_t connection, bool currently_on) {
     if (grid_valid(this, t) &&
@@ -1215,6 +1228,19 @@ private:
     if (kind == PageCardCommandKind::DEVICE_ACTION)
       s.view_.preview_device(t, s.connection_generation(), v.write_revision);
   }
+  void prioritize_tap(bool queued) {
+    // The input timer can run just before a costly redraw in the same LVGL
+    // pass. Let the validated command run outside LVGL before that redraw.
+    // Do not keep pushing a frame back during a burst of rapid taps.
+    if (!queued || !lv_indev_active() || refresh_deferred_ ||
+        lv_tick_elaps(last_deferred_) < 2 * LV_DEF_REFR_PERIOD)
+      return;
+    auto *timer = lv_display_get_refr_timer(lv_display_get_default());
+    if (!timer || lv_timer_get_paused(timer)) return;
+    last_deferred_ = lv_tick_get();
+    refresh_deferred_ = true;
+    lv_timer_reset(timer);
+  }
   PageBasicActions actions() {
     PageBasicActions a;
     a.owner = this;
@@ -1225,11 +1251,11 @@ private:
     a.bound = [](void *o, PageBindingToken t) { return self(o).valid(t); };
     a.toggle = [](void *o, PageBindingToken t, std::string_view) {
       auto &s = self(o);
-      s.commands_.request(t, s.connection_generation());
+      s.prioritize_tap(s.commands_.request(t, s.connection_generation()));
     };
     a.action = [](void *o, PageBindingToken t) {
       auto &s = self(o);
-      s.commands_.request(t, s.connection_generation());
+      s.prioritize_tap(s.commands_.request(t, s.connection_generation()));
     };
     a.open = [](void *o, PageBindingToken t, PageId p) {
       self(o).navigate(t, p, false);
@@ -1257,7 +1283,8 @@ private:
       self(o).open(t, ControlModalKind::WIFI_QR);
     };
     a.media = [](void *o, PageBindingToken t, uint32_t c) {
-      self(o).commands_.request_media(t, c);
+      auto &s = self(o);
+      s.prioritize_tap(s.commands_.request_media(t, c));
     };
     a.seek = [](void *o, PageBindingToken t, PageMediaSeekProof p,
                 uint8_t percent, float duration) {
@@ -1278,13 +1305,16 @@ private:
     };
     a.timer = [](void *o, PageBindingToken t, PageTimerAction action,
                  PageTimerCommandProof p) {
-      self(o).commands_.request_timer(t, action, p);
+      auto &s = self(o);
+      s.prioritize_tap(s.commands_.request_timer(t, action, p));
     };
     a.device = [](void *o, PageBindingToken t, uint32_t c) {
-      self(o).commands_.request_device(t, c);
+      auto &s = self(o);
+      s.prioritize_tap(s.commands_.request_device(t, c));
     };
     a.slider_toggle = [](void *o, PageBindingToken t, uint32_t c) {
-      self(o).commands_.request_slider_toggle(t, c);
+      auto &s = self(o);
+      s.prioritize_tap(s.commands_.request_slider_toggle(t, c));
     };
     a.confirmation = [](void *o, PageBindingToken t, uint32_t c, bool on) {
       self(o).confirm(t, c, on);

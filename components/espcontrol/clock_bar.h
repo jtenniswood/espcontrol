@@ -16,6 +16,7 @@
 #include "esphome/components/lvgl/lvgl_esphome.h"
 #include "display_text.h"
 #include "display_mode_controller.h"
+#include "p4_dashboard_wake.h"
 #include "temperature_unit.h"
 
 inline void format_clock_time_without_suffix(char *buf, size_t size,
@@ -283,10 +284,16 @@ inline ClockBarVisibility clock_bar_resolve_visibility(
   // Keep the same top padding in hidden modes so waking does not briefly
   // resize the cards.
   result.reserve_space = enabled && !schedule_inactive;
-  result.visible = result.reserve_space &&
-      (display_mode == espcontrol::DisplayMode::ACTIVE ||
-       display_mode == espcontrol::DisplayMode::DIMMED) &&
-      clock_bar_active_on_button_grid_page(main_page_obj);
+  bool dashboard_visible = display_mode == espcontrol::DisplayMode::ACTIVE ||
+                           display_mode == espcontrol::DisplayMode::DIMMED;
+#ifdef USE_ESP32_VARIANT_ESP32P4
+  if (display_mode == espcontrol::DisplayMode::DISPLAY_OFF && lv_scr_act() == main_page_obj &&
+      espcontrol::p4_dashboard_wake().rotation >= 0) {
+    // Keep the clock bar in the retained dashboard while the backlight is dark.
+    dashboard_visible = true;
+  }
+#endif
+  result.visible = result.reserve_space && dashboard_visible && clock_bar_active_on_button_grid_page(main_page_obj);
   return result;
 }
 
