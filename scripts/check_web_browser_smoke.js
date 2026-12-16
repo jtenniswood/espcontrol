@@ -2874,8 +2874,20 @@ async function assertEmptyCellSettings(page, posts, label) {
   );
   assert(
     await page.locator("#sp-card-type-picker").isVisible(),
-    `${label}: new card draft shows the card type grid`,
+    `${label}: new card draft shows the card type list`,
   );
+  const picker = page.locator("#sp-card-type-picker");
+  assert.strictEqual(await picker.locator(".sp-card-type-description").count(), 0,
+    `${label}: card options show names without subtitles`);
+  assert(await picker.getByRole("button").evaluateAll(rows => {
+    const bounds = rows.map(row => row.getBoundingClientRect());
+    return bounds.length > 1 && bounds.every((row, index) => !index ||
+      (row.left === bounds[0].left && row.width === bounds[0].width && row.top >= bounds[index - 1].bottom));
+  }), `${label}: card options form one vertical column`);
+  const close = page.getByRole("button", { name: "Close settings" });
+  const closeTop = (await close.boundingBox()).y;
+  await picker.getByRole("button").last().scrollIntoViewIfNeeded();
+  assert.strictEqual((await close.boundingBox()).y, closeTop, `${label}: Close stays in place when the card list scrolls`);
   const switchTypeOption = page.getByRole("button", {
     name: "Switch card type",
   });

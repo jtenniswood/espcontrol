@@ -60,7 +60,7 @@ export function createButtonSettingsSelectionFeature(runtime: UiRuntimeState, cl
     // ── Button Settings Selection ─────────────────────────────────────
     function hideSettingsOverlay(this: any) {
         els.settingsOverlay?.classList.remove("sp-visible");
-        els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.remove("sp-card-type-picker-open");
+        els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.remove("sp-card-type-picker-open", "sp-card-chooser-open");
     }
     function updatePreviewHint(this: any, c?: any) {
         if (!els.previewHint)

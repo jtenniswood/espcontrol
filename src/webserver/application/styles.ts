@@ -342,7 +342,6 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-settings-modal .sp-section-title{font-size:1.05rem;color:var(--text);" +
         "margin:0 0 20px;letter-spacing:-.01em}" +
         ".sp-settings-modal .sp-panel{background:none;border:none;padding:0;margin:0}" +
-        ".sp-card-type-picker-field{margin-bottom:0}" +
         ".sp-card-type-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}" +
         ".sp-card-type-option{min-width:0;min-height:84px;display:flex;align-items:flex-start;gap:10px;" +
         "padding:12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);" +
@@ -360,6 +359,17 @@ export function createWebStyles(dragAnimation: boolean): string {
         "padding:12px 14px;gap:12px;align-items:center}.sp-card-type-icon{width:30px;height:30px;" +
         "border-radius:7px;font-size:20px}.sp-card-type-copy{gap:3px}.sp-card-type-title{font-size:.88rem}" +
         ".sp-card-type-description{font-size:.75rem;line-height:1.3}}" +
+        ".sp-settings-modal.sp-card-chooser-open{overflow:hidden}" +
+        ".sp-card-chooser-open>.sp-config{display:flex;flex-direction:column;max-height:inherit;box-sizing:border-box}" +
+        ".sp-card-chooser-open .sp-section-title{flex:none;min-height:28px;margin-bottom:8px;padding-right:40px}" +
+        ".sp-card-chooser-open>.sp-config>.sp-panel{min-height:0;overflow-y:auto;overscroll-behavior:contain}" +
+        ".sp-card-type-list{display:flex;flex-direction:column;gap:2px}" +
+        ".sp-card-type-list .sp-card-type-option{min-height:44px;align-items:center;padding:6px 10px;" +
+        "border:0;background:transparent;transition:background .2s}" +
+        ".sp-card-type-list .sp-card-type-option:not(:disabled):hover{background:var(--surface2);transform:none}" +
+        ".sp-card-type-list .sp-card-type-option:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;box-shadow:none}" +
+        ".sp-card-type-list .sp-card-type-icon{width:30px;height:30px;font-size:20px}" +
+        "@media(max-width:600px){.sp-settings-modal.sp-card-chooser-open{max-height:100%}}" +
         ".card{background:var(--surface);border:1px solid var(--border);" +
         "border-radius:var(--radius);padding:24px;margin-bottom:var(--gap);transition:border-color .2s}" +
         ".sp-config>.card{padding:0 20px 20px;margin-bottom:8px}" +
