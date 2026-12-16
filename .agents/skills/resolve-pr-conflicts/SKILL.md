@@ -152,8 +152,9 @@ If working on a newly created same-repo branch, push with upstream and open a
 draft PR into the original base branch, explaining that it carries the original
 PR plus conflict resolutions.
 
-Do not merge the PR, close linked issues, or mark device testing complete unless
-the user explicitly confirms the tested result.
+Leave the PR open when running this skill on its own. When running it as part of
+the merge skill, return to that skill for the merge decision. Only mark device
+testing complete or close linked issues after the user confirms the tested result.
 
 ## Output Format
 
