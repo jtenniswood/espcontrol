@@ -6,6 +6,12 @@ include(CheckCXXSourceCompiles)
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 configure_file(lvgl_flag_stubs.h lvgl_flag_stubs.h COPYONLY)
 
+add_executable(display_touch_samples_test display_touch_samples_test.cpp)
+target_compile_features(display_touch_samples_test PRIVATE cxx_std_17)
+target_compile_options(display_touch_samples_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(display_touch_samples_test PRIVATE ../../components/espcontrol)
+add_test(NAME display_touch_samples_test COMMAND display_touch_samples_test)
+
 add_test(NAME navigation_touch_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/navigation_touch_test.py)
@@ -1901,7 +1907,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
     $<$<COMPILE_LANGUAGE:C>:-Wno-unused-function>)
   target_compile_definitions(page_native_scene_test PRIVATE USE_LVGL LV_USE_QRCODE=1 ESPCONTROL_REAL_LVGL_TEST)
-  target_include_directories(page_native_scene_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
+  target_include_directories(page_native_scene_test PRIVATE touch_stubs ${CMAKE_CURRENT_SOURCE_DIR}
     stubs/owned_artwork stubs ../../components/espcontrol ../../components/artwork_image)
   target_link_libraries(page_native_scene_test PRIVATE lvgl::lvgl)
   add_test(NAME page_native_scene_test COMMAND page_native_scene_test)

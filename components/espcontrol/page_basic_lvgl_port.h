@@ -3137,6 +3137,33 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     port->click(*shell);
   }
+  static bool activates_on_press(const BasicCardDefinition &card) {
+    if (card.confirmation) return false;
+    switch (card.kind) {
+      case BasicCardKind::TOGGLE: {
+        // Only the Switch card's supported domains. Legacy button entities
+        // also use TOGGLE but send a one-shot action on release.
+        const auto dot = card.entity.find('.');
+        if (dot == std::string_view::npos || dot + 1 == card.entity.size()) return false;
+        const auto domain = card.entity.substr(0, dot);
+        return domain == "switch" || domain == "light" || domain == "input_boolean" || domain == "fan";
+      }
+      case BasicCardKind::LIGHT:
+      case BasicCardKind::CLIMATE:
+      case BasicCardKind::COVER:
+      case BasicCardKind::FAN_CONTROL:
+      case BasicCardKind::FAN_PRESET:
+      case BasicCardKind::OPTION_SELECT:
+      case BasicCardKind::MEDIA_CONTROL:
+      case BasicCardKind::MEDIA_COVER_ART:
+      case BasicCardKind::FORECAST:
+      case BasicCardKind::WIFI_QR:
+      case BasicCardKind::IMAGE:
+        return true;
+      default:
+        return false;
+    }
+  }
   void press(Shell &item) {
     auto *shell = &item;
     auto *port = this;
@@ -3167,6 +3194,12 @@ class PageBasicLvglPort final:public PageRendererPort {
          shell->definition->definition.kind == BasicCardKind::IMAGE ||
          shell->definition->definition.confirmation))
       shell->gesture_connection = port->state_.connection_generation();
+    if (shell->definition && activates_on_press(shell->definition->definition)) {
+      // Reuse the click checks after capturing the connection. click() consumes
+      // the press token, including when both edges arrive in the same read.
+      port->click(*shell);
+      return;
+    }
     if (shell->definition &&
         has_pressed_color(shell->definition->definition))
       port->paint(shell->index, shell->token);
