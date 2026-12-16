@@ -43,20 +43,23 @@ export function createPublicFirmwareInstallFeature(
     } = firmwareUpdate;
     // ── Public Firmware Web OTA ────────────────────────────────────────────
     function ensurePublicFirmwareOtaUrl(this: any, info?: any) {
+        const channel = state.firmwareReleaseChannel;
+        const versions = publicFirmwareVersionsUrl(channel);
+        const manifest = publicFirmwareManifestUrl(channel);
         info = info || selectedFirmwareInfo();
         var requestedVersion: any = info && info.latest_version ? info.latest_version : "";
         if (info && info.ota_url)
             return Promise.resolve(info.ota_url);
         if (!isSpecificFirmwareVersion(requestedVersion) && state.firmwareOtaUrl)
             return Promise.resolve(state.firmwareOtaUrl);
-        return requestApi.getJsonQuietly(publicFirmwareVersionsUrl(), function (this: any, d?: any) {
-            setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d));
+        return requestApi.getJsonQuietly(versions, function (this: any, d?: any) {
+            if (state.firmwareReleaseChannel === channel) setPublicFirmwareVersions(firmwareInfosFromPublicVersions(d, versions));
         }, { credentials: "omit" }).then(function (this: any) {
             info = firmwareInfoForVersion(requestedVersion);
             if (info && info.ota_url)
                 return info.ota_url;
-            return requestApi.getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
+            return requestApi.getJsonQuietly(manifest, function (this: any, d?: any) {
+                if (state.firmwareReleaseChannel === channel) setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d, manifest));
             }, { credentials: "omit" }).then(function (this: any) {
                 info = firmwareInfoForVersion(requestedVersion);
                 return info && info.ota_url ? info.ota_url : "";
@@ -69,12 +72,14 @@ export function createPublicFirmwareInstallFeature(
     }
     function installPublicFirmwareViaWebOta(this: any, info?: any) {
         info = info || selectedFirmwareInfo();
+        const channel = state.firmwareReleaseChannel;
+        const manifest = publicFirmwareManifestUrl(channel);
         pauseFirmwareInstallRefresh();
         var installingLatest: any = !info ||
             firmwareVersionsSame(info.latest_version, state.firmwareLatestVersion);
-        return requestApi.getJsonQuietly(publicFirmwareManifestUrl(), function (this: any, d?: any) {
-            if (installingLatest)
-                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d));
+        return requestApi.getJsonQuietly(manifest, function (this: any, d?: any) {
+            if (installingLatest && state.firmwareReleaseChannel === channel)
+                setPublicFirmwareInfo(firmwareInfoFromPublicManifest(d, manifest));
         }, { credentials: "omit" }).then(function (this: any) {
             info = info || selectedFirmwareInfo();
             var targetVersion: any = info && info.latest_version ? info.latest_version : state.firmwareLatestVersion;

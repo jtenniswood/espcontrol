@@ -19,12 +19,18 @@
 #include "freertos/idf_additions.h"
 
 #include "image_pipeline_policy.h"
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+#include "gif_first_frame.h"
+#endif
 
 namespace esphome {
 namespace artwork_image {
 
 static const char *const TAG = "artwork_image.s3_transfer";
 static constexpr size_t MAX_TRANSFER_SIZE = 2 * 1024 * 1024;
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+static constexpr size_t GIF_PREVIEW_LIMIT = 768 * 1024;
+#endif
 static constexpr size_t INITIAL_TRANSFER_CAPACITY = 16 * 1024;
 // Keep the ESP-IDF HTTP client's internal RX buffer below the S3 panel's
 // narrow internal-heap margin. Artwork bytes themselves are accumulated in
@@ -129,6 +135,9 @@ struct S3ArtworkTransferService::Transfer {
   size_t capacity{0};
   bool allocation_failed{false};
   bool oversized{false};
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+  bool gif_preview{false};
+#endif
   bool redirect_failed{false};
   bool redirect_response{false};
   std::string redirect_location;
@@ -365,27 +374,51 @@ esp_err_t S3ArtworkTransferService::http_event_(esp_http_client_event_t *event) 
   }
 
   if (transfer->first_byte_ms == 0) transfer->first_byte_ms = now;
-  const size_t incoming = static_cast<size_t>(event->data_len);
-  if (incoming > MAX_TRANSFER_SIZE - transfer->size) {
-    transfer->oversized = true;
+  const auto *incoming_data = static_cast<const uint8_t *>(event->data);
+  size_t incoming = static_cast<size_t>(event->data_len);
+  size_t limit = MAX_TRANSFER_SIZE;
+  size_t reported_content_length = 0;
+  if (event->client) {
+    const int64_t length = esp_http_client_get_content_length(event->client);
+    if (length > 0) {
+      reported_content_length = static_cast<uint64_t>(length) > MAX_TRANSFER_SIZE
+                                    ? MAX_TRANSFER_SIZE + 1
+                                    : static_cast<size_t>(length);
+    }
+  }
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+  if (reported_content_length > MAX_TRANSFER_SIZE && !transfer->gif_preview) {
+    // The HTTP client can split even the six-byte GIF signature across events.
+    uint8_t signature[6];
+    const size_t prefix = std::min(transfer->size, sizeof(signature));
+    if (prefix) std::memcpy(signature, transfer->data, prefix);
+    const size_t added = std::min(incoming, sizeof(signature) - prefix);
+    if (added) std::memcpy(signature + prefix, incoming_data, added);
+    if (prefix + added == sizeof(signature)) {
+      if (!gif::has_signature(signature, sizeof(signature))) {
+        transfer->oversized = true;
+        return ESP_FAIL;
+      }
+      transfer->gif_preview = true;
+    }
+    reported_content_length = 0;
+  }
+  if (transfer->gif_preview) {
+    limit = GIF_PREVIEW_LIMIT;
+    reported_content_length = 0;
+    incoming = std::min(incoming, limit - transfer->size);
+    if (!incoming) return ESP_OK;
+  }
+#endif
+  if (transfer->oversized || transfer->allocation_failed || incoming > limit - transfer->size) {
+    if (!transfer->allocation_failed) transfer->oversized = true;
     return ESP_FAIL;
   }
   const size_t required = transfer->size + incoming;
   if (required > transfer->capacity) {
-    size_t reported_content_length = 0;
-    if (transfer->capacity == 0 && event->client) {
-      const int64_t content_length =
-          esp_http_client_get_content_length(event->client);
-      if (content_length > 0) {
-        reported_content_length =
-            static_cast<uint64_t>(content_length) > MAX_TRANSFER_SIZE
-                ? MAX_TRANSFER_SIZE + 1
-                : static_cast<size_t>(content_length);
-      }
-    }
     const size_t next_capacity = p4_pipeline_transfer_capacity(
         transfer->capacity, required, reported_content_length,
-        INITIAL_TRANSFER_CAPACITY, MAX_TRANSFER_SIZE);
+        INITIAL_TRANSFER_CAPACITY, limit);
     if (next_capacity == 0) {
       transfer->oversized = true;
       return ESP_FAIL;
@@ -433,7 +466,7 @@ esp_err_t S3ArtworkTransferService::http_event_(esp_http_client_event_t *event) 
       return ESP_FAIL;
     }
   }
-  std::memcpy(transfer->data + transfer->size, event->data, incoming);
+  std::memcpy(transfer->data + transfer->size, incoming_data, incoming);
   transfer->size += incoming;
   return ESP_OK;
 }
@@ -537,6 +570,21 @@ S3ArtworkTransferResult *S3ArtworkTransferService::perform_(Job *job) {
       error = ESP_ERR_INVALID_SIZE;
       break;
     }
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+    if (transfer.gif_preview && error == ESP_OK && status == 200) {
+      const size_t end = gif::first_frame_end(transfer.data, transfer.size);
+      if (end == 0 || end >= transfer.capacity) {
+        error = ESP_ERR_INVALID_SIZE;
+      } else {
+        transfer.data[end] = 0x3b;  // GIF trailer.
+        transfer.size = end + 1;
+        auto *smaller = static_cast<uint8_t *>(heap_caps_realloc(
+            transfer.data, transfer.size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+        if (smaller) transfer.data = smaller;
+        ESP_LOGI(TAG, "Oversized GIF: showing first frame (%zu bytes)", transfer.size);
+      }
+    }
+#endif
     if (transfer.redirect_failed) {
       error = ESP_ERR_INVALID_RESPONSE;
       break;
@@ -571,6 +619,9 @@ S3ArtworkTransferResult *S3ArtworkTransferService::perform_(Job *job) {
       transfer.data = nullptr;
       transfer.size = 0;
       transfer.capacity = 0;
+#ifdef USE_ARTWORK_IMAGE_GIF_SUPPORT
+      transfer.gif_preview = false;
+#endif
       status = 0;
       continue;
     }

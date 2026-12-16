@@ -16,6 +16,7 @@ import {
     isC6FirmwareUpdateAvailableEvent,
     isFirmwareCheckButtonEvent,
     isFirmwareInstallButtonEvent,
+    isFirmwareReleaseChannelEvent,
     isFirmwareUpdateEvent,
     isFirmwareVersionEvent,
 } from "../state/firmware_events";
@@ -25,6 +26,7 @@ import type { UiRuntimeState } from "./state";
 import type { AppTitleFeature } from "./app_title";
 import type { FirmwareVersionFeature } from "./firmware_version_state";
 import type { FirmwareUpdateFeature } from "./firmware_update_state";
+import { parseFirmwareReleaseChannel } from "./firmware_metadata";
 import type { C6FirmwareFeature } from "./c6_firmware_ui";
 import type { EntityStateFeature } from "./entity_state";
 import type { ControlsShellFeature } from "./controls_shell";
@@ -111,6 +113,14 @@ export function createAppEventsFeature(
             }
             if (isFirmwareUpdateEvent(id, d)) {
                 setFirmwareUpdateInfo(d);
+                return;
+            }
+            if (isFirmwareReleaseChannelEvent(id, d)) {
+                const channel = parseFirmwareReleaseChannel(d.value ?? val);
+                if (channel && channel !== state.firmwareReleaseChannel) {
+                    firmwareUpdate.setReleaseChannel(channel);
+                    void stateLoader.refreshFirmwareVersion();
+                }
                 return;
             }
             if (isFirmwareInstallButtonEvent(id, d)) {
