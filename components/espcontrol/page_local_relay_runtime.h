@@ -6,10 +6,10 @@
 namespace espcontrol::pages {
 struct PageLocalRelayFeed {
   void* owner{nullptr};
-  void (*changed)(void*, std::string_view, bool){nullptr};
-  void notify(std::string_view key, bool on) const {
+  void (*changed)(void*, std::string_view, bool, bool){nullptr};
+  void notify(std::string_view key, bool on, bool label_changed = false) const {
     const auto feed = *this;
-    if (feed.owner && feed.changed) feed.changed(feed.owner, key, on);
+    if (feed.owner && feed.changed) feed.changed(feed.owner, key, on, label_changed);
   }
 };
 inline PageLocalRelayFeed& page_local_relay_feed() {
@@ -68,7 +68,7 @@ class PageLocalRelayRuntime final : public PageRuntimeResources {
     char* names{nullptr};
   };
   void clear(Slot&);
-  void changed(std::string_view, bool);
+  void changed(std::string_view, bool on, bool label_changed);
   PageArenaAllocator& allocator_;
   PageLocalRelayProvider& provider_;
   size_t max_sources_, max_key_bytes_, peak_{0}, failures_{0};

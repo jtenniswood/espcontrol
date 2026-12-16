@@ -364,6 +364,17 @@ async function installRoutes(context, slug, options = {}) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(identity.info) });
       return;
     }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/gpio-relays") {
+      const gpio = options.gpioRelayState;
+      if (!gpio) { await route.fulfill({status: 404, body: "Not found"}); return; }
+      if (route.request().method() === "POST") {
+        if (gpio.failSave) { await route.fulfill({status: 500, body: "Save failed"}); return; }
+        gpio.info = route.request().postDataJSON();
+        gpio.posts.push(gpio.info);
+      }
+      await route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(gpio.info)});
+      return;
+    }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/screensaver-pin") {
       const pin = options.screensaverPinState;
       if (!pin) { await route.fulfill({ status: 404, body: "Not found" }); return; }
@@ -1250,6 +1261,11 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     const oldSearch = new Promise(resolve => { finishOldSearch = resolve; });
     await context.route("**/api/v1/ha/entities/search?*", async route => {
       const params = new URL(route.request().url()).searchParams;
+      if (params.get("field") === "panel_room") {
+        return route.fulfill({ json: {
+          protocol_version: 1, entities: [], next_cursor: null, panel_area: "Office",
+        } });
+      }
       const query = params.get("query");
       if (query === "") {
         const cursor = Number(params.get("cursor"));
@@ -1378,6 +1394,7 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await list.getByText("Retry search", { exact: true }).click();
     const moreResults = list.getByRole("button", { name: "More results", exact: true });
     await moreResults.waitFor();
+    assert.equal(await list.locator("select").count(), 0, "The picker has no room filter");
     assert.deepStrictEqual(browseCursors, [0, 0], "Retry loads the first page only");
     assert.equal(await options.count(), 25);
     for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
@@ -2326,7 +2343,10 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
       .isVisible()),
     `${label}: Home Assistant settings card should be collapsed by default`,
   );
-  await homeAssistantSettingsCard.locator(".card-header").click();
+  const homeAssistantHeader = homeAssistantSettingsCard.locator(".card-header");
+  const connectedBadge = homeAssistantHeader.locator(".sp-card-badge");
+  assert(await connectedBadge.isHidden(), `${label}: unknown health does not show Connected`);
+  await homeAssistantHeader.click();
   assert.strictEqual(
     await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-protocol").isVisible(),
     false,
@@ -2354,11 +2374,33 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     "Automatic",
     `${label}: Home Assistant artwork endpoint should default to Automatic`,
   );
+  const endpointStatus = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status");
+  const endpointHealth = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-health");
   assert.strictEqual(
-    await homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status").textContent(),
+    await endpointStatus.textContent(),
     "Home Assistant artwork endpoint: Automatic — http://192.0.2.10.",
     `${label}: Home Assistant artwork endpoint status should render`,
   );
+  assert(await endpointStatus.isVisible());
+  assert(await endpointHealth.isHidden());
+  const setEndpointHealth = state => page.evaluate(value => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: value },
+  ]), state);
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden(), `${label}: successful downloads hide the endpoint`);
+  assert.strictEqual(await endpointHealth.textContent(), "Images received");
+  assert(await endpointHealth.locator(":scope.sp-info-panel.sp-success > .mdi-check:first-child").isVisible());
+  assert(await connectedBadge.isHidden(), `${label}: expanded card shows the full status`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after receiving images`);
+  assert.strictEqual(await connectedBadge.textContent(), "Connected");
+  await setEndpointHealth("Access denied");
+  assert(await connectedBadge.isHidden(), `${label}: connection failure clears Connected`);
+  await homeAssistantHeader.click();
+  assert(await endpointStatus.isVisible(), `${label}: failures restore the endpoint`);
+  assert.strictEqual(await endpointHealth.innerText(), "Access denied");
+  assert(await endpointHealth.locator(".mdi-check").isHidden());
+  assert.strictEqual(await homeAssistantSettingsCard.locator(".sp-success").count(), 0);
   const endpointModePostsBefore = posts.length;
   await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Manual");
   await waitForPost(
@@ -2411,6 +2453,28 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     0,
     `${label}: unsupported artwork base URL field should not render`,
   );
+  await page.evaluate(() => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_status", state: "Manual — http://ha.example.test:8123" },
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: "Manual connection" },
+  ]));
+  assert.strictEqual(await endpointHealth.innerText(), "Manual connection");
+  const automaticPostsBefore = posts.length;
+  await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Automatic");
+  assert.strictEqual(await endpointHealth.innerText(), "Checking connection");
+  assert.strictEqual(await endpointStatus.textContent(), "Home Assistant artwork endpoint: Discovering.");
+  await waitForPost(posts,
+    { domain: "select", name: "home_assistant_artwork_endpoint_mode", action: "set", option: "Automatic" },
+    `${label}: switch to automatic artwork check`,
+    automaticPostsBefore,
+  );
+  await setEndpointHealth("Connection checked");
+  assert(await endpointStatus.isVisible(), `${label}: connection check alone does not hide endpoint details`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after a connection check`);
+  await homeAssistantHeader.click();
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden());
+  assert(await endpointHealth.locator(".mdi-check").isVisible());
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,
   );
@@ -2810,8 +2874,20 @@ async function assertEmptyCellSettings(page, posts, label) {
   );
   assert(
     await page.locator("#sp-card-type-picker").isVisible(),
-    `${label}: new card draft shows the card type grid`,
+    `${label}: new card draft shows the card type list`,
   );
+  const picker = page.locator("#sp-card-type-picker");
+  assert.strictEqual(await picker.locator(".sp-card-type-description").count(), 0,
+    `${label}: card options show names without subtitles`);
+  assert(await picker.getByRole("button").evaluateAll(rows => {
+    const bounds = rows.map(row => row.getBoundingClientRect());
+    return bounds.length > 1 && bounds.every((row, index) => !index ||
+      (row.left === bounds[0].left && row.width === bounds[0].width && row.top >= bounds[index - 1].bottom));
+  }), `${label}: card options form one vertical column`);
+  const close = page.getByRole("button", { name: "Close settings" });
+  const closeTop = (await close.boundingBox()).y;
+  await picker.getByRole("button").last().scrollIntoViewIfNeeded();
+  assert.strictEqual((await close.boundingBox()).y, closeTop, `${label}: Close stays in place when the card list scrolls`);
   const switchTypeOption = page.getByRole("button", {
     name: "Switch card type",
   });
@@ -5540,6 +5616,10 @@ async function openPasteCardCodeDialog(page) {
   assert.strictEqual(menuLabels[0].trim(), "Create Card", "empty-slot menu starts with Create Card");
   const createSubpageIndex = menuLabels.findIndex((text) => text.trim() === "Create Subpage");
   assert.strictEqual(createSubpageIndex, 1, "home empty-slot menu shows Create Subpage second");
+  assert.ok(
+    !menuLabels.some((text) => text.trim() === "Suggest Room Layout"),
+    "home empty-slot menu does not offer room layout suggestions",
+  );
   assert.strictEqual(menuLabels.at(-1).trim(), "Paste Code", "empty-slot menu ends with Paste Code");
   const trailingMenuStructure = await menu.locator(":scope > *").evaluateAll((elements) =>
     elements.slice(-2).map((element) =>
@@ -7580,6 +7660,62 @@ async function runCase(browser, testCase) {
       console.error(`${testCase.name}: could not capture failure screenshot: ${screenshotError.message}`);
     }
     throw error;
+  } finally {
+    await context.close();
+  }
+}
+
+async function assertHomeAssistantArtworkWithoutEvents(browser) {
+  const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc1060p470-v2");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  let mode = "Manual";
+  let health = "Manual connection";
+  let automaticHealthReads = 0;
+  await context.route("http://espcontrol.test/**", route => {
+    const url = new URL(route.request().url());
+    const name = decodeURIComponent(url.pathname).toLowerCase().replaceAll(" ", "_");
+    if (name === "/text_sensor/home_assistant_artwork_connection_health") {
+      const reported = health;
+      if (mode === "Automatic" && ++automaticHealthReads === 1) health = "Images received";
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Connection Health", state: reported } });
+    }
+    if (name === "/text_sensor/home_assistant_artwork_endpoint") {
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Endpoint", state: mode + " — http://ha.test:8123" } });
+    }
+    if (name === "/select/home_assistant_artwork_connection" || name === "/select/home_assistant_artwork_endpoint_mode") {
+      return route.fulfill({ json: { id: "select/Home Assistant Artwork Connection", state: mode } });
+    }
+    if (route.request().method() === "POST" && name.startsWith("/select/home_assistant_artwork_")) {
+      assert.equal(url.searchParams.get("option"), "Automatic");
+      mode = "Automatic";
+      health = "Checking connection";
+      return route.fulfill({ status: 200 });
+    }
+    return route.fallback();
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(`http://espcontrol.test/${testCase.slug}`);
+    await page.getByRole("tab", { name: "System", exact: true }).click();
+    const card = page.locator("#sp-device .card").filter({
+      has: page.getByRole("heading", { name: "Home Assistant", exact: true }),
+    });
+    await card.locator(".card-header").click();
+    const endpoint = card.locator("#sp-ha-artwork-endpoint-status");
+    const connection = card.locator("#sp-set-ha-artwork-endpoint-mode");
+    const received = card.locator("#sp-ha-artwork-endpoint-health");
+    await page.getByText("Manual connection", { exact: true }).waitFor();
+    assert.equal(await connection.inputValue(), "Manual");
+    await connection.selectOption("Automatic");
+    assert.equal(await received.innerText(), "Checking connection");
+    await card.locator(".card-header").click();
+    await card.locator(".sp-card-badge").waitFor({ state: "visible", timeout: 5000 });
+    await card.locator(".card-header").click();
+    await received.locator(".mdi-check:first-child").waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(await received.innerText(), "Images received");
+    assert(await endpoint.isHidden());
+    assert(automaticHealthReads >= 2, "the editor continues polling with the event stream disabled");
   } finally {
     await context.close();
   }
@@ -10298,6 +10434,111 @@ async function assertNestedBackup(browser,testCase) {
   console.log(`${slug}: exact graph backup/restore/reload and reader-only, flat-native, legacy and older-editor protection passed`);
 }
 
+async function assertGpioRelaySettings(browser) {
+  const slug = "esp32-p4-86";
+  const factory = await browser.newContext({viewport: {width: 1280, height: 1000}});
+  try {
+    await installRoutes(factory, slug);
+    const page = await factory.newPage();
+    await page.addInitScript(() => { window.__ESPCONTROL_TEST_HOOKS__ = {}; });
+    await installFakeEventSource(page);
+    const missing = page.waitForResponse(response => response.url().endsWith("/api/v1/gpio-relays") && response.status() === 404);
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await missing;
+    await page.getByRole("tab", {name: "System", exact: true}).click();
+    assert.equal(await page.getByText("GPIO Relays", {exact: true}).isVisible(), false);
+    assert.equal(await page.evaluate(() => window.__ESPCONTROL_TEST_HOOKS__.config.buttonTypeVisibleInPickerFor("gpio_relay", false)), false);
+  } finally { await factory.close(); }
+
+  const gpio = { info: {enabled: false, allowed_pins: [28, 30], controls:
+    [0, 1, 2].map(() => ({pin: -1, name: "", inverted: false}))}, posts: [], failSave: false };
+  const context = await browser.newContext({viewport: {width: 1280, height: 1000}});
+  const optedInSlug = "guition-esp32-p4-jc4880p443-v3";
+  await installRoutes(context, optedInSlug, {gpioRelayState: gpio});
+  const page = await context.newPage();
+  const errors = []; page.on("pageerror", error => errors.push(error.message));
+  await page.addInitScript(() => { window.__ESPCONTROL_TEST_HOOKS__ = {}; });
+  await installFakeEventSource(page);
+  const available = () => page.evaluate(() => window.__ESPCONTROL_TEST_HOOKS__.config.buttonTypeVisibleInPickerFor("gpio_relay", false));
+  try {
+    await page.goto(`http://espcontrol.test/${optedInSlug}?events=1`);
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.getByRole("tab", {name: "System", exact: true}).click();
+    const card = page.locator("#sp-device .card").filter({has: page.locator("#sp-gpio-enabled")});
+    const neighbour = page.locator("#sp-device .sp-config > .card.collapsed:visible").filter({hasNot: page.locator("#sp-gpio-enabled")}).last();
+    const headerMetrics = panel => panel.evaluate(el => {
+      const rect = el.getBoundingClientRect();
+      const header = el.querySelector(".card-header").getBoundingClientRect();
+      const title = el.querySelector("h3 button").getBoundingClientRect();
+      return [rect.height, header.height, header.top - rect.top, title.left - rect.left];
+    });
+    for (const width of [375, 1280]) {
+      await page.setViewportSize({width, height: 1000});
+      assert.deepEqual(await headerMetrics(card), await headerMetrics(neighbour), "Collapsed GPIO matches System cards");
+      await card.locator(".card-header").click();
+      assert.deepEqual((await headerMetrics(card)).slice(1), (await headerMetrics(neighbour)).slice(1), "Opening GPIO keeps header spacing");
+      if (width === 375) await card.locator(".card-header").click();
+    }
+    await page.waitForFunction(() => !document.querySelector("#sp-gpio-enabled").disabled);
+    assert.equal(await available(), false, "GPIO cards are unavailable until explicitly configured and enabled");
+    assert.equal(await page.locator("#sp-gpio-enabled").isChecked(), false);
+    const save = page.getByRole("button", {name: "Save GPIO settings", exact: true});
+    assert.equal(await save.isVisible(), false);
+    await page.locator("#sp-gpio-enabled + .sp-toggle-track").click();
+    const name = page.locator("#sp-gpio-control-1-name");
+    const pin = page.locator("#sp-gpio-control-1-pin");
+    assert.ok(Math.abs((await name.boundingBox()).y - (await pin.boundingBox()).y) < 3);
+    for (const width of [375, 320]) {
+      await page.setViewportSize({width, height: 900});
+      assert.ok((await pin.boundingBox()).y > (await name.boundingBox()).y);
+      assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth));
+    }
+    await page.setViewportSize({width: 1280, height: 1000});
+    await save.click();
+    await card.getByRole("status").filter({hasText: "Assign a GPIO pin"}).waitFor();
+    assert.equal(gpio.posts.length, 0);
+    assert.deepEqual(await page.locator("#sp-gpio-control-1-pin option").evaluateAll(options => options.map(option => option.value)), ["-1", "28", "30"]);
+    await page.locator("#sp-gpio-control-1-pin").selectOption("30");
+    await page.locator("#sp-gpio-control-1-name").fill("Porch");
+    await page.locator("#sp-gpio-control-2-pin").selectOption("30");
+    assert.equal(await card.getByRole("status", {includeHidden: true}).textContent(), "");
+    await save.click();
+    await card.getByRole("status").filter({hasText: "only be assigned"}).waitFor();
+    assert.equal(gpio.posts.length, 0);
+    await page.locator("#sp-gpio-control-2-pin").selectOption("-1");
+    await page.locator("#sp-gpio-control-1-inverted + .sp-toggle-track").click();
+    await save.click();
+    await card.getByRole("status").filter({hasText: "Saved."}).waitFor();
+    assert.equal(await save.isVisible(), false);
+    assert.equal(gpio.posts.length, 1);
+    assert.deepEqual(gpio.posts[0].controls[0], {pin: 30, name: "Porch", inverted: true});
+    assert.equal(await available(), true);
+    await page.screenshot({path: "/tmp/gpio-relay-settings.png", fullPage: true});
+    await page.reload();
+    await page.waitForSelector("#sp-app");
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.getByRole("tab", {name: "System", exact: true}).click();
+    await card.locator(".card-header").click();
+    await page.waitForFunction(() => !document.querySelector("#sp-gpio-enabled").disabled);
+    assert.equal(await page.locator("#sp-gpio-control-1-pin").inputValue(), "30");
+    assert.equal(await page.locator("#sp-gpio-control-1-name").inputValue(), "Porch");
+    gpio.failSave = true;
+    await page.locator("#sp-gpio-enabled + .sp-toggle-track").click();
+    await save.click();
+    await card.getByRole("status").filter({hasText: "Could not"}).waitFor();
+    assert.equal(await available(), true, "Failed writes retain the last saved controls");
+    gpio.failSave = false;
+    await save.click();
+    await card.getByRole("status").filter({hasText: "Saved."}).waitFor();
+    assert.equal(await available(), false, "Disabling GPIO removes it from the card picker");
+    assert.deepEqual(errors, []);
+    console.log("GPIO relay browser checks passed: opt-in, pin requirement, duplicates, polarity, reload, failures and disable.");
+  } finally { await context.close(); }
+}
+
 async function assertClockBarSelectionDiscovery(browser) {
   const testCase = ACTIVE_CASES.find(item => item.slug === 'esp32-p4-86') || ACTIVE_CASES[0];
   for (const scenario of ['saved', 'legacy', 'empty']) {
@@ -11067,6 +11308,10 @@ async function assertEditableClockBar(browser, testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_GPIO_ONLY === "1") {
+      await assertGpioRelaySettings(browser);
+      return;
+    }
     if (process.env.ESPCONTROL_FIRMWARE_CHANNEL_ONLY === "1") {
       await assertFirmwareReleaseChannel(browser);
       return;
@@ -11153,6 +11398,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertRainfallEditor(browser);
       return;
     }
+    await assertGpioRelaySettings(browser);
     await assertSensorSubpageEditor(browser);
     if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
@@ -11316,6 +11562,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedWriterLimits(browser,testCase);
       await assertNestedDurableByteLimit(browser,testCase);
     }
+    await assertHomeAssistantArtworkWithoutEvents(browser);
     await assertHostedCompatibility(browser);
     await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);

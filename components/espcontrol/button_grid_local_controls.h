@@ -404,8 +404,9 @@ inline void apply_internal_relay_parent_indicator(InternalRelayWatcher &w, bool 
   }
 }
 
-inline void notify_internal_relay_changed(const std::string &key, bool on) {
-  espcontrol::pages::page_local_relay_feed().notify(key,on);
+inline void notify_internal_relay_changed(const std::string &key, bool on,
+                                          bool label_changed = false) {
+  espcontrol::pages::page_local_relay_feed().notify(key, on, label_changed);
   auto &watchers = internal_relay_watchers();
   for (auto &w : watchers) {
     if (w.key != key) continue;
@@ -454,7 +455,7 @@ inline void send_internal_relay_action(const std::string &key, bool push_mode) {
   }
   bool next = !internal_relay_state(key);
   if (relay->set_state) relay->set_state(next);
-  notify_internal_relay_changed(key, next);
+  notify_internal_relay_changed(key, internal_relay_state(key));
 }
 
 inline void send_internal_relay_action(const ParsedCfg &p) {

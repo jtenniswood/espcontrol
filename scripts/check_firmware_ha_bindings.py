@@ -306,7 +306,7 @@ def firmware_ha_boundary_errors(firmware_dir: Path, root: Path) -> list[str]:
     errors.extend(firmware_ha_refresh_errors(text, rel))
     if (
         "ha_log_subscription_diagnostics" not in text
-        or "get_state_subs().size()" not in text
+        or "upstream_subscription_count()" not in text
         or "pending_read_count()" not in text
         or "subscription_channel_count()" not in text
         or "retained_channel_count()" not in text

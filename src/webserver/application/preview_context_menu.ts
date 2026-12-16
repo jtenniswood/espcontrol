@@ -53,7 +53,6 @@ export interface PreviewContextMenuDependencies {
     readonly openCardSettings: (slot: number) => void;
     readonly openVoiceServicesSettings: () => void;
     readonly addSlot: (position: number) => void;
-    readonly suggestRoomLayout: (position: number) => void;
     readonly addSubpageSlot: (position: number) => void;
     readonly duplicateCards: (slots: readonly number[]) => void;
     readonly deleteSlot: (slot: number) => void;
@@ -523,7 +522,6 @@ export function createPreviewContextMenuFeature(dependencies: PreviewContextMenu
         addCtxItem("plus", "Create Card", function (this: any) { addSlot(pos); });
         if (!c.isSub) {
             addCtxItem("folder-plus", "Create Subpage", function (this: any) { addSubpageSlot(pos); });
-            addCtxItem("home-automation", "Suggest Room Layout", () => dependencies.suggestRoomLayout(pos));
         }
         if (state.clipboard) {
             var count: any = state.clipboard.buttons.length;

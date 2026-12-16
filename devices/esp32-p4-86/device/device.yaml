@@ -344,9 +344,6 @@ lvgl:
   displays: my_display
   rotation: 0
   byte_order: little_endian
-  touchscreens:
-    - touchscreen_id: my_touchscreen
-      long_press_time: 3s
 
 script:
   - id: relay_1_push
