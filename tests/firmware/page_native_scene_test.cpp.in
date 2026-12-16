@@ -18,6 +18,7 @@
 #include "page_artwork_image_tile_view.h"
 #include "page_card_control_router.h"
 #include "page_grid_input.h"
+#include "display_touch_input.h"
 #include "page_lvgl_qr_encoder.h"
 #include "page_pooled_qr_tile_view.h"
 #include "page_slider_command_policy.h"
@@ -470,6 +471,117 @@ void auto_light_icons() {
     assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
   }
 }
+void buffered_grid_taps() {
+  using namespace esphome::touchscreen;
+  Document doc(DEVICE_UI_PROFILES[8]);
+  Harness h;
+  h.apply(doc);
+  coordinator.report("switch.one", "", "off");
+  h.scene->loop();
+  auto *display = lv_display_get_default();
+  lv_refr_now(display);
+  auto *refresh = lv_display_get_refr_timer(display);
+  lv_timer_set_period(refresh, 16);
+  auto *pointer = lv_indev_create();
+  assert(pointer);
+  lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_display(pointer, display);
+  lv_timer_set_period(lv_indev_get_read_timer(pointer), 16);
+  esphome::lvgl::LvglComponent panel;
+  esphome::lvgl::LVTouchListener binding{pointer};
+  Touchscreen screen;
+  BufferedTouchInput input;
+  assert(input.attach(panel, binding, screen));
+  assert(!input.attach(panel, binding, screen));
+  const auto contact = [&](size_t slot, int state = STATE_PRESSED) {
+    lv_area_t box;
+    lv_obj_get_coords(h.widgets[slot].button, &box);
+    // The test panel swaps coordinates on read.
+    screen.listener->update({{(box.y1 + box.y2) / 2, (box.x1 + box.x2) / 2, state}});
+  };
+  const auto release = [&] {
+    contact(0, STATE_RELEASING);
+    screen.listener->release();
+  };
+  const auto step = [](uint32_t ms) { lv_tick_inc(ms); lv_timer_handler(); };
+  const auto before = sends;
+  step(100);
+  // Both edges arrive before the ordinary pointer timer is due.
+  contact(0);
+  release();
+  step(1);
+  assert(h.scene->memory().commands.pending == 1 && sends == before);
+  h.scene->loop();
+  assert(sends == before + 1 && sent_entity == "switch.one");
+
+  // Press feedback may render. The release competes with a due frame, which
+  // must run after the send even with other damage on the screen.
+  step(100);
+  contact(0);
+  step(16);
+  h.scene->loop();
+  assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED) && sends == before + 1);
+  size_t flushes = 0;
+  auto flushed = [](lv_event_t *e) { ++*static_cast<size_t *>(lv_event_get_user_data(e)); };
+  lv_display_add_event_cb(display, flushed, LV_EVENT_FLUSH_START, &flushes);
+  lv_obj_invalidate(h.widgets[1].button);
+  lv_timer_resume(refresh);
+  release();
+  step(16);
+  assert(h.scene->memory().commands.pending == 1 && flushes == 0);
+  h.scene->loop();
+  assert(sends == before + 2 && flushes == 0);
+  step(1);
+  assert(flushes > 0);
+
+  // An interrupted tap and a held wake gesture cannot activate the dashboard.
+  contact(0);
+  step(16);
+  assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED));
+  input.pause();
+  panel.paused = true;
+  contact(0);
+  panel.paused = false;
+  contact(0, STATE_UPDATED);
+  release();
+  step(16);
+  h.scene->loop();
+  assert(sends == before + 2);
+
+  auto &modal = PageNativeModalBank::instance->runtime();
+  contact(2);
+  step(16);
+  assert(modal.pending_request());
+  h.scene->loop();
+  const auto opened = modal.token();
+  assert(modal.valid(opened));
+  contact(0, STATE_UPDATED);
+  step(16);
+  release();
+  step(16);
+  h.scene->loop();
+  assert(modal.valid(opened) && !modal.pending_request() && sends == before + 2);
+  h.scene->close_modal();
+  h.scene->loop();
+
+  // A reconnect invalidates the queued tap. Painting must still resume.
+  step(100);
+  contact(0);
+  step(16);
+  lv_obj_invalidate(h.widgets[1].button);
+  flushes = 0;
+  release();
+  step(16);
+  assert(h.scene->memory().commands.pending == 1 && flushes == 0);
+  ++connection;
+  h.scene->loop();
+  step(1);
+  assert(!h.scene->memory().commands.pending && sends == before + 2 && flushes > 0);
+  lv_display_remove_event_cb_with_user_data(display, flushed, &flushes);
+  lv_indev_delete(pointer);
+  lv_timer_pause(refresh);
+}
+
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
   assert(h.scene->active_page()==0 && h.platform.page==0);
@@ -2312,7 +2424,7 @@ int main(int argc,char** argv) {
   assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
-  static std::array<uint16_t,1280*32> pixels{};
+  alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
@@ -2352,6 +2464,7 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
+    buffered_grid_taps();
     dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();

@@ -1024,8 +1024,9 @@ template<size_t Slots>void profile(const DeviceUiLimits &limits) {
     subscriptions.send("climate.room","hvac_action","idle");renderer.update_visible();
     assert(!lv_obj_has_state(widgets[4].button,LV_STATE_CHECKED)&&std::strcmp(lv_label_get_text(widgets[4].icon),"Idle")==0);
     lv_obj_send_event(widgets[4].button,LV_EVENT_PRESSED,nullptr);
-    assert(renderer.back());renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==1);
-    assert(renderer.open_page(child));renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==1);
+    assert(actions.climates == 2 && renderer.valid(actions.last));
+    assert(renderer.back());renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==2);
+    assert(renderer.open_page(child));renderer.update_visible();lv_obj_send_event(widgets[4].button,LV_EVENT_CLICKED,nullptr);assert(actions.climates==2);
     assert(std::strcmp(lv_label_get_text(widgets[0].label),"Go Home")==0);
     click(widgets[0].button);assert(renderer.active_page()==0);renderer.update_visible();
     // Warm every configured type/state before checking LVGL's own allocations.
@@ -1295,15 +1296,18 @@ template<size_t Slots>void control_profile(const DeviceUiLimits &limits) {
     click(widgets[3].button);assert(actions.commands==1&&renderer.valid(actions.last));
     const auto fan_token=renderer.binding(3);
     lv_obj_send_event(widgets[3].button,LV_EVENT_PRESSED,nullptr);
+    assert(actions.commands == 2 && renderer.valid(actions.last));
     const auto fan_child=fixture.store.card(0)->target;assert(renderer.open_page(fan_child));
     renderer.update_visible();lv_obj_send_event(widgets[3].button,LV_EVENT_CLICKED,nullptr);
-    assert(actions.commands==1&&!renderer.valid(fan_token));assert(renderer.back());renderer.update_visible();
+    assert(actions.commands==2&&!renderer.valid(fan_token));assert(renderer.back());renderer.update_visible();
     subscriptions.send("fan.room","","off");renderer.update_visible();
     assert(!lv_obj_has_state(widgets[3].button,LV_STATE_CHECKED));
     subscriptions.send("fan.room","","on");renderer.update_visible();
-    click(widgets[1].button);assert(actions.commands==2&&renderer.valid(actions.last));
-    const auto child=fixture.store.card(0)->target;lv_obj_send_event(widgets[1].button,LV_EVENT_PRESSED,nullptr);assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);lv_obj_send_event(widgets[1].button,LV_EVENT_CLICKED,nullptr);assert(actions.commands==2);assert(lv_obj_has_flag(widgets[1].fill,LV_OBJ_FLAG_HIDDEN));assert(!lv_obj_has_flag(widgets[2].fill,LV_OBJ_FLAG_HIDDEN));assert(lv_obj_get_height(widgets[2].fill)==lv_obj_get_height(widgets[2].button)*75/100);
-    subscriptions.send("cover.room","current_position","70");subscriptions.send("cover.room","current_position","bad");renderer.update_visible();lv_obj_update_layout(page);assert(lv_obj_get_height(widgets[2].fill)==lv_obj_get_height(widgets[2].button)*30/100);click(widgets[2].button);assert(actions.commands==3);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);assert(renderer.open_page(child));renderer.update_visible();assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);
+    click(widgets[1].button);assert(actions.commands==3&&renderer.valid(actions.last));
+    const auto child=fixture.store.card(0)->target;lv_obj_send_event(widgets[1].button,LV_EVENT_PRESSED,nullptr);
+    assert(actions.commands == 4 && renderer.valid(actions.last));
+    assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);lv_obj_send_event(widgets[1].button,LV_EVENT_CLICKED,nullptr);assert(actions.commands==4);assert(lv_obj_has_flag(widgets[1].fill,LV_OBJ_FLAG_HIDDEN));assert(!lv_obj_has_flag(widgets[2].fill,LV_OBJ_FLAG_HIDDEN));assert(lv_obj_get_height(widgets[2].fill)==lv_obj_get_height(widgets[2].button)*75/100);
+    subscriptions.send("cover.room","current_position","70");subscriptions.send("cover.room","current_position","bad");renderer.update_visible();lv_obj_update_layout(page);assert(lv_obj_get_height(widgets[2].fill)==lv_obj_get_height(widgets[2].button)*30/100);click(widgets[2].button);assert(actions.commands==5);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);assert(renderer.open_page(child));renderer.update_visible();assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);
     const auto cpp=cpp_allocations,reservations=arena.allocations,descriptors=cache.memory().descriptor_adds,retained=lv_live_bytes,channels=subscriptions.bindings.size();
     for(size_t n=0;n<1000;++n){assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);assert(cpp_allocations==cpp&&arena.allocations==reservations&&cache.memory().descriptor_adds==descriptors&&subscriptions.bindings.size()==channels&&lv_live_bytes==retained);}
     ++subscriptions.generation;renderer.update_visible();lv_obj_update_layout(page);assert(lv_obj_has_flag(widgets[1].fill,LV_OBJ_FLAG_HIDDEN)&&!lv_obj_has_state(widgets[2].button,LV_STATE_CHECKED));assert(!lv_obj_has_state(widgets[3].button,LV_STATE_CHECKED));std::printf("%s: light/cover/fan controls 1000 cycles, fixed retained resources, %zu native LVGL bytes including fill bank\n",limits.device_profile,retained);renderer.retire_active();state.retire_active();
@@ -1671,18 +1675,19 @@ void option_select_profile(const DeviceUiLimits& limits) {
     const auto child = fixture.store.card(0)->target;
     const auto old = renderer.binding(1);
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == 2 && renderer.valid(actions.last));
     assert(renderer.open_page(child));
     renderer.update_visible();
     lv_obj_update_layout(page);
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == 1 && !renderer.valid(old));
+    assert(actions.commands == 2 && !renderer.valid(old));
     assert(lv_obj_get_style_text_font(widgets[1].value, LV_PART_MAIN) == LV_FONT_DEFAULT &&
            lv_obj_get_style_width(widgets[1].value, LV_PART_MAIN) == 75 &&
            lv_obj_get_style_width(widgets[1].sensor_container, LV_PART_MAIN) == 120 &&
            lv_label_get_long_mode(widgets[1].value) == LV_LABEL_LONG_CLIP);
     assert(std::strcmp(lv_label_get_text(widgets[2].value), "  Guest [Room]  ") == 0);
     click(widgets[2].button);
-    assert(actions.commands == 2 && renderer.valid(actions.last));
+    assert(actions.commands == 3 && renderer.valid(actions.last));
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
@@ -2299,10 +2304,13 @@ void fan_mode_profile(const DeviceUiLimits& limits) {
     for (size_t slot : {size_t(1), size_t(2)}) {
       const auto token = renderer.binding(slot);
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
+      // Presets open a panel immediately. Direction changes wait for a valid click.
+      const auto expected = slot == 1 ? 2u : 3u;
+      assert(actions.commands == expected);
       assert(renderer.open_page(child));
       renderer.update_visible();
       lv_obj_send_event(widgets[slot].button, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == 2 && !renderer.valid(token));
+      assert(actions.commands == expected && !renderer.valid(token));
       assert(renderer.back());
       renderer.update_visible();
     }
@@ -5818,12 +5826,13 @@ void media_control_profile(const DeviceUiLimits& limits) {
     const auto child = fixture.store.card(0)->target;
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
     lv_obj_send_event(widgets[5].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == 5);
     assert(renderer.open_page(child));
     renderer.update_visible();
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     lv_obj_send_event(widgets[5].button, LV_EVENT_CLICKED, nullptr);
     assert(renderer.active_page()==child);assert(!port.preview_group(group_binding,true));
-    assert(actions.commands == 3 && !port.preview_volume(origin, 30));
+    assert(actions.commands == 5 && !port.preview_volume(origin, 30));
     assert(lv_obj_get_style_align(widgets[1].sensor_container, LV_PART_MAIN) == LV_ALIGN_CENTER &&
            lv_obj_get_style_x(widgets[1].sensor_container, LV_PART_MAIN) == 3);
     assert(renderer.back());
@@ -5845,6 +5854,7 @@ void media_control_profile(const DeviceUiLimits& limits) {
     for (size_t slot : {1u, 5u}) {
       const auto commands = actions.commands;
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
+      assert(actions.commands == commands + 1);
       ++subscriptions.generation;
       media.loop();
       state.invalidate_disconnected_state();
@@ -5856,12 +5866,13 @@ void media_control_profile(const DeviceUiLimits& limits) {
       assert(slot == 1 ? port.preview_volume(renderer.binding(slot), 30)
                        : port.preview_group(renderer.binding(slot), true));
       lv_obj_send_event(widgets[slot].button, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == commands);
+      assert(actions.commands == commands + 1);
     }
     // A durable replacement revokes the old card and any pending panel preview.
     const auto retired = renderer.binding(1);
     assert(port.preview_volume(retired, 30));
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    const auto before_replacement = actions.commands;
     Fixture ordinary(limits);
     PageStore replacement;
     assert(PageStore::stage_v1(ordinary.document.data(), ordinary.size, limits, 12, ordinary.arena.data(),
@@ -5872,7 +5883,7 @@ void media_control_profile(const DeviceUiLimits& limits) {
     state.activate_prepared(replacement);
     assert(!port.preview_volume(retired, 40));
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == 3);
+    assert(actions.commands == before_replacement);
     renderer.update_visible();
     lv_obj_update_layout(page);
     renderer.retire_active();
@@ -6201,10 +6212,11 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     click(widgets[1].button);
     assert(actions.commands == 1);
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == 2);
     ++subscriptions.generation;
     renderer.update_visible();
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == 1);
+    assert(actions.commands == 2);
     subscriptions.send("camera.front", "access_token", "new-token");
     subscriptions.send("camera.other", "access_token", "new-token");
     images.loop();
@@ -6217,10 +6229,11 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     const auto child = document.store.card(0)->target;
     assert(child != NO_PAGE);
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == 3);
     assert(renderer.open_page(child));
     renderer.update_visible();
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == 1);
+    assert(actions.commands == 3);
     assert(tiles.find(renderer.binding(1)) < Images);
     assert(renderer.back());
     renderer.update_visible();
@@ -6228,7 +6241,7 @@ void image_tile_profile(const DeviceUiLimits& limits) {
     // An image folder remains navigable even on profiles with no free thumbnail slot.
     lv_obj_send_event(widgets[3].button, LV_EVENT_PRESSED, nullptr);
     renderer.update_visible();
-    assert(renderer.binding(0).page == document.store.card(3)->target && actions.commands == 1);
+    assert(renderer.binding(0).page == document.store.card(3)->target && actions.commands == 3);
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
@@ -6920,16 +6933,19 @@ template<size_t Slots>void forecast_profile(const DeviceUiLimits &limits) {
     const auto child=fixture.store.card(0)->target;assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);
     const auto cpp=cpp_allocations,reservations=arena.allocations,descriptors=cache.memory().descriptor_adds,retained=lv_live_bytes,resolves=actions.icon_resolves,starts=requests.starts;
     for(size_t n=0;n<1000;++n){assert(renderer.open_page(child));renderer.update_visible();lv_obj_update_layout(page);assert(renderer.back());renderer.update_visible();lv_obj_update_layout(page);assert(cpp_allocations==cpp&&arena.allocations==reservations&&cache.memory().descriptor_adds==descriptors&&lv_live_bytes==retained&&actions.icon_resolves==resolves&&requests.starts==starts);}
+    const auto before_cached_open = actions.commands;
     lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == before_cached_open + 1);
     requests.online = false;
     ++requests.connection;
     ++subscriptions.generation;
     state.invalidate_disconnected_state();
     forecasts.loop();
     renderer.update_visible();
-    const auto before_cached_open = actions.commands;
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.commands == before_cached_open + 1);
+    click(widgets[1].button);
+    assert(actions.commands == before_cached_open + 2);
     PageForecastSnapshot cached;
     assert(forecasts.snapshot({11, 1}, "weather.home", cached) && cached.stale);
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "") == 0);
@@ -7558,11 +7574,15 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     for (size_t slot = 1; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
+      // Only fan direction sends a command. The other four open their panels
+      // on contact and cannot repeat on release after reconnect.
+      const auto openings = slot == 4 ? 0u : 1u;
+      assert(actions.commands + actions.climates == commands + climates + openings);
       reconnect();
       lv_obj_send_event(widgets[slot].button, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == commands && actions.climates == climates);
+      assert(actions.commands + actions.climates == commands + climates + openings);
       click(widgets[slot].button);
-      assert(actions.commands + actions.climates == commands + climates + 1);
+      assert(actions.commands + actions.climates == commands + climates + openings + 1);
     }
     assert(renderer.back());
     renderer.update_visible();

@@ -3130,6 +3130,26 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     port->click(*shell);
   }
+  // Only cards whose sole tap action is to open a panel belong here. In
+  // particular a fan direction, cover command or normal toggle waits for click.
+  static bool opens_panel_on_press(BasicCardKind kind) {
+    switch (kind) {
+      case BasicCardKind::LIGHT:
+      case BasicCardKind::CLIMATE:
+      case BasicCardKind::COVER:
+      case BasicCardKind::FAN_CONTROL:
+      case BasicCardKind::FAN_PRESET:
+      case BasicCardKind::OPTION_SELECT:
+      case BasicCardKind::MEDIA_CONTROL:
+      case BasicCardKind::MEDIA_COVER_ART:
+      case BasicCardKind::FORECAST:
+      case BasicCardKind::WIFI_QR:
+      case BasicCardKind::IMAGE:
+        return true;
+      default:
+        return false;
+    }
+  }
   void press(Shell &item) {
     auto *shell = &item;
     auto *port = this;
@@ -3160,6 +3180,13 @@ class PageBasicLvglPort final:public PageRendererPort {
          shell->definition->definition.kind == BasicCardKind::IMAGE ||
          shell->definition->definition.confirmation))
       shell->gesture_connection = port->state_.connection_generation();
+    if (shell->definition && !shell->definition->definition.confirmation &&
+        opens_panel_on_press(shell->definition->definition.kind)) {
+      // Reuse the click checks after capturing the connection. click() consumes
+      // the press token, including when both edges arrive in the same read.
+      port->click(*shell);
+      return;
+    }
     if (shell->definition &&
         shell->definition->definition.kind == BasicCardKind::ALARM)
       port->paint(shell->index, shell->token);

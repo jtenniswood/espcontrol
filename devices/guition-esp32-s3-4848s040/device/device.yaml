@@ -462,9 +462,6 @@ lvgl:
     - lambda: id(my_display).end_frame();
   displays: my_display
   rotation: 180
-  touchscreens:
-    - touchscreen_id: my_touchscreen
-      long_press_time: 3s
 
 script:
   - id: relay_1_push
