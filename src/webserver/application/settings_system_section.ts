@@ -50,7 +50,7 @@ export function createSettingsSystemSectionFeature(
     requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
-    artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode">,
+    artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode" | "readHomeAssistantArtworkEndpointState">,
     publicFirmwareInstall: Pick<PublicFirmwareInstallFeature, "installPublicFirmwareViaWebOta">,
     fields: Pick<ControlsFieldsFeature, "fieldLabel" | "makeCollapsibleCard" | "toggleRow">,
     helpers: Pick<SettingsPageHelpersFeature, "disclosureBadge" | "inlineDisclosure" | "statusBadge" | "infoPanel">,
@@ -574,13 +574,32 @@ export function createSettingsSystemSectionFeature(
             state.homeAssistantArtworkEndpointMode,
             state.homeAssistantArtworkProtocol,
             state.coverArtHomeAssistantPort);
-        haModeSelect.addEventListener("change", function (this: any) {
-            state.homeAssistantArtworkEndpointMode = normalizeHomeAssistantArtworkEndpointMode(
-                this.value, state.homeAssistantArtworkProtocol, state.coverArtHomeAssistantPort);
-            this.value = state.homeAssistantArtworkEndpointMode;
-            postHomeAssistantArtworkEndpointMode(state.homeAssistantArtworkEndpointMode);
+        let endpointModeChange = 0;
+        haModeSelect.addEventListener("change", async () => {
+            const change = ++endpointModeChange;
+            const previousMode = state.homeAssistantArtworkEndpointMode;
+            const previousHealth = state.homeAssistantArtworkEndpointHealth;
+            const previousStatus = state.homeAssistantArtworkEndpointStatus;
+            const mode = normalizeHomeAssistantArtworkEndpointMode(
+                haModeSelect.value, state.homeAssistantArtworkProtocol, state.coverArtHomeAssistantPort);
+            state.homeAssistantArtworkEndpointMode = haModeSelect.value = mode;
+            if (mode === "Automatic") {
+                state.homeAssistantArtworkEndpointHealth = "Checking connection";
+                state.homeAssistantArtworkEndpointStatus = "Discovering";
+            }
             syncHomeAssistantEndpointFields();
             syncHomeAssistantArtworkEndpoint();
+            const response = await postHomeAssistantArtworkEndpointMode(mode);
+            if (change !== endpointModeChange || !haModeSelect.isConnected) return;
+            if (!response?.ok) {
+                state.homeAssistantArtworkEndpointMode = haModeSelect.value = previousMode;
+                state.homeAssistantArtworkEndpointHealth = previousHealth;
+                state.homeAssistantArtworkEndpointStatus = previousStatus;
+                syncHomeAssistantEndpointFields();
+                syncHomeAssistantArtworkEndpoint();
+                return;
+            }
+            await waitForArtworkEndpointStatus(mode, change);
         });
         haModeField.appendChild(haModeSelect);
         homeAssistantSettingsBody.appendChild(haModeField);
@@ -601,6 +620,26 @@ export function createSettingsSystemSectionFeature(
         const haHealthText = document.createTextNode("");
         haHealth.append(haCheck, haHealthText);
         homeAssistantSettingsBody.append(haStatus, haHealth);
+        async function waitForArtworkEndpointStatus(mode: string, change: number) {
+            const isCurrent = () => change === endpointModeChange && haModeSelect.isConnected &&
+                state.homeAssistantArtworkEndpointMode === mode;
+            // The default editor has no event stream. Read only these settings
+            // for a short period after a mode change, with one read at a time.
+            for (let attempt = 0; attempt < 18; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 750));
+                if (!isCurrent()) return;
+                const health = await artworkPostApi.readHomeAssistantArtworkEndpointState("health");
+                if (!isCurrent()) return;
+                if (!health || (mode === "Manual") !== (health === "Manual connection") ||
+                    health === "Checking connection") continue;
+                const status = await artworkPostApi.readHomeAssistantArtworkEndpointState("status");
+                if (!isCurrent()) return;
+                state.homeAssistantArtworkEndpointHealth = health;
+                if (status) state.homeAssistantArtworkEndpointStatus = status;
+                syncHomeAssistantArtworkEndpoint();
+                return;
+            }
+        }
         function syncHomeAssistantArtworkEndpoint() {
             const automatic = state.homeAssistantArtworkEndpointMode === "Automatic";
             const endpoint = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);

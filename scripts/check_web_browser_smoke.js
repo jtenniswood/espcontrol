@@ -7620,6 +7620,59 @@ async function runCase(browser, testCase) {
   }
 }
 
+async function assertHomeAssistantArtworkWithoutEvents(browser) {
+  const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc1060p470-v2");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  let mode = "Manual";
+  let health = "Manual connection";
+  let automaticHealthReads = 0;
+  await context.route("http://espcontrol.test/**", route => {
+    const url = new URL(route.request().url());
+    const name = decodeURIComponent(url.pathname).toLowerCase().replaceAll(" ", "_");
+    if (name === "/text_sensor/home_assistant_artwork_connection_health") {
+      const reported = health;
+      if (mode === "Automatic" && ++automaticHealthReads === 1) health = "Images received";
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Connection Health", state: reported } });
+    }
+    if (name === "/text_sensor/home_assistant_artwork_endpoint") {
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Endpoint", state: mode + " — http://ha.test:8123" } });
+    }
+    if (name === "/select/home_assistant_artwork_connection" || name === "/select/home_assistant_artwork_endpoint_mode") {
+      return route.fulfill({ json: { id: "select/Home Assistant Artwork Connection", state: mode } });
+    }
+    if (route.request().method() === "POST" && name.startsWith("/select/home_assistant_artwork_")) {
+      assert.equal(url.searchParams.get("option"), "Automatic");
+      mode = "Automatic";
+      health = "Checking connection";
+      return route.fulfill({ status: 200 });
+    }
+    return route.fallback();
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(`http://espcontrol.test/${testCase.slug}`);
+    await page.getByRole("tab", { name: "System", exact: true }).click();
+    const card = page.locator("#sp-device .card").filter({
+      has: page.getByRole("heading", { name: "Home Assistant", exact: true }),
+    });
+    await card.locator(".card-header").click();
+    const endpoint = card.locator("#sp-ha-artwork-endpoint-status");
+    const connection = card.locator("#sp-set-ha-artwork-endpoint-mode");
+    const received = card.locator("#sp-ha-artwork-endpoint-health");
+    await page.getByText("Manual connection", { exact: true }).waitFor();
+    assert.equal(await connection.inputValue(), "Manual");
+    await connection.selectOption("Automatic");
+    assert.equal(await received.innerText(), "Checking connection");
+    await received.locator(".mdi-check:first-child").waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(await received.innerText(), "Images received");
+    assert(await endpoint.isHidden());
+    assert(automaticHealthReads >= 2, "the editor continues polling with the event stream disabled");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertHostedCompatibility(browser) {
   const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc8012p4a1-v2");
   const context = await browser.newContext({ viewport: testCase.viewport });
@@ -11351,6 +11404,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedWriterLimits(browser,testCase);
       await assertNestedDurableByteLimit(browser,testCase);
     }
+    await assertHomeAssistantArtworkWithoutEvents(browser);
     await assertHostedCompatibility(browser);
     await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);
