@@ -15,12 +15,11 @@ concurrency:
 jobs:
   guidance:
     name: Generate Testing Guidance
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
     steps:
-      # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
         with:
           path: source
@@ -50,7 +49,7 @@ jobs:
   comment:
     name: Post Testing Guidance
     needs: guidance
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: write
