@@ -1,0 +1,60 @@
+# Optional local benchmark fixture. The source URL is supplied by the test build.
+globals:
+  - id: benchmark_jpeg_enabled
+    type: bool
+    initial_value: 'false'
+  - id: benchmark_jpeg_widget
+    type: lv_obj_t*
+    initial_value: 'nullptr'
+  - id: benchmark_jpeg_frames
+    type: uint32_t
+    initial_value: '0'
+
+artwork_image:
+  - id: benchmark_jpeg
+    url: "${benchmark_jpeg_url}"
+    format: JPEG
+    type: RGB565
+    byte_order: LITTLE_ENDIAN
+    resize: 512x288
+    priority: TILE
+    p4_pipeline: TILE
+    allow_insecure_local_urls: true
+    on_download_finished:
+      - lambda: |-
+          if (!id(benchmark_jpeg_enabled) || !id(benchmark_jpeg)->has_image()) return;
+          auto *&widget = id(benchmark_jpeg_widget);
+          if (widget == nullptr) {
+            widget = lv_image_create(lv_layer_top());
+            lv_obj_align(widget, LV_ALIGN_BOTTOM_RIGHT, -8, -8);
+          }
+          ::lv_image_set_src(widget, static_cast<const void *>(nullptr));
+          ::lv_image_set_src(widget, id(benchmark_jpeg)->get_lv_image_dsc());
+          lv_obj_invalidate(widget);
+          ++id(benchmark_jpeg_frames);
+          ESP_LOGI("benchmark_jpeg", "frame=%lu", static_cast<unsigned long>(id(benchmark_jpeg_frames)));
+    on_error:
+      - logger.log:
+          level: WARN
+          tag: benchmark_jpeg
+          format: "Frame decode or download failed"
+
+api:
+  actions:
+    - action: benchmark_start_images
+      then:
+        - lambda: |-
+            id(benchmark_jpeg_frames) = 0;
+            id(benchmark_jpeg_enabled) = true;
+    - action: benchmark_stop_images
+      then:
+        - lambda: |-
+            id(benchmark_jpeg_enabled) = false;
+            id(benchmark_jpeg)->cancel_update();
+            if (id(benchmark_jpeg_widget) == nullptr) return;
+            lv_obj_delete(id(benchmark_jpeg_widget));
+            id(benchmark_jpeg_widget) = nullptr;
+    - action: benchmark_request_image
+      then:
+        - lambda: |-
+            if (id(benchmark_jpeg_enabled)) id(benchmark_jpeg)->update();
