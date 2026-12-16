@@ -558,6 +558,8 @@ export function createSettingsSystemSectionFeature(
         syncC6FirmwareUi();
         stateLoader.refreshFirmwareVersion();
         var homeAssistantSettingsBody: any = document.createElement("div");
+        const homeAssistantBadge: HTMLElement = statusBadge("Home Assistant connected", "Connected");
+        homeAssistantBadge.className = "sp-card-badge sp-hidden";
         var haModeField: any = document.createElement("div");
         haModeField.className = "sp-field";
         haModeField.appendChild(fieldLabel("Connection", "sp-set-ha-artwork-endpoint-mode"));
@@ -646,6 +648,8 @@ export function createSettingsSystemSectionFeature(
             const health = automatic && state.homeAssistantArtworkEndpointHealth === "Manual connection"
                 ? "Checking connection" : state.homeAssistantArtworkEndpointHealth;
             const imagesReceived = automatic && health === "Images received";
+            const connected = imagesReceived || (automatic && health === "Connection checked");
+            homeAssistantBadge.classList.toggle("sp-hidden", !connected);
             haStatus.hidden = imagesReceived;
             haStatusOutput.textContent = automatic && endpoint.startsWith("Manual — ") ? "Discovering" : endpoint;
             haHealth.hidden = !health;
@@ -728,7 +732,7 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
-        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true);
+        var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true, homeAssistantBadge);
         return {
             wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),

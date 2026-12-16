@@ -2326,7 +2326,10 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
       .isVisible()),
     `${label}: Home Assistant settings card should be collapsed by default`,
   );
-  await homeAssistantSettingsCard.locator(".card-header").click();
+  const homeAssistantHeader = homeAssistantSettingsCard.locator(".card-header");
+  const connectedBadge = homeAssistantHeader.locator(".sp-card-badge");
+  assert(await connectedBadge.isHidden(), `${label}: unknown health does not show Connected`);
+  await homeAssistantHeader.click();
   assert.strictEqual(
     await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-protocol").isVisible(),
     false,
@@ -2370,7 +2373,13 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   assert(await endpointStatus.isHidden(), `${label}: successful downloads hide the endpoint`);
   assert.strictEqual(await endpointHealth.textContent(), "Images received");
   assert(await endpointHealth.locator(":scope.sp-info-panel.sp-success > .mdi-check:first-child").isVisible());
+  assert(await connectedBadge.isHidden(), `${label}: expanded card shows the full status`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after receiving images`);
+  assert.strictEqual(await connectedBadge.textContent(), "Connected");
   await setEndpointHealth("Access denied");
+  assert(await connectedBadge.isHidden(), `${label}: connection failure clears Connected`);
+  await homeAssistantHeader.click();
   assert(await endpointStatus.isVisible(), `${label}: failures restore the endpoint`);
   assert.strictEqual(await endpointHealth.innerText(), "Access denied");
   assert(await endpointHealth.locator(".mdi-check").isHidden());
@@ -2443,6 +2452,9 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   );
   await setEndpointHealth("Connection checked");
   assert(await endpointStatus.isVisible(), `${label}: connection check alone does not hide endpoint details`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after a connection check`);
+  await homeAssistantHeader.click();
   await setEndpointHealth("Images received");
   assert(await endpointStatus.isHidden());
   assert(await endpointHealth.locator(".mdi-check").isVisible());
@@ -7664,6 +7676,9 @@ async function assertHomeAssistantArtworkWithoutEvents(browser) {
     assert.equal(await connection.inputValue(), "Manual");
     await connection.selectOption("Automatic");
     assert.equal(await received.innerText(), "Checking connection");
+    await card.locator(".card-header").click();
+    await card.locator(".sp-card-badge").waitFor({ state: "visible", timeout: 5000 });
+    await card.locator(".card-header").click();
     await received.locator(".mdi-check:first-child").waitFor({ state: "visible", timeout: 5000 });
     assert.equal(await received.innerText(), "Images received");
     assert(await endpoint.isHidden());
