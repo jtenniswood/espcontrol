@@ -1,5 +1,6 @@
 #include "home_assistant_endpoint_probe.h"
 
+#include <algorithm>
 #include <arpa/inet.h>
 #include <atomic>
 #include <cctype>
@@ -35,6 +36,31 @@ namespace {
 constexpr uint32_t DEADLINE_MS = 3000;
 
 #ifdef USE_ESP_IDF
+bool receive_probe_image(esp_http_client_handle_t client, uint32_t started) {
+  // Home Assistant's 32px PNG is normally under 1 KiB. Bound the download
+  // even if a proxy replaces it, and verify the body before reporting success.
+  constexpr size_t MAX_IMAGE_BYTES = 16 * 1024;
+  constexpr unsigned char PNG_SIGNATURE[] = {0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'};
+  char buffer[512];
+  size_t received = 0;
+  // Headers may arrive with the whole image already buffered by the client.
+  while (received <= MAX_IMAGE_BYTES) {
+    const uint32_t elapsed = esphome::millis() - started;
+    if (elapsed >= DEADLINE_MS) return false;
+    esp_http_client_set_timeout_ms(client, DEADLINE_MS - elapsed);
+    const int count = esp_http_client_read(client, buffer, std::min(sizeof(buffer), MAX_IMAGE_BYTES + 1 - received));
+    if (count < 0) return false;
+    if (count == 0)
+      return received > sizeof(PNG_SIGNATURE) && esp_http_client_is_complete_data_received(client);
+    if (received < sizeof(PNG_SIGNATURE) &&
+        std::memcmp(buffer, PNG_SIGNATURE + received,
+                    std::min(static_cast<size_t>(count), sizeof(PNG_SIGNATURE) - received)) != 0)
+      return false;
+    received += count;
+  }
+  return false;
+}
+
 bool local_or_private_address(const char *text) {
   in_addr ipv4{};
   if (inet_pton(AF_INET, text, &ipv4) == 1) {
@@ -90,6 +116,7 @@ struct EndpointProbeService::Job {
   std::atomic<uint8_t> references{2};
   uint32_t started{0};
   bool require_local_destination{false};
+  EndpointProbeTarget target{EndpointProbeTarget::MANIFEST};
   char content_type[129]{};
 };
 
@@ -101,7 +128,7 @@ void EndpointProbeService::release(Job *job) {
 }
 
 bool EndpointProbeService::start(const std::string &origin, uint32_t generation,
-                                 bool require_local_destination) {
+                                 bool require_local_destination, EndpointProbeTarget target) {
 #ifdef USE_ESP_IDF
   if (job_ && !job_->done.load(std::memory_order_acquire)) return false;
   if (job_) { release(job_); job_ = nullptr; }
@@ -110,7 +137,9 @@ bool EndpointProbeService::start(const std::string &origin, uint32_t generation,
   // throw even after a nothrow object allocation succeeded.
   auto *job = new (std::nothrow) Job;
   if (!job) return false;
-  const int url_length = std::snprintf(job->url, sizeof(job->url), "%s/manifest.json", origin.c_str());
+  const char *path = target == EndpointProbeTarget::IMAGE
+      ? "/static/icons/favicon-32x32.png" : "/manifest.json";
+  const int url_length = std::snprintf(job->url, sizeof(job->url), "%s%s", origin.c_str(), path);
   if (url_length < 0 || static_cast<size_t>(url_length) >= sizeof(job->url)) {
     job->references.store(1, std::memory_order_relaxed);
     release(job);
@@ -119,6 +148,7 @@ bool EndpointProbeService::start(const std::string &origin, uint32_t generation,
   job->result.generation = generation;
   job->started = esphome::millis();
   job->require_local_destination = require_local_destination;
+  job->target = target;
   TaskHandle_t task = nullptr;
   BaseType_t created = xTaskCreateWithCaps(run, "ha_endpoint", 8192, job, 1,
                                          &task, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
@@ -137,6 +167,7 @@ bool EndpointProbeService::start(const std::string &origin, uint32_t generation,
   (void) origin;
   (void) generation;
   (void) require_local_destination;
+  (void) target;
   return false;
 #endif
 }
@@ -260,7 +291,9 @@ void EndpointProbeService::run(void *argument) {
     job->result.outcome = EndpointProbeOutcome::RESOURCE;
     job->result.error = ESP_ERR_NO_MEM;
   } else {
-    esp_http_client_set_header(client, "Accept", "application/manifest+json, application/json");
+    const bool image = job->target == EndpointProbeTarget::IMAGE;
+    esp_http_client_set_header(client, "Accept",
+                               image ? "image/png" : "application/manifest+json, application/json");
     esp_http_client_set_header(client, "Accept-Encoding", "identity");
     esp_err_t error = esp_http_client_open(client, 0);
     if (error == ESP_OK) {
@@ -287,8 +320,11 @@ void EndpointProbeService::run(void *argument) {
     if (status == 401 || status == 403) job->result.outcome = EndpointProbeOutcome::ACCESS_DENIED;
     else if (error == ESP_ERR_NO_MEM) job->result.outcome = EndpointProbeOutcome::RESOURCE;
     else if (error != ESP_OK) job->result.outcome = EndpointProbeOutcome::TRANSPORT;
-    else if (status == 200 && (std::strcmp(type, "application/json") == 0 ||
-                               std::strcmp(type, "application/manifest+json") == 0))
+    else if (image && status == 200 && std::strcmp(type, "image/png") == 0 &&
+             receive_probe_image(client, job->started) && esphome::millis() - job->started < DEADLINE_MS)
+      job->result.outcome = EndpointProbeOutcome::IMAGE_RECEIVED;
+    else if (!image && status == 200 && (std::strcmp(type, "application/json") == 0 ||
+                                         std::strcmp(type, "application/manifest+json") == 0))
       job->result.outcome = EndpointProbeOutcome::READY;
     else job->result.outcome = EndpointProbeOutcome::RESPONSE;
     esp_http_client_close(client);

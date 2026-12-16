@@ -1,5 +1,7 @@
 #pragma once
+#include <algorithm>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <string>
 using esp_err_t = int;
@@ -22,8 +24,12 @@ inline std::map<std::string, std::string> probe_test_headers;
 inline int probe_test_status = 200, probe_test_error = 0, probe_test_cleanups = 0;
 inline int probe_test_client_allocations = 0;
 inline bool probe_test_client_allocation_fails = false;
+inline std::string probe_test_body;
+inline size_t probe_test_body_offset = 0;
+inline bool probe_test_complete = true;
 inline esp_http_client_handle_t esp_http_client_init(const esp_http_client_config_t *config) {
  ++probe_test_client_allocations; probe_test_config = *config; probe_test_url = config->url; probe_test_headers.clear();
+ probe_test_body_offset = 0;
  return probe_test_client_allocation_fails ? nullptr : &probe_test_config;
 }
 inline void esp_http_client_set_header(esp_http_client_handle_t, const char *key, const char *value) {
@@ -36,5 +42,12 @@ inline int64_t esp_http_client_fetch_headers(esp_http_client_handle_t client) {
  return client->event_handler(&event) == ESP_OK ? 100 : -1;
 }
 inline int esp_http_client_get_status_code(esp_http_client_handle_t) { return probe_test_status; }
+inline bool esp_http_client_is_complete_data_received(esp_http_client_handle_t) { return probe_test_complete; }
+inline int esp_http_client_read(esp_http_client_handle_t, char *buffer, int length) {
+ const auto count = std::min(static_cast<size_t>(length), probe_test_body.size() - probe_test_body_offset);
+ std::memcpy(buffer, probe_test_body.data() + probe_test_body_offset, count);
+ probe_test_body_offset += count;
+ return static_cast<int>(count);
+}
 inline void esp_http_client_close(esp_http_client_handle_t) {}
 inline void esp_http_client_cleanup(esp_http_client_handle_t) { ++probe_test_cleanups; }

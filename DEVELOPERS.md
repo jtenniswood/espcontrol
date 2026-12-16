@@ -1,7 +1,10 @@
 # Developing EspControl
 
 For contribution guidance, see [Contributing](https://espcontrol.app/reference/contributing).
-The project check suite can be run with `npm run check:ci`.
+CI Gate checks the pull request diff, product configuration, and generated
+device files. Run the full check suite locally with `npm run check:ci`.
+To build firmware test images for a branch, run **Firmware Compile** manually
+from the GitHub Actions tab.
 Before pushing, use `npm run prepare:ci` to install locked dependencies,
 regenerate derived files, and run the firmware and editor CI checks.
 

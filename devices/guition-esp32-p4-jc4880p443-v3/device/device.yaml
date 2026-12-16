@@ -28,7 +28,6 @@ esp32:
     # incompletely in ESPHome containers and then fail while creating .bin files.
     #platform_version: 55.03.37
     advanced:
-      enable_idf_experimental_features: yes
       execute_from_psram: true
     sdkconfig_options:
       # HTTPS firmware checks need more stack on ESP32-P4; the default main

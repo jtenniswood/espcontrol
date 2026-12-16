@@ -44,7 +44,8 @@ PageLocalRelayRuntime::~PageLocalRelayRuntime() {
   retire_active();
 }
 bool PageLocalRelayRuntime::toggle(const PageStore& store, const CardDefinition& card) {
-  return store.field(card, CardField::TYPE) == "internal" &&
+  const auto type = store.field(card, CardField::TYPE);
+  return (type == "internal" || type == "gpio_relay") &&
          !card_runtime_internal_push_mode(std::string(store.field(card, CardField::SENSOR)));
 }
 bool PageLocalRelayRuntime::prepare(const PageStore& store) {
@@ -120,17 +121,18 @@ void PageLocalRelayRuntime::retire_active() {
 bool PageLocalRelayRuntime::install(bool retired) {
   auto& feed = page_local_relay_feed();
   if (!retired || (feed.owner && feed.owner != this)) return false;
-  feed = {this, [](void* owner, std::string_view key, bool on) {
-            static_cast<PageLocalRelayRuntime*>(owner)->changed(key, on);
+  feed = {this, [](void* owner, std::string_view key, bool on, bool label_changed) {
+            static_cast<PageLocalRelayRuntime*>(owner)->changed(key, on, label_changed);
           }};
   return true;
 }
-void PageLocalRelayRuntime::changed(std::string_view key, bool on) {
+void PageLocalRelayRuntime::changed(std::string_view key, bool on, bool label_changed) {
   bool changed = false;
   for (auto* slot : {&active_, &staged_})
     for (size_t i = 0; i < slot->count; ++i) {
       auto& target = slot->targets[i];
-      if (std::string_view(slot->names + target.offset, target.length) == key && target.on != on) {
+      if (std::string_view(slot->names + target.offset, target.length) == key &&
+          (target.on != on || label_changed)) {
         target.on = on;
         changed = true;
       }

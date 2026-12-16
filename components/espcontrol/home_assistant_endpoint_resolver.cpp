@@ -39,6 +39,8 @@ void HomeAssistantEndpointResolver::configure(const std::string &mode,
   if (next_mode == mode_ && next_protocol == protocol_ && next_port == port_ &&
       next_client == client_address_ && next_manual_host == manual_host_) return;
   const bool same_client = next_client == client_address_;
+  const bool enabling_automatic = mode_ == Mode::MANUAL && next_mode == Mode::AUTOMATIC;
+  check_image_ = next_mode == Mode::AUTOMATIC && (enabling_automatic || check_image_);
   mode_ = next_mode;
   protocol_ = next_protocol;
   port_ = next_port;
@@ -57,8 +59,11 @@ void HomeAssistantEndpointResolver::configure(const std::string &mode,
     publish(fallback(), Source::MANUAL);
   } else {
     health_ = "Checking connection";
-    // An old host must never remain a token-bearing destination after reconnect.
-    publish(same_client ? origin_ : std::string(), Source::DISCOVERING);
+    // Switching to Automatic uses the connected server, even if Manual had
+    // selected a different host. Never retain an old host across reconnects.
+    std::string provisional_origin;
+    if (same_client) provisional_origin = enabling_automatic ? fallback() : origin_;
+    publish(std::move(provisional_origin), Source::DISCOVERING);
     next_query_ms_ = esphome::millis();
   }
 }
@@ -128,6 +133,7 @@ void HomeAssistantEndpointResolver::begin_selection(bool recovery) {
   selecting_ = true;
   probe_pending_ = false;
   candidate_index_ = 0;
+  probe_target_ = check_image_ ? EndpointProbeTarget::IMAGE : EndpointProbeTarget::MANIFEST;
   next_probe_ms_ = esphome::millis();
   health_ = "Checking connection";
 }
@@ -150,21 +156,25 @@ void HomeAssistantEndpointResolver::process_probe(uint32_t now) {
     ESP_LOGI(TAG, "Endpoint check (%s): %s status=%d error=%d result=%u",
              candidate.reason, candidate.origin.c_str(), result.status, result.error,
              static_cast<unsigned>(result.outcome));
-    if (result.outcome == EndpointProbeOutcome::READY) {
+    if (result.outcome == EndpointProbeOutcome::READY ||
+        result.outcome == EndpointProbeOutcome::IMAGE_RECEIVED) {
       selecting_ = false;
+      check_image_ = false;
       healthy_ = true;
       transport_failures_ = 0;
       if (recovery_) {
         next_recovery_ms_ = now + RETRY_DELAYS_MS[std::min<unsigned>(retry_stage_, 2)];
         if (retry_stage_ < 2) ++retry_stage_;
       }
-      health_ = "Connection checked";
+      health_ = result.outcome == EndpointProbeOutcome::IMAGE_RECEIVED
+          ? "Images received" : "Connection checked";
       publish(candidate.origin, candidate.source);
       next_query_ms_ = now + RETRY_DELAYS_MS[2];
       return;
     }
     if (result.outcome == EndpointProbeOutcome::ACCESS_DENIED) {
       selecting_ = false;
+      check_image_ = false;
       health_ = "Access denied";
       // HTTP exists here. Changing protocol cannot repair an access policy.
       publish(candidate.origin, candidate.source);
@@ -178,12 +188,19 @@ void HomeAssistantEndpointResolver::process_probe(uint32_t now) {
       if (retry_stage_ < 2) ++retry_stage_;
       return;
     }
-    ++candidate_index_;
+    if (probe_target_ == EndpointProbeTarget::IMAGE && result.outcome == EndpointProbeOutcome::RESPONSE) {
+      // Some proxies omit the frontend icon. The manifest can still confirm
+      // connectivity, while only a received image earns the success banner.
+      probe_target_ = EndpointProbeTarget::MANIFEST;
+    } else {
+      ++candidate_index_;
+      probe_target_ = check_image_ ? EndpointProbeTarget::IMAGE : EndpointProbeTarget::MANIFEST;
+    }
   }
   if (!selecting_ || probe_pending_ || static_cast<int32_t>(now - next_probe_ms_) < 0) return;
   if (candidate_index_ >= candidates_.size()) { finish_selection(now); return; }
   if (probe_->start(candidates_[candidate_index_].origin, selection_generation_,
-                    candidates_[candidate_index_].require_local_destination)) {
+                    candidates_[candidate_index_].require_local_destination, probe_target_)) {
     probe_pending_ = true;
     health_ = "Checking connection";
   } else {
@@ -198,7 +215,9 @@ void HomeAssistantEndpointResolver::process_probe(uint32_t now) {
 void HomeAssistantEndpointResolver::report_download(const std::string &origin,
     uint32_t generation, int status, bool success, bool transport_failure) {
   if (mode_ != Mode::AUTOMATIC || origin != origin_ || generation != origin_generation_) return;
+  if (check_image_ && source_ == Source::DISCOVERING) return;
   if (success) {
+    check_image_ = false;
     const bool recovered = !healthy_ || selecting_;
     healthy_ = true;
     health_ = "Images received";
