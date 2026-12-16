@@ -2861,7 +2861,10 @@ def firmware_clock_bar_pending_wake_errors(display_path: Path, root: Path) -> li
     body = yaml_script_body(text, "clock_bar_apply")
     if body is None:
         return [f"{rel}: missing clock_bar_apply script"]
-    if "id(espcontrol_app).display().target_mode()" not in body:
+    reads_pending_target = "id(espcontrol_app).display().target_mode()" in body or (
+        "const auto &display = id(espcontrol_app).display();" in body and "display.target_mode()" in body
+    )
+    if not reads_pending_target:
         return [f"{rel}: resolve clock bar visibility from the pending display target"]
     return []
 

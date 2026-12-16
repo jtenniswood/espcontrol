@@ -54,7 +54,7 @@ def generate(root):
         for item in items:
             kind, value = next(iter(item.items()))
             if kind == "lambda":
-                result.append(f"call([&] {{ {context}{value} }})")
+                result.append(f"call([&] {{ {context}\n{value}\n}})")
             elif kind == "if":
                 yes = actions(value.get("then", []), owner)
                 no = actions(value.get("else", []), owner)
@@ -94,16 +94,21 @@ def generate(root):
     setups = [f"{name}.steps = {actions(scripts[name]['then'], name)};" for name in sorted(selected)]
     helpers = (root / "components/espcontrol/backlight.h").read_text()
     helpers = helpers[helpers.index("inline bool screen_schedule_in_window"):helpers.index("inline bool screen_schedule_blocks_cover_art")]
-    return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups), helpers, profile_flag)
+    display_config = (root / "common/config/display.yaml").read_text().split("  - id: clock_bar_apply\n", 1)[1]
+    clock_bar_mode = display_config[display_config.index("          const auto &display ="):
+                                    display_config.index("          ClockBarVisibility visibility")]
+    return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups),
+            helpers, clock_bar_mode, profile_flag)
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--compiler", default="c++")
     args = parser.parse_args()
-    declarations, setup, helpers, profile_flag = generate(args.root)
+    declarations, setup, helpers, clock_bar_mode, profile_flag = generate(args.root)
     source = (ROOT / "tests/firmware/display_schedule_test.cpp.in").read_text()
     source = source.replace("// SCRIPT_DECLARATIONS", declarations).replace("// SCRIPT_SETUP", setup).replace("// SCHEDULE_HELPERS", helpers)
+    source = source.replace("// CLOCK_BAR_MODE", clock_bar_mode)
     with tempfile.TemporaryDirectory() as tmp:
         cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
         cpp.write_text(source)

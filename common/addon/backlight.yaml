@@ -1094,6 +1094,15 @@ script:
                            id(screen_rotation_select).current_option() == "270";
                     #endif
                 then:
+                  - lambda: |-
+                      #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                      if (id(clock_bar_enabled).state &&
+                          id(s3_retained_dashboard_rotation) == static_cast<int>(id(main_lvgl).get_rotation())) {
+                        // Commit the complete dashboard to scanout while the backlight is dark.
+                        id(clock_bar_apply).execute();
+                        lv_refr_now(nullptr);
+                      }
+                      #endif
                   - lvgl.pause:
                 else:
                   - lvgl.pause:

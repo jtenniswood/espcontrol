@@ -97,6 +97,7 @@ struct Number { float state; } schedule_on_hour{7}, schedule_off_hour{22}, sched
 Number cover_art_delay{10};
 struct Toggle { bool state = false; } schedule_enabled{true}, cover_art_screensaver_enabled{}, media_player_sleep_prevention_enabled{};
 Toggle schedule_resume_manual_sleep;
+Toggle clock_bar_enabled{true};
 bool timed_schedule_was_night = false;
 #define USE_WIFI
 namespace wifi {
@@ -135,6 +136,7 @@ struct TestPin {
 TestPin &screensaver_pin() { static TestPin pin; return pin; }
 }
 bool lvgl_paused = false, lvgl_snow = false;
+bool clock_bar_visible = false, scanout_has_clock_bar = false;
 int s3_retained_dashboard_rotation = -1;
 struct {
   int rotation = 0;
@@ -142,6 +144,10 @@ struct {
   int get_rotation() const { return rotation; }
 } main_lvgl;
 struct { bool is_failed() const { return false; } } my_display;
+void lv_refr_now(void *) {
+  assert(!lvgl_paused);
+  scanout_has_clock_bar = clock_bar_visible;
+}
 void pause_lvgl(bool snow) { lvgl_paused = true; lvgl_snow = snow; }
 void resume_lvgl() { lvgl_paused = lvgl_snow = false; }
 void backlight_close_modals_for_display_takeover() {}
@@ -180,6 +186,7 @@ void reset(DisplayMode night_mode = DisplayMode::CLOCK) {
   screensaver_action_sensor_value = false;
   screensaver_pin().protected_sleep = false;
   s3_retained_dashboard_rotation = -1;
+  scanout_has_clock_bar = false;
   main_lvgl.rotation = 0;
   cover_art_screensaver_enabled.state = media_player_sleep_prevention_enabled.state = false;
   media_player_playing = false;
@@ -461,17 +468,25 @@ int main() {
     bool protected_at_sleep;
     bool protected_at_wake;
     bool rotated_while_asleep = false;
+    bool show_clock_bar = true;
+  };
+  clock_bar_hide.io = [] { clock_bar_visible = false; };
+  clock_bar_apply.io = [] {
+    // CLOCK_BAR_MODE
+    clock_bar_visible = clock_bar_enabled.state && presentation_mode == DisplayMode::ACTIVE;
   };
   for (const auto test : {SleepCase{DisplayRequestSource::IDLE_TIMER, false, false},
                           SleepCase{DisplayRequestSource::PRESENCE_SENSOR, false, false},
                           SleepCase{DisplayRequestSource::MANUAL_SLEEP, false, false},
                           SleepCase{DisplayRequestSource::IDLE_TIMER, true, true},
                           SleepCase{DisplayRequestSource::IDLE_TIMER, false, true},
-                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, true}}) {
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, false, false}}) {
     reset(DisplayMode::ACTIVE);
     schedule_enabled.state = false;
     controller.clear(DisplayRequestSource::SCREEN_SCHEDULE);
     screensaver_pin().protected_sleep = test.protected_at_sleep;
+    clock_bar_enabled.state = test.show_clock_bar;
     controller.request(test.source, DisplayMode::DISPLAY_OFF);
     auto transition = controller.resolve();
     assert(controller.start_transition(transition, millis()));
@@ -480,6 +495,7 @@ int main() {
     assert(lvgl_paused);
     const bool retained = test.source != DisplayRequestSource::MANUAL_SLEEP && !test.protected_at_sleep;
     assert(active_page == (retained ? home.obj : off.obj));
+    assert(scanout_has_clock_bar == (retained && test.show_clock_bar));
     assert(controller.complete_transition(transition, millis()));
 
     screensaver_pin().protected_sleep = test.protected_at_wake;
