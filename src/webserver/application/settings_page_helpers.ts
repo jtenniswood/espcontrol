@@ -547,18 +547,7 @@ export function createSettingsPageHelpersFeature(
         if (els.setHomeAssistantArtworkProtocol) els.setHomeAssistantArtworkProtocol.disabled = !manualEndpoint;
         if (els.setCoverArtHomeAssistantPort) els.setCoverArtHomeAssistantPort.disabled = !manualEndpoint;
         if (els.setHomeAssistantArtworkHost) els.setHomeAssistantArtworkHost.disabled = !manualEndpoint;
-        if (els.homeAssistantArtworkEndpointStatus) {
-            var endpointStatus: any = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);
-            if (els.homeAssistantArtworkEndpointStatusOutput) {
-                els.homeAssistantArtworkEndpointStatusOutput.textContent = endpointStatus;
-            } else {
-                els.homeAssistantArtworkEndpointStatus.textContent = endpointStatus;
-            }
-        }
-        if (els.homeAssistantArtworkEndpointHealth) {
-            els.homeAssistantArtworkEndpointHealth.textContent = state.homeAssistantArtworkEndpointHealth;
-            els.homeAssistantArtworkEndpointHealth.hidden = !state.homeAssistantArtworkEndpointHealth;
-        }
+        els.syncHomeAssistantArtworkEndpoint?.();
         if (els.setCoverArtFilterToggle) {
             els.setCoverArtFilterToggle.checked = !!state.coverArtFilteringEnabled;
         }

@@ -2354,11 +2354,27 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     "Automatic",
     `${label}: Home Assistant artwork endpoint should default to Automatic`,
   );
+  const endpointStatus = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status");
+  const endpointHealth = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-health");
   assert.strictEqual(
-    await homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status").textContent(),
+    await endpointStatus.textContent(),
     "Home Assistant artwork endpoint: Automatic — http://192.0.2.10.",
     `${label}: Home Assistant artwork endpoint status should render`,
   );
+  assert(await endpointStatus.isVisible());
+  assert(await endpointHealth.isHidden());
+  const setEndpointHealth = state => page.evaluate(value => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: value },
+  ]), state);
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden(), `${label}: successful downloads hide the endpoint`);
+  assert.strictEqual(await endpointHealth.textContent(), "Images received");
+  assert(await endpointHealth.locator(":scope.sp-info-panel.sp-success > .mdi-check:first-child").isVisible());
+  await setEndpointHealth("Access denied");
+  assert(await endpointStatus.isVisible(), `${label}: failures restore the endpoint`);
+  assert.strictEqual(await endpointHealth.innerText(), "Access denied");
+  assert(await endpointHealth.locator(".mdi-check").isHidden());
+  assert.strictEqual(await homeAssistantSettingsCard.locator(".sp-success").count(), 0);
   const endpointModePostsBefore = posts.length;
   await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Manual");
   await waitForPost(
