@@ -1183,8 +1183,7 @@ inline std::string normalize_climate_precision_config(const std::string &value) 
   return (precision.empty() ? std::string("0") : precision) + ":" + min + ":" + max;
 }
 
-inline std::string climate_card_options_normalized(const std::string &options,
-                                                   bool include_control_tabs = false) {
+inline std::string climate_card_options_normalized(const std::string &options) {
   std::string label_display = normalize_climate_label_display(cfg_option_value(options, LABEL_DISPLAY_OPTION));
   std::string number_display = normalize_climate_number_display(cfg_option_value(options, NUMBER_DISPLAY_OPTION));
   std::string temperature_step = normalize_climate_temperature_step(cfg_option_value(options, TEMPERATURE_STEP_OPTION));
@@ -1205,13 +1204,11 @@ inline std::string climate_card_options_normalized(const std::string &options,
        large_numbers_explicitly_disabled(options))) {
     append_large_numbers_option(out, options);
   }
-  if (include_control_tabs) {
-    std::string tabs = normalize_climate_control_tabs_value(
-      cfg_option_value(options, CLIMATE_CONTROL_TABS_OPTION));
-    if (tabs != CLIMATE_CONTROL_DEFAULT_TABS_VALUE) {
-      if (!out.empty()) out += ",";
-      out += std::string(CLIMATE_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
-    }
+  const std::string tabs = normalize_climate_control_tabs_value(
+    cfg_option_value(options, CLIMATE_CONTROL_TABS_OPTION));
+  if (tabs != CLIMATE_CONTROL_DEFAULT_TABS_VALUE) {
+    if (!out.empty()) out += ",";
+    out += std::string(CLIMATE_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
   }
   return out;
 }
@@ -1580,7 +1577,7 @@ inline void normalize_saved_config_climate_fields(ParsedCfg &p) {
 
 inline std::string normalize_saved_config_climate_options(
     const std::string &options, const ParsedCfg &) {
-  return climate_card_options_normalized(options, true);
+  return climate_card_options_normalized(options);
 }
 
 inline std::string normalize_saved_config_light_control_options(
