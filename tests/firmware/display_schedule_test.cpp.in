@@ -87,13 +87,14 @@ int *active_page = nullptr;
 int *lv_scr_act() { return active_page; }
 struct Text { std::string state; std::string current_option() { return state; } };
 Text button_order{"1"}, screen_schedule_trigger{"time"}, screen_schedule_sensor_activation{"Sensor Off"}, screensaver_mode{"timer"};
-Text cover_art_media_player_entity{"media_player.test"};
+Text cover_art_media_player_entity{"media_player.test"}, screen_rotation_select{"0"};
 struct Diagnostic {
   std::string state;
   int updates = 0;
   void publish_state(const char *source) { state = source; ++updates; }
 } screen_display_source;
 struct Number { float state; } schedule_on_hour{7}, schedule_off_hour{22}, schedule_wake_timeout{60}, screensaver_timeout{300};
+Number cover_art_delay{10};
 struct Toggle { bool state = false; } schedule_enabled{true}, cover_art_screensaver_enabled{}, media_player_sleep_prevention_enabled{};
 Toggle schedule_resume_manual_sleep;
 bool timed_schedule_was_night = false;
@@ -114,6 +115,23 @@ bool screensaver_action_clock = false, screensaver_action_dimmed = false,
      screensaver_action_camera = false, screensaver_action_sensor_value = false;
 uint32_t manual_wake_ms = 0, cover_art_transition_generation = 0, cover_art_download_generation = 0;
 uint32_t camera_screensaver_transition_generation = 0;
+uint32_t cover_art_manual_pause_until_ms = 0;
+bool screensaver_wake_restore_pending = false, screensaver_wake_touch_guard_skip_once = false,
+     screensaver_wake_touch_guard_active = false, backlight_force_next_write = false;
+constexpr uint32_t LV_OBJ_FLAG_HIDDEN = 1;
+struct Widget { bool hidden; } clock_widget{true}, cover_widget{true}, wake_guard_widget{true};
+Widget *clock_screensaver = &clock_widget, *cover_art_screensaver = &cover_widget,
+       *screensaver_wake_touch_guard = &wake_guard_widget;
+bool lv_obj_has_flag(const Widget *widget, uint32_t) { return widget->hidden; }
+void screensaver_fill_screen(Widget *) {}
+void lv_obj_move_foreground(Widget *) {}
+namespace espcontrol {
+struct TestPin { bool cover_art_playback_allowed() const { return true; } };
+TestPin screensaver_pin() { return {}; }
+}
+bool lvgl_paused = false, lvgl_snow = false;
+void pause_lvgl(bool snow) { lvgl_paused = true; lvgl_snow = snow; }
+void resume_lvgl() { lvgl_paused = lvgl_snow = false; }
 std::string cover_art_active_media_player_entity;
 struct CoverArtPlaybackControl {
   bool retains_pause(const std::string &) const { return false; }
@@ -394,5 +412,31 @@ int main() {
   active_page = actions.obj;
   display_active_finalize.execute(); advance(100);
   assert(screensaver_idle_check.is_running());
-  std::cout << "Schedule callback orders, idle expiry, manual sleep, stale finalization and boot passed\n";
+
+  // The 4-inch S3 uses a scanout wait for each draw outside an LVGL frame.
+  // Display Off must pause without snow, and the board's raw touch must wake it.
+  for (const char *rotation : {"0", "90", "180", "270"}) {
+    reset(DisplayMode::DISPLAY_OFF);
+    controller.clear(DisplayRequestSource::SCREEN_SCHEDULE);
+    controller.request(DisplayRequestSource::IDLE_TIMER, DisplayMode::DISPLAY_OFF);
+    controller.complete_transition(controller.resolve());
+    schedule_enabled.state = false;
+    active_page = off.obj;
+    screen_rotation_select.state = rotation;
+    screensaver_wake_touch_guard_active = false;
+    backlight_pause_display_off.execute(controller.generation());
+    advance(100);
+    assert(lvgl_paused && !lvgl_snow);
+
+    const int brightness_writes = backlight_apply_brightness.calls;
+    touchscreen_press.execute();
+    assert(!lvgl_paused && active_page == home.obj);
+    advance(49);
+    assert(backlight_apply_brightness.calls == brightness_writes);
+    advance(500);
+    assert(!lvgl_paused);
+    assert(controller.current_mode_is(DisplayMode::ACTIVE));
+    assert(active_page == home.obj && screensaver_idle_check.is_running());
+  }
+  std::cout << "Schedule callbacks, idle expiry, manual sleep, boot and S3 touch wake passed\n";
 }

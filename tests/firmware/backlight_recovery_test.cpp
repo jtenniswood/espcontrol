@@ -214,5 +214,27 @@ int main() {
       CHECK(light.physical_level == 0.6f);
     }
   }
+  // Waking a settled, dark S3 restores brightness immediately. Changes to
+  // the brightness of an already active display keep their usual fade.
+  {
+    Fixture fixture;
+    auto &controller = fixture.espcontrol_app.display();
+    auto &light = fixture.display_backlight;
+    controller.request(DisplayRequestSource::IDLE_TIMER, DisplayMode::DISPLAY_OFF);
+    CHECK(controller.complete_transition(controller.resolve()));
+    fixture.force_off();
+    controller.clear(DisplayRequestSource::IDLE_TIMER);
+    const auto wake = controller.resolve();
+    CHECK(controller.start_transition(wake, fixture.now_ms));
+    fixture.apply_brightness(80.0f);
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+    CHECK(light.transition_length == 0);
+#else
+    CHECK(light.transition_length == 400);
+#endif
+    CHECK(controller.complete_transition(wake));
+    fixture.apply_brightness(60.0f);
+    CHECK(light.transition_length == 400);
+  }
   return EXIT_SUCCESS;
 }

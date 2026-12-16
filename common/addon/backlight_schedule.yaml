@@ -1117,7 +1117,14 @@ script:
           id(backlight_expected_internal_level_valid) = true;
           auto call = id(display_backlight).turn_on();
           call.set_brightness(target);
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          const auto &display = id(espcontrol_app).display();
+          const bool waking_from_off = display.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
+                                       display.target_mode_is(espcontrol::DisplayMode::ACTIVE);
+          call.set_transition_length(waking_from_off ? 0 : 400);
+          #else
           call.set_transition_length(400);
+          #endif
           call.perform();
           id(backlight_force_next_write) = false;
 
