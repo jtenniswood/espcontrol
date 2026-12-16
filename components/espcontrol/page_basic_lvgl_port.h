@@ -3051,7 +3051,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void position_reading_title(const Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const auto* top = lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN) || shell.numeric_sublabel
+    const auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
                           ? w.sensor_container : w.icon;
     const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
