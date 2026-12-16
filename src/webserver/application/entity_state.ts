@@ -14,7 +14,6 @@ type EntityDefinition = {
 const entityDefinitions = ENTITY_CATALOG.entities as unknown as Readonly<Record<string, EntityDefinition>>;
 
 export interface EntityPickerOptions {
-    readonly allRooms?: boolean;
     readonly catalogQuery?: string;
 }
 
@@ -227,9 +226,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         input.setAttribute("aria-expanded", "false");
         input.setAttribute("aria-controls", dropdown.id);
         // Pressing a heading should not blur the field.
-        dropdown.addEventListener("mousedown", (event: MouseEvent) => {
-            if (!(event.target instanceof HTMLSelectElement)) event.preventDefault();
-        });
+        dropdown.addEventListener("mousedown", (event: MouseEvent) => event.preventDefault());
         wrap.appendChild(dropdown);
         input._entityDropdown = dropdown;
     }
@@ -256,20 +253,14 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function pickerHasFocus(input: any): boolean {
         return document.activeElement === input || !!input._entityDropdown?.contains(document.activeElement);
     }
-    function entityArea(input: any): string {
-        if (input._entityRoomScope === "all") return "";
-        return input._entityRoomScope?.startsWith("area:")
-            ? input._entityRoomScope.slice(5) : input._entityPanelRoom || "";
-    }
     function showSelectedEntityLabel(input: any) {
         if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
             input.value = input._entityDisplayValue;
     }
     function scheduleEntitySearch(input: any, query: string, cursor = 0) {
-        if (!entityCatalog || input._entityRoomPending) return;
+        if (!entityCatalog) return;
         const domains: string[] = input._entityDomains.slice();
-        const area = entityArea(input);
-        const key = JSON.stringify([query, domains, area]);
+        const key = JSON.stringify([query, domains]);
         if (!cursor) {
             if (input._remoteEntityKey === key) return;
             cancelEntitySearch(input);
@@ -284,7 +275,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         input._remoteEntityTimer = setTimeout(async () => {
             await input._remoteEntityRequest;
             if (!active()) return;
-            input._remoteEntityRequest = entityCatalog.searchPage(query, domains, { area, signal: controller.signal }, cursor)
+            input._remoteEntityRequest = entityCatalog.searchPage(query, domains, { signal: controller.signal }, cursor)
                 .then(page => {
                     if (!active()) return;
                     const ids: Set<string> = input._entityIds ?? new Set<string>();
@@ -326,41 +317,13 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         dropdown.replaceChildren();
         scheduleEntitySearch(input, remoteQuery);
         const query = typedQuery.toLowerCase();
-        const area = entityArea(input);
         const catalogIds = input._entityIds;
-        const allItems = entitySuggestions(input._entityDomains, query, catalogIds);
+        const suggestions = entitySuggestions(input._entityDomains, query, catalogIds);
         // Before a scoped catalog responds, only offer remembered IDs with
         // the expected prefix. The response can also contain renamed helpers.
-        const items = allItems.filter(item =>
-            (!area || item.location === area)
-            && (!catalogQuery || catalogIds || item.value.startsWith(catalogQuery)));
-        const panelRoom = input._entityPanelRoom;
-        const areas = input._entityPickerOptions.allRooms ? []
-            : [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
-        if (area && !areas.includes(area)) areas.unshift(area);
-        if (entityCatalog && !input._entityPickerOptions.allRooms && (panelRoom || areas.length)) {
-            const room = document.createElement("select");
-            room.setAttribute("aria-label", "Filter Home Assistant entities by room");
-            room.className = "sp-entity-catalog-retry";
-            if (panelRoom) room.add(new Option(`This room (${panelRoom})`, "local"));
-            room.add(new Option("All rooms", "all"));
-            for (const name of areas) {
-                if (name !== panelRoom) room.add(new Option(name, `area:${name}`));
-            }
-            room.value = area && area === panelRoom ? "local" : area ? `area:${area}` : "all";
-            room.addEventListener("change", () => {
-                input._entityRoomScope = room.value;
-                input._entityDropdown.scrollTop = 0;
-                input.focus();
-                refreshEntityDatalist(input);
-            });
-            room.addEventListener("blur", () => {
-                queueMicrotask(() => {
-                    if (!pickerHasFocus(input)) closeEntityDropdown(input);
-                });
-            });
-            dropdown.appendChild(room);
-        }
+        const items = catalogQuery && !catalogIds
+            ? suggestions.filter(item => item.value.startsWith(catalogQuery))
+            : suggestions;
         const groups = document.createElement("div");
         dropdown.appendChild(groups);
         let group: HTMLElement;
@@ -426,11 +389,10 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (rendered < items.length && dropdown.scrollTop + dropdown.clientHeight >= dropdown.scrollHeight - 100)
                 appendOptions();
         };
-        if (input._remoteEntityLoading || input._entityRoomPending) {
+        if (input._remoteEntityLoading) {
             var loading: any = document.createElement("div");
             loading.className = "sp-entity-catalog-status";
-            loading.textContent = input._entityRoomPending ? "Checking this panel's room…"
-                : query ? "Searching Home Assistant…" : "Loading entities…";
+            loading.textContent = query ? "Searching Home Assistant…" : "Loading entities…";
             dropdown.appendChild(loading);
         } else if (input._remoteEntityError) {
             var error: any = document.createElement("div");
@@ -464,7 +426,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             });
             dropdown.appendChild(more);
         }
-        const open = !!(items.length || input._remoteEntityKey || input._entityRoomPending);
+        const open = !!(items.length || input._remoteEntityKey);
         dropdown.classList.toggle("sp-open", open);
         input.setAttribute("aria-expanded", String(open));
         dropdown.scrollTop = scroll;
@@ -474,7 +436,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!input || input._entitySuggestionsAttached) return input;
         input._entityDomains = domains || [];
         input._entityPickerOptions = options;
-        if (options.allRooms) input._entityRoomScope = "all";
         input._entitySuggestionsAttached = true;
         input._remoteEntityKey = "";
         // Build the wrapper after the caller attaches the field. Moving an
@@ -485,14 +446,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (input._entityValue && input.value === input._entityDisplayValue) {
                 input.value = input._entityValue;
                 input.select();
-            }
-            if (entityCatalog && !options.allRooms && !input._entityRoomPending) {
-                input._entityRoomPending = true;
-                void entityCatalog.panelRoom().then(room => {
-                    input._entityPanelRoom = room;
-                    input._entityRoomPending = false;
-                    refreshEntityDatalist(input);
-                });
             }
             // Browsing an already configured field must not change its ID.
             if (!input._entityDropdown.classList.contains("sp-open")) input._entityBrowsing = true;
