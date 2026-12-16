@@ -1122,10 +1122,19 @@ script:
           const bool waking_from_off = display.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
                                        display.target_mode_is(espcontrol::DisplayMode::ACTIVE);
           call.set_transition_length(waking_from_off ? 0 : 400);
+          #elif defined(USE_ESP32_VARIANT_ESP32P4)
+          const bool revealing_dashboard = espcontrol::p4_dashboard_wake().revealing;
+          call.set_transition_length(revealing_dashboard ? 0 : 400);
           #else
           call.set_transition_length(400);
           #endif
           call.perform();
+          #ifdef USE_ESP32_VARIANT_ESP32P4
+          if (revealing_dashboard) {
+            // Apply PWM before returning to the LVGL loop.
+            id(display_backlight).get_output()->write_state(id(display_backlight));
+          }
+          #endif
           id(backlight_force_next_write) = false;
 
   # ---------------------------------------------------------------------------

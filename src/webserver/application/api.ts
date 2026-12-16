@@ -34,7 +34,7 @@ export interface ApplicationApiFeature {
     postNumberWithObjectId(name?: string, objectId?: string, value?: any, errorMessage?: string): void;
     postNumberWithObjectIds(name?: string, objectIds?: string[], value?: any, errorMessage?: string): void;
     postSelectWithObjectId(name?: string, objectId?: string, option?: any, errorMessage?: string): void;
-    postSelectWithObjectIds(name?: string, objectIds?: string[], option?: any, errorMessage?: string): void;
+    postSelectWithObjectIds(name?: string, objectIds?: string[], option?: any, errorMessage?: string): Promise<any>;
     postScreensaverTimeout(value?: any): void;
     postScreensaverAction(value?: any): void;
     postScreensaverDimmedBrightness(value?: any): void;
@@ -195,7 +195,7 @@ export function createApplicationApiFeature(
         postWithObjectId("select", name, objectId, "set?option=" + encodeURIComponent(option), errorMessage);
     }
     function postSelectWithObjectIds(this: any, name?: any, objectIds?: any, option?: any, errorMessage?: any) {
-        postWithObjectIds("select", name, objectIds, "set?option=" + encodeURIComponent(option), errorMessage);
+        return postWithObjectIds("select", name, objectIds, "set?option=" + encodeURIComponent(option), errorMessage);
     }
     function postScreensaverTimeout(this: any, value?: any) {
         if (!screensaverTimeoutSupported(value)) {

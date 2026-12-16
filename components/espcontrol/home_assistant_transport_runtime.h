@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -11,6 +12,7 @@ using StateCallback = std::function<void(esphome::StringRef)>;
 uint32_t subscribe_owned(const std::string &entity, const std::string &attribute,
                          StateCallback callback);
 void unsubscribe_owned(uint32_t token);
+size_t upstream_subscription_count();
 void set_subscription_maintenance(void (*maintenance)());
 // Coalesced current-value refresh, paced by main-loop maintenance.
 void request_state_refresh();

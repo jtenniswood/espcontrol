@@ -15,7 +15,10 @@ Take one identified pull request through the repository's final review and
 conflict-resolution workflows, then merge it when GitHub reports that it is
 ready. Invoking this skill authorizes the merge attempt for that pull request;
 it does not authorize bypassing protections, merging unrelated work, closing
-issues, or claiming that physical device testing occurred.
+issues, or claiming that physical device testing occurred. An explicit request
+from the repository owner to "just merge it" or merge without testing waives
+manual testing for the identified PR. A normal request to merge, including
+`/merge` on its own, still requires testing confirmation.
 
 ## Workflow
 
@@ -56,29 +59,35 @@ next action needed.
 ### 4. Recheck Merge Readiness
 
 After every review fix, conflict resolution, base-branch update, and other push
-is complete, refresh GitHub state and record the current head as the candidate
-head SHA. Wait for checks triggered by that exact commit to finish. Before
-merging, require all of the following for the candidate head:
+is complete, record any explicit waiver in the PR description. For a checklist
+PR, select "Ready to merge with manual testing waived by the repository owner"
+as its sole PR status. For a free-form PR, record the waiver in the testing
+notes. Keep the testing guidance and any affected device details available.
+
+Refresh GitHub state and record the current head as the candidate head SHA.
+Wait for checks for that exact commit, including PR Process if the description
+was edited. Before merging, require all of the following for the candidate head:
 
 - the PR is open and not a draft;
 - GitHub reports it mergeable with no conflicts;
 - no actionable unresolved review threads or change requests remain;
 - all required reviews and required status checks have passed;
-- after the last head-changing push, the user has explicitly confirmed they
-  tested the candidate head's relevant behavior;
+- the user has explicitly confirmed testing the candidate head's relevant
+  behavior after the last head-changing push, or the repository owner has
+  explicitly waived manual testing for this PR as part of this merge request;
 - branch protection does not report another unmet requirement.
 
 Run any focused local check required by the two nested skills. Do not treat a
 local build as physical device testing, and do not waive a required check
 because a similar local command passed.
 
-User confirmation is mandatory even when automated checks pass or the current
-request says to merge. If the user has not confirmed testing, prepare the PR as
-far as possible, leave it open, and ask them to test it. Never infer physical
-device testing from a build or compile result. Any later head-changing push,
-including another review fix or base-branch update, invalidates both the
-readiness result and the testing confirmation; repeat this step for the new
-candidate head.
+If the user has neither confirmed testing nor explicitly waived it, prepare the
+PR as far as possible, leave it open, and ask them to test it. Any later
+head-changing push invalidates the readiness result and any prior testing
+confirmation. Repeat this step for the new candidate head. An explicit waiver
+covers review fixes and base-branch updates made during the same merge attempt
+for the same PR. Get fresh authorization if its scope materially changes. Do
+not infer a waiver from the PR description alone.
 
 If GitHub is still calculating mergeability, refresh briefly. If checks are
 pending, wait for them rather than enabling auto-merge. If any gate fails, leave
@@ -113,5 +122,5 @@ Keep the result concise and include:
 - the PR number, title, and URL;
 - review feedback addressed or confirmation that none remained;
 - conflict/base-branch update performed;
-- final checks and review state;
+- final checks, review state, and whether manual testing was waived;
 - the verified merge result, or the precise blocker if it stayed open.

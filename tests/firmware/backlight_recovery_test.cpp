@@ -4,6 +4,7 @@
 
 #include "backlight_fade.h"
 #include "display_mode_controller.h"
+#include "p4_dashboard_wake.h"
 
 #define CHECK(condition) do { if (!(condition)) { \
   std::fprintf(stderr, "Check failed at line %d: %s\n", __LINE__, #condition); \
@@ -32,11 +33,15 @@ struct Fixture {
     unsigned publications{0};
     unsigned saves{0};
     unsigned transition_length{0};
+    unsigned output_writes{0};
     void current_values_as_brightness(float *out) {
       *out = current_values.is_on() ? stored_level : 0.0f;
     }
     Light *get_output() { return this; }
-    void write_state(Light *state) { state->current_values_as_brightness(&physical_level); }
+    void write_state(Light *state) {
+      ++output_writes;
+      state->current_values_as_brightness(&physical_level);
+    }
     struct Call {
       Light &light;
       float target{0};
@@ -231,6 +236,15 @@ int main() {
     CHECK(light.transition_length == 0);
 #else
     CHECK(light.transition_length == 400);
+#endif
+#ifdef USE_ESP32_VARIANT_ESP32P4
+    const auto output_writes = light.output_writes;
+    p4_dashboard_wake().revealing = true;
+    fixture.apply_brightness(75.0f);
+    p4_dashboard_wake().revealing = false;
+    CHECK(light.transition_length == 0);
+    CHECK(light.output_writes == output_writes + 2);
+    CHECK(light.physical_level == 0.75f);
 #endif
     CHECK(controller.complete_transition(wake));
     fixture.apply_brightness(60.0f);
