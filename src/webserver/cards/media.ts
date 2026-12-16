@@ -433,7 +433,7 @@ export function registerMediaCardTypes(
                     helpers.idPrefix + "speaker-group-entity",
                     mediaSpeakerGroupEntity(b),
                     "Default: sensor.speaker_group", ["sensor"], null, false, undefined,
-                    { allRooms: true, catalogQuery: "sensor.speaker_group" });
+                    { catalogQuery: "sensor.speaker_group" });
                 var groupEntityHintText: any = "Leave this blank to use sensor.speaker_group. Choose another speaker group or type its Home Assistant entity ID.";
                 var groupEntityHint: any = document.createElement("button");
                 groupEntityHint.type = "button";

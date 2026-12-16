@@ -1261,6 +1261,11 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     const oldSearch = new Promise(resolve => { finishOldSearch = resolve; });
     await context.route("**/api/v1/ha/entities/search?*", async route => {
       const params = new URL(route.request().url()).searchParams;
+      if (params.get("field") === "panel_room") {
+        return route.fulfill({ json: {
+          protocol_version: 1, entities: [], next_cursor: null, panel_area: "Office",
+        } });
+      }
       const query = params.get("query");
       if (query === "") {
         const cursor = Number(params.get("cursor"));
@@ -1389,6 +1394,7 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await list.getByText("Retry search", { exact: true }).click();
     const moreResults = list.getByRole("button", { name: "More results", exact: true });
     await moreResults.waitFor();
+    assert.equal(await list.locator("select").count(), 0, "The picker has no room filter");
     assert.deepStrictEqual(browseCursors, [0, 0], "Retry loads the first page only");
     assert.equal(await options.count(), 25);
     for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
