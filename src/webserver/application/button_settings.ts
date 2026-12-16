@@ -24,7 +24,7 @@ import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_opt
 import type { ConfigCodecFeature } from "./config_codec";
 import type { ApplicationLayoutState } from "./application_context";
 import type { UiRuntimeState } from "./state";
-import type { EntityStateFeature } from "./entity_state";
+import type { EntityPickerOptions, EntityStateFeature } from "./entity_state";
 import type { ControlsShellFeature } from "./controls_shell";
 import type { ApplicationApiFeature } from "./api";
 import type { GridFeature } from "./grid";
@@ -567,8 +567,8 @@ export function createButtonSettingsFeature(
             iconPicker.init(picker, currentVal, onSelect);
             return icf;
         }
-        function entityField(this: any, labelText?: any, inputId?: any, value?: any, placeholder?: any, domains?: any, bindName?: any, rerender?: any, requiredMessage?: any) {
-            var input: any = entityInput(inputId, value, placeholder, domains);
+        function entityField(this: any, labelText?: any, inputId?: any, value?: any, placeholder?: any, domains?: any, bindName?: any, rerender?: any, requiredMessage?: any, picker?: EntityPickerOptions) {
+            var input: any = entityInput(inputId, value, placeholder, domains, picker);
             var field: any = fieldWithControl(labelText, inputId, input);
             if (bindName)
                 bindField(input, bindName, rerender);
