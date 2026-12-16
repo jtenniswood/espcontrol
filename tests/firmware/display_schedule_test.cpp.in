@@ -126,12 +126,25 @@ bool lv_obj_has_flag(const Widget *widget, uint32_t) { return widget->hidden; }
 void screensaver_fill_screen(Widget *) {}
 void lv_obj_move_foreground(Widget *) {}
 namespace espcontrol {
-struct TestPin { bool cover_art_playback_allowed() const { return true; } };
-TestPin screensaver_pin() { return {}; }
+struct TestPin {
+  bool protected_sleep = false;
+  bool cover_art_playback_allowed() const { return true; }
+  bool enabled() const { return protected_sleep; }
+  bool locked() const { return protected_sleep; }
+};
+TestPin &screensaver_pin() { static TestPin pin; return pin; }
 }
 bool lvgl_paused = false, lvgl_snow = false;
+int s3_retained_dashboard_rotation = -1;
+struct {
+  int rotation = 0;
+  bool is_paused() const { return lvgl_paused; }
+  int get_rotation() const { return rotation; }
+} main_lvgl;
+struct { bool is_failed() const { return false; } } my_display;
 void pause_lvgl(bool snow) { lvgl_paused = true; lvgl_snow = snow; }
 void resume_lvgl() { lvgl_paused = lvgl_snow = false; }
+void backlight_close_modals_for_display_takeover() {}
 std::string cover_art_active_media_player_entity;
 struct CoverArtPlaybackControl {
   bool retains_pause(const std::string &) const { return false; }
@@ -147,7 +160,7 @@ void reset(DisplayMode night_mode = DisplayMode::CLOCK) {
   events.clear(); now_ms = 1000;
   // Every modeled script, including delayed branches, is idle before a case.
   display_mode_reconcile.stop(); screen_schedule_check.stop(); screen_schedule_wake.stop();
-  display_mode_apply_transition.stop(); display_mode_effect_active.stop();
+  display_mode_apply_transition.stop(); display_mode_effect_active.stop(); display_mode_effect_off.stop();
   display_active_finalize.stop(); screensaver_idle_check.stop();
   display_backlight_handle_off.stop(); screen_schedule_manual_sleep.stop();
   screen_schedule_wake_timeout_check.stop();
@@ -165,6 +178,9 @@ void reset(DisplayMode night_mode = DisplayMode::CLOCK) {
   manual_wake_ms = 0; presence_detected = false; screensaver_mode.state = "timer";
   screensaver_action_clock = screensaver_action_dimmed = screensaver_action_camera = false;
   screensaver_action_sensor_value = false;
+  screensaver_pin().protected_sleep = false;
+  s3_retained_dashboard_rotation = -1;
+  main_lvgl.rotation = 0;
   cover_art_screensaver_enabled.state = media_player_sleep_prevention_enabled.state = false;
   media_player_playing = false;
   espcontrol_app.controller = {};
@@ -437,6 +453,48 @@ int main() {
     assert(!lvgl_paused);
     assert(controller.current_mode_is(DisplayMode::ACTIVE));
     assert(active_page == home.obj && screensaver_idle_check.is_running());
+  }
+  // Automatic sleep keeps the S3 dashboard in scanout. The raw touch
+  // restores brightness before LVGL resumes, unless a lock needs drawing.
+  struct SleepCase {
+    DisplayRequestSource source;
+    bool protected_at_sleep;
+    bool protected_at_wake;
+    bool rotated_while_asleep = false;
+  };
+  for (const auto test : {SleepCase{DisplayRequestSource::IDLE_TIMER, false, false},
+                          SleepCase{DisplayRequestSource::PRESENCE_SENSOR, false, false},
+                          SleepCase{DisplayRequestSource::MANUAL_SLEEP, false, false},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, true, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, true},
+                          SleepCase{DisplayRequestSource::IDLE_TIMER, false, false, true}}) {
+    reset(DisplayMode::ACTIVE);
+    schedule_enabled.state = false;
+    controller.clear(DisplayRequestSource::SCREEN_SCHEDULE);
+    screensaver_pin().protected_sleep = test.protected_at_sleep;
+    controller.request(test.source, DisplayMode::DISPLAY_OFF);
+    auto transition = controller.resolve();
+    assert(controller.start_transition(transition, millis()));
+    display_mode_effect_off.execute(transition.generation);
+    advance(200);
+    assert(lvgl_paused);
+    const bool retained = test.source != DisplayRequestSource::MANUAL_SLEEP && !test.protected_at_sleep;
+    assert(active_page == (retained ? home.obj : off.obj));
+    assert(controller.complete_transition(transition, millis()));
+
+    screensaver_pin().protected_sleep = test.protected_at_wake;
+    if (test.rotated_while_asleep) main_lvgl.rotation = 90;
+    bool lit_before_resuming = false;
+    backlight_apply_brightness.io = [&] {
+      lit_before_resuming |= lvgl_paused;
+    };
+    touchscreen_press.execute();
+    assert(lit_before_resuming == (retained && !test.protected_at_wake && !test.rotated_while_asleep));
+    advance(500);
+    assert(!lvgl_paused && active_page == home.obj);
+    assert(controller.current_mode_is(DisplayMode::ACTIVE));
+    assert(screensaver_idle_check.is_running());
+    backlight_apply_brightness.io = {};
   }
   std::cout << "Schedule callbacks, idle expiry, manual sleep, boot and S3 touch wake passed\n";
 }

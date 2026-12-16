@@ -415,6 +415,31 @@ script:
       generation: int
       previous_mode: int
     then:
+      - if:
+          condition:
+            lambda: |-
+              #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+              // The RGB panel still has the dashboard frame from automatic sleep.
+              // Reveal it before resuming LVGL, which invalidates the whole page.
+              const auto &controller = id(espcontrol_app).display();
+              return previous_mode == static_cast<int>(espcontrol::DisplayMode::DISPLAY_OFF) &&
+                     controller.transition_is_current(
+                         static_cast<uint32_t>(generation), espcontrol::DisplayMode::ACTIVE) &&
+                     !controller.takeover_active(espcontrol::DisplayTakeoverKind::INTERACTIVE) &&
+                     !controller.takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) &&
+                     id(main_lvgl).is_paused() && !id(my_display).is_failed() &&
+                     id(s3_retained_dashboard_rotation) == static_cast<int>(id(main_lvgl).get_rotation()) &&
+                     lv_scr_act() == id(main_page)->obj &&
+                     !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked();
+              #else
+              return false;
+              #endif
+          then:
+            - script.execute: backlight_apply_brightness
+            - lambda: |-
+                ESP_LOGD("display_mode", "Restored retained dashboard before redraw at %u ms",
+                         static_cast<unsigned>(
+                             id(espcontrol_app).display().transition_elapsed_ms(millis())));
       - lvgl.resume:
       - script.execute: screensaver_pin_refresh_ui
       - lvgl.widget.hide: dim_screensaver_touch_guard
@@ -1158,7 +1183,25 @@ script:
           }
       - script.execute: hide_clock_view
       - lvgl.widget.hide: dim_screensaver_touch_guard
-      - lvgl.page.show: screen_off_page
+      - if:
+          condition:
+            lambda: |-
+              #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+              const auto transition = id(espcontrol_app).display().resolve();
+              const bool automatic = transition.winning_source == espcontrol::DisplayRequestSource::IDLE_TIMER ||
+                                     transition.winning_source == espcontrol::DisplayRequestSource::PRESENCE_SENSOR;
+              id(s3_retained_dashboard_rotation) = -1;
+              // Leave the dashboard in scanout behind the dark backlight.
+              if (automatic && transition.previous_mode == espcontrol::DisplayMode::ACTIVE &&
+                  lv_scr_act() == id(main_page)->obj && !id(my_display).is_failed() &&
+                  !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked()) {
+                id(s3_retained_dashboard_rotation) = static_cast<int>(id(main_lvgl).get_rotation());
+                return false;
+              }
+              #endif
+              return true;
+          then:
+            - lvgl.page.show: screen_off_page
       - script.execute: clock_bar_hide
       - delay: 50ms
       - lambda: |-

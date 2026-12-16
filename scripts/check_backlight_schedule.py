@@ -113,9 +113,12 @@ def check_recovery(source: str) -> None:
         (output / "backlight_force_off.inc").write_text(
             force_off_adapter(fade_source), encoding="utf-8"
         )
-        (output / "backlight_brightness_adapter.inc").write_text(
-            textwrap.dedent(source[start:end]), encoding="utf-8"
-        )
+        adapter = textwrap.dedent(source[start:end])
+        # ESPHome passes an entity pointer in function arguments. The host
+        # fixture stores the light directly.
+        adapter = adapter.replace("write_state(id(display_backlight))",
+                                  "write_state(&id(display_backlight))")
+        (output / "backlight_brightness_adapter.inc").write_text(adapter, encoding="utf-8")
         (output / "backlight_fade_start.inc").write_text(
             textwrap.dedent(fade_source[fade_start:fade_end]), encoding="utf-8"
         )

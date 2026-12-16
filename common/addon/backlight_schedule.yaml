@@ -1126,6 +1126,12 @@ script:
           call.set_transition_length(400);
           #endif
           call.perform();
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          if (waking_from_off) {
+            // A full LVGL redraw can otherwise delay the next light loop.
+            id(display_backlight).get_output()->write_state(id(display_backlight));
+          }
+          #endif
           id(backlight_force_next_write) = false;
 
   # ---------------------------------------------------------------------------

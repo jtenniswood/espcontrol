@@ -295,8 +295,9 @@ light:
               - if:
                   condition:
                     lambda: |-
-                      return id(espcontrol_app).display().current_mode_is(
-                          espcontrol::DisplayMode::DISPLAY_OFF);
+                      const auto &controller = id(espcontrol_app).display();
+                      return controller.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
+                             !controller.target_mode_is(espcontrol::DisplayMode::ACTIVE);
                   then:
                     - script.execute: screensaver_wake
     on_turn_off:
@@ -450,6 +451,11 @@ display:
 # ---------------------------------------------------------------------------
 # LVGL base (display binding, must be before any page definitions)
 # ---------------------------------------------------------------------------
+globals:
+  - id: s3_retained_dashboard_rotation
+    type: int
+    initial_value: '-1'
+
 lvgl:
   id: main_lvgl
   # Keep LVGL after WiFi and after the display driver.

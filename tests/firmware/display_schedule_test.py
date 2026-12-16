@@ -31,7 +31,7 @@ def generate(root):
                         if flag.startswith("-DESPCONTROL_UI_PROFILE_"))
     scripts["touchscreen_press"] = {"then": device["touchscreen"][0]["on_touch"]}
     selected = {"display_mode_reconcile", "screen_schedule_check", "screen_schedule_wake",
-                "display_mode_apply_transition", "display_mode_effect_active",
+                "display_mode_apply_transition", "display_mode_effect_active", "display_mode_effect_off",
                 "display_active_finalize", "screensaver_idle_check",
                 "backlight_pause_display_off", "display_mode_clear_cover_art",
                 "touchscreen_press", "cover_art_handle_touch", "screensaver_wake",
@@ -83,6 +83,8 @@ def generate(root):
                 result.append(f"call([] {{ pause_lvgl({snow}); }})")
             elif kind == "lvgl.resume":
                 result.append("call([] { resume_lvgl(); })")
+            elif kind == "lvgl.page.show":
+                result.append(f"call([] {{ active_page = {value}->obj; }})")
             elif kind.startswith("lvgl."):
                 result.append("call([] {})")  # Render I/O only.
             else:
