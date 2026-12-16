@@ -621,26 +621,33 @@ export function createSettingsSystemSectionFeature(
         async function waitForArtworkEndpointStatus(mode: string, change: number) {
             const isCurrent = () => change === endpointModeChange && haModeSelect.isConnected &&
                 state.homeAssistantArtworkEndpointMode === mode;
-            // The default editor has no event stream. Read only these settings
-            // for a short period after a mode change, with one read at a time.
-            for (let attempt = 0; attempt < 18; attempt++) {
+            // The default editor has no event stream. Keep the bounded refresh
+            // active long enough for the firmware's first probe retry.
+            for (let attempt = 0; attempt < 24; attempt++) {
                 await new Promise(resolve => setTimeout(resolve, 750));
                 if (!isCurrent()) return;
                 const health = await artworkPostApi.readHomeAssistantArtworkEndpointState("health");
                 if (!isCurrent()) return;
                 if (!health || (mode === "Manual") !== (health === "Manual connection") ||
                     health === "Checking connection") continue;
+                // The resolver also reports this while waiting to retry a
+                // failed probe. Keep checking without rereading the same status.
+                const canRetry = health === "Connection failed";
+                if (canRetry && state.homeAssistantArtworkEndpointHealth === health) continue;
                 const status = await artworkPostApi.readHomeAssistantArtworkEndpointState("status");
                 if (!isCurrent()) return;
                 state.homeAssistantArtworkEndpointHealth = health;
                 if (status) state.homeAssistantArtworkEndpointStatus = status;
                 syncHomeAssistantArtworkEndpoint();
-                return;
+                if (!canRetry) return;
             }
             const health = state.homeAssistantArtworkEndpointHealth;
             if (mode === "Automatic" && isCurrent() &&
                 (!health || health === "Checking connection" || health === "Manual connection")) {
                 state.homeAssistantArtworkEndpointHealth = "Check timed out. Refresh the page for the latest status.";
+                syncHomeAssistantArtworkEndpoint();
+            } else if (mode === "Automatic" && isCurrent() && health === "Connection failed") {
+                state.homeAssistantArtworkEndpointHealth = "Connection failed. Refresh the page for the latest status.";
                 syncHomeAssistantArtworkEndpoint();
             }
         }
