@@ -132,6 +132,7 @@ struct TestPin {
   bool cover_art_playback_allowed() const { return true; }
   bool enabled() const { return protected_sleep; }
   bool locked() const { return protected_sleep; }
+  void arm(const DisplayTransition &) {}
 };
 TestPin &screensaver_pin() { static TestPin pin; return pin; }
 }
@@ -158,6 +159,7 @@ struct CoverArtPlaybackControl {
 bool alarm_display_takeover_active() { return espcontrol_app.display().takeover_active(DisplayTakeoverKind::CRITICAL); }
 void image_card_resume_pipeline() {}
 void backlight_close_modals_for_display_takeover() {}
+void screensaver_pin_hide() {}
 // SCHEDULE_HELPERS
 Script cover_art_playback_started;
 // SCRIPT_DECLARATIONS
@@ -488,6 +490,7 @@ int main() {
     controller.request(test.source, DisplayMode::DISPLAY_OFF);
     const auto sleep = controller.resolve();
     assert(controller.start_transition(sleep, millis()));
+    prepare_display_presentation.execute(static_cast<int>(DisplayMode::DISPLAY_OFF));
     display_mode_effect_off.execute(sleep.generation);
     advance(200);
     assert(controller.complete_transition(sleep, millis()));

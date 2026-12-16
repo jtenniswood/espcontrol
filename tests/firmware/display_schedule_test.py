@@ -53,6 +53,11 @@ def generate(root, device_slug):
                   str(a["if"]["condition"]))
     active["if"].pop("else", None)
     scripts["display_mode_apply_transition"]["then"] = [active]
+    scripts["prepare_display_presentation"] = {
+        "parameters": {"target_mode": "int"},
+        "then": [adapter[0]],
+    }
+    selected.add("prepare_display_presentation")
     declarations = set(selected)
 
     def actions(items, owner):

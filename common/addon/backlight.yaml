@@ -242,6 +242,21 @@ script:
                   espcontrol::screensaver_pin().arm(id(espcontrol_app).display().resolve());
                   screensaver_pin_hide();
                 }
+                #ifdef USE_ESP32_VARIANT_ESP32P4
+                if (mode == espcontrol::DisplayMode::DISPLAY_OFF) {
+                  const auto &display = id(espcontrol_app).display();
+                  const auto transition = display.resolve();
+                  const bool automatic = transition.winning_source == espcontrol::DisplayRequestSource::IDLE_TIMER ||
+                                         transition.winning_source == espcontrol::DisplayRequestSource::PRESENCE_SENSOR;
+                  const bool retain = automatic && transition.previous_mode == espcontrol::DisplayMode::ACTIVE &&
+                                      !display.takeover_active(espcontrol::DisplayTakeoverKind::INTERACTIVE) &&
+                                      !display.takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) &&
+                                      lv_scr_act() == id(main_page)->obj && !id(my_display).is_failed() &&
+                                      !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked();
+                  // Decide before the overlay cleanup can apply clock-bar visibility.
+                  espcontrol::p4_dashboard_wake().rotation = retain ? static_cast<int>(id(main_lvgl).get_rotation()) : -1;
+                }
+                #endif
 
             - lambda: |-
                 const auto transition = id(espcontrol_app).display().resolve();
@@ -1167,17 +1182,6 @@ script:
                *transition.winning_source == espcontrol::DisplayRequestSource::SCREEN_SCHEDULE ||
                *transition.winning_source == espcontrol::DisplayRequestSource::MANUAL_SLEEP);
           if (immediate) backlight_close_modals_for_display_takeover();
-          #ifdef USE_ESP32_VARIANT_ESP32P4
-          const auto &display = id(espcontrol_app).display();
-          const bool automatic = transition.winning_source == espcontrol::DisplayRequestSource::IDLE_TIMER ||
-                                 transition.winning_source == espcontrol::DisplayRequestSource::PRESENCE_SENSOR;
-          const bool retain = automatic && transition.previous_mode == espcontrol::DisplayMode::ACTIVE &&
-                              !display.takeover_active(espcontrol::DisplayTakeoverKind::INTERACTIVE) &&
-                              !display.takeover_active(espcontrol::DisplayTakeoverKind::CRITICAL) &&
-                              lv_scr_act() == id(main_page)->obj && !id(my_display).is_failed() &&
-                              !espcontrol::screensaver_pin().enabled() && !espcontrol::screensaver_pin().locked();
-          espcontrol::p4_dashboard_wake().rotation = retain ? static_cast<int>(id(main_lvgl).get_rotation()) : -1;
-          #endif
       - lambda: |-
           if (!id(espcontrol_app).display().transition_is_current(
                 static_cast<uint32_t>(generation), espcontrol::DisplayMode::DISPLAY_OFF)) {
