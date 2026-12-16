@@ -18,6 +18,10 @@
 
 #include "esp_lcd_mipi_dsi.h"
 
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+#include <atomic>
+#endif
+
 namespace esphome::mipi_dsi {
 
 constexpr static const char *const TAG = "display.mipi_dsi";
@@ -86,6 +90,17 @@ class MipiDsi final : public display::Display {
 
   void dump_config() override;
 
+#ifdef USE_ESPCONTROL_DIRECT_DSI
+  void *rgb565_scanout_buffer();
+#endif
+
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  void arm_scanout_sample();
+  bool take_scanout_sample(uint32_t &vsync_us);
+  uint32_t last_scanout_vsync_us() const { return this->last_scanout_vsync_us_.load(std::memory_order_relaxed); }
+#endif
+
+
  protected:
   bool setup_dsi_();
 #ifdef USE_WAVESHARE_P4_86_LCD_PROBE
@@ -120,6 +135,16 @@ class MipiDsi final : public display::Display {
   esp_lcd_dsi_bus_handle_t bus_handle_{};
   esp_lcd_panel_io_handle_t io_handle_{};
   SemaphoreHandle_t io_lock_{};
+#ifdef USE_ESPCONTROL_SCANOUT_BENCHMARK
+  static bool scanout_vsync_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *context);
+  static bool scanout_transfer_done_(esp_lcd_panel_handle_t panel, esp_lcd_dpi_panel_event_data_t *data, void *context);
+  enum class ScanoutSampleState : uint32_t { IDLE, ARMED, READY };
+  static_assert(std::atomic<ScanoutSampleState>::is_always_lock_free);
+  static_assert(std::atomic<uint32_t>::is_always_lock_free);
+  std::atomic<ScanoutSampleState> scanout_sample_state_{ScanoutSampleState::IDLE};
+  std::atomic<uint32_t> last_scanout_vsync_us_{0};
+  uint32_t scanout_sample_us_{0};
+#endif
   uint8_t *buffer_{nullptr};
   uint16_t x_low_{1};
   uint16_t y_low_{1};

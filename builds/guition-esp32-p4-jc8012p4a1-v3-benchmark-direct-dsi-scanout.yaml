@@ -1,0 +1,7 @@
+# Record the delay from each redraw to panel vertical sync.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-direct-dsi-sync.yaml
+  scanout: !include support/v3_scanout_benchmark.yaml
+
+esphome:
+  build_path: build/espcontrol-guition-esp32-p4-jc8012p4a1-v3-direct-dsi-scanout
