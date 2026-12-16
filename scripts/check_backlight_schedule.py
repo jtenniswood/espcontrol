@@ -120,13 +120,15 @@ def check_recovery(source: str) -> None:
             textwrap.dedent(fade_source[fade_start:fade_end]), encoding="utf-8"
         )
         binary = output / "backlight_recovery_test"
-        subprocess.run([
+        command = [
             "c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
             "-I", str(ROOT / "components" / "espcontrol"), "-I", str(output),
             str(ROOT / "tests" / "firmware" / "backlight_recovery_test.cpp"),
             "-o", str(binary),
-        ], check=True)
-        subprocess.run([str(binary)], check=True)
+        ]
+        for flags in ([], ["-DESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040"]):
+            subprocess.run(command + flags, check=True)
+            subprocess.run([str(binary)], check=True)
     print("backlight interrupted-fade recovery and reported off state: ok")
 
 
