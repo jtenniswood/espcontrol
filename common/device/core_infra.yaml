@@ -297,6 +297,8 @@ select:
       - lambda: |-
           id(home_assistant_artwork_endpoint_mode).publish_state(x);
           id(cover_art_resolve_home_assistant_base_url).execute();
+          id(home_assistant_artwork_endpoint_status).update();
+          id(home_assistant_artwork_endpoint_health).update();
 
   - platform: template
     name: "${entity_home_assistant_artwork_protocol}"

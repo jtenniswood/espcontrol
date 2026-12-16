@@ -647,11 +647,18 @@ void EspControlApp::loop() {
 
   gpio_relays().loop(esphome::millis(), [](size_t i, bool on) {
     const std::string key = "gpio_relay_" + std::to_string(i + 1);
+    bool label_changed = false;
     if (auto *relay = find_internal_relay(key)) {
       const auto settings = gpio_relays().settings();
-      relay->label = settings.controls[i].name[0] ? settings.controls[i].name : "GPIO Control " + std::to_string(i + 1);
+      const std::string label = settings.controls[i].name[0]
+                                    ? settings.controls[i].name
+                                    : "GPIO Control " + std::to_string(i + 1);
+      if (relay->label != label) {
+        relay->label = label;
+        label_changed = true;
+      }
     }
-    notify_internal_relay_changed(key, on);
+    notify_internal_relay_changed(key, on, label_changed);
   });
   home_assistant_endpoint_.loop();
   core_.run_once();

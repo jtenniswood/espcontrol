@@ -18,9 +18,8 @@ jobs:
   pr-process:
     # Keep the existing check name so it can be required independently of CI Gate.
     name: PR Process
-    runs-on: [self-hosted, Linux, X64, espcontrol, runner]
+    runs-on: ubuntu-latest
     steps:
-      # Keep full checkouts separate from sparse jobs reusing the workspace root.
       - uses: actions/checkout@v7.0.1
         with:
           path: source

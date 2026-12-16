@@ -17,6 +17,7 @@ TESTING_HEADING = "Testing"
 STATUS_HEADING = "PR status"
 ISSUE_HEADING = "Issue handling"
 ISSUE_CONFIRMATION = "Do not close related issues until the user confirms the fix works"
+MANUAL_TESTING_WAIVED = "Ready to merge with manual testing waived by the repository owner."
 REQUIRED_BODY_HEADINGS = (DOCS_HEADING, TESTING_HEADING, STATUS_HEADING, ISSUE_HEADING)
 TEMPLATE_CHECKLIST_ITEMS = (
     "Updated public docs or release-facing notes",
@@ -26,6 +27,7 @@ TEMPLATE_CHECKLIST_ITEMS = (
     "Device testing is required before merge",
     "Device testing is not required",
     "Ready to merge after user confirmation",
+    MANUAL_TESTING_WAIVED,
     ISSUE_CONFIRMATION,
 )
 AFFECTED_DEVICES = re.compile(
@@ -117,6 +119,7 @@ def assert_template_ready() -> None:
     status = section_text(text, STATUS_HEADING)
     status_items = re.findall(r"^\s*- \[[ xX]\] +(.+)$", status, re.MULTILINE)
     assert len(status_items) >= 5, "PR template must include a clear PR status checklist."
+    assert MANUAL_TESTING_WAIVED in status_items, "PR template must include a manual testing waiver status."
 
     issue = section_text(text, ISSUE_HEADING)
     issue_items = re.findall(r"^\s*- \[[ xX]\] +(.+)$", issue, re.MULTILINE)
@@ -233,6 +236,8 @@ Affected display/device, if applicable:
 - [x] Do not close related issues until the user confirms the fix works.
 """
     assert_pr_body_ready(valid)
+    waived = valid.replace("- [x] Ready for device test.", f"- [x] {MANUAL_TESTING_WAIVED}")
+    assert_pr_body_ready(waived)
 
     no_docs = valid.replace("- [x] Updated", "- [ ] Updated")
     no_docs = no_docs.replace("- [ ] No docs needed", "- [x] No docs needed")

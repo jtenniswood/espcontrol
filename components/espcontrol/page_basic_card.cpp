@@ -235,7 +235,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (out.icon.empty() || out.icon == "Auto")
       out.icon = out.push_feedback ? "Gesture Tap" : (type == "gpio_relay" ? "Lightbulb Outline" : "Power Plug");
     if (out.icon_on.empty() || out.icon_on == "Auto" || out.push_feedback) out.icon_on = out.icon;
-    if (out.label.empty() && !out.entity.empty()) {
+    // GPIO settings can rename a control while the prepared cards stay active.
+    if (type == "internal" && out.label.empty() && !out.entity.empty()) {
       const auto registered = relay ? relay->registered_label(out.entity) : std::string_view{};
       if (!registered.empty()) {
         if (!strings || !strings->copy(registered, out.label)) return false;
@@ -1159,6 +1160,8 @@ static BasicCardState read_basic_card_base(
   }
   if (card.kind == BasicCardKind::LOCAL_RELAY) {
     result.label = card.label;
+    if (result.label.empty() && relay && !card.entity.empty())
+      result.label = relay->registered_label(card.entity);
     if (result.label.empty()) {
       const auto* text = translate ? translate("Relay") : nullptr;
       result.label = text ? text : "Relay";

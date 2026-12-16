@@ -2343,7 +2343,10 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
       .isVisible()),
     `${label}: Home Assistant settings card should be collapsed by default`,
   );
-  await homeAssistantSettingsCard.locator(".card-header").click();
+  const homeAssistantHeader = homeAssistantSettingsCard.locator(".card-header");
+  const connectedBadge = homeAssistantHeader.locator(".sp-card-badge");
+  assert(await connectedBadge.isHidden(), `${label}: unknown health does not show Connected`);
+  await homeAssistantHeader.click();
   assert.strictEqual(
     await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-protocol").isVisible(),
     false,
@@ -2371,11 +2374,33 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     "Automatic",
     `${label}: Home Assistant artwork endpoint should default to Automatic`,
   );
+  const endpointStatus = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status");
+  const endpointHealth = homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-health");
   assert.strictEqual(
-    await homeAssistantSettingsCard.locator("#sp-ha-artwork-endpoint-status").textContent(),
+    await endpointStatus.textContent(),
     "Home Assistant artwork endpoint: Automatic — http://192.0.2.10.",
     `${label}: Home Assistant artwork endpoint status should render`,
   );
+  assert(await endpointStatus.isVisible());
+  assert(await endpointHealth.isHidden());
+  const setEndpointHealth = state => page.evaluate(value => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: value },
+  ]), state);
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden(), `${label}: successful downloads hide the endpoint`);
+  assert.strictEqual(await endpointHealth.textContent(), "Images received");
+  assert(await endpointHealth.locator(":scope.sp-info-panel.sp-success > .mdi-check:first-child").isVisible());
+  assert(await connectedBadge.isHidden(), `${label}: expanded card shows the full status`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after receiving images`);
+  assert.strictEqual(await connectedBadge.textContent(), "Connected");
+  await setEndpointHealth("Access denied");
+  assert(await connectedBadge.isHidden(), `${label}: connection failure clears Connected`);
+  await homeAssistantHeader.click();
+  assert(await endpointStatus.isVisible(), `${label}: failures restore the endpoint`);
+  assert.strictEqual(await endpointHealth.innerText(), "Access denied");
+  assert(await endpointHealth.locator(".mdi-check").isHidden());
+  assert.strictEqual(await homeAssistantSettingsCard.locator(".sp-success").count(), 0);
   const endpointModePostsBefore = posts.length;
   await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Manual");
   await waitForPost(
@@ -2428,6 +2453,28 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     0,
     `${label}: unsupported artwork base URL field should not render`,
   );
+  await page.evaluate(() => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_status", state: "Manual — http://ha.example.test:8123" },
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: "Manual connection" },
+  ]));
+  assert.strictEqual(await endpointHealth.innerText(), "Manual connection");
+  const automaticPostsBefore = posts.length;
+  await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Automatic");
+  assert.strictEqual(await endpointHealth.innerText(), "Checking connection");
+  assert.strictEqual(await endpointStatus.textContent(), "Home Assistant artwork endpoint: Discovering.");
+  await waitForPost(posts,
+    { domain: "select", name: "home_assistant_artwork_endpoint_mode", action: "set", option: "Automatic" },
+    `${label}: switch to automatic artwork check`,
+    automaticPostsBefore,
+  );
+  await setEndpointHealth("Connection checked");
+  assert(await endpointStatus.isVisible(), `${label}: connection check alone does not hide endpoint details`);
+  await homeAssistantHeader.click();
+  assert(await connectedBadge.isVisible(), `${label}: collapsed card shows Connected after a connection check`);
+  await homeAssistantHeader.click();
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden());
+  assert(await endpointHealth.locator(".mdi-check").isVisible());
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,
   );
@@ -7602,6 +7649,62 @@ async function runCase(browser, testCase) {
   }
 }
 
+async function assertHomeAssistantArtworkWithoutEvents(browser) {
+  const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc1060p470-v2");
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  let mode = "Manual";
+  let health = "Manual connection";
+  let automaticHealthReads = 0;
+  await context.route("http://espcontrol.test/**", route => {
+    const url = new URL(route.request().url());
+    const name = decodeURIComponent(url.pathname).toLowerCase().replaceAll(" ", "_");
+    if (name === "/text_sensor/home_assistant_artwork_connection_health") {
+      const reported = health;
+      if (mode === "Automatic" && ++automaticHealthReads === 1) health = "Images received";
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Connection Health", state: reported } });
+    }
+    if (name === "/text_sensor/home_assistant_artwork_endpoint") {
+      return route.fulfill({ json: { id: "text_sensor/Home Assistant Artwork Endpoint", state: mode + " — http://ha.test:8123" } });
+    }
+    if (name === "/select/home_assistant_artwork_connection" || name === "/select/home_assistant_artwork_endpoint_mode") {
+      return route.fulfill({ json: { id: "select/Home Assistant Artwork Connection", state: mode } });
+    }
+    if (route.request().method() === "POST" && name.startsWith("/select/home_assistant_artwork_")) {
+      assert.equal(url.searchParams.get("option"), "Automatic");
+      mode = "Automatic";
+      health = "Checking connection";
+      return route.fulfill({ status: 200 });
+    }
+    return route.fallback();
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(`http://espcontrol.test/${testCase.slug}`);
+    await page.getByRole("tab", { name: "System", exact: true }).click();
+    const card = page.locator("#sp-device .card").filter({
+      has: page.getByRole("heading", { name: "Home Assistant", exact: true }),
+    });
+    await card.locator(".card-header").click();
+    const endpoint = card.locator("#sp-ha-artwork-endpoint-status");
+    const connection = card.locator("#sp-set-ha-artwork-endpoint-mode");
+    const received = card.locator("#sp-ha-artwork-endpoint-health");
+    await page.getByText("Manual connection", { exact: true }).waitFor();
+    assert.equal(await connection.inputValue(), "Manual");
+    await connection.selectOption("Automatic");
+    assert.equal(await received.innerText(), "Checking connection");
+    await card.locator(".card-header").click();
+    await card.locator(".sp-card-badge").waitFor({ state: "visible", timeout: 5000 });
+    await card.locator(".card-header").click();
+    await received.locator(".mdi-check:first-child").waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(await received.innerText(), "Images received");
+    assert(await endpoint.isHidden());
+    assert(automaticHealthReads >= 2, "the editor continues polling with the event stream disabled");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertHostedCompatibility(browser) {
   const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc8012p4a1-v2");
   const context = await browser.newContext({ viewport: testCase.viewport });
@@ -11443,6 +11546,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedWriterLimits(browser,testCase);
       await assertNestedDurableByteLimit(browser,testCase);
     }
+    await assertHomeAssistantArtworkWithoutEvents(browser);
     await assertHostedCompatibility(browser);
     await assertFirmwareReleaseChannel(browser);
     await assertFirmwareRetryFeedback(browser);
