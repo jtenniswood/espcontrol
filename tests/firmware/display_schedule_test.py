@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run production schedule/reconcile/ACTIVE YAML against a virtual clock.
+"""Run production schedule, sleep and touch-wake YAML against a virtual clock.
 
 The controller, schedule predicates, lambdas and action ordering are production
 code. Hardware, rendering and unrelated scripts are doubles. The small script
@@ -20,12 +20,21 @@ Loader.add_constructor("!lambda", lambda loader, node: loader.construct_scalar(n
 
 def generate(root):
     scripts = {}
-    for filename in ("backlight.yaml", "backlight_schedule.yaml"):
-        text = (root / "common/addon" / filename).read_text()
+    for filename in ("addon/backlight.yaml", "addon/backlight_schedule.yaml",
+                     "device/screen_cover_art.yaml"):
+        text = (root / "common" / filename).read_text()
         scripts.update({s["id"]: s for s in yaml.load(text[text.index("script:\n"):], Loader)["script"]})
+    board = root / "devices/guition-esp32-s3-4848s040"
+    device = yaml.load((board / "device/device.yaml").read_text(), yaml.BaseLoader)
+    profile = yaml.load((board / "packages.yaml").read_text(), yaml.BaseLoader)
+    profile_flag = next(flag for flag in profile["esphome"]["build_flags"]
+                        if flag.startswith("-DESPCONTROL_UI_PROFILE_"))
+    scripts["touchscreen_press"] = {"then": device["touchscreen"][0]["on_touch"]}
     selected = {"display_mode_reconcile", "screen_schedule_check", "screen_schedule_wake",
                 "display_mode_apply_transition", "display_mode_effect_active",
                 "display_active_finalize", "screensaver_idle_check",
+                "backlight_pause_display_off", "display_mode_clear_cover_art",
+                "touchscreen_press", "cover_art_handle_touch", "screensaver_wake",
                 "display_backlight_handle_off", "screen_schedule_manual_sleep",
                 "screen_schedule_wake_timeout_check", "screen_schedule_observe_timed_window"}
     # Exercise the entire ACTIVE branch, including the guarded completion and
@@ -49,7 +58,7 @@ def generate(root):
             elif kind == "if":
                 yes = actions(value.get("then", []), owner)
                 no = actions(value.get("else", []), owner)
-                result.append(f"branch({owner}, [&] {{ {context}{value['condition']['lambda']} }}, {yes}, {no})")
+                result.append(f"branch({owner}, [&] {{ {context}\n{value['condition']['lambda']}\n}}, {yes}, {no})")
             elif kind == "delay":
                 if isinstance(value, str) and value.endswith("ms"):
                     duration = value[:-2]
@@ -69,6 +78,11 @@ def generate(root):
                     result.append(f"call([&] {{ {context}{target}.{method}({', '.join(args)}); }})")
             elif kind == "globals.set":
                 result.append(f"call([&] {{ {value['id']} = {value['value']}; }})")
+            elif kind == "lvgl.pause":
+                snow = "true" if value and value.get("show_snow") else "false"
+                result.append(f"call([] {{ pause_lvgl({snow}); }})")
+            elif kind == "lvgl.resume":
+                result.append("call([] { resume_lvgl(); })")
             elif kind.startswith("lvgl."):
                 result.append("call([] {})")  # Render I/O only.
             else:
@@ -78,20 +92,23 @@ def generate(root):
     setups = [f"{name}.steps = {actions(scripts[name]['then'], name)};" for name in sorted(selected)]
     helpers = (root / "components/espcontrol/backlight.h").read_text()
     helpers = helpers[helpers.index("inline bool screen_schedule_in_window"):helpers.index("inline bool screen_schedule_blocks_cover_art")]
-    return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups), helpers)
+    return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups), helpers, profile_flag)
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--compiler", default="c++")
     args = parser.parse_args()
-    declarations, setup, helpers = generate(args.root)
+    declarations, setup, helpers, profile_flag = generate(args.root)
     source = (ROOT / "tests/firmware/display_schedule_test.cpp.in").read_text()
     source = source.replace("// SCRIPT_DECLARATIONS", declarations).replace("// SCRIPT_SETUP", setup).replace("// SCHEDULE_HELPERS", helpers)
     with tempfile.TemporaryDirectory() as tmp:
         cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
         cpp.write_text(source)
-        subprocess.run([args.compiler, "-std=c++17", "-include", str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall", "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"), str(cpp), "-o", str(binary)], check=True)
+        subprocess.run([args.compiler, "-std=c++17", profile_flag, "-include",
+                        str(Path(__file__).with_name("lvgl_flag_stubs.h")), "-Wall",
+                        "-Wextra", "-Werror", "-I", str(args.root / "components/espcontrol"),
+                        str(cpp), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
 
 if __name__ == "__main__":
