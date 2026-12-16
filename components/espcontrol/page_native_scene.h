@@ -610,16 +610,11 @@ public:
     if (!navigation_ready())
       return false;
     const auto& store = active();
-    for (PageId page = 0; page < store.page_count(); ++page) {
-      for (CardId id : store.page(page)->runtime_cards()) {
-        const auto& card = *store.card(id);
-        if (store.field(card, CardField::TYPE) == "internal" &&
-            state_.relay_provider.can_control(store.field(card, CardField::ENTITY),
-                                              !PageLocalRelayRuntime::toggle(store, card)))
-          return true;
-      }
-    }
-    return false;
+    return first_display_card([&](const CardDefinition &card, CardId) {
+      return store.field(card, CardField::TYPE) == "internal" &&
+             state_.relay_provider.can_control(store.field(card, CardField::ENTITY),
+                                               !PageLocalRelayRuntime::toggle(store, card));
+    }) != NO_CARD;
   }
   int subpage_slot() const override {
     const auto *page = active().page(active_page());

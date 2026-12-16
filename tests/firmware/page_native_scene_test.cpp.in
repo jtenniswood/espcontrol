@@ -313,7 +313,8 @@ struct Platform : PageNativeScenePlatform {
 struct Document {
   std::array<uint8_t,65536> bytes{}; size_t size{0};
   explicit Document(const DeviceUiLimits& profile, const char* last="number.room;Level;Auto;Auto;;;slider;;",
-                    const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr) {
+                    const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr,
+                    const char* child_override=nullptr) {
     PanelConfigWriter writer(bytes.data(),bytes.size()); assert(writer.begin()==PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
     std::string rows[]={
@@ -332,7 +333,8 @@ struct Document {
       const std::string row=i+1==count?last:rows[i];
       assert(writer.append_button(i+1,reinterpret_cast<const uint8_t*>(row.data()),row.size())==PanelConfigStatus::OK);
     }
-    const std::string child="~B,1,2,3|,switch.child,Child toggle,Auto,Auto,,,,|HC,climate.child,Child climate,Auto,Auto,,,,|S,local_value,Local,Auto,Auto,local,,1,";
+    const std::string child = child_override ? child_override
+        : "~B,1,2,3|,switch.child,Child toggle,Auto,Auto,,,,|HC,climate.child,Child climate,Auto,Auto,,,,|S,local_value,Local,Auto,Auto,local,,1,";
     assert(writer.append_subpage(2,reinterpret_cast<const uint8_t*>(child.data()),child.size())==PanelConfigStatus::OK);
     const std::string order=profile.slot_count<9?"1,2,3,4,5,6":root_order;
     assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"),12,reinterpret_cast<const uint8_t*>(order.data()),order.size())==PanelConfigStatus::OK);
@@ -484,9 +486,21 @@ void local_relay_input_during_ha_outage() {
   h.apply(Document(limits, "removed_relay;Missing;Auto;Auto;;;internal;;"), 18);
   assert(!h.scene->has_local_relay_control());
 
-  const Document doc(limits, "relay_1;Pulse;Auto;Auto;push;;internal;;",
-                     "1,2,3,4,5,6,7,8,9", "relay_1;Local;Auto;Auto;;;internal;;");
-  h.apply(doc, 19);
+  constexpr const char* pulse = "relay_1;Pulse;Auto;Auto;push;;internal;;";
+  h.apply(Document(limits, pulse, "1,2,3,4,5,6,7,8,"), 19);
+  assert(!h.scene->has_local_relay_control());
+  h.apply(Document(limits, pulse, "1w,9,3,4,5,6,7,8,"), 20);
+  assert(!h.scene->has_local_relay_control());
+
+  constexpr const char* child_relay = "~B,1|I,relay_1,Local,Auto,Auto,,,,";
+  h.apply(Document(limits, "", "1,2,3,4,5,6,7,8,", nullptr, child_relay), 21);
+  assert(h.scene->has_local_relay_control());
+  h.apply(Document(limits, "", "1,,3,4,5,6,7,8,", nullptr, child_relay), 22);
+  assert(!h.scene->has_local_relay_control());
+
+  const Document doc(limits, pulse, "1,2,3,4,5,6,7,8,9",
+                     "relay_1;Local;Auto;Auto;;;internal;;");
+  h.apply(doc, 23);
   assert(h.scene->has_local_relay_control());
   const auto ha_actions = sends;
   const auto toggles = relay_toggles;
