@@ -103,12 +103,17 @@ static void format_rounded_number(char* out, size_t capacity, float value, uint8
 
 // The second reading keeps the text the entity reports unless the card asks for
 // decimals. A state that carries more than a number, such as a duration with a
-// unit, stays verbatim so rounding can never invent a value.
+// unit, stays verbatim so rounding can never invent a value. A bare float with
+// more decimals than anyone reads is the one exception: integrations hand out
+// values like 25.2525234222412, which no reading line can show, so it is rounded
+// to one decimal the way the value above it is rounded.
+constexpr size_t kSecondaryVerbatimDecimals = 3;
+
 static std::string_view format_secondary_reading(char* out, size_t capacity,
                                                  std::string_view value, bool rounded,
                                                  uint8_t precision) {
   const auto verbatim = [&]() { return value.substr(0, HA_TEXT_SENSOR_STATE_MAX_LEN); };
-  if (!rounded || value.empty()) return verbatim();
+  if (value.empty()) return verbatim();
   char input[HA_TEXT_SENSOR_STATE_MAX_LEN + 1];
   if (value.size() > sizeof(input) - 1) return verbatim();
   std::memcpy(input, value.data(), value.size());
@@ -118,6 +123,15 @@ static std::string_view format_secondary_reading(char* out, size_t capacity,
   if (end == input || !std::isfinite(number)) return verbatim();
   while (end < input + value.size() && std::isspace(static_cast<unsigned char>(*end))) ++end;
   if (end != input + value.size()) return verbatim();
+  if (!rounded) {
+    const char* dot = std::strchr(input, '.');
+    size_t decimals = 0;
+    if (dot)
+      while (dot[1 + decimals] >= '0' && dot[1 + decimals] <= '9') ++decimals;
+    if (decimals <= kSecondaryVerbatimDecimals) return verbatim();
+    format_rounded_number(out, capacity, number, 1);
+    return std::string_view(out, std::strlen(out));
+  }
   format_rounded_number(out, capacity, number, precision);
   return std::string_view(out, std::strlen(out));
 }

@@ -316,6 +316,12 @@ void profile(const DeviceUiLimits &limits) {
              Case{"secondary_entity=sensor.humidity,secondary_unit=RH,secondary_precision=1", "48.26", "unavailable", "48.3 RH"},
              // Anything that is not a bare number keeps the text it reports.
              Case{"secondary_entity=sensor.humidity,secondary_precision=1", "1h 30m", "h", "1h 30m h"},
+             // A raw integration float has more decimals than a reading line can
+             // show, so an as-reported reading rounds it to one decimal.
+             Case{"secondary_entity=sensor.humidity,secondary_unit=%25", "25.2525234222412", "%", "25.3 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_unit=kWh", "2.0", "%", "2.0 kWh"},
+             Case{"secondary_entity=sensor.humidity,secondary_unit=%25", "48.2645", "%", "48.3 %"},
+             Case{"secondary_entity=sensor.humidity,secondary_unit=%25", "48.264", "%", "48.264 %"},
          }) {
       const Fixture tuned(limits, std::string(";;Gauge;Gauge;sensor.temp; °C ;sensor;0;") + test.options);
       BasicCardDefinition tuned_card;
