@@ -432,8 +432,9 @@ export function registerMediaCardTypes(
                     "Speaker Discovery Entity (optional)",
                     helpers.idPrefix + "speaker-group-entity",
                     mediaSpeakerGroupEntity(b),
-                    "Default: sensor.speaker_group", ["sensor"], null, false);
-                var groupEntityHintText: any = "Leave this blank to use sensor.speaker_group. Only enter another helper if you have more than one speaker helper or have changed the default entity name.";
+                    "Default: sensor.speaker_group", ["sensor"], null, false, undefined,
+                    { catalogQuery: "sensor.speaker_group" });
+                var groupEntityHintText: any = "Leave this blank to use sensor.speaker_group. Choose another speaker group or type its Home Assistant entity ID.";
                 var groupEntityHint: any = document.createElement("button");
                 groupEntityHint.type = "button";
                 groupEntityHint.className = "mdi mdi-information-outline sp-field-info-button";
