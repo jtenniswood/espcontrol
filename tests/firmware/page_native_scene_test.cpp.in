@@ -471,12 +471,36 @@ void auto_light_icons() {
     assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
   }
 }
+void switch_press_routing() {
+  for (const auto* entity : {"input_boolean.helper", "fan.desk", "button.legacy"}) {
+    const bool button = std::string_view(entity) == "button.legacy";
+    const auto card = std::string(entity) + ";Test;Auto;Auto;;;;;";
+    Document doc(DEVICE_UI_PROFILES[8], card.c_str());
+    Harness h;
+    h.apply(doc);
+    coordinator.report(entity, "", "off");
+    h.scene->loop();
+    const auto before = sends;
+    auto *tile = h.widgets[8].button;
+    lv_obj_send_event(tile, LV_EVENT_PRESSED, nullptr);
+    h.scene->loop();
+    assert(sends == before + (button ? 0 : 1));
+    lv_obj_send_event(tile, LV_EVENT_RELEASED, nullptr);
+    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+    h.scene->loop();
+    assert(sends == before + 1 && sent_entity == entity);
+    assert(sent_service == (button ? "button.press" : "homeassistant.toggle"));
+  }
+}
+
+template<size_t Profile>
 void buffered_grid_taps() {
   using namespace esphome::touchscreen;
-  Document doc(DEVICE_UI_PROFILES[8]);
-  Harness h;
+  Document doc(DEVICE_UI_PROFILES[Profile], "light.other;Other;Auto;Auto;;;light_switch;;");
+  ProfileHarness<Profile> h;
   h.apply(doc);
   coordinator.report("switch.one", "", "off");
+  coordinator.report("light.other", "", "off");
   h.scene->loop();
   auto *display = lv_display_get_default();
   lv_refr_now(display);
@@ -514,30 +538,37 @@ void buffered_grid_taps() {
   h.scene->loop();
   assert(sends == before + 1 && sent_entity == "switch.one");
 
-  // Press feedback may render. The release competes with a due frame, which
-  // must run after the send even with other damage on the screen.
+  // The initial contact competes with a due frame. Dispatch the switch
+  // before drawing, while the finger is still down.
   step(100);
-  contact(0);
-  step(16);
-  h.scene->loop();
-  assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED) && sends == before + 1);
   size_t flushes = 0;
   auto flushed = [](lv_event_t *e) { ++*static_cast<size_t *>(lv_event_get_user_data(e)); };
   lv_display_add_event_cb(display, flushed, LV_EVENT_FLUSH_START, &flushes);
   lv_obj_invalidate(h.widgets[1].button);
   lv_timer_resume(refresh);
-  release();
+  contact(0);
   step(16);
   assert(h.scene->memory().commands.pending == 1 && flushes == 0);
   h.scene->loop();
-  assert(sends == before + 2 && flushes == 0);
+  assert(sends == before + 2 && sent_entity == "switch.one" && flushes == 0);
+  assert(sent_service == "homeassistant.toggle" && lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED));
   step(1);
   assert(flushes > 0);
 
-  // An interrupted tap and a held wake gesture cannot activate the dashboard.
-  contact(0);
+  // A long hold, sliding onto a second switch and lifting cannot toggle again.
+  step(3200);
+  h.scene->loop();
+  contact(8, STATE_UPDATED);
   step(16);
-  assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED));
+  h.scene->loop();
+  release();
+  step(16);
+  h.scene->loop();
+  assert(sends == before + 2 && !h.scene->memory().commands.pending);
+  assert(!lv_obj_has_state(h.widgets[0].button, LV_STATE_PRESSED));
+
+  // Discard an unread press on pause and ignore a held wake gesture.
+  contact(0);
   input.pause();
   panel.paused = true;
   contact(0);
@@ -566,17 +597,19 @@ void buffered_grid_taps() {
 
   // A reconnect invalidates the queued tap. Painting must still resume.
   step(100);
-  contact(0);
-  step(16);
   lv_obj_invalidate(h.widgets[1].button);
   flushes = 0;
-  release();
+  contact(8);
   step(16);
   assert(h.scene->memory().commands.pending == 1 && flushes == 0);
   ++connection;
   h.scene->loop();
   step(1);
   assert(!h.scene->memory().commands.pending && sends == before + 2 && flushes > 0);
+  release();
+  step(16);
+  h.scene->loop();
+  assert(sends == before + 2);
   lv_display_remove_event_cb_with_user_data(display, flushed, &flushes);
   lv_indev_delete(pointer);
   lv_timer_pause(refresh);
@@ -2451,6 +2484,7 @@ int main(int argc,char** argv) {
     queued_producer_content_refresh<2>();queued_producer_forecast_refresh<2>();
     maximum_profile_disjoint_replacements<2>();
   } else if(fifteen) {
+    buffered_grid_taps<0>();
     radar_frames_and_screen_off();
     hidden_state_does_not_redraw_home<0>();
     queued_image_refresh<0>();
@@ -2464,7 +2498,8 @@ int main(int argc,char** argv) {
     maximum_profile_disjoint_replacements<6>();
     maximum_climate_cache_replacements<6>();
   } else {
-    buffered_grid_taps();
+    buffered_grid_taps<8>();
+    switch_press_routing();
     dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();

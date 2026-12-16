@@ -1007,13 +1007,20 @@ template<size_t Slots>void profile(const DeviceUiLimits &limits) {
     assert(std::strcmp(lv_label_get_text(widgets[1].value),"21.4")==0);
     assert(std::strcmp(lv_label_get_text(widgets[1].unit),"C")==0);
     assert(lv_obj_has_state(widgets[1].button,LV_STATE_CHECKED));
-    click(widgets[1].button);assert(actions.toggles==1&&std::strcmp(actions.entity,"light.main")==0);
+    lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.toggles == 1 && std::strcmp(actions.entity, "light.main") == 0);
+    lv_obj_send_event(widgets[1].button, LV_EVENT_RELEASED, nullptr);
+    lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
+    assert(actions.toggles == 1);
     const auto child=fixture.store.card(0)->target;
     // A press begun on a root control must not trigger a child control when
     // CLICKED is delivered after the slot has been rebound.
     lv_obj_send_event(widgets[2].button,LV_EVENT_PRESSED,nullptr);assert(renderer.open_page(child));renderer.update_visible();
     lv_obj_send_event(widgets[2].button,LV_EVENT_CLICKED,nullptr);assert(actions.toggles==1);
-    click(widgets[2].button);assert(actions.toggles==2&&std::strcmp(actions.entity,"light.child")==0);
+    lv_obj_send_event(widgets[2].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.toggles == 2 && std::strcmp(actions.entity, "light.child") == 0);
+    lv_obj_send_event(widgets[2].button, LV_EVENT_CLICKED, nullptr);
+    assert(actions.toggles == 2);
     subscriptions.send("climate.room","","cool");subscriptions.send("climate.room","hvac_action","cooling");
     subscriptions.send("climate.room","supported_features","426");subscriptions.send("climate.room","target_temp_low","65");subscriptions.send("climate.room","target_temp_high","75");renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[4].value),"65.0-75.0")==0);
@@ -7370,7 +7377,11 @@ void confirmation_profile(const DeviceUiLimits& limits) {
     lv_refr_now(lv_display_get_default());
     const auto tap = [&](size_t slot) {
       const auto cpp = cpp_allocations, reservations = arena.allocations;
-      click(widgets[slot].button);
+      const auto confirmations = actions.confirmations, toggles = actions.toggles;
+      lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
+      assert(actions.confirmations == confirmations && actions.toggles == toggles);
+      lv_obj_send_event(widgets[slot].button, LV_EVENT_RELEASED, nullptr);
+      lv_obj_send_event(widgets[slot].button, LV_EVENT_CLICKED, nullptr);
       // LVGL allocates transient style-state/animation work for native input.
       // Admission allocates no C++/arena storage; settled view retention is
       // checked across the complete navigation cycle below.
@@ -7549,12 +7560,15 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     lv_refr_now(lv_display_get_default());
     for (size_t slot : {1u, 2u}) {
       const auto toggles = actions.toggles, commands = actions.commands;
+      // Switches submit on press. Scripts still need a click on the same connection.
+      const auto expected = toggles + (slot == 1 ? 1u : 0u);
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
+      assert(actions.toggles == expected && actions.commands == commands);
       reconnect();
       lv_obj_send_event(widgets[slot].button, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles && actions.commands == commands);
+      assert(actions.toggles == expected && actions.commands == commands);
       click(widgets[slot].button);
-      assert(actions.toggles + actions.commands == toggles + commands + 1);
+      assert(actions.toggles + actions.commands == expected + commands + 1);
     }
     for (size_t slot : {3u, 4u, 5u}) {
       const auto commands = actions.commands;
@@ -7597,7 +7611,7 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
       lv_obj_send_event(widgets[2].button, LV_EVENT_PRESSED, nullptr);
       reconnect();
       lv_obj_send_event(widgets[2].button, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == commands && actions.toggles == toggles);
+      assert(actions.commands == commands && actions.toggles == toggles + 1);
       assert(renderer.open_page(child));
       renderer.update_visible();
       lv_obj_update_layout(page);

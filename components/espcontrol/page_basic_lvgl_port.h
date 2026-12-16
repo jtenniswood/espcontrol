@@ -3130,10 +3130,17 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     port->click(*shell);
   }
-  // Only cards whose sole tap action is to open a panel belong here. In
-  // particular a fan direction, cover command or normal toggle waits for click.
-  static bool opens_panel_on_press(BasicCardKind kind) {
-    switch (kind) {
+  static bool activates_on_press(const BasicCardDefinition &card) {
+    if (card.confirmation) return false;
+    switch (card.kind) {
+      case BasicCardKind::TOGGLE: {
+        // Only the Switch card's supported domains. Legacy button entities
+        // also use TOGGLE but send a one-shot action on release.
+        const auto dot = card.entity.find('.');
+        if (dot == std::string_view::npos || dot + 1 == card.entity.size()) return false;
+        const auto domain = card.entity.substr(0, dot);
+        return domain == "switch" || domain == "light" || domain == "input_boolean" || domain == "fan";
+      }
       case BasicCardKind::LIGHT:
       case BasicCardKind::CLIMATE:
       case BasicCardKind::COVER:
@@ -3180,8 +3187,7 @@ class PageBasicLvglPort final:public PageRendererPort {
          shell->definition->definition.kind == BasicCardKind::IMAGE ||
          shell->definition->definition.confirmation))
       shell->gesture_connection = port->state_.connection_generation();
-    if (shell->definition && !shell->definition->definition.confirmation &&
-        opens_panel_on_press(shell->definition->definition.kind)) {
+    if (shell->definition && activates_on_press(shell->definition->definition)) {
       // Reuse the click checks after capturing the connection. click() consumes
       // the press token, including when both edges arrive in the same read.
       port->click(*shell);
