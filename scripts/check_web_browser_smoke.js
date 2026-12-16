@@ -2427,6 +2427,25 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     0,
     `${label}: unsupported artwork base URL field should not render`,
   );
+  await page.evaluate(() => window.__seedEspState([
+    { id: "text_sensor-home_assistant_artwork_endpoint_status", state: "Manual — http://ha.example.test:8123" },
+    { id: "text_sensor-home_assistant_artwork_endpoint_health", state: "Manual connection" },
+  ]));
+  assert.strictEqual(await endpointHealth.innerText(), "Manual connection");
+  const automaticPostsBefore = posts.length;
+  await homeAssistantSettingsCard.locator("#sp-set-ha-artwork-endpoint-mode").selectOption("Automatic");
+  assert.strictEqual(await endpointHealth.innerText(), "Checking connection");
+  assert.strictEqual(await endpointStatus.textContent(), "Home Assistant artwork endpoint: Discovering.");
+  await waitForPost(posts,
+    { domain: "select", name: "home_assistant_artwork_endpoint_mode", action: "set", option: "Automatic" },
+    `${label}: switch to automatic artwork check`,
+    automaticPostsBefore,
+  );
+  await setEndpointHealth("Connection checked");
+  assert(await endpointStatus.isVisible(), `${label}: connection check alone does not hide endpoint details`);
+  await setEndpointHealth("Images received");
+  assert(await endpointStatus.isHidden());
+  assert(await endpointHealth.locator(".mdi-check").isVisible());
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth + 1,
   );

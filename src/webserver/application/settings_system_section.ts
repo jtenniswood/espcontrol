@@ -580,6 +580,7 @@ export function createSettingsSystemSectionFeature(
             this.value = state.homeAssistantArtworkEndpointMode;
             postHomeAssistantArtworkEndpointMode(state.homeAssistantArtworkEndpointMode);
             syncHomeAssistantEndpointFields();
+            syncHomeAssistantArtworkEndpoint();
         });
         haModeField.appendChild(haModeSelect);
         homeAssistantSettingsBody.appendChild(haModeField);
@@ -601,10 +602,13 @@ export function createSettingsSystemSectionFeature(
         haHealth.append(haCheck, haHealthText);
         homeAssistantSettingsBody.append(haStatus, haHealth);
         function syncHomeAssistantArtworkEndpoint() {
-            const health = state.homeAssistantArtworkEndpointHealth;
-            const imagesReceived = health === "Images received";
+            const automatic = state.homeAssistantArtworkEndpointMode === "Automatic";
+            const endpoint = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);
+            const health = automatic && state.homeAssistantArtworkEndpointHealth === "Manual connection"
+                ? "Checking connection" : state.homeAssistantArtworkEndpointHealth;
+            const imagesReceived = automatic && health === "Images received";
             haStatus.hidden = imagesReceived;
-            haStatusOutput.textContent = formatHomeAssistantArtworkEndpointStatus(state.homeAssistantArtworkEndpointStatus);
+            haStatusOutput.textContent = automatic && endpoint.startsWith("Manual — ") ? "Discovering" : endpoint;
             haHealth.hidden = !health;
             haHealth.className = imagesReceived ? "sp-info-panel sp-success" : "";
             haCheck.hidden = !imagesReceived;
