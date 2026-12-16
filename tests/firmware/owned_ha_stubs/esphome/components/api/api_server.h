@@ -4,6 +4,18 @@
 #include <memory>
 #include <vector>
 #include "esphome/core/string_ref.h"
+#include "esphome/core/version.h"
+
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+namespace esphome {
+template<typename> struct Callback;
+template<typename T> struct Callback<void(T)> {
+  std::function<void(T)> fn;
+  template<typename F> static Callback create(F callback) { return {std::move(callback)}; }
+  void call(T value) const { fn(value); }
+};
+}  // namespace esphome
+#endif
 
 namespace esphome::api {
 struct APIServer;
@@ -47,19 +59,29 @@ struct APIServer {
   struct HomeAssistantStateSubscription {
     const char *entity_id;
     const char *attribute;
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+    Callback<void(StringRef)> callback;
+    bool once;
+    uint16_t entity_id_len;
+#else
     std::function<void(StringRef)> callback;
     bool once;
     std::unique_ptr<std::string> entity_id_dynamic_storage{};
     std::unique_ptr<std::string> attribute_dynamic_storage{};
+#endif
   };
   std::vector<HomeAssistantStateSubscription> subscriptions;
   std::vector<std::unique_ptr<APIConnection>> clients;
-  const auto &get_state_subs() const { return subscriptions; }
   const auto &active_clients() const { return clients; }
+#if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 12, 0)
+  const HomeAssistantStateSubscription *get_state_sub(size_t index) const;
+#else
+  const auto &get_state_subs() const { return subscriptions; }
   void subscribe_home_assistant_state(const char *entity, const char *attribute,
                                     std::function<void(StringRef)> &&callback) {
     subscriptions.push_back({entity, attribute, std::move(callback), false});
   }
+#endif
 };
 inline APIServer *global_api_server = nullptr;
 }  // namespace esphome::api

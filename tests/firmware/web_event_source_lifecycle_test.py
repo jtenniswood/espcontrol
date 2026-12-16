@@ -8,9 +8,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[2]
 header = (ROOT / "components/web_server_idf/web_server_idf.h").read_text()
 source = (ROOT / "components/web_server_idf/web_server_idf.cpp").read_text()
-classes = header.split("#ifdef USE_WEBSERVER\nclass AsyncEventSource;", 1)[1]
+classes = header.split("class AsyncEventSource;", 1)[1]
 classes = "class AsyncEventSource;" + classes.split("#endif  // USE_WEBSERVER", 1)[0]
-implementation = source.split("#ifdef USE_WEBSERVER\nAsyncEventSource::~", 1)[1]
+implementation = source.split("AsyncEventSource::~", 1)[1]
 implementation = "AsyncEventSource::~" + implementation.split("\n#endif\n\n#ifdef USE_WEBSERVER_OTA", 1)[0]
 
 harness = r'''

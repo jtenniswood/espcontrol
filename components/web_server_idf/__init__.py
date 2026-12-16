@@ -19,6 +19,10 @@ CONFIG_SCHEMA = cv.All(
 AUTO_LOAD = ["web_server"]
 
 
+def require_plain_http(_consumer: str) -> None:
+    """The EspControl web server always uses plain HTTP."""
+
+
 def _web_ota_source_filter(previous):
     # Keep the upstream schema/header and replace only the implementation that
     # lacks AsyncWebHandler's explicit cancellation hook.
