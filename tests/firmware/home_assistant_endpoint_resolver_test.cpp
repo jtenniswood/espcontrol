@@ -10,12 +10,15 @@ using namespace espcontrol::home_assistant_endpoint;
 struct FakeProbe : EndpointProbe {
   std::vector<std::string> calls;
   std::vector<bool> local_destination_required;
+  std::vector<EndpointProbeTarget> targets;
   std::deque<EndpointProbeResult> results;
   uint32_t generation{0};
   bool available{true};
-  bool start(const std::string &origin, uint32_t gen, bool require_local_destination) override {
+  bool start(const std::string &origin, uint32_t gen, bool require_local_destination,
+             EndpointProbeTarget target) override {
     if (!available) return false;
     calls.push_back(origin); local_destination_required.push_back(require_local_destination);
+    targets.push_back(target);
     generation = gen; return true;
   }
   bool take(EndpointProbeResult &result) override {
@@ -70,10 +73,38 @@ int main() {
   assert(resolver.origin().empty());
   resolver.accept_discovery({server}); resolver.loop(); // wrong instance => fallback only
   assert(probe.calls.back() == "http://10.20.30.41:8123");
+  assert(probe.targets.back() == EndpointProbeTarget::IMAGE);
+  probe.reply(EndpointProbeOutcome::RESPONSE, 404); resolver.loop();
+  assert(probe.targets.back() == EndpointProbeTarget::MANIFEST);
   probe.reply(EndpointProbeOutcome::RESPONSE, 404); resolver.loop();
   assert(resolver.source() == Source::FALLBACK && resolver.health() == "Connection failed");
   resolver.report_download(resolver.origin(), resolver.generation(), 200, true, false);
   assert(resolver.health() == "Images received"); // restricted manifest doesn't block images
+
+  FakeProbe switching_probe;
+  HomeAssistantEndpointResolver switching(&switching_probe);
+  switching.setup();
+  switching.configure("Manual", "http", 8123, "10.20.30.40", "manual.local");
+  switching.configure("Automatic", "http", 8123, "10.20.30.40", "manual.local");
+  assert(switching.origin() == "http://10.20.30.40:8123");
+  assert(switching.health() == "Checking connection");
+  switching.report_download(switching.origin(), switching.generation(), 200, true, false);
+  assert(switching.health() == "Checking connection"); // Preliminary route must not cancel discovery.
+  switching.loop(); // No mDNS on the host. The fallback is checked immediately.
+  switching.loop();
+  assert(switching_probe.targets == std::vector<EndpointProbeTarget>{EndpointProbeTarget::IMAGE});
+  switching_probe.reply(EndpointProbeOutcome::IMAGE_RECEIVED, 200);
+  switching.loop();
+  assert(switching.source() == Source::FALLBACK && switching.health() == "Images received");
+  switching.configure("Manual", "http", 8123, "10.20.30.40", "manual.local");
+  switching.configure("Automatic", "http", 8123, "10.20.30.40", "manual.local");
+  switching.loop(); switching.loop();
+  switching_probe.reply(EndpointProbeOutcome::RESPONSE, 404);
+  switching.loop();
+  assert(switching_probe.targets.back() == EndpointProbeTarget::MANIFEST);
+  switching_probe.reply(EndpointProbeOutcome::READY, 200);
+  switching.loop();
+  assert(switching.health() == "Connection checked");
 
   FakeProbe denied;
   HomeAssistantEndpointResolver access(&denied); access.setup();

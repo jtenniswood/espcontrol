@@ -7780,7 +7780,7 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   const char* cards[] = {
       "switch.pattern;Pattern;Auto;Auto;;;;;on_pattern=stripes",
       ";Pages;Auto;Auto;;;subpage;;",
-      "switch.plain;Plain;Auto;Auto;;;;;",
+      "switch.matching;Matching;Auto;Auto;;;;;card_off_color=64AD54",
       "switch.dark;Dark;Auto;Auto;;;;;card_active_color=custom,card_on_color=336699,on_pattern=stripes",
       "switch.pale;Pale;Auto;Auto;;;;;card_active_color=custom,card_on_color=EEDDCC,on_pattern=stripes",
       "switch.invalid;Plain;Auto;Auto;;;;;on_pattern=invalid"};
@@ -7828,7 +7828,7 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
     assert(renderer.prepare(store) && state.prepare(store));
     renderer.activate_prepared(store);
     state.activate_prepared(store);
-    for (const auto* entity : {"switch.pattern", "switch.plain", "switch.dark", "switch.pale", "switch.invalid"})
+    for (const auto* entity : {"switch.pattern", "switch.matching", "switch.dark", "switch.pale", "switch.invalid"})
       subscriptions.send(entity, "", "on");
     const auto verify = [&](size_t slot, bool pattern, uint32_t color) {
       auto* button = widgets[slot].button;
@@ -7842,11 +7842,25 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
         lv_obj_clear_state(button, LV_STATE_PRESSED);
       }
     };
+    const auto verify_matching = [&](bool checked) {
+      auto* button = widgets[2].button;
+      const auto color = [&](uint32_t rgb) {
+        return lv_color_hex(correct_display_color(rgb, theme.red_percent, theme.green_percent, theme.blue_percent));
+      };
+      const auto resting = color(checked ? active_card_color(0x64AD54) : 0x64AD54);
+      assert(lv_obj_has_state(button, LV_STATE_CHECKED) == checked);
+      assert(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN), resting));
+      lv_obj_add_state(button, LV_STATE_PRESSED);
+      assert(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN), color(0x4B823F)));
+      lv_obj_clear_state(button, LV_STATE_PRESSED);
+      assert(lv_color_eq(lv_obj_get_style_bg_color(button, LV_PART_MAIN), resting));
+    };
     const auto home = [&] {
       renderer.update_visible();
       lv_obj_update_layout(page);
       verify(0, true, theme.active);
       verify(2, false, theme.active);
+      verify_matching(true);
       verify(3, true, correct_display_color(0x336699, 80, 90, 70));
       verify(4, true, correct_display_color(0xEEDDCC, 80, 90, 70));
       verify(5, false, theme.active);
@@ -7863,6 +7877,10 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
       home();
     };
     home();
+    subscriptions.send("switch.matching", "", "off");
+    renderer.update_visible();
+    verify_matching(false);
+    subscriptions.send("switch.matching", "", "on");
     cycle();
     const auto cpp = cpp_allocations, metadata = arena.allocations, retained = arena.live,
                widget_bytes = lv_live_bytes, registrations = subscriptions.bindings.size();

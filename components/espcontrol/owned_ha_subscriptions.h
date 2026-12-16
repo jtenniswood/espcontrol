@@ -100,7 +100,7 @@ class OwnedHaSubscriptions {
       if (record.installed) continue;
       const char *attribute = record.names.data() + record.attribute_offset;
       Backend::subscribe(record.names.data(), *attribute ? attribute : nullptr,
-                         Callback(NativeCallback{record.token}));
+                         NativeCallback{record.token});
       record.installed = true;
       added = true;
     }
