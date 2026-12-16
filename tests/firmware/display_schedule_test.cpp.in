@@ -428,7 +428,11 @@ int main() {
     advance(100);
     assert(lvgl_paused && !lvgl_snow);
 
+    const int brightness_writes = backlight_apply_brightness.calls;
     touchscreen_press.execute();
+    assert(!lvgl_paused && active_page == home.obj);
+    advance(49);
+    assert(backlight_apply_brightness.calls == brightness_writes);
     advance(500);
     assert(!lvgl_paused);
     assert(controller.current_mode_is(DisplayMode::ACTIVE));
