@@ -13,6 +13,11 @@ type EntityDefinition = {
 
 const entityDefinitions = ENTITY_CATALOG.entities as unknown as Readonly<Record<string, EntityDefinition>>;
 
+export interface EntityPickerOptions {
+    readonly allRooms?: boolean;
+    readonly catalogQuery?: string;
+}
+
 export interface EntityStateDependencies {
     readonly actionCardStateEntity: ConfigConfirmationOptionsFeature["actionCardStateEntity"];
     readonly totalSlots: () => number;
@@ -312,20 +317,28 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             closeEntityDropdown(input);
             return;
         }
-        const remoteQuery = input._entityBrowsing ? "" : input.value.trim();
+        const catalogQuery = input._entityPickerOptions.catalogQuery;
+        const typedQuery = input._entityBrowsing ? "" : input.value.trim();
+        const remoteQuery = catalogQuery ?? typedQuery;
         const scroll = dropdown.scrollTop;
         const previousCount = scroll ? dropdown.querySelectorAll(".sp-entity-option").length : 0;
         input.removeAttribute("aria-activedescendant");
         dropdown.replaceChildren();
         scheduleEntitySearch(input, remoteQuery);
-        const query = remoteQuery.toLowerCase();
+        const query = typedQuery.toLowerCase();
         const area = entityArea(input);
-        const areas = [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
-        if (area && !areas.includes(area)) areas.unshift(area);
-        const allItems = entitySuggestions(input._entityDomains, query, input._entityIds);
-        const items = area ? allItems.filter(item => item.location === area) : allItems;
+        const catalogIds = input._entityIds;
+        const allItems = entitySuggestions(input._entityDomains, query, catalogIds);
+        // Before a scoped catalog responds, only offer remembered IDs with
+        // the expected prefix. The response can also contain renamed helpers.
+        const items = allItems.filter(item =>
+            (!area || item.location === area)
+            && (!catalogQuery || catalogIds || item.value.startsWith(catalogQuery)));
         const panelRoom = input._entityPanelRoom;
-        if (entityCatalog && (panelRoom || areas.length)) {
+        const areas = input._entityPickerOptions.allRooms ? []
+            : [...new Set(entitySuggestions(input._entityDomains).map(item => item.location).filter(Boolean))];
+        if (area && !areas.includes(area)) areas.unshift(area);
+        if (entityCatalog && !input._entityPickerOptions.allRooms && (panelRoom || areas.length)) {
             const room = document.createElement("select");
             room.setAttribute("aria-label", "Filter Home Assistant entities by room");
             room.className = "sp-entity-catalog-retry";
@@ -457,9 +470,11 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         dropdown.scrollTop = scroll;
         if (open) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
-    function attachEntitySuggestions(this: any, input?: any, domains?: any) {
+    function attachEntitySuggestions(this: any, input?: any, domains?: any, options: EntityPickerOptions = {}) {
         if (!input || input._entitySuggestionsAttached) return input;
         input._entityDomains = domains || [];
+        input._entityPickerOptions = options;
+        if (options.allRooms) input._entityRoomScope = "all";
         input._entitySuggestionsAttached = true;
         input._remoteEntityKey = "";
         // Build the wrapper after the caller attaches the field. Moving an
@@ -471,7 +486,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 input.value = input._entityValue;
                 input.select();
             }
-            if (entityCatalog && !input._entityRoomPending) {
+            if (entityCatalog && !options.allRooms && !input._entityRoomPending) {
                 input._entityRoomPending = true;
                 void entityCatalog.panelRoom().then(room => {
                     input._entityPanelRoom = room;
@@ -538,9 +553,9 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         });
         return input;
     }
-    function entityInput(this: any, id?: any, value?: any, placeholder?: any, domains?: any) {
+    function entityInput(this: any, id?: any, value?: any, placeholder?: any, domains?: any, options?: EntityPickerOptions) {
         var el: any = dependencies.textInput(id, value, placeholder);
-        return attachEntitySuggestions(el, domains);
+        return attachEntitySuggestions(el, domains, options);
     }
     function entityValue(this: any, input?: any) {
         if (!input)

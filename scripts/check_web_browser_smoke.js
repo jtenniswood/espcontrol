@@ -4719,7 +4719,33 @@ async function assertSpeakerGroupEditorAndPreview(page, posts, label) {
   await homeIconOption.click();
   await page.waitForSelector('.sp-main [data-slot="4"] .mdi-home', { state: "attached" });
   assert(await page.locator('.sp-main [data-slot="4"] .mdi-home').count(), `${label}: speaker group preview should use its selected icon`);
-  await helper.fill("");
+  const queries = [];
+  await page.route("**/api/v1/ha/entities/search?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.has("request_id")) {
+      const legacy = { entity_id: "sensor.speaker_group_2", name: "Speaker Group 2" };
+      const custom = { entity_id: "sensor.downstairs_audio", name: "Downstairs Audio" };
+      const entities = params.get("request_id") === "401" ? [legacy, custom]
+        : [{ entity_id: "sensor.office_current", name: "Office Current", area_name: "Office" }];
+      return route.fulfill({ json: { protocol_version: 1, entities, next_cursor: null } });
+    }
+    queries.push({ query: params.get("query"), field: params.get("field"), area: params.get("area") });
+    const requestId = params.get("query") === "sensor.speaker_group" ? 401 : 402;
+    return route.fulfill({ status: 202, json: { status: "pending", request_id: requestId } });
+  });
+  await helper.focus();
+  const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
+  await options.getByText("Downstairs Audio", { exact: true }).waitFor();
+  assert.deepStrictEqual(queries, [{ query: "sensor.speaker_group", field: "sensor", area: null }]);
+  assert.equal(await options.count(), 2, `${label}: browse includes suffixed and renamed groups`);
+  await helper.fill("sensor.speaker_group_2");
+  await page.waitForFunction(() =>
+    document.querySelectorAll(".sp-entity-dropdown.sp-open .sp-entity-option").length === 1
+    && !document.querySelector(".sp-entity-dropdown.sp-open .sp-entity-catalog-status"));
+  assert.deepStrictEqual(queries, [{ query: "sensor.speaker_group", field: "sensor", area: null }],
+    `${label}: typing filters the speaker list without searching unrelated sensors`);
+  await options.getByText("Speaker Group 2", { exact: true }).click();
+  await page.unroute("**/api/v1/ha/entities/search?*");
   await page.getByRole("button", { name: "Save" }).click();
   await waitForPost(
     posts,
@@ -4735,6 +4761,8 @@ async function assertSpeakerGroupEditorAndPreview(page, posts, label) {
     "Home",
     `${label}: speaker group should save the selected icon`,
   );
+  assert.match(String(saved?.value), /speaker_group_entity=sensor\.speaker_group_2/,
+    `${label}: selected discovery sensor is saved as its Home Assistant entity ID`);
   await page.waitForFunction(() => {
     var overlay = document.querySelector(".sp-settings-overlay");
     return overlay && !overlay.classList.contains("sp-visible");
