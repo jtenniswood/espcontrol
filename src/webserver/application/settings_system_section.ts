@@ -637,6 +637,12 @@ export function createSettingsSystemSectionFeature(
                 syncHomeAssistantArtworkEndpoint();
                 return;
             }
+            const health = state.homeAssistantArtworkEndpointHealth;
+            if (mode === "Automatic" && isCurrent() &&
+                (!health || health === "Checking connection" || health === "Manual connection")) {
+                state.homeAssistantArtworkEndpointHealth = "Check timed out. Refresh the page for the latest status.";
+                syncHomeAssistantArtworkEndpoint();
+            }
         }
         function syncHomeAssistantArtworkEndpoint() {
             const automatic = state.homeAssistantArtworkEndpointMode === "Automatic";
