@@ -1152,6 +1152,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(label) != LV_LABEL_LONG_DOT)
       lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
   }
+  // Pooled text is static, and LVGL cannot ellipsize static text: the dots mode
+  // only logs a warning and then cuts the line after a couple of glyphs, well
+  // before the box edge. Clipping is the one mode it can honour.
+  static void clip_text(lv_obj_t* label) {
+    if (lv_label_get_long_mode(label) != LV_LABEL_LONG_CLIP)
+      lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
+  }
   // Only a large number and a supporting line shown together need two text buffers.
   // Keep reservation and rendering in sync across all pages sharing these slots.
   static bool uses_numeric_sublabel(const BasicCardDefinition& card) {
@@ -1436,7 +1443,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_transform_scale_y(w.icon, reading_scale_y, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
       lv_obj_set_height(w.icon, reading_height);
-      ellipsize(w.icon);
+      clip_text(w.icon);
       write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
       lv_obj_align_to(w.icon, w.sensor_container, LV_ALIGN_TOP_LEFT, 0, value_height + CARD_SUBLABEL_GAP);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
@@ -1448,7 +1455,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
       lv_obj_set_height(w.icon, height);
-      ellipsize(w.icon);
+      clip_text(w.icon);
       write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
       lv_obj_align(w.icon, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);

@@ -8157,6 +8157,9 @@ void secondary_sensor_profile(const DeviceUiLimits& limits, bool with_reading_fo
         assert(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) == expected_font);
         assert(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) == expected_scale &&
                lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == expected_scale);
+        // Pooled text is static, so the line clips at the box edge; the dots mode
+        // LVGL cannot honour would cut it much earlier.
+        assert(lv_label_get_long_mode(widget.icon) == LV_LABEL_LONG_CLIP);
         if (!(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2))
           std::fprintf(stderr, "%s %s/%s: value=%d..%d icon=%d..%d label=%d..%d content=%d..%d\n",
                        limits.device_profile, scenario.order, scenario.precision, value_area.y1,
