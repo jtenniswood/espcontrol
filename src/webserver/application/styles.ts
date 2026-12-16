@@ -595,6 +595,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-mcp-status:empty{display:none}" +
         "#sp-mcp-guide{justify-self:start;color:var(--accent-hover);font-size:var(--text-sm);font-weight:600;text-underline-offset:3px}" +
         ".sp-info-panel .mdi{font-size:18px;color:var(--accent);line-height:1.1;flex:0 0 auto;margin-top:1px}" +
+        ".sp-info-panel.sp-success{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.25);color:#3dd68c}" +
+        ".sp-info-panel.sp-success .mdi{color:inherit}" +
         ".sp-info-panel a{color:var(--accent);font-weight:600;text-decoration:none}" +
         ".sp-info-panel a:hover{text-decoration:underline}" +
         "#sp-ha-artwork-endpoint-status code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--text);white-space:pre-wrap;overflow-wrap:anywhere}" +

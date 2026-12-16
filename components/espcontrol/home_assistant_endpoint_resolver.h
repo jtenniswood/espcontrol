@@ -60,6 +60,8 @@ class HomeAssistantEndpointResolver {
   [[maybe_unused]] bool rediscover_after_query_{false};
   bool selecting_{false}, probe_pending_{false}, healthy_{false};
   bool recovery_{false}, recovery_requested_{false};
+  bool check_image_{false};
+  EndpointProbeTarget probe_target_{EndpointProbeTarget::MANIFEST};
   size_t candidate_index_{0};
   std::vector<home_assistant_endpoint::ServiceRecord> records_;
   std::vector<home_assistant_endpoint::Candidate> candidates_;

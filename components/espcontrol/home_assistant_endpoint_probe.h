@@ -5,7 +5,8 @@
 
 namespace espcontrol {
 
-enum class EndpointProbeOutcome { READY, TRANSPORT, RESPONSE, ACCESS_DENIED, RESOURCE };
+enum class EndpointProbeTarget { MANIFEST, IMAGE };
+enum class EndpointProbeOutcome { READY, IMAGE_RECEIVED, TRANSPORT, RESPONSE, ACCESS_DENIED, RESOURCE };
 struct EndpointProbeResult {
   uint32_t generation{0};
   EndpointProbeOutcome outcome{EndpointProbeOutcome::TRANSPORT};
@@ -17,7 +18,8 @@ class EndpointProbe {
  public:
   virtual ~EndpointProbe() = default;
   virtual bool start(const std::string &origin, uint32_t generation,
-                     bool require_local_destination) = 0;
+                     bool require_local_destination,
+                     EndpointProbeTarget target = EndpointProbeTarget::MANIFEST) = 0;
   virtual bool take(EndpointProbeResult &result) = 0;
   virtual void shutdown() = 0;
 };
@@ -29,7 +31,8 @@ class EndpointProbeService : public EndpointProbe {
   EndpointProbeService();
   ~EndpointProbeService() override;
   bool start(const std::string &origin, uint32_t generation,
-             bool require_local_destination) override;
+             bool require_local_destination,
+             EndpointProbeTarget target = EndpointProbeTarget::MANIFEST) override;
   bool take(EndpointProbeResult &result) override;
   void shutdown() override;
  private:
