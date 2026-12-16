@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <limits>
 #include <string>
 #include <unordered_map>
@@ -25,6 +26,7 @@ uint32_t &ha_subscription_generation();
 #include "page_entity_coordinator_adapter.h"
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
+#include "panel_config_import.h"
 #include "theme_palette.h"
 using namespace espcontrol;using namespace espcontrol::pages;using namespace espcontrol::configuration;
 using ClimateTargetKind=climate::TargetKind;
@@ -67,6 +69,10 @@ int normalize_width_compensation_percent(int value){return value;}
 // @production-function climate_target_values_complete
 // @production-function climate_temperature_target_available
 // @production-function climate_modal_temperature_controls_enabled
+// @production-tab-types
+// @production-function climate_control_tab_from_token
+// @production-function climate_control_tab_supported
+// @production-function climate_control_visible_tabs
 // @production-function climate_clean_option_token
 // @production-function climate_hvac_service_value
 // @production-function climate_parse_options
@@ -157,12 +163,37 @@ struct Arena:PageArenaAllocator {
   void release(void *p,size_t size)override{assert(live.at(p)==size);live.erase(p);std::free(p);}
 };
 struct Fixture {
-  explicit Fixture(uint32_t generation=17) {
+  explicit Fixture(uint32_t generation=17, std::string_view subpage = {}, bool v2 = false) {
     const auto &limits=DEVICE_UI_PROFILES[8];PanelConfigWriter writer(document.data(),document.size());assert(writer.begin()==PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
-    const std::string text="climate.room;Den;Auto;Auto;;;climate_control;0;";
+    const std::string_view text = subpage.empty() ? "climate.room;Den;Auto;Auto;;;climate_control;0;" :
+                                                   ";Rooms;Auto;Auto;;;subpage";
     assert(writer.append_button(1,reinterpret_cast<const uint8_t *>(text.data()),text.size())==PanelConfigStatus::OK);
-    assert(writer.finish(&size)==PanelConfigStatus::OK);assert(PageStore::stage_v1(document.data(),size,limits,generation,storage.data(),storage.size(),&store)==PageStoreStatus::OK);
+    if (!subpage.empty()) {
+      assert(writer.append_subpage(1, reinterpret_cast<const uint8_t *>(subpage.data()),
+                                   subpage.size()) == PanelConfigStatus::OK);
+    }
+    assert(writer.finish(&size) == PanelConfigStatus::OK);
+    if (!v2) {
+      assert(PageStore::stage_v1(document.data(), size, limits, generation, storage.data(),
+                                 storage.size(), &store) == PageStoreStatus::OK);
+      return;
+    }
+
+    PanelConfigImportBounds bounds;
+    assert(panel_config_v1_to_v2_bounds(document.data(), size, &bounds) == PanelConfigImportStatus::OK);
+    std::vector<uint64_t> scratch((bounds.workspace_bytes + 7) / 8);
+    std::vector<uint8_t> converted(bounds.output_bytes);
+    size_t converted_size = 0;
+    assert(panel_config_v1_to_v2(document.data(), size, converted.data(), converted.size(),
+                                scratch.data(), scratch.size() * 8, &converted_size) ==
+           PanelConfigImportStatus::OK);
+    size_t workspace_size = 0;
+    assert(PageStore::v2_workspace_bytes(converted.data(), converted_size, &workspace_size) ==
+           PageStoreStatus::OK);
+    scratch.resize((workspace_size + 7) / 8);
+    assert(PageStore::stage_v2(converted.data(), converted_size, limits, generation, storage.data(),
+                               storage.size(), scratch.data(), workspace_size, &store) == PageStoreStatus::OK);
   }
   std::array<uint8_t,8192>document{};size_t size{0};alignas(std::max_align_t)std::array<uint8_t,32768>storage{};PageStore store;
 };
@@ -213,6 +244,52 @@ void registry_registration_bound() {
   delete_climate_control_context(first);assert(climate_control_ref_count()==0&&climate_control_refs()[0]==nullptr);
   coordinator.reclaim_unused_channels();
 }
+void assert_saved_subpage_tabs(std::string_view subpage, bool v2,
+                               std::initializer_list<ClimateControlTab> expected) {
+  Fixture fixture(17, subpage, v2);
+  const auto *page = fixture.store.page(fixture.store.card(0)->target);
+  assert(page && page->card_count == 1);
+
+  Arena arena;
+  PageCardDependencies source;
+  CoordinatorPageEntitySubscriptions subscriptions(coordinator, 16);
+  {
+    PageEntityStateRuntime state(source, arena, subscriptions, {64, 64, 8192});
+    assert(state.prepare(fixture.store));
+    state.activate_prepared(fixture.store);
+    values();
+
+    PageClimateModalStyle style;
+    style.resolve = [](void *, PageModalToken, const ParsedCfg &,
+                       cards::ClimateControlDriverEnvironment &) { return true; };
+    PageClimateModalPort port(arena, state, style, nullptr, [](void *, PageBindingToken) { return true; });
+    auto router = modal_test_router<ControlModalKind::CLIMATE>(port);
+    PageModalRuntime runtime(router);
+    assert(port.install(runtime));
+    assert(runtime.prepare(fixture.store));
+    runtime.activate_prepared(fixture.store);
+    assert(runtime.request_card({17, page->first_card}));
+    runtime.loop();
+    assert(ui.active && runtime.interactive(runtime.token()));
+    const auto tabs = climate_control_visible_tabs(ui.active);
+    assert(tabs.count == expected.size());
+    assert(std::equal(expected.begin(), expected.end(), tabs.tabs));
+  }
+  coordinator.reclaim_unused_channels();
+  assert(arena.live.empty() && coordinator.transport().bindings.empty());
+}
+
+void test_saved_subpage_tabs() {
+  using Tab = ClimateControlTab;
+  for (bool v2 : {false, true}) {
+    assert_saved_subpage_tabs("~B,1|HC,climate.room,Den,,,,,,climate_tabs=fan%257Ctemperature", v2,
+                              {Tab::FAN, Tab::TEMPERATURE});
+    assert_saved_subpage_tabs("~B,1|HC,climate.room,Den", v2, {Tab::TEMPERATURE, Tab::MODE, Tab::FAN});
+    assert_saved_subpage_tabs("1|climate.room:Den:Auto:Auto:::climate", v2,
+                              {Tab::TEMPERATURE, Tab::MODE, Tab::FAN});
+  }
+}
+
 void test_adapter() {
   assert(climate_format_tenths(std::numeric_limits<int>::min(),0)=="-214748365");
   assert(climate_format_tenths(std::numeric_limits<int>::max(),1)=="214748364.7");
@@ -392,4 +469,4 @@ void test_adapter() {
   }
   coordinator.reclaim_unused_channels();assert(arena.live.empty()&&coordinator.transport().bindings.empty());
 }
-int main(){lv_init();auto *display=lv_display_create(480,480);assert(display);lv_timer_pause(lv_display_get_refr_timer(display));registry_lifetime();registry_registration_bound();test_adapter();lv_display_delete(display);lv_deinit();assert(lv_live_bytes==0);}
+int main(){lv_init();auto *display=lv_display_create(480,480);assert(display);lv_timer_pause(lv_display_get_refr_timer(display));registry_lifetime();registry_registration_bound();test_adapter();test_saved_subpage_tabs();lv_display_delete(display);lv_deinit();assert(lv_live_bytes==0);}
