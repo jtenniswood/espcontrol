@@ -1,0 +1,31 @@
+# Toggle the fused LVGL mask path on the same firmware and dashboard.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-quarter-buffer.yaml
+
+external_components:
+  - source:
+      type: local
+      path: ../components
+    components: [v3_rounded_card_benchmark]
+
+v3_rounded_card_benchmark:
+
+esphome:
+  build_path: build/espcontrol-guition-esp32-p4-jc8012p4a1-v3-rounded-cards
+  includes:
+    - support/display_lvgl_mask_benchmark.h
+
+api:
+  actions:
+    - action: benchmark_mask_enable
+      variables:
+        enabled: bool
+      then:
+        - lambda: |-
+            espcontrol_benchmark_fast_mask_blend = enabled;
+            ESP_LOGI("mask_blend", "enabled=%d mask_pixels=%llu", enabled,
+                     static_cast<unsigned long long>(espcontrol_benchmark_mask_pixels));
+    - action: benchmark_mask_redraw
+      then:
+        - lambda: |-
+            lv_obj_invalidate(lv_display_get_screen_active(id(main_lvgl)->get_disp()));
