@@ -41,6 +41,11 @@ struct GridConfig {
   const lv_font_t *icon_font;
   const lv_font_t *sp_sensor_font;
   const lv_font_t *sp_large_sensor_font = nullptr;
+  // A Sensor card's second reading prints a value and the unit Home Assistant
+  // reports, so it needs its own font: the value fonts carry digits only, and a
+  // value font shrunk with a transform still measures at its full size.
+  const lv_font_t *sp_reading_font = nullptr;
+  const lv_font_t *sp_large_reading_font = nullptr;
   int large_sensor_unit_offset_percent = -10;
   const lv_font_t *media_title_font;
   const lv_font_t *media_control_title_font = nullptr;
@@ -109,6 +114,8 @@ inline DisplayProfile display_profile_from_grid_config(const GridConfig &cfg) {
   profile.fonts.icon = cfg.icon_font;
   profile.fonts.sensor = cfg.sp_sensor_font;
   profile.fonts.large_sensor = cfg.sp_large_sensor_font;
+  profile.fonts.reading = cfg.sp_reading_font;
+  profile.fonts.large_reading = cfg.sp_large_reading_font;
   profile.fonts.media_title = cfg.media_title_font;
   profile.fonts.media_control_title = cfg.media_control_title_font;
   profile.fonts.media_control_artist = cfg.media_control_artist_font;

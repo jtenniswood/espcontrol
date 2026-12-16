@@ -1,0 +1,9 @@
+# Reading glyph set for the Sensor card's second reading line.
+# The reading prints a value together with the unit Home Assistant reports, so
+# it needs more than the digits the sensor value fonts carry: the printable
+# ASCII set plus the symbols units are actually built from (µg/m³, hPa, Ω, %RH,
+# kWh and friends). Keep this a list of strings so wrapped YAML lines do not
+# inject duplicate space glyphs during parsing.
+- " "
+- "!\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+- "°µ³²¹⁰⁴⁵⁶⁷⁸⁹⁻⁺·‰′″×÷±½¼¾⁄√∞≈≤≥∆ΩÅ"

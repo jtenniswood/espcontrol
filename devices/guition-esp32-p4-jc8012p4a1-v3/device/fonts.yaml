@@ -112,3 +112,18 @@ font:
     glyphs:
       - "0123456789.-°/%"
       - ":"
+
+  # Sensor card second reading: two thirds of the value font, with the letters
+  # and unit symbols the number fonts leave out (kWh, m³, µg/m³, hPa).
+  - file: "gfonts://Roboto@Light"
+    id: font_number_reading
+    size: 35
+    bpp: 4
+    glyphs: !include ../../../common/assets/unit_glyphs.yaml
+
+  # The same reading beside a large sensor value
+  - file: "gfonts://Roboto@Light"
+    id: font_number_reading_large
+    size: 87
+    bpp: 2
+    glyphs: !include ../../../common/assets/unit_glyphs.yaml

@@ -84,6 +84,8 @@ page_device_theme(const PageNativeDeviceStyleProfile &profile,
   t.blue_percent = d.color.blue_percent;
   t.sensor_font = display_sensor_font(d);
   t.large_sensor_font = display_large_sensor_font(d);
+  t.reading_font = display_reading_font(d);
+  t.large_reading_font = display_large_reading_font(d);
   t.large_sensor_unit_offset_percent =
       display_large_sensor_unit_offset_percent(d);
   t.back_label = espcontrol_i18n("Back");

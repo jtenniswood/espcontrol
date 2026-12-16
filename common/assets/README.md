@@ -28,6 +28,8 @@ the right size on every device.
 | `font_text_large` | Larger supporting labels, only where needed |
 | `font_number_value` | Normal sensor/statistic values |
 | `font_number_value_large` | Large sensor/statistic values |
+| `font_number_reading` | Second reading under a normal sensor value |
+| `font_number_reading_large` | Second reading under a large sensor value |
 | `font_number_modal` | Large modal numeric values |
 | `font_number_clock` | Screensaver clock digits |
 
@@ -38,6 +40,15 @@ The old shared common font package was removed from normal device builds. Each
 device defines the style IDs it needs in `devices/*/device/fonts.yaml`, using
 device-specific sizes behind the same generic names. This avoids loading setup
 fonts that duplicate fonts already available on the device.
+
+The value fonts (`font_number_value`, `font_number_value_large`) carry digits and
+the few unit symbols their own layouts need, which keeps them small. Anything
+that prints a unit reported by Home Assistant needs a font with real text
+coverage: the Sensor card's second reading uses `font_number_reading` and
+`font_number_reading_large`, both built from
+[`unit_glyphs.yaml`](unit_glyphs.yaml) so `kWh`, `m³`, `µg/m³` and `hPa` have
+glyphs. Those two fonts are drawn at their own metrics, never scaled up from a
+value font, so the reading measures and wraps at the size it actually uses.
 
 Some icon roles intentionally use smaller glyph sets. `font_icon_main` carries
 the user-selectable icon picker glyphs. `font_icon_card` carries only the fixed
@@ -52,6 +63,7 @@ device unless the layout clearly needs an exception:
 | Relationship | Current rule |
 | --- | --- |
 | Large sensor numbers | About `2.5x` the normal sensor value font |
+| Second reading | `2/3` of the sensor value font it sits under |
 | Card icons | About `75%` of the main card icon font |
 | 720x720 square panel | Mostly `1.5x` the 480x480 square panel |
 

@@ -48,6 +48,8 @@ struct PageBasicTheme {
   uint32_t surface{0x212121},sensor_surface{0x212121},active{0xFF8C00},text{0xFFFFFF};
   int red_percent{100},green_percent{100},blue_percent{100};
   const lv_font_t *sensor_font{nullptr},*large_sensor_font{nullptr};
+  // Optional second-reading font: carries the unit letters the value fonts drop.
+  const lv_font_t *reading_font{nullptr},*large_reading_font{nullptr};
   std::string_view back_label{"Back"},empty_label{"Configure"},folder_label{"Subpage"};
   std::string_view temperature_unit{"°C"};
   PageCardTranslate translate{nullptr};
@@ -1407,22 +1409,36 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (value_reading) {
       // The second reading sits under the value, at two thirds of its size, so the
-      // title keeps the bottom line every other card uses. The offset follows the
-      // value font instead of the measured row: a font change only reaches the
-      // value row on the next layout pass, and aligning to that stale height would
-      // draw the reading over the number.
-      const int height = value_font ? value_font->line_height : 16;
-      lv_obj_set_style_text_font(w.icon, value_font, LV_PART_MAIN);
+      // title keeps the bottom line every other card uses. Its own font carries the
+      // unit letters the value fonts leave out, and it lays out at real metrics:
+      // a value font shrunk with a transform still measures at its full size, so
+      // the drawing was clipped even though it was scaled down. Without a reading
+      // font the value font stays, shrunk exactly as it always was.
+      const auto* reading_font = (large && theme_.large_reading_font)
+                                     ? theme_.large_reading_font
+                                     : (theme_.reading_font ? theme_.reading_font : value_font);
+      // The offset follows the value font instead of the measured row: a font
+      // change only reaches the value row on the next layout pass, and aligning to
+      // that stale height would draw the reading over the number.
+      const int value_height = value_font ? value_font->line_height : 16;
+      const int reading_height = reading_font ? reading_font->line_height : 16;
+      lv_obj_set_style_text_font(w.icon, reading_font, LV_PART_MAIN);
       lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
-      if (lv_obj_get_style_transform_scale_x(w.icon, LV_PART_MAIN) != VALUE_READING_SCALE)
-        lv_obj_set_style_transform_scale_x(w.icon, VALUE_READING_SCALE, LV_PART_MAIN);
-      if (lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) != VALUE_READING_SCALE)
-        lv_obj_set_style_transform_scale_y(w.icon, VALUE_READING_SCALE, LV_PART_MAIN);
+      // A borrowed value font is shrunk; a reading font keeps the icon slot's own
+      // scale, so leaving the reading mode needs no scale repair either.
+      const int32_t reading_scale_x =
+          reading_font == value_font ? VALUE_READING_SCALE : s.icon_scale_x;
+      const int32_t reading_scale_y =
+          reading_font == value_font ? VALUE_READING_SCALE : s.icon_scale_y;
+      if (lv_obj_get_style_transform_scale_x(w.icon, LV_PART_MAIN) != reading_scale_x)
+        lv_obj_set_style_transform_scale_x(w.icon, reading_scale_x, LV_PART_MAIN);
+      if (lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) != reading_scale_y)
+        lv_obj_set_style_transform_scale_y(w.icon, reading_scale_y, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
-      lv_obj_set_height(w.icon, height);
+      lv_obj_set_height(w.icon, reading_height);
       ellipsize(w.icon);
       write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
-      lv_obj_align_to(w.icon, w.sensor_container, LV_ALIGN_TOP_LEFT, 0, height + CARD_SUBLABEL_GAP);
+      lv_obj_align_to(w.icon, w.sensor_container, LV_ALIGN_TOP_LEFT, 0, value_height + CARD_SUBLABEL_GAP);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (s.numeric_sublabel) {

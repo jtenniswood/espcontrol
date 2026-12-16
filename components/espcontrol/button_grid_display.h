@@ -12,6 +12,8 @@ struct DisplayFontRoles {
   const lv_font_t *icon = nullptr;
   const lv_font_t *sensor = nullptr;
   const lv_font_t *large_sensor = nullptr;
+  const lv_font_t *reading = nullptr;
+  const lv_font_t *large_reading = nullptr;
   const lv_font_t *media_title = nullptr;
   const lv_font_t *media_control_title = nullptr;
   const lv_font_t *media_control_artist = nullptr;
@@ -170,6 +172,17 @@ inline const lv_font_t *display_sensor_font(const DisplayProfile &profile) {
 
 inline const lv_font_t *display_large_sensor_font(const DisplayProfile &profile) {
   return profile.large_numbers.font;
+}
+
+// The reading font is optional: a device that does not define one keeps drawing
+// the second reading with the value font, shrunk by the caller.
+inline const lv_font_t *display_reading_font(const DisplayProfile &profile) {
+  return profile.fonts.reading;
+}
+
+inline const lv_font_t *display_large_reading_font(const DisplayProfile &profile) {
+  return profile.fonts.large_reading ? profile.fonts.large_reading
+                                     : profile.fonts.reading;
 }
 
 inline int display_large_sensor_unit_offset_percent(const DisplayProfile &profile) {

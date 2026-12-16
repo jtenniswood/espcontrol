@@ -2885,6 +2885,10 @@ PageTimezoneSelection test_timezone_resolve(void*, std::string_view option, time
   return {id, id == "Asia/Kathmandu" ? "GMT-5:45" : id == "Pacific/Chatham" ? "GMT-12:45" : "UTC0"};
 }
 const lv_font_t* calendar_large_font();
+// Device profiles define a second-reading font of their own; the fixture stands
+// in with distinct faces so the renderer's choice is observable.
+const lv_font_t* reading_font();
+const lv_font_t* reading_font_large();
 template <size_t Slots>
 void clock_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, Fixture::ClockCards{});
@@ -3422,6 +3426,18 @@ void calendar_profile(const DeviceUiLimits& limits) {
 const lv_font_t* calendar_large_font() {
   static lv_font_t font = lv_font_montserrat_14;
   font.line_height = 28;
+  return &font;
+}
+
+const lv_font_t* reading_font() {
+  static lv_font_t font = lv_font_montserrat_14;
+  font.line_height = 20;
+  return &font;
+}
+
+const lv_font_t* reading_font_large() {
+  static lv_font_t font = lv_font_montserrat_14;
+  font.line_height = 40;
   return &font;
 }
 template <size_t Slots>
@@ -7956,8 +7972,11 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
 // The card keeps its own reading as the large number, shows the second reading as
 // the small line beneath the title and must not inherit the stacked-reading
 // geometry (bottom-aligned, dimmed value row) from an earlier paint.
+// `with_reading_font` covers both firmware generations: a profile that defines the
+// second-reading font draws the line at its own metrics, and a profile without one
+// keeps the value font shrunk to two thirds.
 template <size_t Slots>
-void secondary_sensor_profile(const DeviceUiLimits& limits) {
+void secondary_sensor_profile(const DeviceUiLimits& limits, bool with_reading_font = true) {
   struct Scenario {
     const char* order;
     const char* precision;
@@ -7978,6 +7997,15 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
       {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25", "22", "°C", "Lisa", "47 %", false},
       {"1", "1", "secondary_entity=sensor.humidity,secondary_unit=%25,secondary_precision=1", "22.4", "°C",
        "Lisa", "47.0 %", false},
+      // Unit letters live outside the value fonts' digit set, so the reading needs
+      // its own font to draw them at all.
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=kWh", "22", "°C", "Lisa", "47 kWh", false},
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=kWh,secondary_precision=1", "22", "°C", "Lisa",
+       "47.0 kWh", false},
+      // A 2x2 card draws the value with the large font, so the reading uses its
+      // large face instead of the small one.
+      {"1b", "", "secondary_entity=sensor.humidity,large_numbers,secondary_unit=kWh", "22", "°C", "Lisa",
+       "47 kWh", false},
       {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25,card_off_color=3E8AC7", "22", "°C",
        "Lisa", "47 %", false},
       {"1", "", "", "22", "°C", "Lisa", "", false},
@@ -8029,6 +8057,10 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
     PageBasicTheme theme;
     theme.sensor_font = &lv_font_montserrat_14;
     theme.large_sensor_font = calendar_large_font();
+    if (with_reading_font) {
+      theme.reading_font = reading_font();
+      theme.large_reading_font = reading_font_large();
+    }
     theme.surface = 0x111111;
     theme.sensor_surface = 0x222222;
     Actions<Slots> actions;
@@ -8101,11 +8133,30 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
       assert(second_entity == (dual ? 2u : 0u) && second_unit == (dual ? 1u : 0u));
       if (dual) {
         // The reading follows the value at two thirds of its size; the title keeps
-        // the bottom line, as on every other card.
+        // the bottom line, as on every other card. A dedicated reading font already
+        // has that size and lays out at real metrics, so it is drawn unscaled; the
+        // value font is still shrunk by a transform when no reading font exists.
         const auto* value_font = lv_obj_get_style_text_font(widget.value, LV_PART_MAIN);
-        assert(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) == value_font);
-        assert(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) == 171 &&
-               lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == 171);
+        const auto* expected_font = value_font;
+        int32_t expected_scale = 171;
+        if (with_reading_font) {
+          expected_font = value_font == theme.large_sensor_font ? theme.large_reading_font
+                                                               : theme.reading_font;
+          expected_scale = 256;
+        }
+        if (lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) != expected_font ||
+            lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) != expected_scale ||
+            lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) != expected_scale)
+          std::fprintf(stderr, "%s %s/%s: reading font=%p expected=%p scale=%d/%d expected=%d\n",
+                       limits.device_profile, scenario.order, scenario.precision,
+                       static_cast<const void*>(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN)),
+                       static_cast<const void*>(expected_font),
+                       static_cast<int>(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN)),
+                       static_cast<int>(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN)),
+                       static_cast<int>(expected_scale));
+        assert(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) == expected_font);
+        assert(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) == expected_scale &&
+               lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == expected_scale);
         if (!(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2))
           std::fprintf(stderr, "%s %s/%s: value=%d..%d icon=%d..%d label=%d..%d content=%d..%d\n",
                        limits.device_profile, scenario.order, scenario.precision, value_area.y1,
@@ -8134,7 +8185,7 @@ void secondary_sensor_profile(const DeviceUiLimits& limits) {
                        limits.device_profile, scenario.order, scenario.precision, scenario.options,
                        lv_label_get_text(widget.icon), scenario.supporting);
         assert(std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) == 0);
-        assert(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == 171);
+        assert(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == expected_scale);
       }
       renderer.retire_active();
       state.retire_active();
@@ -8205,10 +8256,22 @@ int main() {
     }
     if (family && std::strcmp(family, "secondary_sensor") == 0) {
       switch (limits.slot_count) {
-        case 6: secondary_sensor_profile<6>(limits); break;
-        case 9: secondary_sensor_profile<9>(limits); break;
-        case 15: secondary_sensor_profile<15>(limits); break;
-        case 20: secondary_sensor_profile<20>(limits); break;
+        case 6:
+          secondary_sensor_profile<6>(limits);
+          secondary_sensor_profile<6>(limits, false);
+          break;
+        case 9:
+          secondary_sensor_profile<9>(limits);
+          secondary_sensor_profile<9>(limits, false);
+          break;
+        case 15:
+          secondary_sensor_profile<15>(limits);
+          secondary_sensor_profile<15>(limits, false);
+          break;
+        case 20:
+          secondary_sensor_profile<20>(limits);
+          secondary_sensor_profile<20>(limits, false);
+          break;
         default: assert(false);
       }
       continue;
@@ -8813,6 +8876,8 @@ int main() {
       case 6:
         profile<6>(limits);
         secondary_sensor_profile<6>(limits);
+        // A profile that defines no reading font keeps the shrunk value-font line.
+        secondary_sensor_profile<6>(limits, false);
         input_epoch_profile<6>(limits);
         screen_lock_profile<6>(limits);
         confirmation_profile<6>(limits);
