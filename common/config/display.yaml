@@ -6,6 +6,10 @@
 # =============================================================================
 
 globals:
+  - id: s3_retained_dashboard_rotation
+    type: int
+    initial_value: '-1'
+
   - id: card_curve_medium_default_migrated
     type: bool
     restore_value: yes

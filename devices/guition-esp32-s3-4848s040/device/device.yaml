@@ -451,11 +451,6 @@ display:
 # ---------------------------------------------------------------------------
 # LVGL base (display binding, must be before any page definitions)
 # ---------------------------------------------------------------------------
-globals:
-  - id: s3_retained_dashboard_rotation
-    type: int
-    initial_value: '-1'
-
 lvgl:
   id: main_lvgl
   # Keep LVGL after WiFi and after the display driver.
