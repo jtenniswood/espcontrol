@@ -611,6 +611,16 @@ public:
         return true;
     return false;
   }
+  bool has_local_relay_control() const override {
+    if (!navigation_ready())
+      return false;
+    const auto& store = active();
+    return first_display_card([&](const CardDefinition &card, CardId) {
+      return store.field(card, CardField::TYPE) == "internal" &&
+             state_.relay_provider.can_control(store.field(card, CardField::ENTITY),
+                                               !PageLocalRelayRuntime::toggle(store, card));
+    }) != NO_CARD;
+  }
   int subpage_slot() const override {
     const auto *page = active().page(active_page());
     const auto *owner =

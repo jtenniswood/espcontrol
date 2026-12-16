@@ -58,7 +58,12 @@ void send_turn_on_action(const std::string& e) { ha_send_entity_action(e,"homeas
 void send_turn_off_action(const std::string& e) { ha_send_entity_action(e,"homeassistant.turn_off"); }
 void send_action_card_action(const ParsedCfg& p) { ha_send_entity_action(p.entity,p.sensor.c_str()); }
 void send_local_action(const std::string&) { ++sends; }
-void send_internal_relay_action(const ParsedCfg&) { ++sends; }
+static size_t relay_toggles=0, relay_pulses=0;
+void send_internal_relay_action(const ParsedCfg& config) {
+  assert(config.entity == "relay_1");
+  if (card_runtime_internal_push_mode(config.sensor)) ++relay_pulses;
+  else ++relay_toggles;
+}
 void send_webhook_action(const ParsedCfg&) { ++sends; }
 bool send_slider_action(const std::string& e,int,bool) { return ha_send_entity_action(e,"percent"); }
 bool send_numeric_slider_action(const std::string& e,double,const espcontrol::number_slider::Metadata&) { return ha_send_entity_action(e,"number"); }
@@ -309,7 +314,8 @@ struct Platform : PageNativeScenePlatform {
 struct Document {
   std::array<uint8_t,65536> bytes{}; size_t size{0};
   explicit Document(const DeviceUiLimits& profile, const char* last="number.room;Level;Auto;Auto;;;slider;;",
-                    const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr) {
+                    const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr,
+                    const char* child_override=nullptr) {
     PanelConfigWriter writer(bytes.data(),bytes.size()); assert(writer.begin()==PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
     std::string rows[]={
@@ -328,7 +334,8 @@ struct Document {
       const std::string row=i+1==count?last:rows[i];
       assert(writer.append_button(i+1,reinterpret_cast<const uint8_t*>(row.data()),row.size())==PanelConfigStatus::OK);
     }
-    const std::string child="~B,1,2,3|,switch.child,Child toggle,Auto,Auto,,,,|HC,climate.child,Child climate,Auto,Auto,,,,|S,local_value,Local,Auto,Auto,local,,1,";
+    const std::string child = child_override ? child_override
+        : "~B,1,2,3|,switch.child,Child toggle,Auto,Auto,,,,|HC,climate.child,Child climate,Auto,Auto,,,,|S,local_value,Local,Auto,Auto,local,,1,";
     assert(writer.append_subpage(2,reinterpret_cast<const uint8_t*>(child.data()),child.size())==PanelConfigStatus::OK);
     const std::string order=profile.slot_count<9?"1,2,3,4,5,6":root_order;
     assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"),12,reinterpret_cast<const uint8_t*>(order.data()),order.size())==PanelConfigStatus::OK);
@@ -471,6 +478,65 @@ void auto_light_icons() {
     assert(icon_content.x1 + (active ? on.ofs_x : off.ofs_x) == button_content.x1);
   }
 }
+
+template<size_t ProfileIndex>
+void local_relay_input_during_ha_outage() {
+  const auto& limits = DEVICE_UI_PROFILES[ProfileIndex];
+  ProfileHarness<ProfileIndex> h;
+  h.apply(Document(limits));
+  assert(!h.scene->has_local_relay_control());
+  h.apply(Document(limits, "removed_relay;Missing;Auto;Auto;;;internal;;"), 18);
+  assert(!h.scene->has_local_relay_control());
+
+  constexpr const char* pulse = "relay_1;Pulse;Auto;Auto;push;;internal;;";
+  h.apply(Document(limits, pulse, "1,2,3,4,5,6,7,8,"), 19);
+  assert(!h.scene->has_local_relay_control());
+  h.apply(Document(limits, pulse, "1w,9,3,4,5,6,7,8,"), 20);
+  assert(!h.scene->has_local_relay_control());
+
+  constexpr const char* child_relay = "~B,1|I,relay_1,Local,Auto,Auto,,,,";
+  h.apply(Document(limits, "", "1,2,3,4,5,6,7,8,", nullptr, child_relay), 21);
+  assert(h.scene->has_local_relay_control());
+  h.apply(Document(limits, "", "1,,3,4,5,6,7,8,", nullptr, child_relay), 22);
+  assert(!h.scene->has_local_relay_control());
+
+  const Document doc(limits, pulse, "1,2,3,4,5,6,7,8,9",
+                     "relay_1;Local;Auto;Auto;;;internal;;");
+  h.apply(doc, 23);
+  assert(h.scene->has_local_relay_control());
+  const auto ha_actions = sends;
+  const auto toggles = relay_toggles;
+  const auto pulses = relay_pulses;
+  online = false;
+  ++connection;
+  // The warning covers the dashboard until the user returns to it.
+  h.platform.shown = false;
+  h.scene->loop();
+  click(h.widgets[0].button);
+  h.scene->loop();
+  assert(relay_toggles == toggles);
+
+  h.platform.shown = true;
+  h.scene->loop();
+  click(h.widgets[0].button);
+  click(h.widgets[8].button);
+  h.scene->loop();
+  h.scene->loop();
+  assert(relay_toggles == toggles + 1 && relay_pulses == pulses + 1);
+
+  assert(h.scene->navigate("slot:2"));
+  h.scene->loop();
+  click(h.widgets[1].button); // Home Assistant switch on the child page.
+  h.scene->loop();
+  assert(sends == ha_actions);
+  online = true;
+  ++connection;
+  h.scene->loop();
+  click(h.widgets[1].button);
+  h.scene->loop();
+  assert(sends == ha_actions + 1 && sent_entity == "switch.child");
+}
+
 void switch_press_routing() {
   for (const auto* entity : {"input_boolean.helper", "fan.desk", "button.legacy"}) {
     const bool button = std::string_view(entity) == "button.legacy";
@@ -2462,6 +2528,8 @@ int main(int argc,char** argv) {
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(subpage_modes) {
+    local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
+    local_relay_input_during_ha_outage<8>();  // Guition 4848S040
     subpage_indicator_presets();
     rainfall_forecast_reading();
     subpage_card_modes<0>();

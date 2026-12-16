@@ -100,6 +100,7 @@ class PageESPHomeLocalSensorProvider : public PageLocalSensorProvider {
 class PageInternalRelayProvider : public PageLocalRelayProvider {
  public:
   PageLocalRelaySnapshot read(std::string_view) const override { return {false, "Relay"}; }
+  bool can_control(std::string_view key, bool) const { return key == "relay_1"; }
 };
 }  // namespace espcontrol::pages
 struct CalendarBase {
