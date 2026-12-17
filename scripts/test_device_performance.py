@@ -29,6 +29,15 @@ HOST = re.compile(r"[a-zA-Z0-9_.:\[\]-]+")
 NAME = re.compile(r"[a-z][a-z0-9_]{0,39}")
 
 
+class InteractionFailure(ValueError):
+    """An interaction failed after the runner verified the starting view."""
+
+    def __init__(self, step, kind, message):
+        super().__init__(f"{step}: {message}")
+        self.step = step
+        self.kind = kind
+
+
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
@@ -323,14 +332,16 @@ async def run_panel(args, fixture, directory, report):
                     raw.write(json.dumps({"step": name, "repeat": repeat, "trace": trace}) + "\n")
                     raw.flush()
                     frame = await asyncio.to_thread(Frame, probe)
+                    if trace["status"] != "complete" or trace["blocked_actions"]:
+                        raise ValueError(f"{name}: trace was interrupted or attempted an action outside the test fixture")
                     if repeat == 0 or frame.geometry != fixture["geometry"] or not frame.check(step["after"]):
                         frame.save(directory / f"{repeat:03}-{name}-after.png")
                     if frame.geometry != fixture["geometry"] or not frame.check(step["after"]):
-                        raise ValueError(f"{name}: resulting view does not match its pixel checks")
+                        raise InteractionFailure(name, "unexpected_view", "resulting view does not match its pixel checks")
                     try:
                         metrics = extract_metrics(step, trace)
                     except ValueError as exc:
-                        raise ValueError(f"{name}: {exc}") from exc
+                        raise InteractionFailure(name, "interaction_failed", str(exc)) from exc
                     if repeat:
                         for key, value in metrics.items():
                             measurements[name][key].append(value)
@@ -483,6 +494,9 @@ def main(argv=None):
                                     if result == "pass" or result in results)
     except KeyboardInterrupt:
         report["error"] = "Run interrupted."
+    except InteractionFailure as exc:
+        report["error"] = str(exc)
+        report["interaction_failure"] = {"step": exc.step, "kind": exc.kind}
     except (OSError, ValueError, KeyError, TypeError, ImportError, AttributeError) as exc:
         report["error"] = str(exc) or type(exc).__name__
     except Exception as exc:
