@@ -128,14 +128,31 @@ void profile(const DeviceUiLimits &limits) {
     assert(prepare_basic_card(wifi.store, 0, qr, &text));
     assert(qr.kind == BasicCardKind::WIFI_QR && qr.qr_tile == (std::strcmp(type, "wifi_qr_card") == 0));
     assert(qr.qr_payload() == "WIFI:T:nopass;S:Guest;H:false;;" && qr.icon == "Wifi");
-    assert(qr.label.empty() && std::strcmp(qr.default_label, "Connect") == 0 && qr.push_feedback);
+    assert(qr.label.empty() && qr.default_label_is_key && qr.push_feedback);
     assert(!qr.active_color && qr.sensor.empty() && qr.unit.empty());
     assert(qr.qr_payload().data() >= text.text.data() &&
            qr.qr_payload().data() < text.text.data() + text.used);
+
+    PageCardDependencies dependencies;
+    Arena arena;
+    Subscriptions subscriptions;
+    PageEntityStateRuntime state(dependencies, arena, subscriptions, {32, 32, 2048});
+    const auto translate = [](const char* label) { return espcontrol_i18n(label); };
+    assert(read_basic_card(qr, {17, 0}, state, 1, "°C", translate).label == "Connect");
+    set_espcontrol_language("de");
+    assert(read_basic_card(qr, {17, 0}, state, 1, "°C", translate).label == "Verbinden");
+
+    Fixture unnamed(limits, std::string("switch.guest;;;;;;") + type +
+                               ";;ssid64=R3Vlc3Q,security=open");
+    assert(prepare_basic_card(unnamed.store, 0, qr, &text));
+    assert(read_basic_card(qr, {17, 0}, state, 1, "°C", translate).label == "Verbinden");
+
     Fixture invalid(limits,
                     std::string("switch.guest;Custom;Auto;Auto;;;") + type + ";;ssid64=bad,security=WPA");
     assert(prepare_basic_card(invalid.store, 0, qr, &text) && qr.qr_payload().empty() &&
            qr.label == "Custom");
+    assert(read_basic_card(qr, {17, 0}, state, 1, "°C", translate).label == "Custom");
+    set_espcontrol_language("en");
     assert(!prepare_basic_card(wifi.store, 0, qr));
   }
 
