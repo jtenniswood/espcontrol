@@ -40,15 +40,19 @@ For `/flash-displays` with no extra target, or for `all`, flash in this sequence
 
 ## YAML Selection
 
-Use `dev.yaml` by default. If the user names another YAML file, use that file instead.
+Use `dev.yaml` by default. For OTA to the paired 10-inch V3 at `192.168.6.103`,
+use `builds/guition-esp32-p4-jc8012p4a1-v3.factory.yaml` by default. The factory
+profile uses the panel's saved Wi-Fi configuration and encrypted Home Assistant
+pairing. A development build uses a plaintext API and disconnects an existing
+encrypted Home Assistant entry. If the user names a YAML file, use that file instead.
 
 - If the user explicitly says `dev`, `dev file`, or `dev.yaml`, use `dev.yaml` instead.
 - If the user gives a bare filename such as `esphome.yaml`, resolve it inside the selected display's config directory.
 - If the user gives a repo-relative path such as `devices/guition-esp32-p4-jc8012p4a1/esphome.yaml`, resolve it from the repository root.
 - For the 7-inch panel at `192.168.6.102`, or an ambiguous/default 7-inch request, require the selected YAML to resolve inside `devices/guition-esp32-p4-jc1060p470-v2`, which is the V2 configuration. Allow the V1 directory only when the user explicitly requests V1 and supplies a different OTA target or explicitly requests USB; otherwise stop and clarify instead of flashing it.
-- For the 10-inch panel at `192.168.6.103`, or an ambiguous/default 10-inch request, require the selected YAML to resolve inside `devices/guition-esp32-p4-jc8012p4a1-v3`, which is the V3 configuration. Allow the V1 or V2 directories only when the user explicitly requests that version and supplies a different OTA target or explicitly requests USB; otherwise stop and clarify instead of flashing it.
+- For the 10-inch panel at `192.168.6.103`, or an ambiguous/default 10-inch request, use the V3 factory profile above or a YAML file inside `devices/guition-esp32-p4-jc8012p4a1-v3`. Allow the V1 or V2 directories only when the user explicitly requests that version and supplies a different OTA target or explicitly requests USB; otherwise stop and clarify instead of flashing it.
 - Only use YAML files inside this repository. If the selected file does not exist, ask for the correct file instead of guessing.
-- Use the required local secrets file described below. Do not create secret values or print, modify, copy, or commit the file contents.
+- For YAML files that use local Wi-Fi secrets, use the required local secrets file described below. Do not create secret values or print, modify, copy, or commit the file contents.
 
 ## Secrets File
 
@@ -91,8 +95,8 @@ Never display the secrets file, include its contents in command output, or add i
    - Flash the currently selected worktree and branch. Do not switch branches or pull another branch as part of flashing.
    - If the worktree is dirty, do not revert or commit unrelated changes. Tell the user the flash will use the current local checkout as-is.
 2. Resolve the requested display names from the device map. If the user invoked `/flash-displays` without naming a display, resolve it as `all`. If the request is ambiguous, ask one short clarification.
-3. Resolve the YAML file from the user's request. If none is provided, use `dev.yaml`.
-4. Prepare and verify the required local `secrets.yaml` symlink in each selected display's config directory by following the Secrets File section. Do not print or commit the secrets.
+3. Resolve the transport, target, and YAML file using the device map and YAML Selection above.
+4. For development YAML files, prepare and verify the local `secrets.yaml` symlink in the selected display's config directory by following the Secrets File section. Do not print or commit the secrets.
 5. Resolve OTA targets from an explicit user-supplied target first, then from the device's default hard-coded target. If a needed OTA target is missing, ask for that target or ask whether to use USB.
 6. If the user says `USB`, `over USB`, `use USB`, `local`, or similar, use USB for the selected display instead of OTA.
    - For a single display, use that display's config directory and the USB target.
@@ -133,9 +137,9 @@ python3 ../../scripts/local_esphome.py dev.yaml run --device 192.168.6.102 --no-
 cd "$REPO_ROOT/devices/guition-esp32-p4-jc1060p470-v2"
 python3 ../../scripts/local_esphome.py dev.yaml run --device /dev/cu.usbmodem201301 --no-logs
 
-# 10-inch P4 V3 over OTA
-cd "$REPO_ROOT/devices/guition-esp32-p4-jc8012p4a1-v3"
-python3 ../../scripts/local_esphome.py dev.yaml run --device 192.168.6.103 --no-logs
+# Paired 10-inch P4 V3 over OTA
+cd "$REPO_ROOT"
+python3 scripts/local_esphome.py builds/guition-esp32-p4-jc8012p4a1-v3.factory.yaml run --device 192.168.6.103 --no-logs
 
 # 10-inch P4 V3 over USB, only when explicitly requested
 cd "$REPO_ROOT/devices/guition-esp32-p4-jc8012p4a1-v3"

@@ -129,7 +129,7 @@ class PageConfirmationModalPort final : public PageModalPort {
     r.yes = control_modal_create_text_button(r.panel, r.yes_text, size[0], size[1], size[2], size[2] / 2,
                                              r.environment.accent, r.environment.button_font);
     if (!r.no || !r.yes || !r.gestures.attach(r.overlay) ||
-        !lv_obj_add_event_cb(r.no, no, LV_EVENT_CLICKED, &r) ||
+        !lv_obj_add_event_cb(r.no, no, LV_EVENT_PRESSED, &r) ||
         !lv_obj_add_event_cb(r.yes, yes, LV_EVENT_ALL, &r))
       return false;
     if (!current(r)) return false;
@@ -262,7 +262,9 @@ class PageConfirmationModalPort final : public PageModalPort {
   }
   static void no(lv_event_t* event) {
     auto& r = *static_cast<Record*>(lv_event_get_user_data(event));
-    if (r.port.current(r) && r.port.runtime_->interactive(r.token)) r.port.runtime_->notify_closed(r.token);
+    if (!r.port.current(r) || !r.port.runtime_->interactive(r.token)) return;
+    if (auto* input = lv_indev_active()) lv_indev_wait_release(input);
+    r.port.runtime_->notify_closed(r.token);
   }
   static void yes(lv_event_t* event) {
     auto& r = *static_cast<Record*>(lv_event_get_user_data(event));

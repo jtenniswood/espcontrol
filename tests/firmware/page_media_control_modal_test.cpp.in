@@ -994,14 +994,15 @@ void test_panels() {
     assert(!ui.active);
     open(18);
     auto* button = ui.play_btn;
-    lv_obj_send_event(button, LV_EVENT_PRESSED, nullptr);
     sent = sends;
+    lv_obj_send_event(button, LV_EVENT_PRESSED, nullptr);
+    assert(sends == sent + 1);
     t.connected = false;
     coordinator.invalidate_retained_state();
     lv_obj_send_event(button, LV_EVENT_RELEASED, nullptr);
     lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
     runtime.loop();
-    assert(!ui.active && sends == sent);
+    assert(!ui.active && sends == sent + 1);
     t.connected = true;
     values();
     // A row budget is checked before any LVGL construction, without truncation.
