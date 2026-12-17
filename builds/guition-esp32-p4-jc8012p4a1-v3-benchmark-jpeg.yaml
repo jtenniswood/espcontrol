@@ -1,0 +1,10 @@
+# Serve a fixed 1280x720 JPEG on a local HTTP endpoint for each run.
+substitutions:
+  benchmark_jpeg_url: "http://192.168.1.2/fixture.jpg"
+
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3.factory.yaml
+  jpeg: !include support/display_jpeg_workload.yaml
+
+esphome:
+  build_path: build/espcontrol-guition-esp32-p4-jc8012p4a1-v3-jpeg

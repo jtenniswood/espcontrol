@@ -340,6 +340,13 @@ with tempfile.TemporaryDirectory() as tmp:
     cpp = Path(tmp) / "test.cpp"
     binary = Path(tmp) / "test"
     cpp.write_text(source)
-    subprocess.run([sys.argv[1] if len(sys.argv) > 1 else "c++", "-std=c++17",
-                    "-Wall", "-Wextra", "-Werror", "-I", str(component), str(cpp), "-o", str(binary)], check=True)
-    subprocess.run([str(binary)], check=True)
+    compiler = sys.argv[1] if len(sys.argv) > 1 else "c++"
+    for flags in (
+        [],
+        ["-DUSE_ESP_IDF", "-DCONFIG_IDF_TARGET_ESP32S3"],
+        ["-DUSE_ESP_IDF", "-DCONFIG_IDF_TARGET_ESP32P4"],
+        ["-DUSE_ESP_IDF", "-DCONFIG_IDF_TARGET_ESP32P4", "-DESPCONTROL_RGB565_WIDE_RESIZE"],
+    ):
+        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", *flags,
+                        "-I", str(component), str(cpp), "-o", str(binary)], check=True)
+        subprocess.run([str(binary)], check=True)

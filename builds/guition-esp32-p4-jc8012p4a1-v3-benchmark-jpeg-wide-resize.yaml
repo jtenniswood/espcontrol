@@ -1,0 +1,8 @@
+# Use the original wide filter with the same JPEG fixture and display settings.
+packages:
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-jpeg.yaml
+
+esphome:
+  build_path: build/espcontrol-guition-esp32-p4-jc8012p4a1-v3-jpeg-wide-resize
+  build_flags:
+    - -DESPCONTROL_RGB565_WIDE_RESIZE
