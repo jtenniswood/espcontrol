@@ -77,7 +77,7 @@ def read_fixture(path):
                 not valid_int(gap, 16, 1000) or not valid_int(settle, 150, 6000) or
                 settle + count * (duration + gap) > 12000 or (start != end and count != 1)):
             raise ValueError(f"{name} exceeds the bounded gesture settings")
-        if step.get("measure", "release") not in {"press", "release", "drag"}:
+        if step.get("measure", "press") not in {"press", "release", "drag"}:
             raise ValueError(f"{name} has an unknown measurement")
         if step.get("measure") == "drag" and start == end:
             raise ValueError(f"{name} needs different points to measure a drag")
@@ -149,7 +149,7 @@ def extract_metrics(step, trace):
         raise ValueError("gesture, input delivery or Home Assistant action count was incorrect")
     if step.get("confirm_switch") and (trace["confirmations"] != 1 or trace["confirmation"] < 0):
         raise ValueError("expected switch state was not returned by Home Assistant")
-    measure = step.get("measure", "release")
+    measure = step.get("measure", "press")
     start, delivered, flush, frame = (
         ("up", "up_read", "release_draw", "release_frame") if measure == "release" else
         ("down", "down_read", "draw", "first_frame")

@@ -73,8 +73,8 @@ extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_r
   if (trace.window_ms && message.attribute.empty() &&
       message.entity_id == espcontrol::InteractionTrace::SWITCH.data() &&
       api && espcontrol::ha::native_lookup::owns_connection(*api, self)) {
-    trace.state(esphome::millis(), {message.entity_id.data(), message.entity_id.size()},
-                {message.state.data(), message.state.size()});
+    trace.state(esphome::millis(), {message.entity_id.c_str(), message.entity_id.size()},
+                {message.state.c_str(), message.state.size()});
   }
 #endif
   auto guard = espcontrol::ha::native_lookup::owner().delivery();

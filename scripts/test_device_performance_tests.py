@@ -34,7 +34,7 @@ class DevicePerformanceTests(unittest.TestCase):
             self.assertTrue(frame.check([[0, 0, corner]]))
 
     def test_counts_and_timing(self):
-        step = {"count": 1, "window_ms": 600}
+        step = {"count": 1, "window_ms": 600, "measure": "release"}
         trace = dict(status="complete", blocked_actions=0, dispatches=0, presses=1, releases=1,
                      delivered_presses=1, delivered_releases=1, up=100, up_read=108,
                      release_draw=129, release_frame=145)
