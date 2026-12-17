@@ -180,7 +180,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     out.push_feedback = true;
     if (out.label.empty() || out.label == "Connect") {
       out.label = {};
-      out.default_label = "Connect";
+      out.default_label = "label_connect";
+      out.default_label_is_key = true;
     }
     if (out.icon.empty() || out.icon == "Auto") out.icon = "Wifi";
     out.icon_on = out.icon;
@@ -912,10 +913,8 @@ static BasicCardState read_basic_card_base(
 
   if (card.kind == BasicCardKind::WIFI_QR) {
     result.label = card.label;
-    if (result.label.empty()) {
-      const auto* caption = translate ? translate("Connect") : nullptr;
-      result.label = caption ? caption : "Connect";
-    }
+    if (result.label.empty() && card.default_label)
+      result.label = basic_card_default_label(card, translate);
     return result;
   }
   if (card.kind == BasicCardKind::IMAGE) {
