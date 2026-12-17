@@ -155,8 +155,10 @@ inline lv_obj_t *pin_keypad_create(lv_obj_t *panel, const ControlModalLayout &la
     lv_coord_t x = start_x + col * (key_size + gap);
     lv_coord_t y = start_y + row * (key_size + gap);
     lv_obj_set_pos(key_btn, x, y);
-    lv_obj_add_event_cb(key_btn, key_cb, LV_EVENT_CLICKED,
-      const_cast<char *>(key_data[i]));
+    // Enter digits on contact. A completed tap can submit or dismiss the keypad.
+    const auto event = key_data[i][0] >= '0' && key_data[i][0] <= '9'
+      ? LV_EVENT_PRESSED : LV_EVENT_CLICKED;
+    lv_obj_add_event_cb(key_btn, key_cb, event, const_cast<char *>(key_data[i]));
   }
 
   return pin_lbl;

@@ -3148,6 +3148,17 @@ class PageBasicLvglPort final:public PageRendererPort {
         const auto domain = card.entity.substr(0, dot);
         return domain == "switch" || domain == "light" || domain == "input_boolean" || domain == "fan";
       }
+      case BasicCardKind::ALARM:
+        return card.alarm.panel;
+      case BasicCardKind::MEDIA_ACTION:
+        return card.media.kind == MediaActionKind::PREVIOUS ||
+               card.media.kind == MediaActionKind::NEXT ||
+               card.media.kind == MediaActionKind::PLAY_PAUSE;
+      case BasicCardKind::MEDIA_NOW_PLAYING:
+        return card.media.play_pause_background;
+      case BasicCardKind::FAN_DIRECTION:
+      case BasicCardKind::FAN_SWITCH:
+      case BasicCardKind::FAN_OSCILLATE:
       case BasicCardKind::LIGHT:
       case BasicCardKind::CLIMATE:
       case BasicCardKind::COVER:
@@ -3194,33 +3205,20 @@ class PageBasicLvglPort final:public PageRendererPort {
          shell->definition->definition.kind == BasicCardKind::IMAGE ||
          shell->definition->definition.confirmation))
       shell->gesture_connection = port->state_.connection_generation();
+    if (shell->definition &&
+        has_pressed_color(shell->definition->definition))
+      port->paint(shell->index, shell->token);
     if (shell->definition && activates_on_press(shell->definition->definition)) {
       // Reuse the click checks after capturing the connection. click() consumes
       // the press token, including when both edges arrive in the same read.
       port->click(*shell);
       return;
     }
-    if (shell->definition &&
-        has_pressed_color(shell->definition->definition))
-      port->paint(shell->index, shell->token);
     if (timer_card(*shell)) {
       port->timer_->loop();
       if (shell->gesture_connection != port->timer_->connection_generation())
         shell->pending_target = -1;
       shell->gesture_connection = port->timer_->connection_generation();
-    }
-    if (shell->definition &&
-        shell->definition->definition.kind == BasicCardKind::MEDIA_ACTION) {
-      const auto kind = shell->definition->definition.media.kind;
-      if (kind == MediaActionKind::PREVIOUS || kind == MediaActionKind::NEXT) {
-        const auto origin = shell->pressed;
-        shell->pressed = {};
-        if (port->actions_.valid &&
-            port->actions_.valid(port->actions_.owner, origin) &&
-            port->actions_.media)
-          port->actions_.media(port->actions_.owner, origin,
-                               shell->button_press_connection);
-      }
     }
   }
   void click(Shell &item) {
