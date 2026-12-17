@@ -35,7 +35,7 @@ struct CoverModalSlider {
     if (!track) return;
     int width_percent = 100;
     if (modal::uses_family(profile, modal::LayoutFamily::WIDE_LANDSCAPE))
-      width_percent = 50;
+      width_percent = 40;
     else if (modal::uses_family(profile, modal::LayoutFamily::LARGE_LANDSCAPE))
       width_percent = 60;
     const int width = (card_width * width_percent + 50) / 100;

@@ -425,7 +425,7 @@ int main() {
   test_gesture_budget();
   test_deferred_titles();
   test_cover_sliders(display, 480, 480, modal::LayoutFamily::COMPACT_SQUARE, 96, 96);
-  test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 123);
+  test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 98);
   test_cover_sliders(display, 1280, 800, modal::LayoutFamily::LARGE_LANDSCAPE, 246, 148);
   lv_display_delete(display);
   lv_deinit();
