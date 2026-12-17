@@ -26,6 +26,7 @@ uint32_t &ha_subscription_generation();
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
 #include "theme_palette.h"
+#include "cover_modal_slider.h"
 using namespace espcontrol;using namespace espcontrol::pages;using namespace espcontrol::configuration;
 using ClimateTargetKind=climate::TargetKind;
 constexpr uint32_t DEFAULT_ACCENT_COLOR=0xFF8C00;
@@ -94,7 +95,12 @@ auto &control_modal_active(){return modal_service.active();}
 auto &control_modal_service(){return modal_service;}
 std::string clock_label;void set_clock_bar_modal_label(const std::string &label){clock_label=label;}
 struct LightControlModalUi {LightControlCtx *active=nullptr;lv_obj_t *overlay=nullptr,*color_grid=nullptr,*temp_slider=nullptr,*temp_slider_fill=nullptr,*temp_slider_handle=nullptr,*button=nullptr;};
-struct CoverControlModalUi {CoverControlCtx *active=nullptr;lv_obj_t *overlay=nullptr,*button=nullptr;int pending_preset=-1;};
+struct CoverControlModalUi {
+  CoverControlCtx *active = nullptr;
+  lv_obj_t *overlay = nullptr, *button = nullptr;
+  int pending_preset = -1;
+  CoverModalSlider position_slider, tilt_slider;
+};
 LightControlModalUi light_ui;CoverControlModalUi cover_ui;
 auto &light_control_modal_ui(){return light_ui;}auto &cover_control_modal_ui(){return cover_ui;}
 void control_modal_delete_overlay(ControlModalKind kind,lv_obj_t *overlay){if(overlay)lv_obj_delete(overlay);modal_service.clear_active(kind);}
@@ -126,12 +132,23 @@ void send_light_rgb_action(const std::string &,uint32_t){}
 void light_control_apply_tab_visibility(){}
 void cover_control_apply_card_visual(CoverControlCtx *,const std::string & = ""){}
 void cover_control_refresh_preset_selection(CoverControlCtx *){}
-void cover_control_set_position_value(CoverControlCtx *,int){}
-void cover_control_set_tilt_value(CoverControlCtx *,int){}
+// @production-function cover_control_supports_position
+// @production-function cover_control_set_position_value
+// @production-function cover_control_set_tilt_value
 void cover_control_apply_supported_features(CoverControlCtx *ctx,bool known,int features=0){ctx->supported_features_known=known;ctx->supported_features=features;}
 // @production-function subscribe_light_control_state
 // @production-function subscribe_cover_control_state
 size_t sends=0;std::function<void()> during_send;
+int sent_percent = -1;
+bool sent_tilt = false;
+bool send_slider_action(const std::string &entity, int percent, bool tilt) {
+  assert(entity == "cover.room");
+  ++sends;
+  sent_percent = percent;
+  sent_tilt = tilt;
+  return true;
+}
+// @production-function cover_control_slider_input
 void light_control_open_modal(LightControlCtx *ctx){
  if(!light_control_can_open_modal(ctx)){return;}light_ui.active=ctx;light_ui.overlay=lv_obj_create(lv_layer_top());light_ui.button=lv_button_create(light_ui.overlay);
  lv_obj_add_event_cb(light_ui.button,[](lv_event_t *){if(light_modal_action_allowed(light_ui.active)){++sends;if(during_send)during_send();}},LV_EVENT_CLICKED,nullptr);
@@ -285,4 +302,107 @@ void test_deferred_titles(){
  }
  coordinator.reclaim_unused_channels();assert(arena.live.empty()&&coordinator.transport().bindings.empty());
 }
-int main(){lv_init();auto *display=lv_display_create(480,480);assert(display);lv_timer_pause(lv_display_get_refr_timer(display));test_controls();test_gesture_budget();test_deferred_titles();lv_display_delete(display);lv_deinit();assert(lv_live_bytes==0);}
+// Exercise the production controls with a pointer and real partial refreshes.
+// Compare each incremental frame to a clean redraw to catch stale pixels.
+void test_cover_sliders(lv_display_t *display, int width, int height) {
+  lv_display_set_resolution(display, width, height);
+  alignas(64) static std::array<uint16_t, 1280 * 32> buffer{};
+  static std::vector<uint16_t> frame;
+  frame.resize(width * height);
+  static size_t flushed;
+  lv_display_set_buffers(display, buffer.data(), nullptr, sizeof(buffer), LV_DISPLAY_RENDER_MODE_PARTIAL);
+  lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *area, uint8_t *data) {
+    const auto *pixels = reinterpret_cast<uint16_t *>(data);
+    const int stride = lv_display_get_horizontal_resolution(d);
+    for (int y = area->y1; y <= area->y2; ++y)
+      for (int x = area->x1; x <= area->x2; ++x) {
+        frame[y * stride + x] = *pixels++;
+        ++flushed;
+      }
+    lv_display_flush_ready(d);
+  });
+
+  lv_indev_data_t pointer{};
+  auto *device = lv_indev_create();
+  lv_indev_set_type(device, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_user_data(device, &pointer);
+  lv_indev_set_read_cb(device, [](lv_indev_t *input, lv_indev_data_t *data) {
+    *data = *static_cast<lv_indev_data_t *>(lv_indev_get_user_data(input));
+  });
+  CoverControlCtx ctx;
+  ctx.supports_tilt = true;
+  ctx.entity_id = "cover.room";
+  cover_ui.active = &ctx;
+  for (bool tilt : {false, true}) {
+    auto &slider = tilt ? cover_ui.tilt_slider : cover_ui.position_slider;
+    int &reported = tilt ? ctx.current_tilt : ctx.current_position;
+    reported = 20;
+    slider.create(lv_screen_active(), tilt, reported, ctx.accent_color, cover_control_slider_input);
+    slider.layout(width / 5, height - 160, 0);
+    lv_refr_now(display);
+    lv_area_t area;
+    lv_obj_get_coords(slider.track, &area);
+    const int span = area.y2 - area.y1;
+    const auto touch = [&](int percent, bool pressed) {
+      pointer.point = {width / 2, area.y2 - (span * percent + 50) / 100};
+      pointer.state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+      flushed = 0;
+      lv_indev_read(device);
+      lv_refr_now(display);
+    };
+    const auto verify_frame = [&]() {
+      const auto partial = frame;
+      lv_obj_invalidate(slider.track);
+      lv_refr_now(display);
+      assert(partial == frame);
+    };
+    const auto before = sends;
+    touch(50, true);
+    assert(slider.percent == 50 && reported == 20 && sends == before);
+    const auto accent = lv_color_to_u16(lv_color_hex(ctx.accent_color));
+    assert((frame[(area.y1 + span / 4) * width + width / 2] == accent) == !tilt);
+    assert((frame[(area.y2 - span / 4) * width + width / 2] == accent) == tilt);
+    touch(51, true);
+    const auto track_pixels = lv_area_get_size(&area);
+    std::printf("%dx%d %s 1%% drag: %zu pixels of %u\n", width, height, tilt ? "tilt" : "position",
+                flushed, static_cast<unsigned>(track_pixels));
+    assert(slider.percent == 51 && flushed > 0 && flushed < track_pixels / 4);
+    verify_frame();
+    touch(51, true);
+    assert(flushed == 0);
+    for (int pct : {90, 99, 100, 99, 72, 0, 1, 55}) {
+      touch(pct, true);
+      assert(slider.percent == pct && sends == before);
+      verify_frame();
+    }
+    reported = 35;
+    if (tilt) cover_control_set_tilt_value(&ctx, reported);
+    else cover_control_set_position_value(&ctx, reported);
+    assert(slider.percent == 55);
+    lv_obj_send_event(slider.track, LV_EVENT_PRESS_LOST, nullptr);
+    touch(55, false);
+    assert(slider.percent == 35 && sends == before);
+    touch(45, true);
+    touch(60, false);
+    assert(sends == before + 1 && sent_tilt == tilt && sent_percent == 60 && reported == 60);
+    lv_obj_delete(slider.track);
+    slider = {};
+  }
+  cover_ui = {};
+  lv_indev_delete(device);
+}
+
+int main() {
+  lv_init();
+  auto *display = lv_display_create(480, 480);
+  assert(display);
+  lv_timer_pause(lv_display_get_refr_timer(display));
+  test_controls();
+  test_gesture_budget();
+  test_deferred_titles();
+  test_cover_sliders(display, 480, 480);
+  test_cover_sliders(display, 1280, 800);
+  lv_display_delete(display);
+  lv_deinit();
+  assert(lv_live_bytes == 0);
+}
