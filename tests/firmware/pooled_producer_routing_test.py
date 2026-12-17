@@ -63,6 +63,7 @@ void apply_weather_forecast_unavailable_for_entity(const std::string&){legacy();
 bool weather_forecast_schedule_retry(const std::string&,const std::string&,const char*){legacy();return false;}
 namespace esphome {uint32_t millis(){return 0;}}
 #define ESP_LOGW(...)
+bool ha_timing_fixture_active(){return false;}
 bool weather_forecast_actions_ready(){legacy();return false;}
 bool weather_forecast_any_pending(){legacy();return false;}
 void weather_forecast_enqueue_due_retries(){legacy();}
