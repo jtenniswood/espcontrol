@@ -3231,7 +3231,7 @@ inline lv_obj_t *media_control_create_tab_button(lv_obj_t *parent, const char *i
     media_control_clear_tab_content();
     ui.tab = tab;
     media_control_layout_modal(ui.active, &previous_tab);
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 
@@ -3388,7 +3388,7 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
         !media_control_shuffle_supported(ui.active)) return;
     send_media_shuffle_action(
       ui.active->entity_id, !ui.active->shuffle_enabled);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   if (ui.previous_btn) lv_obj_add_event_cb(ui.previous_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -3396,12 +3396,12 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
       media_control_reset_track_position(ui.active);
       send_media_playback_action(ui.active->entity_id, "previous");
     }
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   if (ui.play_btn) lv_obj_add_event_cb(ui.play_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
     if (ui.active && ui.active->available) send_media_playback_action(ui.active->entity_id, "play_pause");
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   if (ui.next_btn) lv_obj_add_event_cb(ui.next_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -3409,7 +3409,7 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
       media_control_reset_track_position(ui.active);
       send_media_playback_action(ui.active->entity_id, "next");
     }
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   if (ui.repeat_btn) lv_obj_add_event_cb(ui.repeat_btn, [](lv_event_t *) {
     MediaControlModalUi &ui = media_control_modal_ui();
     if (!media_control_action_allowed(ui.active)) return;
@@ -3419,7 +3419,7 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
       ui.active->repeat_mode);
     if (next == espcontrol::media::RepeatMode::UNKNOWN) return;
     send_media_repeat_action(ui.active->entity_id, next);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
 }
 
 inline void media_control_create_progress_tab_content(MediaControlCtx *ctx) {
@@ -3596,7 +3596,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
       media_control_apply_volume_percent(ui.active, pct - espcontrol::media::volume_increment);
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
   if (ui.volume_plus_btn) {
     lv_obj_add_event_cb(ui.volume_plus_btn, [](lv_event_t *) {
@@ -3605,7 +3605,7 @@ inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
       int pct = ui.active->current_pct;
       media_control_group_volume_percent(ui.active, &pct);
       media_control_apply_volume_percent(ui.active, pct + espcontrol::media::volume_increment);
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
   media_control_refresh_volume_controls(ctx);
 }
@@ -4500,7 +4500,7 @@ inline void media_control_create_power_tab_content(MediaControlCtx *ctx) {
     lv_obj_add_event_cb(ui.power_btn, [](lv_event_t *) {
       MediaControlModalUi &ui = media_control_modal_ui();
       media_control_send_power_action(ui.active);
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
 
   ui.power_status_lbl = lv_label_create(ui.content_box);

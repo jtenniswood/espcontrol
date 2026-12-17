@@ -3148,6 +3148,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         const auto domain = card.entity.substr(0, dot);
         return domain == "switch" || domain == "light" || domain == "input_boolean" || domain == "fan";
       }
+      case BasicCardKind::ALARM:
       case BasicCardKind::LIGHT:
       case BasicCardKind::CLIMATE:
       case BasicCardKind::COVER:
