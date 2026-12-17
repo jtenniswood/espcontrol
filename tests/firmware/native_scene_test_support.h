@@ -57,6 +57,7 @@ struct Coordinator {
 } coordinator;
 Coordinator& ha_read_coordinator() { return coordinator; }
 bool ha_api_state_connected() { return online; }
+bool ha_timing_fixture_active() { return false; }
 static size_t subscription_announcements = 0;
 static std::function<void()> subscription_announcement_reply;
 void ha_reannounce_state_subscriptions() {
