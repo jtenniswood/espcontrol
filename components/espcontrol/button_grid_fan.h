@@ -603,7 +603,7 @@ inline lv_obj_t *fan_control_create_tab_button(lv_obj_t *parent, const char *ico
     fan_control_ensure_visible_tab(ui.active);
     fan_control_apply_tab_visibility();
     fan_control_layout_modal(ui.active);
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 
@@ -1109,12 +1109,12 @@ inline void fan_control_open_modal(FanCardCtx *ctx) {
     (void) e;
     FanControlModalUi &ui = fan_control_modal_ui();
     if (fan_modal_action_allowed(ui.active) && fan_speed_supported(ui.active)) send_fan_step_action(ui.active, false);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   if (ui.speed_plus_btn) lv_obj_add_event_cb(ui.speed_plus_btn, [](lv_event_t *e) {
     (void) e;
     FanControlModalUi &ui = fan_control_modal_ui();
     if (fan_modal_action_allowed(ui.active) && fan_speed_supported(ui.active)) send_fan_step_action(ui.active, true);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
 
   ui.preset_list = control_modal_create_scroll_list(
     ui.panel, shell.content_w, shell.layout.panel_h - shell.layout.inset * 2,

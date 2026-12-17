@@ -308,8 +308,7 @@ inline void network_status_open_modal(const std::string &device_name,
     }
     if (i == NETWORK_STATUS_LOCK_CARD_INDEX) {
       ui.lock_button = button;
-      lv_obj_add_event_cb(button, network_status_lock_cb,
-                          LV_EVENT_CLICKED, nullptr);
+      bind_navigation_button_action(button, network_status_lock_cb, nullptr);
       continue;
     }
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(button, false);

@@ -1744,7 +1744,7 @@ inline lv_obj_t *climate_control_create_tab_button(lv_obj_t *parent, const char 
     ui.tab = tab;
     climate_control_apply_tab_visibility();
     climate_control_layout_modal(ui.active);
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 
@@ -2449,17 +2449,17 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
   ui.menu_mode_btn = climate_create_menu_tile(ui.menu_view, find_icon("Fire"), "Mode",
     ctx->icon_font, ctx->option_title_font, ctx->option_value_font,
     ctx->width_compensation_percent);
-  lv_obj_add_event_cb(ui.menu_mode_btn, [](lv_event_t *) {
+  bind_navigation_button_action(ui.menu_mode_btn, [](lv_event_t *) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (ui.active) climate_open_option_menu(ui.active, "hvac");
-  }, LV_EVENT_CLICKED, nullptr);
+  }, nullptr);
   ui.menu_preset_btn = climate_create_menu_tile(ui.menu_view, find_icon("Air Filter"), "Preset",
     ctx->icon_font, ctx->option_title_font, ctx->option_value_font,
     ctx->width_compensation_percent);
-  lv_obj_add_event_cb(ui.menu_preset_btn, [](lv_event_t *) {
+  bind_navigation_button_action(ui.menu_preset_btn, [](lv_event_t *) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (ui.active) climate_open_option_menu(ui.active, "preset");
-  }, LV_EVENT_CLICKED, nullptr);
+  }, nullptr);
 
   ui.arc = lv_arc_create(ui.panel);
   lv_arc_set_bg_angles(ui.arc, 135, 45);
@@ -2592,12 +2592,12 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (ui.active) climate_apply_selected_target(ui.active,
       climate_selected_target(ui.active) - climate_effective_step_tenths(ui.active), false, true);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(ui.plus_btn, [](lv_event_t *) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (ui.active) climate_apply_selected_target(ui.active,
       climate_selected_target(ui.active) + climate_effective_step_tenths(ui.active), false, true);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
 
   ui.range_toggle = lv_obj_create(ui.panel);
   lv_obj_set_style_bg_color(ui.range_toggle, lv_color_hex(theme_display_color(current_theme().track_background)), LV_PART_MAIN);
@@ -2639,13 +2639,13 @@ inline void climate_control_open_modal(ClimateControlCtx *ctx) {
     if (!ui.active || !climate_dual_target(ui.active)) return;
     ui.active->edit_high = false;
     climate_control_set_modal_value(ui.active);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(ui.cool_target_btn, [](lv_event_t *) {
     ClimateControlModalUi &ui = climate_control_modal_ui();
     if (!ui.active || !climate_dual_target(ui.active)) return;
     ui.active->edit_high = true;
     climate_control_set_modal_value(ui.active);
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
 
   ui.chips = lv_obj_create(ui.panel);
   lv_obj_set_width(ui.chips, lv_pct(CLIMATE_OPTION_ROW_WIDTH_PERCENT));

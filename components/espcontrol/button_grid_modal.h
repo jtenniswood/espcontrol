@@ -857,7 +857,7 @@ inline void control_modal_setup_binary_toggle(
     ControlModalBinaryToggle *toggle = static_cast<ControlModalBinaryToggle *>(
       lv_event_get_user_data(e));
     if (toggle && toggle->callback) toggle->callback();
-  }, LV_EVENT_CLICKED, toggle);
+  }, LV_EVENT_PRESSED, toggle);
 }
 
 inline void control_modal_apply_pressed_fill_color(lv_obj_t *btn,

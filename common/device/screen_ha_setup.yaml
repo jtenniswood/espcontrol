@@ -102,7 +102,7 @@ lvgl:
                         bg_color: $theme_setup_action_color
                         radius: $setup_action_button_radius
                         shadow_width: 0
-                        on_short_click:
+                        on_press:
                           then:
                             - if:
                                 condition:
@@ -111,7 +111,9 @@ lvgl:
                                            id(espcontrol_app).display().target_source_is(
                                                espcontrol::DisplayRequestSource::HA_CONNECTION);
                                 then:
-                                  - lambda: 'id(ha_connection_warning).dismiss();'
+                                  - lambda: |-
+                                      if (auto *input = lv_indev_active()) lv_indev_wait_release(input);
+                                      id(ha_connection_warning).dismiss();
                                   - script.execute: ha_connection_warning_clear
                                   - script.execute: screensaver_wake
                         widgets:

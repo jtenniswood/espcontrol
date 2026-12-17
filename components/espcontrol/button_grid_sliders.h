@@ -651,7 +651,7 @@ inline lv_obj_t *light_control_create_tab_button(lv_obj_t *parent, const char *i
     ui.tab = tab;
     light_control_apply_tab_visibility();
     light_control_layout_modal(ui.active);
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 
@@ -1185,7 +1185,7 @@ inline void light_control_rebuild_color_grid(LightControlCtx *ctx) {
       } else {
         send_light_rgb_action(ui.active->entity_id, click->color);
       }
-    }, LV_EVENT_CLICKED, const_cast<LightColorPreset *>(click));
+    }, LV_EVENT_PRESSED, const_cast<LightColorPreset *>(click));
   }
   light_control_layout_modal(ctx);
   if (!light_modal_widgets_ready(ui.overlay)) light_control_hide_modal();
@@ -1979,7 +1979,7 @@ inline lv_obj_t *cover_control_create_tab_button(lv_obj_t *parent, const char *i
     ui.tab = tab;
     cover_control_apply_tab_visibility();
     cover_control_layout_modal(ui.active);
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 
@@ -2592,7 +2592,7 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
           ui.active->entity_id, "open",
           cover_control_command_uses_tilt(ui.active, "open"));
       }
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
   if (ui.stop_btn) {
     lv_obj_add_event_cb(ui.stop_btn, [](lv_event_t *e) {
@@ -2604,7 +2604,7 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
           ui.active->entity_id, "stop",
           cover_control_command_uses_tilt(ui.active, "stop"));
       }
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
   if (ui.down_btn) {
     lv_obj_add_event_cb(ui.down_btn, [](lv_event_t *e) {
@@ -2616,7 +2616,7 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
           ui.active->entity_id, "close",
           cover_control_command_uses_tilt(ui.active, "close"));
       }
-    }, LV_EVENT_CLICKED, nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
 
   ui.presets_box = lv_obj_create(ui.panel);
@@ -3873,7 +3873,7 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
       media_volume_apply_percent(
         context, context->current_pct - espcontrol::media::volume_increment, true, true);
     }
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
   lv_obj_add_event_cb(ui.plus_btn, [](lv_event_t *) {
     MediaVolumeModalUi &ui = media_volume_modal_ui();
     auto *context=ui.active;
@@ -3881,7 +3881,7 @@ inline void media_volume_open_modal(MediaVolumeCtx *ctx) {
       media_volume_apply_percent(
         context, context->current_pct + espcontrol::media::volume_increment, true, true);
     }
-  }, LV_EVENT_CLICKED, nullptr);
+  }, LV_EVENT_PRESSED, nullptr);
 
   media_volume_layout_modal(ctx);
   media_volume_set_modal_value(ctx, ctx->current_pct);

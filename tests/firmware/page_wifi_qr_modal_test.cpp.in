@@ -441,8 +441,8 @@ struct Harness {
   void select(size_t index) {
     auto* button = lv_obj_get_child(tab_row(), index);
     lv_obj_send_event(button, LV_EVENT_PRESSED, nullptr);
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
     modal.loop();
+    lv_obj_send_event(button, LV_EVENT_RELEASED, nullptr);
   }
 };
 void click(lv_obj_t* object) {
@@ -468,10 +468,14 @@ void basic(const DeviceUiLimits& limits) {
   lv_obj_send_event(group, LV_EVENT_CLICKED, nullptr);
   h.modal.loop();
   assert(h.guest_port.sends == 0);
-  click(group);
+  lv_obj_send_event(group, LV_EVENT_PRESSED, nullptr);
   assert(h.guest_port.sends == 0);
   h.modal.loop();
   assert(h.guest_port.sends == 1 && h.guest_port.target);
+  lv_obj_send_event(group, LV_EVENT_RELEASED, nullptr);
+  lv_obj_send_event(group, LV_EVENT_CLICKED, nullptr);
+  h.modal.loop();
+  assert(h.guest_port.sends == 1);
   h.close();
   const auto cycle = [&] {
     const auto t = h.open();
@@ -794,7 +798,7 @@ void draw_and_replacement(const DeviceUiLimits& limits, lv_display_t* display) {
   h.document.memory.fill(0xDA);
   next.memory.fill(0xDE);
   const auto sends = h.guest_port.sends;
-  lv_obj_send_event(retired_group, LV_EVENT_CLICKED, nullptr);
+  lv_obj_send_event(retired_group, LV_EVENT_PRESSED, nullptr);
   assert(h.guest_port.sends == sends);
   assert(h.modal.memory().retired_contexts == 1);
   coordinator.busy = false;

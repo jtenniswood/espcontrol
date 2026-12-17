@@ -170,8 +170,8 @@ class PageNetworkStatusModalPort final : public PageModalPort {
     }
     // Attach the press guard before normal action callbacks.
     if (!r.gestures.attach(r.overlay) ||
-        !lv_obj_add_event_cb(r.cards[NETWORK_STATUS_BACK_CARD_INDEX], back, LV_EVENT_CLICKED, &r) ||
-        !lv_obj_add_event_cb(r.cards[NETWORK_STATUS_LOCK_CARD_INDEX], lock, LV_EVENT_CLICKED, &r))
+        !lv_obj_add_event_cb(r.cards[NETWORK_STATUS_BACK_CARD_INDEX], back, LV_EVENT_PRESSED, &r) ||
+        !lv_obj_add_event_cb(r.cards[NETWORK_STATUS_LOCK_CARD_INDEX], lock, LV_EVENT_PRESSED, &r))
       return false;
     control_modal_service().set_active(ControlModalKind::NETWORK_STATUS, r.overlay, close,
                                        ControlModalDismissPolicy::DISMISS);
@@ -364,11 +364,15 @@ class PageNetworkStatusModalPort final : public PageModalPort {
   }
   static void back(lv_event_t* event) {
     auto& r = *static_cast<Record*>(lv_event_get_user_data(event));
-    if (r.port.current(r)) r.port.runtime_->notify_closed(r.token);
+    if (!r.port.current(r)) return;
+    if (auto* input = lv_indev_active()) lv_indev_wait_release(input);
+    r.port.runtime_->notify_closed(r.token);
   }
   static void lock(lv_event_t* event) {
     auto& r = *static_cast<Record*>(lv_event_get_user_data(event));
-    if (r.port.current(r) && r.pin) r.lock_pending = true;
+    if (!r.port.current(r) || !r.pin) return;
+    if (auto* input = lv_indev_active()) lv_indev_wait_release(input);
+    r.lock_pending = true;
   }
   void release(Record* r) {
     if (r->grid) allocator_.release(r->grid, grid_bytes());
