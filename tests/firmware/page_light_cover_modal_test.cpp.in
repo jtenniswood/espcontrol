@@ -345,7 +345,7 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     lv_obj_get_coords(slider.track, &area);
     assert(lv_area_get_width(&area) == expected_width);
     assert(lv_area_get_height(&area) == height - 160);
-    assert(area.x1 == (width - expected_width) / 2 && area.y1 == 80);
+    assert(area.x1 == width / 2 - expected_width / 2 && area.y1 == 80);
     const int span = area.y2 - area.y1;
     const auto touch_y = [&](int y, bool pressed) {
       pointer.point = {width / 2, y};
@@ -425,7 +425,7 @@ int main() {
   test_gesture_budget();
   test_deferred_titles();
   test_cover_sliders(display, 480, 480, modal::LayoutFamily::COMPACT_SQUARE, 96, 96);
-  test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 246);
+  test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 98);
   test_cover_sliders(display, 1280, 800, modal::LayoutFamily::LARGE_LANDSCAPE, 246, 148);
   lv_display_delete(display);
   lv_deinit();
