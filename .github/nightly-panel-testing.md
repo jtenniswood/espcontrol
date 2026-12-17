@@ -9,7 +9,10 @@ immediately before uploading the board-specific `dev.yaml` over OTA. Uploads run
 one at a time. As each panel returns, the [device runtime suite](../docs/reference/device-runtime-tests.md)
 starts a six-hour observation while the remaining displays build. It checks
 HTTP and the native ESPHome API, records unexpected restarts and crash messages,
-and measures free heap and PSRAM. Touch and visual checks are manual.
+and measures free heap and PSRAM where the native connection is available.
+The Home Assistant-paired 10-inch V3 uses HTTP identity, boot-clock, and
+locally enabled diagnostic log checks. Its saved encryption stays enabled.
+Touch and visual checks are manual.
 
 ## Lab host setup
 
@@ -21,7 +24,10 @@ Place `config.json` beside it with these fields.
 - `secrets` is the absolute path to the existing local ESPHome secrets file.
 - `panels` maps each slug in the runner's `DEVICES` list to an object with
   `host` and `mac_suffix`. Verify the actual test panel at each LAN address
-  using its `/api/v1/identity` response before enrolling it.
+  using its `/api/v1/identity` response before enrolling it. For a panel paired
+  with an encrypted native API, set `preserve_api_encryption` to `true`.
+  Add an optional `api_noise_psk_file` path to a private file containing the
+  existing key to enable native monitoring of that panel.
 
 Run the readiness check from the state directory.
 

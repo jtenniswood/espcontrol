@@ -26,10 +26,10 @@ ORIGIN = "https://github.com/jtenniswood/espcontrol.git"
 PYTHON = sys.executable
 
 
-def command(args, cwd, log, timeout):
+def command(args, cwd, log, timeout, env=None):
     """Bound the whole command, including compiler descendants."""
     with log.open("ab") as stream, subprocess.Popen(
-        args, cwd=cwd, stdin=subprocess.DEVNULL, stdout=stream,
+        args, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=stream,
         stderr=subprocess.STDOUT, start_new_session=True,
     ) as process:
         try:
@@ -93,6 +93,10 @@ def inventory(path):
             raise ValueError("Each panel needs its verified MAC suffix")
         if host in hosts or suffix in suffixes:
             raise ValueError("Duplicate panel address or MAC suffix")
+        if panel.get("api_noise_psk_file"):
+            key_file = Path(panel["api_noise_psk_file"]).expanduser()
+            if not key_file.is_file() or key_file.stat().st_mode & 0o077:
+                raise ValueError("Native API key files must be private and readable by the lab user")
         hosts.add(host)
         suffixes.add(suffix)
     return panels, secrets
@@ -115,10 +119,74 @@ def verify_panel(probe, panel, wait=0):
         return
 
 
-def test_panel(python, checkout, slug, host, version, duration, run):
-    command([python, "scripts/test_device_runtime.py", "--host", host, "--duration",
+def panel_yaml(config, preserve_encryption):
+    if not preserve_encryption:
+        return config / "dev.yaml"
+    # Keep the ESPHome key already saved on paired panels.
+    overlay = config / ".nightly-paired.yaml"
+    overlay.write_text(
+        "packages:\n"
+        "  device: !include dev.yaml\n"
+        "  api_encryption: !include ../../common/addon/api_encryption_dynamic.yaml\n"
+    )
+    return overlay
+
+
+def observe_web(probe, panel, duration, output):
+    from test_device_runtime import CRASH, Evidence
+
+    output.mkdir()
+    evidence = Evidence(output)
+    diagnostics = probe.json("/api/v1/diagnostics")
+    log_export = diagnostics.get("log_export") is True and diagnostics.get("enabled") is True
+    started = time.monotonic()
+    while True:
+        try:
+            sample = probe.sample()
+            if sample["mac_suffix"] != panel["mac_suffix"]:
+                evidence.event("unexpected_panel", failure=True)
+                break
+            evidence.sample(sample)
+            if log_export:
+                with probe.open("/api/v1/diagnostics/logs") as response:
+                    logs = response.read(131073)
+                if len(logs) > 131072:
+                    raise ValueError("Diagnostic log export exceeded the observation limit")
+                if not evidence.failures["crash_signature"] and CRASH.search(logs.decode(errors="replace")):
+                    evidence.event("crash_signature", failure=True)
+        except (OSError, ValueError) as error:
+            evidence.event("http_error", failure=True, error=type(error).__name__)
+        remaining = duration - (time.monotonic() - started)
+        if remaining <= 0:
+            break
+        time.sleep(min(10, remaining))
+    if evidence.counts["http_sample"] < 2:
+        evidence.event("incomplete_http_coverage", failure=True)
+    report = {
+        "status": "failed" if evidence.failures else "passed",
+        "coverage": "HTTP identity, event-stream boot clock, and enabled diagnostic log export",
+        "web_log_export": log_export,
+        "samples": evidence.counts["http_sample"],
+        "failures": dict(evidence.failures),
+        "duration_seconds": round(time.monotonic() - started, 2),
+    }
+    (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
+    if evidence.failures:
+        raise RuntimeError("HTTP runtime observation failed; see report.json")
+
+
+def test_panel(python, checkout, slug, panel, probe, version, duration, run):
+    key_path = panel.get("api_noise_psk_file")
+    if panel.get("preserve_api_encryption") and not key_path:
+        observe_web(probe, panel, duration, run / slug)
+        return "passed (HTTP)"
+    env = os.environ.copy()
+    if key_path:
+        env["ESPCONTROL_API_NOISE_PSK"] = Path(key_path).expanduser().read_text().strip()
+    command([python, "scripts/test_device_runtime.py", "--host", panel["host"], "--duration",
              str(duration), "--expect-version", version, "--output", str(run / slug)],
-            checkout, run / f"{slug}.test.log", duration + 120)
+            checkout, run / f"{slug}.test.log", duration + 120, env=env)
+    return "passed"
 
 
 def run_night(args, run, status, update):
@@ -153,7 +221,8 @@ def run_night(args, run, status, update):
                     update()
                     continue
 
-                wrapper = [python, "scripts/local_esphome.py", str(config / "dev.yaml")]
+                yaml = panel_yaml(config, panel.get("preserve_api_encryption", False))
+                wrapper = [python, "scripts/local_esphome.py", str(yaml)]
                 status["panels"][slug] = "compile"
                 update()
                 command(wrapper + ["compile"], checkout, run / f"{slug}.build.log", 3600)
@@ -166,7 +235,7 @@ def run_night(args, run, status, update):
                 update()
                 time.sleep(15)
                 verify_panel(probe, panel, wait=90)
-                tests[pool.submit(test_panel, python, checkout, slug, panel["host"],
+                tests[pool.submit(test_panel, python, checkout, slug, panel, probe,
                                   version, args.duration, run)] = slug
                 status["panels"][slug] = "testing"
             except (OSError, RuntimeError) as error:
@@ -176,15 +245,13 @@ def run_night(args, run, status, update):
         for test in as_completed(tests):
             slug = tests[test]
             try:
-                test.result()
-            except (OSError, RuntimeError) as error:
+                status["panels"][slug] = test.result()
+            except (OSError, RuntimeError, ValueError) as error:
                 status["panels"][slug] = f"runtime test failed: {error}"
-            else:
-                status["panels"][slug] = "passed"
             update()
 
-    expected = "ready" if args.check else "passed"
-    return all(status["panels"].get(slug) == expected for slug in DEVICES)
+    expected = {"ready"} if args.check else {"passed", "passed (HTTP)"}
+    return all(status["panels"].get(slug) in expected for slug in DEVICES)
 
 
 def main():
