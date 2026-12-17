@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import time
+import uuid
 
 DEVICES = (
     "guition-esp32-p4-jc1060p470-v2",
@@ -102,11 +103,11 @@ def inventory(path):
     return panels, secrets
 
 
-def verify_panel(probe, panel, wait=0, recent_boot=False):
+def verify_panel(probe, panel, wait=0, build_id=None):
     deadline = time.monotonic() + wait
     while True:
         try:
-            identity = probe.sample() if recent_boot else probe.json("/api/v1/identity")
+            identity = probe.sample() if build_id else probe.json("/api/v1/identity")
         except (OSError, ValueError):
             if time.monotonic() >= deadline:
                 raise RuntimeError("Panel HTTP identity is unavailable") from None
@@ -114,7 +115,14 @@ def verify_panel(probe, panel, wait=0, recent_boot=False):
             continue
         if identity.get("mac_suffix") != panel["mac_suffix"]:
             raise RuntimeError("Panel MAC suffix does not match the inventory")
-        if recent_boot:
+        if build_id:
+            try:
+                verify_build(probe, build_id)
+            except RuntimeError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(5)
+                continue
             if identity["clock_ms"] > 150_000:
                 raise RuntimeError("Panel has not recently rebooted after OTA")
         elif identity.get("restart_required") is not False:
@@ -122,15 +130,38 @@ def verify_panel(probe, panel, wait=0, recent_boot=False):
         return
 
 
-def panel_yaml(config, preserve_encryption):
-    if not preserve_encryption:
-        return config / "dev.yaml"
-    # Keep the ESPHome key already saved on paired panels.
-    overlay = config / ".nightly-paired.yaml"
+def verify_build(probe, expected):
+    try:
+        actual = probe.json("/text_sensor/Nightly%20Build%20ID").get("value")
+    except (OSError, ValueError):
+        raise RuntimeError("Nightly build ID is unavailable on the panel") from None
+    if actual != expected:
+        raise RuntimeError("Panel is running a different firmware image")
+
+
+def panel_yaml(config, preserve_encryption, build_id):
+    overlay = config / ".nightly.yaml"
+    encryption = (
+        "  api_encryption: !include ../../common/addon/api_encryption_dynamic.yaml\n"
+        if preserve_encryption else ""
+    )
     overlay.write_text(
         "packages:\n"
         "  device: !include dev.yaml\n"
-        "  api_encryption: !include ../../common/addon/api_encryption_dynamic.yaml\n"
+        f"{encryption}"
+        "esphome:\n"
+        "  on_boot:\n"
+        "    priority: -100\n"
+        "    then:\n"
+        "      - text_sensor.template.publish:\n"
+        "          id: nightly_build_id\n"
+        f"          state: {json.dumps(build_id)}\n"
+        "text_sensor:\n"
+        "  - platform: template\n"
+        "    name: Nightly Build ID\n"
+        "    id: nightly_build_id\n"
+        "    disabled_by_default: true\n"
+        "    update_interval: never\n"
     )
     return overlay
 
@@ -178,10 +209,11 @@ def observe_web(probe, panel, duration, output):
         raise RuntimeError("HTTP runtime observation failed; see report.json")
 
 
-def test_panel(python, checkout, slug, panel, probe, version, duration, run):
+def test_panel(python, checkout, slug, panel, probe, version, build_id, duration, run):
     key_path = panel.get("api_noise_psk_file")
     if panel.get("preserve_api_encryption") and not key_path:
         observe_web(probe, panel, duration, run / slug)
+        verify_build(probe, build_id)
         return "passed (HTTP)"
     env = os.environ.copy()
     if key_path:
@@ -189,6 +221,7 @@ def test_panel(python, checkout, slug, panel, probe, version, duration, run):
     command([python, "scripts/test_device_runtime.py", "--host", panel["host"], "--duration",
              str(duration), "--expect-version", version, "--output", str(run / slug)],
             checkout, run / f"{slug}.test.log", duration + 120, env=env)
+    verify_build(probe, build_id)
     return "passed"
 
 
@@ -198,6 +231,9 @@ def run_night(args, run, status, update):
     log = run / "setup.log"
     panels, secrets = inventory(args.config)
     status["commit"] = refresh(checkout, log)
+    build_id = f"{status['commit']}-{uuid.uuid4().hex[:12]}"
+    if not args.check:
+        status["build_id"] = build_id
     update()
     python, version = prepare(checkout, root, log)
 
@@ -224,7 +260,7 @@ def run_night(args, run, status, update):
                     update()
                     continue
 
-                yaml = panel_yaml(config, panel.get("preserve_api_encryption", False))
+                yaml = panel_yaml(config, panel.get("preserve_api_encryption", False), build_id)
                 wrapper = [python, "scripts/local_esphome.py", str(yaml)]
                 status["panels"][slug] = "compile"
                 update()
@@ -237,9 +273,9 @@ def run_night(args, run, status, update):
                 status["panels"][slug] = "waiting for reboot"
                 update()
                 time.sleep(15)
-                verify_panel(probe, panel, wait=90, recent_boot=True)
+                verify_panel(probe, panel, wait=90, build_id=build_id)
                 tests[pool.submit(test_panel, python, checkout, slug, panel, probe,
-                                  version, args.duration, run)] = slug
+                                  version, build_id, args.duration, run)] = slug
                 status["panels"][slug] = "testing"
             except (OSError, RuntimeError) as error:
                 status["panels"][slug] = f"{status['panels'][slug]} failed: {error}"
