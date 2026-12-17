@@ -47,7 +47,7 @@ export interface DeviceApi {
   request(url: string, init?: FetchRequestInit): Promise<DeviceResult>;
   postQuiet(url: string): Promise<DeviceResult>;
   postFirstAvailable(urls: readonly string[]): Promise<DeviceResult>;
-  enqueuePost(urls: readonly string[]): Promise<DeviceResult>;
+  enqueuePost(urls: readonly string[], body?: URLSearchParams): Promise<DeviceResult>;
   getJson<T = unknown>(url: string, options?: Pick<FetchRequestInit, "credentials">): Promise<DeviceResult<T>>;
   getJsonFirst<T = unknown>(urls: readonly string[]): Promise<DeviceResult<T> | null>;
   setPostThrottle(milliseconds: number): void;
@@ -79,7 +79,7 @@ export function createDeviceApi(fetchLike: FetchLike, delay: DelayLike = default
     }
   }
 
-  async function postFirstAvailable(urls: readonly string[]): Promise<DeviceResult> {
+  async function postFirstAvailable(urls: readonly string[], body?: URLSearchParams): Promise<DeviceResult> {
     const candidates = normalizeUrls(urls);
     if (!candidates.length) {
       return { ok: false, kind: "network-error", error: new Error("No request URL supplied"), url: "", attemptedUrls: [], status: 0 };
@@ -87,17 +87,17 @@ export function createDeviceApi(fetchLike: FetchLike, delay: DelayLike = default
     const attemptedUrls: string[] = [];
     for (const url of candidates) {
       attemptedUrls.push(url);
-      const result = await request(url, { method: "POST" });
+      const result = await request(url, body ? { method: "POST", body } : { method: "POST" });
       if (result.kind === "network-error") return { ...result, attemptedUrls };
       if (result.ok || attemptedUrls.length === candidates.length) return { ...result, attemptedUrls };
     }
     throw new Error("Unreachable POST fallback state");
   }
 
-  function enqueuePost(urls: readonly string[]): Promise<DeviceResult> {
+  function enqueuePost(urls: readonly string[], body?: URLSearchParams): Promise<DeviceResult> {
     const throttleMs = postThrottleMs;
     const next = postQueue.then(async () => {
-      const result = await postFirstAvailable(urls);
+      const result = await postFirstAvailable(urls, body);
       await delay(throttleMs);
       return result;
     });

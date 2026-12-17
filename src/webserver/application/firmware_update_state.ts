@@ -187,7 +187,7 @@ export function createFirmwareUpdateFeature(
         var show: any = firmwareUpdateControlsVisible() && firmwareVersionSelectorVisible();
         if (els.fwPreviousPanel)
             els.fwPreviousPanel.style.display = show ? "" : "none";
-        var busy: any = state.firmwareUpdateState === "INSTALLING" || state.firmwareChecking;
+        var busy: any = state.firmwareUpdateState === "INSTALLING" || state.firmwareChecking || state.firmwareReleaseChannelSaving;
         if (els.fwVersionSelect)
             els.fwVersionSelect.disabled = busy || !show;
         if (els.fwPreviousInstallBtn) {
@@ -263,8 +263,8 @@ export function createFirmwareUpdateFeature(
         }
         if (els.fwChannelWrap) els.fwChannelWrap.hidden = !state.firmwareReleaseChannel || !show;
         if (els.fwChannelSelect) {
-            els.fwChannelSelect.value = state.firmwareReleaseChannel ?? "Stable";
-            els.fwChannelSelect.disabled = state.firmwareChecking || state.firmwareUpdateState === "INSTALLING";
+            if (!state.firmwareReleaseChannelSaving) els.fwChannelSelect.value = state.firmwareReleaseChannel ?? "Stable";
+            els.fwChannelSelect.disabled = state.firmwareChecking || state.firmwareReleaseChannelSaving || state.firmwareUpdateState === "INSTALLING";
         }
         syncPreviousFirmwareUi();
     }
@@ -298,7 +298,7 @@ export function createFirmwareUpdateFeature(
         els.fwStatus.className = cls;
         els.fwStatus.innerHTML = status;
         if (els.fwCheckBtn) {
-            var isBusy: any = state.firmwareUpdateState === "INSTALLING" || state.firmwareChecking;
+            var isBusy: any = state.firmwareUpdateState === "INSTALLING" || state.firmwareChecking || state.firmwareReleaseChannelSaving;
             els.fwCheckBtn.className = "sp-fw-btn" + (isBusy ? " sp-fw-btn-busy" : "");
             if (state.firmwareUpdateState === "INSTALLING") {
                 els.fwCheckBtn.className += " sp-fw-btn-installing";
@@ -306,11 +306,11 @@ export function createFirmwareUpdateFeature(
                 els.fwCheckBtn.textContent = "Installing\u2026";
             }
             else if (latestFirmwareInstallAvailable()) {
-                els.fwCheckBtn.disabled = false;
+                els.fwCheckBtn.disabled = state.firmwareReleaseChannelSaving;
                 els.fwCheckBtn.textContent = "Install Update";
             }
             else {
-                els.fwCheckBtn.disabled = state.firmwareChecking;
+                els.fwCheckBtn.disabled = state.firmwareChecking || state.firmwareReleaseChannelSaving;
                 els.fwCheckBtn.textContent = state.firmwareChecking ? "Checking\u2026" : "Check for Update";
             }
         }

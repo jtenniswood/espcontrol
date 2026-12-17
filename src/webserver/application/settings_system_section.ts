@@ -46,7 +46,7 @@ export function createSettingsSystemSectionFeature(
     firmwareUpdate: FirmwareUpdateFeature,
     c6Firmware: C6FirmwareFeature,
     shell: Pick<ControlsShellFeature, "createActionButton">,
-    requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "post" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
+    requestApi: Pick<ApplicationApiFeature, "getJsonFirst" | "postForm" | "postSwitch" | "postFirmwareAutoUpdate" | "postFirmwareUpdateFrequency" | "postC6FirmwareAutoUpdate">,
     stateLoader: Pick<StateLoaderFeature, "refreshFirmwareVersion">,
     firmwarePostApi: FirmwareUpdatePostApiFeature,
     artworkPostApi: Pick<ArtworkPostApiFeature, "postHomeAssistantArtworkPort" | "postHomeAssistantArtworkProtocol" | "postHomeAssistantArtworkHost" | "postHomeAssistantArtworkEndpointMode" | "readHomeAssistantArtworkEndpointState">,
@@ -267,7 +267,7 @@ export function createSettingsSystemSectionFeature(
         var fwCheckBtn: any = createActionButton("sp-fw-btn", "Check for Update");
         fwCheckBtn.id = "sp-fw-check-btn";
         fwCheckBtn.addEventListener("click", async function (this: any) {
-            if (!firmwareUpdateControlsVisible() || state.firmwareChecking || state.firmwareUpdateState === "INSTALLING")
+            if (!firmwareUpdateControlsVisible() || state.firmwareChecking || state.firmwareReleaseChannelSaving || state.firmwareUpdateState === "INSTALLING")
                 return;
             state.firmwareInstallError = "";
             state.firmwareInstallStatus = "";
@@ -393,18 +393,16 @@ export function createSettingsSystemSectionFeature(
         }
         const channelStatus = document.createElement("div");
         channelStatus.role = "status";
-        let savingChannel = false;
         channelSelect.addEventListener("change", async () => {
             const channel = parseFirmwareReleaseChannel(channelSelect.value);
-            if (!channel || !state.firmwareReleaseChannel || savingChannel) return;
-            savingChannel = true;
-            channelSelect.disabled = true;
+            if (!channel || !state.firmwareReleaseChannel || state.firmwareReleaseChannelSaving) return;
+            state.firmwareReleaseChannelSaving = true;
             channelStatus.textContent = "Saving…";
-            state.firmwareChecking = true;
             renderFirmwareUpdateStatus();
             try {
-                const query = "/set?option=" + encodeURIComponent(channel);
-                const response = await requestApi.post(firmwareReleaseChannelPaths.map(path => path + query), undefined, "Could not save the release channel.");
+                // The panel requires Content-Length. Send the option as a nonempty form body.
+                const response = await requestApi.postForm(firmwareReleaseChannelPaths.map(path => path + "/set"),
+                    new URLSearchParams({ option: channel }), "Could not save the release channel.");
                 if (!response?.ok) {
                     channelStatus.textContent = "Could not save the release channel.";
                     return;
@@ -423,9 +421,7 @@ export function createSettingsSystemSectionFeature(
                 channelStatus.textContent = "Could not confirm the saved channel. Reopen this panel to check.";
                 void stateLoader.refreshFirmwareVersion();
             } finally {
-                savingChannel = false;
-                channelSelect.disabled = false;
-                state.firmwareChecking = false;
+                state.firmwareReleaseChannelSaving = false;
                 renderFirmwareUpdateStatus();
             }
         });

@@ -16,6 +16,7 @@ export interface ApplicationApiFeature {
     postQueueHadError(): boolean;
     postQuiet(url?: string): Promise<any>;
     post(url?: string | string[], fallbackUrl?: string | null, errorMessage?: string): Promise<any>;
+    postForm(urls: string[], body: URLSearchParams, errorMessage?: string): Promise<any>;
     postTextLegacy(name?: string, value?: any): Promise<any>;
     postOptional(url?: string | string[]): Promise<any>;
     postFirstAvailable(urls?: string[]): Promise<any>;
@@ -92,8 +93,12 @@ export function createApplicationApiFeature(
         _postQueue = enqueuePost(urls, errorMessage);
         return _postQueue;
     }
-    function enqueuePost(this: any, urls?: any, errorMessage?: any) {
-        return deviceApiClient.enqueuePost(urls).then(function (this: any, result?: any) {
+    function postForm(urls: string[], body: URLSearchParams, errorMessage?: string) {
+        _postQueue = enqueuePost(urls, errorMessage, body);
+        return _postQueue;
+    }
+    function enqueuePost(this: any, urls?: any, errorMessage?: any, body?: URLSearchParams) {
+        return deviceApiClient.enqueuePost(urls, body).then(function (this: any, result?: any) {
             var failure: any = requestFailureInfo(result, errorMessage);
             if (failure && failure.reconnect) {
                 _postQueueHadError = true;
@@ -275,6 +280,7 @@ export function createApplicationApiFeature(
         postQueueHadError,
         postQuiet,
         post,
+        postForm,
         postTextLegacy,
         postOptional,
         postFirstAvailable,

@@ -259,6 +259,7 @@ export interface AppState {
   firmwareUpdateState: string;
   firmwareReleaseUrl: string;
   firmwareChecking: boolean;
+  firmwareReleaseChannelSaving: boolean;
   firmwareVersionRefreshPending: boolean;
   firmwareInstallTargetVersion: string;
   firmwareWebOtaDownloadPending: boolean;

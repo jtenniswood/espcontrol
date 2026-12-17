@@ -7826,9 +7826,10 @@ async function assertHostedCompatibility(browser) {
 }
 
 async function assertFirmwareReleaseChannel(browser) {
-  const testCase = CASES.find(item => item.slug === "esp32-p4-86");
+  const testCase = CASES.find(item => item.slug === "guition-esp32-p4-jc1060p470-v2");
   const context = await browser.newContext({ viewport: testCase.viewport });
-  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug) });
+  const resetState = { epoch: 7, pending: false, requests: [] };
+  await installRoutes(context, testCase.slug, { nativeState: nativeConfigState(testCase.slug), resetState });
   await context.route("**/espcontrol/version", route => route.fulfill({ json: { version: "v2.16.0" } }));
   await context.route("**/text_sensor/**", route => {
     if (decodeURIComponent(new URL(route.request().url()).pathname).endsWith("Firmware: Installed Release Channel"))
@@ -7846,15 +7847,24 @@ async function assertFirmwareReleaseChannel(browser) {
   let savedChannel = "Stable";
   let previousChannel = savedChannel;
   let staleReads = 0;
-  await context.route("**/select/**", route => {
+  let beforeSave = async () => {};
+  await context.route("**/select/**", async route => {
     const url = new URL(route.request().url());
     const path = decodeURIComponent(url.pathname);
     if (!path.includes("firmware__release_channel") && !path.includes("Firmware: Release Channel"))
       return route.fallback();
     if (path.includes("firmware__release_channel")) return route.fulfill({ status: 404 });
     if (route.request().method() === "POST") {
+      const headers = route.request().headers();
+      assert.equal(headers["x-espcontrol-epoch"], String(resetState.epoch));
+      const body = route.request().postData();
+      if (!body) return route.fulfill({ status: 411, body: "Client must specify Content-Length" });
+      assert.match(headers["content-type"], /^application\/x-www-form-urlencoded/);
+      assert.equal(path, "/select/Firmware: Release Channel/set");
+      assert.equal(url.search, "");
+      await beforeSave();
       previousChannel = savedChannel;
-      savedChannel = url.searchParams.get("option");
+      savedChannel = new URLSearchParams(body).get("option");
       staleReads = 1;
     } else if (staleReads > 0) {
       staleReads--;
@@ -7885,17 +7895,28 @@ async function assertFirmwareReleaseChannel(browser) {
     await card.locator(":scope > .card-header").click();
     const updates = page.locator("#sp-fw-updates-panel");
     const panel = page.locator("#sp-fw-auto-panel + #sp-fw-channel-panel");
+    const saveStatus = panel.getByRole("status");
     const channel = panel.getByLabel("Release channel");
     await panel.locator(".sp-disclosure-button").click();
     await updates.locator(".sp-disclosure-button").click();
     await updates.getByText("Stable v2.16.2", { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Stable");
+    beforeSave = async () => {
+      beforeSave = async () => {};
+      await page.evaluate(() => window.__seedEspState([{
+        id: "update-firmware__update", state: "NO UPDATE", current_version: "v2.16.0",
+      }]));
+      assert(await channel.isDisabled(), "firmware status events must not unlock a pending channel save");
+      assert.equal(await channel.inputValue(), "Latest", "the pending selection stays visible");
+      assert(await updates.getByRole("button", { name: /Install Update|Check for Update/ }).isDisabled());
+    };
     for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", "Nightly v0.0.0-nightly.48500700933"], ["Stable", "Stable v2.16.2"]]) {
       await channel.selectOption(option);
+      await page.waitForFunction(() => document.querySelector("#sp-fw-channel-panel [role=status]").textContent !== "Saving…");
+      assert.equal(await saveStatus.textContent(), "");
       await updates.getByText(version, { exact: true }).waitFor();
       await updates.getByText("Stable v2.16.0", { exact: true }).waitFor();
       assert.equal(savedChannel, option);
-      assert.equal(await panel.getByRole("status").textContent(), "");
       assert.equal(await channel.evaluate(el => getComputedStyle(el.parentElement).borderTopWidth), "0px");
     }
     savedChannel = "Latest";
