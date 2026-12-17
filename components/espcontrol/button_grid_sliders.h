@@ -9,6 +9,7 @@
 #include "media_volume_modal_lifetime.h"
 
 #include "button_grid_slider_geometry.h"
+#include "cover_modal_slider.h"
 #include "button_grid_slider_contrast.h"
 #include "clock_bar.h"
 #include "media_volume_capability.h"
@@ -1672,8 +1673,6 @@ struct CoverControlCtx {
   bool available = true;
   bool dragging_position = false;
   bool dragging_tilt = false;
-  bool updating_position = false;
-  bool updating_tilt = false;
   bool supported_features_known = false;
   int supported_features = 0;
   bool supports_position = true;
@@ -1703,11 +1702,8 @@ struct CoverControlModalUi {
   lv_obj_t *preset_btns[5] = {nullptr, nullptr, nullptr, nullptr, nullptr};
   int selected_preset = -1;
   int pending_preset = -1;
-  lv_obj_t *position_slider = nullptr;
-  lv_obj_t *position_fill = nullptr;
-  lv_obj_t *position_handle = nullptr;
-  lv_obj_t *tilt_slider = nullptr;
-  lv_obj_t *tilt_handle = nullptr;
+  espcontrol::CoverModalSlider position_slider;
+  espcontrol::CoverModalSlider tilt_slider;
   CoverControlCtx *active = nullptr;
   CoverControlTab tab = CoverControlTab::POSITION;
 };
@@ -1928,18 +1924,14 @@ inline void cover_control_apply_tab_visibility() {
     if (show_controls && cover_control_command_available(ctx, "close")) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.down_btn, false);
     else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.down_btn, true);
   }
-  if (ui.position_slider) {
-    if (show_position) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.position_slider, false);
-    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.position_slider, true);
-  }
+  if (ui.position_slider.track)
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.position_slider.track, !show_position);
   if (ui.presets_box) {
     if (show_presets) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.presets_box, false);
     else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.presets_box, true);
   }
-  if (ui.tilt_slider) {
-    if (show_tilt) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tilt_slider, false);
-    else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tilt_slider, true);
-  }
+  if (ui.tilt_slider.track)
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.tilt_slider.track, !show_tilt);
   cover_control_style_tab(ui.controls_tab, show_controls, ctx->accent_color);
   cover_control_style_tab(ui.position_tab, show_position, ctx->accent_color);
   cover_control_style_tab(ui.tilt_tab, show_tilt, ctx->accent_color);
@@ -2133,130 +2125,6 @@ inline lv_coord_t cover_control_home_grid_row_gap(const ControlModalLayout &layo
   return gap > 0 ? gap : 10;
 }
 
-inline lv_obj_t *cover_control_create_slider_handle(lv_obj_t *slider) {
-  if (!slider) return nullptr;
-  lv_obj_t *handle = lv_obj_create(slider);
-  if (!handle) return nullptr;
-  lv_obj_set_size(handle, 0, 0);
-  theme_set_primary_foreground_fill(handle);
-  lv_obj_set_style_bg_color(handle, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(handle, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_border_width(handle, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(handle, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_all(handle, 0, LV_PART_MAIN);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(handle, false);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(handle, false);
-  return handle;
-}
-
-inline lv_coord_t cover_control_slider_handle_inset(lv_obj_t *slider) {
-  if (!slider) return 18;
-  lv_coord_t inset = lv_obj_get_style_radius(slider, LV_PART_MAIN) * 3 / 4;
-  if (inset < 16) inset = 16;
-  if (inset > 28) inset = 28;
-  return inset;
-}
-
-inline uint32_t cover_control_slider_fill_color(CoverControlCtx *ctx, int pct) {
-  return slider_clamp_pct(pct) == 0
-    ? theme_display_color(current_theme().surface_primary)
-    : (ctx ? ctx->accent_color : DEFAULT_ACCENT_COLOR);
-}
-
-inline void cover_control_update_slider_fill_color(lv_obj_t *slider,
-                                                   CoverControlCtx *ctx,
-                                                   int pct) {
-  if (!slider) return;
-  lv_obj_set_style_bg_color(
-    slider, lv_color_hex(cover_control_slider_fill_color(ctx, pct)), LV_PART_INDICATOR);
-}
-
-inline void cover_control_update_slider_handle(lv_obj_t *slider, lv_obj_t *handle, int pct) {
-  if (!slider || !handle) return;
-  lv_coord_t width = lv_obj_get_width(slider);
-  lv_coord_t height = lv_obj_get_height(slider);
-  if (width <= 0 || height <= 0) return;
-  lv_coord_t handle_w = width * 3 / 5;
-  if (handle_w < 20) handle_w = 20;
-  if (handle_w > width - 12) handle_w = width - 12;
-  if (handle_w < 8) handle_w = 8;
-  lv_coord_t handle_h = height / 70;
-  if (handle_h < 5) handle_h = 5;
-  if (handle_h > 8) handle_h = 8;
-  lv_coord_t inset = cover_control_slider_handle_inset(slider);
-  lv_coord_t travel = height - inset * 2 - handle_h;
-  if (travel < 0) travel = 0;
-  lv_coord_t y = inset + (lv_coord_t)((int32_t) travel * (100 - slider_clamp_pct(pct)) / 100);
-  if (y > height - handle_h) y = height - handle_h;
-  lv_obj_set_size(handle, handle_w, handle_h);
-  lv_obj_set_style_radius(handle, handle_h / 2, LV_PART_MAIN);
-  lv_obj_align(handle, LV_ALIGN_TOP_MID, 0, y);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
-  lv_obj_move_foreground(handle);
-}
-
-inline void cover_control_update_position_handle(lv_obj_t *slider, lv_obj_t *handle,
-                                                 lv_coord_t fill_h) {
-  if (!slider || !handle) return;
-  lv_coord_t width = lv_obj_get_width(slider);
-  lv_coord_t height = lv_obj_get_height(slider);
-  if (width <= 0 || height <= 0) return;
-  lv_coord_t handle_w = width * 3 / 5;
-  if (handle_w < 20) handle_w = 20;
-  if (handle_w > width - 12) handle_w = width - 12;
-  if (handle_w < 8) handle_w = 8;
-  lv_coord_t handle_h = height / 70;
-  if (handle_h < 5) handle_h = 5;
-  if (handle_h > 8) handle_h = 8;
-  lv_coord_t inset = cover_control_slider_handle_inset(slider);
-  lv_coord_t y = fill_h - inset - handle_h;
-  if (y < inset) y = inset;
-  if (y > height - inset - handle_h) y = height - inset - handle_h;
-  if (y > height - handle_h) y = height - handle_h;
-  lv_obj_set_size(handle, handle_w, handle_h);
-  lv_obj_set_style_radius(handle, handle_h / 2, LV_PART_MAIN);
-  lv_obj_align(handle, LV_ALIGN_TOP_MID, 0, y);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
-  lv_obj_move_foreground(handle);
-}
-
-inline void cover_control_layout_slider(lv_obj_t *slider, lv_coord_t width,
-                                        lv_coord_t height, lv_coord_t center_y) {
-  if (!slider) return;
-  lv_obj_set_size(slider, width, height);
-  lv_obj_align(slider, LV_ALIGN_CENTER, 0, center_y);
-  lv_coord_t slider_radius = width / 5;
-  if (slider_radius < 18) slider_radius = 18;
-  if (slider_radius > 34) slider_radius = 34;
-  lv_obj_set_style_radius(slider, slider_radius, LV_PART_MAIN);
-  lv_obj_set_style_clip_corner(slider, true, LV_PART_MAIN);
-  lv_obj_set_style_radius(slider, 0, LV_PART_INDICATOR);
-  lv_obj_set_style_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_height(slider, 0, LV_PART_KNOB);
-}
-
-inline void cover_control_update_position_fill(int position_pct) {
-  CoverControlModalUi &ui = cover_control_modal_ui();
-  if (!ui.position_slider || !ui.position_fill) return;
-  int fill_pct = 100 - slider_clamp_pct(position_pct);
-  lv_coord_t width = lv_obj_get_width(ui.position_slider);
-  lv_coord_t height = lv_obj_get_height(ui.position_slider);
-  if (width <= 0 || height <= 0) return;
-  theme_set_content_background(ui.position_fill, fill_pct > 0);
-  lv_obj_set_style_bg_color(
-    ui.position_fill, lv_color_hex(cover_control_slider_fill_color(ui.active, fill_pct)),
-    LV_PART_MAIN);
-  lv_coord_t fill_h = (lv_coord_t)((int32_t) height * fill_pct / 100);
-  lv_coord_t min_handle_cap = cover_control_slider_handle_inset(ui.position_slider) * 2 + 8;
-  if (fill_h < min_handle_cap) fill_h = min_handle_cap;
-  if (fill_h > height) fill_h = height;
-  lv_obj_set_size(ui.position_fill, width, fill_h);
-  lv_obj_set_style_radius(ui.position_fill, 0, LV_PART_MAIN);
-  lv_obj_align(ui.position_fill, LV_ALIGN_TOP_MID, 0, 0);
-  lv_obj_move_foreground(ui.position_fill);
-  cover_control_update_position_handle(ui.position_slider, ui.position_handle, fill_h);
-}
-
 inline void cover_control_layout_modal(CoverControlCtx *ctx) {
   CoverControlModalUi &ui = cover_control_modal_ui();
   if (!cover_modal_context_current(ctx) || !ui.panel) return;
@@ -2283,13 +2151,8 @@ inline void cover_control_layout_modal(CoverControlCtx *ctx) {
   lv_coord_t content_h = content.height;
   lv_coord_t content_center_y = content.center_y;
   lv_coord_t content_w = control_modal_home_card_width(ctx->btn, layout);
-  cover_control_layout_slider(ui.position_slider, content_w, content_h, content_center_y);
-  lv_obj_update_layout(ui.panel);
-  cover_control_update_position_fill(ctx->current_position);
-  cover_control_layout_slider(ui.tilt_slider, content_w, content_h, content_center_y);
-  lv_obj_update_layout(ui.panel);
-  cover_control_update_slider_fill_color(ui.tilt_slider, ctx, ctx->current_tilt);
-  cover_control_update_slider_handle(ui.tilt_slider, ui.tilt_handle, ctx->current_tilt);
+  ui.position_slider.layout(layout.profile, content_w, content_h, content_center_y);
+  ui.tilt_slider.layout(layout.profile, content_w, content_h, content_center_y);
 
   if (ui.controls_box) {
     lv_coord_t box_w = layout.panel_w - layout.inset * 3;
@@ -2402,14 +2265,6 @@ inline void delete_cover_control_context(CoverControlCtx *ctx) {
   delete ctx;
 }
 
-inline void cover_control_set_slider_value(lv_obj_t *slider, bool &updating,
-                                           bool dragging, int pct) {
-  if (!slider || dragging) return;
-  updating = true;
-  lv_slider_set_value(slider, slider_clamp_pct(pct), LV_ANIM_OFF);
-  updating = false;
-}
-
 // Recolour the preset tiles so the highlighted one tracks the cover. While the
 // cover is moving or a tapped preset is awaiting its first position update,
 // the selection is held; once it comes to rest the
@@ -2454,18 +2309,14 @@ inline void cover_control_set_position_value(CoverControlCtx *ctx, int pct) {
   CoverControlModalUi &ui = cover_control_modal_ui();
   if (!cover_modal_context_current(ctx) || ui.active != ctx) return;
   if (ctx->dragging_position) return;
-  cover_control_set_slider_value(
-    ui.position_slider, ctx->updating_position, ctx->dragging_position, pct);
-  cover_control_update_position_fill(pct);
+  ui.position_slider.set(pct);
   cover_control_refresh_preset_selection(ctx);
 }
 
 inline void cover_control_set_tilt_value(CoverControlCtx *ctx, int pct) {
   CoverControlModalUi &ui = cover_control_modal_ui();
   if (!cover_modal_context_current(ctx) || ui.active != ctx) return;
-  cover_control_set_slider_value(ui.tilt_slider, ctx->updating_tilt, ctx->dragging_tilt, pct);
-  cover_control_update_slider_fill_color(ui.tilt_slider, ctx, pct);
-  if (!ctx->dragging_tilt) cover_control_update_slider_handle(ui.tilt_slider, ui.tilt_handle, pct);
+  if (!ctx->dragging_tilt) ui.tilt_slider.set(pct);
 }
 
 inline void cover_control_apply_supported_features(CoverControlCtx *ctx,
@@ -2501,39 +2352,51 @@ inline void cover_control_apply_supported_features(CoverControlCtx *ctx,
   }
 }
 
-inline void cover_control_style_slider(lv_obj_t *slider, uint32_t accent_color) {
-  if (!slider) return;
-  lv_slider_set_range(slider, 0, 100);
-  lv_obj_set_style_bg_color(slider, lv_color_hex(theme_display_color(current_theme().surface_primary)), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(slider, lv_color_hex(accent_color), LV_PART_INDICATOR);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_INDICATOR);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_KNOB);
-  lv_obj_set_style_border_width(slider, 0, LV_PART_MAIN);
-  lv_obj_set_style_border_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_shadow_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_outline_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_pad_all(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_height(slider, 0, LV_PART_KNOB);
-}
+inline void cover_control_slider_input(lv_event_t *event) {
+  const auto code = lv_event_get_code(event);
+  if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED &&
+      code != LV_EVENT_PRESS_LOST && code != LV_EVENT_INDEV_RESET &&
+      code != LV_EVENT_KEY && code != LV_EVENT_ROTARY) return;
 
-inline lv_obj_t *cover_control_create_position_fill(lv_obj_t *slider, uint32_t accent_color) {
-  if (!slider) return nullptr;
-  lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_INDICATOR);
-  lv_obj_t *fill = lv_obj_create(slider);
-  if (!fill) return nullptr;
-  lv_obj_set_size(fill, 0, 0);
-  theme_set_content_background(fill);
-  lv_obj_set_style_bg_color(fill, lv_color_hex(accent_color), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_border_width(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(fill, false);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(fill, false);
-  return fill;
+  auto &slider = *static_cast<espcontrol::CoverModalSlider *>(lv_event_get_user_data(event));
+  auto *ctx = cover_control_modal_ui().active;
+  if (slider.track != lv_event_get_target(event) || !cover_modal_action_allowed(ctx)) return;
+  bool &dragging = slider.tilt ? ctx->dragging_tilt : ctx->dragging_position;
+  int &reported = slider.tilt ? ctx->current_tilt : ctx->current_position;
+  if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET || !ctx->available ||
+      (slider.tilt ? !ctx->supports_tilt : !cover_control_supports_position(ctx))) {
+    dragging = false;
+    slider.set(reported);
+    return;
+  }
+
+  // Keep the preview local. Reports received during a drag are still the
+  // source of truth if the touch is cancelled.
+  if (code == LV_EVENT_KEY || code == LV_EVENT_ROTARY) {
+    int delta = 0;
+    if (code == LV_EVENT_ROTARY) delta = lv_event_get_rotary_diff(event);
+    else {
+      const auto key = lv_event_get_key(event);
+      if (key == LV_KEY_RIGHT || key == LV_KEY_UP) delta = 1;
+      if (key == LV_KEY_LEFT || key == LV_KEY_DOWN) delta = -1;
+    }
+    if (delta) {
+      dragging = true;
+      slider.set(slider_clamp_pct(slider.percent() + delta));
+    }
+    return;
+  }
+  if (code == LV_EVENT_PRESSED) dragging = true;
+  if (!dragging) return;
+  slider.sample(lv_event_get_indev(event));
+  if (code != LV_EVENT_RELEASED) return;
+  dragging = false;
+  reported = slider.percent();
+  if (!slider.tilt) {
+    ctx->current_position_known = true;
+    cover_control_apply_card_visual(ctx);
+  }
+  send_slider_action(ctx->entity_id, reported, slider.tilt);
 }
 
 inline bool cover_control_can_open_modal(CoverControlCtx *ctx) {
@@ -2632,80 +2495,8 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
       ctx->option_menu_font, ctx->width_compensation_percent);
   }
 
-  ui.position_slider = lv_slider_create(ui.panel);
-  cover_control_style_slider(ui.position_slider, ctx->accent_color);
-  ui.position_fill = cover_control_create_position_fill(ui.position_slider, ctx->accent_color);
-  ui.position_handle = cover_control_create_slider_handle(ui.position_slider);
-  lv_slider_set_value(ui.position_slider, slider_clamp_pct(ctx->current_position), LV_ANIM_OFF);
-  lv_obj_add_event_cb(ui.position_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_position = true;
-  }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(ui.position_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (!ui.active || ui.active->updating_position) return;
-    ui.active->dragging_position = true;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    ui.active->current_position_known = true;
-    ui.active->current_position = lv_slider_get_value(slider);
-    cover_control_update_position_fill(ui.active->current_position);
-    cover_control_apply_card_visual(ui.active);
-  }, LV_EVENT_VALUE_CHANGED, nullptr);
-  lv_obj_add_event_cb(ui.position_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (!ui.active) return;
-    ui.active->dragging_position = false;
-    if (!ui.active->available || !cover_control_supports_position(ui.active)) return;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int pct = lv_slider_get_value(slider);
-    ui.active->current_position_known = true;
-    ui.active->current_position = pct;
-    send_slider_action(ui.active->entity_id, pct, false);
-  }, LV_EVENT_RELEASED, nullptr);
-  lv_obj_add_event_cb(ui.position_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_position = false;
-  }, LV_EVENT_PRESS_LOST, nullptr);
-
-  ui.tilt_slider = lv_slider_create(ui.panel);
-  cover_control_style_slider(ui.tilt_slider, ctx->accent_color);
-  ui.tilt_handle = cover_control_create_slider_handle(ui.tilt_slider);
-  lv_slider_set_value(ui.tilt_slider, slider_clamp_pct(ctx->current_tilt), LV_ANIM_OFF);
-  lv_obj_add_event_cb(ui.tilt_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_tilt = true;
-  }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(ui.tilt_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (!ui.active || ui.active->updating_tilt) return;
-    ui.active->dragging_tilt = true;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    ui.active->current_tilt = lv_slider_get_value(slider);
-    cover_control_update_slider_fill_color(slider, ui.active, ui.active->current_tilt);
-    cover_control_update_slider_handle(slider, ui.tilt_handle, ui.active->current_tilt);
-  }, LV_EVENT_VALUE_CHANGED, nullptr);
-  lv_obj_add_event_cb(ui.tilt_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (!ui.active) return;
-    ui.active->dragging_tilt = false;
-    if (!ui.active->available) return;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int pct = lv_slider_get_value(slider);
-    ui.active->current_tilt = pct;
-    send_slider_action(ui.active->entity_id, pct, true);
-  }, LV_EVENT_RELEASED, nullptr);
-  lv_obj_add_event_cb(ui.tilt_slider, [](lv_event_t *e) {
-    CoverControlModalUi &ui = cover_control_modal_ui();
-    if (!cover_modal_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_tilt = false;
-  }, LV_EVENT_PRESS_LOST, nullptr);
+  ui.position_slider.create(ui.panel, false, ctx->current_position, ctx->accent_color, cover_control_slider_input);
+  ui.tilt_slider.create(ui.panel, true, ctx->current_tilt, ctx->accent_color, cover_control_slider_input);
 
   cover_control_layout_modal(ctx);
   lv_obj_move_foreground(ui.overlay);
