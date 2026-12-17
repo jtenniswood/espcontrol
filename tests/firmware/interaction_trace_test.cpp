@@ -42,4 +42,28 @@ int main() {
   assert(trace.interrupted && trace.presses == 1);
   assert(!trace.active(100));
   assert(trace.allow_action(100, "switch.turn_on", "switch.real_relay", true));
+
+  // State before Diagnostics starts and between gestures seeds the toggle.
+  trace.state(105, InteractionTrace::SWITCH, "off");
+  trace.start(120, 150, true);
+  assert(trace.allow_action(132, "homeassistant.toggle", InteractionTrace::SWITCH, true));
+  trace.state(140, InteractionTrace::SWITCH, "off");
+  assert(trace.confirmation == InteractionTrace::MISSING);
+  trace.state(220, InteractionTrace::SWITCH, "on");
+  trace.state(221, InteractionTrace::SWITCH, "on");
+  assert(trace.confirmation == 88 && trace.confirmations == 1);
+
+  trace.clear_run();
+  trace.start(300, 150, true);
+  assert(trace.allow_action(310, "switch.toggle", InteractionTrace::SWITCH, true));
+  trace.state(312, InteractionTrace::SWITCH, "on");
+  assert(trace.confirmation == InteractionTrace::MISSING);
+  trace.state(330, InteractionTrace::SWITCH, "off");
+  assert(trace.confirmation == 20);
+
+  trace.state(475, InteractionTrace::SWITCH, "unavailable");
+  trace.start(500, 150, true);
+  assert(trace.allow_action(510, "switch.toggle", InteractionTrace::SWITCH, true));
+  trace.state(530, InteractionTrace::SWITCH, "on");
+  assert(trace.confirmation == InteractionTrace::MISSING);
 }

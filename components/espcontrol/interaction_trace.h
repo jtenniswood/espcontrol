@@ -13,8 +13,14 @@ class InteractionTrace {
   static constexpr std::string_view SLIDER = "input_number.espcontrol_performance";
   static constexpr int32_t MISSING = -1;
 
-  void start(uint32_t now, uint32_t window, bool replay) {
+  void clear_run() {
+    const int state = switch_state;
     *this = {};
+    switch_state = state;
+  }
+
+  void start(uint32_t now, uint32_t window, bool replay) {
+    clear_run();
     armed_at = now;
     window_ms = window;
     synthetic = replay;
@@ -84,21 +90,25 @@ class InteractionTrace {
     ++dispatches;
     if (entity == SWITCH) {
       last_dispatch = offset(now);
-      last_expected = turn_on ? 1 : turn_off ? 0 : -1;
+      // Freeze the expected result at dispatch. An unchanged or replayed
+      // state must not confirm a toggle, even before the first measured run.
+      last_expected = turn_on ? 1 : turn_off ? 0 : switch_state == MISSING ? MISSING : 1 - switch_state;
     }
     return true;
   }
 
   void state(uint32_t now, std::string_view entity, std::string_view value) {
-    if (!active(now) || entity != SWITCH || (value != "on" && value != "off")) return;
-    const int state_value = value == "on";
-    if (last_dispatch != MISSING && confirmed_dispatches != dispatches &&
-        (last_expected == -1 ? state_value != prior_switch_state : state_value == last_expected)) {
+    if (entity != SWITCH) return;
+    if (value != "on" && value != "off") {
+      switch_state = MISSING;
+      return;
+    }
+    switch_state = value == "on";
+    if (active(now) && last_expected == switch_state) {
       if (confirmation == MISSING) confirmation = offset(now) - last_dispatch;
-      confirmed_dispatches = dispatches;
+      last_expected = MISSING;
       ++confirmations;
     }
-    prior_switch_state = state_value;
   }
 
   uint32_t armed_at{}, window_ms{};
@@ -107,9 +117,9 @@ class InteractionTrace {
   int32_t draw{MISSING}, release_draw{MISSING}, first_frame{MISSING}, release_frame{MISSING};
   int32_t drag_last{MISSING}, drag_gap{};
   int32_t dispatch{MISSING}, last_dispatch{MISSING}, confirmation{MISSING};
-  int prior_switch_state{-1}, last_expected{-1};
+  int switch_state{MISSING}, last_expected{MISSING};
   unsigned presses{}, releases{}, delivered_presses{}, delivered_releases{}, frames{}, drag_frames{};
-  unsigned dispatches{}, confirmations{}, confirmed_dispatches{}, blocked_actions{};
+  unsigned dispatches{}, confirmations{}, blocked_actions{};
 };
 
 inline InteractionTrace &interaction_trace() {

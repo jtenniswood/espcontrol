@@ -512,7 +512,7 @@ void read_performance_trace(JsonObject root, int token, bool cancel) {
   }
   if (cancel) {
     stop_replay();
-    trace = {};
+    trace.clear_run();
     root["status"] = "cancelled";
     return;
   }
@@ -543,7 +543,7 @@ void read_performance_trace(JsonObject root, int token, bool cancel) {
   root["confirmations"] = trace.confirmations;
   root["blocked_actions"] = trace.blocked_actions;
   write_performance_memory(root);
-  trace = {};
+  trace.clear_run();
 }
 
 void set_diagnostics_enabled(bool enabled) {
@@ -553,7 +553,7 @@ void set_diagnostics_enabled(bool enabled) {
 #endif
   if (!enabled) {
     stop_replay();
-    interaction_trace() = {};
+    interaction_trace().clear_run();
     if (gesture.input) {
       lv_indev_reset(gesture.input, nullptr);
       lv_indev_delete(gesture.input);

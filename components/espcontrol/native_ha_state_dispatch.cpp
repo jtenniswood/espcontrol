@@ -68,13 +68,12 @@ extern "C" const Subscription *__wrap__ZNK7esphome3api9APIServer13get_state_subE
 
 extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(NativeConnection *self, const NativeStateMessage &message) {
 #ifdef ESP_PLATFORM
-  auto &trace = espcontrol::interaction_trace();
   auto *api = esphome::api::global_api_server;
-  if (trace.window_ms && message.attribute.empty() &&
+  if (message.attribute.empty() &&
       message.entity_id == espcontrol::InteractionTrace::SWITCH.data() &&
       api && espcontrol::ha::native_lookup::owns_connection(*api, self)) {
-    trace.state(esphome::millis(), {message.entity_id.c_str(), message.entity_id.size()},
-                {message.state.c_str(), message.state.size()});
+    espcontrol::interaction_trace().state(esphome::millis(), espcontrol::InteractionTrace::SWITCH,
+                                         {message.state.c_str(), message.state.size()});
   }
 #endif
   auto guard = espcontrol::ha::native_lookup::owner().delivery();
