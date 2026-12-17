@@ -62,16 +62,6 @@ jobs:
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      - name: Require private draft release
-        if: ${{ !inputs.nightly }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
-        run: >-
-          python3 scripts/firmware_release.py verify-draft
-          --version "${RELEASE_TAG}"
-          --repo "${GITHUB_REPOSITORY}"
-
       - uses: actions/setup-node@v7
         with:
           node-version: 26
@@ -534,6 +524,17 @@ jobs:
         with:
           ref: ${{ needs.preflight.outputs.source_sha }}
           fetch-depth: 0
+
+      # GitHub only exposes draft releases to callers with push access.
+      - name: Require private draft release
+        if: ${{ !inputs.nightly }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: >-
+          python3 scripts/firmware_release.py verify-draft
+          --version "${RELEASE_TAG}"
+          --repo "${GITHUB_REPOSITORY}"
 
       - name: Download verified release distribution
         uses: actions/download-artifact@v8
