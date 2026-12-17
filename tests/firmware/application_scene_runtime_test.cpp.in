@@ -219,7 +219,7 @@ GpioRelaysStub& gpio_relays() {
 }
 struct InternalRelayStub { std::string label; };
 InternalRelayStub* find_internal_relay(const std::string&) { return nullptr; }
-void notify_internal_relay_changed(const std::string&, bool) {}
+void notify_internal_relay_changed(const std::string&, bool, bool = false) {}
 
 // @production-app-method loop
 // @production-app-method on_shutdown
