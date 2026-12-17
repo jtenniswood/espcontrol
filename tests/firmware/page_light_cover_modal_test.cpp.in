@@ -347,12 +347,15 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     assert(lv_area_get_height(&area) == height - 160);
     assert(area.x1 == (width - expected_width) / 2 && area.y1 == 80);
     const int span = area.y2 - area.y1;
-    const auto touch = [&](int percent, bool pressed) {
-      pointer.point = {width / 2, area.y2 - (span * percent + 50) / 100};
+    const auto touch_y = [&](int y, bool pressed) {
+      pointer.point = {width / 2, y};
       pointer.state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
       flushed = 0;
       lv_indev_read(device);
       lv_refr_now(display);
+    };
+    const auto touch = [&](int percent, bool pressed) {
+      touch_y(area.y2 - (span * percent + 50) / 100, pressed);
     };
     const auto verify_frame = [&]() {
       const auto partial = frame;
@@ -362,30 +365,47 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     };
     const auto before = sends;
     touch(50, true);
-    assert(slider.percent == 50 && reported == 20 && sends == before);
+    assert(slider.percent() == 50 && reported == 20 && sends == before);
     const auto accent = lv_color_to_u16(lv_color_hex(ctx.accent_color));
     assert((frame[(area.y1 + span / 4) * width + width / 2] == accent) == !tilt);
     assert((frame[(area.y2 - span / 4) * width + width / 2] == accent) == tilt);
+    // Slow movements within the same HA percentage must move the fill.
+    // Sample outside the handle, both mid-track and near fully open.
+    for (const int offset : {span / 2, 12}) {
+      const int y = area.y1 + offset;
+      const int index = y * width + area.x1 + expected_width / 6;
+      touch_y(y, true);
+      const auto value = slider.percent();
+      assert((frame[index] == accent) == tilt);
+      touch_y(y + 1, true);
+      assert((frame[index] == accent) == !tilt);
+      if (offset == span / 2) assert(slider.percent() == value);
+      verify_frame();
+      touch_y(y, true);
+      assert((frame[index] == accent) == tilt && sends == before);
+      verify_frame();
+    }
+    touch(50, true);
     touch(51, true);
     const auto track_pixels = lv_area_get_size(&area);
     std::printf("%dx%d %s 1%% drag: %zu pixels of %u\n", width, height, tilt ? "tilt" : "position",
                 flushed, static_cast<unsigned>(track_pixels));
-    assert(slider.percent == 51 && flushed > 0 && flushed < track_pixels / 4);
+    assert(slider.percent() == 51 && flushed > 0 && flushed < track_pixels / 4);
     verify_frame();
     touch(51, true);
     assert(flushed == 0);
     for (int pct : {90, 99, 100, 99, 72, 0, 1, 55}) {
       touch(pct, true);
-      assert(slider.percent == pct && sends == before);
+      assert(slider.percent() == pct && sends == before);
       verify_frame();
     }
     reported = 35;
     if (tilt) cover_control_set_tilt_value(&ctx, reported);
     else cover_control_set_position_value(&ctx, reported);
-    assert(slider.percent == 55);
+    assert(slider.percent() == 55);
     lv_obj_send_event(slider.track, LV_EVENT_PRESS_LOST, nullptr);
     touch(55, false);
-    assert(slider.percent == 35 && sends == before);
+    assert(slider.percent() == 35 && sends == before);
     touch(45, true);
     touch(60, false);
     assert(sends == before + 1 && sent_tilt == tilt && sent_percent == 60 && reported == 60);
@@ -406,7 +426,7 @@ int main() {
   test_deferred_titles();
   test_cover_sliders(display, 480, 480, modal::LayoutFamily::COMPACT_SQUARE, 96, 96);
   test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 246);
-  test_cover_sliders(display, 1280, 800, modal::LayoutFamily::LARGE_LANDSCAPE, 246, 184);
+  test_cover_sliders(display, 1280, 800, modal::LayoutFamily::LARGE_LANDSCAPE, 246, 148);
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);

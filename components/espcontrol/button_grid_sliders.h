@@ -2382,7 +2382,7 @@ inline void cover_control_slider_input(lv_event_t *event) {
     }
     if (delta) {
       dragging = true;
-      slider.set(slider_clamp_pct(slider.percent + delta));
+      slider.set(slider_clamp_pct(slider.percent() + delta));
     }
     return;
   }
@@ -2391,7 +2391,7 @@ inline void cover_control_slider_input(lv_event_t *event) {
   slider.sample(lv_event_get_indev(event));
   if (code != LV_EVENT_RELEASED) return;
   dragging = false;
-  reported = slider.percent;
+  reported = slider.percent();
   if (!slider.tilt) {
     ctx->current_position_known = true;
     cover_control_apply_card_visual(ctx);
