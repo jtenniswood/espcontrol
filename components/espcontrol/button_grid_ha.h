@@ -299,6 +299,16 @@ inline void ha_action_add_entity(esphome::api::HomeassistantActionRequest &req,
   ha_action_add_data(req, "entity_id", entity_id.c_str());
 }
 
+// Leave background forecast reads queued while the touch fixture owns action dispatch.
+inline bool ha_timing_fixture_active() {
+#ifdef ESP_PLATFORM
+  const auto &trace = espcontrol::interaction_trace();
+  return trace.synthetic && trace.window_ms && trace.active(lv_tick_get());
+#else
+  return false;
+#endif
+}
+
 inline bool ha_action_send(esphome::api::HomeassistantActionRequest &req) {
   if (!ha_api_state_connected()) return false;
   if (!ha_internal_heap_available("Home Assistant action",

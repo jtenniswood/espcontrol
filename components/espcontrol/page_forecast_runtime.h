@@ -48,7 +48,7 @@ class PageForecastRuntime final : public PageRuntimeResources {
   void discard_prepared() override;
   void activate_prepared(const PageStore&) override;
   void retire_active() override;
-  void loop();
+  void loop(bool allow_new_requests = true);
   void refresh();
   bool snapshot(ConfigurationHandle card, std::string_view entity, PageForecastSnapshot& output) const;
   uint64_t revision() const {

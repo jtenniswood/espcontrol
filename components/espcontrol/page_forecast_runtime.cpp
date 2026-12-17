@@ -274,7 +274,7 @@ void PageForecastRuntime::refresh() {
       source.due = requests_.now_ms();
     }
 }
-void PageForecastRuntime::loop() {
+void PageForecastRuntime::loop(bool allow_new_requests) {
   if (depth_ > 0) return;
   collect();
   {
@@ -291,7 +291,8 @@ void PageForecastRuntime::loop() {
       fail(token, true);
       cancel_ = token;
     }
-    if (active_ < 0 || !connected_ || pending_.request || cancel_.request || next_request_ == 0 ||
+    if (!allow_new_requests || active_ < 0 || !connected_ || pending_.request || cancel_.request ||
+        next_request_ == 0 ||
         !due(requests_.now_ms(), ready_at_))
       return;
     for (size_t i = 0; i < slots_[active_].count; ++i) {

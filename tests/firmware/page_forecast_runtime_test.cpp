@@ -144,10 +144,14 @@ void lifecycle() {
     runtime.loop();
     assert(transport.starts == 0);
     transport.advance(PageForecastRuntime::READY_DELAY_MS);
-    runtime.loop();
-    assert(transport.starts == 1 && runtime.memory().pending == 1);
+    runtime.loop(false);
+    assert(transport.starts == 0 && runtime.memory().pending == 0 && runtime.memory().failures == 0);
     PageForecastSnapshot snapshot;
     assert(runtime.snapshot({17, 0}, "weather.room0", snapshot) && snapshot.loading);
+    runtime.loop();
+    assert(transport.starts == 1 && runtime.memory().pending == 1);
+    runtime.loop(false);
+    assert(runtime.memory().pending == 1);
     assert(!runtime.snapshot({17, 2}, "weather.room0", snapshot) &&
            !runtime.snapshot({18, 0}, "weather.room0", snapshot));
     transport.reply(PAYLOAD);
