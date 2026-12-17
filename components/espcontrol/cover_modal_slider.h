@@ -33,8 +33,9 @@ struct CoverModalSlider {
 
   void layout(const modal::DeviceProfile &profile, int card_width, int height, int center_y) const {
     if (!track) return;
-    const int width = modal::uses_family(profile, modal::LayoutFamily::LARGE_LANDSCAPE)
-                        ? (card_width * 3 + 2) / 5 : card_width;
+    const bool narrow_track = modal::uses_family(profile, modal::LayoutFamily::WIDE_LANDSCAPE) ||
+                              modal::uses_family(profile, modal::LayoutFamily::LARGE_LANDSCAPE);
+    const int width = narrow_track ? (card_width * 3 + 2) / 5 : card_width;
     lv_obj_set_size(track, width, height);
     lv_obj_align(track, LV_ALIGN_CENTER, 0, center_y);
     lv_obj_set_style_radius(track, std::clamp(width / 5, 18, 34), LV_PART_MAIN);
