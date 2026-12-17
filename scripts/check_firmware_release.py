@@ -163,7 +163,11 @@ def test_release_workflow_uses_current_ota_output() -> None:
     assert legacy_copy not in workflow, "release workflow still packages the obsolete firmware.bin output"
     assert "types: [published]" not in workflow, "public releases must not start an incomplete firmware build"
     assert "required: true" in workflow, "release workflow must require an explicit draft tag"
-    assert "scripts/firmware_release.py verify-draft" in workflow
+    build_jobs, publish_job = workflow.split("\n  publish:\n", 1)
+    assert "scripts/firmware_release.py verify-draft" not in build_jobs
+    assert publish_job.index("scripts/firmware_release.py verify-draft") < publish_job.index(
+        "scripts/firmware_release.py publish-draft"
+    ), "the publishing job must verify the private draft before uploading firmware"
     assert "scripts/firmware_release.py generate-release-manifest" in workflow
     assert "scripts/firmware_release.py verify-release-manifest" in workflow
     assert "scripts/firmware_release.py verify-bundle" in workflow
