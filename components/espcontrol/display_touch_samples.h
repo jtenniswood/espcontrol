@@ -10,6 +10,7 @@ struct PointerSample {
   int32_t x{0};
   int32_t y{0};
   bool pressed{false};
+  bool replay{false};
 };
 
 // Keep the first position of each press and the latest movement before its

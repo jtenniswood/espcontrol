@@ -3,6 +3,10 @@
 // Unprepared/nonmember connections retain the unchanged SDK method. The
 // generated authentication/decoding gate and all native subscriptions stay intact.
 #include "native_ha_state_dispatch.h"
+#include "interaction_trace.h"
+#ifdef ESP_PLATFORM
+#include "esphome/core/hal.h"
+#endif
 #ifdef USE_API_HOMEASSISTANT_STATES
 #include "esphome/components/api/api_connection.h"
 #include "esphome/core/version.h"
@@ -14,7 +18,8 @@ static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 3) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0),
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0) ||
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 1),
               "Audit native HA state dispatch for the new ESPHome version");
 static_assert(std::is_same<decltype(&NativeConnection::on_home_assistant_state_response),
                           void (NativeConnection::*)(const NativeStateMessage &)>::value,
@@ -62,6 +67,16 @@ extern "C" const Subscription *__wrap__ZNK7esphome3api9APIServer13get_state_subE
 #endif
 
 extern "C" void __wrap__ZN7esphome3api13APIConnection32on_home_assistant_state_responseERKNS0_26HomeAssistantStateResponseE(NativeConnection *self, const NativeStateMessage &message) {
+#ifdef ESP_PLATFORM
+  auto &trace = espcontrol::interaction_trace();
+  auto *api = esphome::api::global_api_server;
+  if (trace.window_ms && message.attribute.empty() &&
+      message.entity_id == espcontrol::InteractionTrace::SWITCH.data() &&
+      api && espcontrol::ha::native_lookup::owns_connection(*api, self)) {
+    trace.state(esphome::millis(), {message.entity_id.data(), message.entity_id.size()},
+                {message.state.data(), message.state.size()});
+  }
+#endif
   auto guard = espcontrol::ha::native_lookup::owner().delivery();
 #if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 12, 0)
   if (espcontrol::ha::native_lookup::dispatch(self, message)) return;
