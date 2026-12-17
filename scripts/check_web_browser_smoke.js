@@ -366,7 +366,13 @@ async function installRoutes(context, slug, options = {}) {
     }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/gpio-relays") {
       const gpio = options.gpioRelayState;
-      if (!gpio) { await route.fulfill({status: 404, body: "Not found"}); return; }
+      if (!gpio) {
+        // Panels without the opt-in package report this endpoint as unsupported.
+        if (route.request().method() === "GET")
+          options.expectedMissingReadUrls?.add(requestUrl.href);
+        await route.fulfill({ status: 404, body: "Not found" });
+        return;
+      }
       if (route.request().method() === "POST") {
         if (gpio.failSave) { await route.fulfill({status: 500, body: "Save failed"}); return; }
         gpio.info = route.request().postDataJSON();
@@ -569,7 +575,7 @@ async function installRoutes(context, slug, options = {}) {
         /^\/(?:number|select|switch|sensor|text_sensor|light|button|update)\/[^/]+$/.test(requestUrl.pathname)) {
       // This SSE fixture does not expose these optional REST entities.
       // A missing entity is 404, not a successful empty JSON response.
-      options.expectedMissingEntityUrls?.add(requestUrl.href);
+      options.expectedMissingReadUrls?.add(requestUrl.href);
       await route.fulfill({ status: 404, body: "Not found" });
       return;
     }
@@ -7504,8 +7510,8 @@ async function assertTimerEntityValidation(page) {
 
 async function runCase(browser, testCase) {
   const context = await browser.newContext({ viewport: testCase.viewport });
-  const expectedMissingEntityUrls = new Set();
-  await installRoutes(context, testCase.slug, { expectedMissingEntityUrls });
+  const expectedMissingReadUrls = new Set();
+  await installRoutes(context, testCase.slug, { expectedMissingReadUrls });
   const page = await context.newPage();
   const errors = [];
   const posts = [];
@@ -7515,9 +7521,9 @@ async function runCase(browser, testCase) {
   page.on("console", (message) => {
     if (message.type() === "error" &&
         message.text() === "Failed to load resource: the server responded with a status of 404 (Not Found)" &&
-        expectedMissingEntityUrls.has(message.location().url)) return;
+        expectedMissingReadUrls.has(message.location().url)) return;
     if (message.type() === "error" || message.type() === "warning")
-      errors.push(`[${message.type()}] ${message.text()}`);
+      errors.push(`[${message.type()}] ${message.text()} (${message.location().url})`);
   });
   page.on("request", (request) => {
     const requestUrl = new URL(request.url());
