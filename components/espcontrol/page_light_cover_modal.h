@@ -61,7 +61,6 @@ struct PageCoverModalFamily {
   static std::string title(Context *ctx){return cover_control_title(ctx);}
   static void cancel(Context *ctx) {
     ctx->dragging_position=ctx->dragging_tilt=false;
-    ctx->updating_position=ctx->updating_tilt=false;
     if(active()==ctx)cover_control_modal_ui().pending_preset=-1;
   }
 };
