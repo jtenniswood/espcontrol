@@ -1674,7 +1674,7 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
       await firmwareCard
         .locator(".sp-fw-subpanels > .sp-disclosure")
         .evaluateAll((nodes) => nodes.map((node) => node.id)),
-      ["sp-fw-updates-panel", "sp-fw-auto-panel", "sp-fw-wifi-panel", "sp-fw-previous-panel"],
+      ["sp-fw-updates-panel", "sp-fw-auto-panel", "sp-fw-channel-panel", "sp-fw-wifi-panel", "sp-fw-previous-panel"],
       `${label}: firmware sub-panels should use the requested order`,
     );
     assert.strictEqual(
