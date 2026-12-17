@@ -104,7 +104,7 @@ def build_esphome_command(
     firmware_version: str,
     esphome_bin: str,
 ) -> list[str]:
-    return [
+    args = [
         esphome_bin,
         "-s",
         "firmware_version",
@@ -112,10 +112,12 @@ def build_esphome_command(
         "-s",
         "espcontrol_component_url",
         ROOT.resolve().as_uri(),
-        command,
-        str(yaml_path),
-        *command_args,
     ]
+    if yaml_path.parent == ROOT / "builds" and yaml_path.name.endswith(".factory.yaml"):
+        font_path = ROOT / "common/assets/fonts/espcontrol-icons.ttf"
+        args.extend(["-s", "icon_font_file", str(font_path)])
+    args.extend([command, str(yaml_path), *command_args])
+    return args
 
 
 def ensure_known_ota_hardware(yaml_path: Path, command: str, command_args: list[str]) -> None:
@@ -245,6 +247,14 @@ class LocalEsphomeTests(unittest.TestCase):
                 "192.168.1.10",
             ],
         )
+
+    def test_factory_build_uses_local_icon_font(self) -> None:
+        path = ROOT / "builds" / "guition-esp32-p4-jc8012p4a1-v3.factory.yaml"
+        command = build_esphome_command(path, "compile", [], "dev", "esphome")
+        self.assertEqual(command[-5:], [
+            "-s", "icon_font_file", str(ROOT / "common/assets/fonts/espcontrol-icons.ttf"),
+            "compile", str(path),
+        ])
 
     def test_rejects_wrong_hardware_for_known_7inch_v2_target(self) -> None:
         yaml_path = ROOT / "devices" / "guition-esp32-p4-jc1060p470" / "dev.yaml"
