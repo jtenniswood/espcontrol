@@ -6,7 +6,7 @@ commit from `main` is used for every display, even if `main` advances during a r
 
 The runner checks the panel's enrolled MAC suffix before compilation and again
 immediately before uploading the board-specific `dev.yaml` over OTA. Uploads run
-one at a time. Each image exposes a build ID unique to that run. The runner
+one at a time. Each image exposes a build ID unique to that run. The overlay\npublishes this ID at a distinct boot priority so the display startup hooks are\npreserved. The runner
 requires that ID after OTA and again after observation, so a rollback cannot
 pass as the intended firmware. As each panel returns, the [device runtime suite](../docs/reference/device-runtime-tests.md)
 starts a six-hour observation while the remaining displays build. It checks

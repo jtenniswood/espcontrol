@@ -152,11 +152,13 @@ def panel_yaml(config, preserve_encryption, build_id):
         f"{encryption}"
         "esphome:\n"
         "  on_boot:\n"
-        "    priority: -100\n"
-        "    then:\n"
-        "      - text_sensor.template.publish:\n"
-        "          id: nightly_build_id\n"
-        f"          state: {json.dumps(build_id)}\n"
+        # A single mapping replaces the device's merged on_boot list.
+        # Append a distinct late hook so display startup still runs.
+        "    - priority: -125\n"
+        "      then:\n"
+        "        - text_sensor.template.publish:\n"
+        "            id: nightly_build_id\n"
+        f"            state: {json.dumps(build_id)}\n"
         "text_sensor:\n"
         "  - platform: template\n"
         "    name: Nightly Build ID\n"

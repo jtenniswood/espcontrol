@@ -21,6 +21,15 @@ def report(status, rows=(), **details):
     return {"status": status, "comparisons": [{"rows": list(rows)}], **details}
 
 
+class NightlyOverlayTests(unittest.TestCase):
+    def test_build_id_does_not_replace_panel_boot_hooks(self):
+        with TemporaryDirectory() as folder:
+            overlay = nightly.panel_yaml(Path(folder), False, BUILD).read_text()
+        self.assertIn("    - priority: -125", overlay.splitlines())
+        self.assertNotIn("    priority: -100", overlay.splitlines())
+        self.assertIn(BUILD, overlay)
+
+
 class NightlyPerformanceTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
