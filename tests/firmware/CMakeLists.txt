@@ -12,6 +12,12 @@ target_compile_options(display_touch_samples_test PRIVATE -Wall -Wextra -Werror 
 target_include_directories(display_touch_samples_test PRIVATE ../../components/espcontrol)
 add_test(NAME display_touch_samples_test COMMAND display_touch_samples_test)
 
+add_executable(interaction_trace_test interaction_trace_test.cpp)
+target_compile_features(interaction_trace_test PRIVATE cxx_std_17)
+target_compile_options(interaction_trace_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(interaction_trace_test PRIVATE ../../components/espcontrol)
+add_test(NAME interaction_trace_test COMMAND interaction_trace_test)
+
 add_test(NAME navigation_touch_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/navigation_touch_test.py)

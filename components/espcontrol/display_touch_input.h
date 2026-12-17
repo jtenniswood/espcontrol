@@ -4,6 +4,7 @@
 
 #ifdef USE_LVGL_TOUCHSCREEN
 #include "display_touch_samples.h"
+#include "interaction_trace.h"
 #include "esphome/components/lvgl/lvgl_esphome.h"
 #include "esphome/components/touchscreen/touchscreen.h"
 
@@ -26,6 +27,21 @@ class BufferedTouchInput final : public esphome::touchscreen::TouchListener {
     return true;
   }
 
+  bool idle() const {
+    return pointer_ && !touching_ && !samples_.pending() &&
+           lv_indev_get_state(pointer_) == LV_INDEV_STATE_RELEASED;
+  }
+
+  // Coordinates are already expressed in unrotated LVGL input space.
+  void replay(int x, int y, bool pressed) { publish({x, y, pressed, true}); }
+
+  void cancel_replay() {
+    if (!pointer_) return;
+    // Drop queued synthetic samples. An aborted press must not click on release.
+    pause();
+    lv_timer_ready(lv_indev_get_read_timer(pointer_));
+  }
+
   void pause() {
     if (!pointer_) return;
     samples_.reset();
@@ -35,6 +51,7 @@ class BufferedTouchInput final : public esphome::touchscreen::TouchListener {
 
   void update(const esphome::touchscreen::TouchPoints_t &points) override {
     // A contact that wakes the panel must stay ignored even if it moves after resume.
+    if (!touching_) interaction_trace().input(lv_tick_get(), true, false);
     touching_ = true;
     if (display_->is_paused()) {
       samples_.reset();
@@ -52,6 +69,7 @@ class BufferedTouchInput final : public esphome::touchscreen::TouchListener {
   }
 
   void release() override {
+    if (touching_) interaction_trace().input(lv_tick_get(), false, false);
     touching_ = false;
     ignore_until_release_ = false;
     publish({});
@@ -70,8 +88,9 @@ class BufferedTouchInput final : public esphome::touchscreen::TouchListener {
     if (sample.pressed) {
       data->point.x = sample.x;
       data->point.y = sample.y;
-      input.display_->rotate_coordinates(data->point.x, data->point.y);
+      if (!sample.replay) input.display_->rotate_coordinates(data->point.x, data->point.y);
     }
+    interaction_trace().delivered(lv_tick_get(), sample.pressed);
     data->continue_reading = input.samples_.pending();
   }
 

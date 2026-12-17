@@ -15,6 +15,7 @@
 #include "external_memory_allocator.h"
 #include "espcontrol_app_core.h"
 #include "home_assistant_transport_runtime.h"
+#include "interaction_trace.h"
 
 #ifdef ESP_PLATFORM
 #include "esp_heap_caps.h"
@@ -303,6 +304,26 @@ inline bool ha_action_send(esphome::api::HomeassistantActionRequest &req) {
   if (!ha_internal_heap_available("Home Assistant action",
                                   HA_ACTION_INTERNAL_FREE_MIN_BYTES,
                                   HA_ACTION_INTERNAL_LARGEST_MIN_BYTES)) return false;
+#ifdef ESP_PLATFORM
+  auto &trace = espcontrol::interaction_trace();
+  if (trace.synthetic && trace.window_ms) {
+    const auto now = lv_tick_get();
+    if (trace.active(now)) {
+      const auto view = [](const auto &field) {
+        return std::string_view(field.progmem_ptr(), field.size());
+      };
+      const auto service = view(req.service);
+      std::string_view entity;
+      bool direct = !req.is_event && req.data_template.empty() && req.variables.empty();
+      for (const auto &entry : req.data) {
+        const auto key = view(entry.key);
+        if (key == "entity_id" && entity.empty()) entity = view(entry.value);
+        else if (key != "value" || service != "input_number.set_value") direct = false;
+      }
+      if (!trace.allow_action(now, service, entity, direct)) return false;
+    }
+  }
+#endif
   esphome::api::global_api_server->send_homeassistant_action(req);
   return true;
 }

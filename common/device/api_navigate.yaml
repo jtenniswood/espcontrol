@@ -36,3 +36,37 @@ api:
         - api.respond:
             data: !lambda |-
               root["status"] = espcontrol::emulate_touch(x, y, end_x, end_y, duration_ms);
+
+    # Bounded on-panel timing, available only while Diagnostics is enabled.
+    - action: performance_trace_start
+      supports_response: only
+      variables:
+        token: int
+        x: int
+        y: int
+        end_x: int
+        end_y: int
+        duration_ms: int
+        count: int
+        gap_ms: int
+        window_ms: int
+        left: int
+        top: int
+        right: int
+        bottom: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              root["version"] = 1;
+              root["status"] = espcontrol::begin_performance_trace(
+                  token, x, y, end_x, end_y, duration_ms, count, gap_ms, window_ms,
+                  left, top, right, bottom);
+
+    - action: performance_trace_result
+      supports_response: only
+      variables:
+        token: int
+        cancel: bool
+      then:
+        - api.respond:
+            data: !lambda 'espcontrol::read_performance_trace(root, token, cancel);'

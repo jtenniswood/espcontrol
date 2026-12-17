@@ -6,7 +6,7 @@ commit from `main` is used for every display, even if `main` advances during a r
 
 The runner checks the panel's enrolled MAC suffix before compilation and again
 immediately before uploading the board-specific `dev.yaml` over OTA. Uploads run
-one at a time. Each image exposes a build ID unique to that run. The runner
+one at a time. Each image exposes a build ID unique to that run. The overlay\npublishes this ID at a distinct boot priority so the display startup hooks are\npreserved. The runner
 requires that ID after OTA and again after observation, so a rollback cannot
 pass as the intended firmware. As each panel returns, the [device runtime suite](../docs/reference/device-runtime-tests.md)
 starts a six-hour observation while the remaining displays build. It checks
@@ -14,7 +14,9 @@ HTTP and the native ESPHome API, records unexpected restarts and crash messages,
 and measures free heap and PSRAM where the native connection is available.
 The Home Assistant-paired 10-inch V3 uses HTTP identity, boot-clock, and
 locally enabled diagnostic log checks. Its saved encryption stays enabled.
-Touch and visual checks are manual.
+Panels enrolled with a calibrated fixture also run the optional interaction
+benchmark after OTA and before runtime observation. Physical touch and wake
+timing still use the manual video check.
 
 ## Lab host setup
 
@@ -30,6 +32,29 @@ Place `config.json` beside it with these fields.
   with an encrypted native API, set `preserve_api_encryption` to `true`.
   Add an optional `api_noise_psk_file` path to a private file containing the
   existing key to enable native monitoring of that panel.
+
+### Enroll performance testing
+
+On a dedicated lab panel, set up the virtual entities and calibrate the fixture
+as described in the [performance test guide](https://espcontrol.app/reference/device-performance-tests).
+Keep the fixture dashboard awake overnight. Set `performance_fixture` to the
+fixture JSON path in that panel's inventory entry. Configure an encrypted
+panel's private `api_noise_psk_file` before enrolling it. Panels without a
+fixture keep their usual health checks.
+
+The runner defaults to Standard. Set `performance_mode` to `quick`, `standard`,
+or `extended` if needed. Use `performance_baseline` to select an existing
+matching `report.json`. Otherwise the first complete run becomes the fixed
+reference under `performance/baselines/` in the state directory. The runner
+keeps that reference. A different fixture or mode requires a matching reference.
+
+Supply an authenticated `gh` on the LaunchAgent's PATH with permission to read
+and create issues in the firmware repository. The runner repeats a timing
+regression and opens one issue per affected panel when the same metric regresses
+twice. It reuses an open issue on subsequent nights. A failed interaction
+from the expected starting view is also reported if the panel has an existing
+matching baseline. Missing fixtures, setup errors and isolated timing changes
+are recorded locally without opening issues.
 
 Run the readiness check from the state directory.
 
@@ -61,7 +86,7 @@ details and panel configuration. Delete old runs when their evidence is no
 longer needed.
 
 Use the repository's normal fix branch and ready-for-review PR workflow for a
-reproducible software regression. For an unresolved failure requiring operator
+reproducible software regression. For other unresolved failures requiring operator
 action, open or update an existing GitHub issue with the affected panel model,
 phase, firmware commit, and next action. Summarize the evidence in the issue
 and keep private addresses, device identities, and raw logs on the lab host.

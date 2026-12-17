@@ -20,6 +20,7 @@
 #include "esphome/components/web_server_idf/web_server_idf.h"
 #include "esphome/core/application.h"
 #include "panel_identity.h"
+#include "display_touch_input.h"
 
 namespace espcontrol {
 namespace {
@@ -86,6 +87,21 @@ struct DiagnosticGesture {
   bool release_next{};
 } gesture;
 
+// Both diagnostic pointers accept coordinates in the orientation of the PNG.
+lv_point_t unrotate_touch(lv_display_t *display, lv_point_t point) {
+  const auto [x, y] = point;
+  switch (lv_display_get_rotation(display)) {
+    case LV_DISPLAY_ROTATION_90:
+      return {y, lv_display_get_horizontal_resolution(display) - 1 - x};
+    case LV_DISPLAY_ROTATION_180:
+      return {lv_display_get_horizontal_resolution(display) - 1 - x,
+              lv_display_get_vertical_resolution(display) - 1 - y};
+    case LV_DISPLAY_ROTATION_270:
+      return {lv_display_get_vertical_resolution(display) - 1 - y, x};
+    default: return point;
+  }
+}
+
 void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
   if (!gesture.duration) {
     data->state = LV_INDEV_STATE_RELEASED;
@@ -95,23 +111,7 @@ void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
   const int duration = gesture.duration;
   data->point.x = gesture.start.x + (gesture.end.x - gesture.start.x) * elapsed / duration;
   data->point.y = gesture.start.y + (gesture.end.y - gesture.start.y) * elapsed / duration;
-  // LVGL rotates pointer input after this callback. Undo that transform so
-  // callers can use logical coordinates measured directly on a capture.
-  auto *display = lv_indev_get_display(input);
-  const auto [x, y] = data->point;
-  switch (lv_display_get_rotation(display)) {
-    case LV_DISPLAY_ROTATION_90:
-      data->point = {y, lv_display_get_horizontal_resolution(display) - 1 - x};
-      break;
-    case LV_DISPLAY_ROTATION_180:
-      data->point = {lv_display_get_horizontal_resolution(display) - 1 - x,
-                     lv_display_get_vertical_resolution(display) - 1 - y};
-      break;
-    case LV_DISPLAY_ROTATION_270:
-      data->point = {lv_display_get_vertical_resolution(display) - 1 - y, x};
-      break;
-    default: break;
-  }
+  data->point = unrotate_touch(lv_indev_get_display(input), data->point);
   data->state = gesture.release_next ? LV_INDEV_STATE_RELEASED : LV_INDEV_STATE_PRESSED;
   if (gesture.release_next) {
     gesture.duration = 0;
@@ -120,6 +120,81 @@ void read_diagnostic_touch(lv_indev_t *input, lv_indev_data_t *data) {
     gesture.release_next = true;
     data->continue_reading = true;
   }
+}
+
+struct PerformanceReplay {
+  int token{};
+  lv_timer_t *timer{};
+  lv_point_t start{}, end{};
+  lv_area_t region{};
+  uint32_t duration{}, gap{}, edge_at{};
+  int remaining{};
+  bool pressed{};
+} replay;
+
+void stop_replay() {
+  if (replay.pressed) display_touch_input().cancel_replay();
+  if (replay.timer) lv_timer_delete(replay.timer);
+  replay.pressed = false;
+  replay.timer = nullptr;
+  replay.remaining = 0;
+}
+
+void pump_replay(lv_timer_t *) {
+  const uint32_t now = lv_tick_get();
+  auto &trace = interaction_trace();
+  if (!trace.active(now) || trace.interrupted || capture_lvgl->is_paused()) {
+    if (trace.active(now)) trace.interrupted = true;
+    stop_replay();
+    return;
+  }
+  const auto elapsed = now - replay.edge_at;
+  if (!replay.pressed && elapsed >= replay.gap) {
+    if (!display_touch_input().idle()) return;
+    trace.input(now, true, true);
+    replay.pressed = true;
+    replay.edge_at = now;
+    display_touch_input().replay(replay.start.x, replay.start.y, true);
+  } else if (replay.pressed) {
+    const int duration = replay.duration;
+    const int step = std::min(elapsed, replay.duration);
+    const auto x = replay.start.x + (replay.end.x - replay.start.x) * step / duration;
+    const auto y = replay.start.y + (replay.end.y - replay.start.y) * step / duration;
+    display_touch_input().replay(x, y, true);
+    if (elapsed >= replay.duration) {
+      trace.input(now, false, true);
+      display_touch_input().replay(0, 0, false);
+      replay.pressed = false;
+      replay.edge_at = now;
+      if (--replay.remaining == 0) stop_replay();
+    }
+  }
+}
+
+void performance_display_event(lv_event_t *event) {
+  auto &trace = interaction_trace();
+  if (!trace.window_ms) return;
+  const uint32_t now = lv_tick_get();
+  const auto code = lv_event_get_code(event);
+  if (code == LV_EVENT_FLUSH_START) {
+    const auto &area = *static_cast<const lv_area_t *>(lv_event_get_param(event));
+    const auto &region = replay.region;
+    trace.flushed(now, area.x1 <= region.x2 && area.x2 >= region.x1 &&
+                       area.y1 <= region.y2 && area.y2 >= region.y1);
+  } else if (code == LV_EVENT_REFR_READY) {
+    trace.refreshed(now);
+  }
+}
+
+void write_memory(JsonObject root, const char *key, uint32_t caps) {
+  auto memory = root[key].to<JsonObject>();
+  memory["free_bytes"] = heap_caps_get_free_size(caps);
+  memory["largest_bytes"] = heap_caps_get_largest_free_block(caps);
+}
+
+void write_performance_memory(JsonObject root) {
+  write_memory(root, "internal", MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  write_memory(root, "psram", MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
@@ -354,7 +429,7 @@ void record_diagnostic_log(const char *message) {
 const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms) {
   if (!diagnostics_enabled.load()) return "disabled";
   if (!capture_lvgl || capture_lvgl->is_paused()) return "not_ready";
-  if (gesture.duration) return "busy";
+  if (gesture.duration || interaction_trace().active(lv_tick_get())) return "busy";
   auto *display = capture_lvgl->get_disp();
   if (lv_display_get_screen_prev(display)) return "not_ready";
   const auto width = lv_display_get_horizontal_resolution(display);
@@ -382,12 +457,103 @@ const char *emulate_touch(int x, int y, int end_x, int end_y, int duration_ms) {
   return "accepted";
 }
 
+const char *begin_performance_trace(int token, int x, int y, int end_x, int end_y,
+                                    int duration, int count, int gap, int window,
+                                    int left, int top, int right, int bottom) {
+  if (!diagnostics_enabled.load()) return "disabled";
+  if (!capture_lvgl || capture_lvgl->is_paused() || !display_touch_input().idle()) return "not_ready";
+  const uint32_t now = lv_tick_get();
+  if (gesture.duration || interaction_trace().active(now)) return "busy";
+  auto *display = capture_lvgl->get_disp();
+  if (lv_display_get_screen_prev(display)) return "not_ready";
+  const auto width = lv_display_get_horizontal_resolution(display);
+  const auto height = lv_display_get_vertical_resolution(display);
+  auto valid_point = [width, height](int px, int py) {
+    return px >= 0 && px < width && py >= 0 && py < height;
+  };
+  if (!valid_point(x, y) || !valid_point(end_x, end_y) || !valid_point(left, top) ||
+      !valid_point(right, bottom) || left > right || top > bottom ||
+      token <= 0 || duration < 1 || duration > 3000 || count < 1 || count > 12 ||
+      gap < 16 || gap > 1000 || window > 12000 ||
+      window < count * (duration + gap) + 150)
+    return "invalid";
+
+  stop_replay();
+  replay.token = token;
+  replay.start = unrotate_touch(display, {x, y});
+  replay.end = unrotate_touch(display, {end_x, end_y});
+  // LVGL flush event areas are in the logical refresh coordinate space.
+  replay.region = {left, top, right, bottom};
+  replay.duration = duration;
+  replay.gap = gap;
+  replay.edge_at = now;
+  replay.remaining = count;
+  replay.timer = lv_timer_create(pump_replay, 8, nullptr);
+  if (!replay.timer) return "not_ready";
+  interaction_trace().start(now, window, true);
+  return "accepted";
+}
+
+void read_performance_trace(JsonObject root, int token, bool cancel) {
+  root["version"] = 1;
+  auto &trace = interaction_trace();
+  if (!diagnostics_enabled.load()) {
+    root["status"] = "disabled";
+    return;
+  }
+  if (token == 0 && !trace.active(lv_tick_get())) {
+    root["status"] = "ready";
+    write_performance_memory(root);
+    return;
+  }
+  if (!trace.window_ms || token != replay.token) {
+    root["status"] = "unknown_token";
+    return;
+  }
+  if (cancel) {
+    stop_replay();
+    trace.clear_run();
+    root["status"] = "cancelled";
+    return;
+  }
+  if (trace.active(lv_tick_get())) {
+    root["status"] = "running";
+    return;
+  }
+  stop_replay();
+  root["status"] = trace.interrupted ? "interrupted" : "complete";
+  root["down"] = trace.down;
+  root["up"] = trace.up;
+  root["down_read"] = trace.down_read;
+  root["up_read"] = trace.up_read;
+  root["draw"] = trace.draw;
+  root["release_draw"] = trace.release_draw;
+  root["first_frame"] = trace.first_frame;
+  root["release_frame"] = trace.release_frame;
+  root["frames"] = trace.frames;
+  root["drag_frames"] = trace.drag_frames;
+  root["drag_gap"] = trace.drag_gap;
+  root["presses"] = trace.presses;
+  root["releases"] = trace.releases;
+  root["delivered_presses"] = trace.delivered_presses;
+  root["delivered_releases"] = trace.delivered_releases;
+  root["dispatches"] = trace.dispatches;
+  root["dispatch"] = trace.dispatch;
+  root["confirmation"] = trace.confirmation;
+  root["confirmations"] = trace.confirmations;
+  root["blocked_actions"] = trace.blocked_actions;
+  write_performance_memory(root);
+  trace.clear_run();
+}
+
 void set_diagnostics_enabled(bool enabled) {
   diagnostics_enabled.store(enabled, std::memory_order_release);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   track_presented_rotation(enabled);
 #endif
   if (!enabled) {
+    stop_replay();
+    interaction_trace().clear_run();
     if (gesture.input) {
       lv_indev_reset(gesture.input, nullptr);
       lv_indev_delete(gesture.input);
@@ -403,6 +569,8 @@ void set_diagnostics_enabled(bool enabled) {
 void configure_display_capture(esphome::display::Display *display, esphome::lvgl::LvglComponent *lvgl) {
   if (lvgl->get_disp() == nullptr || lvgl->is_failed()) return;
   capture_lvgl = lvgl;
+  lv_display_add_event_cb(lvgl->get_disp(), performance_display_event, LV_EVENT_FLUSH_START, nullptr);
+  lv_display_add_event_cb(lvgl->get_disp(), performance_display_event, LV_EVENT_REFR_READY, nullptr);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   capture_display = static_cast<esphome::mipi_rgb::MipiRgb *>(display);
   track_presented_rotation(diagnostics_enabled.load(std::memory_order_acquire));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build latest main, update the enrolled OTA panels and observe each one."""
+"""Build latest main, update enrolled OTA panels and check firmware health and performance."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -13,6 +13,7 @@ import re
 import signal
 import subprocess
 import sys
+from threading import Lock
 import time
 import uuid
 
@@ -151,11 +152,13 @@ def panel_yaml(config, preserve_encryption, build_id):
         f"{encryption}"
         "esphome:\n"
         "  on_boot:\n"
-        "    priority: -100\n"
-        "    then:\n"
-        "      - text_sensor.template.publish:\n"
-        "          id: nightly_build_id\n"
-        f"          state: {json.dumps(build_id)}\n"
+        # A single mapping replaces the device's merged on_boot list.
+        # Append a distinct late hook so display startup still runs.
+        "    - priority: -125\n"
+        "      then:\n"
+        "        - text_sensor.template.publish:\n"
+        "            id: nightly_build_id\n"
+        f"            state: {json.dumps(build_id)}\n"
         "text_sensor:\n"
         "  - platform: template\n"
         "    name: Nightly Build ID\n"
@@ -209,15 +212,168 @@ def observe_web(probe, panel, duration, output):
         raise RuntimeError("HTTP runtime observation failed; see report.json")
 
 
-def test_panel(python, checkout, slug, panel, probe, version, build_id, duration, run):
+def performance_plan(root, slug, panel, checkout):
+    """An enrolled fixture explicitly opts a dedicated panel in to timed gestures."""
+    raw = panel.get("performance_fixture")
+    if not raw:
+        return None, "not configured"
+    if panel.get("preserve_api_encryption") and not panel.get("api_noise_psk_file"):
+        return None, "native API key required"
+    if not (checkout / "scripts/test_device_performance.py").is_file():
+        return None, "waiting for benchmark on main"
+    mode = panel.get("performance_mode", "standard")
+    if mode not in {"quick", "standard", "extended"}:
+        raise ValueError("Invalid performance mode")
+    fixture = root / Path(raw).expanduser()
+    if not fixture.is_file():
+        raise ValueError("Configured performance fixture is missing")
+    explicit = panel.get("performance_baseline")
+    baseline = (root / Path(explicit).expanduser() if explicit else
+                root / "performance" / "baselines" / f"{slug}-{mode}.json")
+    if explicit and not baseline.is_file():
+        raise ValueError("Configured performance baseline is missing")
+    return (fixture, baseline, mode), "ready"
+
+
+def bench_report(python, checkout, panel, fixture, baseline, mode, directory, env):
+    args = [python, "scripts/test_device_performance.py", "--host", panel["host"], "run",
+            str(fixture), "--test-layout", "--mode", mode, "--output", str(directory)]
+    if baseline:
+        args.extend(["--baseline", str(baseline)])
+    timeout = {"quick": 900, "standard": 3600, "extended": 10800}[mode]
+    try:
+        command(args, checkout, directory.with_suffix(".log"), timeout, env=env)
+    except RuntimeError:
+        # The runner returns nonzero for regressions and writes the finding to JSON.
+        pass
+    path = directory / "report.json"
+    if not path.is_file():
+        raise RuntimeError("Benchmark stopped before it wrote a report")
+    return json.loads(path.read_text())
+
+
+def regression_rows(report):
+    result = {}
+    for comparison in report.get("comparisons", []):
+        for step, metric, statistic, old, new, finding in comparison["rows"]:
+            if finding == "regression":
+                result[step, metric, statistic] = (old, new)
+    return result
+
+
+def github_issue(slug, commit, findings, cwd, log):
+    """Publish only bounded, structured findings; keep the raw evidence local."""
+    env = dict(os.environ, GH_PROMPT_DISABLED="1")
+    title = f"Nightly panel performance regression on {slug}"
+    list_args = ["gh", "issue", "list", "--repo", "jtenniswood/espcontrol",
+                 "--state", "open", "--limit", "50", "--search", f'"{title}" in:title',
+                 "--json", "title,url"]
+    try:
+        matches = subprocess.run(list_args, cwd=cwd, capture_output=True, text=True,
+                                 check=True, timeout=45, env=env)
+        for issue in json.loads(matches.stdout):
+            if issue["title"] == title:
+                return {"status": "existing", "url": issue["url"]}
+
+        body = "The nightly hardware test detected an interaction regression.\n\n"
+        body += f"- Panel model `{slug}`\n- Candidate firmware commit `{commit}`\n\n"
+        for finding in findings[:12]:
+            body += f"- {finding}\n"
+        body += "\nThe lab host has the complete reports and screenshots. Check those before reproducing the issue.\n"
+        bodyfile = log.with_suffix(".issue.md")
+        bodyfile.write_text(body, encoding="utf-8")
+        opened = subprocess.run(["gh", "issue", "create", "--repo", "jtenniswood/espcontrol",
+                                 "--title", title, "--body-file", str(bodyfile)],
+                                cwd=cwd, capture_output=True, text=True,
+                                check=True, timeout=45, env=env)
+        return {"status": "opened", "url": opened.stdout.strip()}
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError) as error:
+        # GitHub details can include credential-helper output, so keep them out of reports.
+        log.write_text(f"GitHub issue operation failed ({type(error).__name__}).\n", encoding="utf-8")
+        return {"status": "failed"}
+
+
+def observe_performance(python, checkout, root, slug, panel, probe, build_id, run, env):
+    directory = run / "performance" / slug
+    directory.mkdir(parents=True)
+    result = {"status": "error"}
+    try:
+        plan, skip = performance_plan(root, slug, panel, checkout)
+        if plan is None:
+            result["status"] = skip
+            return result
+        fixture, baseline, mode = plan
+        result["mode"] = mode
+        verify_panel(probe, panel)
+        verify_build(probe, build_id)
+        existing = baseline.is_file()
+        first = bench_report(python, checkout, panel, fixture, baseline if existing else None,
+                             mode, directory / "first", env)
+        verify_build(probe, build_id)
+        result["first"] = first["status"]
+        commit = build_id.split("-", 1)[0]
+        confirmed = []
+
+        if first["status"] == "recorded" and not existing:
+            # The first complete run is a fixed reference until the operator changes it.
+            baseline.parent.mkdir(parents=True, exist_ok=True)
+            temporary = baseline.with_suffix(".tmp")
+            temporary.write_text(json.dumps(dict(first, nightly_commit=commit), indent=2) + "\n",
+                                 encoding="utf-8")
+            temporary.replace(baseline)
+            result["status"] = "baseline recorded"
+        elif first["status"] == "regression":
+            second = bench_report(python, checkout, panel, fixture, baseline,
+                                  mode, directory / "confirmation", env)
+            verify_build(probe, build_id)
+            result["confirmation"] = second["status"]
+            original, repeated = regression_rows(first), regression_rows(second)
+            for (step, metric, statistic), (old, new) in repeated.items():
+                key = step, metric, statistic
+                if key in original:
+                    first_value = original[key][1]
+                    confirmed.append(f"`{step}` {metric} {statistic} was {old:.1f} in the baseline, "
+                                     f"{first_value:.1f} in the first run and {new:.1f} on repeat.")
+            result["status"] = "regression" if confirmed else "unconfirmed regression"
+            if second["status"] == "failed":
+                result["status"] = "confirmation failed"
+        elif first["status"] == "failed":
+            failure = first.get("interaction_failure")
+            if failure and existing:
+                # A verified starting view gives direct evidence for a wrong or missed interaction.
+                confirmed.append(f"`{failure['step']}` failed its interaction check "
+                                 f"(`{failure['kind']}`) from the expected starting view.")
+                result["status"] = "interaction failure"
+            else:
+                result["status"] = "benchmark failed"
+        else:
+            result["status"] = first["status"] if first["status"] in {"pass", "warning"} else "error"
+        if confirmed:
+            reference = json.loads(baseline.read_text()).get("nightly_commit", "")
+            if re.fullmatch(r"[0-9a-f]{40}", reference):
+                confirmed.insert(0, f"Baseline firmware commit `{reference}`.")
+            result["issue"] = github_issue(slug, commit, confirmed, checkout, directory / "github.log")
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError) as error:
+        result["error"] = str(error)
+    finally:
+        (directory / "status.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    return result
+
+
+def test_panel(python, checkout, root, slug, panel, probe, version, build_id, duration, run, bench_lock):
     key_path = panel.get("api_noise_psk_file")
+    env = os.environ.copy()
+    if key_path:
+        env["ESPCONTROL_API_NOISE_PSK"] = Path(key_path).expanduser().read_text().strip()
+    # Fixture entities can be shared between panels. Keep replay and screenshot capture serial.
+    if panel.get("performance_fixture"):
+        with bench_lock:
+            observe_performance(python, checkout, root, slug, panel, probe, build_id, run, env)
+    verify_build(probe, build_id)
     if panel.get("preserve_api_encryption") and not key_path:
         observe_web(probe, panel, duration, run / slug)
         verify_build(probe, build_id)
         return "passed (HTTP)"
-    env = os.environ.copy()
-    if key_path:
-        env["ESPCONTROL_API_NOISE_PSK"] = Path(key_path).expanduser().read_text().strip()
     command([python, "scripts/test_device_runtime.py", "--host", panel["host"], "--duration",
              str(duration), "--expect-version", version, "--output", str(run / slug)],
             checkout, run / f"{slug}.test.log", duration + 120, env=env)
@@ -240,7 +396,11 @@ def run_night(args, run, status, update):
     sys.path.insert(0, str(checkout / "scripts"))
     from test_device_runtime import HttpProbe
 
+    status["performance"].update({slug: {"status": "pending" if panel.get("performance_fixture")
+                                                  else "not configured"}
+                                  for slug, panel in panels.items()})
     tests = {}
+    bench_lock = Lock()
     with ThreadPoolExecutor(max_workers=len(DEVICES)) as pool:
         for slug in DEVICES:
             panel = panels[slug]
@@ -256,6 +416,8 @@ def run_night(args, run, status, update):
                     raise RuntimeError("Device secrets link points to another file")
                 verify_panel(probe, panel)
                 if args.check:
+                    _, detail = performance_plan(root, slug, panel, checkout)
+                    status["performance"][slug] = {"status": detail}
                     status["panels"][slug] = "ready"
                     update()
                     continue
@@ -274,10 +436,10 @@ def run_night(args, run, status, update):
                 update()
                 time.sleep(15)
                 verify_panel(probe, panel, wait=90, build_id=build_id)
-                tests[pool.submit(test_panel, python, checkout, slug, panel, probe,
-                                  version, build_id, args.duration, run)] = slug
+                tests[pool.submit(test_panel, python, checkout, root, slug, panel, probe,
+                                  version, build_id, args.duration, run, bench_lock)] = slug
                 status["panels"][slug] = "testing"
-            except (OSError, RuntimeError) as error:
+            except (OSError, RuntimeError, ValueError, TypeError) as error:
                 status["panels"][slug] = f"{status['panels'][slug]} failed: {error}"
             update()
 
@@ -287,10 +449,16 @@ def run_night(args, run, status, update):
                 status["panels"][slug] = test.result()
             except (OSError, RuntimeError, ValueError) as error:
                 status["panels"][slug] = f"runtime test failed: {error}"
+            performance = run / "performance" / slug / "status.json"
+            if performance.is_file():
+                status["performance"][slug] = json.loads(performance.read_text())
             update()
 
     expected = {"ready"} if args.check else {"passed", "passed (HTTP)"}
-    return all(status["panels"].get(slug) in expected for slug in DEVICES)
+    performance_errors = {"error", "regression", "confirmation failed",
+                          "interaction failure", "benchmark failed"}
+    return (all(status["panels"].get(slug) in expected for slug in DEVICES) and
+            all(item["status"] not in performance_errors for item in status["performance"].values()))
 
 
 def main():
@@ -322,7 +490,7 @@ def main():
         run = root / "runs" / f"{name}-{day}-{now:%H%M%S}"
         run.mkdir(parents=True)
         status = {"night": day, "mode": name, "started_at": now.isoformat(),
-                  "status": "running", "panels": {}}
+                  "status": "running", "panels": {}, "performance": {}}
         print(run, flush=True)
 
         def update():
