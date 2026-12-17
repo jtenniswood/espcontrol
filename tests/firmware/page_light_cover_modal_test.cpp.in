@@ -304,7 +304,8 @@ void test_deferred_titles(){
 }
 // Exercise the production controls with a pointer and real partial refreshes.
 // Compare each incremental frame to a clean redraw to catch stale pixels.
-void test_cover_sliders(lv_display_t *display, int width, int height) {
+void test_cover_sliders(lv_display_t *display, int width, int height, modal::LayoutFamily family,
+                        int card_width, int expected_width) {
   lv_display_set_resolution(display, width, height);
   alignas(64) static std::array<uint16_t, 1280 * 32> buffer{};
   static std::vector<uint16_t> frame;
@@ -338,10 +339,13 @@ void test_cover_sliders(lv_display_t *display, int width, int height) {
     int &reported = tilt ? ctx.current_tilt : ctx.current_position;
     reported = 20;
     slider.create(lv_screen_active(), tilt, reported, ctx.accent_color, cover_control_slider_input);
-    slider.layout(width / 5, height - 160, 0);
+    slider.layout(modal::DeviceProfile{family}, card_width, height - 160, 0);
     lv_refr_now(display);
     lv_area_t area;
     lv_obj_get_coords(slider.track, &area);
+    assert(lv_area_get_width(&area) == expected_width);
+    assert(lv_area_get_height(&area) == height - 160);
+    assert(area.x1 == (width - expected_width) / 2 && area.y1 == 80);
     const int span = area.y2 - area.y1;
     const auto touch = [&](int percent, bool pressed) {
       pointer.point = {width / 2, area.y2 - (span * percent + 50) / 100};
@@ -400,8 +404,9 @@ int main() {
   test_controls();
   test_gesture_budget();
   test_deferred_titles();
-  test_cover_sliders(display, 480, 480);
-  test_cover_sliders(display, 1280, 800);
+  test_cover_sliders(display, 480, 480, modal::LayoutFamily::COMPACT_SQUARE, 96, 96);
+  test_cover_sliders(display, 1024, 600, modal::LayoutFamily::WIDE_LANDSCAPE, 246, 246);
+  test_cover_sliders(display, 1280, 800, modal::LayoutFamily::LARGE_LANDSCAPE, 246, 184);
   lv_display_delete(display);
   lv_deinit();
   assert(lv_live_bytes == 0);

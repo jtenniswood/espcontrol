@@ -2151,8 +2151,8 @@ inline void cover_control_layout_modal(CoverControlCtx *ctx) {
   lv_coord_t content_h = content.height;
   lv_coord_t content_center_y = content.center_y;
   lv_coord_t content_w = control_modal_home_card_width(ctx->btn, layout);
-  ui.position_slider.layout(content_w, content_h, content_center_y);
-  ui.tilt_slider.layout(content_w, content_h, content_center_y);
+  ui.position_slider.layout(layout.profile, content_w, content_h, content_center_y);
+  ui.tilt_slider.layout(layout.profile, content_w, content_h, content_center_y);
 
   if (ui.controls_box) {
     lv_coord_t box_w = layout.panel_w - layout.inset * 3;
