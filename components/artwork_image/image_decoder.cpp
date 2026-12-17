@@ -162,7 +162,13 @@ void ImageDecoder::draw_rgb565_block(int x, int y, int w, int h, const uint8_t *
       this->y_offset_, this->x_scale_, this->y_scale_, x, y, w, h, data);
 }
 
-#if defined(USE_ESPCONTROL_FAST_RGB565_RESIZE) && defined(__GNUC__) && !defined(__clang__)
+// The P4 hardware JPEG decoder produces a full RGB565 frame when the PPA
+// does not scale it. Keep the wide filter selectable for benchmark controls.
+#if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4) && !defined(ESPCONTROL_RGB565_WIDE_RESIZE)
+#define ESPCONTROL_FAST_RGB565_RESIZE 1
+#endif
+
+#if defined(ESPCONTROL_FAST_RGB565_RESIZE) && defined(__GNUC__) && !defined(__clang__)
 __attribute__((optimize("O3")))
 #endif
 void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes,
@@ -212,7 +218,7 @@ void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes,
     const auto emit = [this](int x, int y, ResampleColor color) {
       this->image_->draw_pixel_(x, y, Color(color.r, color.g, color.b, 0xFF));
     };
-#ifdef USE_ESPCONTROL_FAST_RGB565_RESIZE
+#ifdef ESPCONTROL_FAST_RGB565_RESIZE
     // The existing fast filter uses bounded 32-bit arithmetic and keeps the
     // wide path for dimensions beyond its exact range.
     const bool completed = this->resampler_.push_row_fast(y, read_pixel, emit);

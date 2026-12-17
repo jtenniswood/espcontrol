@@ -155,8 +155,8 @@ int main() {
     assert(!std::memcmp(wide.data(), fast.data(), wide.size() * sizeof(ResampleColor)));
   }
 
-  // The hardware JPEG frame path uses the unbounded fast filter without an
-  // axis cache. Check the V3 benchmark's 720p-to-tile resize geometry.
+  // Check the V3 benchmark geometry for the full-frame JPEG path, which
+  // filters without a horizontal axis cache.
   std::vector<ResampleColor> jpeg(1280 * 720);
   for (size_t i = 0; i < jpeg.size(); ++i) jpeg[i] = radar[i % radar.size()];
   const auto jpeg_wide = resize(jpeg, 1280, 720, 512, 288, 512, 288);

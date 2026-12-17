@@ -3,7 +3,7 @@ substitutions:
   benchmark_jpeg_url: "http://192.168.1.2/fixture.jpg"
 
 packages:
-  benchmark: !include guition-esp32-p4-jc8012p4a1-v3-benchmark-quarter-buffer.yaml
+  benchmark: !include guition-esp32-p4-jc8012p4a1-v3.factory.yaml
   jpeg: !include support/display_jpeg_workload.yaml
 
 esphome:
