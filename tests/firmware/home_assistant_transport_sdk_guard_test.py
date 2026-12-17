@@ -21,6 +21,9 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
         ("2026.11.2", True),
         ("2026.11.3", True),
         ("2026.11.4", False),
+        ("2026.12.0", True),
+        ("2026.12.1", True),
+        ("2026.12.2", False),
     ):
         major, minor, patch = version.split(".")
         include = directory / version
@@ -30,18 +33,26 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
                           .replace("@ESPCONTROL_SDK_MINOR@", minor)
                           .replace("@ESPCONTROL_SDK_PATCH@", patch))
         binary = directory / f"transport-{version}"
-        command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror",
+        if int(minor) >= 12:
+            standard = "-std=c++20"
+            test_source = HERE / "home_assistant_transport_2026_12_test.cpp"
+        else:
+            standard = "-std=c++17"
+            test_source = HERE / "home_assistant_transport_runtime_test.cpp"
+        command = [compiler, standard, "-Wall", "-Wextra", "-Werror",
                    "-fno-rtti", "-UNDEBUG", "-DUSE_API_HOMEASSISTANT_STATES",
                    "-I", str(include), "-I", str(HERE / "owned_ha_stubs"),
                    "-I", str(HERE / "stubs"),
                    "-I", str(ROOT / "components/espcontrol"),
-                   str(HERE / "home_assistant_transport_runtime_test.cpp"),
+                   str(test_source),
                    str(ROOT / "components/espcontrol/home_assistant_transport_runtime.cpp"),
                    "-o", str(binary)]
+        source_position = command.index(str(test_source))
+        dispatch_source = str(ROOT / "components/espcontrol/native_ha_state_dispatch.cpp")
+        if int(minor) >= 12:
+            command.insert(source_position + 2, dispatch_source)
         result = subprocess.run(command, capture_output=True, text=True)
-        source_position = command.index(str(HERE / "home_assistant_transport_runtime_test.cpp"))
-        dispatch_command = command[:source_position] + [
-            "-fsyntax-only", str(ROOT / "components/espcontrol/native_ha_state_dispatch.cpp")]
+        dispatch_command = command[:source_position] + ["-fsyntax-only", dispatch_source]
         dispatch_result = subprocess.run(dispatch_command, capture_output=True, text=True)
         if not audited:
             assert result.returncode != 0, "Unaudited SDK version must fail compilation"
