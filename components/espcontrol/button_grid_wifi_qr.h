@@ -281,7 +281,7 @@ inline lv_obj_t *wifi_qr_create_tab_button(lv_obj_t *parent, const char *icon,
       reinterpret_cast<uintptr_t>(lv_event_get_user_data(event)));
     wifi_qr_apply_tab_visibility();
     wifi_qr_layout_modal();
-  }, LV_EVENT_CLICKED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
+  }, LV_EVENT_PRESSED, reinterpret_cast<void *>(static_cast<uintptr_t>(tab)));
   return btn;
 }
 

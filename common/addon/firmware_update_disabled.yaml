@@ -48,7 +48,23 @@ globals:
     restore_value: true
     initial_value: 'false'
 
+  # Keep the same preference as the regular updater so a manual OTA from
+  # this build clears any previously saved release channel.
+  - id: firmware_installed_release
+    type: std::string
+    restore_value: true
+    max_restore_data_length: 96
+    initial_value: '""'
+
 script:
+  - id: record_firmware_install
+    parameters:
+      from_channel: bool
+    then:
+      - lambda: |-
+          id(firmware_installed_release).clear();
+          ::firmware_installed_release->update();
+
   - id: show_update_starting
     mode: restart
     then:

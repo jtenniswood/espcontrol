@@ -470,7 +470,8 @@ void basic(const DeviceUiLimits& limits) {
   const auto before_cancel = h.sends;
   h.open();
   click(h.yes());
-  click(h.no());
+  lv_obj_send_event(h.no(), LV_EVENT_PRESSED, nullptr);
+  assert(!h.modal.valid(h.modal.token()));
   h.pump();
   assert(h.sends == before_cancel && h.arena.live == h.base_arena);
   h.open();

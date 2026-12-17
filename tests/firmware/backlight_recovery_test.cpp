@@ -33,6 +33,7 @@ struct Fixture {
     unsigned publications{0};
     unsigned saves{0};
     unsigned transition_length{0};
+    bool defer_output_write{false};
     unsigned output_writes{0};
     void current_values_as_brightness(float *out) {
       *out = current_values.is_on() ? stored_level : 0.0f;
@@ -64,7 +65,7 @@ struct Fixture {
         if (save) ++light.saves;
         // Model the output after ESPHome finishes the requested transition.
         light.stored_level = target;
-        if (publish) light.write_state(&light);
+        if (publish && !light.defer_output_write) light.write_state(&light);
       }
     };
     Call make_call() { return Call{*this, remote_values.brightness, remote_values.on}; }
@@ -231,11 +232,14 @@ int main() {
     controller.clear(DisplayRequestSource::IDLE_TIMER);
     const auto wake = controller.resolve();
     CHECK(controller.start_transition(wake, fixture.now_ms));
+    light.defer_output_write = true;
     fixture.apply_brightness(80.0f);
 #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
     CHECK(light.transition_length == 0);
+    CHECK(light.physical_level == 0.8f);
 #else
     CHECK(light.transition_length == 400);
+    CHECK(light.physical_level == 0.0f);
 #endif
 #ifdef USE_ESP32_VARIANT_ESP32P4
     const auto output_writes = light.output_writes;
@@ -243,7 +247,7 @@ int main() {
     fixture.apply_brightness(75.0f);
     p4_dashboard_wake().revealing = false;
     CHECK(light.transition_length == 0);
-    CHECK(light.output_writes == output_writes + 2);
+    CHECK(light.output_writes == output_writes + 1);
     CHECK(light.physical_level == 0.75f);
 #endif
     CHECK(controller.complete_transition(wake));

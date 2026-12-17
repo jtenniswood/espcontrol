@@ -6,6 +6,10 @@
 # =============================================================================
 
 globals:
+  - id: s3_retained_dashboard_rotation
+    type: int
+    initial_value: '-1'
+
   - id: card_curve_medium_default_migrated
     type: bool
     restore_value: yes
@@ -148,11 +152,20 @@ script:
           register_theme_hud(id(temperatures), id(display_time),
                              id(network_status_icon_label),
                              id(night_mode_status_icon_label));
+          const auto &display = id(espcontrol_app).display();
+          auto presentation_mode = display.target_mode();
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          // The retained dashboard needs its clock bar even with the backlight off.
+          if (presentation_mode == espcontrol::DisplayMode::DISPLAY_OFF &&
+              id(s3_retained_dashboard_rotation) == static_cast<int>(id(main_lvgl).get_rotation())) {
+            presentation_mode = espcontrol::DisplayMode::ACTIVE;
+          }
+          #endif
           ClockBarVisibility visibility = clock_bar_resolve_visibility(
               id(clock_bar_enabled).state,
               id(main_page)->obj,
-              id(espcontrol_app).display().target_mode(),
-              id(espcontrol_app).display().target_schedule_inactive());
+              presentation_mode,
+              display.target_schedule_inactive());
           bool reserve_clock_bar_space = visibility.reserve_space;
           bool visible = visibility.visible;
           bool show_time = visible && id(clock_bar_time_enabled).state;

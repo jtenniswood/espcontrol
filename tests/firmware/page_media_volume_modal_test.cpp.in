@@ -381,9 +381,12 @@ void test_volume() {
     const auto before = sends;
     lv_obj_send_event(ui.plus_btn, LV_EVENT_CLICKED, nullptr);
     assert(sends == before);
-    press(ui.plus_btn);
+    lv_obj_send_event(ui.plus_btn, LV_EVENT_PRESSED, nullptr);
     assert(sends == before + 1 && last_command.kind == media::VolumeCommandKind::SET_ABSOLUTE &&
            last_command.value == 43 && previews == 1 && preview_token.opening == token.opening);
+    lv_obj_send_event(ui.plus_btn, LV_EVENT_RELEASED, nullptr);
+    lv_obj_send_event(ui.plus_btn, LV_EVENT_CLICKED, nullptr);
+    assert(sends == before + 1);
     // Replayed stale HA values retain the local preview until acknowledgement or grace expiry.
     values("4", "0.1");
     runtime.loop();
@@ -455,14 +458,14 @@ void test_volume() {
     preview = previews;
     auto* ctx = ui.active;
     auto* button = ui.plus_btn;
-    lv_obj_send_event(button, LV_EVENT_PRESSED, nullptr);
     during_send = [&]() {
       runtime.dismiss(PageModalClose::TAKEOVER);
       runtime.loop();
       assert(runtime.memory().retired_contexts == 1 && !media_volume_action_allowed(ctx));
     };
-    lv_obj_send_event(button, LV_EVENT_RELEASED, nullptr);
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+    const auto before_retirement = sends;
+    lv_obj_send_event(button, LV_EVENT_PRESSED, nullptr);
+    assert(sends == before_retirement + 1);
     during_send = {};
     runtime.loop();
     assert(!ui.active && previews == preview);

@@ -22,6 +22,20 @@ int main() {
   // First-time setup never gets a connection-repair warning.
   assert(!warning.update(400000, true, false, false));
   assert(!warning.update(500000, true, false, false));
+  // Dismissal applies only to this outage and while a local relay is available.
+  HaConnectionWarning offline;
+  assert(!offline.update(0, true, true, false, true));
+  assert(offline.update(60000, true, true, false, true));
+  offline.dismiss();
+  assert(!offline.update(61000, true, true, false, true));
+  assert(!offline.update(180000, true, true, false, true));
+  assert(!offline.update(180001, true, true, true, true));
+  assert(!offline.update(181000, true, true, false, true));
+  assert(offline.update(241000, true, true, false, true));
+  offline.dismiss();
+  assert(offline.update(242000, true, true, false, false));
+  assert(offline.update(243000, true, true, false, true));
+
   // The millis clock wraps after about 49 days.
   HaConnectionWarning wrapped;
   assert(!wrapped.update(UINT32_MAX - 10000, true, true, false));

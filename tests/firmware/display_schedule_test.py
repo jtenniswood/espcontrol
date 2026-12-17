@@ -107,11 +107,14 @@ def generate(root, device_slug):
     setups = [f"{name}.steps = {actions(scripts[name]['then'], name)};" for name in sorted(selected)]
     helpers = (root / "components/espcontrol/backlight.h").read_text()
     helpers = helpers[helpers.index("inline bool screen_schedule_in_window"):helpers.index("inline bool screen_schedule_blocks_cover_art")]
+    display_config = (root / "common/config/display.yaml").read_text().split("  - id: clock_bar_apply\n", 1)[1]
+    clock_bar_mode = display_config[display_config.index("          const auto &display ="):
+                                    display_config.index("          ClockBarVisibility visibility")]
     clock_bar = (root / "components/espcontrol/clock_bar.h").read_text()
     visibility = clock_bar[clock_bar.index("inline ClockBarVisibility clock_bar_resolve_visibility("):
                           clock_bar.index("inline bool clock_bar_should_reserve_space(")]
     return ("\n".join(f"Script {s};" for s in sorted(declarations)), "\n".join(setups),
-            helpers, visibility, profile_flags)
+            helpers, visibility, clock_bar_mode, profile_flags)
 
 def main():
     parser = argparse.ArgumentParser()
@@ -120,11 +123,12 @@ def main():
     args = parser.parse_args()
     template = (ROOT / "tests/firmware/display_schedule_test.cpp.in").read_text()
     for device in ("guition-esp32-s3-4848s040", "guition-esp32-p4-jc1060p470-v2", "guition-esp32-p4-jc8012p4a1-v3"):
-        declarations, setup, helpers, visibility, profile_flags = generate(args.root, device)
+        declarations, setup, helpers, visibility, clock_bar_mode, profile_flags = generate(args.root, device)
         source = (template.replace("// SCRIPT_DECLARATIONS", declarations)
                   .replace("// SCRIPT_SETUP", setup)
                   .replace("// SCHEDULE_HELPERS", helpers)
-                  .replace("// CLOCK_BAR_VISIBILITY", visibility))
+                  .replace("// CLOCK_BAR_VISIBILITY", visibility)
+                  .replace("// CLOCK_BAR_MODE", clock_bar_mode))
         with tempfile.TemporaryDirectory() as tmp:
             cpp, binary = Path(tmp) / "test.cpp", Path(tmp) / "test"
             cpp.write_text(source)

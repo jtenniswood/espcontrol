@@ -24,6 +24,7 @@ public:
   virtual ~ApplicationSceneNavigation() = default;
   virtual bool navigation_ready() const = 0;
   virtual bool grid_configured() const = 0;
+  virtual bool has_local_relay_control() const { return false; }
   virtual int subpage_slot() const = 0;
   virtual std::string_view subpage_label() const = 0;
   // Empty when the dashboard is not being presented.

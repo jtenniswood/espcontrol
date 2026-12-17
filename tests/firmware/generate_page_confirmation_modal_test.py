@@ -23,7 +23,7 @@ geometry = '\n'.join(definition(source, name) for name in (
     'control_modal_layout_tab_button', 'control_modal_icon_label', 'control_modal_create_flat_icon_button'))
 legacy = (root / 'components/espcontrol/button_grid_confirm.h').read_text()
 start = legacy.index('  lv_obj_update_layout(ui.message_lbl);')
-end = legacy.index('  lv_obj_add_event_cb(ui.no_btn', start)
+end = legacy.index('  bind_navigation_button_action(ui.no_btn', start)
 reference = 'void arrange_reference(lv_obj_t* panel, lv_obj_t* message, lv_obj_t* no, lv_obj_t* yes,\n                       ControlModalLayout& layout, int button_gap, int message_button_gap) {\n  struct {lv_obj_t *panel,*message_lbl,*no_btn,*confirm_btn;} ui{panel,message,no,yes};\n' + legacy[start:end] + '}\n'
 template = Path(__file__).with_name('page_confirmation_modal_test.cpp.in').read_text()
 args.output.write_text('// Generated common modal helpers from production.\n' + template.replace('// @reference-arrange', reference).replace(

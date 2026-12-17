@@ -327,8 +327,12 @@ void basic(const DeviceUiLimits& limits, bool wifi) {
   h.modal.loop();
   assert(h.source.locks == 0);
   const auto calls = cpp_allocation_calls, lv_calls = lv_allocation_calls;
-  click(lock);
+  lv_obj_send_event(lock, LV_EVENT_PRESSED, nullptr);
   assert(h.source.locks == 0 && calls == cpp_allocation_calls && lv_calls == lv_allocation_calls);
+  h.modal.loop();
+  assert(h.source.locks == 1);
+  lv_obj_send_event(lock, LV_EVENT_RELEASED, nullptr);
+  lv_obj_send_event(lock, LV_EVENT_CLICKED, nullptr);
   h.modal.loop();
   assert(h.source.locks == 1);
   // Losing the PIN between press and maintenance cancels the queued lock.
@@ -351,7 +355,7 @@ void basic(const DeviceUiLimits& limits, bool wifi) {
   lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
   h.modal.loop();
   assert(h.modal.valid(token));
-  click(back);
+  lv_obj_send_event(back, LV_EVENT_PRESSED, nullptr);
   assert(!h.modal.valid(token));
   h.modal.loop();
   assert(!h.arena.live);
@@ -528,7 +532,6 @@ void failures_and_lifetimes(const DeviceUiLimits& limits, lv_display_t* display)
   token = h.open();
   auto* retired_lock = h.card(5);
   lv_obj_send_event(retired_lock, LV_EVENT_PRESSED, nullptr);
-  click(retired_lock);
   Document staged(limits, UINT32_MAX);
   alignas(std::max_align_t) std::array<uint8_t, 32768> published_memory{};
   PageStore published;
@@ -543,7 +546,7 @@ void failures_and_lifetimes(const DeviceUiLimits& limits, lv_display_t* display)
   h.document.memory.fill(0xDA);
   staged.memory.fill(0xDE);
   const auto locks = h.source.locks;
-  lv_obj_send_event(retired_lock, LV_EVENT_CLICKED, nullptr);
+  lv_obj_send_event(retired_lock, LV_EVENT_PRESSED, nullptr);
   assert(h.source.locks == locks && !h.modal.valid(token) && h.modal.memory().retired_contexts == 1);
   coordinator.busy = false;
   h.modal.loop();

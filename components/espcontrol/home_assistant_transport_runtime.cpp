@@ -25,7 +25,8 @@ static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
                   ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 3) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0),
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0) ||
+                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 1),
               "Audit owned HA subscription removal for the new ESPHome version");
 
 namespace espcontrol::ha {
