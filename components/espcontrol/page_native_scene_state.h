@@ -184,7 +184,7 @@ public:
     access.loop();
     acknowledgements.loop();  // Advances the alarm state first.
     if (!stopped_)
-      forecasts.loop();
+      forecasts.loop(!ha_timing_fixture_active());
     running_ = false;
   }
   // Scene shutdown keeps backing storage alive until its application owner can

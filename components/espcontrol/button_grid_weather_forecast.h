@@ -934,7 +934,7 @@ inline void request_weather_forecast_entity(const std::string &entity_id,
 
 inline void weather_forecast_send_next_queued() {
   if (espcontrol::pooled_application_selected()) return;
-  if (!weather_forecast_actions_ready() || weather_forecast_any_pending()) return;
+  if (ha_timing_fixture_active() || !weather_forecast_actions_ready() || weather_forecast_any_pending()) return;
   weather_forecast_enqueue_due_retries();
   std::string entity_id;
   std::string day;

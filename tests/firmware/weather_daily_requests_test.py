@@ -55,8 +55,9 @@ int weather_forecast_card_count() { return 0; } // All three modes now use the c
 int refreshes=0, cancelled=0;
 void weather_forecast_schedule_visual_refresh() { ++refreshes; }
 void ha_cancel_action_response_callback(uint32_t, const char *) { ++cancelled; }
-bool ready=false;
+bool ready=false, timing_fixture_active=false;
 bool weather_forecast_actions_ready() { return ready; }
+bool ha_timing_fixture_active() { return timing_fixture_active; }
 bool weather_forecast_enqueue_due_retries() { return false; }
 void apply_weather_forecast_unavailable_for_entity(const std::string &entity) {
   weather_daily_set_unavailable(entity); weather_forecast_schedule_visual_refresh();
@@ -79,7 +80,12 @@ int main() {
   assert(empty->loading && !cached->stale && !cached->loading && weather_forecast_action_ready_ms()==0);
   refresh_weather_forecast_cards();
   assert(sent.empty() && empty->loading);
-  ready=true;weather_forecast_send_next_queued();
+  ready=true;
+  timing_fixture_active=true;
+  weather_forecast_send_next_queued();
+  assert(sent.empty() && empty->loading);
+  timing_fixture_active=false;
+  weather_forecast_send_next_queued();
   refresh_weather_forecast_cards(); // Do not duplicate the request already in flight/queued.
   for(int i=0;i<8;++i) {
     weather_forecast_pending_requests()[0]={};
