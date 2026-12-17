@@ -102,11 +102,11 @@ def inventory(path):
     return panels, secrets
 
 
-def verify_panel(probe, panel, wait=0):
+def verify_panel(probe, panel, wait=0, recent_boot=False):
     deadline = time.monotonic() + wait
     while True:
         try:
-            identity = probe.json("/api/v1/identity")
+            identity = probe.sample() if recent_boot else probe.json("/api/v1/identity")
         except (OSError, ValueError):
             if time.monotonic() >= deadline:
                 raise RuntimeError("Panel HTTP identity is unavailable") from None
@@ -114,7 +114,10 @@ def verify_panel(probe, panel, wait=0):
             continue
         if identity.get("mac_suffix") != panel["mac_suffix"]:
             raise RuntimeError("Panel MAC suffix does not match the inventory")
-        if identity.get("restart_required") is not False:
+        if recent_boot:
+            if identity["clock_ms"] > 150_000:
+                raise RuntimeError("Panel has not recently rebooted after OTA")
+        elif identity.get("restart_required") is not False:
             raise RuntimeError("Panel reports a pending restart")
         return
 
@@ -234,7 +237,7 @@ def run_night(args, run, status, update):
                 status["panels"][slug] = "waiting for reboot"
                 update()
                 time.sleep(15)
-                verify_panel(probe, panel, wait=90)
+                verify_panel(probe, panel, wait=90, recent_boot=True)
                 tests[pool.submit(test_panel, python, checkout, slug, panel, probe,
                                   version, args.duration, run)] = slug
                 status["panels"][slug] = "testing"
