@@ -38,25 +38,15 @@ globals:
 
   - id: camera_screensaver_slideshow_timing
     type: espcontrol::PhotoSlideshowProgress
-  - id: camera_screensaver_slideshow_subscribed_entity
-    type: std::string
-  - id: camera_screensaver_slideshow_subscribed_generation
-    type: uint32_t
-    initial_value: '0'
+  - id: camera_screensaver_slideshow_enabled
+    type: bool
+    initial_value: 'false'
   - id: camera_screensaver_slide_state
     type: std::string
   - id: camera_screensaver_requested_slide
     type: std::string
   - id: camera_screensaver_visible_slide
     type: std::string
-
-text_sensor:
-  - platform: template
-    name: "${entity_screen_saver_slideshow_source}"
-    id: camera_screensaver_slideshow_source
-    internal: true
-    entity_category: diagnostic
-    update_interval: never
 
 artwork_image:
   - url: "https://placehold.co/1x1/000000/000000.jpg"
@@ -153,7 +143,6 @@ artwork_image:
 interval:
   - interval: 1s
     then:
-      - script.execute: camera_screensaver_refresh_slideshow_subscription
       - script.execute: camera_screensaver_render_slideshow_progress
       - if:
           condition:
@@ -227,53 +216,6 @@ lvgl:
                   arc_color: 0xFFFFFF
 
 script:
-  - id: camera_screensaver_refresh_slideshow_subscription
-    mode: restart
-    then:
-      - lambda: |-
-          // Discover the selected Companion image even while the panel shows its dashboard.
-          const auto &configured = id(screensaver_camera_entity).state;
-          const std::string entity = ha_api_state_connected() && configured.rfind("image.", 0) == 0
-              ? configured : std::string{};
-          const uint32_t generation = entity.empty() ? 0 : ha_subscription_generation();
-          auto &subscribed = id(camera_screensaver_slideshow_subscribed_entity);
-          auto &subscribed_generation = id(camera_screensaver_slideshow_subscribed_generation);
-          if (entity == subscribed && generation == subscribed_generation) return;
-
-          void *const owner = &subscribed;
-          ha_release_callbacks_for_owner(owner);
-          subscribed = entity;
-          subscribed_generation = generation;
-          id(camera_screensaver_slideshow_timing) = {};
-          if (!id(camera_screensaver_slideshow_source).state.empty())
-            id(camera_screensaver_slideshow_source).publish_state("");
-          if (entity.empty()) return;
-          {
-            HaCallbackOwnerScope scope(owner);
-            const bool registered = ha_subscribe_attribute(entity, "espcontrol_slideshow_timing",
-                [entity, generation](esphome::StringRef value) {
-                  if (!ha_api_state_connected() || generation != ha_subscription_generation() ||
-                      entity != id(screensaver_camera_entity).state ||
-                      entity != id(camera_screensaver_slideshow_subscribed_entity) ||
-                      generation != id(camera_screensaver_slideshow_subscribed_generation)) return;
-                  const std::string attribute = string_ref_limited(value, 96);
-                  auto &timing = id(camera_screensaver_slideshow_timing);
-                  timing = espcontrol::PhotoSlideshowProgress::parse(attribute);
-                  // The Companion still identifies itself with "off" when paused.
-                  const std::string source = attribute == "off" || timing.interval != 0
-                      ? entity : std::string{};
-                  if (source != id(camera_screensaver_slideshow_source).state)
-                    id(camera_screensaver_slideshow_source).publish_state(source);
-                  id(camera_screensaver_render_slideshow_progress).execute();
-                }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
-            if (!registered) {
-              subscribed.clear();
-              subscribed_generation = 0;
-              return;
-            }
-          }
-          ha_reannounce_state_subscriptions();
-
   - id: camera_screensaver_render_slideshow_progress
     mode: restart
     then:
@@ -281,13 +223,12 @@ script:
           auto *ring = id(camera_screensaver_slideshow_ring);
           if (!ring) return;
           int progress = -1;
-          if (id(screensaver_slideshow_progress).state &&
+          if (id(camera_screensaver_slideshow_enabled) &&
               id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::CAMERA) &&
               id(camera_screensaver_image_available) && !id(camera_screensaver_entity_unavailable) &&
               ha_api_state_connected() &&
               id(camera_screensaver_subscribed_generation) == ha_subscription_generation() &&
-              id(camera_screensaver_slideshow_subscribed_generation) == ha_subscription_generation() &&
-              id(camera_screensaver_slideshow_source).state == id(screensaver_camera_entity).state) {
+              id(camera_screensaver_subscribed_entity) == id(screensaver_camera_entity).state) {
             const auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
             if (now.is_valid()) {
               progress = id(camera_screensaver_slideshow_timing).progress(
@@ -337,10 +278,11 @@ script:
   - id: camera_screensaver_config_changed
     mode: restart
     then:
-      - script.execute: camera_screensaver_refresh_slideshow_subscription
       - lambda: |-
           id(camera_screensaver_reset_photo).execute();
           ha_release_callbacks_for_owner(&id(camera_screensaver_subscribed_entity));
+          id(camera_screensaver_slideshow_enabled) = false;
+          id(camera_screensaver_slideshow_timing) = {};
           id(camera_screensaver_visible_slide).clear();
           id(camera_screensaver_downloaded_image)->cancel_update();
           id(camera_screensaver_render_slideshow_progress).execute();
@@ -420,6 +362,9 @@ script:
                   ha_release_callbacks_for_owner(camera_owner);
                   id(camera_screensaver_subscribed_entity) = entity;
                   id(camera_screensaver_subscribed_generation) = subscription_generation;
+                  id(camera_screensaver_slideshow_enabled) = false;
+                  id(camera_screensaver_slideshow_timing) = {};
+                  id(camera_screensaver_render_slideshow_progress).execute();
                   id(camera_screensaver_slide_state).clear();
                   id(camera_screensaver_access_token).clear();
                   id(camera_screensaver_request_pending) = false;
@@ -444,6 +389,25 @@ script:
                           if (speed == "fast") duration_ms = 500;
                           id(camera_screensaver_crossfade_duration_ms) = duration_ms;
                         }), HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                    }
+                    if (entity.rfind("image.", 0) == 0) {
+                      const auto slideshow_is_current = [entity, subscription_generation]() {
+                        return subscription_generation == ha_subscription_generation() &&
+                            entity == id(screensaver_camera_entity).state;
+                      };
+                      ha_subscribe_attribute(entity, "espcontrol_slideshow_progress_ring",
+                        [slideshow_is_current](esphome::StringRef value) {
+                          if (!slideshow_is_current()) return;
+                          id(camera_screensaver_slideshow_enabled) = value == "on";
+                          id(camera_screensaver_render_slideshow_progress).execute();
+                        }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                      ha_subscribe_attribute(entity, "espcontrol_slideshow_timing",
+                        [slideshow_is_current](esphome::StringRef value) {
+                          if (!slideshow_is_current()) return;
+                          id(camera_screensaver_slideshow_timing) = espcontrol::PhotoSlideshowProgress::parse(
+                              string_ref_limited(value, 96));
+                          id(camera_screensaver_render_slideshow_progress).execute();
+                        }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
                     }
                     ha_subscribe_state(entity,
                       std::function<void(esphome::StringRef)>([entity, subscription_generation](esphome::StringRef state) {
