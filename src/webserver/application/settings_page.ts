@@ -95,6 +95,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         var activeColourBody: any = document.createElement("div");
         var cardStyleBody: any = document.createElement("div");
         var themeBody: any = document.createElement("div");
+        const subpagesBody = document.createElement("div");
         var onColor = createColorSwatches(state.onColor || WEB_UI_COLORS.primary, function (hex) {
             state.onColor = hex;
             renderPreview();
@@ -118,7 +119,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         els.setCardCurveButtons = cardCurve.buttons;
         syncCardCurveUi(state, runtime);
         const subpageChevron = toggleRow("Show Subpage Chevron", "sp-set-subpage-chevron", state.subpageChevronsOn);
-        cardStyleBody.appendChild(subpageChevron.row);
+        subpagesBody.appendChild(subpageChevron.row);
         els.setSubpageChevronToggle = subpageChevron.input;
         subpageChevron.input.addEventListener("change", () => {
             state.subpageChevronsOn = subpageChevron.input.checked;
@@ -181,6 +182,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         var activeColourCard: any = makeCollapsibleCard("Active Colour", activeColourBody, true, null, appearanceResetButton);
         var cardStyleCard: any = makeCollapsibleCard("Card Style", cardStyleBody, true);
         var themeCard: any = makeCollapsibleCard("Theme", themeBody, true);
+        const subpagesCard = makeCollapsibleCard("Subpages", subpagesBody, true);
         var languageBody: any = document.createElement("div");
         var languageField: any = document.createElement("div");
         languageField.className = "sp-field";
@@ -680,6 +682,7 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             activeColourCard,
             cardStyleCard,
             themeCard,
+            subpagesCard,
             idleCard,
             clockBarCard,
         ]);

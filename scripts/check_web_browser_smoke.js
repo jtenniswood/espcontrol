@@ -8455,8 +8455,8 @@ async function assertCardCurveSettings(browser, testCase) {
       const appearance = page.locator("#sp-settings .card").filter({ has: page.locator("#sp-set-card-curve") });
       if (!(await page.locator("#sp-set-card-curve").isVisible())) await appearance.locator(".card-header").click();
       await page.locator("#sp-set-card-curve").waitFor({ state: "visible" });
-      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 3)),
-        ["Active Colour", "Card Style", "Theme"], "corner settings must own only the three non-wallpaper Appearance panels");
+      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 4)),
+        ["Active Colour", "Card Style", "Theme", "Subpages"], "Subpages has its own Appearance section");
       assert.strictEqual(await page.locator("#sp-set-wallpaper, #sp-set-card-transparency, #sp-set-active-card-transparency").count(), 0,
         "wallpaper controls belong exclusively to the wallpaper PR");
     };
@@ -9188,11 +9188,14 @@ async function assertSubpageChevronSetting(browser) {
 
     const screen = page.getByRole("tab", { name: "Screen", exact: true });
     const layout = page.getByRole("tab", { name: "Layout", exact: true });
+    const subpages = page.locator("#sp-settings .card").filter({
+      has: page.getByRole("heading", { name: "Subpages", exact: true }),
+    });
     const toggle = page.locator("#sp-set-subpage-chevron");
-    const label = page.locator('label[for="sp-set-subpage-chevron"]');
+    const label = subpages.locator('label[for="sp-set-subpage-chevron"]');
     await screen.click();
     if (!(await label.isVisible()))
-      await page.locator("#sp-settings .card-header").filter({ hasText: /^Card Style$/ }).click();
+      await subpages.locator(".card-header").click();
     await label.click();
     await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_on" },
       "show Subpage chevrons");
