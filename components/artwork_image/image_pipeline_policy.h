@@ -454,6 +454,48 @@ constexpr bool image_resize_aspect_differs(int source_width, int source_height,
          static_cast<int64_t>(source_height) * target_width;
 }
 
+struct ImageResizeGeometry {
+  int width;
+  int height;
+  int content_width;
+  int content_height;
+  int offset_x;
+  int offset_y;
+};
+
+inline ImageResizeGeometry image_resize_geometry(int width_in, int height_in,
+                                                 int target_width, int target_height, bool cover) {
+  int width = target_width;
+  int height = target_height;
+  int content_width = width;
+  int content_height = height;
+  int offset_x = 0;
+  int offset_y = 0;
+  if (target_width == 0 || target_height == 0) {
+    width = width_in;
+    height = height_in;
+    content_width = width;
+    content_height = height;
+  } else if (width_in > 0 && height_in > 0) {
+    if (image_resize_aspect_differs(width_in, height_in, target_width, target_height)) {
+      double width_scale = static_cast<double>(target_width) / width_in;
+      double height_scale = static_cast<double>(target_height) / height_in;
+      double scale = cover
+        ? std::max(width_scale, height_scale)
+        : std::min(width_scale, height_scale);
+      content_width = std::max(1, (static_cast<int>(width_in * scale) + 3) & ~3);
+      content_height = std::max(1, (static_cast<int>(height_in * scale) + 3) & ~3);
+      if (!cover) {
+        if (content_width > target_width) content_width = target_width;
+        if (content_height > target_height) content_height = target_height;
+      }
+      offset_x = (target_width - content_width) / 2;
+      offset_y = (target_height - content_height) / 2;
+    }
+  }
+  return {width, height, content_width, content_height, offset_x, offset_y};
+}
+
 struct P4CoverScalePlan {
   bool valid{false};
   uint32_t crop_width{0};

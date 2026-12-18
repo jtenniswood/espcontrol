@@ -8,7 +8,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 production = (root / "components/artwork_image/artwork_image.cpp").read_text()
-pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif", 1)[0]
+pipeline = production.split("struct P4PipelineJob {", 1)[1].split("\n#endif\n\ninline bool is_color_on", 1)[0]
 pipeline = "struct P4PipelineJob {" + pipeline.replace(" private:", " public:")
 source = r'''
 #include <algorithm>
@@ -40,6 +40,10 @@ static void ignore_debug_log(const char *, ...) {}
 #define ESP_LOGD(tag, ...) ignore_debug_log(__VA_ARGS__)
 uint32_t millis() { return 100; }
 struct ArtworkImage {};
+#define USE_ESPCONTROL_NEXT_COVER
+static ArtworkImage *prefetch_worker_owner=nullptr;
+static void esp_crt_bundle_attach() {}
+static bool verified_tls=false;
 namespace http_request { struct Header { std::string name, value; }; }
 using SemaphoreHandle_t = void *;
 using TaskHandle_t = void *;
@@ -69,6 +73,7 @@ struct esp_http_client_event_t {
   Client *client = nullptr; const char *header_key = nullptr, *header_value = nullptr;
 };
 struct esp_http_client_config_t {
+  void (*crt_bundle_attach)() = nullptr;
   const char *url = nullptr; int method = 0, timeout_ms = 0;
   bool disable_auto_redirect = false; int max_redirection_count = 0, auth_type = 0;
   int (*event_handler)(esp_http_client_event_t *) = nullptr;
@@ -102,6 +107,7 @@ int emit(Client *client, int id, const char *data = nullptr, size_t size = 0) {
   return client->handler(&event);
 }
 Client *esp_http_client_init(esp_http_client_config_t *config) {
+  verified_tls = config->crt_bundle_attach == esp_crt_bundle_attach;
   ++network_operations;
   assert(config->disable_auto_redirect && config->timeout_ms == 6500);
   return new Client{config->user_data, config->event_handler};
@@ -180,9 +186,9 @@ int main() {
   P4ImagePipeline &pipeline = P4ImagePipeline::instance();
   ArtworkImage owner;
   uint32_t generation = 0;
-  auto run = [&]() {
+  auto run = [&](const char *url = "http://example.local/image.jpg") {
     std::vector<http_request::Header> headers;
-    assert(pipeline.submit(&owner, ++generation, 1, "http://example.local/image.jpg", headers));
+    assert(pipeline.submit(&owner, ++generation, 1, url, headers));
     P4PipelineJob *job = pipeline.next_job_();
     assert(job);
     auto *result = pipeline.perform_(job);
@@ -270,6 +276,20 @@ int main() {
   result = run();
   assert(result->status == 500 && result->size == 0 && reads == 0 && pipeline.client_->cached == 0); delete result;
   pipeline.reset_client_();
+  reset();
+  prefetch_worker_owner = &owner;
+  result = run("https://cdn.example/next.jpg");
+  assert(result->error == ESP_OK && verified_tls && !pipeline.client_);
+  delete result;
+  responses[0].status = 302;
+  result = run("https://cdn.example/redirect");
+  assert(result->error == ESP_ERR_HTTP_MAX_REDIRECT && !pipeline.client_);
+  delete result;
+  reset();
+  responses[0].body = "GIF89a";
+  result = run("https://cdn.example/not-jpeg");
+  assert(result->error == ESP_ERR_INVALID_SIZE && !pipeline.client_);
+  delete result;
   std::puts("P4 worker: explicit read bytes, optional callbacks, cached/chunked bodies, rejection, cancellation and redirects passed");
 }
 '''
