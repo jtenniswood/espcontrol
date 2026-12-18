@@ -50,6 +50,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     metadataOverlayOn: false,
     slideshowProgressOn: false,
     slideshowProgressSupported: false,
+    slideshowProgressSource: "",
     mediaPlayerSleepPreventionOn: true, mediaPlayerSleepPreventionEntity: "",
     coverArtScreensaverOn: false, clockOverlayOn: false, coverArtMediaPlayerEntity: "", coverArtSecondaryMediaPlayerEntity: "", coverArtAttributeConditions: "",
     coverArtPlaybackControlOn: true, coverArtTrackControlsOn: false, coverArtFilteringEnabled: false, coverArtDelay: 10, coverArtTrackOverlayDuration: 5,

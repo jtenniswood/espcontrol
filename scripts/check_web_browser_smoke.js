@@ -1936,13 +1936,29 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     await page.evaluate(() => window.__seedEspState([
       { id: "switch-screen_saver__slideshow_progress", state: "OFF", value: false },
     ]));
-    assert(await slideshowProgressRow.isVisible(), `${label}: Camera mode offers Slideshow Progress Ring`);
+    assert.strictEqual(await slideshowProgressRow.isVisible(), false, `${label}: a regular camera hides the progress ring setting`);
+    await timerCamera.fill("image.garden");
+    await timerCamera.blur();
+    assert.strictEqual(await slideshowProgressRow.isVisible(), false, `${label}: an ordinary image hides the progress ring setting`);
+    await page.evaluate(() => window.__seedEspState([
+      { id: "text_sensor-camera_screensaver_slideshow_source", state: "image.hall_frame" },
+    ]));
+    assert.strictEqual(await slideshowProgressRow.isVisible(), false, `${label}: a different Companion image cannot expose the setting`);
+    await timerCamera.fill("image.hall_frame");
+    await timerCamera.blur();
+    assert(await slideshowProgressRow.isVisible(), `${label}: a detected Companion image offers Slideshow Progress Ring`);
     assert.strictEqual(await slideshowProgress.isChecked(), false, `${label}: progress ring defaults off`);
     const slideshowProgressPostStart = posts.length;
     await slideshowProgressRow.locator(".sp-toggle").click();
     await waitForPost(posts,
       { domain: "switch", name: "screen_saver__slideshow_progress", action: "turn_on" },
       `${label}: progress ring toggle enables the firmware overlay`, slideshowProgressPostStart);
+    await page.evaluate(() => window.__seedEspState([
+      { id: "text_sensor-screen_saver__slideshow_source", state: "" },
+    ]));
+    assert.strictEqual(await slideshowProgressRow.isVisible(), false, `${label}: clearing source detection hides the setting`);
+    await timerCamera.fill("camera.front_door");
+    await timerCamera.blur();
     assert(await metadataRow.isVisible(), `${label}: Camera mode offers Display Metadata`);
     assert.strictEqual(await metadataInput.isVisible(), false, `${label}: disabled metadata hides its entity field`);
     const metadataPostStart = posts.length;

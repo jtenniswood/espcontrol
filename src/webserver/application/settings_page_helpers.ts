@@ -417,7 +417,10 @@ export function createSettingsPageHelpersFeature(
         if (els.setMetadataOverlayRow)
             els.setMetadataOverlayRow.style.display = cameraDisplay;
         if (els.setSlideshowProgressRow) {
-            els.setSlideshowProgressRow.style.display = state.slideshowProgressSupported ? cameraDisplay : "none";
+            const companionImageSelected = state.slideshowProgressSource.startsWith("image.") &&
+                state.slideshowProgressSource === state.screensaverCameraEntity;
+            els.setSlideshowProgressRow.style.display = state.slideshowProgressSupported && companionImageSelected
+                ? cameraDisplay : "none";
             els.setSlideshowProgressToggle.checked = state.slideshowProgressOn;
         }
         if (els.setMetadataOverlayToggle)

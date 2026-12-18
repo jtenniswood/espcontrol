@@ -11,7 +11,7 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 46,
-    "entityNames": 120,
+    "entityNames": 121,
     "icons": 504,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
@@ -7970,6 +7970,19 @@
           "screen_saver__metadata_overlay",
           "screen_saver_metadata_overlay",
           "metadata_overlay_enabled"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_slideshow_source",
+        "domain": "text_sensor",
+        "name": "Screen Saver: Slideshow Source",
+        "objectIds": [
+          "screen_saver__slideshow_source",
+          "screen_saver_slideshow_source",
+          "camera_screensaver_slideshow_source"
         ],
         "groups": [
           "settings"
