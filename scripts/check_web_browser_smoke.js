@@ -10704,7 +10704,28 @@ async function assertClockBarDate(browser, testCase) {
     await topbar.press("Shift+F10");
     await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Add element", exact: true }).press("Enter");
     const overlay = page.locator(".sp-settings-overlay.sp-visible");
-    await overlay.getByRole("button", { name: "Date", exact: true }).click();
+    const picker = overlay.getByRole("group", { name: "Clock Bar element type" });
+    const options = picker.getByRole("button");
+    const close = overlay.getByRole("button", { name: "Close settings" });
+    for (const viewport of [{ ...testCase.viewport, height: 500 }, { width: 390, height: 500 }]) {
+      await page.setViewportSize(viewport);
+      assert(await options.evaluateAll(rows => {
+        const bounds = rows.map(row => row.getBoundingClientRect());
+        return bounds.length > 1 && bounds.every((row, index) => row.height >= 44 && (!index ||
+          (row.left === bounds[0].left && row.width === bounds[0].width && row.top >= bounds[index - 1].bottom)));
+      }), "Clock Bar options form a single column of touch-sized rows");
+      const closeTop = (await close.boundingBox()).y;
+      await options.last().scrollIntoViewIfNeeded();
+      assert(await picker.evaluate(list => list.parentElement.scrollTop > 0), "the element list scrolls in a short viewport");
+      assert.equal((await close.boundingBox()).y, closeTop, "Close stays in place while the Clock Bar list scrolls");
+      assert.equal(await picker.locator(".sp-card-type-description").count(), 0);
+    }
+    await page.setViewportSize(testCase.viewport);
+    const dateOption = picker.getByRole("button", { name: "Date", exact: true });
+    assert(await dateOption.locator(".sp-card-type-icon").evaluate(icon =>
+      !["none", "normal", '""'].includes(getComputedStyle(icon, "::before").content)),
+    "the Date option renders its calendar icon");
+    await dateOption.click();
     assert.equal(await overlay.locator("#sp-clockbar-entity").isVisible(), false);
     await overlay.getByRole("button", { name: "Add element", exact: true }).click();
     const date = topbar.getByRole("button", { name: "Date", exact: true });
@@ -10955,7 +10976,7 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
     const typePicker = overlay.locator("#sp-clockbar-type-picker");
-    const typeLabels = await typePicker.getByRole("button").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
+    const typeLabels = await typePicker.getByRole("button").allTextContents();
     assert.deepEqual(typeLabels, [...typeLabels].sort((a, b) => a.localeCompare(b, "en")));
     const modal = overlay.locator(".sp-settings-modal");
     await page.setViewportSize({width:320, height:740});

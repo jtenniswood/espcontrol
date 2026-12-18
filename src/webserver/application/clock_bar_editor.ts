@@ -7,21 +7,21 @@ import type { UiRuntimeState } from "./state";
 import type { ControlsFieldsFeature } from "./controls_fields";
 import type { ControlsShellFeature } from "./controls_shell";
 
-const clockBarTypeTiles: Record<ClockBarType, { icon: string; description: string }> = {
-  temperature: { icon: "thermometer", description: "Show a temperature sensor reading." },
-  humidity: { icon: "water-percent", description: "Show relative humidity." },
-  battery: { icon: "battery-medium", description: "Show the charge level of a battery sensor." },
-  power: { icon: "lightning-bolt", description: "Show current power use or production." },
-  energy: { icon: "meter-electric", description: "Show accumulated energy use or production." },
-  illuminance: { icon: "weather-sunny", description: "Show the light level in lux." },
-  pressure: { icon: "gauge", description: "Show a pressure sensor reading." },
-  co2: { icon: "leaf", description: "Show the carbon dioxide level." },
-  weather: { icon: "weather-partly-cloudy", description: "Show the current weather as an icon." },
-  time: { icon: "clock-outline", description: "Show the current time." },
-  date: { icon: "calendar-blank-outline", description: "Show the current date, e.g. 18 Dec." },
-  network: { icon: "cog", description: "Show connection status and open panel settings." },
-  night: { icon: "weather-night", description: "Show when night mode is active." },
-  device_battery: { icon: "battery", description: "Show the panel’s own battery charge." },
+const clockBarTypeIcons: Record<ClockBarType, string> = {
+  temperature: "thermometer",
+  humidity: "water-percent",
+  battery: "battery-medium",
+  power: "lightning-bolt",
+  energy: "meter-electric",
+  illuminance: "weather-sunny",
+  pressure: "gauge",
+  co2: "leaf",
+  weather: "weather-partly-cloudy",
+  time: "clock-outline",
+  date: "calendar-month",
+  network: "cog",
+  night: "weather-night",
+  device_battery: "battery",
 };
 
 export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBarFeature, dependencies: {
@@ -37,7 +37,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     const container = els.buttonSettings as HTMLElement;
     container.replaceChildren();
     els.settingsOverlay?.classList.add("sp-visible");
-    els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.toggle("sp-card-type-picker-open", picker);
+    els.settingsOverlay?.querySelector(".sp-settings-modal")?.classList.toggle("sp-card-chooser-open", picker);
     const title = document.createElement("div");
     title.className = "sp-section-title";
     title.textContent = heading;
@@ -56,24 +56,25 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
   }
   function showTypePicker(group: ClockBarGroup) {
     const panel = showPanel("Add clock bar element", true);
-    const grid = document.createElement("div");
-    grid.id = "sp-clockbar-type-picker";
-    grid.className = "sp-card-type-grid";
+    const list = document.createElement("div");
+    list.id = "sp-clockbar-type-picker";
+    list.className = "sp-card-type-list";
+    list.setAttribute("role", "group");
+    list.setAttribute("aria-label", "Clock Bar element type");
     const types = clockBar.availableTypes().sort((a, b) =>
       CLOCK_BAR_CATALOG[a].label.localeCompare(CLOCK_BAR_CATALOG[b].label, "en"));
     for (const type of types) {
       const label = CLOCK_BAR_CATALOG[type].label;
-      const option = createTypePickerOption({ label, ...clockBarTypeTiles[type] });
-      option.setAttribute("aria-label", label);
+      const option = createTypePickerOption({ label, icon: clockBarTypeIcons[type] });
       option.addEventListener("click", () => {
         if (!dependencies.locked() && !state.clockBarLayoutSaving) {
           showForm(createClockBarElement(type, group, clockBar.layout().items), false);
         }
       });
-      grid.appendChild(option);
+      list.appendChild(option);
     }
-    panel.appendChild(grid);
-    grid.querySelector("button")?.focus();
+    panel.appendChild(list);
+    list.querySelector("button")?.focus();
   }
   function showForm(draft: ClockBarElement, editing: boolean) {
     const panel = showPanel(CLOCK_BAR_CATALOG[draft.type].label);
