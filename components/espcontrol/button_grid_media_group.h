@@ -17,62 +17,6 @@ struct MediaGroupDiscoveryItem {
 
 
 
-inline bool media_group_valid_entity_id(const std::string &entity_id) {
-  constexpr const char *prefix = "media_player.";
-  if (entity_id.rfind(prefix, 0) != 0 || entity_id.size() <= std::strlen(prefix)) return false;
-  for (size_t i = std::strlen(prefix); i < entity_id.size(); i++) {
-    unsigned char ch = static_cast<unsigned char>(entity_id[i]);
-    if (!std::isalnum(ch) && ch != '_') return false;
-  }
-  return true;
-}
-
-inline void media_group_append_unique(std::vector<std::string> &out,
-                                      const std::string &value) {
-  std::string entity_id = media_group_trim(value);
-  if (!media_group_valid_entity_id(entity_id)) return;
-  if (std::find(out.begin(), out.end(), entity_id) == out.end()) out.push_back(entity_id);
-}
-
-inline std::vector<std::string> media_group_parse_entity_list(const char *raw,
-                                                              size_t raw_size) {
-  std::vector<std::string> out;
-  if (!raw || raw_size == 0) return out;
-  std::string token;
-  char quote = 0;
-  bool escaped = false;
-  for (size_t i = 0; i < raw_size; i++) {
-    char ch = raw[i];
-    if (escaped) {
-      token.push_back(ch);
-      escaped = false;
-      continue;
-    }
-    if (ch == '\\' && quote != 0) {
-      escaped = true;
-      continue;
-    }
-    if ((ch == '\'' || ch == '"')) {
-      if (quote == 0) quote = ch;
-      else if (quote == ch) quote = 0;
-      else token.push_back(ch);
-      continue;
-    }
-    if (quote == 0 && (ch == ',' || ch == '[' || ch == ']')) {
-      media_group_append_unique(out, token);
-      token.clear();
-      continue;
-    }
-    token.push_back(ch);
-  }
-  media_group_append_unique(out, token);
-  return out;
-}
-
-inline std::vector<std::string> media_group_parse_entity_list(const std::string &raw) {
-  return media_group_parse_entity_list(raw.data(), raw.size());
-}
-
 inline std::vector<std::string> media_group_parse_discovery_data(const std::string &raw) {
   std::vector<std::string> out;
   std::string ids = raw.substr(0, raw.find('|'));
@@ -343,31 +287,6 @@ inline std::vector<std::string> media_group_merge_candidates(
   for (const std::string &entity_id : helper_members) media_group_append_unique(out, entity_id);
   for (const std::string &entity_id : current_members) media_group_append_unique(out, entity_id);
   return out;
-}
-
-// Live readings taken straight from a grouped speaker's own Home Assistant
-// entity. Not every installation has a discovery sensor, and one that exists
-// can lag behind the player, so these readings take precedence over it.
-struct MediaGroupMemberReading {
-  std::string entity_id;
-  std::string friendly_name;
-  bool volume_reported = false;
-  bool volume_known = false;
-  int volume_pct = 0;
-  bool state_known = false;
-  bool available = true;
-};
-
-constexpr size_t MEDIA_GROUP_MEMBER_READINGS_MAX = 16;
-
-inline bool media_group_parse_volume_level(const std::string &raw, int *volume_pct) {
-  std::string value = media_group_trim(raw);
-  if (value.empty() || !volume_pct) return false;
-  char *end = nullptr;
-  float level = std::strtof(value.c_str(), &end);
-  if (!end || end == value.c_str() || !std::isfinite(level)) return false;
-  *volume_pct = std::max(0, std::min(100, (int) std::lround(level * 100.0f)));
-  return true;
 }
 
 inline bool media_group_state_available(const std::string &raw) {

@@ -6,10 +6,12 @@
 
 #include "button_grid_subpage_parser.h"
 #include "media_playlist_match.h"
+#include "page_media_group.h"
 
 namespace espcontrol::pages {
 namespace {
 constexpr uint8_t REQUIRE_METADATA = 1, REQUIRE_PROGRESS = 2, REQUIRE_DETAILS = 4, REQUIRE_PRIMARY_COVER = 8, REQUIRE_TITLE = 16;
+constexpr uint8_t REQUIRE_GROUP_READINGS = 32;
 constexpr uint8_t TITLE_ROLES = REQUIRE_DETAILS | REQUIRE_TITLE;
 constexpr uint16_t TITLE_BIT = 1u << 2, ARTIST_BIT = 1u << 3;
 constexpr uint16_t CONTENT_BITS = (1u << 0) | TITLE_BIT | ARTIST_BIT;
@@ -34,6 +36,7 @@ uint8_t requirements(const PageStore& store, CardId card) {
   if (mode == "position" && cfg_option_value(options, "supporting_information") == "track_title")
     result |= REQUIRE_METADATA | REQUIRE_TITLE;
   if (cover) result |= REQUIRE_PRIMARY_COVER;
+  if (cover || mode == "control_modal" || mode == "speaker_group") result |= REQUIRE_GROUP_READINGS;
   if (mode == "now_playing" || cover || mode == "control_modal" || mode == "speaker_group")
     result |= REQUIRE_METADATA | REQUIRE_DETAILS;
   if (mode == "position" ||
@@ -174,6 +177,7 @@ bool PageMediaStateRuntime::prepare(const PageStore& store) {
             }
         if (!source->seek_revision) advance_seek(*source);
         source->requirements = 0;
+        source->group_card = NO_CARD;
         std::memcpy(text, entity.data(), entity.size());
         text[entity.size()] = '\0';
         source->entity = {text, entity.size()};
@@ -181,6 +185,7 @@ bool PageMediaStateRuntime::prepare(const PageStore& store) {
       }
       slot.sources[source_id].requirements |=
           role == 0 ? input.requirements : input.requirements & ~REQUIRE_PRIMARY_COVER;
+      if (input.requirements & REQUIRE_GROUP_READINGS) slot.sources[source_id].group_card = input.card;
       (role == 0 ? output.primary : output.secondary) = static_cast<uint16_t>(source_id);
     }
   }
@@ -236,10 +241,13 @@ void PageMediaStateRuntime::activate_prepared(const PageStore& store) {
   slots_[active_].generation = store.generation();
   staged_ = -1;
   release(old);
+  release_group_subscriptions();
+  groups_dirty_ = true;
   tick_ms_ = transport_.now_ms();
   ++revision_;
 }
 void PageMediaStateRuntime::retire_active() {
+  release_group_subscriptions();
   release(active_);
   active_ = -1;
   ++revision_;
@@ -262,6 +270,12 @@ void PageMediaStateRuntime::synchronize() {
   const auto connection = transport_.connection_generation();
   if (connection_ == connection) return;
   connection_ = connection;
+  for (auto& member : group_readings_) {
+    member.reading.available = false;
+    member.reading.volume_known = false;
+    member.reading.friendly_name.clear();
+  }
+  ++group_readings_revision_;
   for (auto& slot : slots_)
     for (size_t i = 0; i < slot.count; ++i) {
       auto& source = slot.sources[i];
@@ -333,6 +347,7 @@ void PageMediaStateRuntime::observed_update(uint32_t generation, std::string_vie
   // In particular, replacing configuration must not resurrect idle metadata.
   if (copied) return;
   if (attribute == "group_members") {
+    if (source->group_card != NO_CARD) groups_dirty_ = true;
     ++source->group_revision;
     ++revision_;
     return;
@@ -536,11 +551,114 @@ bool PageMediaStateRuntime::playback(ConfigurationHandle handle, std::string_vie
             clock.playing,      clock.has_duration, clock.has_position, item->seek_revision};
   return true;
 }
-void PageMediaStateRuntime::loop() {
+bool PageMediaStateRuntime::group_member_reading(const std::string& entity,
+                                               MediaGroupMemberReading& output) const {
+  if (!subscriptions_) return false;
+  output.entity_id = entity;
+  output.state_known = output.volume_reported = true;
+  output.available = false;
+  if (connection_ == transport_.connection_generation()) {
+    for (const auto& member : group_readings_) {
+      if (member.reading.entity_id != entity) continue;
+      output = member.reading;
+      break;
+    }
+  }
+  return true;
+}
+
+void PageMediaStateRuntime::release_group_subscriptions() {
+  if (group_readings_.empty()) return;
+  for (auto& member : group_readings_) subscriptions_->release(&member);
+  group_readings_.clear();
+  ++group_readings_revision_;
+}
+
+void PageMediaStateRuntime::deliver_group_reading(void* owner, uint32_t, uint32_t channel,
+                                                 std::string_view value) {
+  auto& member = *static_cast<GroupMember*>(owner);
+  auto& runtime = *member.runtime;
+  runtime.synchronize();
+  auto& reading = member.reading;
+  if (channel == 0) {
+    const bool available = media_group_source_available(value.substr(0, HA_SHORT_STATE_MAX_LEN));
+    if (reading.available == available) return;
+    reading.available = available;
+    if (!available) reading.volume_known = false;
+  } else if (channel == 1) {
+    int pct = 0;
+    const bool known = media_group_parse_volume_level(std::string(value.substr(0, HA_SHORT_STATE_MAX_LEN)), &pct);
+    if (reading.volume_known == known && (!known || reading.volume_pct == pct)) return;
+    reading.volume_known = known;
+    reading.volume_pct = pct;
+  } else {
+    auto name = media_group_trim(std::string(value.substr(0, HA_FRIENDLY_NAME_MAX_LEN)));
+    if (name == "None" || name == "unknown" || name == "unavailable") name.clear();
+    if (reading.friendly_name == name) return;
+    reading.friendly_name = std::move(name);
+  }
+  ++runtime.group_readings_revision_;
+}
+
+bool PageMediaStateRuntime::update_group_subscriptions(PageEntityStateRuntime& graph, const Slot& slot) {
+  // Collect dependencies from the cache on the main loop. The graph observer
+  // only marks work pending and never allocates or registers during delivery.
+  std::vector<std::string> wanted;
+  size_t maximum = 0;
+  for (size_t i = 0; i < slot.count; ++i) {
+    const auto& source = slot.sources[i];
+    if (source.group_card == NO_CARD) continue;
+    maximum += MEDIA_GROUP_MEMBER_READINGS_MAX;
+    const auto value = graph.read_attribute({slot.generation, source.group_card}, source.entity, "group_members");
+    if (value.status != PageEntityStatus::AVAILABLE) continue;
+    auto members = media_group_parse_entity_list(value.value.data(), value.value.size(),
+                                                 MEDIA_GROUP_MEMBER_READINGS_MAX);
+    for (auto& id : members)
+      if (id != source.entity && std::find(wanted.begin(), wanted.end(), id) == wanted.end())
+        wanted.push_back(std::move(id));
+  }
+  bool added = false;
+  for (auto& id : wanted) {
+    if (std::any_of(group_readings_.begin(), group_readings_.end(),
+                    [&](const auto& member) { return member.reading.entity_id == id; })) continue;
+    // Reuse watches on regroup and reconnect. Releasing a native subscription
+    // also reconnects HA, so reclaim unused leases only when space is needed.
+    if (group_readings_.size() >= maximum) {
+      const auto unused = std::find_if(group_readings_.begin(), group_readings_.end(), [&](const auto& member) {
+        return std::find(wanted.begin(), wanted.end(), member.reading.entity_id) == wanted.end();
+      });
+      if (unused == group_readings_.end()) break;
+      subscriptions_->release(&*unused);
+      group_readings_.erase(unused);
+    }
+    auto& member = group_readings_.emplace_back(GroupMember{this, {}, {}});
+    member.reading.entity_id = id;
+    member.reading.state_known = member.reading.volume_reported = true;
+    member.reading.available = false;
+    static constexpr const char* attributes[] = {"", "volume_level", "friendly_name"};
+    constexpr size_t count = std::size(attributes);
+    bool ok = subscriptions_->prepare_batch(member.batch, &member, 1, count, deliver_group_reading);
+    for (size_t channel = 0; ok && channel < count; ++channel)
+      ok = subscriptions_->subscribe(id.c_str(), attributes[channel], &member, 1, channel, deliver_group_reading);
+    if (!ok) {
+      subscriptions_->release(&member);
+      group_readings_.pop_back();
+      continue;
+    }
+    added = true;
+  }
+  return added;
+}
+
+void PageMediaStateRuntime::loop(PageEntityStateRuntime* graph) {
   synchronize();
   if (active_ < 0 || !transport_.connected()) return;
   bool reannounce = false, ticking = false;
   auto& slot = slots_[active_];
+  if (groups_dirty_ && subscriptions_ && graph) {
+    groups_dirty_ = false;
+    reannounce = update_group_subscriptions(*graph, slot);
+  }
   for (size_t i = 0; i < slot.count; ++i) {
     auto& source = slot.sources[i];
     ticking |= (source.requirements & REQUIRE_PROGRESS) && source.clock.playing && source.clock.has_position;
