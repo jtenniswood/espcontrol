@@ -12,7 +12,7 @@
     "deviceProfiles": 10,
     "cardTypes": 46,
     "entityNames": 121,
-    "icons": 504,
+    "icons": 505,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -10244,6 +10244,11 @@
         "name": "Projector Off",
         "codepoint": "F1A23",
         "mdi": "projector-off"
+      },
+      {
+        "name": "QR Code",
+        "codepoint": "F0432",
+        "mdi": "qrcode"
       },
       {
         "name": "Recycle",
