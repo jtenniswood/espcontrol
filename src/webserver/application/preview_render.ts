@@ -1,5 +1,4 @@
 import { additionalSupportingMode, additionalSupportingSample } from "./card_supporting_information";
-import { wallpaperCardColor } from "./wallpaper";
 import { wallpaperCardColor, wallpaperBackgroundImage } from "./wallpaper";
 import { state } from "../state/app_instance";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
@@ -209,6 +208,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         renderCell(c, pos, PREVIEW_THEME_COLORS[previewEffectiveTheme(state)], current);
     }
     function renderCell(c: ReturnType<typeof ctx>, pos: number, previewColors: typeof PREVIEW_THEME_COLORS[keyof typeof PREVIEW_THEME_COLORS], current?: HTMLElement) {
+        const hasBackground = !!(els.wallpaperUrl || els.backgroundColour);
         function mount(cell: HTMLElement) {
             if (current) {
                 weatherLayout.unobserve(current);
@@ -229,9 +229,12 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             backBtn.innerHTML =
                 '<span class="sp-btn-icon sp-back-hit mdi mdi-chevron-left"></span>' +
                     '<span class="sp-btn-label">' + escHtml(backLabel) + '</span>';
-            backBtn.style.backgroundColor = "#" + backColor;
+            backBtn.style.backgroundColor = wallpaperCardColor(backColor, hasBackground, els.wallpaperOpacityPercent);
             backBtn.style.setProperty("--card-text-color", subpage?.backColor
                 ? cardPreviewTextColor(backColor) : "#" + previewColors.textPrimary);
+            const activeBackColor = state.onColor || WEB_UI_COLORS.primary;
+            backBtn.style.setProperty("--card-active-color", wallpaperCardColor(activeBackColor, hasBackground, els.wallpaperActiveOpacityPercent));
+            backBtn.style.setProperty("--card-active-text-color", cardPreviewTextColor(activeBackColor));
             backBtn.style.cursor = "pointer";
             backBtn.setAttribute("data-pos", pos);
             backBtn.draggable = !isConfigLocked();
@@ -295,8 +298,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 (typePreview && typePreview.buttonClass ? " " + typePreview.buttonClass : "") +
                 (cardSizeClass || " sp-btn-compact") +
                 (c.selected.indexOf(slot) !== -1 ? " sp-selected" : "");
-            btn.style.backgroundColor = "#" + (cardOffColor || color);
-            btn.style.setProperty("--card-active-color", "#" + (cardOnColor || state.onColor || WEB_UI_COLORS.primary));
+            btn.style.backgroundColor = wallpaperCardColor(cardOffColor || color, hasBackground, els.wallpaperOpacityPercent);
+            const activeCardColor = cardOnColor || state.onColor || WEB_UI_COLORS.primary;
+            btn.style.setProperty("--card-active-color", wallpaperCardColor(activeCardColor, hasBackground, els.wallpaperActiveOpacityPercent));
+            btn.style.setProperty("--card-active-text-color", cardPreviewTextColor(activeCardColor));
             var activeMode: any = configOptionValue(b.options, "card_active_color");
             var customActive: any = configOptionValue(b.options, "card_on_color").replace(/^#/, "");
             var explicitActive: any = activeMode === "theme" || (activeMode === "custom" && /^[0-9A-F]{6}$/i.test(customActive));
@@ -310,9 +315,10 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             if (!typePreview && hasWhenOn && typeof cardOnPattern === "function" && cardOnPattern(b) === "stripes") {
                 var onColor: any = cardOnColor || (state.onColor && state.onColor.length === 6 ? state.onColor : WEB_UI_COLORS.primary);
                 contrastBackground = onColor;
-                btn.style.backgroundImage =
-                    "repeating-linear-gradient(135deg,#" + onColor + " 0,#" + onColor +
-                        " 12px,#" + cardPatternHighlightColor(onColor) + " 12px,#" + cardPatternHighlightColor(onColor) + " 20px)";
+                const patternFill = wallpaperCardColor(onColor, hasBackground, els.wallpaperActiveOpacityPercent);
+                const patternHighlight = wallpaperCardColor(cardPatternHighlightColor(onColor), hasBackground, els.wallpaperActiveOpacityPercent);
+                btn.style.backgroundColor = "transparent";
+                btn.style.backgroundImage = `repeating-linear-gradient(135deg,${patternFill} 0,${patternFill} 12px,${patternHighlight} 12px,${patternHighlight} 20px)`;
             }
             if (!btn.classList.contains("sp-image-card")) {
                 btn.style.setProperty("--card-text-color", cardOffColor || contrastBackground !== color
