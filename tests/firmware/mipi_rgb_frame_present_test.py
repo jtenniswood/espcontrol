@@ -21,8 +21,31 @@ constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;
 uint32_t now = 0;
 size_t heap_free = 1u << 20;
 size_t heap_caps_get_free_size(int) { return heap_free; }
-void *heap_caps_malloc(size_t size, int) { return std::malloc(size); }
-void heap_caps_free(void *p) { std::free(p); }
+constexpr size_t test_chunk_pixels = 3;
+int allocations_left = 100, allocations_live = 0;
+void *large_allocation = nullptr;
+void *heap_caps_malloc(size_t size, int) {
+  const bool large = size > test_chunk_pixels * sizeof(uint16_t);
+  if (allocations_left-- <= 0 || (large && large_allocation)) return nullptr;
+  auto *block = std::malloc(size);
+  assert(block);
+  if (large) large_allocation = block;
+  ++allocations_live;
+  return block;
+}
+void *heap_caps_calloc(size_t count, size_t size, int) {
+  if (allocations_left-- <= 0) return nullptr;
+  auto *block = std::calloc(count, size);
+  assert(block);
+  ++allocations_live;
+  return block;
+}
+void heap_caps_free(void *p) {
+  if (!p) return;
+  if (p == large_allocation) large_allocation = nullptr;
+  --allocations_live;
+  std::free(p);
+}
 uint32_t millis() { return now; }
 #define LOG_STR(s) s
 using esp_err_t = int;
@@ -61,7 +84,10 @@ namespace esphome::mipi_rgb {
 struct MipiRgb {
   bool double_buffered_ = true, frame_active_ = false, failed = false;
   FrameBufferPair frames_, photo_target_;
-  uint16_t *photo_from_{}, *photo_to_{};
+  static constexpr size_t PHOTO_CHUNK_PIXELS = test_chunk_pixels;
+  size_t photo_chunk_count_() const { return (width_ * height_ + PHOTO_CHUNK_PIXELS - 1) / PHOTO_CHUNK_PIXELS; }
+  uint16_t **photo_from_{};
+  uint16_t *photo_to_{};
   uint16_t pending_photo_duration_ms_{}, photo_duration_ms_{};
   bool still_photo_visible_{};
   uint32_t photo_started_{}, photo_last_present_{}, photo_max_gap_{}, photo_frames_{};
@@ -69,6 +95,7 @@ struct MipiRgb {
   void present_frame_();
   void screensaver_photo_ready(bool, bool, bool, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
+  bool allocate_photo_snapshots_();
   void start_photo_fade_();
   void draw_photo_fade_();
   void release_photo_fade_();
@@ -90,6 +117,7 @@ code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
 code += function("void MipiRgb::end_frame() {")
+code += function("bool MipiRgb::allocate_photo_snapshots_() {")
 for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms)",
                   "start_photo_fade_()", "draw_photo_fade_()", "release_photo_fade_()", "reset_screensaver_photo()"):
     code += function("void MipiRgb::" + signature + " {")
@@ -193,6 +221,7 @@ static void check_blend_colors() {
 static void check_photo_fade(uint16_t duration_ms) {
   now = 0;
   heap_free = 1u << 20;
+  allocations_left = 100;
   using namespace esphome::mipi_rgb;
   MipiRgb driver;
   std::array<uint16_t, 8> front{}, back{}, white;
@@ -207,7 +236,10 @@ static void check_photo_fade(uint16_t duration_ms) {
   driver.end_frame(); assert(driver.photo_to_ && driver.frames_.front()[0] == 0);
   driver.screensaver_photo_ready(true, false, true, 500); // A cached delivery cannot retime this fade.
   now = duration_ms / 2; driver.draw_photo_fade_();
-  assert(driver.frames_.front()[0] == __builtin_bswap16(0x7bef));
+  // Only one full-sized allocation is available. Verify each block blends,
+  // including the shorter final block.
+  for (size_t i = 0; i < white.size(); ++i)
+    assert(driver.frames_.front()[i] == __builtin_bswap16(0x7bef));
   uint16_t red = __builtin_bswap16(0xf800);
   driver.begin_frame();
   driver.photo_target_.write(2,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
@@ -223,7 +255,7 @@ static void check_photo_fade(uint16_t duration_ms) {
   driver.screensaver_photo_ready(false, false, true);
   driver.begin_frame();
   driver.photo_target_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
-  driver.end_frame(); assert(driver.photo_from_[0] == visible);
+  driver.end_frame(); assert(driver.photo_from_[0][0] == visible);
   driver.reset_screensaver_photo(); assert(!driver.photo_to_ && driver.frames_.front()[0] == 0xffff);
   driver.screensaver_photo_ready(false, false, true);
   driver.screensaver_photo_ready(false, false, true);
@@ -231,6 +263,16 @@ static void check_photo_fade(uint16_t duration_ms) {
   driver.begin_frame();
   driver.frames_.write(0,0,1,1,reinterpret_cast<const uint8_t *>(&red),0,0,0);
   driver.end_frame(); assert(!driver.photo_to_ && driver.frames_.front()[0] == red);
+  assert(allocations_live == 0);
+
+  heap_free = 1u << 20;
+  allocations_left = 3;  // Destination, block table and first source block.
+  driver.screensaver_photo_ready(false, false, true);
+  driver.begin_frame();
+  driver.frames_.write(0,0,4,2,reinterpret_cast<const uint8_t *>(white.data()),0,0,0);
+  driver.end_frame();
+  assert(!driver.photo_to_ && !driver.photo_from_ && allocations_live == 0);
+  assert(driver.frames_.front()[0] == 0xffff);
 }
 
 int main() {

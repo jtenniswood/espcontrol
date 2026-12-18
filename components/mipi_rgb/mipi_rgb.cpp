@@ -371,27 +371,55 @@ void MipiRgb::screensaver_photo_ready(bool cached, bool animated, bool crossfade
   this->still_photo_visible_ = true;
 }
 
-void MipiRgb::start_photo_fade_() {
-  const size_t bytes = this->width_ * this->height_ * sizeof(uint16_t);
+bool MipiRgb::allocate_photo_snapshots_() {
+  constexpr size_t reserve = 96 * 1024;
+  constexpr auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  const size_t pixels = this->width_ * this->height_;
+  const size_t chunks = this->photo_chunk_count_();
+  const size_t bytes = pixels * sizeof(uint16_t);
+  if (heap_caps_get_free_size(caps) < 2 * bytes + chunks * sizeof(*this->photo_from_) + reserve) {
+    ESP_LOGW(TAG, "Insufficient PSRAM for photo crossfade");
+    return false;
+  }
+  // LVGL writes into the incoming snapshot as a single surface. Allocate it
+  // first, then use smaller blocks for the outgoing pixels, which are read in order.
+  this->photo_to_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
   if (!this->photo_to_) {
-    constexpr size_t reserve = 96 * 1024;
-    constexpr auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
-    if (heap_caps_get_free_size(caps) < 2 * bytes + reserve) {
-      ESP_LOGW(TAG, "Insufficient PSRAM for photo crossfade");
-      return;
+    ESP_LOGW(TAG, "Could not allocate incoming photo crossfade snapshot");
+    return false;
+  }
+  this->photo_from_ = static_cast<uint16_t **>(heap_caps_calloc(chunks, sizeof(*this->photo_from_), caps));
+  if (!this->photo_from_) {
+    ESP_LOGW(TAG, "Could not allocate photo crossfade block table");
+    return false;
+  }
+  for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+    const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+    this->photo_from_[chunk] = static_cast<uint16_t *>(heap_caps_malloc(count * sizeof(uint16_t), caps));
+    if (!this->photo_from_[chunk]) {
+      ESP_LOGW(TAG, "Could not allocate outgoing photo crossfade snapshot block");
+      return false;
     }
-    this->photo_from_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
-    this->photo_to_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
-    if (!this->photo_from_ || !this->photo_to_) {
+  }
+  return true;
+}
+
+void MipiRgb::start_photo_fade_() {
+  const size_t pixels = this->width_ * this->height_;
+  if (!this->photo_to_) {
+    if (!this->allocate_photo_snapshots_()) {
       this->release_photo_fade_();
-      ESP_LOGW(TAG, "Could not allocate photo crossfade snapshots");
       return;
     }
     // Both snapshots already include the panel rotation, dimming and overlays.
-    std::memcpy(this->photo_to_, this->frames_.prepare_present(), bytes);
+    std::memcpy(this->photo_to_, this->frames_.prepare_present(), pixels * sizeof(uint16_t));
   }
   // A newer slide can interrupt a fade. Start from what the LCD is actually scanning.
-  std::memcpy(this->photo_from_, this->frames_.front(), bytes);
+  const uint16_t *front = this->frames_.front();
+  for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+    const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+    std::memcpy(this->photo_from_[chunk], front + offset, count * sizeof(uint16_t));
+  }
   this->photo_started_ = this->photo_last_present_ = millis();
   this->photo_max_gap_ = this->photo_frames_ = 0;
   this->photo_loop_.start();
@@ -406,7 +434,10 @@ void MipiRgb::draw_photo_fade_() {
     std::memcpy(out, this->photo_to_, pixels * sizeof(*out));
   } else {
     const uint32_t weight = std::clamp<uint32_t>((elapsed * 32 + duration / 2) / duration, 1, 31);
-    blend_photo_frame(this->photo_from_, this->photo_to_, out, pixels, weight);
+    for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+      const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+      blend_photo_frame(this->photo_from_[chunk], this->photo_to_ + offset, out + offset, count, weight);
+    }
   }
   this->present_frame_();  // Waits for scanout before recycling either LCD buffer.
   if (this->is_failed()) {
@@ -427,9 +458,14 @@ void MipiRgb::draw_photo_fade_() {
 void MipiRgb::release_photo_fade_() {
   this->photo_loop_.stop();
   this->photo_target_.reset(nullptr, nullptr, 0, 0);
-  heap_caps_free(this->photo_from_);
+  if (this->photo_from_) {
+    for (size_t chunk = 0; chunk < this->photo_chunk_count_(); ++chunk)
+      heap_caps_free(this->photo_from_[chunk]);
+    heap_caps_free(this->photo_from_);
+    this->photo_from_ = nullptr;
+  }
   heap_caps_free(this->photo_to_);
-  this->photo_from_ = this->photo_to_ = nullptr;
+  this->photo_to_ = nullptr;
 }
 
 void MipiRgb::reset_screensaver_photo() {

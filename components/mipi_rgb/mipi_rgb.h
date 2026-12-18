@@ -114,13 +114,16 @@ class MipiRgb : public display::Display {
 #endif
   FrameBufferPair frames_;
   void present_frame_();
+  bool allocate_photo_snapshots_();
   void start_photo_fade_();
   void draw_photo_fade_();
   void release_photo_fade_();
   bool still_photo_visible_{false};
   uint16_t pending_photo_duration_ms_{0};
   uint16_t photo_duration_ms_{0};
-  uint16_t *photo_from_{nullptr};
+  static constexpr size_t PHOTO_CHUNK_PIXELS = 16 * 1024;
+  size_t photo_chunk_count_() const { return (this->width_ * this->height_ + PHOTO_CHUNK_PIXELS - 1) / PHOTO_CHUNK_PIXELS; }
+  uint16_t **photo_from_{nullptr};
   uint16_t *photo_to_{nullptr};
   FrameBufferPair photo_target_;  // LVGL draws clock/metadata changes into the destination snapshot.
   uint32_t photo_started_{0}, photo_last_present_{0}, photo_max_gap_{0}, photo_frames_{0};
