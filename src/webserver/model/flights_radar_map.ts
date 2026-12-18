@@ -18,7 +18,8 @@ export function encodeRadarMap(rgba: Uint8ClampedArray): string {
     const offset = index * 4;
     const luminance = rgba[offset]! * 0.2126 + rgba[offset + 1]! * 0.7152 + rgba[offset + 2]! * 0.0722;
     const ink = Math.round((255 - luminance) / 85);
-    pixels[index >> 2] |= ink << (6 - (index % 4) * 2);
+    const byteIndex = index >> 2;
+    pixels[byteIndex] = pixels[byteIndex]! | (ink << (6 - (index % 4) * 2));
   }
   return encodeBase64(pixels).replace(/\+/g, "-").replace(/\//g, "_");
 }
