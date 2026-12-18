@@ -536,6 +536,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         "gap:10px;min-height:42px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.08)}" +
         ".sp-light-tab-row:last-child{border-bottom:0}" +
         ".sp-light-tab-row.sp-dragging{opacity:.55}" +
+        ".sp-light-tab-row.sp-tab-drop-before{box-shadow:inset 0 2px var(--accent)}" +
+        ".sp-light-tab-row.sp-tab-drop-after{box-shadow:inset 0 -2px var(--accent)}" +
         ".sp-light-tab-controls{display:inline-flex;align-items:center;gap:2px;color:var(--text3)}" +
         ".sp-light-tab-drag,.sp-light-tab-move{width:28px;height:28px;border:0;background:transparent;" +
         "color:var(--text3);display:inline-flex;align-items:center;justify-content:center;border-radius:8px;" +

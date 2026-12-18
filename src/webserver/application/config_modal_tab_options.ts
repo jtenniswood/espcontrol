@@ -324,7 +324,7 @@ export function createConfigModalTabOptionsFeature(
             heading.appendChild(helpers.fieldLabel("Modal Tabs"));
             section.appendChild(heading);
         }
-        var list: any = dependencies.document.createElement("div");
+        const list = dependencies.document.createElement("div");
         list.className = "sp-light-tab-list";
         section.appendChild(list);
         function listRows(this: any) {
@@ -360,6 +360,58 @@ export function createConfigModalTabOptionsFeature(
             }
             saveTabsFromRows();
         }
+        let draggedRow: HTMLElement | undefined;
+        let markedRow: HTMLElement | undefined;
+        function clearDropMarker() {
+            markedRow?.classList.remove("sp-tab-drop-before", "sp-tab-drop-after");
+            markedRow = undefined;
+        }
+        function dropPosition(event: DragEvent) {
+            const row = event.target instanceof Element
+                ? event.target.closest<HTMLElement>(".sp-light-tab-row")
+                : null;
+            if (!row || row.parentElement !== list || row === draggedRow)
+                return;
+            const rect = row.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            const before = after ? row.nextElementSibling : row;
+            if (before !== draggedRow && before !== draggedRow?.nextElementSibling)
+                return { row, after, before };
+        }
+        function finishDrag() {
+            clearDropMarker();
+            draggedRow?.classList.remove("sp-dragging");
+            draggedRow = undefined;
+        }
+        list.addEventListener("dragover", event => {
+            if (!draggedRow)
+                return;
+            event.preventDefault();
+            clearDropMarker();
+            const position = dropPosition(event);
+            if (position) {
+                markedRow = position.row;
+                // Keep the source attached until drop so browsers can complete the drag.
+                markedRow.classList.add(position.after ? "sp-tab-drop-after" : "sp-tab-drop-before");
+            }
+        });
+        list.addEventListener("dragleave", event => {
+            if (!(event.relatedTarget instanceof Node) || !list.contains(event.relatedTarget))
+                clearDropMarker();
+        });
+        list.addEventListener("drop", event => {
+            if (!draggedRow)
+                return;
+            event.preventDefault();
+            const row = draggedRow;
+            const position = dropPosition(event);
+            finishDrag();
+            if (position) {
+                list.insertBefore(row, position.before);
+                saveTabsFromRows();
+            }
+        });
+        list.addEventListener("dragend", finishDrag);
         orderedDefinitions.forEach(function (this: any, definition?: any) {
             var tabIndex: any = tabs.indexOf(definition.value);
             var visible: any = tabIndex >= 0;
@@ -388,28 +440,13 @@ export function createConfigModalTabOptionsFeature(
             });
             moveUp.addEventListener("click", function (this: any) { moveRow(row, -1); });
             moveDown.addEventListener("click", function (this: any) { moveRow(row, 1); });
-            row.addEventListener("dragstart", function (this: any, event?: any) {
-                if (!available)
+            row.addEventListener("dragstart", event => {
+                if (!available || !event.dataTransfer)
                     return;
+                draggedRow = row;
                 row.classList.add("sp-dragging");
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", definition.value);
-            });
-            row.addEventListener("dragend", function (this: any) {
-                row.classList.remove("sp-dragging");
-            });
-            row.addEventListener("dragover", function (this: any, event?: any) {
-                var dragging: any = list.querySelector(".sp-dragging");
-                if (!dragging || dragging === row)
-                    return;
-                event.preventDefault();
-                var rect: any = row.getBoundingClientRect();
-                var after: any = event.clientY > rect.top + rect.height / 2;
-                list.insertBefore(dragging, after ? row.nextSibling : row);
-            });
-            row.addEventListener("drop", function (this: any, event?: any) {
-                event.preventDefault();
-                saveTabsFromRows();
             });
             list.appendChild(row);
         });
