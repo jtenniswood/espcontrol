@@ -82,8 +82,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   out.entity=store.field(*card,CardField::ENTITY);out.sensor=store.field(*card,CardField::SENSOR);
   out.label=store.field(*card,CardField::LABEL);out.unit=trim(store.field(*card,CardField::UNIT));
   out.icon=store.field(*card,CardField::ICON);out.icon_on=store.field(*card,CardField::ICON_ON);
-  const auto type=store.field(*card,CardField::TYPE),precision=store.field(*card,CardField::PRECISION);
-  const std::string options(store.field(*card,CardField::OPTIONS));
+  const auto stored_type = store.field(*card, CardField::TYPE);
+  const auto precision = store.field(*card, CardField::PRECISION);
+  const std::string options(store.field(*card, CardField::OPTIONS));
+  const auto preview_type = subpage_card_preview_type(stored_type, out.entity, out.sensor, options);
+  const auto type = preview_type.empty() ? stored_type : preview_type;
+  if (!preview_type.empty()) out.folder_mode = BasicFolderMode::PREVIEW;
   auto supporting = additional_card_supporting_information(type, out.sensor, precision, options);
   if (supporting == "off") {
     supporting = "hide";
@@ -432,7 +436,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       out.kind = BasicCardKind::WEATHER;
       out.weather = {BasicWeatherMode::CURRENT, false};
       if (precision == "wind") {
-        out.weather = {BasicWeatherMode::WIND, cfg_option_value(options, "wind_source") != "sensors"};
+        out.weather = {BasicWeatherMode::WIND, cfg_option_value(options, "wind_source") != "sensors",
+                       cfg_option_value(options, "wind_arrow") == "towards"};
         out.icon = out.icon_on = "Weather Windy";
       } else if (precision == "rainfall") {
         out.weather.mode = BasicWeatherMode::RAINFALL;
@@ -605,7 +610,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (out.icon_on.empty() || out.icon_on == "Auto") out.icon_on = out.icon;
   } else if (type == "climate" || type == "climate_control") {
     out.kind=BasicCardKind::CLIMATE;out.active_color=true;
-    const auto label=normalize_climate_label_display(cfg_option_value(options,"label_display"));
+    const auto label_option = cfg_option_value(options, "label_display");
+    const auto label = !preview_type.empty() && label_option.empty() ? "off" : normalize_climate_label_display(label_option);
     if (label == "fan_mode") out.supporting_information = BasicSupportingInformation::FAN_MODE;
     if (label == "preset") out.supporting_information = BasicSupportingInformation::PRESET;
     out.climate.label = label == "off" || label == "fan_mode" || label == "preset" ? ClimateCardLabel::OFF
@@ -613,7 +619,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
                         : label == "actual" ? ClimateCardLabel::ACTUAL
                         : label == "target" ? ClimateCardLabel::TARGET
                                             : ClimateCardLabel::LABEL;
-    const auto number=normalize_climate_number_display(cfg_option_value(options,"number_display"));
+    const auto number_option = cfg_option_value(options, "number_display");
+    const auto number = !preview_type.empty() && number_option.empty() ? "icon" : normalize_climate_number_display(number_option);
     out.climate.number=number=="actual"?ClimateCardNumber::ACTUAL:number=="icon"?ClimateCardNumber::ICON:ClimateCardNumber::TARGET;
     const auto step = normalize_climate_temperature_step(cfg_option_value(options, TEMPERATURE_STEP_OPTION));
     out.climate.step_tenths = step == "0.1" ? 1 : step == "0.5" ? 5 : 10;
@@ -688,6 +695,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
   }
   if (out.opens_subpage()) out.ha_input = false;
   out.confirmation = page_confirmation_policy(store, {store.generation(), id}).flags();
+  if (out.kind == BasicCardKind::TEXT) out.escaped_newlines = cfg_option_enabled(options, "escaped_newlines");
   if(out.kind==BasicCardKind::TEXT&&cfg_option_enabled(options,SENSOR_STATE_LABELS_OPTION)) {
     auto input=cfg_option_value(options,SENSOR_STATE_INPUT_OPTION),output=cfg_option_value(options,SENSOR_STATE_OUTPUT_OPTION);
     const auto high=cfg_option_value(options,SENSOR_STATE_HIGH_LABEL_OPTION),low=cfg_option_value(options,SENSOR_STATE_LOW_LABEL_OPTION);
@@ -1698,7 +1706,9 @@ static BasicCardState read_basic_card_base(
       if(equal(card.text_input)){result.label=card.text_output;return;}
       if(equal(card.text_input_2)){result.label=card.text_output_2;return;}
     }
-    format_sensor_text(result.text,sizeof(result.text),value.value);result.formatted_label=true;
+    format_sensor_text(result.text, sizeof(result.text), value.value, HA_TEXT_SENSOR_STATE_MAX_LEN,
+                       card.kind == BasicCardKind::TEXT && card.escaped_newlines);
+    result.formatted_label = true;
   };
   if(action&&card.action_display==BasicActionDisplay::TEXT) {
     result.unit={};

@@ -90,7 +90,8 @@ inline bool weather_driver_bind_data(
   if (!weather_driver_matches(context)) return false;
   if (weather_driver_shows_forecast(config)) return true;
   if (config.precision == "wind") {
-    subscribe_weather_wind(slot, config.entity, config.sensor, weather_wind_uses_sensors(config));
+    subscribe_weather_wind(slot, config.entity, config.sensor, weather_wind_uses_sensors(config),
+                           cfg_option_value(config.options, "wind_arrow") == "towards");
     return true;
   }
   if (weather_metric_mode(config.precision)) {

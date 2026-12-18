@@ -69,4 +69,8 @@ int main() {
   emit("sensor.direction", "NE");
   emit("sensor.speed", "15");
   assert(label.text=="West" && speed.text=="0 mph");
+  subscribe_weather_wind(slot, "weather.home", "", false, true);
+  assert(label.text=="--" && icon.text=="Weather Windy");
+  subscriptions["wind_bearing"]("45");
+  assert(label.text=="North East" && icon.text=="Wind arrow-bottom-left");
 }

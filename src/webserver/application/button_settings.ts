@@ -1,5 +1,6 @@
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
+import { subpageKind } from "./config_subpage_options";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
 import * as EspControlModel from "../model";
 import { configOptionValue, setConfigOptionValue, setCardColor, cardActiveColorMode, cardActiveColor, setCardActiveColor, withoutCardColorOptions } from "../model/config_primitives";
@@ -905,7 +906,8 @@ export function createButtonSettingsFeature(
             });
         };
         syncSupportingInformation();
-        const sensorColours = b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE;
+        const sensorColours = (b.type === "sensor" && b.sensor !== LOCAL_SENSOR_SOURCE) ||
+            (b.type === "subpage" && subpageKind(b) === "sensor");
         const actionColours = actionCardSupportsConditionalColours(b) && configPersistence.supportsActionColorRules();
         const hasConditionalColourSettings = sensorColours || actionColours;
         let colourControls: ReturnType<typeof renderColourSettings> | undefined;

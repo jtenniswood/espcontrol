@@ -77,6 +77,7 @@ enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMID
 struct BasicWeatherOptions {
   BasicWeatherMode mode;
   bool provider;
+  bool reverse_arrow{false};
 };
 struct BasicAccessOptions {
   BasicAccessKind kind;
@@ -105,6 +106,7 @@ struct BasicCardDefinition {
     bool qr_tile;
     bool show_status;
     bool screensaver_on_lock;
+    bool escaped_newlines;
   };
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;

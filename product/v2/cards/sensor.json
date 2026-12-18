@@ -35,6 +35,16 @@
       }
     },
     {
+      "name": "escaped_newlines",
+      "label": "Interpret Escaped Line Breaks",
+      "kind": "flag",
+      "omitDefault": true,
+      "applicability": [
+        { "source": "field", "name": "precision", "operator": "equals", "value": "text" }
+      ],
+      "supportedWhen": { "precision": ["text"] }
+    },
+    {
       "name": "time_unit",
       "label": "Incoming Value Unit",
       "kind": "choice",
@@ -259,6 +269,7 @@
     "canonicalOptionOrder": [
       "supporting_information",
       "large_numbers",
+      "escaped_newlines",
       "time_unit",
       "active_color",
       "threshold_colors",

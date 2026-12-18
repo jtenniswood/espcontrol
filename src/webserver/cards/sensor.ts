@@ -1,3 +1,6 @@
+import { subpageSensorPrecision } from "../application/config_subpage_options";
+import { configOptionEnabled, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
+import type { CardConfig } from "../contracts/types";
 import { state } from "../state/app_instance";
 import { CARD_SIZE_SINGLE, sizeColSpan } from "../model/grid";
 import {
@@ -110,39 +113,46 @@ export function registerSensorCardTypes(
                 b.icon = "Auto";
             b.options = normalizeSensorOptions(b.options, b.precision);
         },
-        renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
-            var sourceControl: any = helpers.renderCardSegmentControl(panel, b, helpers, {
-                segment: Object.assign({}, SENSOR_CARD_METADATA.source, {
-                    onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
-                        setSource(value);
-                    },
-                }),
-            });
-            var sourceButtons: any = sourceControl.buttons;
-            sourceButtons.ha.classList.toggle("active", !sensorCardIsLocal(b));
-            sourceButtons[SENSOR_CARD_LOCAL_SENSOR].classList.toggle("active", sensorCardIsLocal(b));
-            function setSource(this: any, value?: any) {
-                var fields: any = sensorCardModeController().selectSource(b, value);
-                if (!fields.length)
+        renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any, subpage = false) {
+            if (!subpage) {
+                var sourceControl: any = helpers.renderCardSegmentControl(panel, b, helpers, {
+                    segment: Object.assign({}, SENSOR_CARD_METADATA.source, {
+                        onSelect: function (this: any, button?: any, cardHelpers?: any, value?: any) {
+                            setSource(value);
+                        },
+                    }),
+                });
+                var sourceButtons: any = sourceControl.buttons;
+                sourceButtons.ha.classList.toggle("active", !sensorCardIsLocal(b));
+                sourceButtons[SENSOR_CARD_LOCAL_SENSOR].classList.toggle("active", sensorCardIsLocal(b));
+                function setSource(this: any, value?: any) {
+                    var fields: any = sensorCardModeController().selectSource(b, value);
+                    if (!fields.length)
+                        return;
+                    fields.forEach(function (field: any) { helpers.saveField(field, b[field]); });
+                    renderButtonSettings();
+                }
+                if (sensorCardIsLocal(b)) {
+                    renderSensorLocalSettings(panel, b, slot, helpers);
                     return;
-                fields.forEach(function (field: any) { helpers.saveField(field, b[field]); });
-                renderButtonSettings();
-            }
-            if (sensorCardIsLocal(b)) {
-                renderSensorLocalSettings(panel, b, slot, helpers);
-                return;
+                }
             }
             var displayMode: any = sensorCardModeController().displayMode(b);
             var isTextMode: any = displayMode === "text";
             var modeField: any = helpers.renderCardModeSelector(panel, b, helpers, {
                 mode: Object.assign({}, SENSOR_CARD_METADATA.mode, {
+                    label: subpage ? "Value Display" : SENSOR_CARD_METADATA.mode.label,
                     onChange: function (this: any) {
                         setMode(this.value, true);
                     },
                 }),
             });
             var modeSelect: any = modeField.select;
-            helpers.renderCardEntityField(panel, b, helpers, SENSOR_CARD_METADATA);
+            const entityField = helpers.renderCardEntityField(panel, b, helpers, {
+                entity: { ...SENSOR_CARD_METADATA.entity, domains: () => [
+                    ...cardContractDomains("sensor"), ...(subpage || b.precision === "text" ? ["input_text"] : []),
+                ] },
+            });
             var numericSection: any = condField();
             var labelField: any = helpers.renderCardTextField(numericSection, b, helpers, {
                 label: "Label",
@@ -162,7 +172,7 @@ export function registerSensorCardTypes(
             var unitInp: any = unitField.input;
             unitInp.className = "sp-input";
             var precisionField: any = helpers.precisionField(helpers.idPrefix + "precision", !isTextMode ? (b.precision || "0") : "0", function (this: any) {
-                b.precision = this.value === "0" ? "" : this.value;
+                b.precision = this.value === "0" && !subpage ? "" : this.value;
                 helpers.saveField("precision", b.precision);
             });
             var precisionSelect: any = precisionField.select;
@@ -199,6 +209,15 @@ export function registerSensorCardTypes(
                 idSuffix: "icon",
                 field: "icon",
                 fallback: "Auto",
+            });
+            helpers.renderCardOptionToggle(textSection, b, helpers, {
+                label: "Interpret Escaped Line Breaks",
+                idSuffix: "sensor-escaped-newlines",
+                checked: () => configOptionEnabled(b.options, "escaped_newlines"),
+                onChange: (button: CardConfig, cardHelpers: any, enabled: boolean) => {
+                    button.options = setConfigOption(button.options, "escaped_newlines", enabled);
+                    cardHelpers.saveField("options", button.options);
+                },
             });
             panel.appendChild(textSection);
             var iconSection: any = condField();
@@ -292,6 +311,10 @@ export function registerSensorCardTypes(
                 if (!persist)
                     return;
                 var transition: any = sensorCardModeController().selectDisplayMode(b, displayMode);
+                if (subpage) {
+                    b.options = setConfigOptionValue(b.options, "subpage_kind", "sensor");
+                    if (displayMode === "numeric") b.precision = "0";
+                }
                 if (displayMode === "time") {
                     unitInp.value = "";
                     advancedToggle.input.checked = false;
@@ -332,6 +355,14 @@ export function registerSensorCardTypes(
                 }
                 transition.fields.forEach(function (field: any) { helpers.saveField(field, b[field]); });
                 activeColorToggle.input.checked = sensorActiveColorEnabled(b);
+            }
+            if (subpage) {
+                const syncAutomaticMode = () => {
+                    const precision = subpageSensorPrecision(entityField.input.value, b.precision);
+                    setMode(sensorCardModeController().displayMode({ ...b, precision }), false);
+                };
+                entityField.input.addEventListener("input", syncAutomaticMode);
+                entityField.input.addEventListener("change", syncAutomaticMode);
             }
             setMode(displayMode, false);
         },

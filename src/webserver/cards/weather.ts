@@ -34,6 +34,7 @@ export function registerWeatherCardTypes(
         weatherModeOptions,
         normalizeWeatherCardMode,
         weatherWindUsesSensors,
+        weatherWindArrowReversed,
         rainfallUsesForecast,
         weatherMetricMode,
         weatherMetricUsesForecast,
@@ -86,6 +87,7 @@ export function registerWeatherCardTypes(
                     helpers.saveField("sensor", b.sensor);
                     helpers.saveField("options", b.options);
                 }
+                if (precision !== "wind") b.options = setConfigOptionValue(b.options, "wind_arrow", "");
                 const next = { precision, options: "" };
                 if (readingUsesSensor(b) !== readingUsesSensor(next)) {
                     b.entity = "";
@@ -172,6 +174,14 @@ export function registerWeatherCardTypes(
                     });
                 source.segment.id = helpers.idPrefix + "wind-source";
                 sourceFields.appendChild(helpers.fieldWithControl("Wind Source", source.segment.id, source.segment));
+                const arrow = helpers.segmentControl(
+                    [["from", "From"], ["towards", "Towards"]],
+                    weatherWindArrowReversed(b) ? "towards" : "from", (value: string) => {
+                        b.options = setConfigOptionValue(b.options, "wind_arrow", value === "towards" ? value : "");
+                        helpers.saveField("options", b.options);
+                    });
+                arrow.segment.id = helpers.idPrefix + "wind-arrow";
+                sourceFields.appendChild(helpers.fieldWithControl("Arrow Points", arrow.segment.id, arrow.segment));
                 if (weatherWindUsesSensors(b)) {
                     helpers.renderCardEntityField(sourceFields, b, helpers, {
                         entity: {
@@ -248,7 +258,8 @@ export function registerWeatherCardTypes(
             if (b.precision === "wind") {
                 return {
                     buttonClass: "sp-weather-wind-card",
-                    iconHtml: '<span class="sp-btn-icon mdi mdi-arrow-top-right"></span>',
+                    iconHtml: '<span class="sp-btn-icon mdi mdi-' +
+                        (weatherWindArrowReversed(b) ? "arrow-bottom-left" : "arrow-top-right") + '"></span>',
                     labelHtml: '<span class="sp-btn-label">North East<span class="sp-weather-wind-speed sp-card-sublabel sp-card-sublabel-line">12.5 km/h</span></span>',
                     labelEditable: false,
                 };

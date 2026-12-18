@@ -1,5 +1,10 @@
 [
   {
+    "name": "text sensor keeps escaped line breaks",
+    "input": ";Warnings;Auto;Auto;input_text.warnings;;sensor;text;escaped_newlines",
+    "expected": { "entity": "", "label": "Warnings", "icon": "Auto", "icon_on": "Auto", "sensor": "input_text.warnings", "unit": "", "type": "sensor", "precision": "text", "options": "escaped_newlines" }
+  },
+  {
     "name": "time sensor upgrades an existing rule when switching display modes",
     "input": ";Runtime;Auto;Auto;sensor.runtime;;sensor;time;color_rules=1//lt/0/EA3323",
     "expected": {

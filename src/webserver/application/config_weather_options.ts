@@ -57,6 +57,9 @@ export function createConfigWeatherOptionsFeature(
     function weatherWindUsesSensors(button?: any): boolean {
         return !!button && button.precision === "wind" && configOptionValue(button.options, "wind_source") === "sensors";
     }
+    function weatherWindArrowReversed(button?: any): boolean {
+        return button?.precision === "wind" && configOptionValue(button.options, "wind_arrow") === "towards";
+    }
     function rainfallUsesForecast(button?: any): boolean {
         return weatherForecastCardsSupported() && !!button && button.precision === "rainfall" && configOptionValue(button.options, "rainfall_source") === "forecast";
     }
@@ -70,13 +73,20 @@ export function createConfigWeatherOptionsFeature(
     function normalizeWeatherOptions(options?: any, button?: any): string {
         if (weatherMetricUsesForecast({ ...button, options }) && button.precision !== "visibility")
             return button.precision + "_source=forecast";
-        if (weatherWindUsesSensors({ ...button, options })) return "wind_source=sensors";
+        if (button?.precision === "wind") {
+            const config = { ...button, options };
+            return [
+                weatherWindUsesSensors(config) ? "wind_source=sensors" : "",
+                weatherWindArrowReversed(config) ? "wind_arrow=towards" : "",
+            ].filter(Boolean).join(",");
+        }
         return rainfallUsesForecast({ ...button, options }) ? "rainfall_source=forecast" : "";
     }
     return {
         weatherMetricMode,
         weatherMetricUsesForecast,
         weatherWindUsesSensors,
+        weatherWindArrowReversed,
         rainfallUsesForecast,
         normalizeWeatherOptions,
         weatherCardDefaultForecastLabel,
