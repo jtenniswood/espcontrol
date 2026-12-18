@@ -9194,7 +9194,7 @@ async function assertSensorSubpageEditor(browser) {
     await edit(1);
     assert.strictEqual(await sensor.inputValue(), "input_number.power", "legacy helper is still selected");
     await cardSettings.click();
-    await modal.getByLabel("Label", { exact: true }).fill("Power");
+    await modal.locator("#sp-inp-label").fill("Power");
     await save();
     await waitForNativeState(nativeState, () => fields(1)[1] === "Power", "Sensor helper saved");
     assert.strictEqual(fields(1)[0], "input_number.power", "older firmware can still read the saved entity");
