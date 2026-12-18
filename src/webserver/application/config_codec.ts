@@ -469,7 +469,6 @@ export function createConfigCodecFeature(
     function normalizeButtonConfig(this: any, b?: any) {
         const originalOptions = b?.options;
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
-        var originalOptions: any = b ? b.options : "";
         if (b)
             b.options = withoutCardColorOptions(b.options || "");
         if (b)

@@ -294,6 +294,14 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 btn.style.setProperty("--card-text-color", cardOffColor || contrastBackground !== color
                     ? cardPreviewTextColor(contrastBackground) : "#" + previewColors.textPrimary);
             }
+            const backgroundImage = cardBackgroundSupported(b) ? cardBackgroundImage(b) : "";
+            if (backgroundImage) {
+                btn.classList.add("sp-btn-has-bg");
+                btn.style.setProperty("--card-text-color", "#fff");
+                btn.style.backgroundImage = "url('" + cardImageUrl(backgroundImage) + "')";
+                btn.style.backgroundSize = "cover";
+                btn.style.backgroundPosition = "center";
+            }
             var badgeIcon: any = b.sensor ? "gauge" : "swap-horizontal";
             var sensorBadge: any = hasWhenOn
                 ? '<span class="sp-sensor-badge mdi mdi-' + badgeIcon + '"></span>'
