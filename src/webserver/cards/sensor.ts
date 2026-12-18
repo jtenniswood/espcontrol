@@ -1,7 +1,8 @@
 import { subpageSensorPrecision } from "../application/config_subpage_options";
 import { configOptionEnabled, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
 import type { CardConfig } from "../contracts/types";
-import { graphPreview, renderGraphSettings } from "../application/sensor_graph";
+import { renderGraphSettings } from "../application/sensor_graph";
+import { sensorGraphPreview } from "../application/sensor_graph_preview";
 import { state } from "../state/app_instance";
 import { CARD_SIZE_SINGLE, sizeColSpan } from "../model/grid";
 import {
@@ -400,10 +401,11 @@ export function registerSensorCardTypes(
             var unit: any = b.unit || "";
             var prec: any = parseInt(b.precision || "0", 10) || 0;
             const sample = helpers?.sensorSampleValue;
-            var sampleVal: any = sample == null ? (0).toFixed(prec)
+            const graph = sample == null ? sensorGraphPreview(b, helpers?.cardSize || CARD_SIZE_SINGLE) : null;
+            var sampleVal: any = sample == null ? graph?.value ?? (0).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit) + graphPreview(b),
+                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit) + (graph?.html ?? ""),
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },

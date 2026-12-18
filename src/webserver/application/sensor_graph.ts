@@ -53,16 +53,3 @@ export function renderGraphSettings(panel: HTMLElement, card: CardConfig, helper
         sync();
     };
 }
-
-// Illustrative editor data only. The native renderer starts with empty history.
-export function graphPreview(card: CardConfig): string {
-    const graph = normalizedSensorGraph(card.options, card.precision);
-    if (!graph) return "";
-    const [, style, rgb] = graph.split("/");
-    const colour = rgb ? "#" + rgb : "currentColor";
-    const data = [18, 16, 17, 12, 11, 9, 10, 8, 12, 10, 6, 4, 7, 5, 6, 3];
-    const path = data.map((y, i) => style === "bars" ? "M" + (i * 8 + 4) + " 20V" + y : (i ? "L" : "M") + (i * 8 + 4) + " " + y).join("");
-    return '<span class="sp-graph-preview" aria-hidden="true"><svg viewBox="0 0 128 22" preserveAspectRatio="none">' +
-        '<path fill="none" stroke="' + colour + '" ' + (style === "bars" ? 'stroke-width="5"' :
-            'stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round"') + ' d="' + path + '"/></svg></span>';
-}
