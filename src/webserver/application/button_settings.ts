@@ -521,9 +521,10 @@ export function createButtonSettingsFeature(
         }
         function bindField(this: any, input?: any, field?: any, rerender?: any) {
             function syncValue(this: any) {
-                if (b[field] === input.value)
+                const value = entityValue(input);
+                if (b[field] === value)
                     return;
-                b[field] = input.value;
+                b[field] = value;
                 markDraftDirty();
                 if (field === "sensor") syncSupportingInformation?.();
                 if (rerender)
