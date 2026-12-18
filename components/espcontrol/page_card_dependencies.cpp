@@ -229,6 +229,8 @@ class CardEmitter {
                 "current_temperature", "temperature", "target_temp_low", "target_temp_high", "fan_mode", "preset_mode"});
           if (!friendly(config, config.entity) || !pair(config.entity)) return false;
           if (kind == "climate") return pair(config.entity, "hvac_action");
+          if (kind == "alarm" && starts(config.entity, "alarm_control_panel."))
+            return pair(config.entity, "arm_mode");
           if (kind == "cover" && config.precision == "position" && starts(config.entity, "cover."))
             return pair(config.entity, "current_position");
           if (kind == "image" && (starts(config.entity, "camera.") || starts(config.entity, "image.")))

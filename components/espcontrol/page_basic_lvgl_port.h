@@ -531,6 +531,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         }
         if (view.kind == BasicCardKind::COVER_COMMAND && !actions_.cover_command && !actions_.device)
           return false;
+        has_alarm |= view.shows_alarm_subpage_icon();
         if (view.kind == BasicCardKind::ALARM) {
           if (!alarm_ || !actions_.alarm) return false;
           has_alarm |= view.alarm.panel && view.alarm.status_icon && !view.entity.empty();
@@ -1248,7 +1249,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.folder_mode == BasicFolderMode::CLIMATE ||
           definition.folder_mode == BasicFolderMode::MOWER ||
           definition.folder_mode == BasicFolderMode::CHILDREN;
-      if (definition.kind == BasicCardKind::ALARM && value.alarm.dynamic_icon)
+      if (value.alarm.dynamic_icon)
         glyph = active_.alarm->glyphs[static_cast<size_t>(value.alarm.glyph)];
       else if (definition.kind == BasicCardKind::CLEANING && definition.cleaning.automatic_icon &&
                value.cleaning.state_seen && cleaning::needs_state(definition.cleaning))

@@ -1728,6 +1728,12 @@ static BasicCardState read_basic_card_base(
         result.formatted_label = false;
       }
     }
+    if (card.shows_alarm_subpage_icon()) {
+      const auto mode = find(state, handle, card.entity, "arm_mode");
+      result.alarm.dynamic_icon =
+          primary.status == PageEntityStatus::AVAILABLE || mode.status == PageEntityStatus::AVAILABLE;
+      result.alarm.glyph = alarm_card_glyph(primary.value, mode.value);
+    }
     return result;
   }
   if(card.kind==BasicCardKind::TEXT||folder_text){text_value(primary,!folder_text);return result;}
