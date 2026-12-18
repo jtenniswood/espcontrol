@@ -4,6 +4,9 @@
 #include "dpi_timing.h"
 #include "esp_clk_tree.h"
 #include "esphome/core/helpers.h"
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+#include "../espcontrol/family_calendar_bench.h"
+#endif
 #ifdef USE_WAVESHARE_P4_86_LCD_PROBE
 #include "waveshare_p4_86_probe.h"
 #endif
@@ -315,22 +318,42 @@ void MipiDsi::write_to_display_(int x_start, int y_start, int w, int h, const ui
   auto bytes_per_pixel = 3 - this->color_depth_;
   auto stride = (x_offset + w + x_pad) * bytes_per_pixel;
   ptr += y_offset * stride + x_offset * bytes_per_pixel;  // skip to the first pixel
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+  using ::espcontrol::family_calendar::bench::record;
+  using ::espcontrol::family_calendar::bench::Transfer;
+#endif
   // x_ and y_offset are offsets into the source buffer, unrelated to our own offsets into the display.
   if (x_offset == 0 && x_pad == 0) {
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+    record(Transfer::SUBMIT);
+#endif
     err = esp_lcd_panel_draw_bitmap(this->handle_, x_start, y_start, x_start + w, y_start + h, ptr);
-    if (err == ESP_OK)
+    if (err == ESP_OK) {
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+      record(Transfer::WAIT);
+#endif
       xSemaphoreTake(this->io_lock_, portMAX_DELAY);
+    }
 
   } else {
     // draw line by line
     for (int y = 0; y != h; y++) {
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+      record(Transfer::SUBMIT);
+#endif
       err = esp_lcd_panel_draw_bitmap(this->handle_, x_start, y + y_start, x_start + w, y + y_start + 1, ptr);
       if (err != ESP_OK)
         break;
       ptr += stride;  // next line
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+      record(Transfer::WAIT);
+#endif
       xSemaphoreTake(this->io_lock_, portMAX_DELAY);
     }
   }
+#ifdef ESPCONTROL_FAMILY_CALENDAR_BENCH
+  record(Transfer::COMPLETE);
+#endif
   if (err != ESP_OK) {
     ESP_LOGE(TAG, "lcd_lcd_panel_draw_bitmap failed: %s", esp_err_to_name(err));
   }

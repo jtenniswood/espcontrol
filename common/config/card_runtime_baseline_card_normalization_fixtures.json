@@ -1,5 +1,95 @@
 [
   {
+    "name": "agenda_now: now",
+    "input": "~calendar.family,,Calendar%20Check,Auto,,,agenda_now,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Calendar Check",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_now",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "agenda_next: next",
+    "input": "~calendar.family,,Event%20Upcoming,Auto,,,agenda_next,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Event Upcoming",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_next",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "agenda: today",
+    "input": "~calendar.family,,Auto,Auto,,,agenda,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "family_calendar: weekday launcher",
+    "input": "~calendar.family,,Auto,Auto,,,family_calendar,,calendar_sources%3Dcalendar.school%2Ccalendar_view%3Dweek",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "family_calendar",
+      "precision": "",
+      "options": "calendar_sources=calendar.school,calendar_view=schedule"
+    }
+  },
+  {
+    "name": "family_calendar: schedule launcher",
+    "input": "~calendar.family,,Auto,Auto,,,family_calendar,,calendar_sources%3Dcalendar.school%2Ccalendar_source_colours%3D1E66C0%257CC44988%2Ccalendar_view%3Dschedule%2Ccalendar_week_start%3Dsunday%2Ccalendar_schedule_days%3D3%2Ccalendar_show_next",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "family_calendar",
+      "precision": "",
+      "options": "calendar_sources=calendar.school,calendar_source_colours=1E66C0%7CC44988,calendar_view=schedule,calendar_week_start=sunday,calendar_schedule_days=3,calendar_show_next"
+    }
+  },
+  {
+    "name": "family_calendar: shared calendar profiles",
+    "input": "~calendar.family,,Auto,Auto,,,family_calendar,,calendar_sources%3Dcalendar.school%2Ccalendar_profiles%3D438BE0%253AAlex%20%25257C%20home%257CB76ED6%253ASam%2Ccalendar_source_profiles%3D0103%2Ccalendar_writable_sources%3Dcalendar.family",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "family_calendar",
+      "precision": "",
+      "options": "calendar_sources=calendar.school,calendar_profiles=438BE0%3AAlex %257C home%7CB76ED6%3ASam,calendar_source_profiles=0103,calendar_writable_sources=calendar.family"
+    }
+  },
+  {
     "name": "flights: current in area",
     "input": "~sensor.flightradar24_current_in_area,Current%20in%20area,Travel,Auto,,,flights,,",
     "expected": {

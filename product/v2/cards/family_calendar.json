@@ -1,0 +1,132 @@
+{
+  "label": "Calendar",
+  "pickerKey": "agenda",
+  "allowInSubpage": true,
+  "domains": [
+    "calendar"
+  ],
+  "options": [
+    {
+      "name": "calendar_sources",
+      "label": "Additional calendars",
+      "kind": "text",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_source_colours",
+      "label": "Calendar colours",
+      "kind": "text",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_view",
+      "label": "Starting view",
+      "kind": "choice",
+      "values": [
+        "",
+        "day",
+        "schedule",
+        "month"
+      ],
+      "defaultValue": "",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_week_start",
+      "label": "Week starts on",
+      "kind": "choice",
+      "values": ["", "sunday"],
+      "defaultValue": "",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_schedule_days",
+      "label": "Maximum days in Multi Day",
+      "kind": "choice",
+      "values": ["", "1", "2", "3", "4", "5", "6", "7"],
+      "defaultValue": "",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_profiles",
+      "label": "Family profiles",
+      "kind": "text",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_source_profiles",
+      "label": "Calendar profile assignments",
+      "kind": "text",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_show_next",
+      "label": "Show next event on wide cards",
+      "kind": "flag",
+      "omitDefault": true
+    },
+    {
+      "name": "calendar_writable_sources",
+      "label": "Calendars allowed to edit",
+      "kind": "text",
+      "omitDefault": true
+    }
+  ],
+  "normalization": {
+    "fields": {
+      "entity": {
+        "policy": "keep"
+      },
+      "label": {
+        "policy": "keep"
+      },
+      "icon": {
+        "policy": "default",
+        "value": "Auto"
+      },
+      "icon_on": {
+        "policy": "default",
+        "value": "Auto"
+      },
+      "sensor": {
+        "policy": "clear"
+      },
+      "unit": {
+        "policy": "clear"
+      },
+      "type": {
+        "policy": "default",
+        "value": "family_calendar"
+      },
+      "precision": {
+        "policy": "clear"
+      },
+      "options": {
+        "policy": "keep"
+      }
+    },
+    "unknownOptions": "drop",
+    "canonicalOptionOrder": [
+      "calendar_sources",
+      "calendar_source_colours",
+      "calendar_view",
+      "calendar_week_start",
+      "calendar_schedule_days",
+      "calendar_profiles",
+      "calendar_source_profiles",
+      "calendar_show_next",
+      "calendar_writable_sources"
+    ]
+  },
+  "default": {
+    "entity": "",
+    "label": "",
+    "icon": "Auto",
+    "icon_on": "Auto",
+    "sensor": "",
+    "unit": "",
+    "type": "family_calendar",
+    "precision": "",
+    "options": ""
+  }
+}

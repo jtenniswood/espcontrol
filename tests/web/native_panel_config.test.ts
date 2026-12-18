@@ -45,6 +45,20 @@ const document = encodePanelConfig({
   settings: { button_order: "1" },
 });
 
+export async function runFamilyCalendarCapabilityTests(): Promise<void> {
+  for (const value of [undefined, false, "true", true]) {
+    const client = createNativePanelConfigClient(async () => ({
+      ...response(200),
+      json: async () => ({
+        configuration: { read: true, write: true, document_versions: [1], family_calendar: value },
+      }),
+    }));
+    equal(client.supportsFamilyCalendar(), false, "calendar starts hidden before discovery");
+    equal(await client.discover(), true, "normal panel capability discovery succeeds");
+    equal(client.supportsFamilyCalendar(), value === true, "calendar requires an explicit boolean capability");
+  }
+}
+
 export async function runNativePanelConfigBackupTests(): Promise<void> {
   for (const slots of [6, 9, 15, 20]) for (const support of [undefined, false, "true", true]) {
     for (const collection of ["buttons", "subpages"] as const) for (const value of ["", "retained"]) {

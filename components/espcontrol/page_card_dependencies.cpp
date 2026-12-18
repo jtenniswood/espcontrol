@@ -159,6 +159,8 @@ class CardEmitter {
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"}) &&
                (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
+      case Driver::AGENDA:
+        return true;
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));
@@ -219,6 +221,8 @@ class CardEmitter {
       case Driver::TIMER:
         return !starts(config.entity,"timer.") || (pair(config.entity) &&
             attributes(config.entity,{"duration","remaining","finishes_at"}) && friendly(config,config.entity));
+      case Driver::FAMILY_CALENDAR:
+        return true;
       case Driver::SUBPAGE:
         if (!config.sensor.empty() && config.sensor != "indicator")
           return pair(config.sensor) && ((config.precision == "text" && detail != "reading") || friendly(config, config.sensor));

@@ -1,0 +1,71 @@
+{
+  "label": "Next",
+  "pickerKey": "agenda",
+  "allowInSubpage": true,
+  "domains": [
+    "calendar"
+  ],
+  "options": [
+    {
+      "name": "supporting_information",
+      "label": "Supporting Information",
+      "kind": "choice",
+      "values": [
+        "off",
+        "countdown",
+        "time_range"
+      ],
+      "defaultValue": "countdown",
+      "omitDefault": true
+    }
+  ],
+  "normalization": {
+    "fields": {
+      "label": {
+        "policy": "clear"
+      },
+      "sensor": {
+        "policy": "clear"
+      },
+      "unit": {
+        "policy": "clear"
+      },
+      "precision": {
+        "policy": "clear"
+      },
+      "options": {
+        "policy": "keep"
+      },
+      "entity": {
+        "policy": "keep"
+      },
+      "icon": {
+        "policy": "default",
+        "value": "Event Upcoming"
+      },
+      "icon_on": {
+        "policy": "default",
+        "value": "Auto"
+      },
+      "type": {
+        "policy": "default",
+        "value": "agenda_next"
+      }
+    },
+    "unknownOptions": "drop",
+    "canonicalOptionOrder": [
+      "supporting_information"
+    ]
+  },
+  "default": {
+    "entity": "",
+    "label": "",
+    "icon": "Event Upcoming",
+    "icon_on": "Auto",
+    "sensor": "",
+    "unit": "",
+    "type": "agenda_next",
+    "precision": "",
+    "options": ""
+  }
+}

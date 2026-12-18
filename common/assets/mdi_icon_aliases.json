@@ -129,5 +129,7 @@
   "material-symbol-wifi-home": "router-wireless",
   "material-symbol-wifi-protected-setup": "wifi-cog",
   "material-symbol-wifi-tethering-off": "wifi-off",
-  "material-symbol-window-sensor": "window-closed-variant"
+  "material-symbol-window-sensor": "window-closed-variant",
+  "material-symbol-event-upcoming": "calendar-arrow-right",
+  "material-symbol-calendar-check": "calendar-check"
 }

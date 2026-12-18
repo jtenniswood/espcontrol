@@ -2,6 +2,192 @@
   "baselineVersion": 1,
   "cases": [
     {
+      "name": "agenda_now: now",
+      "sourceKind": "contract",
+      "sourceType": "agenda_now",
+      "mode": "now",
+      "canonicalType": "agenda_now",
+      "web": {
+        "registration": "agenda_now",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "9cd87c269213eb18"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      }
+    },
+    {
+      "name": "agenda_next: next",
+      "sourceKind": "contract",
+      "sourceType": "agenda_next",
+      "mode": "next",
+      "canonicalType": "agenda_next",
+      "web": {
+        "registration": "agenda_next",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "4643d17eff9dc6d3"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      }
+    },
+    {
+      "name": "agenda: today",
+      "sourceKind": "contract",
+      "sourceType": "agenda",
+      "mode": "today",
+      "canonicalType": "agenda",
+      "web": {
+        "registration": "agenda",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": true
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "3412415220f869cf"
+        }
+      },
+      "firmware": {
+        "family": "AGENDA"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "none"
+        ],
+        "modalOwner": "none"
+      }
+    },
+    {
+      "name": "family_calendar: weekday launcher",
+      "sourceKind": "contract",
+      "sourceType": "family_calendar",
+      "mode": "weekday launcher",
+      "canonicalType": "family_calendar",
+      "web": {
+        "registration": "family_calendar",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "1b3998adf81a4f5f"
+        }
+      },
+      "firmware": {
+        "family": "FAMILY_CALENDAR"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      }
+    },
+    {
+      "name": "family_calendar: schedule launcher",
+      "sourceKind": "contract",
+      "sourceType": "family_calendar",
+      "mode": "schedule launcher",
+      "canonicalType": "family_calendar",
+      "web": {
+        "registration": "family_calendar",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "1b3998adf81a4f5f"
+        }
+      },
+      "firmware": {
+        "family": "FAMILY_CALENDAR"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      }
+    },
+    {
+      "name": "family_calendar: shared calendar profiles",
+      "sourceKind": "contract",
+      "sourceType": "family_calendar",
+      "mode": "shared calendar profiles",
+      "canonicalType": "family_calendar",
+      "web": {
+        "registration": "family_calendar",
+        "picker": {
+          "main": false,
+          "subpage": false,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "1b3998adf81a4f5f"
+        }
+      },
+      "firmware": {
+        "family": "FAMILY_CALENDAR"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "action_response"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "family_calendar"
+      }
+    },
+    {
       "name": "flights: current in area",
       "sourceKind": "contract",
       "sourceType": "flights",
