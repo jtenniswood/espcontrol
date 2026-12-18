@@ -146,7 +146,7 @@ export function registerFanCardTypes(
             },
         });
         function syncLightEntity(this: any) {
-            setFanLightEntity(b, lightEntityField.input.value);
+            setFanLightEntity(b, helpers.entityValue(lightEntityField.input));
             b._modalSettingsOpen = true;
             b._fanOptionalLightOpen = true;
             helpers.saveField("options", b.options);

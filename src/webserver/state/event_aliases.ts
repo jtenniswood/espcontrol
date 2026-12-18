@@ -30,6 +30,8 @@ export const SSE_ALIAS_GROUPS = {
   cameraDimming: ["number-screen_saver__camera_dimming", "number-screen_saver_camera_dimming", "number-screensaver_camera_dimming"],
   clockDate: ["switch-screen_saver__show_date", "switch-screen_saver_show_date", "switch-clock_screensaver_show_date"],
   clockOverlay: ["switch-screen_saver__clock_overlay", "switch-screen_saver_clock_overlay", "switch-clock_overlay_enabled"],
+  slideshowProgressSource: ["text_sensor-screen_saver__slideshow_source", "text_sensor-screen_saver_slideshow_source", "text_sensor-camera_screensaver_slideshow_source"],
+  slideshowProgress: ["switch-screen_saver__slideshow_progress", "switch-screen_saver_slideshow_progress", "switch-screensaver_slideshow_progress"],
   metadataOverlay: ["switch-screen_saver__metadata_overlay", "switch-screen_saver_metadata_overlay", "switch-metadata_overlay_enabled"],
   coverArtEntity: ["text-screen_saver__cover_art_entity", "text-screen_saver_cover_art_entity", "text-cover_art_media_player_entity"],
   coverArtSecondaryEntity: ["text-screen_saver__external_source_media_entity", "text-screen_saver_cover_art_secondary_entity", "text-cover_art_secondary_media_player_entity"],
@@ -93,6 +95,8 @@ export function applySseHandlerAliases(handlers: SseHandlers): void {
   addSseAliases(handlers, SSE_ALIAS_GROUPS.cameraDimming, "number-screen_saver__camera_dimming");
   addSseAliases(handlers, SSE_ALIAS_GROUPS.clockDate, "switch-screen_saver__show_date");
   addSseAliases(handlers, SSE_ALIAS_GROUPS.clockOverlay, "switch-screen_saver__clock_overlay");
+  addSseAliases(handlers, SSE_ALIAS_GROUPS.slideshowProgressSource, "text_sensor-screen_saver__slideshow_source");
+  addSseAliases(handlers, SSE_ALIAS_GROUPS.slideshowProgress, "switch-screen_saver__slideshow_progress");
   addSseAliases(handlers, SSE_ALIAS_GROUPS.metadataOverlay, "switch-screen_saver__metadata_overlay");
   addSseAliases(handlers, SSE_ALIAS_GROUPS.coverArtEntity, "text-screen_saver__cover_art_entity");
   addSseAliases(handlers, SSE_ALIAS_GROUPS.coverArtSecondaryEntity, "text-screen_saver__external_source_media_entity");

@@ -59,6 +59,12 @@
       "label": "Trigger entity",
       "kind": "text",
       "omitDefault": true
+    },
+    {
+      "name": "weather_radar",
+      "label": "Weather Radar",
+      "kind": "flag",
+      "omitDefault": true
     }
   ],
   "normalization": {
@@ -104,7 +110,8 @@
       "image_modal_mode",
       "image_modal_refresh_mode",
       "image_modal_refresh_interval",
-      "image_modal_refresh_trigger"
+      "image_modal_refresh_trigger",
+      "weather_radar"
     ],
     "optionHook": "normalize_image_options"
   },

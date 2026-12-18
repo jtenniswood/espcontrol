@@ -1740,6 +1740,12 @@ add_test(NAME weather_daily_requests_test COMMAND
 add_test(NAME photo_crossfade_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/photo_crossfade_test.py)
 
+add_executable(photo_slideshow_progress_test photo_slideshow_progress_test.cpp)
+target_compile_features(photo_slideshow_progress_test PRIVATE cxx_std_17)
+target_compile_options(photo_slideshow_progress_test PRIVATE -Wall -Wextra -Werror)
+target_include_directories(photo_slideshow_progress_test PRIVATE ../../components/espcontrol)
+add_test(NAME photo_slideshow_progress_test COMMAND photo_slideshow_progress_test)
+
 add_test(NAME camera_screensaver_dimming_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/camera_screensaver_dimming_test.py)
 

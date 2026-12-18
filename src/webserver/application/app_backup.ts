@@ -1,5 +1,6 @@
 import { clearScreensaverPinForRestore } from "./screensaver_pin";
 import { resetAwareFetch } from "../api/reset_session";
+import type { ClockBarLayout } from "../model/clock_bar";
 import type { PanelIdentityBackup } from "../model/panel_identity";
 import type { PanelIdentityFeature } from "./panel_identity";
 import { state } from "../state/app_instance";
@@ -331,6 +332,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 screensaver_camera_entity: state.screensaverCameraEntity,
                 screensaver_metadata_entity: state.screensaverMetadataEntity,
                 metadata_overlay: state.metadataOverlayOn,
+                slideshow_progress: state.slideshowProgressSupported ? state.slideshowProgressOn : undefined,
                 screensaver_camera_dimming: state.screensaverCameraDimmingSupported ? state.screensaverCameraDimming : undefined,
                 screensaver_camera_image_mode: normalizeScreensaverCameraImageMode(state.screensaverCameraImageMode),
                 media_player_sleep_prevention: state.mediaPlayerSleepPreventionOn,
@@ -411,7 +413,12 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                         throw new Error("Invalid " + key.replace(/_/g, " ") + " in backup; use a whole number from -180 to 180 minutes.");
                 }
                 await controllers.clockBar.ensureLayoutLoaded();
-                if (validatedPlan.importedSettings?.clockBarLayout && !state.clockBarLayoutSupported) throw new Error("Update the device firmware before restoring an editable clock bar.");
+                const restoredClockBar: ClockBarLayout | null | undefined = validatedPlan.importedSettings?.clockBarLayout;
+                if (restoredClockBar && !state.clockBarLayoutSupported) throw new Error("Update the device firmware before restoring an editable clock bar.");
+                if (restoredClockBar?.items.some(item => item.type === "date") && !controllers.clockBar.availableTypes().includes("date"))
+                    throw new Error("Update the device firmware before restoring a clock bar with a Date element.");
+                if (restoredClockBar?.items.some(item => item.dateParts !== undefined) && !controllers.clockBar.supportsDateParts())
+                    throw new Error("Update the device firmware before restoring custom Clock Bar date details.");
                 const restoredName = await controllers.identity?.chooseRestoreName(data);
                 if (restoredName === null) return;
                 async function applyBackupRestorePlan(this: any, plannedImport: any) {
@@ -655,6 +662,11 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     if (state.clockOverlaySupported) postClockOverlay(importedSettings.clockOverlay);
                     if (controllers.layout.config.features?.cameraScreensaver && state.screensaverCameraSupported)
                         controllers.artworkPostApi.postMetadataOverlay(importedSettings.metadataOverlay);
+                    if (controllers.layout.config.features?.cameraScreensaver &&
+                        state.slideshowProgressSupported && importedSettings.slideshowProgress !== undefined) {
+                        controllers.artworkPostApi.postSlideshowProgress(importedSettings.slideshowProgress);
+                        state.slideshowProgressOn = importedSettings.slideshowProgress;
+                    }
                     postCoverArtMediaPlayerEntity(importedSettings.coverArtMediaPlayerEntity);
                     postCoverArtSecondaryMediaPlayerEntity(importedSettings.coverArtSecondaryMediaPlayerEntity);
                     postCoverArtConditions(importedSettings.coverArtAttributeConditions);

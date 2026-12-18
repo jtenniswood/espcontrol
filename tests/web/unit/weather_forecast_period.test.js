@@ -22,10 +22,13 @@ test("forecast grouping keeps legacy stored periods and hides Forecast where uns
         assert.equal(config.precision, precision);
         assert.equal(config.entity, "weather.home");
     }
-    assert.deepEqual(options.weatherModeOptions().map(([, label]) => label), ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Rainfall", "Temperature", "Visibility", "Wind"]);
+    assert.deepEqual(options.weatherModeOptions().map(([, label]) => label), ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Radar", "Rainfall", "Temperature", "Visibility", "Wind"]);
     const disabled = setup(["weather_forecast"]).options;
     assert.equal(disabled.weatherModeOptions().some(([value]) => value === "forecast"), false);
     assert.equal(disabled.normalizeWeatherCardMode("daily"), "");
+    assert.equal(disabled.weatherModeOptions().some(([value]) => value === "radar"), true);
+    const withoutImageCards = setup(["image"]).options;
+    assert.equal(withoutImageCards.weatherModeOptions().some(([value]) => value === "radar"), false);
 });
 test("selecting Forecast from a sensor clears incompatible source settings and stores Today", () => {
     for (const precision of ["rainfall", "humidity", "pressure", "wind", "temperature"]) {
