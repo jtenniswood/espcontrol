@@ -352,6 +352,8 @@ inline void wifi_qr_open_modal(const ParsedCfg &config, lv_obj_t *owner) {
   if (std::find(ui.tabs.begin(), ui.tabs.end(), WifiQrTab::DETAILS) != ui.tabs.end())
     ui.details_view = wifi_qr_create_view(ui.panel);
   if (ui.details_view) {
+    if (cfg_option_value(config.options, "security") == "open")
+      password = wifi_qr_portal_password(cfg_option_value(config.options, "portal_pass64"));
     lv_obj_set_flex_flow(ui.details_view, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_flex_main_place(ui.details_view, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);
     lv_obj_set_style_flex_cross_place(ui.details_view, LV_FLEX_ALIGN_CENTER, LV_PART_MAIN);

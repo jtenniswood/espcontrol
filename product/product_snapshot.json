@@ -6959,6 +6959,12 @@
             "omitDefault": true
           },
           {
+            "name": "portal_pass64",
+            "label": "Portal password",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
             "name": "hidden",
             "label": "Hidden network",
             "kind": "flag",
@@ -7016,6 +7022,7 @@
             "ssid64",
             "security",
             "pass64",
+            "portal_pass64",
             "hidden",
             "wifi_tabs"
           ]
@@ -7060,6 +7067,12 @@
           {
             "name": "pass64",
             "label": "Password",
+            "kind": "text",
+            "omitDefault": true
+          },
+          {
+            "name": "portal_pass64",
+            "label": "Portal password",
             "kind": "text",
             "omitDefault": true
           },
@@ -7120,6 +7133,7 @@
             "ssid64",
             "security",
             "pass64",
+            "portal_pass64",
             "hidden",
             "wifi_tabs"
           ]

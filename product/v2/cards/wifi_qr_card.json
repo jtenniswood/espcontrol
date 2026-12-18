@@ -7,6 +7,7 @@
     {"name": "ssid64", "label": "Network name", "kind": "text", "omitDefault": true},
     {"name": "security", "label": "Security", "kind": "choice", "values": ["wpa", "open"], "defaultValue": "wpa", "omitDefault": true},
     {"name": "pass64", "label": "Password", "kind": "text", "omitDefault": true},
+    {"name": "portal_pass64", "label": "Portal password", "kind": "text", "omitDefault": true},
     {"name": "hidden", "label": "Hidden network", "kind": "flag", "omitDefault": true},
     {"name": "wifi_tabs", "label": "Visible Tabs", "kind": "text", "values": ["qr", "credentials", "guest"], "defaultValue": "qr|credentials", "omitDefault": true}
   ],
@@ -23,7 +24,7 @@
       "options": {"policy": "keep"}
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["ssid64", "security", "pass64", "hidden", "wifi_tabs"]
+    "canonicalOptionOrder": ["ssid64", "security", "pass64", "portal_pass64", "hidden", "wifi_tabs"]
   },
   "default": {
     "entity": "", "label": "", "icon": "Auto", "icon_on": "Auto",
