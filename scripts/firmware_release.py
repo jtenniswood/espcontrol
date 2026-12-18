@@ -17,6 +17,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urljoin
@@ -642,12 +643,15 @@ def publish_draft_release(
     assert_draft_release(uploaded, version)
     assert_remote_assets(uploaded, files)
 
-    gh_runner([
+    publish_args = [
         "release", "edit", version,
         "--notes-file", str(notes_file),
         "--draft=false", "--repo", repo,
-        *(["--prerelease", "--latest=false"] if version.startswith("v0.0.0-nightly.") else []),
-    ])
+    ]
+    if version.startswith("v0.0.0-nightly."):
+        release_date = datetime.now(timezone.utc).date().isoformat()
+        publish_args.extend(["--prerelease", "--latest=false", "--title", f"Nightly {release_date} ({version})"])
+    gh_runner(publish_args)
     published = load_release_from_github(repo, version, gh_runner)
     if published.get("draft") is not False:
         raise FirmwareReleaseError(f"Release {version} was not published after asset verification")

@@ -231,6 +231,16 @@ export async function runFirmwareUpdateTests() {
     equal(state.firmwareLatestVersion, "", "switching channels clears the old candidate");
     updates.setPublicInfo({ latest_version: "v2.18.0-beta.1" });
     equal(updates.latestInstallAvailable(), true, "Latest offers a newer preview after opting in");
+    updates.setReleaseChannel("Nightly");
+    const nightlyVersion = "v0.0.0-nightly.48500700933";
+    version.set(nightlyVersion);
+    equal(version.label(), `Nightly ${nightlyVersion}`, "legacy Nightly metadata falls back to the version");
+    updates.setPublicInfo(firmwareInfoFromPublicManifest({
+      version: nightlyVersion, release_date: "2026-12-11", builds: [{ ota: { path: "test.ota.bin" } }],
+    }));
+    equal(version.label(), `Nightly 2026-12-11 (${nightlyVersion})`, "a matching installed Nightly uses its publication date");
+    updates.setPublicInfo({ latest_version: "v0.0.0-nightly.48500700934", release_date: "2026-12-12" });
+    equal(version.label(), `Nightly ${nightlyVersion}`, "a newer Nightly cannot date an older installed version");
     updates.setReleaseChannel(null);
   } finally {
     updates.stopInstallRefresh();

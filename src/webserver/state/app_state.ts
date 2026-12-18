@@ -74,7 +74,7 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     screenRotationInitialFallbackActive: false,
     screenRotationInitialTimer: null,
     pendingButtonOrderRaw: null, sunrise: "", sunset: "", firmwareVersion: "", firmwareLatestVersion: "",
-    firmwareUpdateState: "", firmwareReleaseUrl: "", firmwareChecking: false,
+    firmwareLatestReleaseDate: "", firmwareUpdateState: "", firmwareReleaseUrl: "", firmwareChecking: false,
     firmwareVersionRefreshPending: false, firmwareInstallTargetVersion: "",
     firmwareWebOtaDownloadPending: false, firmwareInstallPostPending: false,
     firmwareInstallStatus: "", firmwareInstallError: "", firmwareUpdateControlsSupported: false,

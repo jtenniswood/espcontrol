@@ -97,7 +97,8 @@ class ChannelStagingTest(unittest.TestCase):
         for channel in channel_stage.CHANNELS:
             with self.subTest(channel=channel):
                 output = self.root / channel
-                self.assertEqual(channel_stage.stage_release(self.source, output, channel, TAG, REVISION), [SLUG])
+                release_date = "2026-12-13"
+                self.assertEqual(channel_stage.stage_release(self.source, output, channel, TAG, REVISION, release_date), [SLUG])
                 device = output / "firmware" / SLUG
                 directory = device / channel
                 self.assertEqual(list(device.iterdir()), [directory])
@@ -105,6 +106,11 @@ class ChannelStagingTest(unittest.TestCase):
                 installer = load_manifest(directory / "manifest.json")
                 history = load_manifest(directory / "versions.json")
                 self.assertNotIn("parts", native["builds"][0])
+                expected_date = release_date if channel == "nightly" else None
+                self.assertEqual(native.get("release_date"), expected_date)
+                self.assertEqual(installer.get("release_date"), expected_date)
+                self.assertEqual(history["versions"][0].get("release_date"), expected_date)
+                self.assertEqual(native["version"], TAG)
                 ota = native["builds"][0]["ota"]
                 self.assertEqual(history["versions"][0]["ota"], ota)
                 self.assertEqual((directory / ota["path"]).read_bytes(), self.ota.read_bytes())
