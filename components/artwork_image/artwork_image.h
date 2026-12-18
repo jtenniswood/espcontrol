@@ -421,7 +421,7 @@ class ArtworkImage : public PollingComponent,
 #ifdef USE_LVGL
 constexpr bool supports_screensaver_photo_crossfade(std::string_view panel) {
   return panel.find("guition-esp32-p4-jc8012p4a1") == 0 || panel == "guition-esp32-p4-jc4880p443" ||
-         panel == "guition-esp32-s3-4848s040";
+         panel == "guition-esp32-s3-4848s040" || panel == "esp32-p4-86";
 }
 void present_screensaver_photo(lvgl::LvglComponent *host, bool cached, bool animated, bool enabled, uint16_t duration_ms = 1000);
 void reset_screensaver_photo();
