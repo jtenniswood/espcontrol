@@ -332,6 +332,12 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
   if (std::strcmp(text, "Clear") == 0) return "Čisto";
+  if (std::strcmp(text, "Notification") == 0) return "Oznámení";
+  if (std::strcmp(text, "Information") == 0) return "Informace";
+  if (std::strcmp(text, "Warning") == 0) return "Varování";
+  if (std::strcmp(text, "Alert") == 0) return "Výstraha";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Potvrdit";
+  if (std::strcmp(text, "No notifications") == 0) return "Žádná oznámení";
   return text;
 }
 
@@ -643,6 +649,11 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Notification") == 0) return "Notifikation";
+  if (std::strcmp(text, "Warning") == 0) return "Advarsel";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Kvittér";
+  if (std::strcmp(text, "No notifications") == 0) return "Ingen notifikationer";
   return text;
 }
 
@@ -949,6 +960,11 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
+  if (std::strcmp(text, "Notification") == 0) return "Benachrichtigung";
+  if (std::strcmp(text, "Warning") == 0) return "Warnung";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Bestätigen";
+  if (std::strcmp(text, "No notifications") == 0) return "Keine Benachrichtigungen";
   return text;
 }
 
@@ -1270,6 +1286,12 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Despejado";
+  if (std::strcmp(text, "Notification") == 0) return "Notificación";
+  if (std::strcmp(text, "Information") == 0) return "Información";
+  if (std::strcmp(text, "Warning") == 0) return "Advertencia";
+  if (std::strcmp(text, "Alert") == 0) return "Alerta";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(text, "No notifications") == 0) return "Sin notificaciones";
   return text;
 }
 
@@ -1593,6 +1615,12 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
+  if (std::strcmp(text, "Notification") == 0) return "Ilmoitus";
+  if (std::strcmp(text, "Information") == 0) return "Tiedote";
+  if (std::strcmp(text, "Warning") == 0) return "Varoitus";
+  if (std::strcmp(text, "Alert") == 0) return "Hälytys";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Kuittaa";
+  if (std::strcmp(text, "No notifications") == 0) return "Ei ilmoituksia";
   return text;
 }
 
@@ -1905,6 +1933,10 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Non groupé";
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
+  if (std::strcmp(text, "Warning") == 0) return "Avertissement";
+  if (std::strcmp(text, "Alert") == 0) return "Alerte";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Acquitter";
+  if (std::strcmp(text, "No notifications") == 0) return "Aucune notification";
   return text;
 }
 
@@ -2232,6 +2264,12 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(text, "Detected") == 0) return "זוהה";
   if (std::strcmp(text, "Clear") == 0) return "פנוי";
+  if (std::strcmp(text, "Notification") == 0) return "התראה";
+  if (std::strcmp(text, "Information") == 0) return "מידע";
+  if (std::strcmp(text, "Warning") == 0) return "אזהרה";
+  if (std::strcmp(text, "Alert") == 0) return "התראה";
+  if (std::strcmp(text, "Acknowledge") == 0) return "אישור";
+  if (std::strcmp(text, "No notifications") == 0) return "אין התראות";
   return text;
 }
 
@@ -2555,6 +2593,12 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(text, "Detected") == 0) return "Észlelve";
   if (std::strcmp(text, "Clear") == 0) return "Szabad";
+  if (std::strcmp(text, "Notification") == 0) return "Értesítés";
+  if (std::strcmp(text, "Information") == 0) return "Információ";
+  if (std::strcmp(text, "Warning") == 0) return "Figyelmeztetés";
+  if (std::strcmp(text, "Alert") == 0) return "Riasztás";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Nyugtázás";
+  if (std::strcmp(text, "No notifications") == 0) return "Nincsenek értesítések";
   return text;
 }
 
@@ -2868,6 +2912,12 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
+  if (std::strcmp(text, "Notification") == 0) return "Notifica";
+  if (std::strcmp(text, "Information") == 0) return "Informazione";
+  if (std::strcmp(text, "Warning") == 0) return "Avviso";
+  if (std::strcmp(text, "Alert") == 0) return "Allarme";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Conferma";
+  if (std::strcmp(text, "No notifications") == 0) return "Nessuna notifica";
   return text;
 }
 
@@ -3182,6 +3232,12 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(text, "Detected") == 0) return "Registrert";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Notification") == 0) return "Varsel";
+  if (std::strcmp(text, "Information") == 0) return "Informasjon";
+  if (std::strcmp(text, "Warning") == 0) return "Advarsel";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Kvitter";
+  if (std::strcmp(text, "No notifications") == 0) return "Ingen varsler";
   return text;
 }
 
@@ -3495,6 +3551,12 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
+  if (std::strcmp(text, "Notification") == 0) return "Melding";
+  if (std::strcmp(text, "Information") == 0) return "Informatie";
+  if (std::strcmp(text, "Warning") == 0) return "Waarschuwing";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Bevestigen";
+  if (std::strcmp(text, "No notifications") == 0) return "Geen meldingen";
   return text;
 }
 
@@ -3813,6 +3875,12 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
+  if (std::strcmp(text, "Notification") == 0) return "Powiadomienie";
+  if (std::strcmp(text, "Information") == 0) return "Informacja";
+  if (std::strcmp(text, "Warning") == 0) return "Ostrzeżenie";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Potwierdź";
+  if (std::strcmp(text, "No notifications") == 0) return "Brak powiadomień";
   return text;
 }
 
@@ -4133,6 +4201,12 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Notification") == 0) return "Notificação";
+  if (std::strcmp(text, "Information") == 0) return "Informação";
+  if (std::strcmp(text, "Warning") == 0) return "Aviso";
+  if (std::strcmp(text, "Alert") == 0) return "Alerta";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(text, "No notifications") == 0) return "Sem notificações";
   return text;
 }
 
@@ -4454,6 +4528,12 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Notification") == 0) return "Notificação";
+  if (std::strcmp(text, "Information") == 0) return "Informação";
+  if (std::strcmp(text, "Warning") == 0) return "Aviso";
+  if (std::strcmp(text, "Alert") == 0) return "Alerta";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(text, "No notifications") == 0) return "Sem notificações";
   return text;
 }
 
@@ -4774,6 +4854,12 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
   if (std::strcmp(text, "Detected") == 0) return "Detectat";
   if (std::strcmp(text, "Clear") == 0) return "Liber";
+  if (std::strcmp(text, "Notification") == 0) return "Notificare";
+  if (std::strcmp(text, "Information") == 0) return "Informație";
+  if (std::strcmp(text, "Warning") == 0) return "Avertisment";
+  if (std::strcmp(text, "Alert") == 0) return "Alertă";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Confirmă";
+  if (std::strcmp(text, "No notifications") == 0) return "Nicio notificare";
   return text;
 }
 
@@ -5100,6 +5186,12 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Без группы";
   if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
   if (std::strcmp(text, "Clear") == 0) return "Свободно";
+  if (std::strcmp(text, "Notification") == 0) return "Уведомление";
+  if (std::strcmp(text, "Information") == 0) return "Информация";
+  if (std::strcmp(text, "Warning") == 0) return "Предупреждение";
+  if (std::strcmp(text, "Alert") == 0) return "Тревога";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Подтвердить";
+  if (std::strcmp(text, "No notifications") == 0) return "Нет уведомлений";
   return text;
 }
 
@@ -5421,6 +5513,12 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(text, "Detected") == 0) return "Zistené";
   if (std::strcmp(text, "Clear") == 0) return "Voľné";
+  if (std::strcmp(text, "Notification") == 0) return "Oznámenie";
+  if (std::strcmp(text, "Information") == 0) return "Informácia";
+  if (std::strcmp(text, "Warning") == 0) return "Varovanie";
+  if (std::strcmp(text, "Alert") == 0) return "Výstraha";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Potvrdiť";
+  if (std::strcmp(text, "No notifications") == 0) return "Žiadne oznámenia";
   return text;
 }
 
@@ -5739,6 +5837,12 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(text, "Detected") == 0) return "Zaznano";
   if (std::strcmp(text, "Clear") == 0) return "Prosto";
+  if (std::strcmp(text, "Notification") == 0) return "Obvestilo";
+  if (std::strcmp(text, "Information") == 0) return "Informacija";
+  if (std::strcmp(text, "Warning") == 0) return "Opozorilo";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Potrdi";
+  if (std::strcmp(text, "No notifications") == 0) return "Ni obvestil";
   return text;
 }
 
@@ -6054,6 +6158,11 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
+  if (std::strcmp(text, "Notification") == 0) return "Avisering";
+  if (std::strcmp(text, "Warning") == 0) return "Varning";
+  if (std::strcmp(text, "Alert") == 0) return "Larm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Bekräfta";
+  if (std::strcmp(text, "No notifications") == 0) return "Inga aviseringar";
   return text;
 }
 
@@ -6377,6 +6486,12 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(text, "Detected") == 0) return "Algılandı";
   if (std::strcmp(text, "Clear") == 0) return "Boş";
+  if (std::strcmp(text, "Notification") == 0) return "Bildirim";
+  if (std::strcmp(text, "Information") == 0) return "Bilgi";
+  if (std::strcmp(text, "Warning") == 0) return "Uyarı";
+  if (std::strcmp(text, "Alert") == 0) return "Alarm";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Onayla";
+  if (std::strcmp(text, "No notifications") == 0) return "Bildirim yok";
   return text;
 }
 
@@ -6704,6 +6819,12 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Без групи";
   if (std::strcmp(text, "Detected") == 0) return "Виявлено";
   if (std::strcmp(text, "Clear") == 0) return "Вільно";
+  if (std::strcmp(text, "Notification") == 0) return "Сповіщення";
+  if (std::strcmp(text, "Information") == 0) return "Інформація";
+  if (std::strcmp(text, "Warning") == 0) return "Попередження";
+  if (std::strcmp(text, "Alert") == 0) return "Тривога";
+  if (std::strcmp(text, "Acknowledge") == 0) return "Підтвердити";
+  if (std::strcmp(text, "No notifications") == 0) return "Немає сповіщень";
   return text;
 }
 
@@ -7041,6 +7162,12 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ungrouped";
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
+  if (std::strcmp(key, "notification") == 0) return "Notification";
+  if (std::strcmp(key, "information") == 0) return "Information";
+  if (std::strcmp(key, "warning") == 0) return "Warning";
+  if (std::strcmp(key, "alert") == 0) return "Alert";
+  if (std::strcmp(key, "acknowledge") == 0) return "Acknowledge";
+  if (std::strcmp(key, "no_notifications") == 0) return "No notifications";
   return key;
 }
 
@@ -7369,6 +7496,12 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
   if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
+  if (std::strcmp(key, "notification") == 0) return "Oznámení";
+  if (std::strcmp(key, "information") == 0) return "Informace";
+  if (std::strcmp(key, "warning") == 0) return "Varování";
+  if (std::strcmp(key, "alert") == 0) return "Výstraha";
+  if (std::strcmp(key, "acknowledge") == 0) return "Potvrdit";
+  if (std::strcmp(key, "no_notifications") == 0) return "Žádná oznámení";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7686,6 +7819,11 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "notification") == 0) return "Notifikation";
+  if (std::strcmp(key, "warning") == 0) return "Advarsel";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Kvittér";
+  if (std::strcmp(key, "no_notifications") == 0) return "Ingen notifikationer";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7998,6 +8136,11 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
+  if (std::strcmp(key, "notification") == 0) return "Benachrichtigung";
+  if (std::strcmp(key, "warning") == 0) return "Warnung";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Bestätigen";
+  if (std::strcmp(key, "no_notifications") == 0) return "Keine Benachrichtigungen";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8326,6 +8469,12 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
+  if (std::strcmp(key, "notification") == 0) return "Notificación";
+  if (std::strcmp(key, "information") == 0) return "Información";
+  if (std::strcmp(key, "warning") == 0) return "Advertencia";
+  if (std::strcmp(key, "alert") == 0) return "Alerta";
+  if (std::strcmp(key, "acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(key, "no_notifications") == 0) return "Sin notificaciones";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8657,6 +8806,12 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
+  if (std::strcmp(key, "notification") == 0) return "Ilmoitus";
+  if (std::strcmp(key, "information") == 0) return "Tiedote";
+  if (std::strcmp(key, "warning") == 0) return "Varoitus";
+  if (std::strcmp(key, "alert") == 0) return "Hälytys";
+  if (std::strcmp(key, "acknowledge") == 0) return "Kuittaa";
+  if (std::strcmp(key, "no_notifications") == 0) return "Ei ilmoituksia";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8976,6 +9131,10 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non groupé";
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
+  if (std::strcmp(key, "warning") == 0) return "Avertissement";
+  if (std::strcmp(key, "alert") == 0) return "Alerte";
+  if (std::strcmp(key, "acknowledge") == 0) return "Acquitter";
+  if (std::strcmp(key, "no_notifications") == 0) return "Aucune notification";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9311,6 +9470,12 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
   if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
+  if (std::strcmp(key, "notification") == 0) return "התראה";
+  if (std::strcmp(key, "information") == 0) return "מידע";
+  if (std::strcmp(key, "warning") == 0) return "אזהרה";
+  if (std::strcmp(key, "alert") == 0) return "התראה";
+  if (std::strcmp(key, "acknowledge") == 0) return "אישור";
+  if (std::strcmp(key, "no_notifications") == 0) return "אין התראות";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9642,6 +9807,12 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
   if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
+  if (std::strcmp(key, "notification") == 0) return "Értesítés";
+  if (std::strcmp(key, "information") == 0) return "Információ";
+  if (std::strcmp(key, "warning") == 0) return "Figyelmeztetés";
+  if (std::strcmp(key, "alert") == 0) return "Riasztás";
+  if (std::strcmp(key, "acknowledge") == 0) return "Nyugtázás";
+  if (std::strcmp(key, "no_notifications") == 0) return "Nincsenek értesítések";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9962,6 +10133,12 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
+  if (std::strcmp(key, "notification") == 0) return "Notifica";
+  if (std::strcmp(key, "information") == 0) return "Informazione";
+  if (std::strcmp(key, "warning") == 0) return "Avviso";
+  if (std::strcmp(key, "alert") == 0) return "Allarme";
+  if (std::strcmp(key, "acknowledge") == 0) return "Conferma";
+  if (std::strcmp(key, "no_notifications") == 0) return "Nessuna notifica";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10283,6 +10460,12 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "notification") == 0) return "Varsel";
+  if (std::strcmp(key, "information") == 0) return "Informasjon";
+  if (std::strcmp(key, "warning") == 0) return "Advarsel";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Kvitter";
+  if (std::strcmp(key, "no_notifications") == 0) return "Ingen varsler";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10600,6 +10783,12 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
+  if (std::strcmp(key, "notification") == 0) return "Melding";
+  if (std::strcmp(key, "information") == 0) return "Informatie";
+  if (std::strcmp(key, "warning") == 0) return "Waarschuwing";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Bevestigen";
+  if (std::strcmp(key, "no_notifications") == 0) return "Geen meldingen";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10926,6 +11115,12 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
+  if (std::strcmp(key, "notification") == 0) return "Powiadomienie";
+  if (std::strcmp(key, "information") == 0) return "Informacja";
+  if (std::strcmp(key, "warning") == 0) return "Ostrzeżenie";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Potwierdź";
+  if (std::strcmp(key, "no_notifications") == 0) return "Brak powiadomień";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11253,6 +11448,12 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "notification") == 0) return "Notificação";
+  if (std::strcmp(key, "information") == 0) return "Informação";
+  if (std::strcmp(key, "warning") == 0) return "Aviso";
+  if (std::strcmp(key, "alert") == 0) return "Alerta";
+  if (std::strcmp(key, "acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(key, "no_notifications") == 0) return "Sem notificações";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11581,6 +11782,12 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "notification") == 0) return "Notificação";
+  if (std::strcmp(key, "information") == 0) return "Informação";
+  if (std::strcmp(key, "warning") == 0) return "Aviso";
+  if (std::strcmp(key, "alert") == 0) return "Alerta";
+  if (std::strcmp(key, "acknowledge") == 0) return "Confirmar";
+  if (std::strcmp(key, "no_notifications") == 0) return "Sem notificações";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11909,6 +12116,12 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectat";
   if (std::strcmp(key, "presence_clear") == 0) return "Liber";
+  if (std::strcmp(key, "notification") == 0) return "Notificare";
+  if (std::strcmp(key, "information") == 0) return "Informație";
+  if (std::strcmp(key, "warning") == 0) return "Avertisment";
+  if (std::strcmp(key, "alert") == 0) return "Alertă";
+  if (std::strcmp(key, "acknowledge") == 0) return "Confirmă";
+  if (std::strcmp(key, "no_notifications") == 0) return "Nicio notificare";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12243,6 +12456,12 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без группы";
   if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
   if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
+  if (std::strcmp(key, "notification") == 0) return "Уведомление";
+  if (std::strcmp(key, "information") == 0) return "Информация";
+  if (std::strcmp(key, "warning") == 0) return "Предупреждение";
+  if (std::strcmp(key, "alert") == 0) return "Тревога";
+  if (std::strcmp(key, "acknowledge") == 0) return "Подтвердить";
+  if (std::strcmp(key, "no_notifications") == 0) return "Нет уведомлений";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12572,6 +12791,12 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
   if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
+  if (std::strcmp(key, "notification") == 0) return "Oznámenie";
+  if (std::strcmp(key, "information") == 0) return "Informácia";
+  if (std::strcmp(key, "warning") == 0) return "Varovanie";
+  if (std::strcmp(key, "alert") == 0) return "Výstraha";
+  if (std::strcmp(key, "acknowledge") == 0) return "Potvrdiť";
+  if (std::strcmp(key, "no_notifications") == 0) return "Žiadne oznámenia";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12898,6 +13123,12 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
   if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
+  if (std::strcmp(key, "notification") == 0) return "Obvestilo";
+  if (std::strcmp(key, "information") == 0) return "Informacija";
+  if (std::strcmp(key, "warning") == 0) return "Opozorilo";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Potrdi";
+  if (std::strcmp(key, "no_notifications") == 0) return "Ni obvestil";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13219,6 +13450,11 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
+  if (std::strcmp(key, "notification") == 0) return "Avisering";
+  if (std::strcmp(key, "warning") == 0) return "Varning";
+  if (std::strcmp(key, "alert") == 0) return "Larm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Bekräfta";
+  if (std::strcmp(key, "no_notifications") == 0) return "Inga aviseringar";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13550,6 +13786,12 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
   if (std::strcmp(key, "presence_clear") == 0) return "Boş";
+  if (std::strcmp(key, "notification") == 0) return "Bildirim";
+  if (std::strcmp(key, "information") == 0) return "Bilgi";
+  if (std::strcmp(key, "warning") == 0) return "Uyarı";
+  if (std::strcmp(key, "alert") == 0) return "Alarm";
+  if (std::strcmp(key, "acknowledge") == 0) return "Onayla";
+  if (std::strcmp(key, "no_notifications") == 0) return "Bildirim yok";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13885,6 +14127,12 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без групи";
   if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
   if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
+  if (std::strcmp(key, "notification") == 0) return "Сповіщення";
+  if (std::strcmp(key, "information") == 0) return "Інформація";
+  if (std::strcmp(key, "warning") == 0) return "Попередження";
+  if (std::strcmp(key, "alert") == 0) return "Тривога";
+  if (std::strcmp(key, "acknowledge") == 0) return "Підтвердити";
+  if (std::strcmp(key, "no_notifications") == 0) return "Немає сповіщень";
   return espcontrol_i18n_key_en(key);
 }
 
