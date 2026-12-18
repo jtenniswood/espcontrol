@@ -203,7 +203,7 @@ export function createConfigCodecFeature(
         return cardIsWifiSharing(b) || cardSupportsMaxSize(b);
     }
     function cardSupportsMaxSize(this: any, b?: any) {
-        return !!(b && (b.type === "image" ||
+        return !!(b && (b.type === "image" || (b.type === "sensor" && b.precision === "text") ||
             (b.type === "media" && mediaEditorMode(b.sensor) === "cover_art")));
     }
     function cardSupportsSquareMaxSizes(this: any, b?: any) {

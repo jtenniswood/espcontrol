@@ -1,3 +1,4 @@
+import { normalizeSensorOptions } from "./config_sensor_options";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import {
     configOptionEnabled,
@@ -50,8 +51,21 @@ import {
         }
         return null;
     }
+    const CLIMATE_SUBPAGE_NUMBERS: [string, string][] = [
+        ["icon", "Icon"], ["actual", "Actual"], ["target", "Target"],
+    ];
+    const CLIMATE_SUBPAGE_LABELS: [string, string][] = [
+        ["off", "Off"], ["label", "Auto"], ["status", "Status"],
+        ["actual", "Actual temperature"], ["target", "Target temperature"],
+        ["fan_mode", "Fan Mode"], ["preset", "Preset"],
+    ];
+    function subpageClimateDisplayMode(options: string, field: "number_display" | "label_display"): string {
+        const modes = field === "number_display" ? CLIMATE_SUBPAGE_NUMBERS : CLIMATE_SUBPAGE_LABELS;
+        const value = configOptionValue(options, field);
+        return modes.some(([mode]) => mode === value) ? value : field === "number_display" ? "icon" : "off";
+    }
     function subpageSensorPrecision(sensor: string, precision: string): string {
-        return precision || (/^(binary_sensor|text_sensor)\./.test(sensor) ? "text" : "");
+        return precision || (/^(binary_sensor|text_sensor|input_text)\./.test(sensor) ? "text" : "");
     }
     function savedSubpageEntity(button?: { type?: string; options?: string; entity?: string; sensor?: string }): string {
         // Older firmware reads the entity field and treats Sensor presets as indicators.
@@ -66,16 +80,17 @@ import {
         var defaults: any = subpagePresetDefaults(kind);
         if (!defaults)
             return;
+        if (forceDisplayDefaults) b.options = preserveCardColorOptions(b.options, "subpage_kind=" + kind);
         if (forceDisplayDefaults || !b.label)
             b.label = defaults.label;
         if (forceDisplayDefaults || !b.icon || b.icon === "Auto")
             b.icon = defaults.icon;
-        b.icon_on = "Auto";
+        if (forceDisplayDefaults || kind !== "sensor" || b.precision !== "icon") b.icon_on = "Auto";
         if (kind === "sensor") {
             if (!b.sensor || b.sensor === "indicator") {
                 // A type change can inherit another preset's entity. Saved Sensor
                 // presets may contain a manually entered entity from any domain.
-                b.sensor = !forceDisplayDefaults || /^(sensor|binary_sensor|text_sensor)\./.test(b.entity || "")
+                b.sensor = !forceDisplayDefaults || /^(sensor|binary_sensor|text_sensor|input_text)\./.test(b.entity || "")
                     ? (b.entity || "") : "";
             }
             b.precision = subpageSensorPrecision(b.sensor, b.precision);
@@ -91,7 +106,17 @@ import {
         var kind: any = normalizeSubpageKind(configOptionValue(options, SUBPAGE_KIND_OPTION));
         if (kind)
             out = setConfigOptionValue(out, SUBPAGE_KIND_OPTION, kind);
-        if (sensor && sensor !== "indicator" && precision !== "text" &&
+        if (kind === "sensor") {
+            const normalized = normalizeSensorOptions(options, precision);
+            return normalized ? out + "," + normalized : out;
+        }
+        if (kind === "climate") {
+            const number = subpageClimateDisplayMode(options, "number_display");
+            const label = subpageClimateDisplayMode(options, "label_display");
+            if (label !== "off") out = setConfigOptionValue(out, "label_display", label);
+            if (number !== "icon") out = setConfigOptionValue(out, "number_display", number);
+        }
+        if (!kind && sensor && sensor !== "indicator" && precision !== "text" &&
             (configOptionEnabled(options, SENSOR_LARGE_NUMBERS_OPTION) || largeNumbersExplicitlyDisabled(options))) {
             out = copyLargeNumbersOption(out, options);
         }
@@ -99,6 +124,9 @@ import {
     }
 export {
     normalizeSubpageKind,
+    CLIMATE_SUBPAGE_LABELS,
+    CLIMATE_SUBPAGE_NUMBERS,
+    subpageClimateDisplayMode,
     subpageKind,
     SUBPAGE_KIND_PRESET_DEFINITIONS,
     subpageKindOptions,

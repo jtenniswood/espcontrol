@@ -14,18 +14,19 @@ inline void weather_wind_layout(BtnSlot &slot, const DisplayProfile &display) {
 }
 
 inline void subscribe_weather_wind(BtnSlot &slot, const std::string &entity,
-                                   const std::string &speed_sensor = "", bool sensors = false) {
+                                   const std::string &speed_sensor = "", bool sensors = false,
+                                   bool reverse_arrow = false) {
   struct WindState {
     lv_obj_t *icon, *label, *speed;
     uint32_t generation;
     int direction = -1;
     std::string value = "--", unit;
-    bool available = true;
+    bool available = true, reverse_arrow = false;
     void render() const {
       if (generation != ha_subscription_generation() || !lv_obj_is_valid(icon) ||
           !lv_obj_is_valid(label) || !lv_obj_is_valid(speed)) return;
       const int point = available ? direction : -1;
-      lv_label_set_display_text(icon, find_icon(espcontrol::wind::icon(point)));
+      lv_label_set_display_text(icon, find_icon(espcontrol::wind::icon(espcontrol::wind::arrow_direction(point, reverse_arrow))));
       lv_label_set_display_text(label, espcontrol_i18n(espcontrol::wind::label(point)));
       const std::string text = available && value != "--"
         ? value + (unit.empty() ? "" : " " + unit) : "--";
@@ -34,6 +35,7 @@ inline void subscribe_weather_wind(BtnSlot &slot, const std::string &entity,
     }
   };
   auto state = std::make_shared<WindState>();
+  state->reverse_arrow = reverse_arrow;
   state->icon = slot.icon_lbl;
   state->label = slot.text_lbl;
   state->speed = slot.sensor_lbl;

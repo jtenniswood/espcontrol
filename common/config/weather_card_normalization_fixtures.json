@@ -1,5 +1,10 @@
 [
   {
+    "name": "wind supports an outgoing arrow with separate sensors",
+    "input": "sensor.bearing;;Auto;Auto;sensor.speed;;weather;wind;wind_arrow=towards,wind_source=sensors",
+    "expected": { "entity": "sensor.bearing", "label": "", "icon": "Auto", "icon_on": "Auto", "sensor": "sensor.speed", "unit": "", "type": "weather", "precision": "wind", "options": "wind_source=sensors,wind_arrow=towards" }
+  },
+  {
     "name": "current weather clears forecast-only options",
     "input": "weather.home;Weather;Auto;Auto;ignored;unit;weather;bad;large_numbers,ignored=1",
     "expected": {

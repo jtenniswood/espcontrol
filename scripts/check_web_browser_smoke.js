@@ -9172,8 +9172,7 @@ async function assertSensorSubpageEditor(browser) {
   const modal = page.locator(".sp-settings-modal");
   const sensor = modal.locator('input[id$="-sensor"]');
   const cardSettings = modal.getByRole("button", { name: "Card Settings", exact: true });
-  const numeric = modal.getByRole("button", { name: "Numeric", exact: true });
-  const text = modal.getByRole("button", { name: "Text", exact: true });
+  const display = modal.locator('select[id$="-sensor-type"]');
   const unit = modal.getByLabel("Unit", { exact: true });
   const fields = slot => {
     const value = nativeState.document.buttons[slot];
@@ -9205,7 +9204,7 @@ async function assertSensorSubpageEditor(browser) {
     await modal.locator('select[id$="-subpage-kind"]').selectOption("sensor");
     await cardSettings.click();
     await sensor.fill("binary_sensor.door");
-    await text.and(modal.locator(".active")).waitFor();
+    assert.strictEqual(await display.inputValue(), "text");
     assert(!(await unit.isVisible()), "automatic Text mode hides numeric formatting");
     await save();
     await waitForNativeState(nativeState, () => fields(3)[7] === "text", "binary sensor default saved");
@@ -9213,10 +9212,11 @@ async function assertSensorSubpageEditor(browser) {
 
     await edit(3);
     await cardSettings.click();
-    await numeric.click();
+    assert.deepStrictEqual(await display.locator("option").allTextContents(), ["Numeric", "Time", "Text", "Icon"]);
+    await display.selectOption("numeric");
     await unit.waitFor();
     await sensor.fill("binary_sensor.window");
-    await numeric.and(modal.locator(".active")).waitFor();
+    assert.strictEqual(await display.inputValue(), "numeric");
     await save();
     await waitForNativeState(nativeState, () => fields(3)[4] === "binary_sensor.window", "explicit Numeric mode saved");
     assert.strictEqual(fields(3)[0], "binary_sensor.window", "changing the sensor also updates the old entity field");

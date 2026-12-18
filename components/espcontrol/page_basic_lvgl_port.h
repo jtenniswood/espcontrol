@@ -1240,7 +1240,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         glyph = active_.weather->glyphs[value.weather_condition];
       else if (definition.kind == BasicCardKind::WEATHER && definition.weather.mode == BasicWeatherMode::WIND &&
                value.wind_direction >= 0)
-        glyph = active_.weather->wind[value.wind_direction];
+        glyph = active_.weather->wind[wind::arrow_direction(value.wind_direction, definition.weather.reverse_arrow)];
       else
         glyph = definition.kind == BasicCardKind::ACCESS && definition.access.command &&
                         definition.access.status && !value.access.history.reported

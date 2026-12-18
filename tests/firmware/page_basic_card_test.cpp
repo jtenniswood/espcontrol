@@ -54,6 +54,43 @@ struct Fixture {
   }
   std::array<uint8_t,8192>document{};size_t size{0};alignas(std::max_align_t)std::array<uint8_t,32768>arena{};PageStore store;
 };
+void subpage_presets(const DeviceUiLimits &limits) {
+  Fixture climate(limits, "climate.room;Heating;Thermostat;Auto;indicator;;subpage;;"
+                         "subpage_kind=climate,label_display=actual,number_display=target");
+  Fixture duration(limits, ";Runtime;Auto;Auto;sensor.runtime;;subpage;time;"
+                          "subpage_kind=sensor,time_unit=minutes");
+  Fixture icon(limits, ";Status;Lightbulb Off;Lightbulb;binary_sensor.room;;subpage;icon;"
+                      "subpage_kind=sensor,active_color");
+  Fixture text(limits, ";Warnings;Auto;Auto;input_text.warnings;;subpage;text;"
+                      "subpage_kind=sensor,escaped_newlines");
+  TextPool pool;
+  BasicCardDefinition definition;
+  assert(prepare_basic_card(climate.store, 0, definition, &pool));
+  assert(definition.opens_subpage() && !definition.ha_input && definition.kind == BasicCardKind::CLIMATE);
+  assert(definition.climate.label == ClimateCardLabel::ACTUAL &&
+         definition.climate.number == ClimateCardNumber::TARGET);
+  PageCardDependencies dependencies;
+  Arena arena;
+  Subscriptions subscriptions;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {32, 32, 2048});
+  assert(state.prepare(climate.store));
+  state.activate_prepared(climate.store);
+  subscriptions.send("climate.room", "", "heat");
+  subscriptions.send("climate.room", "temperature", "21");
+  const auto view = read_basic_card(definition, {17, 0}, state);
+  assert(view.numeric && std::string_view(view.number) == "21");
+
+  assert(prepare_basic_card(duration.store, 0, definition, &pool));
+  assert(definition.opens_subpage() && definition.kind == BasicCardKind::DURATION);
+  assert(definition.time_unit == "minutes");
+  assert(prepare_basic_card(icon.store, 0, definition, &pool));
+  assert(definition.opens_subpage() && definition.kind == BasicCardKind::ICON);
+  assert(definition.icon_on == "Lightbulb" && definition.active_color);
+  assert(prepare_basic_card(text.store, 0, definition, &pool));
+  assert(definition.opens_subpage() && definition.kind == BasicCardKind::TEXT);
+  assert(definition.escaped_newlines);
+}
+
 void display_text() {
   char buffer[32];const auto before=allocations;
   assert(copy_display_text(buffer,sizeof(buffer),u8"Ṣade ṣ").bytes==6);assert(std::strcmp(buffer,"Sade s")==0);
@@ -2291,6 +2328,7 @@ int main() {
   for (const auto& limits : DEVICE_UI_PROFILES) {
     profile(limits);
     climate_profile(limits);
+    subpage_presets(limits);
     status_actions_profile(limits);
     control_profile(limits);
     indicator_eligibility(limits);
