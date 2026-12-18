@@ -363,6 +363,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_PLAYLIST_CONTENT_ID = "playlist_
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PLAYLIST_CONTENT_TYPE = "playlist_content_type";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PLAYLIST_PLAYER_LABEL = "playlist_player_label";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PLAYLIST_PLAYER_SOURCE = "playlist_player_source";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_PORTAL_PASS64 = "portal_pass64";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_POWER_ENTITY = "power_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PRESSURE_SOURCE = "pressure_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_RAINFALL_SOURCE = "rainfall_source";
