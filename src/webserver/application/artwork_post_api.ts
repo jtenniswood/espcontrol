@@ -13,7 +13,6 @@ export interface ArtworkPostApiFeature {
     postCoverArtScreensaver(on?: any): any;
     postClockOverlay(on?: any): any;
     postMetadataOverlay(on?: any): any;
-    postSlideshowProgress(on: boolean): any;
     postCoverArtMediaPlayerEntity(value?: any): any;
     postCoverArtSecondaryMediaPlayerEntity(value?: any): any;
     postCoverArtConditions(value?: any): any;
@@ -68,10 +67,6 @@ export function createArtworkPostApiFeature(
     }
     function postClockOverlay(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_clock_overlay"), entityObjectIds("screen_saver_clock_overlay"), on);
-    }
-    function postSlideshowProgress(on: boolean) {
-        const key = "screen_saver_slideshow_progress";
-        return postSwitchWithObjectIds(entityName(key), entityObjectIds(key), on);
     }
     function postMetadataOverlay(this: any, on?: any) {
         return postSwitchWithObjectIds(entityName("screen_saver_metadata_overlay"), entityObjectIds("screen_saver_metadata_overlay"), on);
@@ -136,7 +131,6 @@ export function createArtworkPostApiFeature(
         postCoverArtScreensaver,
         postClockOverlay,
         postMetadataOverlay,
-        postSlideshowProgress,
         postCoverArtMediaPlayerEntity,
         postCoverArtSecondaryMediaPlayerEntity,
         postCoverArtConditions,
