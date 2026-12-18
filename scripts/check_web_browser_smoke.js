@@ -11330,6 +11330,8 @@ async function assertEditableClockBar(browser, testCase) {
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));
     console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
   } finally { await context.close(); }
+}
+
 async function assertImageLibrarySettings(browser, testCase) {
   const context = await browser.newContext({ viewport: testCase.viewport });
   const nativeState = nativeConfigState(testCase.slug);
