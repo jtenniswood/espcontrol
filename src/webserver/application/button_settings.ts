@@ -191,7 +191,7 @@ export function createButtonSettingsFeature(
         container.innerHTML = "";
         var settingsModal: any = els.settingsOverlay ? els.settingsOverlay.querySelector(".sp-settings-modal") : null;
         if (settingsModal)
-            settingsModal.classList.remove("sp-card-type-picker-open", "sp-card-chooser-open");
+            settingsModal.classList.remove("sp-card-chooser-open");
         var c: any = ctx();
         if (isConfigLocked()) {
             hideSettingsOverlay();
