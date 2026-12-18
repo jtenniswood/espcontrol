@@ -531,6 +531,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         }
         if (view.kind == BasicCardKind::COVER_COMMAND && !actions_.cover_command && !actions_.device)
           return false;
+        has_alarm |= view.shows_alarm_subpage_icon();
         if (view.kind == BasicCardKind::ALARM) {
           if (!alarm_ || !actions_.alarm) return false;
           has_alarm |= view.alarm.panel && view.alarm.status_icon && !view.entity.empty();
@@ -1248,7 +1249,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.folder_mode == BasicFolderMode::CLIMATE ||
           definition.folder_mode == BasicFolderMode::MOWER ||
           definition.folder_mode == BasicFolderMode::CHILDREN;
-      if (definition.kind == BasicCardKind::ALARM && value.alarm.dynamic_icon)
+      if (value.alarm.dynamic_icon)
         glyph = active_.alarm->glyphs[static_cast<size_t>(value.alarm.glyph)];
       else if (definition.kind == BasicCardKind::CLEANING && definition.cleaning.automatic_icon &&
                value.cleaning.state_seen && cleaning::needs_state(definition.cleaning))
@@ -1257,7 +1258,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         glyph = active_.weather->glyphs[value.weather_condition];
       else if (definition.kind == BasicCardKind::WEATHER && definition.weather.mode == BasicWeatherMode::WIND &&
                value.wind_direction >= 0)
-        glyph = active_.weather->wind[value.wind_direction];
+        glyph = active_.weather->wind[wind::arrow_direction(value.wind_direction, definition.weather.reverse_arrow)];
       else
         glyph = definition.kind == BasicCardKind::ACCESS && definition.access.command &&
                         definition.access.status && !value.access.history.reported

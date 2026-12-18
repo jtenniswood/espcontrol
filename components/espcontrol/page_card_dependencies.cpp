@@ -224,8 +224,13 @@ class CardEmitter {
           return pair(config.sensor) && ((config.precision == "text" && detail != "reading") || friendly(config, config.sensor));
         if (config.sensor == "indicator" && !config.entity.empty()) {
           const auto kind = cfg_option_value(config.options, "subpage_kind");
+          if (kind == "climate" && !subpage_card_preview_type(config.type, config.entity, config.sensor, config.options).empty())
+            return pair(config.entity) && attributes(config.entity, {"friendly_name", "hvac_action",
+                "current_temperature", "temperature", "target_temp_low", "target_temp_high", "fan_mode", "preset_mode"});
           if (!friendly(config, config.entity) || !pair(config.entity)) return false;
           if (kind == "climate") return pair(config.entity, "hvac_action");
+          if (kind == "alarm" && starts(config.entity, "alarm_control_panel."))
+            return pair(config.entity, "arm_mode");
           if (kind == "cover" && config.precision == "position" && starts(config.entity, "cover."))
             return pair(config.entity, "current_position");
           if (kind == "image" && (starts(config.entity, "camera.") || starts(config.entity, "image.")))
@@ -325,6 +330,8 @@ bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink 
         if (config.entity.empty()) config.entity=parent.entity;
         if (config.options.empty()) config.options=parent.options;
       }
+      if (subpage_card_preview_type(config.type, config.entity, config.sensor, config.options) == "sensor")
+        config.type = "sensor";
       if (!CardEmitter(sink,card_id,policy_.low_heap_media_control).emit(config,page_id!=0,aggregate)) return false;
     }
   }

@@ -1688,21 +1688,21 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   );
   assert.strictEqual(
     settingsPlacement.Idle?.section,
-    "Appearance",
-    `${label}: idle settings should be grouped with appearance controls`,
+    "Display",
+    `${label}: Idle should be grouped under Display`,
   );
   assert.strictEqual(
     settingsPlacement.Subpages?.index,
     settingsPlacement.Theme?.index + 1,
     `${label}: Subpages settings should appear immediately below Theme`,
   );
+  assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Display",
+    `${label}: Clock Bar should be grouped under Display`);
   assert.strictEqual(
-    settingsPlacement.Idle?.index,
-    settingsPlacement.Subpages?.index + 1,
-    `${label}: idle settings should appear immediately below Subpages`,
+    settingsPlacement["Clock Bar"]?.index,
+    settingsPlacement.Idle?.index + 1,
+    `${label}: Clock Bar should appear immediately below Idle`,
   );
-  assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Appearance",
-    `${label}: clock bar settings should be grouped with appearance controls`);
   assert.deepStrictEqual(await page.locator(".sp-nav [role='tab']").allTextContents(),
     ["Layout", "Screen", "System"], `${label}: System follows Screen in primary navigation`);
   await page.getByRole("tab", { name: "System", exact: true }).click();
@@ -3992,11 +3992,15 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
       for (const typeValue of typeOptions) {
         await typeSelect.selectOption(typeValue);
         await assertGrouped(`${cardOption.label} / ${typeValue || "default"}`);
-        if (cardOption.value === "weather" && typeValue) {
+        if (cardOption.value === "weather" && typeValue === "radar") {
+          assert.strictEqual(await cardSettings.count(), 1, `${label}: Radar groups its image options in Card Settings`);
+          assert.strictEqual(await cardSettings.locator('[id$="-image-label-toggle"]').count(), 1,
+            `${label}: Radar Card Settings should include Show Label`);
+        } else if (cardOption.value === "weather" && typeValue) {
           assert.strictEqual(
             await cardSettings.count(),
             0,
-            `${label}: Weather ${typeValue} forecast should not show empty Card Settings`,
+            `${label}: Weather ${typeValue} should omit empty Card Settings`,
           );
         }
       }
@@ -8506,8 +8510,13 @@ async function assertCardCurveSettings(browser, testCase) {
       const appearance = page.locator("#sp-settings .card").filter({ has: page.locator("#sp-set-card-curve") });
       if (!(await page.locator("#sp-set-card-curve").isVisible())) await appearance.locator(".card-header").click();
       await page.locator("#sp-set-card-curve").waitFor({ state: "visible" });
-      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 4)),
-        ["Active Colour", "Card Style", "Theme", "Subpages"], "Subpages has its own Appearance section");
+      const headings = await page.locator("#sp-settings .sp-settings-status-title, #sp-settings .card-header h3").allTextContents();
+      const displayStart = headings.indexOf("Display");
+      const sleepStart = headings.indexOf("Sleep & Schedule");
+      assert.deepStrictEqual(headings.slice(0, displayStart),
+        ["Appearance", "Active Colour", "Card Style", "Theme", "Subpages"], "Appearance contains the appearance cards");
+      assert.deepStrictEqual(headings.slice(displayStart + 1, sleepStart).slice(-2),
+        ["Idle", "Clock Bar"], "Idle and Clock Bar are grouped under Display");
       assert.strictEqual(await page.locator("#sp-set-wallpaper, #sp-set-card-transparency, #sp-set-active-card-transparency").count(), 0,
         "wallpaper controls belong exclusively to the wallpaper PR");
     };
@@ -9358,8 +9367,7 @@ async function assertSensorSubpageEditor(browser) {
   const modal = page.locator(".sp-settings-modal");
   const sensor = modal.locator('input[id$="-sensor"]');
   const cardSettings = modal.getByRole("button", { name: "Card Settings", exact: true });
-  const numeric = modal.getByRole("button", { name: "Numeric", exact: true });
-  const text = modal.getByRole("button", { name: "Text", exact: true });
+  const display = modal.locator('select[id$="-sensor-type"]');
   const unit = modal.getByLabel("Unit", { exact: true });
   const fields = slot => {
     const value = nativeState.document.buttons[slot];
@@ -9381,7 +9389,7 @@ async function assertSensorSubpageEditor(browser) {
     await edit(1);
     assert.strictEqual(await sensor.inputValue(), "input_number.power", "legacy helper is still selected");
     await cardSettings.click();
-    await modal.getByLabel("Label", { exact: true }).fill("Power");
+    await modal.locator("#sp-inp-label").fill("Power");
     await save();
     await waitForNativeState(nativeState, () => fields(1)[1] === "Power", "Sensor helper saved");
     assert.strictEqual(fields(1)[0], "input_number.power", "older firmware can still read the saved entity");
@@ -9391,7 +9399,7 @@ async function assertSensorSubpageEditor(browser) {
     await modal.locator('select[id$="-subpage-kind"]').selectOption("sensor");
     await cardSettings.click();
     await sensor.fill("binary_sensor.door");
-    await text.and(modal.locator(".active")).waitFor();
+    assert.strictEqual(await display.inputValue(), "text");
     assert(!(await unit.isVisible()), "automatic Text mode hides numeric formatting");
     await save();
     await waitForNativeState(nativeState, () => fields(3)[7] === "text", "binary sensor default saved");
@@ -9399,10 +9407,11 @@ async function assertSensorSubpageEditor(browser) {
 
     await edit(3);
     await cardSettings.click();
-    await numeric.click();
+    assert.deepStrictEqual(await display.locator("option").allTextContents(), ["Numeric", "Time", "Text", "Icon"]);
+    await display.selectOption("numeric");
     await unit.waitFor();
     await sensor.fill("binary_sensor.window");
-    await numeric.and(modal.locator(".active")).waitFor();
+    assert.strictEqual(await display.inputValue(), "numeric");
     await save();
     await waitForNativeState(nativeState, () => fields(3)[4] === "binary_sensor.window", "explicit Numeric mode saved");
     assert.strictEqual(fields(3)[0], "binary_sensor.window", "changing the sensor also updates the old entity field");

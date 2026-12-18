@@ -541,7 +541,15 @@ inline std::string weather_card_options_normalized(const std::string &options, c
   if (weather_metric_mode(config.precision) && config.precision != "visibility" &&
       cfg_option_value(options, (config.precision + "_source").c_str()) == "forecast")
     return config.precision + "_source=forecast";
-  if (config.precision == "wind" && cfg_option_value(options, "wind_source") == "sensors") return "wind_source=sensors";
+  if (config.precision == "wind") {
+    std::string result;
+    if (cfg_option_value(options, "wind_source") == "sensors") result = "wind_source=sensors";
+    if (cfg_option_value(options, "wind_arrow") == "towards") {
+      if (!result.empty()) result += ",";
+      result += "wind_arrow=towards";
+    }
+    return result;
+  }
   return config.precision == "rainfall" && card_runtime_weather_forecast_supported() &&
     cfg_option_value(options, "rainfall_source") == "forecast" ? "rainfall_source=forecast" : "";
 }
@@ -1064,6 +1072,10 @@ inline std::string sensor_card_options_normalized(const std::string &options,
       out += std::string(SENSOR_STATE_OUTPUT_2_OPTION) + "=" + encode_compact_field(output_2);
     }
   }
+  if (precision == "text" && cfg_option_token_present(options, "escaped_newlines")) {
+    if (!out.empty()) out += ",";
+    out += "escaped_newlines";
+  }
   if (precision == "time") {
     std::string time_unit = cfg_option_value(options, SENSOR_TIME_UNIT_OPTION);
     if (time_unit == "seconds" || time_unit == "minutes" ||
@@ -1099,20 +1111,6 @@ inline std::string normalize_subpage_kind(const std::string &value) {
     value == "lawn_mower" ||
     value == "weather" || value == "sensor" ||
     value == "image" ? value : "";
-}
-
-inline std::string subpage_card_options_normalized(const std::string &options,
-                                                   const std::string &sensor,
-                                                   const std::string &precision) {
-  std::string out;
-  std::string kind = normalize_subpage_kind(cfg_option_value(options, "subpage_kind"));
-  if (!kind.empty()) out = "subpage_kind=" + kind;
-  if (!sensor.empty() && sensor != "indicator" && precision != "text" &&
-      (cfg_option_token_present(options, "large_numbers") ||
-       large_numbers_explicitly_disabled(options))) {
-    append_large_numbers_option(out, options);
-  }
-  return out;
 }
 
 inline std::string normalize_door_window_subtype(const std::string &value) {
@@ -1213,6 +1211,43 @@ inline std::string climate_card_options_normalized(const std::string &options) {
   if (tabs != CLIMATE_CONTROL_DEFAULT_TABS_VALUE) {
     if (!out.empty()) out += ",";
     out += std::string(CLIMATE_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);
+  }
+  return out;
+}
+
+inline std::string_view subpage_card_preview_type(std::string_view type, std::string_view entity,
+                                                 std::string_view sensor, const std::string &options) {
+  if (type != "subpage") return {};
+  const auto kind = cfg_option_value(options, "subpage_kind");
+  if (kind == "sensor" && !sensor.empty() && sensor != "indicator") return "sensor";
+  if (kind == "climate" && !entity.empty() &&
+      (!cfg_option_value(options, LABEL_DISPLAY_OPTION).empty() ||
+       !cfg_option_value(options, NUMBER_DISPLAY_OPTION).empty())) return "climate";
+  return {};
+}
+
+inline std::string subpage_card_options_normalized(const std::string &options,
+                                                   const std::string &sensor,
+                                                   const std::string &precision) {
+  std::string out;
+  std::string kind = normalize_subpage_kind(cfg_option_value(options, "subpage_kind"));
+  if (!kind.empty()) out = "subpage_kind=" + kind;
+  if (kind == "sensor") {
+    const auto sensor_options = sensor_card_options_normalized(options, precision);
+    if (!sensor_options.empty()) out += "," + sensor_options;
+    return out;
+  }
+  if (kind == "climate") {
+    const auto label = cfg_option_value(options, LABEL_DISPLAY_OPTION);
+    const auto number = cfg_option_value(options, NUMBER_DISPLAY_OPTION);
+    if (normalize_climate_label_display(label) == label && label != "off") out += ",label_display=" + label;
+    if (normalize_climate_number_display(number) == number && number != "icon") out += ",number_display=" + number;
+    return out;
+  }
+  if (!sensor.empty() && sensor != "indicator" && precision != "text" &&
+      (cfg_option_token_present(options, "large_numbers") ||
+       large_numbers_explicitly_disabled(options))) {
+    append_large_numbers_option(out, options);
   }
   return out;
 }
@@ -1648,13 +1683,14 @@ inline void normalize_saved_config_subpage_fields(CardConfig &p) {
     p.label = espcontrol_i18n_key(label_key);
   }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
-  p.icon_on = "Auto";
+  if (kind != "sensor" || p.precision != "icon") p.icon_on = "Auto";
   if (kind == "sensor") {
     if (p.sensor.empty() || p.sensor == "indicator") {
       p.sensor = p.entity;
     }
     if (p.precision.empty() &&
-        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0)) {
+        (p.sensor.rfind("binary_sensor.", 0) == 0 || p.sensor.rfind("text_sensor.", 0) == 0 ||
+         p.sensor.rfind("input_text.", 0) == 0)) {
       p.precision = "text";
     }
     p.entity.clear();

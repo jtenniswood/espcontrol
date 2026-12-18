@@ -95,11 +95,14 @@ class PageWifiQrModalPort final : public PageModalPort {
     c.precision = std::string(store.field(*row, CardField::PRECISION));
     c.type = std::string(store.field(*row, CardField::TYPE));
     c.options = std::string(store.field(*row, CardField::OPTIONS));
-    if (!wifi_qr_build_payload(cfg_option_value(c.options, "ssid64"), cfg_option_value(c.options, "security"),
+    const auto security = cfg_option_value(c.options, "security");
+    if (!wifi_qr_build_payload(cfg_option_value(c.options, "ssid64"), security,
                                cfg_option_value(c.options, "pass64"),
                                cfg_option_token_present(c.options, "hidden"), &r->payload, &r->ssid,
                                &r->password))
       return fail();
+    if (security == "open")
+      r->password = wifi_qr_portal_password(cfg_option_value(c.options, "portal_pass64"));
     for (const auto& tab : wifi_qr_tabs(cfg_option_value(c.options, "wifi_tabs"))) {
       r->tabs[r->count++] = tab == "guest" ? Tab::GUEST : tab == "credentials" ? Tab::DETAILS : Tab::QR;
     }
