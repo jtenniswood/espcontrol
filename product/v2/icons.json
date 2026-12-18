@@ -1325,6 +1325,11 @@
       "mdi": "projector-off"
     },
     {
+      "name": "QR Code",
+      "codepoint": "F0432",
+      "mdi": "qrcode"
+    },
+    {
       "name": "Recycle",
       "codepoint": "F044C",
       "mdi": "recycle"
