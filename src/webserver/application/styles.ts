@@ -473,7 +473,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-entity-option-name{display:block;color:var(--text);font-size:var(--text-md);font-weight:400;line-height:1.35}" +
         ".sp-entity-area{position:sticky;top:0;padding:14px 12px 5px;background:var(--surface);color:var(--text2);" +
         "font-size:var(--text-xs);font-weight:600;line-height:1.35;border-bottom:1px solid var(--border)}" +
-        ".sp-entity-option-id{display:block;margin-top:2px;color:var(--text2);font-size:var(--text-xs);font-weight:400;line-height:1.25}" +
+        ".sp-entity-option-device{display:block;margin-top:2px;color:var(--text2);font-size:var(--text-xs);font-weight:400;line-height:1.25}" +
         ".sp-entity-option:hover,.sp-entity-option:focus,.sp-entity-option[aria-selected=true]{background:var(--accent-soft);outline:none}" +
         ".sp-entity-catalog-status{padding:10px 12px;color:var(--text3);font-size:.8rem;line-height:1.35}" +
         ".sp-entity-catalog-error{padding:10px 12px;color:var(--text2);font-size:.8rem;line-height:1.35}" +
@@ -768,10 +768,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-fw-btn.sp-fw-btn-installing{color:var(--accent-hover);border-color:var(--accent)}" +
         ".sp-btn-label-row{display:flex;align-items:baseline;width:100%;overflow:hidden;position:relative;z-index:1}" +
         ".sp-btn-label-row .sp-btn-label{flex:1;min-width:0}" +
-        ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;" +
+        ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;align-self:flex-end;" +
         "cursor:pointer;border-radius:4px}" +
         ".sp-btn:has(>.sp-resize-handle) .sp-subpage-badge{margin-right:max(0px,calc(38px + var(--resize-handle-offset,2px) - var(--btn-pad)))}" +
-        ".sp-hide-subpage-chevrons .sp-subpage-badge{display:none}" +
         "@media(max-width:768px){" +
         ":root{--gap:12px}" +
         "#sp-app{max-width:100%}" +

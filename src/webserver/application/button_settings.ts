@@ -304,7 +304,8 @@ export function createButtonSettingsFeature(
                 hasValue: hasValue,
             });
             function fieldHasValue(this: any) {
-                return hasValue ? hasValue(input.value) : Boolean(String(input.value || "").trim());
+                const value = entityValue(input);
+                return hasValue ? hasValue(value) : Boolean(value.trim());
             }
             function maybeClearError(this: any) {
                 if (!isActive || isActive()) {
@@ -345,16 +346,16 @@ export function createButtonSettingsFeature(
         }
         function validateSettingsDraft(this: any) {
             var validation: any = cardEditorValidationController.validateRequiredFields(requiredFields.map(function (this: any, rule?: any) {
-                var value: any = String(rule.input.value || "").trim();
+                const value = entityValue(rule.input);
                 return {
-                    value: rule.input.value,
+                    value,
                     active: !rule.isActive || rule.isActive(),
-                    present: rule.allowEmpty && !value
+                    present: rule.allowEmpty && !value.trim()
                         ? true
                         : rule.hasValue
-                            ? Boolean(rule.hasValue(rule.input.value))
+                            ? Boolean(rule.hasValue(value))
                             : rule.isValid
-                                ? Boolean(value && rule.isValid(value))
+                                ? Boolean(value.trim() && rule.isValid(value))
                                 : undefined,
                 };
             }));
@@ -365,12 +366,12 @@ export function createButtonSettingsFeature(
                     clearFieldError(rule.input);
                     continue;
                 }
-                var value: any = String(rule.input.value || "").trim();
-                if (!value && rule.allowEmpty)
+                const value = entityValue(rule.input);
+                if (!value.trim() && rule.allowEmpty)
                     continue;
                 var isPresent: any = rule.hasValue
-                    ? rule.hasValue(rule.input.value)
-                    : Boolean(value);
+                    ? rule.hasValue(value)
+                    : Boolean(value.trim());
                 if (isPresent && (!rule.isValid || rule.isValid(value))) {
                     clearFieldError(rule.input);
                     continue;

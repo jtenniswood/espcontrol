@@ -167,6 +167,9 @@ export interface AppState {
   clockOverlaySupported: boolean;
   screensaverMetadataEntity: string;
   metadataOverlayOn: boolean;
+  slideshowProgressOn: boolean;
+  slideshowProgressSupported: boolean;
+  slideshowProgressSource: string;
   screensaverCameraImageMode: string;
   screensaverCameraDimming: number;
   screensaverCameraDimmingSupported: boolean;

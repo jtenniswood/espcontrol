@@ -11,8 +11,8 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 46,
-    "entityNames": 119,
-    "icons": 504,
+    "entityNames": 121,
+    "icons": 505,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -7983,6 +7983,32 @@
         ]
       },
       {
+        "key": "screen_saver_slideshow_source",
+        "domain": "text_sensor",
+        "name": "Screen Saver: Slideshow Source",
+        "objectIds": [
+          "screen_saver__slideshow_source",
+          "screen_saver_slideshow_source",
+          "camera_screensaver_slideshow_source"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_slideshow_progress",
+        "domain": "switch",
+        "name": "Screen Saver: Slideshow Progress",
+        "objectIds": [
+          "screen_saver__slideshow_progress",
+          "screen_saver_slideshow_progress",
+          "screensaver_slideshow_progress"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
         "key": "screen_saver_camera_image_mode",
         "domain": "select",
         "name": "Screen Saver: Camera Image Mode",
@@ -10225,6 +10251,11 @@
         "name": "Projector Off",
         "codepoint": "F1A23",
         "mdi": "projector-off"
+      },
+      {
+        "name": "QR Code",
+        "codepoint": "F0432",
+        "mdi": "qrcode"
       },
       {
         "name": "Recycle",

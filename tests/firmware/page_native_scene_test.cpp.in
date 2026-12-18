@@ -244,6 +244,7 @@ class PageNativeModalBank : public PageRuntimeResources {
 // @production-device-styles
 struct BtnSlot {
   lv_obj_t *btn,*icon_lbl,*text_lbl,*sensor_container,*sensor_lbl,*unit_lbl;
+  lv_obj_t *subpage_lbl{nullptr};
 };
 // @production-widget-bank
 using namespace espcontrol;
@@ -368,7 +369,7 @@ struct ProfileHarness {
   using Scene=PageNativeScene<slots,image_slots>;
   alignas(Scene) std::array<uint8_t,sizeof(Scene)> memory{};
   Scene* scene{nullptr};
-  explicit ProfileHarness(bool elastic_state=false, bool production_budget=false, PageCardTranslate translate=nullptr, bool nested=false) {
+  explicit ProfileHarness(bool elastic_state=false, bool production_budget=false, PageCardTranslate translate=nullptr, bool nested=false, bool chevrons=false) {
     static_assert(image_slots<=6);
     if(nested)scene_limits.max_navigation_depth=2;
     columns.fill(LV_GRID_FR(1));columns.back()=LV_GRID_TEMPLATE_LAST;
@@ -390,6 +391,10 @@ struct ProfileHarness {
         lv_obj_set_style_pad_all(w.sensor_container, 0, LV_PART_MAIN);
       }
       source[i]={w.button,w.icon,w.label,w.sensor_container,w.value,w.unit};
+      if (chevrons) {
+        source[i].subpage_lbl = lv_label_create(w.button);
+        lv_label_set_text_static(source[i].subpage_lbl, ">");
+      }
     }
     bank.emplace(source);widgets=bank->widgets;
     theme.sensor_font=theme.large_sensor_font=theme.media_title_font=theme.icon_font=theme.label_font=
@@ -1271,6 +1276,48 @@ void text_sensor_uses_card_height() {
   h.apply(normal, 18);
   assert(lv_obj_get_style_max_height(widget.label, LV_PART_MAIN) == normal_limit);
   assert(lv_obj_get_style_margin_top(widget.label, LV_PART_MAIN) == 0);
+}
+
+template <size_t ProfileIndex>
+void subpage_chevron_appearance() {
+  ProfileHarness<ProfileIndex> h(false, false, nullptr, false, true);
+  const auto &limits = h.limits;
+  const PageViewGeometry geometry{limits.slot_count, limits.grid_columns};
+  h.apply(Document(limits));
+  const auto &regular = h.widgets[0];
+  const auto &folder = h.widgets[1];
+  const auto original_padding = lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN);
+  const auto hidden = [](const PageBasicWidgets &w) {
+    return lv_obj_has_flag(w.subpage_chevron, LV_OBJ_FLAG_HIDDEN);
+  };
+  assert(hidden(regular) && hidden(folder));
+
+  auto theme = h.theme;
+  theme.subpage_chevrons_enabled = true;
+  assert(h.scene->reconfigure(geometry, theme));
+  h.scene->loop();
+  lv_obj_update_layout(h.root);
+  assert(hidden(regular) && !hidden(folder));
+  assert(!lv_obj_has_flag(folder.subpage_chevron, LV_OBJ_FLAG_CLICKABLE));
+  assert(lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN) > original_padding);
+  lv_area_t tile{}, marker{};
+  lv_obj_get_coords(folder.button, &tile);
+  lv_obj_get_coords(folder.subpage_chevron, &marker);
+  assert(marker.x1 > (tile.x1 + tile.x2) / 2 && marker.x2 <= tile.x2);
+  assert(marker.y1 > (tile.y1 + tile.y2) / 2 && marker.y2 <= tile.y2);
+
+  click(folder.button);
+  h.scene->loop();
+  assert(h.scene->active_page() == 1 && hidden(regular) && hidden(folder));
+  assert(h.scene->home());
+  h.scene->loop();
+  assert(!hidden(folder));
+
+  theme.subpage_chevrons_enabled = false;
+  assert(h.scene->reconfigure(geometry, theme));
+  h.scene->loop();
+  assert(hidden(regular) && hidden(folder));
+  assert(lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN) == original_padding);
 }
 
 void appearance_transactions() {
@@ -2531,6 +2578,9 @@ int main(int argc,char** argv) {
     local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<8>();  // Guition 4848S040
     subpage_indicator_presets();
+    subpage_chevron_appearance<0>();  // 7-inch Guition
+    subpage_chevron_appearance<7>();  // 4-inch P4-86
+    subpage_chevron_appearance<8>();  // 4-inch S3
     rainfall_forecast_reading();
     subpage_card_modes<0>();
     subpage_card_modes<2>();

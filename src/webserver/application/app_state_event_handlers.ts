@@ -221,7 +221,6 @@ export function createAppStateEventHandlersFeature(
             "switch-screen__subpage_chevron": function (this: any, val?: any, d?: any) {
                 state.subpageChevronsOn = d.value === true || val === "ON";
                 syncClockBarUi();
-                renderPreview();
             },
             "text-indoor_temp_entity": function (this: any, val?: any) {
                 state.indoorEntity = val;
@@ -293,6 +292,15 @@ export function createAppStateEventHandlersFeature(
                 state.clockOverlaySupported = true;
                 state.clockOverlayOn = d.value === true || val === "ON";
                 syncCoverArtScreensaverUi();
+                syncClockScreensaverControls();
+            },
+            "text_sensor-screen_saver__slideshow_source": function (val: string) {
+                state.slideshowProgressSource = val;
+                syncClockScreensaverControls();
+            },
+            "switch-screen_saver__slideshow_progress": function (val?: any, d?: any) {
+                state.slideshowProgressSupported = true;
+                state.slideshowProgressOn = d.value === true || val === "ON";
                 syncClockScreensaverControls();
             },
             "switch-screen_saver__metadata_overlay": function (this: any, val?: any, d?: any) {

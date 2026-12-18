@@ -14,6 +14,10 @@ globals:
     type: bool
     restore_value: yes
     initial_value: 'false'
+  - id: subpage_chevron_default_off_migrated
+    type: bool
+    restore_value: yes
+    initial_value: 'false'
   - id: metadata_overlay_toggle_migrated
     type: bool
     restore_value: yes
@@ -36,10 +40,11 @@ globals:
 
 esphome:
   on_boot:
-    # Apply the new default before the grid's -100 boot phase uses the radius.
+    # Apply the new appearance defaults before the grid starts at priority -100.
     - priority: -90
       then:
         - lambda: |-
+            bool preferences_changed = false;
             if (!id(card_curve_medium_default_migrated)) {
               auto call = id(card_curve_select).make_call();
               call.set_option("Medium");
@@ -47,8 +52,17 @@ esphome:
               id(card_curve_medium_default_migrated) = true;
               // Store the marker now, rather than waiting for the global's poll.
               card_curve_medium_default_migrated->update();
-              global_preferences->sync();
+              preferences_changed = true;
             }
+            // The old preview-only switch saved On by default. Enable display
+            // chevrons only after the user opts in on this firmware.
+            if (!id(subpage_chevron_default_off_migrated)) {
+              id(subpage_chevrons_enabled).turn_off();
+              id(subpage_chevron_default_off_migrated) = true;
+              subpage_chevron_default_off_migrated->update();
+              preferences_changed = true;
+            }
+            if (preferences_changed) global_preferences->sync();
     - priority: -100
       then:
         - lambda: |-
@@ -456,7 +470,7 @@ switch:
     internal: true
     id: subpage_chevrons_enabled
     optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
+    restore_mode: RESTORE_DEFAULT_OFF
     entity_category: config
     icon: "mdi:chevron-right"
     web_server:
@@ -620,6 +634,21 @@ switch:
       - script.execute: photo_metadata_refresh_subscription
     on_turn_off:
       - script.execute: photo_metadata_refresh_subscription
+
+  - platform: template
+    name: "${entity_screen_saver_slideshow_progress}"
+    internal: true
+    id: screensaver_slideshow_progress
+    optimistic: true
+    restore_mode: RESTORE_DEFAULT_OFF
+    icon: "mdi:progress-clock"
+    entity_category: config
+    web_server:
+      sorting_group_id: sg_screensaver
+    on_turn_on:
+      - script.execute: camera_screensaver_render_slideshow_progress
+    on_turn_off:
+      - script.execute: camera_screensaver_render_slideshow_progress
 
   - platform: template
     name: "${entity_screen_saver_hide_cover_art_external_input}"
