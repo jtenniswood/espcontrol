@@ -51,6 +51,21 @@ inline bool parse(const std::string &value, std::vector<Element> &output) {
         if (prominence != "normal" && prominence != "subtle") return false;
         item.subtle = prominence == "subtle";
       }
+      if (!raw["dateParts"].isUnbound()) {
+        if (item.type != "date" || !raw["dateParts"].is<JsonArrayConst>()) return false;
+        const auto list = raw["dateParts"].as<JsonArrayConst>();
+        DateParts parts{};
+        if (list.size() == 0 || list.size() > parts.size()) return false;
+        size_t index = 0;
+        for (JsonVariantConst value : list) {
+          if (!value.is<const char *>()) return false;
+          const JsonString name = value.as<JsonString>();
+          const auto part = date_part_from_name({name.c_str(), name.size()});
+          if (part == DatePart::None || std::find(parts.begin(), parts.end(), part) != parts.end()) return false;
+          parts[index++] = part;
+        }
+        item.date_parts = parts;
+      }
       for (const auto &other : items) if (other.id == item.id) return false;
       items.push_back(std::move(item));
     }

@@ -583,6 +583,10 @@ inline std::string image_card_options_normalized(const std::string &options,
       append("image_modal_refresh_trigger", trigger);
     }
   }
+  if (cfg_option_token_present(options, CARD_CONTRACT_OPTION_NAME_WEATHER_RADAR)) {
+    if (!out.empty()) out += ",";
+    out += CARD_CONTRACT_OPTION_NAME_WEATHER_RADAR;
+  }
   return out;
 }
 

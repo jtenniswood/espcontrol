@@ -36,6 +36,28 @@ globals:
     type: bool
     initial_value: 'false'
 
+  - id: camera_screensaver_slideshow_timing
+    type: espcontrol::PhotoSlideshowProgress
+  - id: camera_screensaver_slideshow_subscribed_entity
+    type: std::string
+  - id: camera_screensaver_slideshow_subscribed_generation
+    type: uint32_t
+    initial_value: '0'
+  - id: camera_screensaver_slide_state
+    type: std::string
+  - id: camera_screensaver_requested_slide
+    type: std::string
+  - id: camera_screensaver_visible_slide
+    type: std::string
+
+text_sensor:
+  - platform: template
+    name: "${entity_screen_saver_slideshow_source}"
+    id: camera_screensaver_slideshow_source
+    internal: true
+    entity_category: diagnostic
+    update_interval: never
+
 artwork_image:
   - url: "https://placehold.co/1x1/000000/000000.jpg"
     id: camera_screensaver_downloaded_image
@@ -102,6 +124,8 @@ artwork_image:
             - lvgl.widget.hide: camera_screensaver_unavailable
             - lvgl.widget.hide: camera_screensaver_loading
             - lvgl.widget.show: camera_screensaver_image
+            - lambda: 'id(camera_screensaver_visible_slide) = id(camera_screensaver_requested_slide);'
+            - script.execute: camera_screensaver_render_slideshow_progress
     on_error:
       - lambda: |-
           if (!id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::CAMERA)) return;
@@ -129,6 +153,8 @@ artwork_image:
 interval:
   - interval: 1s
     then:
+      - script.execute: camera_screensaver_refresh_slideshow_subscription
+      - script.execute: camera_screensaver_render_slideshow_progress
       - if:
           condition:
             lambda: |-
@@ -177,8 +203,103 @@ lvgl:
                 text_color: 0xFFFFFF
                 text_font: ${label_font}
                 hidden: true
+            - arc:
+                id: camera_screensaver_slideshow_ring
+                align: TOP_RIGHT
+                x: -12
+                y: 12
+                width: 28
+                height: 28
+                start_angle: 0
+                end_angle: 360
+                rotation: 270
+                min_value: 0
+                max_value: 120
+                value: 0
+                adjustable: false
+                clickable: false
+                hidden: true
+                arc_width: 3
+                arc_color: 0x000000
+                arc_opa: 65%
+                indicator:
+                  arc_width: 3
+                  arc_color: 0xFFFFFF
 
 script:
+  - id: camera_screensaver_refresh_slideshow_subscription
+    mode: restart
+    then:
+      - lambda: |-
+          // Discover the selected Companion image even while the panel shows its dashboard.
+          const auto &configured = id(screensaver_camera_entity).state;
+          const std::string entity = ha_api_state_connected() && configured.rfind("image.", 0) == 0
+              ? configured : std::string{};
+          const uint32_t generation = entity.empty() ? 0 : ha_subscription_generation();
+          auto &subscribed = id(camera_screensaver_slideshow_subscribed_entity);
+          auto &subscribed_generation = id(camera_screensaver_slideshow_subscribed_generation);
+          if (entity == subscribed && generation == subscribed_generation) return;
+
+          void *const owner = &subscribed;
+          ha_release_callbacks_for_owner(owner);
+          subscribed = entity;
+          subscribed_generation = generation;
+          id(camera_screensaver_slideshow_timing) = {};
+          if (!id(camera_screensaver_slideshow_source).state.empty())
+            id(camera_screensaver_slideshow_source).publish_state("");
+          if (entity.empty()) return;
+          {
+            HaCallbackOwnerScope scope(owner);
+            const bool registered = ha_subscribe_attribute(entity, "espcontrol_slideshow_timing",
+                [entity, generation](esphome::StringRef value) {
+                  if (!ha_api_state_connected() || generation != ha_subscription_generation() ||
+                      entity != id(screensaver_camera_entity).state ||
+                      entity != id(camera_screensaver_slideshow_subscribed_entity) ||
+                      generation != id(camera_screensaver_slideshow_subscribed_generation)) return;
+                  const std::string attribute = string_ref_limited(value, 96);
+                  auto &timing = id(camera_screensaver_slideshow_timing);
+                  timing = espcontrol::PhotoSlideshowProgress::parse(attribute);
+                  // The Companion still identifies itself with "off" when paused.
+                  const std::string source = attribute == "off" || timing.interval != 0
+                      ? entity : std::string{};
+                  if (source != id(camera_screensaver_slideshow_source).state)
+                    id(camera_screensaver_slideshow_source).publish_state(source);
+                  id(camera_screensaver_render_slideshow_progress).execute();
+                }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+            if (!registered) {
+              subscribed.clear();
+              subscribed_generation = 0;
+              return;
+            }
+          }
+          ha_reannounce_state_subscriptions();
+
+  - id: camera_screensaver_render_slideshow_progress
+    mode: restart
+    then:
+      - lambda: |-
+          auto *ring = id(camera_screensaver_slideshow_ring);
+          if (!ring) return;
+          int progress = -1;
+          if (id(screensaver_slideshow_progress).state &&
+              id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::CAMERA) &&
+              id(camera_screensaver_image_available) && !id(camera_screensaver_entity_unavailable) &&
+              ha_api_state_connected() &&
+              id(camera_screensaver_subscribed_generation) == ha_subscription_generation() &&
+              id(camera_screensaver_slideshow_subscribed_generation) == ha_subscription_generation() &&
+              id(camera_screensaver_slideshow_source).state == id(screensaver_camera_entity).state) {
+            const auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
+            if (now.is_valid()) {
+              progress = id(camera_screensaver_slideshow_timing).progress(
+                  now.timestamp, id(camera_screensaver_visible_slide));
+            }
+          }
+          const bool hidden = progress < 0;
+          if (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ring) != hidden)
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ring, hidden);
+          if (!hidden && lv_arc_get_value(ring) != progress)
+            lv_arc_set_value(ring, progress);
+
   - id: camera_screensaver_reset_photo
     then:
       - lambda: |-
@@ -216,10 +337,13 @@ script:
   - id: camera_screensaver_config_changed
     mode: restart
     then:
+      - script.execute: camera_screensaver_refresh_slideshow_subscription
       - lambda: |-
           id(camera_screensaver_reset_photo).execute();
           ha_release_callbacks_for_owner(&id(camera_screensaver_subscribed_entity));
+          id(camera_screensaver_visible_slide).clear();
           id(camera_screensaver_downloaded_image)->cancel_update();
+          id(camera_screensaver_render_slideshow_progress).execute();
       - globals.set: { id: camera_screensaver_subscribed_entity, value: '""' }
       - globals.set: { id: camera_screensaver_subscribed_generation, value: '0' }
       - globals.set: { id: camera_screensaver_image_available, value: 'false' }
@@ -296,6 +420,7 @@ script:
                   ha_release_callbacks_for_owner(camera_owner);
                   id(camera_screensaver_subscribed_entity) = entity;
                   id(camera_screensaver_subscribed_generation) = subscription_generation;
+                  id(camera_screensaver_slide_state).clear();
                   id(camera_screensaver_access_token).clear();
                   id(camera_screensaver_request_pending) = false;
                   id(camera_screensaver_entity_unavailable) = false;
@@ -325,6 +450,7 @@ script:
                         if (subscription_generation != ha_subscription_generation() ||
                             entity != id(screensaver_camera_entity).state) return;
                         const std::string value = string_ref_limited(state, 64);
+                        id(camera_screensaver_slide_state) = value;
                         id(camera_screensaver_entity_unavailable) =
                             value == "unavailable" || value == "unknown";
                         if (id(camera_screensaver_entity_unavailable)) {
@@ -332,6 +458,8 @@ script:
                           id(camera_screensaver_request_pending) = false;
                           id(camera_screensaver_reset_photo).execute();
                           id(camera_screensaver_image_available) = false;
+                          id(camera_screensaver_visible_slide).clear();
+                          id(camera_screensaver_render_slideshow_progress).execute();
                           id(camera_screensaver_show_unavailable).execute();
                           return;
                         }
@@ -369,7 +497,10 @@ script:
                   }
                   url = image_card_append_query_param(url, "time", static_cast<int>(millis()));
                   id(camera_screensaver_request_pending) = false;
-                  if (!url.empty()) id(camera_screensaver_downloaded_image)->request_update_url(url);
+                  if (!url.empty()) {
+                    id(camera_screensaver_requested_slide) = id(camera_screensaver_slide_state);
+                    id(camera_screensaver_downloaded_image)->request_update_url(url);
+                  }
                   return;
                 }
                 if (id(camera_screensaver_request_pending)) return;
@@ -483,4 +614,6 @@ script:
           id(camera_screensaver_image_available) = false;
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_image), true);
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_unavailable), false);
+      - lambda: 'id(camera_screensaver_visible_slide).clear();'
+      - script.execute: camera_screensaver_render_slideshow_progress
       - lvgl.widget.hide: camera_screensaver

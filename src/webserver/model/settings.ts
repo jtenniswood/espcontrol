@@ -426,6 +426,7 @@ export interface BackupPanelSettingsState {
   screensaverCameraEntity: string;
   screensaverMetadataEntity: string;
   metadataOverlay: boolean;
+  slideshowProgress: boolean | undefined;
   screensaverCameraImageMode: string;
   screensaverCameraDimming: number;
   mediaPlayerSleepPrevention: boolean;
@@ -560,9 +561,7 @@ export function normalizeBackupPanelSettings(
     temperatureDegreeSymbol: objectValue(settings, "temperature_degree_symbol") != null
       ? !!settings.temperature_degree_symbol
       : true,
-    subpageChevron: objectValue(settings, "subpage_chevron") != null
-      ? !!settings.subpage_chevron
-      : true,
+    subpageChevron: !!objectValue(settings, "subpage_chevron"),
     timezone: String(settings.timezone || current.timezone),
     temperatureUnit: normalizeTemperatureUnit(settings.temperature_unit),
     forecastOrder: normalizeForecastOrder(settings.forecast_order),
@@ -588,6 +587,7 @@ export function normalizeBackupPanelSettings(
     screensaverCameraEntity: String(settings.screensaver_camera_entity || ""),
     screensaverCameraDimming: normalizeScreensaverCameraDimming(settings.screensaver_camera_dimming),
     screensaverMetadataEntity: String(settings.screensaver_metadata_entity || ""),
+    slideshowProgress: typeof settings.slideshow_progress === "boolean" ? settings.slideshow_progress : undefined,
     metadataOverlay: objectValue(settings, "metadata_overlay") != null
       ? !!settings.metadata_overlay
       : String(settings.screensaver_metadata_entity || "").startsWith("sensor."),

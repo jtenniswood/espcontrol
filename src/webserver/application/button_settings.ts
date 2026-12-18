@@ -20,7 +20,7 @@ import type { CardEditorValidationController } from "../features/card_editor_val
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
 import type { ConfigPersistenceFeature } from "./config_post_api";
 import type { CardRegistry } from "./card_registry";
-import type { ConfigImageOptionsFeature } from "./config_image_options";
+import { isWeatherRadarCard, type ConfigImageOptionsFeature } from "./config_image_options";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
 import type { ConfigCodecFeature } from "./config_codec";
 import type { ApplicationLayoutState } from "./application_context";
@@ -191,7 +191,7 @@ export function createButtonSettingsFeature(
         container.innerHTML = "";
         var settingsModal: any = els.settingsOverlay ? els.settingsOverlay.querySelector(".sp-settings-modal") : null;
         if (settingsModal)
-            settingsModal.classList.remove("sp-card-type-picker-open", "sp-card-chooser-open");
+            settingsModal.classList.remove("sp-card-chooser-open");
         var c: any = ctx();
         if (isConfigLocked()) {
             hideSettingsOverlay();
@@ -304,7 +304,8 @@ export function createButtonSettingsFeature(
                 hasValue: hasValue,
             });
             function fieldHasValue(this: any) {
-                return hasValue ? hasValue(input.value) : Boolean(String(input.value || "").trim());
+                const value = entityValue(input);
+                return hasValue ? hasValue(value) : Boolean(value.trim());
             }
             function maybeClearError(this: any) {
                 if (!isActive || isActive()) {
@@ -345,16 +346,16 @@ export function createButtonSettingsFeature(
         }
         function validateSettingsDraft(this: any) {
             var validation: any = cardEditorValidationController.validateRequiredFields(requiredFields.map(function (this: any, rule?: any) {
-                var value: any = String(rule.input.value || "").trim();
+                const value = entityValue(rule.input);
                 return {
-                    value: rule.input.value,
+                    value,
                     active: !rule.isActive || rule.isActive(),
-                    present: rule.allowEmpty && !value
+                    present: rule.allowEmpty && !value.trim()
                         ? true
                         : rule.hasValue
-                            ? Boolean(rule.hasValue(rule.input.value))
+                            ? Boolean(rule.hasValue(value))
                             : rule.isValid
-                                ? Boolean(value && rule.isValid(value))
+                                ? Boolean(value.trim() && rule.isValid(value))
                                 : undefined,
                 };
             }));
@@ -365,12 +366,12 @@ export function createButtonSettingsFeature(
                     clearFieldError(rule.input);
                     continue;
                 }
-                var value: any = String(rule.input.value || "").trim();
-                if (!value && rule.allowEmpty)
+                const value = entityValue(rule.input);
+                if (!value.trim() && rule.allowEmpty)
                     continue;
                 var isPresent: any = rule.hasValue
-                    ? rule.hasValue(rule.input.value)
-                    : Boolean(value);
+                    ? rule.hasValue(value)
+                    : Boolean(value.trim());
                 if (isPresent && (!rule.isValid || rule.isValid(value))) {
                     clearFieldError(rule.input);
                     continue;
@@ -521,9 +522,10 @@ export function createButtonSettingsFeature(
         }
         function bindField(this: any, input?: any, field?: any, rerender?: any) {
             function syncValue(this: any) {
-                if (b[field] === input.value)
+                const value = entityValue(input);
+                if (b[field] === value)
                     return;
-                b[field] = input.value;
+                b[field] = value;
                 markDraftDirty();
                 if (field === "sensor") syncSupportingInformation?.();
                 if (rerender)
@@ -777,7 +779,8 @@ export function createButtonSettingsFeature(
             });
         }
         var isNewDraftWithoutType: any = isNewDraft && !state.settingsDraft?.typeSelected;
-        var rawTypeDef: any = isNewDraftWithoutType ? null : (cardRegistry.definitions[b.type || ""] || cardRegistry.definitions[""]);
+        const editorType = isWeatherRadarCard(b) ? "weather" : b.type || "";
+        var rawTypeDef: any = isNewDraftWithoutType ? null : (cardRegistry.definitions[editorType] || cardRegistry.definitions[""]);
         var typeDef: any = rawTypeDef;
         {
             var selectedTypeKey: any = isNewDraftWithoutType

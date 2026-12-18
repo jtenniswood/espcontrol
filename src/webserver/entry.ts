@@ -188,7 +188,7 @@ function registerCards(context: ApplicationContext) {
     coverLikeCards.register,
     context.configuration.accessClimateAlarm,
   );
-  registerImageCardTypes(
+  const renderImageSettings = registerImageCardTypes(
     registry,
     context.configuration.imageOptions,
     fields,
@@ -218,7 +218,9 @@ function registerCards(context: ApplicationContext) {
   registerSwitchCardTypes(registry, context.configuration.confirmationOptions, lightCards, fields);
   registerTimezoneCardTypes(registry, context.configuration.dateTimeOptions, context.dom.document, fields);
   registerVacuumCardTypes(registry, context.configuration.robotOptions, fields, cardUi);
-  const weatherCards = registerWeatherCardTypes(registry, context.configuration.weatherOptions, context.controllers.clockBarState, fields, cardUi);
+  const weatherCards = registerWeatherCardTypes(
+    registry, context.configuration.weatherOptions, context.controllers.clockBarState, fields, cardUi, renderImageSettings,
+  );
   registerWeatherForecastCardTypes(registry, weatherCards, context.controllers.clockBarState, fields);
   registerWebhookCardTypes(registry, context.configuration.webhookOptions, fields, cardUi);
   return lightCards;

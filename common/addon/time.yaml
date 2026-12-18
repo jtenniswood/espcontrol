@@ -468,8 +468,12 @@ script:
       - lambda: |-
           auto now = panel_time_or_fallback(id(panel_time).now(),
                                             id(homeassistant_time).now());
+          const bool valid = now.is_valid();
+          espcontrol::clockbar::set_date(valid
+              ? espcontrol::clockbar::LocalDate{now.day_of_month, now.month, now.year}
+              : espcontrol::clockbar::LocalDate{});
           bool use_12h = id(clock_format_12h);
-          if (now.is_valid()) {
+          if (valid) {
             static char date_buf[16];
             snprintf(date_buf, sizeof(date_buf), "%04d-%02d-%02d",
                      now.year, now.month, now.day_of_month);

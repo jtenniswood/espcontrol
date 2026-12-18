@@ -120,9 +120,35 @@ test("clock bar discovery retries startup responses and reads the saved layout",
   let calls = 0; const delays = [];
   const responses = [new Response("Starting", { status: 503 }), new Response('{"clock_bar":{"version":1}}'), new Response("Starting", { status: 503 }), new Response('{"clock_bar":{"version":1}}'), new Response('{"version":1,"items":[]}')];
   const result = await loadEditableClockBarLayout(async () => responses[calls++], async ms => { delays.push(ms); });
-  assert.deepEqual(result, { version: 1, items: [] });
+  assert.deepEqual(result, { layout: { version: 1, items: [] }, dateSupported: false, datePartsSupported: false });
   assert.deepEqual(delays, [2000, 2000]);
 });
+test("clock bar discovery reads the advertised Date support and layout", async () => {
+  const { loadEditableClockBarLayout } = loadTypeScriptModule("src/webserver/application/clock_bar_post_api.ts");
+  const date = item("date", "middle");
+  const layout = { version: 1, items: [date] };
+  const result = await loadEditableClockBarLayout(async url => new Response(JSON.stringify(
+    url.endsWith("/capabilities") ? { clock_bar: { version: 1, date: true, date_parts: true } } : layout,
+  )));
+  assert.deepEqual(result, { layout, dateSupported: true, datePartsSupported: true });
+  assert.deepEqual(model.parseClockBarLayout(result.layout), layout);
+  assert.equal(model.isClockBarSensor(date.type), false);
+});
+test("custom date details round trip and invalidate stale live readings", () => {
+  const { clockBarPreviewReading, parseClockBarPreview } = loadTypeScriptModule("src/webserver/model/clock_bar_layout.ts");
+  const date = item("date", "middle");
+  const layout = { version: 1, items: [{ ...date, dateParts: ["year", "month", "day"] }] };
+  assert.deepEqual(model.parseClockBarLayout(JSON.stringify(layout)), layout);
+  const live = parseClockBarPreview({ layout: JSON.stringify(layout), screen_width: 480,
+    readings: [{ width: 75, text: "2026 Dec 18" }] });
+  assert.equal(clockBarPreviewReading(live, layout.items[0]).text, "2026 Dec 18");
+  assert.equal(clockBarPreviewReading(live, date), undefined);
+  assert.equal(clockBarPreviewReading(live, { ...date, dateParts: ["month", "year", "day"] }), undefined);
+  for (const dateParts of [[], ["year", "year"], ["weekday"], "year", [null], Array(1)])
+    assert.throws(() => model.parseClockBarLayout({ version: 1, items: [{ ...date, dateParts }] }));
+  assert.throws(() => model.parseClockBarLayout({ version: 1, items: [{ ...item(), dateParts: ["day"] }] }));
+});
+
 test("clock bar discovery stops after bounded startup retries and does not retry auth failures", async () => {
   const { loadEditableClockBarLayout } = loadTypeScriptModule("src/webserver/application/clock_bar_post_api.ts");
   let calls = 0;

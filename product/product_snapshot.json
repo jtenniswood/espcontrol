@@ -11,8 +11,8 @@
   "summary": {
     "deviceProfiles": 10,
     "cardTypes": 46,
-    "entityNames": 119,
-    "icons": 504,
+    "entityNames": 121,
+    "icons": 505,
     "structuralIcons": 28,
     "compatibilityFixtureGroups": 2
   },
@@ -6860,6 +6860,12 @@
             "label": "Trigger entity",
             "kind": "text",
             "omitDefault": true
+          },
+          {
+            "name": "weather_radar",
+            "label": "Weather Radar",
+            "kind": "flag",
+            "omitDefault": true
           }
         ],
         "normalization": {
@@ -6905,7 +6911,8 @@
             "image_modal_mode",
             "image_modal_refresh_mode",
             "image_modal_refresh_interval",
-            "image_modal_refresh_trigger"
+            "image_modal_refresh_trigger",
+            "weather_radar"
           ],
           "optionHook": "normalize_image_options"
         },
@@ -7970,6 +7977,32 @@
           "screen_saver__metadata_overlay",
           "screen_saver_metadata_overlay",
           "metadata_overlay_enabled"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_slideshow_source",
+        "domain": "text_sensor",
+        "name": "Screen Saver: Slideshow Source",
+        "objectIds": [
+          "screen_saver__slideshow_source",
+          "screen_saver_slideshow_source",
+          "camera_screensaver_slideshow_source"
+        ],
+        "groups": [
+          "settings"
+        ]
+      },
+      {
+        "key": "screen_saver_slideshow_progress",
+        "domain": "switch",
+        "name": "Screen Saver: Slideshow Progress",
+        "objectIds": [
+          "screen_saver__slideshow_progress",
+          "screen_saver_slideshow_progress",
+          "screensaver_slideshow_progress"
         ],
         "groups": [
           "settings"
@@ -10218,6 +10251,11 @@
         "name": "Projector Off",
         "codepoint": "F1A23",
         "mdi": "projector-off"
+      },
+      {
+        "name": "QR Code",
+        "codepoint": "F0432",
+        "mdi": "qrcode"
       },
       {
         "name": "Recycle",

@@ -281,6 +281,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Printer 3D",                         "\U000F042B"},
     {"Projector",                          "\U000F042E"},
     {"Projector Off",                      "\U000F1A23"},
+    {"QR Code",                            "\U000F0432"},
     {"Recycle",                            "\U000F044C"},
     {"Remote Back",                        "\U000F030D"},
     {"Remote Desktop",                     "\U000F08B9"},
