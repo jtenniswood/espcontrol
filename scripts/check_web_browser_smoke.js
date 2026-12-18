@@ -4020,11 +4020,15 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
       for (const typeValue of typeOptions) {
         await typeSelect.selectOption(typeValue);
         await assertGrouped(`${cardOption.label} / ${typeValue || "default"}`);
-        if (cardOption.value === "weather" && typeValue) {
+        if (cardOption.value === "weather" && typeValue === "radar") {
+          assert.strictEqual(await cardSettings.count(), 1, `${label}: Radar groups its image options in Card Settings`);
+          assert.strictEqual(await cardSettings.getByLabel("Image fit", { exact: true }).count(), 1,
+            `${label}: Radar Card Settings should include Image fit`);
+        } else if (cardOption.value === "weather" && typeValue) {
           assert.strictEqual(
             await cardSettings.count(),
             0,
-            `${label}: Weather ${typeValue} forecast should not show empty Card Settings`,
+            `${label}: Weather ${typeValue} should omit empty Card Settings`,
           );
         }
       }
