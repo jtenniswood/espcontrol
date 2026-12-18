@@ -1,0 +1,259 @@
+# Home Assistant image popups share the text notification's display hold and timer.
+select:
+  - platform: template
+    id: notification_image_fit
+    name: "${entity_notification_image_fit}"
+    entity_category: config
+    options:
+      - "Fit"
+      - "Fill"
+    initial_option: "Fit"
+    optimistic: true
+    restore_value: true
+
+artwork_image:
+  - url: "http://127.0.0.1/none.jpg"
+    id: image_notification_image
+    format: AUTO
+    type: RGB565
+    byte_order: LITTLE_ENDIAN
+    buffer_size: 65536
+    allow_insecure_local_urls: true
+    priority: MODAL
+    p4_pipeline: MODAL
+    on_download_finished:
+      - lambda: |-
+          auto &popup = notification_popup();
+          if (popup.show_image()) {
+            id(notification_present).execute();
+          } else if (popup.image_ready()) {
+            id(image_notif_caption).execute();
+            image_card_set_widget_source(id(image_notif_modal_image), id(image_notification_image));
+          }
+    on_error:
+      - lambda: |-
+          if (notification_popup().fallback()) id(notification_present).execute();
+
+script:
+  - id: image_notif_request_entity
+    parameters:
+      entity_id: string
+    then:
+      - lambda: |-
+          const auto entity = navigation_trim(entity_id);
+          auto proxy = image_card_entity_proxy_path(entity);
+          const auto object_start = entity.find('.') + 1;
+          if (proxy.empty() || object_start == entity.size() ||
+              entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", object_start) != std::string::npos ||
+              id(cover_art_home_assistant_base_url).empty() ||
+              !ha_internal_heap_available("notification image lookup")) {
+            id(image_notif_request).execute("", false);
+            return;
+          }
+
+          const bool requested = espcontrol::ha::read_state_once(
+              &notification_popup(), entity, "access_token",
+              [proxy = std::move(proxy)](esphome::StringRef token_ref) {
+                id(image_notif_entity_timeout).stop();
+                const auto token = string_ref_limited(token_ref, 64);
+                const bool valid = !token.empty() && token.size() == token_ref.size() &&
+                    token.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos;
+                id(image_notif_request).execute(valid ? image_card_proxy_path_with_token(proxy, token) : "", valid);
+              });
+          if (requested) id(image_notif_entity_timeout).execute();
+          else id(image_notif_request).execute("", false);
+
+  - id: image_notif_entity_timeout
+    mode: restart
+    then:
+      - delay: 5s
+      - lambda: |-
+          espcontrol::ha::cancel_state_read(&notification_popup());
+          id(image_notif_request).execute("", false);
+
+  - id: image_notif_request
+    parameters:
+      image_url: string
+      refine_jpeg: bool
+    then:
+      - lambda: |-
+          auto &popup = notification_popup();
+          if (!popup.loading_image()) return;
+          auto *img = id(image_notification_image);
+          const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
+          int modal_w = 0, modal_h = 0;
+          image_card_limit_target_size(layout.panel_w, layout.panel_h, &modal_w, &modal_h);
+          const auto request = notification_image_target_size(modal_w, modal_h);
+          int target_w = request.width, target_h = request.height;
+          #if ESPHOME_VERSION_CODE < VERSION_CODE(2026, 4, 0)
+          target_w = layout.panel_w;
+          target_h = layout.panel_h;
+          #endif
+          auto url = notification_image_url(id(cover_art_home_assistant_base_url), image_url);
+          if (url.empty() || !image_card_memory_available(nullptr, "notification", target_w, target_h)) {
+            if (popup.fallback()) id(notification_present).execute();
+            return;
+          }
+          // Request enough source pixels for the sharp pass. The preview
+          // still uses the smaller target, and JPEGs reuse the same transfer.
+          const bool preview = refine_jpeg && (layout.panel_w > target_w || layout.panel_h > target_h);
+          url = image_card_sized_url(url, preview ? layout.panel_w : request.width,
+                                          preview ? layout.panel_h : request.height);
+          img->set_target_size(target_w, target_h);
+          img->set_fit_background_color(current_theme().overlay);
+          img->set_resize_mode(popup.fit ? esphome::artwork_image::ImageResizeMode::FIT
+                                         : esphome::artwork_image::ImageResizeMode::COVER);
+          const int max_source_side = preview ? std::max(layout.panel_w, layout.panel_h)
+                                              : std::max(request.width, request.height);
+          if (img->request_update_url(url, max_source_side).empty()) {
+            if (popup.fallback()) id(notification_present).execute();
+          } else {
+            if (preview) img->retain_jpeg_for_refinement();
+            image_card_preempt_active_tile_for_modal();
+          }
+
+  - id: image_notif_refine
+    mode: restart
+    then:
+      # Let LVGL draw the preview before the next decode starts.
+      - delay: 150ms
+      - lambda: |-
+          auto *img = id(image_notification_image);
+          if (!notification_popup().image_ready() || !img->has_refinable_jpeg()) return;
+          const auto layout = control_modal_calc_layout(icon_width_compensation_percent());
+          if ((layout.panel_w <= img->get_width() && layout.panel_h <= img->get_height()) ||
+              !image_card_memory_available(nullptr, "notification detail", layout.panel_w, layout.panel_h) ||
+              !img->request_jpeg_refinement(layout.panel_w, layout.panel_h)) {
+            img->discard_refinable_jpeg();
+          }
+
+  - id: image_notif_caption
+    then:
+      - lambda: |-
+          const auto &popup = notification_popup();
+          const bool has_title = !popup.title.empty();
+          const bool has_message = !popup.message.empty();
+          lv_label_set_display_text(id(image_notif_modal_title), popup.title.c_str());
+          lv_label_set_display_text(id(image_notif_modal_title_shadow), popup.title.c_str());
+          lv_label_set_display_text(id(image_notif_modal_message), popup.message.c_str());
+          lv_label_set_display_text(id(image_notif_modal_message_shadow), popup.message.c_str());
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_title_row), !has_title);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(image_notif_modal_message_row), !has_message);
+          auto *caption = id(image_notif_modal_caption);
+          espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(caption, !has_title && !has_message);
+          lv_obj_set_style_pad_row(caption, has_title && has_message ? 6 : 0, LV_PART_MAIN);
+          for (auto *title : {id(image_notif_modal_title), id(image_notif_modal_title_shadow)}) {
+            lv_obj_set_style_transform_pivot_y(title, has_message ? 0 : lv_pct(100), LV_PART_MAIN);
+            apply_text_width_compensation(title);
+          }
+          apply_text_width_compensation(id(image_notif_modal_message));
+          apply_text_width_compensation(id(image_notif_modal_message_shadow));
+          if (popup.fit) {
+            auto *img = id(image_notification_image);
+            #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
+            auto *dsc = img->get_lv_image_dsc();
+            #else
+            auto *dsc = img->get_lv_img_dsc();
+            #endif
+            auto accent = espcontrol::cover_art::darken_accent_color(
+                espcontrol::cover_art::extract_accent_color_rgb565(
+                    dsc ? dsc->data : nullptr, img->get_width(), img->get_height(),
+                    img->is_big_endian(), img->get_content_offset_x(),
+                    img->get_content_offset_y(), img->get_content_width(),
+                    img->get_content_height()));
+            if (accent.valid) {
+              img->set_fit_background_color((uint32_t(accent.red) << 16) |
+                                            (uint32_t(accent.green) << 8) | uint32_t(accent.blue));
+            }
+          }
+
+api:
+  actions:
+    - action: send_image_entity_notification
+      description: Show a Home Assistant image or camera entity using the panel's Notification image fit setting.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+      then:
+        - lambda: |-
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute("", "", "", 0, true, true, entity_id, fit, true, false, true);
+    - action: send_image_entity_notification_with_title
+      description: Show a Home Assistant image or camera snapshot with a title.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+        title:
+          type: string
+          description: Heading to display with the image.
+      then:
+        - lambda: |-
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, "", "", 0, true, true, entity_id, fit, true, false, true);
+    - action: send_image_entity_notification_with_caption
+      description: Show a Home Assistant image or camera snapshot with a title and message, using the panel's Notification image fit setting.
+      variables:
+        entity_id:
+          type: string
+          description: The entity ID of the image or camera.
+          example: "image.front_door"
+        title:
+          type: string
+          description: Heading to display with the image. Use an empty string to omit it.
+        message:
+          type: string
+          default: ""
+          description: Message to display with the image.
+      then:
+        - lambda: |-
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, message, "", 0, true, true, entity_id, fit, true, false, true);
+    - action: send_image_url_notification
+      description: Show an image from a URL with a title and message, using the panel's Notification image fit and timeout settings.
+      variables:
+        image_url:
+          type: string
+          description: The HTTP or HTTPS image URL, or a path on the configured Home Assistant artwork server.
+          example: "/local/front-door.jpg"
+        title: string
+        message: string
+      then:
+        - lambda: |-
+            const bool fit = id(notification_image_fit).current_option() != "Fill";
+            id(notification_receive).execute(title, message, "", 0, true, true, image_url, fit, false, false, true);
+    - action: send_image_notification
+      description: Show an image notification with a sizing mode and message ID, using the panel's Notification timeout setting.
+      variables:
+        image_url: string
+        title: string
+        message: string
+        image_sizing:
+          type: string
+          description: Use fit to show the whole image or fill to crop it to the panel. Cover also fills the panel.
+          example: "fit"
+        message_id: string
+      then:
+        - lambda: |-
+            id(notification_receive).execute(title, message, message_id, 0, true, true, image_url, image_sizing == "fit", false, false, true);
+    - action: send_expiring_image_notification
+      description: Show an image notification with a timeout for this message.
+      variables:
+        image_url: string
+        title: string
+        message: string
+        image_sizing:
+          type: string
+          description: Use fit to show the whole image or fill to crop it to the panel. Cover also fills the panel.
+          example: "fit"
+        timeout:
+          type: int
+          description: Seconds to show this notification. Use 0 to keep it visible until dismissed.
+          example: "5"
+        message_id: string
+      then:
+        - lambda: |-
+            id(notification_receive).execute(title, message, message_id, timeout, false, true, image_url, image_sizing == "fit", false, false, true);

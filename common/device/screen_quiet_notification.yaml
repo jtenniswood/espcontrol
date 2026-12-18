@@ -1,0 +1,16 @@
+api:
+  actions:
+    - action: send_quiet_notification
+      description: Briefly show text on an awake, unlocked display.
+      variables:
+        message: string
+        title: string
+      then:
+        - lambda: |-
+            if (!valid_notification_text(title, message) || !notification_display_allowed(
+                    id(espcontrol_app).display(), false, screen_lock_enabled(),
+                    alarm_display_takeover_active(),
+                    id(connectivity_setup_display_active) || id(ha_connection_warning_active),
+                    lv_scr_act() == id(loading_page)->obj)) return;
+            id(notification_receive).execute(title, message, "", QUIET_NOTIFICATION_SECONDS, false,
+                false, "", false, false, false, false);

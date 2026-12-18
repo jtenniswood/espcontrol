@@ -194,6 +194,33 @@ int main() {
   deliver(connection, ctx);
   assert((ctx.calls == std::vector<int>{1, 5}));
   ha::set_subscription_maintenance(nullptr);
+  // An on-demand read may target an entity with no subscribed cards.
+  connection->removed = false;
+  int read_owner = 0;
+  size_t one_shot_deliveries = 0;
+  const auto received = [&](Text state) {
+    assert(state.size() == 4 && std::memcmp(state.c_str(), "live", state.size()) == 0);
+    ++one_shot_deliveries;
+  };
+  const auto native_count_before_read = server.subscriptions.size();
+  const auto request_count = connection->requests.size();
+  const auto disconnects = connection->disconnects;
+  assert(ha::read_state_once(&read_owner, "image.front_door", "access_token", received));
+  assert(connection->requests.size() == request_count + 1);
+  assert(connection->requests.back() == std::make_pair(std::string("image.front_door"), std::string("access_token")));
+  assert(!ha::read_state_once(&read_owner, "camera.back_door", "access_token", received));
+  deliver(other_connection, ctx, "image.front_door", "access_token");
+  deliver(connection, ctx, "image.front_door", "entity_picture");
+  assert(one_shot_deliveries == 0);
+  deliver(connection, ctx, "image.front_door", "access_token");
+  deliver(connection, ctx, "image.front_door", "access_token");
+  assert(one_shot_deliveries == 1);
+  assert(ha::read_state_once(&read_owner, "camera.back_door", "access_token", received));
+  ha::cancel_state_read(&read_owner);
+  deliver(connection, ctx, "camera.back_door", "access_token");
+  ha::maintain_subscriptions();
+  assert(one_shot_deliveries == 1 && connection->disconnects == disconnects);
+  assert(server.subscriptions.size() == native_count_before_read);
   esphome::api::global_api_server = nullptr;
   ha::maintain_subscriptions();
   assert(ha::native_lookup::owner().bytes() == 0 && fake_esphome_allocator::external_pointers.empty());
