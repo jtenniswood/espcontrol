@@ -340,3 +340,11 @@ lock_unlocked=Odomknuté
 speakers_ungrouped=Nezoskupené
 presence_detected=Zistené
 presence_clear=Voľné
+
+# Notification card
+notification=Oznámenie
+information=Informácia
+warning=Varovanie
+alert=Výstraha
+acknowledge=Potvrdiť
+no_notifications=Žiadne oznámenia

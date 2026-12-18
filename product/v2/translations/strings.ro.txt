@@ -340,3 +340,11 @@ lock_unlocked=Descuiat
 speakers_ungrouped=Negrupat
 presence_detected=Detectat
 presence_clear=Liber
+
+# Notification card
+notification=Notificare
+information=Informație
+warning=Avertisment
+alert=Alertă
+acknowledge=Confirmă
+no_notifications=Nicio notificare

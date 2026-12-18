@@ -340,3 +340,11 @@ lock_unlocked=Nyitva
 speakers_ungrouped=Nincs csoportban
 presence_detected=Észlelve
 presence_clear=Szabad
+
+# Notification card
+notification=Értesítés
+information=Információ
+warning=Figyelmeztetés
+alert=Riasztás
+acknowledge=Nyugtázás
+no_notifications=Nincsenek értesítések

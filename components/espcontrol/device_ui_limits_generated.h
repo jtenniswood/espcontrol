@@ -51,6 +51,7 @@ inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
     {"weather_forecast", true},
     {"flights", true},
     {"gpio_relay", true},
+    {"notification", true},
 };
 
 inline constexpr DeviceUiLimits DEVICE_UI_PROFILES[] = {

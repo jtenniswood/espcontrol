@@ -55,3 +55,4 @@ This generated reference lists stable setup facts from the shared card contract.
 | Weather Forecast | weather_forecast | weather | Yes | Own picker item | None | Hidden |
 | Flights | flights | sensor | Yes | Own picker item | Area view: current, entered, exited; Title source: view, sensor; Icon source: auto, custom | Visible |
 | GPIO Relay | gpio_relay | None | Yes | Own picker item | Mode: switch, push | Visible |
+| Notification | notification | sensor, text_sensor, binary_sensor | Yes | Own picker item | Level Attribute; Message Attribute; Acknowledge Action | Visible |

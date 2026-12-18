@@ -159,6 +159,12 @@ class CardEmitter {
         return pair(config.entity) && attributes(config.entity,
             {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"}) &&
                (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
+      case Driver::NOTIFICATION: {
+        const auto level = notification_card_level_attribute(config.options);
+        const auto message = notification_card_message_attribute(config.options);
+        return pair(config.entity) && pair(config.entity, level.c_str()) &&
+               (message.empty() || pair(config.entity, message.c_str()));
+      }
       case Driver::FLIGHTS:
         return !starts(config.entity, "sensor.") ||
                (pair(config.entity) && pair(config.entity, "friendly_name"));

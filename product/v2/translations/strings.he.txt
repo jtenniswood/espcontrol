@@ -341,3 +341,11 @@ lock_unlocked=לא נעול
 speakers_ungrouped=לא מקובץ
 presence_detected=זוהה
 presence_clear=פנוי
+
+# Notification card
+notification=התראה
+information=מידע
+warning=אזהרה
+alert=התראה
+acknowledge=אישור
+no_notifications=אין התראות

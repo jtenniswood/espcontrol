@@ -340,3 +340,11 @@ lock_unlocked=Olåst
 speakers_ungrouped=Ogrupperad
 presence_detected=Upptäckt
 presence_clear=Fritt
+
+# Notification card
+notification=Avisering
+information=Information
+warning=Varning
+alert=Larm
+acknowledge=Bekräfta
+no_notifications=Inga aviseringar

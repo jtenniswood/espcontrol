@@ -340,3 +340,11 @@ lock_unlocked=Ontgrendeld
 speakers_ungrouped=Niet gegroepeerd
 presence_detected=Gedetecteerd
 presence_clear=Vrij
+
+# Notification card
+notification=Melding
+information=Informatie
+warning=Waarschuwing
+alert=Alarm
+acknowledge=Bevestigen
+no_notifications=Geen meldingen
