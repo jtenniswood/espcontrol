@@ -308,11 +308,11 @@ void profile(const DeviceUiLimits &limits) {
   subs.send("sensor.temp","","1.2345");
   assert(std::strcmp(read_basic_card(invalid_precision,{17,0},state).number,"1.235")==0);
   ++subs.generation;assert(!read_basic_card(definition,{17,0},state).numeric);
-  Fixture unsupported(limits, "calendar.room;Family Calendar;Auto;Auto;;;family_calendar;;calendar_view=day");
+  Fixture unsupported(limits, "calendar.room;Future Card;Auto;Auto;;;future_card;;calendar_view=day");
   assert(prepare_basic_card(unsupported.store, 0, definition));
-  assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Family Calendar");
+  assert(definition.kind == BasicCardKind::EMPTY && definition.label == "Future Card");
   assert(definition.entity.empty() && !definition.ha_input && !definition.confirmation);
-  assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "family_calendar");
+  assert(unsupported.store.field(*unsupported.store.card(0), CardField::TYPE) == "future_card");
   assert(unsupported.store.source_size() == unsupported.size);
   assert(std::memcmp(unsupported.store.source_document(), unsupported.document.data(), unsupported.size) == 0);
   Fixture toggle(limits,"light.test;;Lightbulb;Lightbulb;sensor.temp;%;;2;");assert(prepare_basic_card(toggle.store,0,definition));assert(definition.kind==BasicCardKind::TOGGLE);
