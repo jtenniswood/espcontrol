@@ -20,7 +20,7 @@ import type { CardEditorValidationController } from "../features/card_editor_val
 import type { CardEditorSaveController } from "../features/card_editor_save_controller";
 import type { ConfigPersistenceFeature } from "./config_post_api";
 import type { CardRegistry } from "./card_registry";
-import type { ConfigImageOptionsFeature } from "./config_image_options";
+import { isWeatherRadarCard, type ConfigImageOptionsFeature } from "./config_image_options";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
 import type { ConfigCodecFeature } from "./config_codec";
 import type { ApplicationLayoutState } from "./application_context";
@@ -191,7 +191,7 @@ export function createButtonSettingsFeature(
         container.innerHTML = "";
         var settingsModal: any = els.settingsOverlay ? els.settingsOverlay.querySelector(".sp-settings-modal") : null;
         if (settingsModal)
-            settingsModal.classList.remove("sp-card-type-picker-open", "sp-card-chooser-open");
+            settingsModal.classList.remove("sp-card-chooser-open");
         var c: any = ctx();
         if (isConfigLocked()) {
             hideSettingsOverlay();
@@ -779,7 +779,8 @@ export function createButtonSettingsFeature(
             });
         }
         var isNewDraftWithoutType: any = isNewDraft && !state.settingsDraft?.typeSelected;
-        var rawTypeDef: any = isNewDraftWithoutType ? null : (cardRegistry.definitions[b.type || ""] || cardRegistry.definitions[""]);
+        const editorType = isWeatherRadarCard(b) ? "weather" : b.type || "";
+        var rawTypeDef: any = isNewDraftWithoutType ? null : (cardRegistry.definitions[editorType] || cardRegistry.definitions[""]);
         var typeDef: any = rawTypeDef;
         {
             var selectedTypeKey: any = isNewDraftWithoutType
