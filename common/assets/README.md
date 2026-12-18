@@ -10,6 +10,12 @@ original Pictogrammers codepoints. `mdi_icon_aliases.json` maps older reserved
 identifiers to compatible Pictogrammers glyphs, so saved layouts keep their
 icon selections. Several identifiers can share artwork.
 
+The shared font keeps the v2.18.1 circulation-pump depiction at the existing
+Water Pump slot (U+F058F). [The vendored outline](fonts/water-pump.svg) comes from
+[Google Material Symbols Outlined](https://github.com/google/material-design-icons/blob/10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7/symbols/web/water_pump/materialsymbolsoutlined/water_pump_24px.svg)
+under [Apache 2.0](fonts/material-symbols-LICENSE.txt). The generator scales and
+positions it for the shared font.
+
 ## Font style names
 
 Device fonts use functional style IDs instead of physical names such as
