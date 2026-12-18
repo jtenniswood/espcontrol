@@ -1,3 +1,4 @@
+import { createReorderableToggleRow } from "./ui_primitives";
 import { normalizeSupportingInformation } from "./card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
@@ -363,49 +364,13 @@ export function createConfigModalTabOptionsFeature(
             var tabIndex: any = tabs.indexOf(definition.value);
             var visible: any = tabIndex >= 0;
             var available: any = !config.tabAvailable || config.tabAvailable(b, definition.value);
-            var row: any = dependencies.document.createElement("div");
-            row.className = "sp-light-tab-row";
-            row.classList.toggle("sp-disabled", !available);
+            const { row, moveUp, moveDown, input } = createReorderableToggleRow(dependencies.document, {
+                id: helpers.idPrefix + config.idPrefix + definition.value,
+                label: definition.label,
+                checked: visible,
+                available,
+            });
             row.setAttribute("data-tab", definition.value);
-            row.draggable = available;
-            var controls: any = dependencies.document.createElement("div");
-            controls.className = "sp-light-tab-controls";
-            var drag: any = dependencies.document.createElement("button");
-            drag.type = "button";
-            drag.className = "sp-light-tab-drag mdi mdi-drag";
-            drag.setAttribute("aria-label", "Drag " + definition.label);
-            drag.tabIndex = -1;
-            var moveUp: any = dependencies.document.createElement("button");
-            moveUp.type = "button";
-            moveUp.className = "sp-light-tab-move mdi mdi-chevron-up";
-            moveUp.setAttribute("aria-label", "Move " + definition.label + " up");
-            var moveDown: any = dependencies.document.createElement("button");
-            moveDown.type = "button";
-            moveDown.className = "sp-light-tab-move mdi mdi-chevron-down";
-            moveDown.setAttribute("aria-label", "Move " + definition.label + " down");
-            moveUp.disabled = !available;
-            moveDown.disabled = !available;
-            controls.appendChild(drag);
-            controls.appendChild(moveUp);
-            controls.appendChild(moveDown);
-            row.appendChild(controls);
-            var label: any = dependencies.document.createElement("label");
-            label.className = "sp-light-tab-label";
-            label.htmlFor = helpers.idPrefix + config.idPrefix + definition.value;
-            label.textContent = definition.label;
-            row.appendChild(label);
-            var toggle: any = dependencies.document.createElement("label");
-            toggle.className = "sp-toggle";
-            var input: any = dependencies.document.createElement("input");
-            input.type = "checkbox";
-            input.id = helpers.idPrefix + config.idPrefix + definition.value;
-            input.checked = visible;
-            input.disabled = !available;
-            var track: any = dependencies.document.createElement("span");
-            track.className = "sp-toggle-track";
-            toggle.appendChild(input);
-            toggle.appendChild(track);
-            row.appendChild(toggle);
             input.addEventListener("change", function (this: any) {
                 if (!available)
                     return;

@@ -1,4 +1,4 @@
-import { createTypePickerOption } from "./ui_primitives";
+import { createReorderableToggleRow, createTypePickerOption } from "./ui_primitives";
 import { state } from "../state/app_instance";
 import { CLOCK_BAR_CATALOG, CLOCK_BAR_DATE_PARTS, CLOCK_BAR_MAX_ITEMS, DEFAULT_CLOCK_BAR_DATE_PARTS,
   createClockBarElement, isClockBarSensor,
@@ -84,50 +84,112 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     legend.className = "sp-field-label";
     legend.textContent = "Date details";
     const list = document.createElement("div");
+    list.className = "sp-light-tab-list";
     field.append(legend, list);
 
     const labels = { day: "Day", month: "Month", year: "Year" };
     const order = [...initial, ...CLOCK_BAR_DATE_PARTS.filter(part => !initial.includes(part))];
-    const rows = new Map(order.map(part => {
-      const row = document.createElement("div");
-      row.className = "sp-clockbar-date-row";
-      const label = document.createElement("label");
-      const checkbox = document.createElement("input");
-      checkbox.type = "checkbox";
-      checkbox.checked = initial.includes(part);
-      label.append(checkbox, labels[part]);
-      const up = moveButton(part, "up");
-      const down = moveButton(part, "down");
-      row.append(label, up, down);
-      return [part, { row, checkbox, up, down }];
-    }));
-
-    function moveButton(part: ClockBarDatePart, direction: "up" | "down") {
-      const label = "Move " + labels[part] + " " + direction;
-      const button = dependencies.createActionButton("sp-action-btn sp-cancel-btn", "", "chevron-" + direction, label);
-      button.title = label;
-      button.addEventListener("click", () => {
-        if (dependencies.locked() || state.clockBarLayoutSaving) return;
-        const index = order.indexOf(part);
-        const target = index + (direction === "up" ? -1 : 1);
-        [order[index], order[target]] = [order[target]!, part];
-        renderOrder();
-        const controls = rows.get(part)!;
-        (button.disabled ? controls[direction === "up" ? "down" : "up"] : button).focus();
+    const rows = order.map(part => {
+      const controls = createReorderableToggleRow(document, {
+        id: "sp-clockbar-date-" + part, label: labels[part], checked: initial.includes(part),
       });
-      return button;
+      controls.row.draggable = false;
+      controls.drag.draggable = true;
+      list.appendChild(controls.row);
+      return { part, ...controls };
+    });
+
+    const canReorder = () => !dependencies.locked() && !state.clockBarLayoutSaving;
+    function updateButtons() {
+      for (const { row, moveUp, moveDown } of rows) {
+        moveUp.disabled = !row.previousElementSibling;
+        moveDown.disabled = !row.nextElementSibling;
+      }
+    }
+    for (const { row, moveUp, moveDown } of rows) {
+      const move = (up: boolean) => {
+        const sibling = up ? row.previousElementSibling : row.nextElementSibling;
+        if (!sibling || !canReorder()) return;
+        list.insertBefore(row, up ? sibling : sibling.nextElementSibling);
+        updateButtons();
+        const button = up ? moveUp : moveDown;
+        (button.disabled ? (up ? moveDown : moveUp) : button).focus();
+      };
+      moveUp.addEventListener("click", () => move(true));
+      moveDown.addEventListener("click", () => move(false));
     }
 
-    function renderOrder() {
-      list.replaceChildren(...order.map((part, index) => {
-        const { row, up, down } = rows.get(part)!;
-        up.disabled = index === 0;
-        down.disabled = index === order.length - 1;
-        return row;
-      }));
+    let drag: { row: HTMLElement; originalNext: Element | null; pointerId: number | undefined } | undefined;
+    function closestRow(target: EventTarget | null) {
+      const row = target instanceof Element ? target.closest<HTMLElement>(".sp-light-tab-row") : null;
+      return row?.parentElement === list ? row : null;
     }
-    renderOrder();
-    return { field, value: () => order.filter(part => rows.get(part)!.checkbox.checked) };
+    function startDrag(row: HTMLElement, pointerId?: number) {
+      drag = { row, originalNext: row.nextElementSibling, pointerId };
+      row.classList.add("sp-dragging");
+    }
+    function dragOver(row: HTMLElement | null, clientY: number) {
+      if (!drag || !row || row === drag.row) return;
+      const rect = row.getBoundingClientRect();
+      const before = clientY < rect.top + rect.height / 2 ? row : row.nextElementSibling;
+      if (before !== drag.row) list.insertBefore(drag.row, before);
+    }
+    function finishDrag(keepOrder: boolean) {
+      if (!drag) return;
+      if (!keepOrder || !canReorder()) list.insertBefore(drag.row, drag.originalNext);
+      drag.row.classList.remove("sp-dragging");
+      drag = undefined;
+      updateButtons();
+    }
+
+    list.addEventListener("dragstart", event => {
+      const row = closestRow(event.target);
+      if (!row || !canReorder() || !event.dataTransfer) { event.preventDefault(); return; }
+      startDrag(row);
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", row.textContent ?? "");
+    });
+    list.addEventListener("dragover", event => {
+      if (!drag) return;
+      event.preventDefault();
+      dragOver(closestRow(event.target), event.clientY);
+    });
+    list.addEventListener("drop", event => {
+      if (!drag) return;
+      event.preventDefault();
+      finishDrag(true);
+    });
+    list.addEventListener("dragend", () => finishDrag(false));
+
+    list.addEventListener("pointerdown", event => {
+      if (event.pointerType === "mouse" || !event.isPrimary || !canReorder() || drag ||
+          !(event.target instanceof Element) || !event.target.closest(".sp-light-tab-drag")) return;
+      const row = closestRow(event.target);
+      if (!row) return;
+      event.preventDefault();
+      list.setPointerCapture(event.pointerId);
+      startDrag(row, event.pointerId);
+    });
+    list.addEventListener("pointermove", event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      dragOver(closestRow(document.elementFromPoint(event.clientX, event.clientY)), event.clientY);
+    });
+    list.addEventListener("pointerup", event => {
+      if (!drag || drag.pointerId !== event.pointerId) return;
+      finishDrag(list.contains(document.elementFromPoint(event.clientX, event.clientY)));
+    });
+    list.addEventListener("lostpointercapture", event => {
+      if (drag?.pointerId === event.pointerId) finishDrag(false);
+    });
+
+    updateButtons();
+    return {
+      field,
+      value: () => Array.from(list.children).flatMap(row => {
+        const detail = rows.find(detail => detail.row === row);
+        return detail?.input.checked ? [detail.part] : [];
+      }),
+    };
   }
 
   function showForm(draft: ClockBarElement, editing: boolean) {

@@ -142,3 +142,48 @@ export function createTypePickerOption(option: { label: string; icon?: string; d
   button.append(icon, textSpan(option.label, "sp-card-type-title"));
   return button;
 }
+
+export function createReorderableToggleRow(
+  doc: Document,
+  { id, label: text, checked, available = true }: {
+    id: string; label: string; checked: boolean; available?: boolean;
+  },
+) {
+  const row = doc.createElement("div");
+  row.className = "sp-light-tab-row";
+  row.classList.toggle("sp-disabled", !available);
+  row.draggable = available;
+
+  const controls = doc.createElement("div");
+  controls.className = "sp-light-tab-controls";
+  function control(className: string, label: string) {
+    const button = doc.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.setAttribute("aria-label", label);
+    return button;
+  }
+  const drag = control("sp-light-tab-drag mdi mdi-drag", "Drag " + text);
+  drag.tabIndex = -1;
+  const moveUp = control("sp-light-tab-move mdi mdi-chevron-up", "Move " + text + " up");
+  const moveDown = control("sp-light-tab-move mdi mdi-chevron-down", "Move " + text + " down");
+  moveUp.disabled = moveDown.disabled = !available;
+  controls.append(drag, moveUp, moveDown);
+
+  const label = doc.createElement("label");
+  label.className = "sp-light-tab-label";
+  label.htmlFor = id;
+  label.textContent = text;
+  const toggle = doc.createElement("label");
+  toggle.className = "sp-toggle";
+  const input = doc.createElement("input");
+  input.type = "checkbox";
+  input.id = id;
+  input.checked = checked;
+  input.disabled = !available;
+  const track = doc.createElement("span");
+  track.className = "sp-toggle-track";
+  toggle.append(input, track);
+  row.append(controls, label, toggle);
+  return { row, drag, moveUp, moveDown, input };
+}
