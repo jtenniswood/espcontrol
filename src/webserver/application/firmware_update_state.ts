@@ -58,6 +58,8 @@ export function createFirmwareUpdateFeature(
         if (state.firmwareReleaseChannel === channel) return;
         state.firmwareReleaseChannel = channel;
         state.firmwareLatestVersion = "";
+        state.firmwareLatestReleaseDate = "";
+        firmwareVersion.render();
         state.firmwareReleaseUrl = "";
         state.firmwareOtaUrl = "";
         state.firmwareOtaMd5 = "";
@@ -203,6 +205,8 @@ export function createFirmwareUpdateFeature(
         if (!isSpecificFirmwareVersion(latest))
             return false;
         state.firmwareLatestVersion = latest;
+        state.firmwareLatestReleaseDate = info.release_date || "";
+        firmwareVersion.render();
         if (info.release_url)
             state.firmwareReleaseUrl = String(info.release_url).trim();
         if (info.ota_url)
@@ -276,7 +280,7 @@ export function createFirmwareUpdateFeature(
         if (els.fwLatestVersion) {
             if (publicFirmwareReleaseKnown()) {
                 els.fwLatestVersion.textContent = state.firmwareReleaseChannel
-                    ? firmwareVersionWithChannel(state.firmwareLatestVersion, state.firmwareReleaseChannel)
+                    ? firmwareVersionWithChannel(state.firmwareLatestVersion, state.firmwareReleaseChannel, state.firmwareLatestReleaseDate)
                     : state.firmwareLatestVersion;
             }
             else if (state.firmwareChecking) {

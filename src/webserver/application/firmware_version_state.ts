@@ -64,7 +64,8 @@ export function createFirmwareVersionFeature(
         const [savedVersion, savedChannel] = installedRelease.split("|");
         const channel = /^v0\.0\.0-nightly\.\d+$/.test(version) ? "Nightly" :
             (savedVersion === version ? parseFirmwareReleaseChannel(savedChannel) : null) ?? "Latest";
-        return firmwareVersionWithChannel(version, channel);
+        const releaseDate = version === state.firmwareLatestVersion ? state.firmwareLatestReleaseDate : "";
+        return firmwareVersionWithChannel(version, channel, releaseDate);
     }
     return {
         render,

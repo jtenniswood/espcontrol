@@ -7866,9 +7866,10 @@ async function assertFirmwareReleaseChannel(browser) {
     const path = new URL(route.request().url()).pathname;
     const version = path.includes("/nightly/") ? "v0.0.0-nightly.48500700933" : path.includes("/stable/") ? "v2.16.2" : "v2.18.1";
     const ota = { path: `${testCase.slug}.ota.bin`, md5: "0".repeat(32) };
+    const release = path.includes("/nightly/") ? { version, release_date: "2026-12-11" } : { version };
     const json = path.endsWith("versions.json")
-      ? { device: testCase.slug, versions: [{ version, ota }] }
-      : { version, builds: [{ ota }] };
+      ? { device: testCase.slug, versions: [{ ...release, ota }] }
+      : { ...release, builds: [{ ota }] };
     return route.fulfill({ json, headers: { "Access-Control-Allow-Origin": "*" } });
   });
   const page = await context.newPage();
@@ -7890,7 +7891,8 @@ async function assertFirmwareReleaseChannel(browser) {
     await updates.locator(".sp-disclosure-button").click();
     await updates.getByText("Stable v2.16.2", { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Stable");
-    for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", "Nightly v0.0.0-nightly.48500700933"], ["Stable", "Stable v2.16.2"]]) {
+    const nightlyLabel = "Nightly 2026-12-11 (v0.0.0-nightly.48500700933)";
+    for (const [option, version] of [["Latest", "Standard v2.18.1"], ["Nightly", nightlyLabel], ["Stable", "Stable v2.16.2"]]) {
       await channel.selectOption(option);
       await updates.getByText(version, { exact: true }).waitFor();
       await updates.getByText("Stable v2.16.0", { exact: true }).waitFor();
@@ -7907,7 +7909,7 @@ async function assertFirmwareReleaseChannel(browser) {
     await page.evaluate(() => window.__seedEspState([{
       id: "select-firmware__release_channel", state: "Nightly",
     }]));
-    await updates.getByText("Nightly v0.0.0-nightly.48500700933", { exact: true }).waitFor();
+    await updates.getByText(nightlyLabel, { exact: true }).waitFor();
     assert.equal(await channel.inputValue(), "Nightly", "an external channel change refreshes the selector");
   } finally {
     await context.close();

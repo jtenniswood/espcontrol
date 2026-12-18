@@ -256,6 +256,7 @@ export interface AppState {
   sunset: string;
   firmwareVersion: string;
   firmwareLatestVersion: string;
+  firmwareLatestReleaseDate: string;
   firmwareUpdateState: string;
   firmwareReleaseUrl: string;
   firmwareChecking: boolean;

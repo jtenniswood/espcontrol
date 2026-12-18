@@ -14,7 +14,9 @@ export function firmwareChannelLabel(channel: FirmwareReleaseChannel): string {
     return channel === "Latest" ? "Standard" : channel;
 }
 
-export function firmwareVersionWithChannel(version: string, channel: FirmwareReleaseChannel): string {
+export function firmwareVersionWithChannel(version: string, channel: FirmwareReleaseChannel, releaseDate = ""): string {
+    if (channel === "Nightly" && /^\d{4}-\d{2}-\d{2}$/.test(releaseDate))
+        return `Nightly ${releaseDate} (${version})`;
     return firmwareChannelLabel(channel) + " " + version;
 }
 
@@ -75,7 +77,8 @@ export function firmwareInfoFromPublicManifest(this: any, data?: any, baseUrl?: 
         const builds = Array.isArray(data.builds) ? data.builds : [];
         for (const build of builds) {
             const info = firmwareInfoFromPublicVersionEntry(
-                { version: data.version, ota: build?.ota }, baseUrl || publicFirmwareManifestUrl());
+                { version: data.version, release_date: data.release_date, ota: build?.ota },
+                baseUrl || publicFirmwareManifestUrl());
             if (info) return info;
         }
         return null;
@@ -96,6 +99,7 @@ export function firmwareInfoFromPublicVersionEntry(this: any, entry?: any, baseU
             return null;
         return {
             latest_version: version,
+            release_date: typeof entry.release_date === "string" ? entry.release_date : "",
             release_url: String(entry.release_url || ota.release_url || "").trim(),
             ota_url: publicFirmwareAssetUrl(otaPath, baseUrl || publicFirmwareVersionsUrl()),
             ota_filename: expectedOta,

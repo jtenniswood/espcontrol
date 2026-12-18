@@ -29,7 +29,9 @@ def write_json(path: Path, data: dict) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def stage_release(source: Path, output: Path, channel: str, tag: str, revision: str) -> list[str]:
+def stage_release(
+    source: Path, output: Path, channel: str, tag: str, revision: str, release_date: str | None = None,
+) -> list[str]:
     release_manifest = source / RELEASE_MANIFEST_FILENAME
     release = load_manifest(release_manifest)
     if (
@@ -75,13 +77,14 @@ def stage_release(source: Path, output: Path, channel: str, tag: str, revision: 
         build["parts"][0]["path"] = (assets / factory_name).as_posix()
         ota = build["ota"]
         ota["path"] = (assets / ota_name).as_posix()
+        version_entry = {"version": tag, "release_url": ota["release_url"], "ota": ota}
+        if channel == "nightly" and release_date:
+            manifest["release_date"] = release_date
+            version_entry["release_date"] = release_date
         write_json(directory / "manifest.json", manifest)
         del build["parts"]
         write_json(directory / "native.json", manifest)
-        write_json(directory / "versions.json", {
-            "device": slug,
-            "versions": [{"version": tag, "release_url": ota["release_url"], "ota": ota}],
-        })
+        write_json(directory / "versions.json", {"device": slug, "versions": [version_entry]})
     copyfile(release_manifest, output / RELEASE_MANIFEST_FILENAME)
     return slugs
 
@@ -90,7 +93,7 @@ def prepare_channel(repo: str, channel: str, tag: str, output: Path) -> list[str
     if not TAG.fullmatch(tag):
         raise FirmwareReleaseError("Select a full release tag, such as v2.16.0 or v2.18.0-beta.1")
     release = json.loads(run_gh([
-        "release", "view", tag, "--repo", repo, "--json", "tagName,isDraft,isPrerelease",
+        "release", "view", tag, "--repo", repo, "--json", "tagName,isDraft,isPrerelease,publishedAt",
     ]))
     if release.get("tagName") != tag or release.get("isDraft") is not False:
         raise FirmwareReleaseError(f"{tag} must be a published release")
@@ -107,7 +110,9 @@ def prepare_channel(repo: str, channel: str, tag: str, output: Path) -> list[str
             "--pattern", RELEASE_MANIFEST_FILENAME, "--pattern", "*.manifest.json",
             "--pattern", "*.factory.bin", "--pattern", "*.ota.bin",
         ])
-        return stage_release(Path(directory), output, channel, tag, revision)
+        published_at = release.get("publishedAt")
+        release_date = published_at.split("T", 1)[0] if published_at and nightly else None
+        return stage_release(Path(directory), output, channel, tag, revision, release_date)
 
 
 def main() -> None:
