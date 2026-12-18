@@ -106,12 +106,12 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     }
     let previewClockText = "--:--";
     let previewDateText = "--";
+    let hasDateElement = false;
     function updateClockText(this: any) {
-        const hasDate = state.clockBarLayoutSupported && clockBar.layout().items.some(item => item.type === "date");
-        if (!els.clock && !hasDate) return;
+        if (!els.clock && !hasDateElement) return;
         const now = webserverNow();
         const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
-        if (hasDate) {
+        if (hasDateElement) {
             const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
                 timeZone, day: "numeric", month: "short",
             }).formatToParts(now);
@@ -126,7 +126,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             previewDateText = day && month ? day + " " + month : "--";
         }
         if (els.clock) updateTimeText(now, tzId);
-        if (state.clockBarLayoutSupported) refitClockBar?.();
+        refitClockBar?.();
     }
     function updateTimeText(now: Date, tzId: string) {
         try {
@@ -311,6 +311,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         els.voicePreview = null;
         for (const group of ["left", "middle", "right"] as const) els.clockBarSections[group].innerHTML = "";
         const items = clockBar.layout().items;
+        hasDateElement = items.some(item => item.type === "date");
         const placeholders = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
         let title: HTMLElement | null = null;
         if (state.editingSubpage != null) {
@@ -457,6 +458,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     }
     function renderClockBarLayout(this: any) {
         if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }
+        hasDateElement = false;
+        refitClockBar = null;
         els.topbar?.classList.remove("sp-clockbar-editable");
         els.topbar?.style.removeProperty("grid-template-columns");
         for (const attribute of ["tabindex", "role", "aria-label"]) els.topbar?.removeAttribute(attribute);
