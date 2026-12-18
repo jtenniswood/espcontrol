@@ -8991,9 +8991,31 @@ async function assertS3ForecastEditorLayout(browser) {
   const slug = 'guition-esp32-s3-4848s040';
   const nativeState = nativeConfigState(slug);
   nativeState.document.buttons[1] = 'weather.home;;Auto;Auto;;;weather;daily';
+  nativeState.document.buttons[2] = 'camera.original;;Auto;Auto;;;image';
+  nativeState.document.buttons[4] = 'light.hall;Hall;Lightbulb;Auto';
+  const radarSources = [
+    { entity_id: "camera.generic_radar", name: "Local Radar Feed" },
+    { entity_id: "image.rain_incoming_radar_64km", name: "Rain Incoming Neighbourhood" },
+  ];
   nativeState.document.settings.button_order = '1x,2,3w,4,5,6';
   const context = await browser.newContext({ viewport: { width: 1000, height: 900 } });
   await installRoutes(context, slug, { nativeState });
+  const radarSearches = new Map();
+  await context.route("**/api/v1/ha/entities/search?*", route => {
+    const params = new URL(route.request().url()).searchParams;
+    const requestId = params.get("request_id");
+    if (!requestId) {
+      const id = radarSearches.size + 1;
+      radarSearches.set(String(id), (params.get("query") || "").toLowerCase());
+      return route.fulfill({ json: { status: "pending", request_id: id } });
+    }
+    const query = radarSearches.get(requestId);
+    return route.fulfill({ json: {
+      protocol_version: 1,
+      entities: radarSources.filter(source => source.name.toLowerCase().includes(query)),
+      next_cursor: null,
+    } });
+  });
   const page = await context.newPage();
   await installFakeEventSource(page);
   try {
@@ -9015,7 +9037,7 @@ async function assertS3ForecastEditorLayout(browser) {
     await page.waitForSelector(".sp-settings-overlay.sp-visible");
     const modeSelect = page.locator('[id$="weather-display"]');
     assert.deepStrictEqual(await modeSelect.locator('option').allTextContents(),
-      ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Rainfall", "Temperature", "Visibility", "Wind"]);
+      ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Radar", "Rainfall", "Temperature", "Visibility", "Wind"]);
     assert.strictEqual(await modeSelect.inputValue(), "forecast");
     assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "daily");
     assert.deepStrictEqual(await page.locator('[id$="weather-period"] option').allTextContents(), ["Today", "Tomorrow", "Week"]);
@@ -9064,6 +9086,55 @@ async function assertS3ForecastEditorLayout(browser) {
     assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "today", "New Forecast selection defaults to Today");
     assert.strictEqual(await page.locator('.sp-settings-modal input[id$="entity"]').inputValue(), "weather.home", "Switching between weather types retains the weather entity");
     console.log('Grouped Forecast editor: alphabetic types, Today/Tomorrow/Week period changes, legacy values, save/reload and conditional Period passed.');
+
+    await modeSelect.selectOption("radar");
+    const radarEntity = page.getByLabel("Radar Entity", { exact: true });
+    assert.strictEqual(await radarEntity.inputValue(), "", "Radar clears the previous weather entity");
+    assert.strictEqual(await page.getByLabel("Image fit", { exact: true }).inputValue(), "fit");
+    await radarEntity.fill("weather.home");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Choose a camera or image entity.", { exact: true }).waitFor();
+    async function pickSource(field, { name }) {
+      await field.fill(name);
+      await page.getByRole("option", { name, exact: false }).click();
+      await field.focus();
+      await page.getByLabel("Name", { exact: true }).focus();
+      assert.strictEqual(await field.inputValue(), name, "The picker shows the friendly name after blur");
+    }
+    for (const source of radarSources) {
+      const entity = source.entity_id;
+      await pickSource(radarEntity, source);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await waitForNativeState(nativeState, () => {
+        const card = nativeState.document.buttons[1] || "";
+        return card.startsWith(entity + ";") && card.includes(";image;;") && card.includes("weather_radar");
+      }, "Radar saved with the image runtime and the selected Home Assistant entity");
+      await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+      await page.reload();
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      await page.locator('.sp-main [data-slot="1"] .sp-image-preview').waitFor();
+      await page.locator('.sp-main [data-slot="1"]').click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      assert.strictEqual(await modeSelect.inputValue(), "radar");
+      assert.strictEqual(await radarEntity.inputValue(), entity, "Weather Radar and its entity survive a reload");
+    }
+    await modeSelect.selectOption("forecast");
+    assert.strictEqual(await page.getByLabel("Weather Entity", { exact: true }).inputValue(), "");
+    assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "today");
+    await page.getByLabel("Weather Entity", { exact: true }).fill("weather.home");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+    await page.locator('.sp-main [data-slot="2"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    const cameraEntity = page.locator(".sp-settings-modal").getByLabel("Camera Entity", { exact: true });
+    await pickSource(cameraEntity, radarSources[0]);
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState,
+      () => (nativeState.document.buttons[2] || "").startsWith(radarSources[0].entity_id + ";"),
+      "Camera saves the selected entity ID");
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+    console.log("Weather Radar and Camera save selected entity IDs when friendly names are displayed.");
 
   } finally { await context.close(); }
 }

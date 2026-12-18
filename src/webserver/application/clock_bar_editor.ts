@@ -162,7 +162,7 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     list.addEventListener("dragend", () => finishDrag(false));
 
     list.addEventListener("pointerdown", event => {
-      if (event.pointerType === "mouse" || !event.isPrimary || !canReorder() || drag ||
+      if (/^mouse$/.test(event.pointerType) || !event.isPrimary || !canReorder() || drag ||
           !(event.target instanceof Element) || !event.target.closest(".sp-light-tab-drag")) return;
       const row = closestRow(event.target);
       if (!row) return;

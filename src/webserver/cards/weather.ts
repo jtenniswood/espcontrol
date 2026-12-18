@@ -1,4 +1,5 @@
-import { setConfigOptionValue } from "../model/config_primitives";
+import { preserveCardColorOptions, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
+import { isWeatherRadarCard, WEATHER_RADAR_OPTION } from "../application/config_image_options";
 import {
     cardContractAllowInSubpage,
     cardContractCardLabel,
@@ -24,6 +25,7 @@ export function registerWeatherCardTypes(
     _clockBar: Pick<ClockBarFeature, "temperatureUnitSymbol">,
     fields: ControlsFieldsFeature,
     cardUi: CardUiServices,
+    renderImageSettings: (panel: any, button: any, helpers: any) => void,
 ): WeatherCardRegistration {
     const { renderButtonSettings } = cardUi;
     const { cardBadgeLabelHtml } = fields;
@@ -53,12 +55,29 @@ export function registerWeatherCardTypes(
             idSuffix: "weather-display",
             options: weatherModeOptions,
             value: function (this: any, b?: any) {
+                if (isWeatherRadarCard(b)) return "radar";
                 return weatherCardIsForecastMode(b) ? "forecast" : normalizeWeatherCardMode(b.precision);
             },
             onChange: function (this: any, b?: any, helpers?: any) {
                 // Forecast is an editor grouping; retain the saved period values.
                 const precision = this.value === "forecast"
                     ? (weatherCardIsForecastMode(b) ? b.precision : "today") : this.value;
+                const radar = this.value === "radar";
+                if (radar || isWeatherRadarCard(b)) {
+                    b.type = radar ? "image" : "weather";
+                    b.entity = "";
+                    b.label = "";
+                    b.icon = "Auto";
+                    b.icon_on = "Auto";
+                    b.sensor = "";
+                    b.unit = "";
+                    b.precision = radar ? "" : precision;
+                    const options = radar ? setConfigOption("image_modal_mode=fit", WEATHER_RADAR_OPTION, true) : "";
+                    b.options = preserveCardColorOptions(b.options, options);
+                    helpers.saveField("type", b.type);
+                    renderButtonSettings();
+                    return;
+                }
                 if (weatherWindUsesSensors(b) && precision !== "wind") {
                     b.entity = "";
                     b.sensor = "";
@@ -113,6 +132,10 @@ export function registerWeatherCardTypes(
         },
         renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
             const typeField = helpers.renderCardModeSelector(panel, b, helpers, WEATHER_CARD_METADATA);
+            if (isWeatherRadarCard(b)) {
+                renderImageSettings(panel, b, helpers);
+                return;
+            }
             if (weatherCardIsForecastMode(b)) {
                 // Keep Type and Period together above the collapsible settings.
                 const forecastFields = document.createElement("div");
