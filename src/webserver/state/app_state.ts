@@ -44,6 +44,8 @@ export function createInitialState(deviceConfig: DeviceConfig): AppState {
     clockBarTemperaturePrecision: 0, temperatureDegreeSymbolOn: true, subpageChevronsOn: true, presenceEntity: "",
     screensaverSensorSupported: false, screensaverSensor: { entity: "", label: "", unit: "" },
     screensaverCameraEntity: "", screensaverCameraImageMode: "Fit", screensaverCameraDimming: 0, screensaverCameraDimmingSupported: false, screensaverCameraSupported: false,
+    clockWallpaperSupported: false, clockWallpaperOn: true,
+    clockWallpaperDimmingSupported: false, clockWallpaperDimming: 25,
     clockDateSupported: false, clockDateOn: false,
     clockOverlaySupported: false,
     screensaverMetadataEntity: "",

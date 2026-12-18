@@ -193,6 +193,9 @@ public:
     set_backlight_display_takeover_callback(
         navigation_close_modals_for_display_takeover);
     const auto &profile = styles_.profile();
+    wallpaper_register_background(profile.grid);
+    for (const auto &widget : bank_.widgets) wallpaper_register_native_card(widget.button);
+    wallpaper_apply_card_opacity();
     set_control_modal_grid_metrics(profile.grid, profile.columns,
                                    (profile.slots + profile.columns - 1) /
                                        profile.columns,
@@ -234,6 +237,7 @@ public:
     for (const auto &w : bank_.widgets)
       apply_grid_card_corners(w.button, config.card_corner_radius,
                               config.continuous_card_corners);
+    wallpaper_apply_card_opacity();
     return true;
   }
 

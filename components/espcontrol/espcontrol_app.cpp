@@ -42,6 +42,7 @@
 #include "screensaver_pin_endpoint.h"
 #include "gpio_relays_endpoint.h"
 #include "clock_bar_endpoint.h"
+#include "wallpaper_endpoint.h"
 
 // Optional bridge for the IDF event stream. Both callers run on the firmware
 // loop; no HTTP-task request or full configuration read is needed.
@@ -74,6 +75,7 @@ extern "C" void espcontrol_register_web_server_handlers(
 #endif
   espcontrol::clockbar::register_endpoint(*server);
   espcontrol::register_ha_entity_catalog_endpoint(*server);
+  espcontrol::register_wallpaper_endpoint(*server);
   register_local_sensor_endpoint(*server);
   register_local_action_endpoint(*server);
   espcontrol::configuration::register_panel_config_capabilities_endpoint(*server);
@@ -660,6 +662,7 @@ void EspControlApp::loop() {
     }
     notify_internal_relay_changed(key, on, label_changed);
   });
+  wallpaper_tick();
   home_assistant_endpoint_.loop();
   core_.run_once();
   ha::maintain_subscriptions();
