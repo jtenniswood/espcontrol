@@ -9465,6 +9465,8 @@ async function assertSensorGraphs(browser) {
   const slug = "guition-esp32-p4-jc1060p470-v2";
   const nativeState = nativeConfigState(slug);
   nativeState.document.buttons[1] = ";Power;Auto;Auto;sensor.total_power;W;sensor;1;card_off_color=202D42";
+  nativeState.document.buttons[2] = ";Rack;Auto;Auto;sensor.rack_power;W;sensor;0;sensor_graph=24/line/53e0d5/-100/500";
+  nativeState.document.settings.button_order = "1,2b";
   const context = await browser.newContext({ viewport: { width: 1280, height: 940 } });
   try {
     await installRoutes(context, slug, { nativeState });
@@ -9474,6 +9476,14 @@ async function assertSensorGraphs(browser) {
     await page.waitForSelector("#sp-app");
     await seedNativeDocument(page, nativeState);
     const card = page.locator('.sp-main [data-slot="1"]');
+    const large = page.locator('.sp-main [data-slot="2"]');
+    const line = large.locator(".sp-graph-series");
+    await line.waitFor();
+    assert.strictEqual(await line.getAttribute("stroke"), "#53e0d5");
+    assert.strictEqual((await line.getAttribute("d")).match(/M/g).length, 2, "The line breaks over missing samples");
+    assert.strictEqual(await large.locator(".sp-graph-latest").count(), 1);
+    assert.deepStrictEqual(await large.locator(".sp-graph-axes text").allTextContents(), ["-100", "200", "500", "-24h", "0h"]);
+    assert.strictEqual(await large.locator(".sp-sensor-value").textContent(), "290", "Reading matches the graph endpoint");
     const edit = async () => {
       await card.click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -9497,7 +9507,15 @@ async function assertSensorGraphs(browser) {
     await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("sensor_graph=1/bars//-100/500"),
       "Numeric graph saved with axis bounds");
     assert(nativeState.document.buttons[1].includes("card_off_color=202D42"));
-    await card.locator(".sp-graph-preview svg").waitFor();
+    const bars = card.locator(".sp-graph-series");
+    await bars.waitFor();
+    assert.strictEqual(await bars.getAttribute("stroke"), "currentColor");
+    assert.strictEqual(await card.locator(".sp-graph-axes").count(), 0, "A one-cell chart has no axes");
+    const barPath = await bars.getAttribute("d");
+    const baseline = [...barPath.matchAll(/M(\d+) (\d+)V(\d+)/g)].map(match => Number(match[3]));
+    assert(baseline.length > 40 && baseline.every(y => y === baseline[0]), "Bars share the zero baseline");
+    assert.strictEqual(await card.locator(".sp-graph-latest").count(), 0);
+    assert.strictEqual(await card.locator(".sp-sensor-value").textContent(), "290.0");
     await edit();
     assert.strictEqual(await graph("style").inputValue(), "bars");
     assert.strictEqual(await graph("min").inputValue(), "-100");
