@@ -611,8 +611,8 @@ async function installRoutes(context, slug, options = {}) {
   });
 }
 
-async function installFakeEventSource(page, showSubpageChevron = true) {
-  await page.addInitScript((chevronEnabled) => {
+async function installFakeEventSource(page) {
+  await page.addInitScript(() => {
     window.__eventSources = [];
     window.__seedEspState = function (events) {
       if (!window.__eventSources.length)
@@ -646,9 +646,6 @@ async function installFakeEventSource(page, showSubpageChevron = true) {
         setTimeout(() => {
           this.readyState = 1;
           this.dispatch("open", {});
-          this.dispatch("state", { data: JSON.stringify({
-            id: "switch-screen__subpage_chevron", state: chevronEnabled ? "ON" : "OFF", value: chevronEnabled,
-          }) });
         }, 0);
       }
 
@@ -665,7 +662,7 @@ async function installFakeEventSource(page, showSubpageChevron = true) {
         (this.listeners[type] || []).forEach((listener) => listener(event));
       }
     };
-  }, showSubpageChevron);
+  });
 }
 
 function seededEvents() {
@@ -9177,14 +9174,13 @@ async function assertSubpageChevronSetting(browser) {
       if (request.method() === "POST" && new URL(request.url()).hostname === "espcontrol.test")
         posts.push(postRecord(request.url()));
     });
-    await installFakeEventSource(page, false);
+    await installFakeEventSource(page);
     await page.goto("http://espcontrol.test/" + slug + "?events=1");
     await page.waitForSelector("#sp-app");
     await seedNativeDocument(page, nativeState);
     const preview = page.locator(".sp-main");
     const badge = preview.locator('[data-slot="1"] .sp-subpage-badge');
-    await badge.waitFor({ state: "attached" });
-    assert(!(await badge.isVisible()), "the chevron starts off");
+    await badge.waitFor({ state: "visible" });
 
     const screen = page.getByRole("tab", { name: "Screen", exact: true });
     const layout = page.getByRole("tab", { name: "Layout", exact: true });
@@ -9196,25 +9192,30 @@ async function assertSubpageChevronSetting(browser) {
     await screen.click();
     if (!(await label.isVisible()))
       await subpages.locator(".card-header").click();
+    assert(!(await toggle.isChecked()), "panel chevrons default to off");
     await label.click();
     await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_on" },
-      "show Subpage chevrons");
+      "show Subpage chevrons on the panel");
     await layout.click();
     await badge.waitFor();
 
     await screen.click();
     await label.click();
     await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_off" },
-      "hide Subpage chevrons");
+      "hide Subpage chevrons on the panel");
     await layout.click();
-    await badge.waitFor({ state: "hidden" });
 
-    // A device update also restores the switch and live preview after reconnect.
+    // Confirm a live panel update leaves subpage navigation available in the editor.
     await page.evaluate(() => window.__seedEspState([
       { id: "switch-screen__subpage_chevron", state: "ON", value: true },
     ]));
-    await badge.waitFor();
     assert(await toggle.isChecked(), "the editor matches the panel's setting");
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__subpage_chevron", state: "OFF", value: false },
+    ]));
+    assert(!(await toggle.isChecked()), "the editor reflects the panel turning chevrons off");
+    await badge.click();
+    await preview.locator(".sp-back-btn").waitFor({ state: "visible" });
   } finally {
     await context.close();
   }

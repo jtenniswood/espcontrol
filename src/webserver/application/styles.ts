@@ -771,7 +771,6 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-subpage-badge{font-size:var(--subpage-fs);line-height:1;color:var(--card-text-color,var(--preview-text-primary));flex-shrink:0;align-self:flex-end;" +
         "cursor:pointer;border-radius:4px}" +
         ".sp-btn:has(>.sp-resize-handle) .sp-subpage-badge{margin-right:max(0px,calc(38px + var(--resize-handle-offset,2px) - var(--btn-pad)))}" +
-        ".sp-hide-subpage-chevrons .sp-subpage-badge{display:none}" +
         "@media(max-width:768px){" +
         ":root{--gap:12px}" +
         "#sp-app{max-width:100%}" +

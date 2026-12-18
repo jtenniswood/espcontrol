@@ -118,12 +118,11 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
         cardStyleBody.appendChild(cardCurve.segment);
         els.setCardCurveButtons = cardCurve.buttons;
         syncCardCurveUi(state, runtime);
-        const subpageChevron = toggleRow("Show Subpage Chevron", "sp-set-subpage-chevron", state.subpageChevronsOn);
+        const subpageChevron = toggleRow("Show Subpage Chevron on Panel", "sp-set-subpage-chevron", state.subpageChevronsOn);
         subpagesBody.appendChild(subpageChevron.row);
         els.setSubpageChevronToggle = subpageChevron.input;
         subpageChevron.input.addEventListener("change", () => {
             state.subpageChevronsOn = subpageChevron.input.checked;
-            renderPreview();
             postSubpageChevron(state.subpageChevronsOn);
         });
         var themeModes: any = segmentControl([
