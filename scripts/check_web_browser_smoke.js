@@ -4704,6 +4704,54 @@ async function assertNumberActionRequiresValue(page, posts, label) {
   );
 }
 
+async function assertClimateModalTabOrder(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug);
+  const page = await context.newPage();
+  const posts = [];
+  page.on("request", request => {
+    if (request.method() === "POST") posts.push(postRecord(request.url()));
+  });
+  await installFakeEventSource(page);
+  const openEditor = async () => {
+    await page.locator('.sp-main [data-slot="3"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Modal Settings", exact: true }).click();
+  };
+  const order = () => page.locator(".sp-light-tab-row").evaluateAll(rows => rows.map(row => row.dataset.tab));
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents());
+    await page.getByRole("tab", { name: "Layout" }).click();
+    await openEditor();
+
+    const original = ["temperature", "mode", "preset", "fan", "swing", "horizontal_swing"];
+    assert.deepStrictEqual(await order(), original, "Climate tabs start in their default order");
+    const handle = await page.getByRole("button", { name: "Drag Fan", exact: true }).boundingBox();
+    const mode = await page.locator('.sp-light-tab-row[data-tab="mode"]').boundingBox();
+    const targetX = mode.x + 30;
+    const targetY = mode.y + 4;
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(targetX, targetY, { steps: 10 });
+    await page.mouse.move(targetX + 1, targetY);
+    await page.mouse.up();
+
+    const expected = ["temperature", "fan", "mode", "preset", "swing", "horizontal_swing"];
+    assert.deepStrictEqual(await order(), expected, "Dragging Fan places it before Mode");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+    await openEditor();
+    assert.deepStrictEqual(await order(), expected, "The dragged tab order persists after Save and reopen");
+    const saved = posts.findLast(post => post.name === "button_3_config");
+    assert(saved?.value.includes("climate_tabs=" + encodeURIComponent(expected.join("|"))),
+      "Save sends the dragged Climate tab order to the panel");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertMediaModalSettingsJourney(browser, testCase) {
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug);
@@ -11827,6 +11875,7 @@ async function assertEditableClockBar(browser, testCase) {
     if (editorCase) {
       await assertConfiguratorEfficiency(browser, editorCase);
       await assertEntityPickerSavesIds(browser, editorCase);
+      await assertClimateModalTabOrder(browser, editorCase);
     }
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
