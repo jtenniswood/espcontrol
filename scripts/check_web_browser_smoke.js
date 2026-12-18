@@ -1257,6 +1257,8 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await installRoutes(context, testCase.slug);
     const searches = [];
     const browseCursors = [];
+    let finishBrowse;
+    const browseAfterFirstPage = new Promise(resolve => { finishBrowse = resolve; });
     const lights = Array.from({ length: 91 }, (_, index) => ({
       entity_id: "light.fixture_" + index,
       name: "Fixture " + String(index).padStart(2, "0"),
@@ -1281,6 +1283,7 @@ async function assertConfiguratorEfficiency(browser, testCase) {
       }
       if (Number(params.get("request_id")) >= 100) {
         const cursor = Number(params.get("request_id")) - 100;
+        if (cursor === 25) await browseAfterFirstPage;
         const entities = lights.slice(cursor, cursor + 25);
         if (cursor === 75) entities.push(
           { entity_id: "light.hidden", name: "Hidden", hidden: true },
@@ -1315,8 +1318,8 @@ async function assertConfiguratorEfficiency(browser, testCase) {
       return route.fulfill({ json: {
         protocol_version: 1, next_cursor: null,
         entities: [
-          { entity_id: "light.desk", name: "Desk", area_name: "Office" },
-          { entity_id: "light.other", name: "Desk", area_name: "Office" },
+          { entity_id: "light.desk", name: "Desk", device_name: "Task Lamp", area_name: "Office" },
+          { entity_id: "light.other", name: "Desk", device_name: "Monitor Light", area_name: "Office" },
           { entity_id: "light.hidden", name: "Desk", hidden: true },
           { entity_id: "sensor.desk", name: "Desk" },
         ],
@@ -1382,8 +1385,13 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
     await options.first().waitFor();
     assert.deepStrictEqual(searches, ["old", "desk"], "Superseded failures do not block the latest search");
-    assert.deepStrictEqual(await options.locator(".sp-entity-option-id").allTextContents(),
-      ["light.desk", "light.other"], "Duplicate names keep IDs and respect domain and visibility");
+    assert.deepStrictEqual(await options.locator(".sp-entity-option-name").allTextContents(), ["Desk", "Desk"]);
+    assert.deepStrictEqual(await options.locator(".sp-entity-option-device").allTextContents(),
+      ["Task Lamp", "Monitor Light"], "Duplicate names show their parent devices");
+    assert.deepStrictEqual(await options.allTextContents(), ["DeskTask Lamp", "DeskMonitor Light"],
+      "Rows display only the entity and device names");
+    assert.deepStrictEqual(await page.locator(".sp-entity-dropdown.sp-open .sp-entity-area").allTextContents(), ["Office"]);
+    assert.equal(await options.first().getAttribute("title"), null);
     await entity.press("Escape");
     assert.equal(await options.count(), 0);
     assert(await entity.isVisible(), "Dismissing suggestions keeps the draft open");
@@ -1398,11 +1406,10 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
     assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
     await list.getByText("Retry search", { exact: true }).click();
-    const moreResults = list.getByRole("button", { name: "More results", exact: true });
-    await moreResults.waitFor();
+    await options.nth(24).waitFor();
     assert.equal(await list.locator("select").count(), 0, "The picker has no room filter");
-    assert.deepStrictEqual(browseCursors, [0, 0], "Retry loads the first page only");
-    assert.equal(await options.count(), 25);
+    assert.equal(await list.getByRole("button", { name: "More results", exact: true }).count(), 0);
+    assert.equal(await options.count(), 25, "The first page is usable while more results load");
     for (const viewport of [{ width: 360, height: 740 }, testCase.viewport]) {
       await page.setViewportSize(viewport);
       const fullyVisible = await list.evaluate(el => {
@@ -1417,24 +1424,20 @@ async function assertConfiguratorEfficiency(browser, testCase) {
       });
       assert(fullyVisible >= 5, "The open picker shows at least five complete single-line choices");
     }
-    for (const cursor of [25, 50, 75]) {
-      await moreResults.click();
-      await options.nth(cursor).waitFor({ state: "attached" });
-      assert.equal(browseCursors.at(-1), cursor);
-    }
-    await moreResults.waitFor({ state: "hidden" });
+    await entity.press("ArrowDown");
+    finishBrowse();
+    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
+    assert.equal(await list.locator('[aria-selected="true"]').textContent(), "Fixture 00",
+      "Loading more pages preserves the keyboard selection");
     assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75]);
     await list.evaluate(el => { el.scrollTop = el.scrollHeight; });
     await options.nth(90).waitFor({ state: "attached" });
     assert.equal(await options.count(), 91, "Scrolling reaches every compatible, visible entity once");
     assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
-    assert.equal(await options.last().getAttribute("title"), "light.fixture_90");
+    assert.equal(await options.last().textContent(), "Fixture 90");
     await entity.fill("office");
-    await moreResults.waitFor();
-    assert.equal(await options.count(), 25, "Search matches the Home Assistant area");
+    await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.equal(await list.evaluate(el => el.scrollTop), 0);
-    await moreResults.click();
-    await options.nth(47).waitFor({ state: "attached" });
     assert.equal(await options.count(), 48, "Search pagination keeps all results for the area");
     await entity.fill("reading corner");
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
@@ -1444,15 +1447,87 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await entity.press("Enter");
     assert.equal(await entity.inputValue(), "Fixture 89", "The picker displays the selected entity name");
     assert.equal(await entity.getAttribute("aria-expanded"), "false");
+    const restarted = page.waitForRequest(request => {
+      const params = new URL(request.url()).searchParams;
+      return params.get("query") === "" && params.get("cursor") === "0";
+    });
     await entity.click();
     assert.equal(await entity.inputValue(), "light.fixture_89", "Reopening restores the selected entity ID");
-    await moreResults.waitFor();
-    await options.and(page.getByTitle("light.fixture_18", { exact: true })).click();
+    await restarted;
+    await options.getByText("Fixture 18", { exact: true }).click();
     assert.equal(await entity.inputValue(), "Fixture 18", "Reopening allows another entity to be selected");
-    assert.deepStrictEqual(browseCursors, [0, 0, 25, 50, 75, 0], "Reopening starts with the first page");
     await entity.click();
     await page.getByRole("button", { name: "Close settings" }).click();
     assert(!await entity.isVisible(), "Close receives the first click while the list is expanded");
+  } finally {
+    await context.close();
+  }
+}
+
+async function assertEntityPickerSavesIds(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  try {
+    await installRoutes(context, testCase.slug);
+    const image = { entity_id: "image.rain_incoming_home_radar_128km", name: "128 km Rain Radar" };
+    const light = { entity_id: "light.test_desk_lamp", name: "Reading Lamp" };
+    await context.route("**/api/v1/ha/entities/search?*", route => {
+      const params = new URL(route.request().url()).searchParams;
+      return route.fulfill({ json: params.has("request_id")
+        ? { protocol_version: 1, entities: [image, light], next_cursor: null }
+        : { status: "pending", request_id: 1 } });
+    });
+    const posts = [];
+    const page = await context.newPage();
+    page.on("request", request => {
+      if (request.method() === "POST") posts.push(postRecord(request.url()));
+    });
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents().concat(
+      { id: "text-screen_saver__camera_entity", state: "" },
+    ));
+
+    const entity = page.locator("#sp-inp-entity");
+    const options = page.locator(".sp-entity-dropdown.sp-open").getByRole("option");
+    const save = page.getByRole("button", { name: "Save", exact: true });
+    async function saveCardEntity(record) {
+      const start = posts.length;
+      await save.click();
+      await page.locator(".sp-settings-overlay").waitFor({ state: "hidden" });
+      const post = posts.slice(start).find(entry => /^button[ _]\d+[ _]config$/i.test(entry.name));
+      assert.equal(post?.value?.split(";")[0], record.entity_id, `Card save must send the selected entity ID. Writes: ${JSON.stringify(posts.slice(start))}`);
+    }
+
+    await page.locator(".sp-main [data-slot='1'] .sp-btn-icon").click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+    await entity.fill(light.entity_id);
+    await options.getByText(light.name, { exact: true }).waitFor();
+    await entity.press("ArrowDown");
+    await entity.press("Enter");
+    assert.equal(await entity.inputValue(), light.name);
+    await saveCardEntity(light);
+
+    await page.locator(".sp-empty-cell:not(.sp-info-only-hidden)").first().click();
+    await page.getByRole("button", { name: "Camera Card card type", exact: true }).click();
+    await entity.click();
+    await options.getByText(image.name, { exact: true }).click();
+    assert.equal(await entity.inputValue(), image.name);
+    await saveCardEntity(image);
+
+    await page.getByRole("tab", { name: "Screen" }).click();
+    const screensaver = page.locator("#sp-settings .card").filter({
+      has: page.getByRole("heading", { name: "Screensaver", exact: true }),
+    });
+    await screensaver.getByRole("button", { name: "Screensaver", exact: true }).click();
+    await screensaver.getByRole("button", { name: "Timer", exact: true }).click();
+    await page.locator("#sp-set-clock-mode").selectOption("camera");
+    const start = posts.length;
+    await page.locator("#sp-set-screensaver-camera").click();
+    await options.getByText(image.name, { exact: true }).click();
+    await waitForPost(posts, { name: "screen_saver__camera_entity", action: "set", value: image.entity_id },
+      "Screensaver save must send the selected entity ID", start);
   } finally {
     await context.close();
   }
@@ -5457,15 +5532,10 @@ async function assertBackupImportSmoke(page, posts, testCase) {
   }
 }
 
-async function entitySuggestionValues(
-  page,
-  inputSelector,
-  query = "light",
-  expectedValues = [],
-) {
+async function entitySuggestionNames(page, inputSelector, query, expectedName) {
   await page.locator(inputSelector).fill(query);
   const suggestions = await page.waitForFunction(
-    ({ selector, query, expectedValues }) => {
+    ({ selector, query, expectedName }) => {
       const input = document.querySelector(selector);
       const normalizedQuery = String(query || "").toLowerCase();
       if (!input || String(input.value || "").toLowerCase() !== normalizedQuery)
@@ -5476,20 +5546,10 @@ async function entitySuggestionValues(
         ),
       );
       if (!options.length) return false;
-      const values = options.map(option => option.querySelector(".sp-entity-option-id")?.textContent || option.textContent);
-      if (
-        !options.every((option) =>
-          String(option.textContent || "")
-            .toLowerCase()
-            .includes(normalizedQuery),
-        )
-      )
-        return false;
-      if (!expectedValues.every((value) => values.indexOf(value) !== -1))
-        return false;
-      return values;
+      const names = options.map(option => option.querySelector(".sp-entity-option-name")?.textContent);
+      return names.includes(expectedName) && names;
     },
-    { selector: inputSelector, query, expectedValues },
+    { selector: inputSelector, query, expectedName },
   );
   return suggestions.jsonValue();
 }
@@ -5501,24 +5561,9 @@ async function assertEditSmoke(page, posts, errors) {
 
   await page.locator('.sp-main [data-slot="1"]').click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  const switchSuggestions = await entitySuggestionValues(
-    page,
-    "#sp-inp-entity",
-    "light",
-    ["light.kitchen"],
-  );
-  assert(
-    switchSuggestions.includes("light.kitchen"),
-    "switch card suggestions include a recently used light",
-  );
-  assert(
-    !switchSuggestions.includes("sensor.energy"),
-    "switch card suggestions exclude recently used sensors",
-  );
-  assert(
-    !switchSuggestions.includes("media_player.living"),
-    "switch card suggestions exclude recently used media players",
-  );
+  const switchSuggestions = await entitySuggestionNames(page, "#sp-inp-entity", "light", "Kitchen");
+  assert.deepStrictEqual(switchSuggestions, ["Kitchen"],
+    "Search by entity ID matches the compatible, recently used light and displays its name");
   await page.locator("#sp-inp-entity").press("Escape");
   await page
     .locator(".sp-settings-modal .sp-disclosure")
@@ -11316,6 +11361,13 @@ async function assertEditableClockBar(browser, testCase) {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_ENTITY_PICKER_ONLY === "1") {
+      const testCase = ACTIVE_CASES.find(testCase => testCase.exerciseInteractions) || ACTIVE_CASES[0];
+      await assertEntityPickerSavesIds(browser, testCase);
+      await assertConfiguratorEfficiency(browser, testCase);
+      console.log("Entity picker saves IDs, displays entity and device names, and loads all pages automatically.");
+      return;
+    }
     if (process.env.ESPCONTROL_GPIO_ONLY === "1") {
       await assertGpioRelaySettings(browser);
       return;
@@ -11526,7 +11578,10 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     const editorCase = ACTIVE_CASES.find(testCase => testCase.exerciseInteractions);
-    if (editorCase) await assertConfiguratorEfficiency(browser, editorCase);
+    if (editorCase) {
+      await assertConfiguratorEfficiency(browser, editorCase);
+      await assertEntityPickerSavesIds(browser, editorCase);
+    }
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
     await assertClockBarBackupDiscovery(browser);
