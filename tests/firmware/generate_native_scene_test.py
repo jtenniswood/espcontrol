@@ -36,6 +36,7 @@ for family, name in (
         ('alarm', 'PageAlarmModalEnvironment'),
         ('expanded_image', 'PageExpandedImageModalEnvironment'),
         ('wifi_qr', 'PageWifiQrModalEnvironment'),
+        ('flights', 'PageFlightsModalEnvironment'),
         ('network_status', 'PageNetworkStatusEnvironment')):
     environments += struct(f'page_{family}_modal.h', name) + '\n'
 environments += '}\n'

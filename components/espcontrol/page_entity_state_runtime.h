@@ -158,6 +158,8 @@ class PageEntityStateRuntime final : public PageRuntimeResources {
   // sharing the same channel cannot grant access to an undeclared attribute.
   PageEntityValue read_attribute(ConfigurationHandle card, std::string_view entity,
                                  std::string_view attribute);
+  bool publish_attribute(ConfigurationHandle card, std::string_view entity,
+                         std::string_view attribute, std::string_view value);
   std::optional<uint8_t> last_percent(ConfigurationHandle card,size_t ordinal);
   size_t dependency_count(ConfigurationHandle card) const;
   PageEntityMemory memory() const;

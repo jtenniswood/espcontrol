@@ -78,6 +78,12 @@ struct BasicWeatherOptions {
   BasicWeatherMode mode;
   bool provider;
 };
+// Radar view of the Flights card; range_km 0 picks the range automatically.
+struct BasicFlightsOptions {
+  bool radar;
+  uint8_t range_km;
+  bool osm_credit, direct_osm;
+};
 struct BasicAccessOptions {
   BasicAccessKind kind;
   bool command, status;
@@ -97,6 +103,7 @@ struct BasicCardDefinition {
     BasicWeatherOptions weather;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
+    BasicFlightsOptions flights;
     cleaning::Options cleaning;
     bool calendar_time;
     ClockCardOptions clock;
@@ -111,13 +118,16 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
+  // Only one applies: duration unit, image activity, QR payload, radar map,
+  // colour rule source or media shortcut override.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
   std::string_view image_trigger() const {
     return time_unit;
   }
+  std::string_view radar_map() const { return time_unit; }
+  std::string_view radar_map_entity() const { return text_input; }
   std::string_view qr_payload() const {
     return time_unit;
   }

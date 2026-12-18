@@ -379,6 +379,8 @@ assert.strictEqual(hooks.mediaEditorMode("bad"), "play_pause", "invalid media mo
 assert.strictEqual(hooks.cardRequiresSquareSize({ type: "media", sensor: "cover_art" }), false, "cover art cards can use rectangular sizes");
 assert.strictEqual(hooks.cardSupportsExtraLargeSize({ type: "wifi_qr" }), true, "Wifi Connect cards support 3x3 sizes");
 assert.strictEqual(hooks.cardSupportsExtraLargeSize({ type: "wifi_qr_card" }), true, "Wifi QR cards support 3x3 sizes");
+assert.strictEqual(hooks.cardSupportsExtraLargeSize({ type: "flights", options: "area=radar_view" }), true, "Flights radar cards support 3x3 sizes");
+assert.strictEqual(hooks.cardSupportsExtraLargeSize({ type: "flights", options: "" }), false, "Flights count cards keep their sizes");
 assert.strictEqual(hooks.cardSupportsWifiPortraitSizes({ type: "wifi_qr" }), false, "non-10-inch Wifi cards reject portrait sizes");
 assert.strictEqual(tenInchHooks.cardSupportsWifiPortraitSizes({ type: "wifi_qr" }), true, "10-inch Wifi cards support portrait sizes");
 assert.strictEqual(hooks.normalizeCardSizeForConfig({ type: "wifi_qr" }, 2), 1, "Wifi cards reject non-square tall sizes");

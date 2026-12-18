@@ -389,7 +389,79 @@ void activation_requests_current_values_after_shared_channel_binding() {
   coordinator.release_owner(&clock_owner);
   assert(coordinator.entries.empty());
 }
+void radar_requests_follow_active_configuration() {
+  const auto previous_tick = tick;
+  const auto previous_connection = connection;
+  auto& queries = PageFlightsRadarRequests::queries;
+  queries.clear();
+  Arena arena;
+  std::array<uint8_t, 2048> document{};
+  alignas(std::max_align_t) std::array<uint8_t, 8192> memory{};
+  PageStore store;
+  PanelConfigWriter writer(document.data(), document.size());
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  assert(writer.begin() == PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+  unsigned slot = 0;
+  for (const std::string entity : {"sensor.flights", "sensor.flights", "sensor.legacy", "sensor.bad'id"}) {
+    const auto row = entity + ";Radar;Auto;Auto;;;flights;;area=radar_view,range=25";
+    assert(writer.append_button(++slot, reinterpret_cast<const uint8_t*>(row.data()), row.size()) ==
+           PanelConfigStatus::OK);
+  }
+  size_t size = 0;
+  assert(writer.finish(&size) == PanelConfigStatus::OK);
+  assert(PageStore::stage_v1(document.data(), size, limits, 17, memory.data(),
+                             memory.size(), &store) == PageStoreStatus::OK);
+  PageNativeSceneState state(arena, budget(), page_timezone_resolver(), {}, nullptr);
+  assert(state.initialize(true) && state.prepare(store));
+  const auto staged = state.radar.memory().staged_bytes;
+  assert(staged && !state.radar.memory().active_bytes && queries.empty());
+  arena.fail = true;
+  state.activate_prepared(store);
+  assert(state.radar.memory().active_bytes == staged && state.radar.memory().sources == 2);
+  assert(!state.prepare(store));  // No damage to the committed sources on allocation failure.
+  arena.fail = false;
+  coordinator.report("sensor.legacy", "radar", "LEGACY|1|2");
+  state.loop();
+  assert(queries.size() == 1 && queries.front() == "sensor.flights");
+  coordinator.report("sensor.flights", "radar", "REAL|1|2");
+  PageFlightsRadarRequests::reply("FR1;LATE|3|4");
+  const auto value = [&] { return state.graph.read_attribute({17, 1}, "sensor.flights", "radar").value; };
+  assert(value() == "REAL|1|2");
+  tick += 30000;
+  state.loop();
+  assert(queries.size() == 1);
+  coordinator.report("sensor.flights", "radar", "None");
+  tick += 30000;
+  state.loop();
+  assert(queries.size() == 2 && queries.back() == "sensor.flights");
+  PageFlightsRadarRequests::reply("FR1;A|1|2");
+  assert(value() == "FR1;A|1|2");
+  tick += 29999;
+  state.loop();
+  assert(queries.size() == 2);
+  tick += 1;
+  state.loop();
+  assert(queries.size() == 3);
+  ++connection;
+  PageFlightsRadarRequests::reply("FR1;STALE|1|2");
+  assert(value() != "FR1;STALE|1|2");
+  state.loop();
+  assert(queries.size() == 4);
+  tick += 10000;
+  state.loop();
+  assert(queries.size() == 5 && queries.back() == "sensor.legacy");
+  state.stop();
+  assert(!PageFlightsRadarRequests::reply && !state.radar.memory().active_bytes);
+  state.retire_active();
+  assert(!arena.live && coordinator.entries.empty());
+  tick = previous_tick;
+  connection = previous_connection;
+}
+
 int main() {
+  radar_requests_follow_active_configuration();
   maximum_first_level_climate_fits_metadata_ceiling();
   unchanged_dashboards_keep_their_memory();
   additional_nested_capacity();

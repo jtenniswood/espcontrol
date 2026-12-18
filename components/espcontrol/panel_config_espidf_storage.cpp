@@ -59,7 +59,8 @@ bool EspIdfPanelConfigBlobStorage::begin_card_images_partition(
   if (partition == nullptr) return false;
 
   partition_slot_capacity_ = slot_capacity;
-  if (partition_slot_stride() > panel_config_partition_bytes(partition->size) / 2) {
+  if (partition_slot_stride() > std::min(panel_config_partition_bytes(partition->size),
+                                         PANEL_TILE_CACHE_OFFSET) / 2) {
     partition_slot_capacity_ = 0;
     return false;
   }
