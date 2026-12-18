@@ -611,8 +611,8 @@ async function installRoutes(context, slug, options = {}) {
   });
 }
 
-async function installFakeEventSource(page) {
-  await page.addInitScript(() => {
+async function installFakeEventSource(page, showSubpageChevron = true) {
+  await page.addInitScript((chevronEnabled) => {
     window.__eventSources = [];
     window.__seedEspState = function (events) {
       if (!window.__eventSources.length)
@@ -646,6 +646,9 @@ async function installFakeEventSource(page) {
         setTimeout(() => {
           this.readyState = 1;
           this.dispatch("open", {});
+          this.dispatch("state", { data: JSON.stringify({
+            id: "switch-screen__subpage_chevron", state: chevronEnabled ? "ON" : "OFF", value: chevronEnabled,
+          }) });
         }, 0);
       }
 
@@ -662,7 +665,7 @@ async function installFakeEventSource(page) {
         (this.listeners[type] || []).forEach((listener) => listener(event));
       }
     };
-  });
+  }, showSubpageChevron);
 }
 
 function seededEvents() {
@@ -9160,6 +9163,60 @@ async function assertCameraScreensaverDimming(browser, testCase) {
 }
 
 
+async function assertSubpageChevronSetting(browser) {
+  const slug = "esp32-p4-86";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = ";Rooms;Folder;Auto;;;subpage;;";
+  nativeState.document.subpages[1] = "~B";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await installRoutes(context, slug, { nativeState });
+    const page = await context.newPage();
+    const posts = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).hostname === "espcontrol.test")
+        posts.push(postRecord(request.url()));
+    });
+    await installFakeEventSource(page, false);
+    await page.goto("http://espcontrol.test/" + slug + "?events=1");
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    const preview = page.locator(".sp-main");
+    const badge = preview.locator('[data-slot="1"] .sp-subpage-badge');
+    await badge.waitFor({ state: "attached" });
+    assert(!(await badge.isVisible()), "the chevron starts off");
+
+    const screen = page.getByRole("tab", { name: "Screen", exact: true });
+    const layout = page.getByRole("tab", { name: "Layout", exact: true });
+    const toggle = page.locator("#sp-set-subpage-chevron");
+    const label = page.locator('label[for="sp-set-subpage-chevron"]');
+    await screen.click();
+    if (!(await label.isVisible()))
+      await page.locator("#sp-settings .card-header").filter({ hasText: /^Card Style$/ }).click();
+    await label.click();
+    await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_on" },
+      "show Subpage chevrons");
+    await layout.click();
+    await badge.waitFor();
+
+    await screen.click();
+    await label.click();
+    await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_off" },
+      "hide Subpage chevrons");
+    await layout.click();
+    await badge.waitFor({ state: "hidden" });
+
+    // A device update also restores the switch and live preview after reconnect.
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__subpage_chevron", state: "ON", value: true },
+    ]));
+    await badge.waitFor();
+    assert(await toggle.isChecked(), "the editor matches the panel's setting");
+  } finally {
+    await context.close();
+  }
+}
+
 async function assertSensorSubpageEditor(browser) {
   const slug = "guition-esp32-p4-jc1060p470";
   const nativeState = nativeConfigState(slug);
@@ -11407,6 +11464,7 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     await assertGpioRelaySettings(browser);
+    await assertSubpageChevronSetting(browser);
     await assertSensorSubpageEditor(browser);
     if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
