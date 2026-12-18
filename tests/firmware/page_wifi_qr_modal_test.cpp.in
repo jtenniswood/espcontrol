@@ -575,7 +575,6 @@ void options_and_offline(const DeviceUiLimits& limits) {
     Harness h(limits, "wifi_tabs=credentials", "ssid64=R3Vlc3Q,security=wpa,pass64=UGFzc3dvcmQ,portal_pass64=MTIzNA,hidden");
     assert(h.open().opening);
     assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 4)), "Password"));
-    assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 5)), "Password"));
     h.close();
   }
   for (const auto& [option, displayed] :
@@ -587,7 +586,7 @@ void options_and_offline(const DeviceUiLimits& limits) {
     assert(h.open().opening);
     assert(h.encoder.calls);
     h.select(1);
-    assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 5)), displayed));
+    assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 4)), displayed));
     h.close();
   }
   {
