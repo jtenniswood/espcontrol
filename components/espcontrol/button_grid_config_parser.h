@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sensor_graph.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -798,6 +800,39 @@ inline bool sensor_threshold_colors_supported(const std::string &precision) {
   return precision != "icon" && precision != "text" && precision != "time";
 }
 
+// sensor_graph=hours/style/optional RGB/optional lower/optional upper
+inline espcontrol::pages::GraphSettings parse_sensor_graph(std::string_view raw) {
+  espcontrol::pages::GraphSettings result;
+  std::string_view fields[5];
+  for (unsigned i = 0; i < 4; ++i) {
+    const auto sep = raw.find('/');
+    if (sep == std::string_view::npos) return {};
+    fields[i] = raw.substr(0, sep);
+    raw.remove_prefix(sep + 1);
+  }
+  fields[4] = raw;
+  result.hours = fields[0] == "1" ? 1 : fields[0] == "6" ? 6 : fields[0] == "24" ? 24 : 0;
+  result.bars = fields[1] == "bars";
+  if (!result.bars && fields[1] != "line") return {};
+  if (!fields[2].empty()) {
+    if (fields[2].size() != 6 || fields[2].find_first_not_of("0123456789abcdefABCDEF") != std::string_view::npos)
+      return {};
+    result.color = std::strtoul(std::string(fields[2]).c_str(), nullptr, 16);
+  }
+  if ((!fields[3].empty() || !fields[4].empty()) &&
+      (!parse_sensor_threshold_number(fields[3], result.lower) ||
+       !parse_sensor_threshold_number(fields[4], result.upper) || result.lower >= result.upper)) return {};
+  return result;
+}
+
+inline void append_sensor_graph(std::string &out, const std::string &options, const std::string &precision) {
+  if (!sensor_threshold_colors_supported(precision)) return;
+  const auto value = cfg_option_value(options, "sensor_graph");
+  if (!parse_sensor_graph(value).hours) return;
+  if (!out.empty()) out += ",";
+  out += "sensor_graph=" + value;
+}
+
 inline SensorThresholdColors parse_sensor_threshold_colors(const std::string &value) {
   std::string_view fields[5];
   std::string_view remaining(value);
@@ -1028,6 +1063,7 @@ inline std::string sensor_card_options_normalized(const std::string &options,
     if (!out.empty()) out += ",";
     out += "active_color";
   }
+  append_sensor_graph(out, options, precision);
   append_sensor_color_options(out, options, precision);
   if (precision == "text" && cfg_option_token_present(options, SENSOR_STATE_LABELS_OPTION)) {
     if (!out.empty()) out += ",";

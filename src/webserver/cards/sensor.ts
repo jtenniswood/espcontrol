@@ -1,3 +1,5 @@
+import { renderGraphSettings } from "../application/sensor_graph";
+import { sensorGraphPreview } from "../application/sensor_graph_preview";
 import { state } from "../state/app_instance";
 import { CARD_SIZE_SINGLE, sizeColSpan } from "../model/grid";
 import {
@@ -168,6 +170,7 @@ export function registerSensorCardTypes(
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SENSOR_CARD_METADATA);
+            const clearGraph = renderGraphSettings(numericSection, b, helpers);
             panel.appendChild(numericSection);
             var timeSection: any = condField();
             helpers.renderCardTextField(timeSection, b, helpers, {
@@ -291,6 +294,7 @@ export function registerSensorCardTypes(
                     timeUnitField.select.value = sensorTimeUnit(b);
                 if (!persist)
                     return;
+                if (displayMode !== "numeric") clearGraph();
                 var transition: any = sensorCardModeController().selectDisplayMode(b, displayMode);
                 if (displayMode === "time") {
                     unitInp.value = "";
@@ -366,10 +370,11 @@ export function registerSensorCardTypes(
             var unit: any = b.unit || "";
             var prec: any = parseInt(b.precision || "0", 10) || 0;
             const sample = helpers?.sensorSampleValue;
-            var sampleVal: any = sample == null ? (0).toFixed(prec)
+            const graph = sample == null ? sensorGraphPreview(b, helpers?.cardSize || CARD_SIZE_SINGLE) : null;
+            var sampleVal: any = sample == null ? graph?.value ?? (0).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit),
+                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit) + (graph?.html ?? ""),
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },
