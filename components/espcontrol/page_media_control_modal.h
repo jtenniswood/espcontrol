@@ -40,6 +40,8 @@ struct PageMediaControlModalFamily {
     size_t rows{0};
     std::array<uint32_t, 64> channels{};
     uint64_t graph_revision{0}, media_revision{0};
+    std::vector<MediaGroupDiscoveryItem> discovery_items;
+    uint32_t group_readings_revision{0};
     uint32_t groups_revision{0}, discovery_revision{0}, display_second{0};
     float duration{0};
     Pending pending{};
@@ -103,9 +105,11 @@ struct PageMediaControlModalFamily {
       }
     } guard{state.pulling};
     const auto graph_revision = graph.revision(), media_revision = state.media->revision();
+    const auto readings_revision = state.media->group_readings_revision();
+    const bool readings_changed = readings_revision != state.group_readings_revision;
     const auto local = pending(ctx);
     if (state.initialized && !state.repaint && state.graph_revision == graph_revision &&
-        state.media_revision == media_revision && local == state.pending)
+        state.media_revision == media_revision && !readings_changed && local == state.pending)
       return;
     const size_t dependencies = graph.dependency_count(card);
     if (dependencies > state.channels.size()) {
@@ -139,7 +143,7 @@ struct PageMediaControlModalFamily {
     const auto second = static_cast<uint32_t>(
         std::clamp(std::isfinite(clock.seconds) ? std::floor(static_cast<double>(clock.seconds) + 0.5) : 0.0,
                    0.0, static_cast<double>(std::numeric_limits<uint32_t>::max())));
-    changed |= switched || state.groups_revision != group_revision ||
+    changed |= switched || readings_changed || state.groups_revision != group_revision ||
                state.duration != clock.duration || state.has_position != clock.has_position ||
                state.title_current != title_current || state.artist_current != artist_current;
     if (!changed && !state.repaint && local == state.pending) {
@@ -220,6 +224,18 @@ struct PageMediaControlModalFamily {
     const auto source = read("");
     const auto friendly = read("friendly_name");
     const auto volume = read_media_volume(graph, card, ctx.entity_id, media_control_volume_max_pct(&ctx));
+    const bool discovery_cleared = helper_changed && helper_items.empty() && !state.discovery_items.empty();
+    if (helper_changed) state.discovery_items = std::move(helper_items);
+    std::vector<MediaGroupMemberReading> readings;
+    for (const auto& member : group_members) {
+      if (member == ctx.entity_id) continue;
+      MediaGroupMemberReading reading;
+      if (!state.media->group_member_reading(member, reading)) break;
+      // An unavailable speaker may still expose its previous volume.
+      if (!reading.available) reading.volume_known = false;
+      readings.push_back(std::move(reading));
+    }
+    const auto speaker_items = media_group_merge_member_readings(state.discovery_items, readings);
     MediaControlStateSnapshot snapshot{source.status == PageEntityStatus::AVAILABLE
                                            ? source.value.substr(0, HA_SHORT_STATE_MAX_LEN)
                                            : std::string_view("unknown"),
@@ -231,9 +247,9 @@ struct PageMediaControlModalFamily {
                                            : std::string_view{},
                                        group_members,
                                        helper_changed ? helper_members : ctx.speaker_helper_members,
-                                       helper_changed ? helper_items : ctx.speaker_discovery};
+                                       speaker_items};
     snapshot.speaker_discovery_available = !snapshot.speaker_helper_members.empty();
-    snapshot.discovery_changed = helper_changed && helper_items.empty() && !ctx.speaker_discovery.empty();
+    snapshot.discovery_changed = discovery_cleared;
     snapshot.has_state = source.status == PageEntityStatus::AVAILABLE;
     snapshot.available = available(source);
     snapshot.playing = snapshot.has_state && source.value == "playing";
@@ -266,6 +282,7 @@ struct PageMediaControlModalFamily {
     snapshot.has_position = clock.has_position;
     snapshot.position_seconds = clock.seconds;
     snapshot.position_updated_ms = state.media->now_ms();
+    state.group_readings_revision = readings_revision;
     const auto power = graph.read_attribute(card, ctx.power_entity, "");
     ctx.power_state_known = power.status == PageEntityStatus::AVAILABLE;
     ctx.power_available = available(power);
