@@ -120,8 +120,19 @@ test("clock bar discovery retries startup responses and reads the saved layout",
   let calls = 0; const delays = [];
   const responses = [new Response("Starting", { status: 503 }), new Response('{"clock_bar":{"version":1}}'), new Response("Starting", { status: 503 }), new Response('{"clock_bar":{"version":1}}'), new Response('{"version":1,"items":[]}')];
   const result = await loadEditableClockBarLayout(async () => responses[calls++], async ms => { delays.push(ms); });
-  assert.deepEqual(result, { version: 1, items: [] });
+  assert.deepEqual(result, { layout: { version: 1, items: [] }, dateSupported: false });
   assert.deepEqual(delays, [2000, 2000]);
+});
+test("clock bar discovery reads the advertised Date support and layout", async () => {
+  const { loadEditableClockBarLayout } = loadTypeScriptModule("src/webserver/application/clock_bar_post_api.ts");
+  const date = item("date", "middle");
+  const layout = { version: 1, items: [date] };
+  const result = await loadEditableClockBarLayout(async url => new Response(JSON.stringify(
+    url.endsWith("/capabilities") ? { clock_bar: { version: 1, date: true } } : layout,
+  )));
+  assert.deepEqual(result, { layout, dateSupported: true });
+  assert.deepEqual(model.parseClockBarLayout(result.layout), layout);
+  assert.equal(model.isClockBarSensor(date.type), false);
 });
 test("clock bar discovery stops after bounded startup retries and does not retry auth failures", async () => {
   const { loadEditableClockBarLayout } = loadTypeScriptModule("src/webserver/application/clock_bar_post_api.ts");

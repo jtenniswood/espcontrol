@@ -105,11 +105,30 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         select.appendChild(o);
     }
     let previewClockText = "--:--";
+    let previewDateText = "--";
     function updateClockText(this: any) {
-        if (!els.clock)
-            return;
-        var now: any = webserverNow();
-        var tzId: any = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
+        const hasDate = state.clockBarLayoutSupported && clockBar.layout().items.some(item => item.type === "date");
+        if (!els.clock && !hasDate) return;
+        const now = webserverNow();
+        const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
+        if (hasDate) {
+            const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
+                timeZone, day: "numeric", month: "short",
+            }).formatToParts(now);
+            let parts: Intl.DateTimeFormatPart[];
+            try {
+                parts = dateParts(tzId);
+            } catch {
+                parts = dateParts("UTC");
+            }
+            const day = parts.find(part => part.type === "day")?.value;
+            const month = parts.find(part => part.type === "month")?.value;
+            previewDateText = day && month ? day + " " + month : "--";
+        }
+        if (els.clock) updateTimeText(now, tzId);
+        if (state.clockBarLayoutSupported) refitClockBar?.();
+    }
+    function updateTimeText(now: Date, tzId: string) {
         try {
             var parts: any = new Intl.DateTimeFormat("en-US", {
                 timeZone: tzId, hour: "numeric", minute: "2-digit",
@@ -131,10 +150,6 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             els.clock.textContent = String(hr).padStart(2, "0") + ":" + mn;
         }
         previewClockText = els.clock.textContent;
-        if (state.clockBarLayoutSupported && els.clock) {
-            els.topbar?.querySelectorAll(".sp-clockbar-clock").forEach((el: HTMLElement) => { el.textContent = els.clock.textContent; });
-            refitClockBar?.();
-        }
     }
     let clockTimer: ReturnType<typeof setTimeout> | undefined;
     function updateClock(this: any) {
@@ -329,6 +344,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 content.textContent = "--:--";
                 content.className = "sp-clockbar-clock";
                 if (!els.clock) els.clock = content;
+            } else if (item.type === "date") {
+                content.className = "sp-clockbar-value";
             } else {
                 const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) :
                     item.type === "weather" ? "weather-sunny-off" : "weather-night";
@@ -359,11 +376,13 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             for (const [index, item] of items.entries()) {
                 const placeholder = placeholders.get(item.id)!;
                 const reading = readings[index];
-                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time";
+                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time" && item.type !== "date";
                 const className = icon && reading ? "mdi" : item.type === "network"
                     ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
                     : placeholder.className;
-                const text = reading?.text ?? (item.type === "time" ? previewClockText : placeholder.text);
+                const fallbackText = item.type === "time" ? previewClockText
+                    : item.type === "date" ? previewDateText : placeholder.text;
+                const text = reading?.text ?? fallbackText;
                 if (placeholder.element.className !== className) placeholder.element.className = className;
                 if (placeholder.element.textContent !== text) placeholder.element.textContent = text;
             }

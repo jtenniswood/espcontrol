@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -18,7 +19,17 @@ inline bool sensor_type(const std::string &type) {
   return false;
 }
 inline bool valid_type(const std::string &type) {
-  return sensor_type(type) || type == "weather" || type == "time" || type == "network" || type == "night" || type == "device_battery";
+  return sensor_type(type) || type == "weather" || type == "time" || type == "date" ||
+         type == "network" || type == "night" || type == "device_battery";
+}
+inline std::string format_date(int day, int month) {
+  static constexpr const char *months[] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  };
+  if (day < 1 || day > 31 || month < 1 || month > 12) return "--";
+  char text[7];
+  std::snprintf(text, sizeof(text), "%d %s", day, months[month - 1]);
+  return text;
 }
 struct MeasuredItem { size_t index; std::string group; int width; };
 struct Placement { size_t index; int x, width; };

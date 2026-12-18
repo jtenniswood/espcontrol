@@ -18,6 +18,7 @@ const clockBarTypeTiles: Record<ClockBarType, { icon: string; description: strin
   co2: { icon: "leaf", description: "Show the carbon dioxide level." },
   weather: { icon: "weather-partly-cloudy", description: "Show the current weather as an icon." },
   time: { icon: "clock-outline", description: "Show the current time." },
+  date: { icon: "calendar-blank-outline", description: "Show the current date, e.g. 18 Dec." },
   network: { icon: "cog", description: "Show connection status and open panel settings." },
   night: { icon: "weather-night", description: "Show when night mode is active." },
   device_battery: { icon: "battery", description: "Show the panel’s own battery charge." },

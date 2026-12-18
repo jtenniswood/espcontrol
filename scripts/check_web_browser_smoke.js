@@ -424,7 +424,7 @@ async function installRoutes(context, slug, options = {}) {
             action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
@@ -450,7 +450,7 @@ async function installRoutes(context, slug, options = {}) {
           api: { version: 1 },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
@@ -10683,6 +10683,45 @@ async function assertClockBarBackupDiscovery(browser) {
   }
 }
 
+async function assertClockBarDate(browser, testCase) {
+  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true };
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport, timezoneId: "UTC" });
+  await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
+  const page = await context.newPage();
+  await page.clock.install({ time: new Date("2026-12-18T07:55:00Z") });
+  await installFakeEventSource(page);
+  try {
+    await page.goto("http://espcontrol.test/" + testCase.slug + "?events=1", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__clock_bar", state: "ON", value: true },
+      { id: "select-screen__timezone", value: "Auto (Home Assistant)" },
+      { id: "text_sensor-screen__active_timezone", value: "America/Los_Angeles (GMT-8)" },
+    ]));
+    const topbar = page.locator(".sp-topbar.sp-clockbar-editable");
+    await topbar.press("Shift+F10");
+    await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Add element", exact: true }).press("Enter");
+    const overlay = page.locator(".sp-settings-overlay.sp-visible");
+    await overlay.getByRole("button", { name: "Date", exact: true }).click();
+    assert.equal(await overlay.locator("#sp-clockbar-entity").isVisible(), false);
+    await overlay.getByRole("button", { name: "Add element", exact: true }).click();
+    const date = topbar.getByRole("button", { name: "Date", exact: true });
+    await date.waitFor();
+    assert.equal(clockBar.layout.items[0].type, "date");
+    assert.equal(await date.innerText(), "17 Dec", "the preview follows the active panel timezone");
+    await page.clock.fastForward(5 * 60 * 1000 + 100);
+    const dateValue = date.locator(".sp-clockbar-value");
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "18 Dec");
+    assert.equal(await dateValue.innerText(), "18 Dec", "Date rolls over at panel midnight without a Clock element");
+
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 67, text: "19 Dec" }] };
+    await page.locator(".sp-topbar.sp-clockbar-live").waitFor({ timeout: 10000 });
+    assert.equal(await dateValue.innerText(), "19 Dec", "the live preview uses the date reported by the panel");
+  } finally { await context.close(); }
+}
+
 async function assertClockBarLivePreview(browser, testCase) {
   const items = [
     ["temp", "temperature", "left", "°"],
@@ -10884,6 +10923,8 @@ async function assertEditableClockBar(browser, testCase) {
     await page.mouse.click(blank.x, blank.y, {button: "right"});
     await action("Add element").click();
     await overlay.getByText("Add clock bar element", {exact: true}).waitFor();
+    assert.equal(await overlay.getByRole("button", { name: "Date", exact: true }).count(), 0,
+      "older editable firmware does not offer the Date element");
     await overlay.locator(".sp-settings-close").click();
     await overlay.waitFor({state: "hidden"});
     await existingItem.hover();
@@ -11359,6 +11400,7 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     if (process.env.ESPCONTROL_CLOCK_BAR_ONLY === "1") {
+      await assertClockBarDate(browser, ACTIVE_CASES[0]);
       for (const testCase of ACTIVE_CASES) {
         const context = await browser.newContext({ viewport: testCase.viewport });
         await installRoutes(context, testCase.slug);

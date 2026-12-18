@@ -4,6 +4,7 @@ import { normalizeClockBarTemperaturePrecision, normalizeTemperatureUnit } from 
 import type { ClockBarController } from "../features/clock_bar_controller";
 import type { UiRuntimeState } from "./state";
 import type { CoreFeature } from "./core";
+import type { EditableClockBarConfig } from "./clock_bar_post_api";
 import type { EnvironmentStateFeature } from "./environment_state";
 
 export interface ClockBarFeature {
@@ -40,7 +41,7 @@ export function createClockBarFeature(
     core: Pick<CoreFeature, "syncPreviewGridTop">,
     environment: EnvironmentStateFeature,
     dependencies: {
-        getLayout(): Promise<unknown>;
+        getLayout(): Promise<EditableClockBarConfig | undefined>;
         getPreview(): Promise<unknown>;
         postLayout(value: string): Promise<boolean>;
         batterySupported(): boolean;
@@ -84,18 +85,22 @@ export function createClockBarFeature(
     }
     let layoutRevision = 0;
     let discoveryKnown = false;
+    let dateSupported = false;
     let loading: Promise<void> | null = null;
     function loadLayout(): Promise<void> {
         if (loading) return loading;
         const revision = layoutRevision;
         loading = (async () => {
             try {
-                const value = await dependencies.getLayout();
+                const config = await dependencies.getLayout();
                 if (revision !== layoutRevision || state.clockBarLayoutSaving) return;
-                if (value !== undefined && (!value || typeof value !== "object")) throw new Error("Invalid clock bar layout response.");
-                const next = value === undefined || (value && typeof value === "object" && "legacy" in value && value.legacy === true) ? null : parseClockBarLayout(value);
-                state.clockBarLayoutSupported = value !== undefined;
+                const value = config?.layout;
+                if (config && (!value || typeof value !== "object")) throw new Error("Invalid clock bar layout response.");
+                const legacy = value && typeof value === "object" && "legacy" in value && value.legacy === true;
+                const next = config && !legacy ? parseClockBarLayout(value) : null;
+                state.clockBarLayoutSupported = config !== undefined;
                 state.clockBarLayout = next;
+                dateSupported = config?.dateSupported ?? false;
                 if (state.clockBarLayoutSupported)
                     state.clockBarSelectedItems = state.clockBarSelectedItems.filter(id => currentLayout().items.some(item => item.id === id));
                 discoveryKnown = true;
@@ -114,6 +119,7 @@ export function createClockBarFeature(
     async function saveLayout(layout: ClockBarLayout): Promise<boolean> {
         if (!state.clockBarLayoutSupported || state.clockBarLayoutSaving) return false;
         const normalized = parseClockBarLayout(layout)!;
+        if (!dateSupported && normalized.items.some(item => item.type === "date")) return false;
         layoutRevision++;
         state.clockBarLayoutSaving = true;
         try {
@@ -381,7 +387,8 @@ export function createClockBarFeature(
     return {
         loadLayout,
         ensureLayoutLoaded,
-        availableTypes: () => (Object.keys(CLOCK_BAR_CATALOG) as ClockBarType[]).filter(type => type !== "device_battery" || dependencies.batterySupported()),
+        availableTypes: () => (Object.keys(CLOCK_BAR_CATALOG) as ClockBarType[]).filter(type =>
+            (type !== "device_battery" || dependencies.batterySupported()) && (type !== "date" || dateSupported)),
         readPreview: dependencies.getPreview,
         layout: currentLayout,
         saveLayout,

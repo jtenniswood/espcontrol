@@ -12,6 +12,7 @@ export const CLOCK_BAR_CATALOG = {
   co2: { label: "CO₂", unit: "ppm", precision: 0 },
   weather: { label: "Current Weather", unit: "", precision: 0 },
   time: { label: "Clock", unit: "", precision: 0 },
+  date: { label: "Date", unit: "", precision: 0 },
   network: { label: "Settings", unit: "", precision: 0 },
   night: { label: "Night mode", unit: "", precision: 0 },
   device_battery: { label: "Device battery status", unit: "", precision: 0 },
@@ -34,7 +35,7 @@ export interface ClockBarLayout { version: 1; items: ClockBarElement[] }
 export const CLOCK_BAR_MAX_ITEMS = 12;
 export const CLOCK_BAR_MAX_BYTES = 4096;
 export function isClockBarSensor(type: ClockBarType): boolean {
-  return !["weather", "time", "network", "night", "device_battery"].includes(type);
+  return !["weather", "time", "date", "network", "night", "device_battery"].includes(type);
 }
 export function createClockBarElement(type: ClockBarType, group: ClockBarGroup, existing: readonly ClockBarElement[]): ClockBarElement {
   let index = 1;

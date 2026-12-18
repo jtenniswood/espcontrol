@@ -29,4 +29,9 @@ int main() {
   }
   assert(sensor_type("temperature") && sensor_type("humidity") && sensor_type("co2"));
   assert(!sensor_type("network") && !valid_type("arbitrary"));
+  assert(valid_type("date") && !sensor_type("date"));
+  assert(format_date(18, 12) == "18 Dec");
+  assert(format_date(1, 1) == "1 Jan");
+  assert(format_date(30, 9) == "30 Sep");
+  assert(format_date(0, 0) == "--");
 }
