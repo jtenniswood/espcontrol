@@ -10,9 +10,18 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import { escHtml, iconSlug } from "../application/ui_primitives";
+import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
 import type { ConfigSensorOptionsFeature } from "../application/config_sensor_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
+// Placeholder readings for the setup preview: a plausible room value and a
+// plausible humidity, so an unconfigured card never reads as a real zero.
+const SENSOR_PREVIEW_VALUE = 21;
+const SENSOR_PREVIEW_SECOND_VALUE = 56;
+// The second reading usually shows the same kind of value as a humidity sensor,
+// so an unset unit previews as a percentage instead of a bare number.
+const SENSOR_PREVIEW_SECOND_UNIT = "%";
+
 export function registerSensorCardTypes(
     registry: CardRegistry,
     sensorOptions: ConfigSensorOptionsFeature,
@@ -143,6 +152,21 @@ export function registerSensorCardTypes(
             });
             var modeSelect: any = modeField.select;
             helpers.renderCardEntityField(panel, b, helpers, SENSOR_CARD_METADATA);
+            // The second reading names a sensor this card displays, so the entity
+            // belongs beside the first one; its unit and precision describe how that
+            // reading is drawn and stay with the card's own unit and precision.
+            var secondarySection: any = condField();
+            var secondaryField: any = helpers.entityField("Second Entity", helpers.idPrefix + "secondary-entity",
+                configOptionValue(b.options, "secondary_entity"), "Optional, e.g. sensor.bedroom_humidity",
+                ["sensor"], "", false);
+            var secondaryNote: any = document.createElement("div");
+            secondaryNote.className = "sp-apply-note";
+            secondaryNote.textContent = "Drawn under the value at two thirds of its size. Leave empty for a single value.";
+            secondaryField.field.appendChild(secondaryNote);
+            helpers.requireEntityDomain(secondaryField.input, ["sensor"], "Choose a Home Assistant sensor for the second reading.");
+            secondarySection.appendChild(secondaryField.field);
+            helpers.markCardPrimaryField(secondarySection, "secondary");
+            panel.appendChild(secondarySection);
             var numericSection: any = condField();
             var labelField: any = helpers.renderCardTextField(numericSection, b, helpers, {
                 label: "Label",
@@ -168,6 +192,37 @@ export function registerSensorCardTypes(
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SENSOR_CARD_METADATA);
+            // The second reading has its own unit and rounding, matching the pair above.
+            var secondaryUnitField: any = helpers.textField("Second Unit", helpers.idPrefix + "secondary-unit",
+                configOptionValue(b.options, "secondary_unit"), "e.g. \u00B0C");
+            var secondaryUnitNote: any = document.createElement("div");
+            secondaryUnitNote.className = "sp-apply-note";
+            secondaryUnitNote.textContent = "Leave empty to use the unit Home Assistant reports.";
+            secondaryUnitField.field.appendChild(secondaryUnitNote);
+            numericSection.appendChild(secondaryUnitField.field);
+            var secondaryPrecisionField: any = helpers.selectField("Second Unit Precision",
+                helpers.idPrefix + "secondary-precision", [
+                    ["", "As reported"],
+                    ["0", "10"],
+                    ["1", "10.2"],
+                    ["2", "10.21"],
+                ], configOptionValue(b.options, "secondary_precision"), function (this: any) {
+                    saveSecondaryReading("secondary_precision", this.value);
+                });
+            numericSection.appendChild(secondaryPrecisionField.field);
+            secondaryUnitField.input.addEventListener("change", function (this: any) {
+                saveSecondaryReading("secondary_unit", String(this.value || "").trim());
+            });
+            secondaryField.input.addEventListener("change", function (this: any) {
+                saveSecondaryReading("secondary_entity", String(this.value || "").trim());
+            });
+            function saveSecondaryReading(this: any, name?: any, value?: any) {
+                b.options = setConfigOptionValue(b.options, name, value);
+                b.options = normalizeSensorOptions(b.options, b.precision);
+                secondaryUnitField.input.value = configOptionValue(b.options, "secondary_unit");
+                secondaryPrecisionField.select.value = configOptionValue(b.options, "secondary_precision");
+                helpers.saveField("options", b.options);
+            }
             panel.appendChild(numericSection);
             var timeSection: any = condField();
             helpers.renderCardTextField(timeSection, b, helpers, {
@@ -282,6 +337,7 @@ export function registerSensorCardTypes(
                 isTextMode = displayMode === "text";
                 modeSelect.value = displayMode;
                 numericSection.classList.toggle("sp-visible", displayMode === "numeric");
+                secondarySection.classList.toggle("sp-visible", displayMode === "numeric");
                 timeSection.classList.toggle("sp-visible", displayMode === "time");
                 textSection.classList.toggle("sp-visible", isTextMode);
                 iconSection.classList.toggle("sp-visible", displayMode === "icon");
@@ -366,10 +422,23 @@ export function registerSensorCardTypes(
             var unit: any = b.unit || "";
             var prec: any = parseInt(b.precision || "0", 10) || 0;
             const sample = helpers?.sensorSampleValue;
-            var sampleVal: any = sample == null ? (0).toFixed(prec)
+            // Without a live sample the preview shows a plausible reading instead of a
+            // zero, so a room card looks like a room card while it is being set up.
+            var sampleVal: any = sample == null ? (SENSOR_PREVIEW_VALUE).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
+            // The second entity's own state is not part of this card's sample, so the
+            // preview keeps a neutral reading to show the two-line layout: the card's
+            // own rounding applies, and the configured unit replaces the reported one.
+            var secondReading: any = "";
+            if (configOptionValue(b.options, "secondary_entity")) {
+                var secondDigits: any = configOptionValue(b.options, "secondary_precision");
+                var secondValue: any = secondDigits === "" ? String(SENSOR_PREVIEW_SECOND_VALUE)
+                    : (SENSOR_PREVIEW_SECOND_VALUE).toFixed(Number(secondDigits) || 0);
+                var secondUnit: any = configOptionValue(b.options, "secondary_unit") || SENSOR_PREVIEW_SECOND_UNIT;
+                secondReading = secondValue + " " + secondUnit;
+            }
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit),
+                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit, undefined, undefined, secondReading),
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },

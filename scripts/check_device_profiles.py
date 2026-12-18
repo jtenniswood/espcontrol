@@ -789,6 +789,56 @@ def test_climate_card_icon_glyphs() -> None:
         )
 
 
+def test_reading_font_covers_units() -> None:
+    # The Sensor card's second reading prints a value and the unit Home Assistant
+    # reports. The value fonts carry digits only, so every device needs its own
+    # reading font, drawn at two thirds of the value font it sits under, with the
+    # letters and symbols units are built from.
+    required = "kWhkgVAlxPam³µ%°"
+    glyph_path = ROOT / "common" / "assets" / "unit_glyphs.yaml"
+    glyphs = glyph_path.read_text(encoding="utf-8")
+    for glyph in required:
+        assert glyph in glyphs, f"{glyph_path.relative_to(ROOT)}: missing unit glyph {glyph!r}"
+
+    roles = (
+        ("font_number_reading", "font_number_value"),
+        ("font_number_reading_large", "font_number_value_large"),
+    )
+    for font_path in sorted((ROOT / "devices").glob("*/device/fonts.yaml")):
+        text = font_path.read_text(encoding="utf-8")
+        rel = font_path.relative_to(ROOT)
+        sizes = dict(re.findall(r"^ +id: (\w+)\n +size: (\d+)$", text, re.M))
+        for font_id, value_id in roles:
+            assert font_id in sizes, f"{rel}: missing {font_id}"
+            assert value_id in sizes, f"{rel}: missing {value_id}"
+            match = re.search(
+                rf"id: {font_id}\n +size: \d+\n +bpp: \d+\n +glyphs: !include (.+)", text
+            )
+            assert match, f"{rel}: {font_id} must include a shared glyph set"
+            assert match.group(1).strip().endswith("common/assets/unit_glyphs.yaml"), (
+                f"{rel}: {font_id} should use common/assets/unit_glyphs.yaml"
+            )
+            two_thirds = round(int(sizes[value_id]) * 2 / 3)
+            assert abs(int(sizes[font_id]) - two_thirds) <= 1, (
+                f"{rel}: {font_id} ({sizes[font_id]}) must stay at two thirds of "
+                f"{value_id} ({sizes[value_id]})"
+            )
+
+        sensors = (font_path.parent / "sensors.yaml").read_text(encoding="utf-8")
+        large_sensor_wiring = sensors.count(
+            "cfg.sp_large_sensor_font = id(font_number_value_large)->get_lv_font();"
+        )
+        assert large_sensor_wiring, f"{rel.parent}: no sensor font wiring"
+        assert (
+            sensors.count("cfg.sp_reading_font = id(font_number_reading)->get_lv_font();")
+            == large_sensor_wiring
+            and sensors.count(
+                "cfg.sp_large_reading_font = id(font_number_reading_large)->get_lv_font();"
+            )
+            == large_sensor_wiring
+        ), f"{rel.parent}: every sensor font wiring needs its reading font"
+
+
 def test_weather_card_visual_matches_preview() -> None:
     cards = BUTTON_GRID_CARDS.read_text(encoding="utf-8")
     weather_driver = BUTTON_GRID_WEATHER_DRIVER.read_text(encoding="utf-8")
@@ -1095,6 +1145,8 @@ def main() -> int:
     test_web_screen_aspect_matches_public_resolution()
     test_web_card_geometry_matches_firmware()
     test_setup_icon_glyphs()
+    test_climate_card_icon_glyphs()
+    test_reading_font_covers_units()
     test_weather_card_visual_matches_preview()
     test_s3_exposes_weather_forecasts(profiles)
     test_weather_card_mode_visibility_reset()

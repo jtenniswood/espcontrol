@@ -1,6 +1,7 @@
 #pragma once
 
 #include "alarm_card_view.h"
+#include "button_grid_config_options.h"
 #include "cleaning_card_policy.h"
 #include "clock_card_view.h"
 #include "cover_command_policy.h"
@@ -25,6 +26,10 @@
 #include "weather_card_view.h"
 
 namespace espcontrol::pages {
+// A numeric sensor card's second reading keeps the text its entity reports unless
+// the card picks a decimal count, so the definition carries the sentinel instead
+// of a second "is set" flag.
+constexpr uint8_t kSecondaryAsReported = 0xFF;
 enum class BasicCardKind : uint8_t {
   EMPTY,
   TOGGLE,
@@ -111,7 +116,8 @@ struct BasicCardDefinition {
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.
   std::string_view text_input, text_output, text_input_2, text_output_2;
   std::string_view color_rules;
-  // Only one applies: duration unit, image activity, QR payload colour rule source or media shortcut override.
+  // Only one applies: duration unit, image activity, QR payload colour rule
+  // source, media shortcut override or a numeric sensor's second entity.
   std::string_view time_unit;
   // Duration cards use time_unit for the displayed value and have no text mapping.
   std::string_view color_source() const { return kind == BasicCardKind::DURATION ? text_input : time_unit; }
@@ -122,11 +128,24 @@ struct BasicCardDefinition {
     return time_unit;
   }
   std::string_view media_shortcut_caption() const { return time_unit; }
+  // A numeric sensor card keeps the entity of its second reading in the text
+  // mapping slot, which that kind leaves unused, so the colour rule source in
+  // time_unit stays available.
+  std::string_view secondary_sensor() const {
+    return kind == BasicCardKind::NUMBER ? text_input : std::string_view{};
+  }
+  // The reading may override the unit its entity reports; that copy lives in the
+  // second text-mapping slot, which a numeric sensor card also leaves unused.
+  std::string_view secondary_unit() const {
+    return kind == BasicCardKind::NUMBER ? text_output : std::string_view{};
+  }
   bool text_overlay{false}, hide_sublabel{false};
   BasicSupportingInformation supporting_information{BasicSupportingInformation::OFF};
   bool default_label_is_key{false};
   uint32_t off_color{0},on_color{0};
   uint8_t precision{0}, confirmation{0};
+  // Decimals for the second reading; kSecondaryAsReported keeps its text as is.
+  uint8_t secondary_precision{kSecondaryAsReported};
   bool needs_confirmation(bool currently_on) const {
     return confirmation & (currently_on ? PAGE_CONFIRM_OFF : PAGE_CONFIRM_ON);
   }
@@ -145,6 +164,23 @@ class BasicCardTextSink {
 // require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
+// Reports whether a card draws a second reading beneath its value. The pooled
+// layout sizes that buffer before any text view exists, so this reads the
+// configuration instead of the prepared definition.
+bool basic_card_has_secondary_sensor(const PageStore&, CardId);
+// A numeric sensor card may name a second entity in its options. The reading only
+// applies to the variants that keep a large number and a supporting line: a local
+// sensor, the icon/text/time variants and a card that already prints its reading
+// in the value row have no room for it. Inline because the subscription emitter
+// reads the same rule without linking the renderer.
+inline bool basic_card_secondary_sensor_applies(std::string_view type, std::string_view sensor,
+                                               std::string_view precision,
+                                               std::string_view options) {
+  if (type != "sensor" || sensor == "local") return false;
+  if (precision == "icon" || precision == "text" || precision == "time") return false;
+  // The reading variant already prints the value in the row the second line needs.
+  return cfg_option_value(std::string(options), "supporting_information") != "reading";
+}
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
                         PageLocalRelayRuntime* relay = nullptr);
 struct PageCoverCommandSnapshot {

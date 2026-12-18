@@ -115,7 +115,10 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "state_input",
       "state_output",
       "state_input_2",
-      "state_output_2"
+      "state_output_2",
+      "secondary_entity",
+      "secondary_unit",
+      "secondary_precision"
     ],
     "optionHook": "normalize_sensor_options",
     "migrationActions": [
@@ -401,6 +404,16 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
     }
   }
   if (config.precision === "time") { const timeUnit = optionValue(source, "time_unit"); if (["seconds", "minutes", "hours", "days"].indexOf(timeUnit) >= 0) out.push("time_unit=" + timeUnit); }
+  if (config.precision !== "icon" && config.precision !== "text" && config.precision !== "time") {
+    const secondaryEntity = optionValue(source, "secondary_entity");
+    if (secondaryEntity) {
+      out.push("secondary_entity=" + encodeOptionValue(secondaryEntity));
+      const secondaryUnit = optionValue(source, "secondary_unit");
+      if (secondaryUnit) out.push("secondary_unit=" + encodeOptionValue(secondaryUnit));
+      const secondaryPrecision = optionValue(source, "secondary_precision");
+      if (["0", "1", "2"].indexOf(secondaryPrecision) >= 0) out.push("secondary_precision=" + secondaryPrecision);
+    }
+  }
   config.options = out.join(","); return config;
 }
 

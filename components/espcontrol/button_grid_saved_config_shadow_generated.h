@@ -135,6 +135,16 @@ inline bool normalize_saved_config_sensor_shadow(Config &config) {
     if (!output_2_trimmed.empty()) saved_config_shadow_append_option(out, "state_output_2", output_2_trimmed);
   }
   if (config.precision == "time") { const std::string time_unit = cfg_option_value(source, "time_unit"); if (time_unit == "seconds" || time_unit == "minutes" || time_unit == "hours" || time_unit == "days") saved_config_shadow_append_option(out, "time_unit", time_unit); }
+  if (config.precision != "icon" && config.precision != "text" && config.precision != "time") {
+    const std::string secondary_entity = cfg_option_value(source, "secondary_entity");
+    if (!secondary_entity.empty()) {
+      saved_config_shadow_append_option(out, "secondary_entity", secondary_entity);
+      const std::string secondary_unit = cfg_option_value(source, "secondary_unit");
+      if (!secondary_unit.empty()) saved_config_shadow_append_option(out, "secondary_unit", secondary_unit);
+      const std::string secondary_precision = cfg_option_value(source, "secondary_precision");
+      if (secondary_precision == "0" || secondary_precision == "1" || secondary_precision == "2") saved_config_shadow_append_option(out, "secondary_precision", secondary_precision);
+    }
+  }
   config.options = out; return true;
 }
 

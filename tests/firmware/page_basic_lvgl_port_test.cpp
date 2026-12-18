@@ -88,6 +88,26 @@ struct Fixture {
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
   }
+  // One card in a chosen slot size, e.g. "1w" for a two-column card.
+  struct SensorSize {
+    const char* order;
+    const char* card;
+  };
+  Fixture(const DeviceUiLimits& limits, SensorSize spec) {
+    PanelConfigWriter writer(document.data(), document.size());
+    assert(writer.begin() == PanelConfigStatus::OK);
+    assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                        std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+    assert(writer.append_button(1, reinterpret_cast<const uint8_t*>(spec.card),
+                                std::strlen(spec.card)) == PanelConfigStatus::OK);
+    const std::string order = spec.order;
+    assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                                 reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
+           PanelConfigStatus::OK);
+    assert(writer.finish(&size) == PanelConfigStatus::OK);
+    assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
+           PageStoreStatus::OK);
+  }
   struct DeviceCommands {};
   Fixture(const DeviceUiLimits& limits, DeviceCommands) {
     PanelConfigWriter writer(document.data(), document.size());
@@ -2865,6 +2885,10 @@ PageTimezoneSelection test_timezone_resolve(void*, std::string_view option, time
   return {id, id == "Asia/Kathmandu" ? "GMT-5:45" : id == "Pacific/Chatham" ? "GMT-12:45" : "UTC0"};
 }
 const lv_font_t* calendar_large_font();
+// Device profiles define a second-reading font of their own; the fixture stands
+// in with distinct faces so the renderer's choice is observable.
+const lv_font_t* reading_font();
+const lv_font_t* reading_font_large();
 template <size_t Slots>
 void clock_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, Fixture::ClockCards{});
@@ -3402,6 +3426,18 @@ void calendar_profile(const DeviceUiLimits& limits) {
 const lv_font_t* calendar_large_font() {
   static lv_font_t font = lv_font_montserrat_14;
   font.line_height = 28;
+  return &font;
+}
+
+const lv_font_t* reading_font() {
+  static lv_font_t font = lv_font_montserrat_14;
+  font.line_height = 20;
+  return &font;
+}
+
+const lv_font_t* reading_font_large() {
+  static lv_font_t font = lv_font_montserrat_14;
+  font.line_height = 40;
   return &font;
 }
 template <size_t Slots>
@@ -7932,6 +7968,236 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   std::printf("%s: on-state patterns, corrected colours, plain/Back reuse, 1000 bounded navigation cycles\n", limits.device_profile);
 }
 
+// A numeric Sensor card may carry a second Home Assistant entity in its options.
+// The card keeps its own reading as the large number, shows the second reading as
+// the small line beneath the title and must not inherit the stacked-reading
+// geometry (bottom-aligned, dimmed value row) from an earlier paint.
+// `with_reading_font` covers both firmware generations: a profile that defines the
+// second-reading font draws the line at its own metrics, and a profile without one
+// keeps the value font shrunk to two thirds.
+template <size_t Slots>
+void secondary_sensor_profile(const DeviceUiLimits& limits, bool with_reading_font = true) {
+  struct Scenario {
+    const char* order;
+    const char* precision;
+    const char* options;
+    const char* value;
+    const char* unit;
+    const char* label;
+    const char* supporting;
+    bool stacked;  // the reading itself is the value row, so it sits at the bottom
+  };
+  const Scenario scenarios[] = {
+      {"1", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1w", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1d", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1b", "", "secondary_entity=sensor.humidity", "22", "°C", "Lisa", "47 %", false},
+      {"1", "1", "secondary_entity=sensor.humidity", "22.4", "°C", "Lisa", "47 %", false},
+      // The reading can replace the unit it reports and round its own value.
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25", "22", "°C", "Lisa", "47 %", false},
+      {"1", "1", "secondary_entity=sensor.humidity,secondary_unit=%25,secondary_precision=1", "22.4", "°C",
+       "Lisa", "47.0 %", false},
+      // Unit letters live outside the value fonts' digit set, so the reading needs
+      // its own font to draw them at all.
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=kWh", "22", "°C", "Lisa", "47 kWh", false},
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=kWh,secondary_precision=1", "22", "°C", "Lisa",
+       "47.0 kWh", false},
+      // A 2x2 card draws the value with the large font, so the reading uses its
+      // large face instead of the small one.
+      {"1b", "", "secondary_entity=sensor.humidity,large_numbers,secondary_unit=kWh", "22", "°C", "Lisa",
+       "47 kWh", false},
+      {"1", "", "secondary_entity=sensor.humidity,secondary_unit=%25,card_off_color=3E8AC7", "22", "°C",
+       "Lisa", "47 %", false},
+      {"1", "", "", "22", "°C", "Lisa", "", false},
+      {"1", "icon", "secondary_entity=sensor.humidity", "", "", "Lisa", "", false},
+      {"1", "text", "secondary_entity=sensor.humidity", "", "", "22.4", "", false},
+      {"1", "", "secondary_entity=sensor.humidity,supporting_information=reading", "22 °C", "",
+       "Lisa", "", true}};
+  for (const auto& scenario : scenarios) {
+    const auto grid_rows = (Slots + limits.grid_columns - 1) / limits.grid_columns;
+    if (std::strcmp(scenario.order, "1b") == 0 && (limits.grid_columns < 2 || grid_rows < 2)) continue;
+    if (std::strcmp(scenario.order, "1d") == 0 && grid_rows < 2) continue;
+    const std::string card = std::string("sensor.room;Lisa;Auto;Auto;sensor.room;°C;sensor;") +
+                             scenario.precision + ";" + scenario.options;
+    Fixture fixture(limits, Fixture::SensorSize{scenario.order, card.c_str()});
+    Arena arena;
+    Subscriptions subscriptions;
+    PageCardDependencies dependencies;
+    PageEntityStateRuntime state(dependencies, arena, subscriptions, {64, 64, 4096});
+    auto* page = lv_obj_create(lv_screen_active());
+    std::array<lv_coord_t, Slots + 1> columns{}, rows{};
+    const auto row_count = (Slots + limits.grid_columns - 1) / limits.grid_columns;
+    for (size_t i = 0; i < limits.grid_columns; ++i) columns[i] = LV_GRID_FR(1);
+    columns[limits.grid_columns] = LV_GRID_TEMPLATE_LAST;
+    for (size_t i = 0; i < row_count; ++i) rows[i] = LV_GRID_FR(1);
+    rows[row_count] = LV_GRID_TEMPLATE_LAST;
+    lv_obj_set_size(page, 480, 480);
+    lv_obj_set_grid_dsc_array(page, columns.data(), rows.data());
+    std::array<PageBasicWidgets, Slots> widgets{};
+    for (auto& w : widgets) {
+      w.button = lv_button_create(page);
+      w.icon = lv_label_create(w.button);
+      lv_obj_align(w.icon, LV_ALIGN_TOP_LEFT, 0, 0);
+      w.label = lv_label_create(w.button);
+      lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+      lv_obj_set_width(w.label, lv_pct(100));
+      lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
+      w.sensor_container = lv_obj_create(w.button);
+      lv_obj_set_size(w.sensor_container, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+      lv_obj_align(w.sensor_container, LV_ALIGN_TOP_LEFT, 0, 0);
+      lv_obj_set_flex_flow(w.sensor_container, LV_FLEX_FLOW_ROW);
+      lv_obj_set_style_bg_opa(w.sensor_container, LV_OPA_TRANSP, LV_PART_MAIN);
+      lv_obj_set_style_border_width(w.sensor_container, 0, LV_PART_MAIN);
+      lv_obj_set_style_pad_all(w.sensor_container, 0, LV_PART_MAIN);
+      lv_obj_clear_flag(w.sensor_container, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_clear_flag(w.sensor_container, LV_OBJ_FLAG_SCROLLABLE);
+      w.value = lv_label_create(w.sensor_container);
+      w.unit = lv_label_create(w.sensor_container);
+    }
+    PageBasicTheme theme;
+    theme.sensor_font = &lv_font_montserrat_14;
+    theme.large_sensor_font = calendar_large_font();
+    if (with_reading_font) {
+      theme.reading_font = reading_font();
+      theme.large_reading_font = reading_font_large();
+    }
+    theme.surface = 0x111111;
+    theme.sensor_surface = 0x222222;
+    Actions<Slots> actions;
+    {
+      PageLabelRefresh cache(arena);
+      PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns},
+                                    theme, actions.callbacks(), nullptr, nullptr, nullptr, nullptr,
+                                    nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+                                    nullptr, nullptr);
+      assert(port.initialize());
+      std::array<lv_obj_t*, Slots * 4> labels{};
+      size_t index = 0;
+      for (const auto& w : widgets)
+        for (auto* label : {w.icon, w.label, w.value, w.unit}) labels[index++] = label;
+      assert(cache.initialize(labels.data(), labels.size()));
+      PageRendererRuntime<Slots> renderer(limits, arena, port);
+      actions.renderer = &renderer;
+      assert(renderer.prepare(fixture.store) && state.prepare(fixture.store));
+      state.activate_prepared(fixture.store);
+      renderer.activate_prepared(fixture.store);
+      // The first paint runs before Home Assistant answers, so the card starts in
+      // the stacked reading mode. Every later state must undo that geometry.
+      renderer.update_visible();
+      lv_obj_update_layout(page);
+      subscriptions.send("sensor.room", "", "22.4");
+      subscriptions.send("sensor.room", "unit_of_measurement", "°C");
+      subscriptions.send("sensor.humidity", "", "47");
+      subscriptions.send("sensor.humidity", "unit_of_measurement", "%");
+      renderer.update_visible();
+      lv_obj_update_layout(page);
+      const auto& widget = widgets[0];
+      const bool numeric = scenario.value[0] != '\0';
+      const bool dual = scenario.supporting[0] != '\0';
+      // A plain number hides its icon widget; the supporting line, the text and the
+      // icon variants all reuse it.
+      const bool icon_hidden = numeric && !dual && !scenario.stacked;
+      if (std::strcmp(lv_label_get_text(widget.value), scenario.value) != 0 ||
+          std::strcmp(lv_label_get_text(widget.unit), scenario.unit) != 0 ||
+          std::strcmp(lv_label_get_text(widget.label), scenario.label) != 0 ||
+          lv_obj_has_flag(widget.icon, LV_OBJ_FLAG_HIDDEN) != icon_hidden)
+        std::fprintf(stderr, "%s %s/%s: value='%s' unit='%s' label='%s' icon='%s'\n", limits.device_profile,
+                     scenario.order, scenario.precision, lv_label_get_text(widget.value),
+                     lv_label_get_text(widget.unit), lv_label_get_text(widget.label),
+                     lv_label_get_text(widget.icon));
+      assert(std::strcmp(lv_label_get_text(widget.value), scenario.value) == 0);
+      assert(std::strcmp(lv_label_get_text(widget.unit), scenario.unit) == 0);
+      assert(std::strcmp(lv_label_get_text(widget.label), scenario.label) == 0);
+      assert(lv_obj_has_flag(widget.icon, LV_OBJ_FLAG_HIDDEN) == icon_hidden);
+      if (dual) assert(std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) == 0);
+      // The reading keeps the top row at full opacity and its own title line; the
+      // second reading takes the line beneath it.
+      lv_area_t value_area{}, icon_area{}, label_area{}, content_area{};
+      lv_obj_get_coords(widget.value, &value_area);
+      lv_obj_get_coords(widget.icon, &icon_area);
+      lv_obj_get_coords(widget.label, &label_area);
+      lv_obj_get_content_coords(widget.button, &content_area);
+      const auto* title_font = lv_obj_get_style_text_font(widget.label, LV_PART_MAIN);
+      if (!scenario.stacked) {
+        assert(value_area.y1 == content_area.y1);
+        assert(lv_obj_get_style_text_opa(widget.value, LV_PART_MAIN) == LV_OPA_COVER);
+        assert(lv_obj_get_style_text_opa(widget.unit, LV_PART_MAIN) == LV_OPA_COVER);
+        assert(lv_obj_get_height(widget.label) >= title_font->line_height);
+      }
+      size_t second_entity = 0, second_unit = 0;
+      for (const auto& binding : subscriptions.bindings) {
+        if (std::strcmp(binding.entity, "sensor.humidity") != 0) continue;
+        ++second_entity;
+        if (std::strcmp(binding.attribute, "unit_of_measurement") == 0) ++second_unit;
+      }
+      assert(second_entity == (dual ? 2u : 0u) && second_unit == (dual ? 1u : 0u));
+      if (dual) {
+        // The reading follows the value at two thirds of its size; the title keeps
+        // the bottom line, as on every other card. A dedicated reading font already
+        // has that size and lays out at real metrics, so it is drawn unscaled; the
+        // value font is still shrunk by a transform when no reading font exists.
+        const auto* value_font = lv_obj_get_style_text_font(widget.value, LV_PART_MAIN);
+        const auto* expected_font = value_font;
+        int32_t expected_scale = 171;
+        if (with_reading_font) {
+          expected_font = value_font == theme.large_sensor_font ? theme.large_reading_font
+                                                               : theme.reading_font;
+          expected_scale = 256;
+        }
+        if (lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) != expected_font ||
+            lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) != expected_scale ||
+            lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) != expected_scale)
+          std::fprintf(stderr, "%s %s/%s: reading font=%p expected=%p scale=%d/%d expected=%d\n",
+                       limits.device_profile, scenario.order, scenario.precision,
+                       static_cast<const void*>(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN)),
+                       static_cast<const void*>(expected_font),
+                       static_cast<int>(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN)),
+                       static_cast<int>(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN)),
+                       static_cast<int>(expected_scale));
+        assert(lv_obj_get_style_text_font(widget.icon, LV_PART_MAIN) == expected_font);
+        assert(lv_obj_get_style_transform_scale_x(widget.icon, LV_PART_MAIN) == expected_scale &&
+               lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == expected_scale);
+        // Pooled text is static, so the line clips at the box edge; the dots mode
+        // LVGL cannot honour would cut it much earlier.
+        assert(lv_label_get_long_mode(widget.icon) == LV_LABEL_LONG_CLIP);
+        if (!(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2))
+          std::fprintf(stderr, "%s %s/%s: value=%d..%d icon=%d..%d label=%d..%d content=%d..%d\n",
+                       limits.device_profile, scenario.order, scenario.precision, value_area.y1,
+                       value_area.y2, icon_area.y1, icon_area.y2, label_area.y1, label_area.y2,
+                       content_area.y1, content_area.y2);
+        assert(icon_area.y1 >= value_area.y2 && label_area.y1 > icon_area.y2);
+        // An unavailable second reading keeps the large number in place instead of
+        // falling back to the stacked detail line.
+        subscriptions.send("sensor.humidity", "", "unavailable");
+        renderer.update_visible();
+        lv_obj_update_layout(page);
+        assert(std::strcmp(lv_label_get_text(widget.icon), "--") == 0);
+        assert(std::strcmp(lv_label_get_text(widget.value), scenario.value) == 0);
+        lv_obj_get_coords(widget.value, &value_area);
+        assert(value_area.y1 == content_area.y1);
+        assert(lv_obj_get_style_text_opa(widget.value, LV_PART_MAIN) == LV_OPA_COVER);
+        assert(lv_obj_get_height(widget.label) >= title_font->line_height);
+        lv_obj_get_coords(widget.icon, &icon_area);
+        assert(icon_area.y1 >= value_area.y2);
+        subscriptions.send("sensor.humidity", "", "47");
+        subscriptions.send("sensor.humidity", "unit_of_measurement", "%");
+        renderer.update_visible();
+        lv_obj_update_layout(page);
+        if (std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) != 0)
+          std::fprintf(stderr, "%s %s/%s options='%s': reading='%s' expected='%s'\n",
+                       limits.device_profile, scenario.order, scenario.precision, scenario.options,
+                       lv_label_get_text(widget.icon), scenario.supporting);
+        assert(std::strcmp(lv_label_get_text(widget.icon), scenario.supporting) == 0);
+        assert(lv_obj_get_style_transform_scale_y(widget.icon, LV_PART_MAIN) == expected_scale);
+      }
+      renderer.retire_active();
+      state.retire_active();
+    }
+    assert(arena.live == 0);
+    lv_obj_delete(page);
+  }
+}
+
 int main() {
   std::setvbuf(stdout, nullptr, _IOLBF, 0);
   lv_init();
@@ -7988,6 +8254,28 @@ int main() {
           break;
         default:
           assert(false);
+      }
+      continue;
+    }
+    if (family && std::strcmp(family, "secondary_sensor") == 0) {
+      switch (limits.slot_count) {
+        case 6:
+          secondary_sensor_profile<6>(limits);
+          secondary_sensor_profile<6>(limits, false);
+          break;
+        case 9:
+          secondary_sensor_profile<9>(limits);
+          secondary_sensor_profile<9>(limits, false);
+          break;
+        case 15:
+          secondary_sensor_profile<15>(limits);
+          secondary_sensor_profile<15>(limits, false);
+          break;
+        case 20:
+          secondary_sensor_profile<20>(limits);
+          secondary_sensor_profile<20>(limits, false);
+          break;
+        default: assert(false);
       }
       continue;
     }
@@ -8590,6 +8878,9 @@ int main() {
     switch (limits.slot_count) {
       case 6:
         profile<6>(limits);
+        secondary_sensor_profile<6>(limits);
+        // A profile that defines no reading font keeps the shrunk value-font line.
+        secondary_sensor_profile<6>(limits, false);
         input_epoch_profile<6>(limits);
         screen_lock_profile<6>(limits);
         confirmation_profile<6>(limits);
@@ -8626,6 +8917,7 @@ int main() {
         break;
       case 9:
         profile<9>(limits);
+        secondary_sensor_profile<9>(limits);
         input_epoch_profile<9>(limits);
         screen_lock_profile<9>(limits);
         confirmation_profile<9>(limits);
@@ -8665,6 +8957,7 @@ int main() {
         break;
       case 15:
         profile<15>(limits);
+        secondary_sensor_profile<15>(limits);
         input_epoch_profile<15>(limits);
         screen_lock_profile<15>(limits);
         confirmation_profile<15>(limits);
@@ -8701,6 +8994,7 @@ int main() {
         break;
       case 20:
         profile<20>(limits);
+        secondary_sensor_profile<20>(limits);
         input_epoch_profile<20>(limits);
         screen_lock_profile<20>(limits);
         confirmation_profile<20>(limits);

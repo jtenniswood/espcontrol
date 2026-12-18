@@ -4354,6 +4354,117 @@
               "text"
             ]
           }
+        },
+        {
+          "name": "secondary_entity",
+          "label": "Second Entity",
+          "kind": "text",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "sensor",
+              "operator": "equals",
+              "value": "local",
+              "negate": true
+            },
+            {
+              "source": "field",
+              "name": "precision",
+              "operator": "in",
+              "value": [
+                "icon",
+                "text",
+                "time"
+              ],
+              "negate": true
+            }
+          ],
+          "supportedWhen": {
+            "precisionNot": [
+              "icon",
+              "text",
+              "time"
+            ]
+          }
+        },
+        {
+          "name": "secondary_unit",
+          "label": "Second Unit",
+          "kind": "text",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "sensor",
+              "operator": "equals",
+              "value": "local",
+              "negate": true
+            },
+            {
+              "source": "field",
+              "name": "precision",
+              "operator": "in",
+              "value": [
+                "icon",
+                "text",
+                "time"
+              ],
+              "negate": true
+            },
+            {
+              "source": "option",
+              "name": "secondary_entity",
+              "operator": "present"
+            }
+          ],
+          "supportedWhen": {
+            "precisionNot": [
+              "icon",
+              "text",
+              "time"
+            ]
+          }
+        },
+        {
+          "name": "secondary_precision",
+          "label": "Second Precision",
+          "kind": "choice",
+          "values": ["", "0", "1", "2"],
+          "defaultValue": "",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "sensor",
+              "operator": "equals",
+              "value": "local",
+              "negate": true
+            },
+            {
+              "source": "field",
+              "name": "precision",
+              "operator": "in",
+              "value": [
+                "icon",
+                "text",
+                "time"
+              ],
+              "negate": true
+            },
+            {
+              "source": "option",
+              "name": "secondary_entity",
+              "operator": "present"
+            }
+          ],
+          "supportedWhen": {
+            "precisionNot": [
+              "icon",
+              "text",
+              "time"
+            ]
+          }
         }
       ],
       "normalization": {
@@ -4404,7 +4515,10 @@
           "state_input",
           "state_output",
           "state_input_2",
-          "state_output_2"
+          "state_output_2",
+          "secondary_entity",
+          "secondary_unit",
+          "secondary_precision"
         ],
         "optionHook": "normalize_sensor_options",
         "migrationActions": [

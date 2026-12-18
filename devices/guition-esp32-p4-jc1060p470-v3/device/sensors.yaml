@@ -74,6 +74,8 @@ script:
           cfg.icon_font = id(font_icon_main)->get_lv_font();
           cfg.sp_sensor_font = id(font_number_value)->get_lv_font();
           cfg.sp_large_sensor_font = id(font_number_value_large)->get_lv_font();
+          cfg.sp_reading_font = id(font_number_reading)->get_lv_font();
+          cfg.sp_large_reading_font = id(font_number_reading_large)->get_lv_font();
           cfg.large_sensor_unit_offset_percent = -10;
           cfg.media_title_font = id(font_text_title)->get_lv_font();
           cfg.media_control_title_font = id(font_cover_art_title)->get_lv_font();
@@ -230,6 +232,8 @@ esphome:
             cfg.icon_font = id(font_icon_main)->get_lv_font();
             cfg.sp_sensor_font = id(font_number_value)->get_lv_font();
             cfg.sp_large_sensor_font = id(font_number_value_large)->get_lv_font();
+            cfg.sp_reading_font = id(font_number_reading)->get_lv_font();
+            cfg.sp_large_reading_font = id(font_number_reading_large)->get_lv_font();
             cfg.large_sensor_unit_offset_percent = -10;
             cfg.media_title_font = id(font_text_title)->get_lv_font();
             cfg.media_control_title_font = id(font_cover_art_title)->get_lv_font();

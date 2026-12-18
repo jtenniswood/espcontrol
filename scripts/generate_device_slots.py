@@ -426,6 +426,8 @@ def cfg_lines(device: dict) -> list[str]:
     lines.append(f"            cfg.icon_font = id({device['icon_font']})->get_lv_font();")
     lines.append(f"            cfg.sp_sensor_font = id({device['sensor_font']})->get_lv_font();")
     lines.append(f"            cfg.sp_large_sensor_font = id({device['large_sensor_font']})->get_lv_font();")
+    lines.append("            cfg.sp_reading_font = id(font_number_reading)->get_lv_font();")
+    lines.append("            cfg.sp_large_reading_font = id(font_number_reading_large)->get_lv_font();")
     lines.append(f"            cfg.large_sensor_unit_offset_percent = {device['large_sensor_unit_offset_percent']};")
     lines.append(f"            cfg.media_title_font = id({device['media_title_font']})->get_lv_font();")
     if device.get("media_control_title_font"):

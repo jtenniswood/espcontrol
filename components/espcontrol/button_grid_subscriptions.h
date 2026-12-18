@@ -165,6 +165,29 @@ inline void subscribe_sensor_value(lv_obj_t *sensor_lbl, const std::string &sens
   );
 }
 
+// Subscribe to a second reading shown on the line below a card's label. The
+// Home Assistant state is shown verbatim so the value keeps the entity's own
+// formatting; the label text stays on the first line.
+inline void subscribe_sensor_secondary_value(lv_obj_t *label,
+                                            const std::string &label_text,
+                                            const std::string &sensor_id) {
+  if (!label) return;
+  ha_subscribe_state(
+    sensor_id,
+    std::function<void(esphome::StringRef)>(
+      [label, label_text](esphome::StringRef state) {
+        std::string text = label_text;
+        if (!text.empty()) text += "\n";
+        if (ha_state_unavailable_ref(state)) {
+          text += "--";
+        } else {
+          text.append(state.c_str(), state.size());
+        }
+        set_wrapped_button_label_text(label, text);
+      })
+  );
+}
+
 inline void apply_time_sensor_value(TimeSensorCtx *ctx) {
   if (!ctx || !ctx->sensor_lbl) return;
   if (ctx->unit_lbl) lv_label_set_display_text(ctx->unit_lbl, "");

@@ -48,6 +48,8 @@ struct PageBasicTheme {
   uint32_t surface{0x212121},sensor_surface{0x212121},active{0xFF8C00},text{0xFFFFFF};
   int red_percent{100},green_percent{100},blue_percent{100};
   const lv_font_t *sensor_font{nullptr},*large_sensor_font{nullptr};
+  // Optional second-reading font: carries the unit letters the value fonts drop.
+  const lv_font_t *reading_font{nullptr},*large_reading_font{nullptr};
   std::string_view back_label{"Back"},empty_label{"Configure"},folder_label{"Subpage"};
   std::string_view temperature_unit{"°C"};
   PageCardTranslate translate{nullptr};
@@ -229,6 +231,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       shells_[i].sensor_x = lv_obj_get_style_x(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_y = lv_obj_get_style_y(w.sensor_container, LV_PART_MAIN);
       shells_[i].sensor_width = lv_obj_get_style_width(w.sensor_container, LV_PART_MAIN);
+      shells_[i].icon_scale_x = lv_obj_get_style_transform_scale_x(w.icon, LV_PART_MAIN);
+      shells_[i].icon_scale_y = lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN);
       shells_[i].sensor_column_gap = lv_obj_get_style_pad_column(w.sensor_container, LV_PART_MAIN);
       lv_obj_set_style_pad_column(w.sensor_container, shells_[i].sensor_column_gap, LV_PART_MAIN);
       shells_[i].value_width = lv_obj_get_style_width(w.value, LV_PART_MAIN);
@@ -619,7 +623,8 @@ class PageBasicLvglPort final:public PageRendererPort {
           for(const auto &w:widgets_)if(!w.forecast)return false;
         }
         if (view.kind == BasicCardKind::CLIMATE && !actions_.climate) return false;
-        if (uses_numeric_sublabel(view)) numeric_sublabel_capacity = HA_STATE_TEXT_MAX_LEN + 1;
+        if (uses_numeric_sublabel(view) || basic_card_has_secondary_sensor(store, card))
+          numeric_sublabel_capacity = HA_STATE_TEXT_MAX_LEN + 1;
         if (view.supporting_information == BasicSupportingInformation::READING ||
             view.supporting_information == BasicSupportingInformation::MEDIA_PLAYER ||
             view.supporting_information == BasicSupportingInformation::MEDIA_SOURCE ||
@@ -1147,6 +1152,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(label) != LV_LABEL_LONG_DOT)
       lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
   }
+  // Pooled text is static, and LVGL cannot ellipsize static text: the dots mode
+  // only logs a warning and then cuts the line after a couple of glyphs, well
+  // before the box edge. Clipping is the one mode it can honour.
+  static void clip_text(lv_obj_t* label) {
+    if (lv_label_get_long_mode(label) != LV_LABEL_LONG_CLIP)
+      lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
+  }
   // Only a large number and a supporting line shown together need two text buffers.
   // Keep reservation and rendering in sync across all pages sharing these slots.
   static bool uses_numeric_sublabel(const BasicCardDefinition& card) {
@@ -1166,6 +1178,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         return false;
     }
   }
+  // A numeric sensor's second entity is drawn under the value at two thirds of its
+  // size, so the card keeps its own title line instead of a bottom detail line.
+  static bool uses_value_reading(const BasicCardDefinition& card) {
+    return card.kind == BasicCardKind::NUMBER && !card.secondary_sensor().empty();
+  }
+  // TWO_THIRDS of LV_SCALE_NONE: the reading scales with the value font it follows.
+  static constexpr int32_t VALUE_READING_SCALE = 171;
   void paint(size_t index, PageBindingToken token) {
     if(index>=Slots||!same(shells_[index].token,token)||!active_.arena)return;
     auto &s=shells_[index];const auto &w=widgets_[index];
@@ -1219,7 +1238,9 @@ class PageBasicLvglPort final:public PageRendererPort {
                definition.action_display == BasicActionDisplay::NUMBER ||
                (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
                 !definition.sensor.empty() && value.on);
-      if (definition.supporting_information == BasicSupportingInformation::READING) number = false;
+      if (definition.supporting_information == BasicSupportingInformation::READING &&
+          !(definition.kind == BasicCardKind::NUMBER && !definition.secondary_sensor().empty()))
+        number = false;
       const bool state_icon =
           definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY ||
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||
@@ -1285,7 +1306,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     const auto supporting_text = value.supporting_text();
     const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
                                   uses_numeric_sublabel(definition);
-    const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
+    const bool value_reading = number && value.numeric && !supporting_text.empty() &&
+                               uses_value_reading(definition);
+    const bool text_reading = !supporting_text.empty() && !numeric_sublabel && !value_reading;
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
@@ -1322,6 +1345,17 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (label_font)
         lv_obj_set_style_text_font(w.label, label_font, LV_PART_MAIN);
     }
+    const auto clock_layout =
+        definition.kind == BasicCardKind::CLOCK
+            ? clock_card_layout(definition.clock, definition.large_numbers && theme_.large_sensor_font,
+                                s.cell.row_span, s.cell.column_span)
+            : ClockCardLayout{};
+    const bool large = definition.kind == BasicCardKind::CLOCK
+                           ? clock_layout.large
+                           : basic_number_large_font(definition, s.cell.row_span, s.cell.column_span);
+    const auto* value_font = large && theme_.large_sensor_font ? theme_.large_sensor_font
+                              : theme_.sensor_font              ? theme_.sensor_font
+                                                                : s.value_font;
     const bool weather_reading = definition.kind == BasicCardKind::WEATHER && value.numeric;
     const auto* sublabel_font = theme_.forecast_small_font ? theme_.forecast_small_font : s.unit_font;
     const bool was_stacked = s.stacked_reading;
@@ -1338,10 +1372,19 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_width(w.label, s.label_layout.width);
       lv_obj_set_style_max_height(w.label, s.title_max_height, LV_PART_MAIN);
       lv_label_set_long_mode(w.label, s.label_layout.mode);
+      // The stacked reading moved the value row to the bottom line, dimmed it and
+      // borrowed the sublabel font for the unit; the next mode owns the captured
+      // row geometry and full opacity instead.
+      lv_obj_set_align(w.sensor_container, s.sensor_align);
+      lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       lv_obj_set_width(w.sensor_container, s.sensor_width);
       lv_obj_set_width(w.value, s.value_width);
       lv_obj_set_style_max_height(w.value, s.value_max_height, LV_PART_MAIN);
       lv_label_set_long_mode(w.value, s.value_mode);
+      for (auto* reading : {w.value, w.unit})
+        lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
+      if (s.unit_font) lv_obj_set_style_text_font(w.unit, s.unit_font, LV_PART_MAIN);
+      lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
     }
     if (s.bound_title) {
       lv_obj_set_align(w.label, LV_ALIGN_BOTTOM_LEFT);
@@ -1371,6 +1414,40 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
+    } else if (value_reading) {
+      // The second reading sits under the value, at two thirds of its size, so the
+      // title keeps the bottom line every other card uses. Its own font carries the
+      // unit letters the value fonts leave out, and it lays out at real metrics:
+      // a value font shrunk with a transform still measures at its full size, so
+      // the drawing was clipped even though it was scaled down. Without a reading
+      // font the value font stays, shrunk exactly as it always was.
+      const auto* reading_font = (large && theme_.large_reading_font)
+                                     ? theme_.large_reading_font
+                                     : (theme_.reading_font ? theme_.reading_font : value_font);
+      // The offset follows the value font instead of the measured row: a font
+      // change only reaches the value row on the next layout pass, and aligning to
+      // that stale height would draw the reading over the number.
+      const int value_height = value_font ? value_font->line_height : 16;
+      const int reading_height = reading_font ? reading_font->line_height : 16;
+      lv_obj_set_style_text_font(w.icon, reading_font, LV_PART_MAIN);
+      lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
+      // A borrowed value font is shrunk; a reading font keeps the icon slot's own
+      // scale, so leaving the reading mode needs no scale repair either.
+      const int32_t reading_scale_x =
+          reading_font == value_font ? VALUE_READING_SCALE : s.icon_scale_x;
+      const int32_t reading_scale_y =
+          reading_font == value_font ? VALUE_READING_SCALE : s.icon_scale_y;
+      if (lv_obj_get_style_transform_scale_x(w.icon, LV_PART_MAIN) != reading_scale_x)
+        lv_obj_set_style_transform_scale_x(w.icon, reading_scale_x, LV_PART_MAIN);
+      if (lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) != reading_scale_y)
+        lv_obj_set_style_transform_scale_y(w.icon, reading_scale_y, LV_PART_MAIN);
+      lv_obj_set_width(w.icon, lv_pct(100));
+      lv_obj_set_height(w.icon, reading_height);
+      clip_text(w.icon);
+      write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
+      lv_obj_align_to(w.icon, w.sensor_container, LV_ALIGN_TOP_LEFT, 0, value_height + CARD_SUBLABEL_GAP);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (s.numeric_sublabel) {
       // Numeric cards can reuse their hidden icon widget for the supporting line.
       const int height = sublabel_font ? sublabel_font->line_height : 16;
@@ -1378,7 +1455,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_text_opa(w.icon, LV_OPA_70, LV_PART_MAIN);
       lv_obj_set_width(w.icon, lv_pct(100));
       lv_obj_set_height(w.icon, height);
-      ellipsize(w.icon);
+      clip_text(w.icon);
       write(w.icon, s.number + active_.number_capacity, active_.numeric_sublabel_capacity, supporting_text);
       lv_obj_align(w.icon, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
@@ -1387,18 +1464,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else {
+      // Only the reading borrows the icon scale; a glyph keeps the size it was given.
+      if (lv_obj_get_style_transform_scale_x(w.icon, LV_PART_MAIN) == VALUE_READING_SCALE)
+        lv_obj_set_style_transform_scale_x(w.icon, s.icon_scale_x, LV_PART_MAIN);
+      if (lv_obj_get_style_transform_scale_y(w.icon, LV_PART_MAIN) == VALUE_READING_SCALE)
+        lv_obj_set_style_transform_scale_y(w.icon, s.icon_scale_y, LV_PART_MAIN);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
     }
     if (s.bound_title) position_reading_title(s);
-    const auto clock_layout =
-        definition.kind == BasicCardKind::CLOCK
-            ? clock_card_layout(definition.clock, definition.large_numbers && theme_.large_sensor_font,
-                                s.cell.row_span, s.cell.column_span)
-            : ClockCardLayout{};
-    const bool large = definition.kind == BasicCardKind::CLOCK
-                           ? clock_layout.large
-                           : basic_number_large_font(definition, s.cell.row_span, s.cell.column_span);
     const int unit_offset =
         basic_number_unit_offset(!s.stacked_reading && large && theme_.large_sensor_font,
                                  theme_.large_sensor_font ? theme_.large_sensor_font->line_height : 0,
@@ -1414,10 +1488,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_pos(w.sensor_container, s.sensor_x, s.sensor_y);
       }
     }
-    const auto font = s.stacked_reading ? sublabel_font
-                      : large && theme_.large_sensor_font ? theme_.large_sensor_font
-                      : theme_.sensor_font                ? theme_.sensor_font
-                                                          : s.value_font;
+    const auto* font = s.stacked_reading ? sublabel_font : value_font;
     if(font&&s.painted_font!=font){lv_obj_set_style_text_font(w.value,font,LV_PART_MAIN);s.painted_font=font;}
     if(checked!=lv_obj_has_state(w.button,LV_STATE_CHECKED)){if(checked)lv_obj_add_state(w.button,LV_STATE_CHECKED);else lv_obj_clear_state(w.button,LV_STATE_CHECKED);}
     const auto correct=[this](uint32_t raw){return correct_display_color(raw,theme_.red_percent,theme_.green_percent,theme_.blue_percent);};
@@ -1837,6 +1908,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_align_t sensor_align{LV_ALIGN_DEFAULT};
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
     lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
+    int32_t icon_scale_x{256}, icon_scale_y{256};
     lv_coord_t title_max_height{0}, value_max_height{0};
     bool stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
