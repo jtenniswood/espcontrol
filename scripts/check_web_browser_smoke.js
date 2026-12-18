@@ -1690,9 +1690,14 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     `${label}: idle settings should be grouped with appearance controls`,
   );
   assert.strictEqual(
-    settingsPlacement.Idle?.index,
+    settingsPlacement.Subpages?.index,
     settingsPlacement.Theme?.index + 1,
-    `${label}: idle settings should appear immediately below Theme`,
+    `${label}: Subpages settings should appear immediately below Theme`,
+  );
+  assert.strictEqual(
+    settingsPlacement.Idle?.index,
+    settingsPlacement.Subpages?.index + 1,
+    `${label}: idle settings should appear immediately below Subpages`,
   );
   assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Appearance",
     `${label}: clock bar settings should be grouped with appearance controls`);
