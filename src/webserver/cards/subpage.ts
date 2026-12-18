@@ -253,7 +253,7 @@ export function registerSubpageCardTypes(
                 return showState && (mode === "numeric" || mode === "text");
             });
             function saveSensorEntity(this: any) {
-                sensorEntity = sensorInp.value;
+                sensorEntity = helpers.entityValue(sensorInp);
                 if (showState && mode !== "icon") {
                     b.sensor = sensorEntity;
                     helpers.saveField("sensor", b.sensor);
@@ -269,7 +269,7 @@ export function registerSubpageCardTypes(
                 }
             });
             function saveIconStateEntity(this: any) {
-                iconStateEntity = iconEntityInp.value;
+                iconStateEntity = helpers.entityValue(iconEntityInp);
                 if (showState && mode === "icon") {
                     b.entity = iconStateEntity;
                     helpers.saveField("entity", b.entity);
