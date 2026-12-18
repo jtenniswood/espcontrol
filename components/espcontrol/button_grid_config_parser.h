@@ -53,6 +53,7 @@ constexpr const char *SENSOR_COLOR_RULES_OPTION = card_runtime_option_name_color
 constexpr const char *IMAGE_LABEL_OPTION = card_runtime_option_name_image_label();
 constexpr const char *IMAGE_ICON_OPTION = card_runtime_option_name_image_icon();
 constexpr const char *IMAGE_MODAL_MODE_OPTION = card_runtime_option_name_image_modal_mode();
+constexpr const char *WEATHER_RADAR_OPTION = card_runtime_option_name_weather_radar();
 constexpr const char *MEDIA_COVER_ART_OPTION = card_runtime_option_name_media_cover_art();
 constexpr const char *MEDIA_COVER_ART_DETAILS_OPTION = card_runtime_option_name_cover_art_details();
 constexpr const char *MEDIA_COVER_ART_SECONDARY_ENTITY_OPTION = card_runtime_option_name_cover_art_secondary_entity();
@@ -591,9 +592,9 @@ inline std::string image_card_options_normalized(const std::string &options,
       append("image_modal_refresh_trigger", trigger);
     }
   }
-  if (cfg_option_token_present(options, CARD_CONTRACT_OPTION_NAME_WEATHER_RADAR)) {
+  if (cfg_option_token_present(options, WEATHER_RADAR_OPTION)) {
     if (!out.empty()) out += ",";
-    out += CARD_CONTRACT_OPTION_NAME_WEATHER_RADAR;
+    out += WEATHER_RADAR_OPTION;
   }
   return out;
 }
