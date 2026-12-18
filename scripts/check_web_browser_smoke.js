@@ -424,7 +424,8 @@ async function installRoutes(context, slug, options = {}) {
             action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
+            date_parts: options.clockBarState.datePartsSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
@@ -450,7 +451,8 @@ async function installRoutes(context, slug, options = {}) {
           api: { version: 1 },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
+            date_parts: options.clockBarState.datePartsSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
@@ -10684,7 +10686,7 @@ async function assertClockBarBackupDiscovery(browser) {
 }
 
 async function assertClockBarDate(browser, testCase) {
-  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true };
+  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true, datePartsSupported: true };
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport, timezoneId: "UTC" });
   await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
@@ -10740,6 +10742,29 @@ async function assertClockBarDate(browser, testCase) {
     clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 67, text: "19 Dec" }] };
     await page.locator(".sp-topbar.sp-clockbar-live").waitFor({ timeout: 10000 });
     assert.equal(await dateValue.innerText(), "19 Dec", "the live preview uses the date reported by the panel");
+
+    await date.click({ button: "right" });
+    await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Edit Element", exact: true }).click();
+    const details = overlay.getByRole("group", { name: "Date details" });
+    const day = details.getByRole("checkbox", { name: "Day" });
+    const month = details.getByRole("checkbox", { name: "Month" });
+    const year = details.getByRole("checkbox", { name: "Year" });
+    assert(await day.isChecked() && await month.isChecked() && !await year.isChecked(), "Day and Month are shown by default");
+    await month.uncheck();
+    await day.uncheck();
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.getByRole("alert").getByText("Choose at least one date detail.").waitFor();
+    await day.check();
+    await year.check();
+    const yearUp = details.getByRole("button", { name: "Move Year up" });
+    await yearUp.press("Enter");
+    await yearUp.press("Enter");
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.waitFor({ state: "hidden" });
+    assert.deepEqual(clockBar.layout.items[0].dateParts, ["year", "day"]);
+    assert.equal(await dateValue.innerText(), "2026 18", "the preview shows the new order during the next live refresh");
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 71, text: "2026 19" }] };
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "2026 19");
   } finally { await context.close(); }
 }
 

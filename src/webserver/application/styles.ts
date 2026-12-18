@@ -408,6 +408,12 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-field.sp-icon-on-field:last-child{margin-bottom:44px}" +
         ".sp-state-translation-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 14px;margin-bottom:28px}" +
         ".sp-state-translation-grid .sp-field{margin-bottom:0}" +
+        ".sp-clockbar-date-details{min-width:0;margin:0 0 24px;padding:0;border:0}" +
+        ".sp-clockbar-date-row{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;min-height:44px}" +
+        ".sp-clockbar-date-row label{display:flex;align-items:center;gap:10px;cursor:pointer}" +
+        ".sp-clockbar-date-row input{width:18px;height:18px;margin:0;accent-color:var(--accent)}" +
+        ".sp-clockbar-date-row .sp-action-btn{display:grid;place-items:center;width:36px;height:36px;padding:0}" +
+        ".sp-clockbar-date-row .sp-action-btn:disabled{opacity:.4;cursor:default}" +
         ".sp-field-stack{display:grid;gap:10px}" +
         ".sp-field-stack.sp-hidden{display:none}" +
         ".sp-field-label{display:block;font-size:var(--text-sm);font-weight:500;color:var(--text2);margin-bottom:8px}" +

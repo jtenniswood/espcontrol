@@ -19,6 +19,9 @@ export const CLOCK_BAR_CATALOG = {
 } as const;
 export type ClockBarType = keyof typeof CLOCK_BAR_CATALOG;
 export type ClockBarGroup = "left" | "middle" | "right";
+export const CLOCK_BAR_DATE_PARTS = ["day", "month", "year"] as const;
+export type ClockBarDatePart = (typeof CLOCK_BAR_DATE_PARTS)[number];
+export const DEFAULT_CLOCK_BAR_DATE_PARTS: readonly ClockBarDatePart[] = ["day", "month"];
 export interface ClockBarElement {
   id: string;
   type: ClockBarType;
@@ -30,6 +33,7 @@ export interface ClockBarElement {
   precision: number;
   icon?: string;
   prominence?: "normal" | "subtle";
+  dateParts?: ClockBarDatePart[];
 }
 export interface ClockBarLayout { version: 1; items: ClockBarElement[] }
 export const CLOCK_BAR_MAX_ITEMS = 12;
@@ -61,11 +65,17 @@ export function parseClockBarLayout(value: unknown): ClockBarLayout | null {
         (item.icon !== undefined && (typeof item.icon !== "string" || item.icon.length > 48 ||
           (item.icon !== "" && !GENERATED_ICON_NAMES.includes(item.icon)))))
       throw new Error("Invalid clock bar element");
+    const dateParts = item.dateParts;
+    if (dateParts !== undefined && (item.type !== "date" || !Array.isArray(dateParts) ||
+        dateParts.length === 0 || dateParts.length > CLOCK_BAR_DATE_PARTS.length ||
+        new Set(dateParts).size !== dateParts.length || [...dateParts].some(part => !CLOCK_BAR_DATE_PARTS.includes(part))))
+      throw new Error("Invalid clock bar date details");
     ids.add(item.id);
     return { id: item.id, type: item.type, group: item.group, source: item.source, entity: item.entity,
       label: item.label, unit: item.unit, precision: item.precision,
       ...(item.icon === undefined ? {} : { icon: item.icon }),
-      ...(item.prominence === undefined ? {} : { prominence: item.prominence }) };
+      ...(item.prominence === undefined ? {} : { prominence: item.prominence }),
+      ...(dateParts === undefined ? {} : { dateParts: [...dateParts] }) };
   });
   const result: ClockBarLayout = { version: 1, items };
   if (new TextEncoder().encode(JSON.stringify(result)).length > CLOCK_BAR_MAX_BYTES)

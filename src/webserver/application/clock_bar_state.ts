@@ -12,6 +12,7 @@ export interface ClockBarFeature {
     readPreview(): Promise<unknown>;
     ensureLayoutLoaded(): Promise<void>;
     availableTypes(): ClockBarType[];
+    supportsDateParts(): boolean;
     layout(): ClockBarLayout;
     saveLayout(layout: ClockBarLayout): Promise<boolean>;
     controllerState(): any;
@@ -86,6 +87,7 @@ export function createClockBarFeature(
     let layoutRevision = 0;
     let discoveryKnown = false;
     let dateSupported = false;
+    let datePartsSupported = false;
     let loading: Promise<void> | null = null;
     function loadLayout(): Promise<void> {
         if (loading) return loading;
@@ -101,6 +103,7 @@ export function createClockBarFeature(
                 state.clockBarLayoutSupported = config !== undefined;
                 state.clockBarLayout = next;
                 dateSupported = config?.dateSupported ?? false;
+                datePartsSupported = dateSupported && config?.datePartsSupported === true;
                 if (state.clockBarLayoutSupported)
                     state.clockBarSelectedItems = state.clockBarSelectedItems.filter(id => currentLayout().items.some(item => item.id === id));
                 discoveryKnown = true;
@@ -120,6 +123,7 @@ export function createClockBarFeature(
         if (!state.clockBarLayoutSupported || state.clockBarLayoutSaving) return false;
         const normalized = parseClockBarLayout(layout)!;
         if (!dateSupported && normalized.items.some(item => item.type === "date")) return false;
+        if (!datePartsSupported && normalized.items.some(item => item.dateParts !== undefined)) return false;
         layoutRevision++;
         state.clockBarLayoutSaving = true;
         try {
@@ -389,6 +393,7 @@ export function createClockBarFeature(
         ensureLayoutLoaded,
         availableTypes: () => (Object.keys(CLOCK_BAR_CATALOG) as ClockBarType[]).filter(type =>
             (type !== "device_battery" || dependencies.batterySupported()) && (type !== "date" || dateSupported)),
+        supportsDateParts: () => datePartsSupported,
         readPreview: dependencies.getPreview,
         layout: currentLayout,
         saveLayout,

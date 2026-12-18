@@ -1,5 +1,5 @@
 import { editorPageOwner } from "../features/page_editor";
-import { CLOCK_BAR_CATALOG, isClockBarSensor } from "../model/clock_bar";
+import { CLOCK_BAR_CATALOG, DEFAULT_CLOCK_BAR_DATE_PARTS, isClockBarSensor, type ClockBarDatePart } from "../model/clock_bar";
 import { clockBarPreviewReading, parseClockBarPreview, placeClockBarItems, type ClockBarPreview } from "../model/clock_bar_layout";
 import { mdiIcon } from "./ui_primitives";
 import { state } from "../state/app_instance";
@@ -105,7 +105,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         select.appendChild(o);
     }
     let previewClockText = "--:--";
-    let previewDateText = "--";
+    let previewDateParts: Intl.DateTimeFormatPart[] = [];
     let hasDateElement = false;
     function updateClockText(this: any) {
         if (!els.clock && !hasDateElement) return;
@@ -113,20 +113,20 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
         if (hasDateElement) {
             const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
-                timeZone, day: "numeric", month: "short",
+                timeZone, day: "numeric", month: "short", year: "numeric",
             }).formatToParts(now);
-            let parts: Intl.DateTimeFormatPart[];
             try {
-                parts = dateParts(tzId);
+                previewDateParts = dateParts(tzId);
             } catch {
-                parts = dateParts("UTC");
+                previewDateParts = dateParts("UTC");
             }
-            const day = parts.find(part => part.type === "day")?.value;
-            const month = parts.find(part => part.type === "month")?.value;
-            previewDateText = day && month ? day + " " + month : "--";
         }
         if (els.clock) updateTimeText(now, tzId);
         refitClockBar?.();
+    }
+    function previewDateText(parts: readonly ClockBarDatePart[] = DEFAULT_CLOCK_BAR_DATE_PARTS) {
+        const values = parts.map(type => previewDateParts.find(part => part.type === type)?.value);
+        return values.every(Boolean) ? values.join(" ") : "--";
     }
     function updateTimeText(now: Date, tzId: string) {
         try {
@@ -382,7 +382,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                     ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
                     : placeholder.className;
                 const fallbackText = item.type === "time" ? previewClockText
-                    : item.type === "date" ? previewDateText : placeholder.text;
+                    : item.type === "date" ? previewDateText(item.dateParts) : placeholder.text;
                 const text = reading?.text ?? fallbackText;
                 if (placeholder.element.className !== className) placeholder.element.className = className;
                 if (placeholder.element.textContent !== text) placeholder.element.textContent = text;

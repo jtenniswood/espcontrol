@@ -1,7 +1,8 @@
 import { createTypePickerOption } from "./ui_primitives";
 import { state } from "../state/app_instance";
-import { CLOCK_BAR_CATALOG, CLOCK_BAR_MAX_ITEMS, createClockBarElement, isClockBarSensor,
-  type ClockBarElement, type ClockBarGroup, type ClockBarType } from "../model/clock_bar";
+import { CLOCK_BAR_CATALOG, CLOCK_BAR_DATE_PARTS, CLOCK_BAR_MAX_ITEMS, DEFAULT_CLOCK_BAR_DATE_PARTS,
+  createClockBarElement, isClockBarSensor,
+  type ClockBarDatePart, type ClockBarElement, type ClockBarGroup, type ClockBarType } from "../model/clock_bar";
 import type { ClockBarFeature } from "./clock_bar_state";
 import type { UiRuntimeState } from "./state";
 import type { ControlsFieldsFeature } from "./controls_fields";
@@ -76,6 +77,59 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     panel.appendChild(list);
     list.querySelector("button")?.focus();
   }
+  function dateDetails(initial: readonly ClockBarDatePart[]) {
+    const field = document.createElement("fieldset");
+    field.className = "sp-field sp-clockbar-date-details";
+    const legend = document.createElement("legend");
+    legend.className = "sp-field-label";
+    legend.textContent = "Date details";
+    const list = document.createElement("div");
+    field.append(legend, list);
+
+    const labels = { day: "Day", month: "Month", year: "Year" };
+    const order = [...initial, ...CLOCK_BAR_DATE_PARTS.filter(part => !initial.includes(part))];
+    const rows = new Map(order.map(part => {
+      const row = document.createElement("div");
+      row.className = "sp-clockbar-date-row";
+      const label = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = initial.includes(part);
+      label.append(checkbox, labels[part]);
+      const up = moveButton(part, "up");
+      const down = moveButton(part, "down");
+      row.append(label, up, down);
+      return [part, { row, checkbox, up, down }];
+    }));
+
+    function moveButton(part: ClockBarDatePart, direction: "up" | "down") {
+      const label = "Move " + labels[part] + " " + direction;
+      const button = dependencies.createActionButton("sp-action-btn sp-cancel-btn", "", "chevron-" + direction, label);
+      button.title = label;
+      button.addEventListener("click", () => {
+        if (dependencies.locked() || state.clockBarLayoutSaving) return;
+        const index = order.indexOf(part);
+        const target = index + (direction === "up" ? -1 : 1);
+        [order[index], order[target]] = [order[target]!, part];
+        renderOrder();
+        const controls = rows.get(part)!;
+        (button.disabled ? controls[direction === "up" ? "down" : "up"] : button).focus();
+      });
+      return button;
+    }
+
+    function renderOrder() {
+      list.replaceChildren(...order.map((part, index) => {
+        const { row, up, down } = rows.get(part)!;
+        up.disabled = index === 0;
+        down.disabled = index === order.length - 1;
+        return row;
+      }));
+    }
+    renderOrder();
+    return { field, value: () => order.filter(part => rows.get(part)!.checkbox.checked) };
+  }
+
   function showForm(draft: ClockBarElement, editing: boolean) {
     const panel = showPanel(CLOCK_BAR_CATALOG[draft.type].label);
     const sensor = isClockBarSensor(draft.type);
@@ -99,7 +153,12 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
     entityField.hidden = !sensor && !weather;
     unitField.hidden = !displaysNumber;
     precision.field.hidden = !displaysNumber;
-    panel.append(entityField, unitField, precision.field, prominence.field, error);
+    panel.append(entityField, unitField, precision.field);
+    const date = draft.type === "date" && clockBar.supportsDateParts()
+      ? dateDetails(draft.dateParts ?? DEFAULT_CLOCK_BAR_DATE_PARTS)
+      : undefined;
+    if (date) panel.append(date.field);
+    panel.append(prominence.field, error);
 
     const actions = document.createElement("div");
     actions.className = "sp-btn-row sp-btn-row--save";
@@ -141,6 +200,12 @@ export function createClockBarEditor(runtime: UiRuntimeState, clockBar: ClockBar
       if (!sensor) {
         if (!weather) next.entity = "";
         next.label = ""; next.unit = ""; next.source = "ha"; next.precision = 0; delete next.icon;
+      }
+      if (date) {
+        const parts = date.value();
+        if (!parts.length) { showError("Choose at least one date detail."); return; }
+        if (parts.join() === DEFAULT_CLOCK_BAR_DATE_PARTS.join()) delete next.dateParts;
+        else next.dateParts = parts;
       }
       if (prominence.select.value === "subtle") next.prominence = "subtle";
       else delete next.prominence;

@@ -416,6 +416,8 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 if (restoredClockBar && !state.clockBarLayoutSupported) throw new Error("Update the device firmware before restoring an editable clock bar.");
                 if (restoredClockBar?.items.some(item => item.type === "date") && !controllers.clockBar.availableTypes().includes("date"))
                     throw new Error("Update the device firmware before restoring a clock bar with a Date element.");
+                if (restoredClockBar?.items.some(item => item.dateParts !== undefined) && !controllers.clockBar.supportsDateParts())
+                    throw new Error("Update the device firmware before restoring custom Clock Bar date details.");
                 const restoredName = await controllers.identity?.chooseRestoreName(data);
                 if (restoredName === null) return;
                 async function applyBackupRestorePlan(this: any, plannedImport: any) {
