@@ -295,6 +295,15 @@ export function createAppStateEventHandlersFeature(
                 syncCoverArtScreensaverUi();
                 syncClockScreensaverControls();
             },
+            "text_sensor-screen_saver__slideshow_source": function (val: string) {
+                state.slideshowProgressSource = val;
+                syncClockScreensaverControls();
+            },
+            "switch-screen_saver__slideshow_progress": function (val?: any, d?: any) {
+                state.slideshowProgressSupported = true;
+                state.slideshowProgressOn = d.value === true || val === "ON";
+                syncClockScreensaverControls();
+            },
             "switch-screen_saver__metadata_overlay": function (this: any, val?: any, d?: any) {
                 state.metadataOverlayOn = d.value === true || val === "ON";
                 syncClockScreensaverControls();
