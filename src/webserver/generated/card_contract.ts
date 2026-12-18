@@ -4519,6 +4519,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Trigger entity",
         "kind": "text",
         "omitDefault": true
+      },
+      {
+        "name": "weather_radar",
+        "label": "Weather Radar",
+        "kind": "flag",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -4564,7 +4570,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "image_modal_mode",
         "image_modal_refresh_mode",
         "image_modal_refresh_interval",
-        "image_modal_refresh_trigger"
+        "image_modal_refresh_trigger",
+        "weather_radar"
       ],
       "optionHook": "normalize_image_options"
     },
@@ -5778,6 +5785,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "vacuum_mode": "vacuum_mode",
   "volume_max": "volume_max",
   "weather_mode": "weather_mode",
+  "weather_radar": "weather_radar",
   "webhook_headers": "webhook_headers",
   "wifi_tabs": "wifi_tabs",
   "wind_source": "wind_source"

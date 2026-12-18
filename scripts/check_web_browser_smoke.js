@@ -8933,7 +8933,7 @@ async function assertS3ForecastEditorLayout(browser) {
     await page.waitForSelector(".sp-settings-overlay.sp-visible");
     const modeSelect = page.locator('[id$="weather-display"]');
     assert.deepStrictEqual(await modeSelect.locator('option').allTextContents(),
-      ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Rainfall", "Temperature", "Visibility", "Wind"]);
+      ["Air Pressure", "Current Conditions", "Forecast", "Humidity", "Radar", "Rainfall", "Temperature", "Visibility", "Wind"]);
     assert.strictEqual(await modeSelect.inputValue(), "forecast");
     assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "daily");
     assert.deepStrictEqual(await page.locator('[id$="weather-period"] option').allTextContents(), ["Today", "Tomorrow", "Week"]);
@@ -8982,6 +8982,35 @@ async function assertS3ForecastEditorLayout(browser) {
     assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "today", "New Forecast selection defaults to Today");
     assert.strictEqual(await page.locator('.sp-settings-modal input[id$="entity"]').inputValue(), "weather.home", "Switching between weather types retains the weather entity");
     console.log('Grouped Forecast editor: alphabetic types, Today/Tomorrow/Week period changes, legacy values, save/reload and conditional Period passed.');
+
+    await modeSelect.selectOption("radar");
+    const radarEntity = page.getByLabel("Radar Entity", { exact: true });
+    assert.strictEqual(await radarEntity.inputValue(), "", "Radar clears the previous weather entity");
+    assert.strictEqual(await page.getByLabel("Image fit", { exact: true }).inputValue(), "fit");
+    await radarEntity.fill("weather.home");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Choose a camera or image entity.", { exact: true }).waitFor();
+    for (const entity of ["camera.generic_radar", "image.rain_incoming_radar_64km"]) {
+      await radarEntity.fill(entity);
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+      await waitForNativeState(nativeState, () => {
+        const card = nativeState.document.buttons[1] || "";
+        return card.startsWith(entity + ";") && card.includes(";image;;") && card.includes("weather_radar");
+      }, "Radar saved with the image runtime and the selected Home Assistant entity");
+      await page.reload();
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      await page.locator('.sp-main [data-slot="1"] .sp-image-preview').waitFor();
+      await page.locator('.sp-main [data-slot="1"]').click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      assert.strictEqual(await modeSelect.inputValue(), "radar");
+      assert.strictEqual(await radarEntity.inputValue(), entity, "Weather Radar and its entity survive a reload");
+    }
+    await modeSelect.selectOption("forecast");
+    assert.strictEqual(await page.getByLabel("Weather Entity", { exact: true }).inputValue(), "");
+    assert.strictEqual(await page.locator('[id$="weather-period"]').inputValue(), "today");
+    console.log("Weather Radar accepts Generic Camera and image entities and survives a reload.");
 
   } finally { await context.close(); }
 }
