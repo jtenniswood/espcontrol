@@ -555,8 +555,8 @@ def test_recovery_sources_stay_complete() -> None:
     online_updater = (
         ROOT / "common/device/esp32_c6_firmware_update.yaml"
     ).read_text(encoding="utf-8")
-    assert "platform: esp32_hosted" in online_updater
-    assert "type: http" in online_updater
+    assert "platform: c6_update" in online_updater
+    assert "source: https://esphome.github.io/esp-hosted-firmware/" in online_updater
     p4_slugs = [
         entry["slug"]
         for entry in json.loads(

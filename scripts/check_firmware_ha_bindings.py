@@ -3798,8 +3798,8 @@ def firmware_c6_update_status_errors(path: Path, root: Path) -> list[str]:
         automatic_body = automatic_script.group("body")
         required_steps = (
             r"update\.check:\s*\n\s*id:\s*esp32_c6_update",
-            r"wait_until:\s*\n\s*condition:\s*\n\s*update\.is_available:\s*esp32_c6_update"
-            r"\s*\n\s*timeout:\s*30s",
+            r"wait_until:\s*\n\s*condition:\s*\n\s*lambda: 'return !id\(esp32_c6_update\)\.checking\(\);'",
+            r"lambda: 'return id\(esp32_c6_update\)\.last_check_succeeded\(\);'",
             r"switch\.is_on:\s*c6_auto_update_switch",
             r"update\.is_available:\s*esp32_c6_update",
             r"update\.perform:\s*\n\s*id:\s*esp32_c6_update",
@@ -3808,10 +3808,8 @@ def firmware_c6_update_status_errors(path: Path, root: Path) -> list[str]:
             errors.append(
                 f"{rel}: check C6 firmware before conditionally installing an available update"
             )
-    if "on_update_available:" in text:
-        errors.append(f"{rel}: do not rely on ESPHome's unfired C6 update-available trigger")
-    if "update_interval: never" not in text:
-        errors.append(f"{rel}: let EspControl own C6 update scheduling")
+    if "platform: c6_update" not in text or "update_interval:" in text.split("switch:", 1)[0]:
+        errors.append(f"{rel}: check the C6 firmware in the background on EspControl's schedule")
     if not re.search(
         r"(?ms)on_turn_on:.*?script\.execute:\s*c6_check_and_install_update", text
     ):
