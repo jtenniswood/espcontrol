@@ -8527,8 +8527,8 @@ async function assertCardCurveSettings(browser, testCase) {
       const appearance = page.locator("#sp-settings .card").filter({ has: page.locator("#sp-set-card-curve") });
       if (!(await page.locator("#sp-set-card-curve").isVisible())) await appearance.locator(".card-header").click();
       await page.locator("#sp-set-card-curve").waitFor({ state: "visible" });
-      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 3)),
-        ["Active Colour", "Card Style", "Theme"], "corner settings must own only the three non-wallpaper Appearance panels");
+      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 4)),
+        ["Active Colour", "Card Style", "Theme", "Subpages"], "Subpages has its own Appearance section");
       assert.strictEqual(await page.locator("#sp-set-wallpaper, #sp-set-card-transparency, #sp-set-active-card-transparency").count(), 0,
         "wallpaper controls belong exclusively to the wallpaper PR");
     };
@@ -9234,6 +9234,67 @@ async function assertCameraScreensaverDimming(browser, testCase) {
   } finally { await context.close(); }
 }
 
+
+async function assertSubpageChevronSetting(browser) {
+  const slug = "esp32-p4-86";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = ";Rooms;Folder;Auto;;;subpage;;";
+  nativeState.document.subpages[1] = "~B";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  try {
+    await installRoutes(context, slug, { nativeState });
+    const page = await context.newPage();
+    const posts = [];
+    page.on("request", request => {
+      if (request.method() === "POST" && new URL(request.url()).hostname === "espcontrol.test")
+        posts.push(postRecord(request.url()));
+    });
+    await installFakeEventSource(page);
+    await page.goto("http://espcontrol.test/" + slug + "?events=1");
+    await page.waitForSelector("#sp-app");
+    await seedNativeDocument(page, nativeState);
+    const preview = page.locator(".sp-main");
+    const badge = preview.locator('[data-slot="1"] .sp-subpage-badge');
+    await badge.waitFor({ state: "visible" });
+
+    const screen = page.getByRole("tab", { name: "Screen", exact: true });
+    const layout = page.getByRole("tab", { name: "Layout", exact: true });
+    const subpages = page.locator("#sp-settings .card").filter({
+      has: page.getByRole("heading", { name: "Subpages", exact: true }),
+    });
+    const toggle = page.locator("#sp-set-subpage-chevron");
+    const label = subpages.locator('label[for="sp-set-subpage-chevron"]');
+    await screen.click();
+    if (!(await label.isVisible()))
+      await subpages.locator(".card-header").click();
+    assert(!(await toggle.isChecked()), "panel chevrons default to off");
+    await label.click();
+    await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_on" },
+      "show Subpage chevrons on the panel");
+    await layout.click();
+    await badge.waitFor();
+
+    await screen.click();
+    await label.click();
+    await waitForPost(posts, { domain: "switch", name: "screen__subpage_chevron", action: "turn_off" },
+      "hide Subpage chevrons on the panel");
+    await layout.click();
+
+    // Confirm a live panel update leaves subpage navigation available in the editor.
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__subpage_chevron", state: "ON", value: true },
+    ]));
+    assert(await toggle.isChecked(), "the editor matches the panel's setting");
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__subpage_chevron", state: "OFF", value: false },
+    ]));
+    assert(!(await toggle.isChecked()), "the editor reflects the panel turning chevrons off");
+    await badge.click();
+    await preview.locator(".sp-back-btn").waitFor({ state: "visible" });
+  } finally {
+    await context.close();
+  }
+}
 
 async function assertSensorSubpageEditor(browser) {
   const slug = "guition-esp32-p4-jc1060p470";
@@ -11489,6 +11550,7 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     await assertGpioRelaySettings(browser);
+    await assertSubpageChevronSetting(browser);
     await assertSensorSubpageEditor(browser);
     if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
