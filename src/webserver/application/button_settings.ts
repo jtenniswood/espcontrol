@@ -1,5 +1,4 @@
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
-import { powerMinimumSize, powerPlacementError } from "../model/power_card";
 import { powerConfigSizeError, powerMinimumSize, powerPlacementError } from "../model/power_card";
 import { coveredCells, markSpannedCells } from "../model/grid";
 import { state } from "../state/app_instance";
