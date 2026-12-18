@@ -51,6 +51,10 @@ inline constexpr DeviceCardTypeSupport DEVICE_UI_CARD_TYPES_0[] = {
     {"weather_forecast", true},
     {"flights", true},
     {"gpio_relay", true},
+    {"agenda_next", true},
+    {"agenda_now", true},
+    {"agenda", true},
+    {"family_calendar", true},
 };
 
 inline constexpr DeviceUiLimits DEVICE_UI_PROFILES[] = {

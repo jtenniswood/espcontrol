@@ -1446,7 +1446,12 @@ class PageBasicLvglPort final:public PageRendererPort {
       if (definition.kind == BasicCardKind::FLIGHTS && s.cell.row_span > 1)
         detail_height += sublabel_font->line_height + lv_obj_get_style_text_line_space(w.value, LV_PART_MAIN);
       lv_obj_set_style_max_height(w.value, detail_height, LV_PART_MAIN);
-      if (text_reading || percent_value) {
+      if (agenda_reading) {
+        lv_obj_set_width(w.sensor_container, lv_pct(100));
+        lv_obj_set_width(w.value, lv_pct(100));
+        lv_label_set_long_mode(w.value, LV_LABEL_LONG_WRAP);
+        lv_obj_set_style_pad_column(w.sensor_container, 0, LV_PART_MAIN);
+      } else if (text_reading || percent_value) {
         lv_obj_set_width(w.sensor_container, lv_pct(100));
         lv_obj_set_width(w.value, lv_pct(100));
         ellipsize(w.value);
@@ -1615,7 +1620,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_size(w.fill, 0, 0);
       }
     }
-    if (now_playing) media_layout_dirty_[index] = true;
+    if (now_playing || single_appointment(s)) media_layout_dirty_[index] = true;
     if(definition.kind==BasicCardKind::FORECAST)update_forecast(s);
     else if (definition.kind == BasicCardKind::AGENDA && definition.agenda.view == AgendaView::TODAY)
       update_agenda(s);
@@ -3304,7 +3309,9 @@ class PageBasicLvglPort final:public PageRendererPort {
                           ? w.sensor_container : w.icon;
     const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
-    int offset = detail ? subtitle_height + CARD_SUBLABEL_GAP : 0;
+    const int gap = shell.definition && shell.definition->definition.kind == BasicCardKind::AGENDA
+                        ? 0 : CARD_SUBLABEL_GAP;
+    int offset = detail ? subtitle_height + gap : 0;
     if (detail) {
       lv_area_t detail_bounds;
       lv_obj_get_coords(detail, &detail_bounds);

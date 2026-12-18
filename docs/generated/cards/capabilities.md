@@ -55,3 +55,7 @@ This generated reference lists stable setup facts from the shared card contract.
 | Weather Forecast | weather_forecast | weather | Yes | Own picker item | None | Hidden |
 | Flights | flights | sensor | Yes | Own picker item | Area view: current, entered, exited; Title source: view, sensor; Icon source: auto, custom | Visible |
 | GPIO Relay | gpio_relay | None | Yes | Own picker item | Mode: switch, push | Visible |
+| Next | agenda_next | calendar | Yes | Calendar (agenda) | Supporting Information: off, countdown, time_range | Visible |
+| Now | agenda_now | calendar | Yes | Calendar (agenda) | Supporting Information: off, countdown, time_range | Visible |
+| Calendar | agenda | calendar | Yes | Own picker item | None | Visible |
+| Calendar | family_calendar | calendar | Yes | Calendar (agenda) | Additional calendars; Calendar colours; Starting view: default, day, schedule, month; Week starts on: default, sunday; Maximum days in Multi Day: default, 1, 2, 3, 4, 5, 6, 7; Family profiles; Calendar profile assignments; Show next event on wide cards; Calendars allowed to edit | Visible |

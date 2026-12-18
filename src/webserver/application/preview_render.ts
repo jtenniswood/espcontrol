@@ -230,6 +230,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         function mount(cell: HTMLElement) {
             if (current) {
                 weatherLayout.unobserve(current);
+                calendarLayout?.unobserve(current);
                 current.replaceWith(cell);
             } else {
                 els.previewMain.appendChild(cell);
@@ -373,6 +374,11 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
             }
             if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
+            if (btn.classList.contains("sp-agenda-card") ||
+                (allowTwoCalendarLines && btn.classList.contains("sp-calendar-single"))) {
+                sizeCalendarPreview(btn);
+                calendarLayout?.observe(btn);
+            }
         }
         else {
             var empty: any = document.createElement("div");
