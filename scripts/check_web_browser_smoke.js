@@ -424,7 +424,8 @@ async function installRoutes(context, slug, options = {}) {
             action_rules: options.actionColours || undefined },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
+            date_parts: options.clockBarState.datePartsSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             preserves_inactive_records: nativeState.preservesInactiveRecords,
@@ -450,7 +451,8 @@ async function installRoutes(context, slug, options = {}) {
           api: { version: 1 },
           reset: options.resetState ? { modes: ["customization", "factory"], status: "/api/v1/reset" } : undefined,
           identity: options.identityState ? { version: 1 } : undefined,
-          clock_bar: options.clockBarState ? { version: 1 } : undefined,
+          clock_bar: options.clockBarState ? { version: 1, date: options.clockBarState.dateSupported,
+            date_parts: options.clockBarState.datePartsSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: false, write: false, document_versions: [] },
         }),
@@ -1690,9 +1692,14 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     `${label}: idle settings should be grouped with appearance controls`,
   );
   assert.strictEqual(
-    settingsPlacement.Idle?.index,
+    settingsPlacement.Subpages?.index,
     settingsPlacement.Theme?.index + 1,
-    `${label}: idle settings should appear immediately below Theme`,
+    `${label}: Subpages settings should appear immediately below Theme`,
+  );
+  assert.strictEqual(
+    settingsPlacement.Idle?.index,
+    settingsPlacement.Subpages?.index + 1,
+    `${label}: idle settings should appear immediately below Subpages`,
   );
   assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Appearance",
     `${label}: clock bar settings should be grouped with appearance controls`);
@@ -10890,6 +10897,95 @@ async function assertClockBarBackupDiscovery(browser) {
   }
 }
 
+async function assertClockBarDate(browser, testCase) {
+  const clockBar = { layout: { version: 1, items: [] }, posts: [], preview: null, dateSupported: true, datePartsSupported: true };
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport, timezoneId: "UTC" });
+  await installRoutes(context, testCase.slug, { clockBarState: clockBar, nativeState });
+  const page = await context.newPage();
+  await page.clock.install({ time: new Date("2026-12-18T07:55:00Z") });
+  await installFakeEventSource(page);
+  try {
+    await page.goto("http://espcontrol.test/" + testCase.slug + "?events=1", { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen__clock_bar", state: "ON", value: true },
+      { id: "select-screen__timezone", value: "Auto (Home Assistant)" },
+      { id: "text_sensor-screen__active_timezone", value: "America/Los_Angeles (GMT-8)" },
+    ]));
+    const topbar = page.locator(".sp-topbar.sp-clockbar-editable");
+    await topbar.press("Shift+F10");
+    await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Add element", exact: true }).press("Enter");
+    const overlay = page.locator(".sp-settings-overlay.sp-visible");
+    const picker = overlay.getByRole("group", { name: "Clock Bar element type" });
+    const options = picker.getByRole("button");
+    const close = overlay.getByRole("button", { name: "Close settings" });
+    for (const viewport of [{ ...testCase.viewport, height: 500 }, { width: 390, height: 500 }]) {
+      await page.setViewportSize(viewport);
+      assert(await options.evaluateAll(rows => {
+        const bounds = rows.map(row => row.getBoundingClientRect());
+        return bounds.length > 1 && bounds.every((row, index) => row.height >= 44 && (!index ||
+          (row.left === bounds[0].left && row.width === bounds[0].width && row.top >= bounds[index - 1].bottom)));
+      }), "Clock Bar options form a single column of touch-sized rows");
+      const closeTop = (await close.boundingBox()).y;
+      await options.last().scrollIntoViewIfNeeded();
+      assert(await picker.evaluate(list => list.parentElement.scrollTop > 0), "the element list scrolls in a short viewport");
+      assert.equal((await close.boundingBox()).y, closeTop, "Close stays in place while the Clock Bar list scrolls");
+      assert.equal(await picker.locator(".sp-card-type-description").count(), 0);
+    }
+    await page.setViewportSize(testCase.viewport);
+    const dateOption = picker.getByRole("button", { name: "Date", exact: true });
+    assert(await dateOption.locator(".sp-card-type-icon").evaluate(icon =>
+      !["none", "normal", '""'].includes(getComputedStyle(icon, "::before").content)),
+    "the Date option renders its calendar icon");
+    await dateOption.click();
+    assert.equal(await overlay.locator("#sp-clockbar-entity").isVisible(), false);
+    await overlay.getByRole("button", { name: "Add element", exact: true }).click();
+    const date = topbar.getByRole("button", { name: "Date", exact: true });
+    await date.waitFor();
+    assert.equal(clockBar.layout.items[0].type, "date");
+    assert.equal(await date.innerText(), "17 Dec", "the preview follows the active panel timezone");
+    await page.clock.fastForward(5 * 60 * 1000 + 100);
+    const dateValue = date.locator(".sp-clockbar-value");
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "18 Dec");
+    assert.equal(await dateValue.innerText(), "18 Dec", "Date rolls over at panel midnight without a Clock element");
+
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 67, text: "19 Dec" }] };
+    await page.locator(".sp-topbar.sp-clockbar-live").waitFor({ timeout: 10000 });
+    assert.equal(await dateValue.innerText(), "19 Dec", "the live preview uses the date reported by the panel");
+
+    await date.click({ button: "right" });
+    await page.locator(".sp-clockbar-menu").getByRole("button", { name: "Edit Element", exact: true }).click();
+    const details = overlay.getByRole("group", { name: "Date details" });
+    const day = details.getByRole("checkbox", { name: "Day" });
+    const month = details.getByRole("checkbox", { name: "Month" });
+    const year = details.getByRole("checkbox", { name: "Year" });
+    assert(await day.isChecked() && await month.isChecked() && !await year.isChecked(), "Day and Month are shown by default");
+    await details.getByText("Month", { exact: true }).click();
+    await details.getByText("Day", { exact: true }).click();
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.getByRole("alert").getByText("Choose at least one date detail.").waitFor();
+    await details.getByText("Day", { exact: true }).click();
+    await details.getByText("Year", { exact: true }).click();
+    const dayRow = day.locator("xpath=../..");
+    const yearRow = year.locator("xpath=../..");
+    const order = () => details.locator(".sp-light-tab-label").allTextContents();
+    await details.getByRole("button", { name: "Drag Year" }).dragTo(dayRow, { targetPosition: { x: 10, y: 2 } });
+    assert.deepEqual(await order(), ["Year", "Day", "Month"], "dragging the handle updates the draft order");
+    await yearRow.getByRole("button", { name: "Move Year down" }).press("Enter");
+    assert.deepEqual(await order(), ["Day", "Year", "Month"], "the arrow buttons support keyboard reordering");
+    await yearRow.getByRole("button", { name: "Move Year up" }).press("Enter");
+    assert.deepEqual(await order(), ["Year", "Day", "Month"]);
+    await overlay.getByRole("button", { name: "Save", exact: true }).click();
+    await overlay.waitFor({ state: "hidden" });
+    assert.deepEqual(clockBar.layout.items[0].dateParts, ["year", "day"]);
+    assert.equal(await dateValue.innerText(), "2026 18", "the preview shows the new order during the next live refresh");
+    clockBar.preview = { layout: JSON.stringify(clockBar.layout), screen_width: 480, readings: [{ width: 71, text: "2026 19" }] };
+    await page.waitForFunction(() => document.querySelector('[data-clockbar-item] .sp-clockbar-value')?.textContent === "2026 19");
+  } finally { await context.close(); }
+}
+
 async function assertClockBarLivePreview(browser, testCase) {
   const items = [
     ["temp", "temperature", "left", "°"],
@@ -11091,6 +11187,8 @@ async function assertEditableClockBar(browser, testCase) {
     await page.mouse.click(blank.x, blank.y, {button: "right"});
     await action("Add element").click();
     await overlay.getByText("Add clock bar element", {exact: true}).waitFor();
+    assert.equal(await overlay.getByRole("button", { name: "Date", exact: true }).count(), 0,
+      "older editable firmware does not offer the Date element");
     await overlay.locator(".sp-settings-close").click();
     await overlay.waitFor({state: "hidden"});
     await existingItem.hover();
@@ -11121,7 +11219,7 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.getByText("Add clock bar element", { exact: true }).waitFor();
     assert.equal(await overlay.locator("#sp-clockbar-group,#sp-clockbar-source,#sp-clockbar-label,#sp-clockbar-icon").count(), 0);
     const typePicker = overlay.locator("#sp-clockbar-type-picker");
-    const typeLabels = await typePicker.getByRole("button").evaluateAll(tiles => tiles.map(tile => tile.getAttribute("aria-label")));
+    const typeLabels = await typePicker.getByRole("button").allTextContents();
     assert.deepEqual(typeLabels, [...typeLabels].sort((a, b) => a.localeCompare(b, "en")));
     const modal = overlay.locator(".sp-settings-modal");
     await page.setViewportSize({width:320, height:740});
@@ -11573,6 +11671,7 @@ async function assertEditableClockBar(browser, testCase) {
       return;
     }
     if (process.env.ESPCONTROL_CLOCK_BAR_ONLY === "1") {
+      await assertClockBarDate(browser, ACTIVE_CASES[0]);
       for (const testCase of ACTIVE_CASES) {
         const context = await browser.newContext({ viewport: testCase.viewport });
         await installRoutes(context, testCase.slug);
