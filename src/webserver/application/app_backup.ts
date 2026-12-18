@@ -332,6 +332,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 screensaver_camera_entity: state.screensaverCameraEntity,
                 screensaver_metadata_entity: state.screensaverMetadataEntity,
                 metadata_overlay: state.metadataOverlayOn,
+                slideshow_progress: state.slideshowProgressSupported ? state.slideshowProgressOn : undefined,
                 screensaver_camera_dimming: state.screensaverCameraDimmingSupported ? state.screensaverCameraDimming : undefined,
                 screensaver_camera_image_mode: normalizeScreensaverCameraImageMode(state.screensaverCameraImageMode),
                 media_player_sleep_prevention: state.mediaPlayerSleepPreventionOn,
@@ -661,6 +662,11 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     if (state.clockOverlaySupported) postClockOverlay(importedSettings.clockOverlay);
                     if (controllers.layout.config.features?.cameraScreensaver && state.screensaverCameraSupported)
                         controllers.artworkPostApi.postMetadataOverlay(importedSettings.metadataOverlay);
+                    if (controllers.layout.config.features?.cameraScreensaver &&
+                        state.slideshowProgressSupported && importedSettings.slideshowProgress !== undefined) {
+                        controllers.artworkPostApi.postSlideshowProgress(importedSettings.slideshowProgress);
+                        state.slideshowProgressOn = importedSettings.slideshowProgress;
+                    }
                     postCoverArtMediaPlayerEntity(importedSettings.coverArtMediaPlayerEntity);
                     postCoverArtSecondaryMediaPlayerEntity(importedSettings.coverArtSecondaryMediaPlayerEntity);
                     postCoverArtConditions(importedSettings.coverArtAttributeConditions);

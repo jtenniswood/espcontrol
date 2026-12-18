@@ -42,6 +42,7 @@ namespace espcontrol::pages {
 // The bank and fonts outlive this port; no widgets are created by navigation.
 struct PageBasicWidgets {
   lv_obj_t *button{nullptr},*icon{nullptr},*label{nullptr},*sensor_container{nullptr},*value{nullptr},*unit{nullptr},*fill{nullptr},*forecast{nullptr},*slider{nullptr};
+  lv_obj_t *subpage_chevron{nullptr};
 };
 struct PageBasicTheme {
   uint64_t revision{0};
@@ -71,6 +72,7 @@ struct PageBasicTheme {
   int32_t icon_scale_x{256}, icon_scale_y{256}, label_scale_x{256},
       label_scale_y{256};
   int label_lines{0}, label_lines_tall{0};
+  bool subpage_chevrons_enabled{false};
   const lv_font_t *child_label_font{nullptr}, *child_unit_font{nullptr};
 };
 struct PageBasicActions {
@@ -208,14 +210,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(actions_.icon==nullptr)return false;
     page_basic_push_transition();
     page_basic_no_transition();
-    std::array<lv_obj_t *,Slots*9> unique{};size_t used=0;
+    std::array<lv_obj_t *,Slots*10> unique{};size_t used=0;
     for(const auto &w:widgets_) {
       for(auto *object:{w.button,w.icon,w.label,w.sensor_container,w.value,w.unit}) {
         if(!object)return false;
         for(size_t index=0;index<used;++index)if(unique[index]==object)return false;
         unique[used++]=object;
       }
-      for(auto *optional:{w.fill,w.forecast,w.slider})if(optional) {
+      for(auto *optional:{w.fill,w.forecast,w.slider,w.subpage_chevron})if(optional) {
         for(size_t index=0;index<used;++index)if(unique[index]==optional)return false;
         unique[used++]=optional;if(lv_obj_get_parent(optional)!=w.button)return false;
       }
@@ -342,6 +344,13 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_clip_corner(w.forecast, false, LV_PART_MAIN);
         if (!lv_obj_add_event_cb(w.forecast, forecast_event, LV_EVENT_ALL, &shells_[i])) return false;
         shells_[i].forecast_callback=true;
+      }
+      if (w.subpage_chevron) {
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT>(w.subpage_chevron, true);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(w.subpage_chevron, false);
+        lv_obj_set_style_text_opa(w.subpage_chevron, LV_OPA_70, LV_PART_MAIN);
+        lv_obj_align(w.subpage_chevron, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+        lv_obj_move_foreground(w.subpage_chevron);
       }
       if(theme_.sensor_font)lv_obj_set_style_text_font(w.value,theme_.sensor_font,LV_PART_MAIN);
       if(lv_obj_add_event_cb(w.button,event,LV_EVENT_ALL,&shells_[i])==nullptr)return false;
@@ -985,6 +994,14 @@ class PageBasicLvglPort final:public PageRendererPort {
                                    LV_PART_MAIN);
     }
     s.definition=cell.back?nullptr:prepared(active_)+cell.card;
+    if (w.subpage_chevron) {
+      const bool show = theme_.subpage_chevrons_enabled && s.definition && s.definition->definition.opens_subpage();
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.subpage_chevron, !show);
+      if (show) {
+        const auto *font = lv_obj_get_style_text_font(w.subpage_chevron, LV_PART_MAIN);
+        lv_obj_set_style_pad_right(w.label, s.label_layout.right + font->line_height + 2, LV_PART_MAIN);
+      }
+    }
     if (s.definition && s.definition->definition.kind == BasicCardKind::TEXT) {
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
       lv_obj_set_size(w.label, lv_pct(100), LV_SIZE_CONTENT);
@@ -1497,8 +1514,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         lv_obj_set_style_bg_color(w.button,lv_color_hex(background),selector);
         lv_obj_set_style_text_color(w.button,lv_color_hex(foreground),selector);
       }
-      for (auto* label : {w.icon, w.label, w.value, w.unit})
-        lv_obj_set_style_text_color(label, lv_color_hex(paint_foreground), LV_PART_MAIN);
+      for (auto* label : {w.icon, w.label, w.value, w.unit, w.subpage_chevron}) {
+        if (label) lv_obj_set_style_text_color(label, lv_color_hex(paint_foreground), LV_PART_MAIN);
+      }
       s.painted = true;
       s.background = background;
       s.foreground = paint_foreground;

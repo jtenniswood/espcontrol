@@ -145,7 +145,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
         const selectionEnd = editor?.selectionEnd ?? null;
         const editorSlot = editor?.closest("[data-slot]")?.getAttribute("data-slot");
         main.innerHTML = "";
-        main.className = "sp-main" + (state.subpageChevronsOn ? "" : " sp-hide-subpage-chevrons");
+        main.className = "sp-main";
         if (gridPreviewBlockedByRotationStartup()) {
             main.className += " sp-grid-loading";
             main.setAttribute("aria-busy", "true");

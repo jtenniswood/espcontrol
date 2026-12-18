@@ -26,7 +26,7 @@ struct GridConfig {
   int card_corner_radius = -1;
   bool wrap_tall_labels;
   bool info_only = false;
-  bool subpage_chevrons_enabled = true;
+  bool subpage_chevrons_enabled = false;
   int width_compensation_percent = 100;
   int text_width_compensation_percent = 100;
   int volume_width_compensation_percent = 100;
