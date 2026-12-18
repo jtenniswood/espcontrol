@@ -1050,8 +1050,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
       if (actions_.calendar_next_binding) actions_.calendar_next_binding(actions_.owner, token, true);
     }
-    // USER_1 selects alarm-only pressed colors without masking another family's existing press style.
-    if (s.definition && s.definition->definition.kind == BasicCardKind::ALARM)
     // USER_1 enables the reserved press styles for cards with their own press colour.
     if (s.definition && has_pressed_color(s.definition->definition))
       lv_obj_add_state(w.button, LV_STATE_USER_1);
