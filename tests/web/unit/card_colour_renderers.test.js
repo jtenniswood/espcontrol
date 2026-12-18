@@ -143,6 +143,39 @@ test("Connect-card normalization and credential edits retain colour and Wi-Fi ta
 });
 
 
+test("Both Wi-Fi Sharing cards save a portal password only for open networks", () => {
+  for (const type of ["wifi_qr", "wifi_qr_card"]) {
+    const e = editor();
+    const button = { type, options: "ssid64=VGVzdA,pass64=cGFzc3dvcmQ" };
+    const definition = e.registry.definitions[type];
+    definition.renderSettings(element(), button, 1, e.helpers);
+    let security = e.inputs["test-wifi-security"];
+    let portal = e.inputs["test-wifi-portal-password"];
+    assert.equal(portal.value, "");
+
+    security.value = "open";
+    security.listeners.change();
+    assert.equal(e.saved.options, "ssid64=VGVzdA,security=open");
+    portal.value = "1234";
+    portal.listeners.input();
+    assert.equal(e.saved.options, "ssid64=VGVzdA,security=open,portal_pass64=MTIzNA");
+
+    definition.renderSettings(element(), button, 1, e.helpers);
+    security = e.inputs["test-wifi-security"];
+    portal = e.inputs["test-wifi-portal-password"];
+    assert.equal(portal.value, "1234");
+    assert.equal(e.inputs["test-wifi-password"].value, "");
+    security.value = "wpa";
+    security.listeners.change();
+    assert.equal(e.saved.options, "ssid64=VGVzdA");
+    security.value = "open";
+    security.listeners.change();
+    portal.value = "";
+    portal.listeners.input();
+    assert.equal(e.saved.options, "ssid64=VGVzdA,security=open");
+  }
+});
+
 test("Action mode changes keep the colour while clearing obsolete mode options", () => {
   for (const target of ["input_select.select_option", "local"]) {
     const e = editor();

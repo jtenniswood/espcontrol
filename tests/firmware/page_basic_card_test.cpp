@@ -122,7 +122,7 @@ void profile(const DeviceUiLimits &limits) {
 
   for (const auto* type : {"wifi_qr", "wifi_qr_card"}) {
     Fixture wifi(limits, std::string("switch.guest;Connect;Auto;Auto;;;") + type +
-                             ";;ssid64=R3Vlc3Q,security=open,card_off_color=336699");
+                             ";;ssid64=R3Vlc3Q,security=open,portal_pass64=MTIzNA,card_off_color=336699");
     TextPool text;
     BasicCardDefinition qr;
     assert(prepare_basic_card(wifi.store, 0, qr, &text));

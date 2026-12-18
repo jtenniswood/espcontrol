@@ -4611,6 +4611,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "omitDefault": true
       },
       {
+        "name": "portal_pass64",
+        "label": "Portal password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
         "name": "hidden",
         "label": "Hidden network",
         "kind": "flag",
@@ -4668,6 +4674,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -4712,6 +4719,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "pass64",
         "label": "Password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "portal_pass64",
+        "label": "Portal password",
         "kind": "text",
         "omitDefault": true
       },
@@ -4772,6 +4785,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -5749,6 +5763,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "playlist_content_type": "playlist_content_type",
   "playlist_player_label": "playlist_player_label",
   "playlist_player_source": "playlist_player_source",
+  "portal_pass64": "portal_pass64",
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
   "rainfall_source": "rainfall_source",
