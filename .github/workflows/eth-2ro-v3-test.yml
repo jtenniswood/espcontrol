@@ -1,0 +1,81 @@
+name: ETH-2RO v3 USB Test Firmware
+
+on:
+  push:
+    branches: [test-eth-2ro-v3]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  factory-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TARGET: esp32-p4-86-eth-2ro-v3-test
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Select ESPHome and firmware versions
+        run: |
+          cat .github/esphome.env >> "$GITHUB_ENV"
+          echo "FIRMWARE_VERSION=dev-eth-2ro-v3-${GITHUB_SHA::12}" >> "$GITHUB_ENV"
+
+      - name: Build the USB factory image
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/config \
+            -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
+            -v "$PWD:/config" "ghcr.io/esphome/esphome:$ESPHOME_VERSION" \
+            -s firmware_version "$FIRMWARE_VERSION" compile "/config/builds/$TARGET.factory.yaml"
+
+      - name: Verify and package the factory image
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          import os
+          import struct
+          from pathlib import Path
+
+          build_root = Path('builds/.esphome/build')
+          factory, = build_root.rglob('firmware.factory.bin')
+          flash_plan, = build_root.rglob('flasher_args.json')
+          plan = json.loads(flash_plan.read_text())
+          image = factory.read_bytes()
+
+          for offset, filename in plan['flash_files'].items():
+              payload = (flash_plan.parent / filename).read_bytes()
+              start = int(offset, 0)
+              if image[start:start + len(payload)] != payload:
+                  raise SystemExit(f'{filename} does not match the factory image at {offset}')
+
+          details = []
+          for role in ('bootloader', 'app'):
+              start = int(plan[role]['offset'], 0)
+              chip, = struct.unpack_from('<H', image, start + 12)
+              minimum, maximum = struct.unpack_from('<HH', image, start + 15)
+              if image[start] != 0xe9 or chip != 18 or not 300 <= minimum <= 302 <= maximum:
+                  raise SystemExit(f'{role}: expected an ESP32-P4 image supporting revision 3.2')
+              details.append(f'- {role}: v{minimum // 100}.{minimum % 100} through v{maximum // 100}.{maximum % 100}')
+
+          output = Path('firmware')
+          output.mkdir()
+          filename = f"{os.environ['TARGET']}.factory.bin"
+          checksum = hashlib.sha256(image).hexdigest()
+          (output / filename).write_bytes(image)
+          (output / 'SHA256SUMS.txt').write_text(f'{checksum}  {filename}\n')
+          with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a') as summary:
+              print(f"Firmware `{os.environ['FIRMWARE_VERSION']}` built with ESPHome {os.environ['ESPHOME_VERSION']}", file=summary)
+              print(f'\n`{filename}` SHA-256 `{checksum}`\n', file=summary)
+              print(*details, sep='\n', file=summary)
+          PY
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: esp32-p4-86-eth-2ro-v3-test-usb
+          path: firmware/
+          if-no-files-found: error
+          retention-days: 90

@@ -1,0 +1,19 @@
+# USB test image for the Waveshare ETH-2RO with ESP32-P4 revision 3.x (#2707).
+# The production release matrix continues to use esp32-p4-86.factory.yaml.
+packages:
+  factory: !include esp32-p4-86.factory.yaml
+
+substitutions:
+  name: "espcontrol-eth-2ro-v3"
+  friendly_name: "EspControl ETH-2RO V3 Test"
+  firmware_version: "dev-eth-2ro-v3"
+  disable_updates: "true"
+  esp32_c6_firmware_update_package_suffix: "_disabled"
+
+esp32:
+  engineering_sample: false
+
+dashboard_import: !remove
+
+web_server:
+  ota: false
