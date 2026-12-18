@@ -1688,21 +1688,21 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
   );
   assert.strictEqual(
     settingsPlacement.Idle?.section,
-    "Appearance",
-    `${label}: idle settings should be grouped with appearance controls`,
+    "Display",
+    `${label}: Idle should be grouped under Display`,
   );
   assert.strictEqual(
     settingsPlacement.Subpages?.index,
     settingsPlacement.Theme?.index + 1,
     `${label}: Subpages settings should appear immediately below Theme`,
   );
+  assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Display",
+    `${label}: Clock Bar should be grouped under Display`);
   assert.strictEqual(
-    settingsPlacement.Idle?.index,
-    settingsPlacement.Subpages?.index + 1,
-    `${label}: idle settings should appear immediately below Subpages`,
+    settingsPlacement["Clock Bar"]?.index,
+    settingsPlacement.Idle?.index + 1,
+    `${label}: Clock Bar should appear immediately below Idle`,
   );
-  assert.strictEqual(settingsPlacement["Clock Bar"]?.section, "Appearance",
-    `${label}: clock bar settings should be grouped with appearance controls`);
   assert.deepStrictEqual(await page.locator(".sp-nav [role='tab']").allTextContents(),
     ["Layout", "Screen", "System"], `${label}: System follows Screen in primary navigation`);
   await page.getByRole("tab", { name: "System", exact: true }).click();
