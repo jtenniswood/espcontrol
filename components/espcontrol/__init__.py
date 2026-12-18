@@ -21,7 +21,7 @@ from esphome.core import CORE, CoroPriority, Version, coroutine_with_priority
 import os
 
 CODEOWNERS = ["@jtenniswood"]
-AUTO_LOAD = ["mdns", "json", "socket"]
+AUTO_LOAD = ["card_image_store", "mdns", "json", "socket"]
 
 CONF_ACTION_RESPONSES = "action_responses"
 CONF_GPIO_RELAY_PINS = "gpio_relay_pins"

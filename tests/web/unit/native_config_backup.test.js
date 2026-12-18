@@ -20,6 +20,22 @@ test("native backups retain exact graph bytes and existing v1 payloads",()=>{
   assert.deepEqual(backup.createNativeConfigBackupPayload(old),flat.createPanelConfigBackupPayload(old));
   assert.deepEqual(backup.decodeNativeConfigBackupPayload(backup.createNativeConfigBackupPayload(old)),old);
 });
+test("image archive remapping preserves inactive cards, nested pages and unrelated settings", () => {
+  const source = document();
+  source.buttons[32] = "future.unknown;Hidden;;;;;sensor;;bg_image=archived,confirm_on";
+  source.subpages[33] = "~B=Root:ABCDEF,1|,light.leaf,Leaf,,,,,,bg_image=archived";
+  const payload = backup.createNativeConfigBackupPayload(graph.encodePanelPageDocument(source));
+  assert.equal(backup.remapNativeBackupCardImages(payload, { archived: "archived" }), payload);
+  const updated = backup.remapNativeBackupCardImages(payload, { archived: "uploaded" });
+  const expected = {
+    ...source,
+    buttons: { ...source.buttons, 32: source.buttons[32].replace("=archived", "=uploaded") },
+    subpages: { ...source.subpages, 33: source.subpages[33].replace("=archived", "=uploaded") },
+  };
+  assert.equal(updated.document_version, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(backup.decodeNativeConfigDocument(
+    backup.decodeNativeConfigBackupPayload(updated)))), expected);
+});
 test("native backup declarations, corruption and excessive graphs fail before decoding an editor snapshot",()=>{
   const wire=graph.encodePanelPageDocument(document()),payload=backup.createNativeConfigBackupPayload(wire);
   for(const malformed of [null,[],{}, {...payload,document_version:3},{...payload,document_version:"2"},

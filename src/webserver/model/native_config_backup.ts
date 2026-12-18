@@ -1,6 +1,8 @@
-import { createPanelConfigBackupPayload, decodePanelConfigBackupPayload, decodePanelConfig,
+import { createPanelConfigBackupPayload, decodePanelConfigBackupPayload, decodePanelConfig, encodePanelConfig,
   encodeBase64, decodeBase64, PanelConfigError, type PanelConfigBackupPayload, type PanelConfigDocument } from "./panel_config";
-import { decodePanelPageDocument } from "./panel_config_conversion";
+import { decodePanelPageDocument, encodePanelPageDocument } from "./panel_config_conversion";
+
+import { decodeConfigField, encodeConfigField } from "./config_primitives";
 
 const MAX_GRAPH_BYTES = 512 * 1024;
 export function nativeConfigDocumentVersion(bytes: Uint8Array): 1 | 2 {
@@ -32,4 +34,40 @@ export function decodeNativeConfigBackupPayload(value: unknown): Uint8Array {
   const document = decodeNativeConfigDocument(bytes);
   if (document.deviceProfile !== payload.device_profile) throw new PanelConfigError("Native backup device profile does not match its document");
   return bytes;
+}
+
+
+/** Replace archived asset IDs in saved card options, including inactive and nested pages. */
+export function remapNativeBackupCardImages(payload: PanelConfigBackupPayload,
+    references: Readonly<Record<string, string>>): PanelConfigBackupPayload {
+  if (!Object.entries(references).some(([id, target]) => id !== target)) return payload;
+  const bytes = decodeNativeConfigBackupPayload(payload);
+  const document = decodeNativeConfigDocument(bytes);
+  let changed = false;
+  function remap(raw: string, child: boolean, compact: boolean): string {
+    const prefix = !child && compact ? "~" : "";
+    const separator = compact ? "," : child ? ":" : ";";
+    const fields = raw.slice(prefix.length).split(separator);
+    if (!fields[8]) return raw;
+    const options = compact ? decodeConfigField(fields[8]) : fields[8];
+    const updated = options.split(",").map(option => {
+      if (!option.startsWith("bg_image=")) return option;
+      const id = option.slice("bg_image=".length);
+      return Object.hasOwn(references, id) ? "bg_image=" + references[id] : option;
+    }).join(",");
+    if (updated === options) return raw;
+    changed = true;
+    fields[8] = compact ? encodeConfigField(updated) : updated;
+    return prefix + fields.join(separator);
+  }
+  for (const [slot, raw] of Object.entries(document.buttons)) {
+    document.buttons[Number(slot)] = remap(raw, false, raw.startsWith("~"));
+  }
+  for (const [slot, raw] of Object.entries(document.subpages)) {
+    const [order, ...cards] = raw.split("|");
+    document.subpages[Number(slot)] = [order, ...cards.map(card => remap(card, true, raw.startsWith("~")))].join("|");
+  }
+  if (!changed) return payload;
+  return createNativeConfigBackupPayload(payload.document_version === 2
+    ? encodePanelPageDocument(document) : encodePanelConfig(document));
 }

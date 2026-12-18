@@ -98,6 +98,9 @@ void lv_obj_add_flag(lv_obj_t *obj,int flag){obj->flags|=flag;}
 void lv_obj_clear_flag(lv_obj_t *obj,int flag){obj->flags&=~flag;}
 void lv_obj_align(lv_obj_t *obj,int,int x,int y){obj->x=(obj->parent?obj->parent->width-obj->width:0)/2+x;obj->y=y;}
 NOOP(lv_obj_set_style_bg_color) NOOP(lv_obj_center)
+NOOP(lv_obj_update_layout)
+void lv_obj_move_background(lv_obj_t *obj){auto &c=obj->parent->children;c.erase(std::find(c.begin(),c.end(),obj));c.insert(c.begin(),obj);}
+void lv_obj_move_foreground(lv_obj_t *obj){auto &c=obj->parent->children;c.erase(std::find(c.begin(),c.end(),obj));c.push_back(obj);}
 void lv_obj_set_style_bg_opa(lv_obj_t *obj,int opacity,int){obj->bg_opa=opacity;}
 NOOP(lv_obj_set_style_radius) NOOP(lv_obj_set_style_border_width) NOOP(lv_obj_set_style_pad_all)
 NOOP(lv_obj_add_state) NOOP(lv_obj_clear_state) NOOP(apply_text_width_compensation)
@@ -712,4 +715,5 @@ int main(){
   }
   weather_daily_cleanup(daily_owner);lv_obj_del(daily_owner);
   assert(weather_daily_sources().empty() && lv_obj_t::live==0);
+
 }

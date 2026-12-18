@@ -24,6 +24,7 @@ import {
     MEDIA_VOLUME_MAX_OPTION,
     cardContractOptionDefaultValue,
     cardContractOptionSpec,
+    copyCardBackgroundOptions,
     copyLargeNumbersOption,
 } from "./config_option_core";
 function titleFromMediaIdentifier(value: string): string {
@@ -183,11 +184,15 @@ export function createConfigMediaOptionsFeature(
     }
     function setMediaControlTabs(b: any, tabs: string[]) {
         b.options = setConfigOptionValue(b.options, MEDIA_CONTROL_TABS_OPTION, tabs.join("|"));
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
-    function normalizeMediaOptions(this: any, options?: any, mode?: any) {
+    function normalizeMediaOptions(this: any, options?: any, mode?: any, card?: any) {
         mode = mediaEditorMode(mode);
+        if (mode === "cover_art" && card?.appearance) card.appearance.backgroundAssetId = "";
+        function withBackground(this: any, out?: any) {
+            return copyCardBackgroundOptions(out, options, { type: "media" });
+        }
         if (mode === "control_modal") {
             var controlOut: any = normalizeMediaModalOptions(normalizeSupportingInformation("media", options), options);
             var controlGroupEntity: any = normalizeMediaSpeakerGroupEntity(configOptionValue(options, MEDIA_SPEAKER_GROUP_ENTITY_OPTION));
@@ -206,7 +211,7 @@ export function createConfigMediaOptionsFeature(
             if (controlMaxVolume !== cardContractOptionDefaultValue("media", MEDIA_VOLUME_MAX_OPTION, "100")) {
                 controlOut = setConfigOptionValue(controlOut, MEDIA_VOLUME_MAX_OPTION, controlMaxVolume);
             }
-            return preserveCardColorOptions(options, controlOut);
+            return preserveCardColorOptions(options, withBackground(controlOut));
         }
         if (mode === "speaker_group") {
             var groupOut: any = "";
@@ -218,7 +223,7 @@ export function createConfigMediaOptionsFeature(
             if (groupMaxVolume !== cardContractOptionDefaultValue("media", MEDIA_VOLUME_MAX_OPTION, "100")) {
                 groupOut = setConfigOptionValue(groupOut, MEDIA_VOLUME_MAX_OPTION, groupMaxVolume);
             }
-            return preserveCardColorOptions(options, groupOut);
+            return preserveCardColorOptions(options, withBackground(groupOut));
         }
         if (mode === "playlist") {
             var playlistOut: any = "";
@@ -237,7 +242,7 @@ export function createConfigMediaOptionsFeature(
             if (playerLabel)
                 playlistOut = setConfigOptionValue(playlistOut, MEDIA_PLAYLIST_PLAYER_LABEL_OPTION, playerLabel);
             const normalized = { type: "media", sensor: "playlist", options: playlistOut };
-            return preserveCardColorOptions(options, preserveAdditionalSupportingInformation(normalized, options));
+            return preserveCardColorOptions(options, withBackground(preserveAdditionalSupportingInformation(normalized, options)));
         }
         if (mode === "cover_art") {
             var coverArtOut: any = "";
@@ -259,14 +264,14 @@ export function createConfigMediaOptionsFeature(
             return preserveCardColorOptions(options, normalizeMediaModalOptions(coverArtOut, options));
         }
         if (mode !== "volume" && mode !== "position")
-            return preserveCardColorOptions(options, "");
+            return preserveCardColorOptions(options, withBackground(""));
         var out: any = "";
         var maxVolume: any = normalizeMediaVolumeMax(configOptionValue(options, MEDIA_VOLUME_MAX_OPTION));
         if (mode === "volume" && maxVolume !== cardContractOptionDefaultValue("media", MEDIA_VOLUME_MAX_OPTION, "100")) {
             out = setConfigOptionValue(out, MEDIA_VOLUME_MAX_OPTION, maxVolume);
         }
         out = copyLargeNumbersOption(out, options);
-        return preserveCardColorOptions(options, out);
+        return preserveCardColorOptions(options, withBackground(out));
     }
     function mediaCoverArtDetailsEnabled(this: any, b?: any) {
         return !!(b && configOptionEnabled(b.options, MEDIA_COVER_ART_DETAILS_OPTION));
@@ -275,7 +280,7 @@ export function createConfigMediaOptionsFeature(
         if (!b)
             return "";
         b.options = setConfigOption(b.options, MEDIA_COVER_ART_DETAILS_OPTION, !!enabled);
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function mediaCoverArtSecondaryEntity(this: any, b?: any) {
@@ -286,7 +291,7 @@ export function createConfigMediaOptionsFeature(
             return "";
         b.options = setConfigOptionValue(
             b.options, MEDIA_COVER_ART_SECONDARY_ENTITY_OPTION, String(entity || "").trim());
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function normalizeMediaLabelDisplayMode(this: any, value?: any) {
@@ -315,7 +320,7 @@ export function createConfigMediaOptionsFeature(
             if (tabs.indexOf("power") < 0) tabs.push("power");
             b.options = setConfigOptionValue(b.options, MEDIA_CONTROL_TABS_OPTION, tabs.join("|"));
         }
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function mediaVolumeMax(this: any, b?: any) {
@@ -331,7 +336,7 @@ export function createConfigMediaOptionsFeature(
         if (!b)
             return "";
         b.options = setConfigOptionValue(b.options, MEDIA_SPEAKER_GROUP_ENTITY_OPTION, normalizeMediaSpeakerGroupEntity(value));
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function setMediaVolumeMax(this: any, b?: any, value?: any) {
@@ -339,7 +344,7 @@ export function createConfigMediaOptionsFeature(
             return "";
         var normalized: any = normalizeMediaVolumeMax(value);
         b.options = setConfigOptionValue(b.options, MEDIA_VOLUME_MAX_OPTION, normalized === "100" ? "" : normalized);
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function mediaLabelDisplayMode(this: any, b?: any) {
@@ -350,7 +355,7 @@ export function createConfigMediaOptionsFeature(
             return "";
         var normalized: any = normalizeMediaLabelDisplayMode(mode);
         b.options = setConfigOptionValue(b.options, MEDIA_LABEL_DISPLAY_OPTION, normalized === "status" ? "" : normalized);
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function mediaNumberDisplayMode(this: any, b?: any) {
@@ -361,7 +366,7 @@ export function createConfigMediaOptionsFeature(
             return "";
         var normalized: any = normalizeMediaNumberDisplayMode(mode);
         b.options = setConfigOptionValue(b.options, MEDIA_NUMBER_DISPLAY_OPTION, normalized === "icon" ? "" : normalized);
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function mediaPlaylistContentId(this: any, b?: any) {
@@ -375,7 +380,7 @@ export function createConfigMediaOptionsFeature(
         if (!b)
             return "";
         b.options = setConfigOptionValue(b.options, MEDIA_PLAYLIST_CONTENT_ID_OPTION, value || "");
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function setMediaPlaylistContentType(this: any, b?: any, value?: any) {
@@ -384,7 +389,7 @@ export function createConfigMediaOptionsFeature(
         var defaultType: any = cardContractOptionDefaultValue("media", MEDIA_PLAYLIST_CONTENT_TYPE_OPTION, "playlist");
         value = String(value || "").trim() || defaultType;
         b.options = setConfigOptionValue(b.options, MEDIA_PLAYLIST_CONTENT_TYPE_OPTION, value === defaultType ? "" : value);
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     function playlistPlayerLabel(b: { options?: string }): string {
@@ -428,7 +433,7 @@ export function createConfigMediaOptionsFeature(
         if (!b)
             return "";
         b.options = setConfigOptionValue(b.options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION, value || "");
-        b.options = normalizeMediaOptions(b.options, b.sensor);
+        b.options = normalizeMediaOptions(b.options, b.sensor, b);
         return b.options;
     }
     return {
