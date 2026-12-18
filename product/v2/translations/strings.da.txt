@@ -340,3 +340,18 @@ lock_unlocked=Låst op
 speakers_ungrouped=Ikke grupperet
 presence_detected=Registreret
 presence_clear=Klart
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Ingen måling
+power_readings_only=Kun målinger
+power_stale=Forældet

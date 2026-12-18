@@ -340,3 +340,18 @@ lock_unlocked=Sbloccato
 speakers_ungrouped=Non raggruppato
 presence_detected=Rilevato
 presence_clear=Libero
+power_dashboard=Dashboard potenza
+charging=In carica
+discharging=In scarica
+importing=Importazione
+exporting=Esportazione
+
+solar=Solare
+grid=Rete
+battery=Batteria
+inferred_flows=Flussi stimati
+inconsistent_readings=Letture incoerenti
+
+power_no_measurement=Non misurato
+power_readings_only=Solo letture
+power_stale=Obsoleto

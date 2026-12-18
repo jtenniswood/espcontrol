@@ -340,3 +340,18 @@ lock_unlocked=Avattu
 speakers_ungrouped=Ryhmittämätön
 presence_detected=Havaittu
 presence_clear=Vapaa
+power_dashboard=Power Dashboard
+charging=Charging
+discharging=Discharging
+importing=Importing
+exporting=Exporting
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Ei mittausta
+power_readings_only=Vain lukemat
+power_stale=Vanhentunut
