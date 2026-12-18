@@ -11387,7 +11387,8 @@ async function assertEditableClockBar(browser, testCase) {
     await overlay.locator(".sp-section-title").getByText("Battery level", { exact: true }).waitFor();
     assert.deepEqual(errors, [], "empty and full clock bar errors: " + errors.join(", "));
     console.log(`${testCase.name}: editable clock bar add/edit/duplicate/drag/centring/save failure/reload/title checks passed.`);
-
+  } finally { await context.close(); }
+}
 
 async function assertClockWallpaperSettings(browser) {
   const testCase = ACTIVE_CASES[0];
