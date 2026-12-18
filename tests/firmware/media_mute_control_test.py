@@ -43,6 +43,7 @@ constexpr size_t HA_SHORT_STATE_MAX_LEN = 64;
 
 struct lv_obj_t;
 struct MediaControlCtx {
+  bool dragging_volume = false;
   std::string entity_id;
   std::string power_entity = "media_player.separate_power";
   bool available = true;

@@ -4740,7 +4740,7 @@ inline void media_control_clear_tab_content() {
   ui.speaker_render_next = 0;
 #endif
   if (ui.mute_pending_timer) {
-    lv_timer_delete(ui.mute_pending_timer);
+    lv_timer_del(ui.mute_pending_timer);
     ui.mute_pending_timer = nullptr;
   }
   if (ui.speaker_action_timer) {
