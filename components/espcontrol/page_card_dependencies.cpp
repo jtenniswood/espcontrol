@@ -56,7 +56,7 @@ class CardEmitter {
   bool media_control(const ParsedCfg &config, const std::string &entity) {
     if (entity.empty()) return true;
     if (!pair(entity) || !content(entity) || !metadata(entity) ||
-        !attributes(entity, {"volume_level", "supported_features", "shuffle", "repeat", "group_members"})) return false;
+        !attributes(entity, {"volume_level", "supported_features", "shuffle", "repeat", "group_members", "source_list"})) return false;
     const auto decoded = media::decode_config_v1(config);
     if (!pair(decoded.power_entity)) return false;
     const std::string discovery = media_group_discovery_entity(media_speaker_group_entity(config));
