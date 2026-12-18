@@ -205,6 +205,12 @@ export function registerWifiQrCardTypes(
                 function hasCredentialBytes(this: any, value?: any) { return utf8Bytes(value).length > 0; }
                 helpers.requireField(ssidField.input, "Add a network name before saving.", undefined, hasCredentialBytes);
                 helpers.requireField(passwordField.input, "Add a Wifi password before saving.", function () { return securityField.select.value === "wpa"; }, hasCredentialBytes);
+                helpers.requireField(
+                    portalPasswordField.input,
+                    `The portal password must be ${PORTAL_PASSWORD_MAX_BYTES} bytes or fewer.`,
+                    () => securityField.select.value === "open",
+                    (value: string) => utf8Bytes(value).length <= PORTAL_PASSWORD_MAX_BYTES,
+                );
                 if (!isQrCard(b)) helpers.renderBasicCardFields(panel, b, helpers, WIFI_QR_CARD_METADATA, { entity: false, label: false });
                 function save(this: any) {
                     var ssid: any = ssidField.input.value;
@@ -219,8 +225,6 @@ export function registerWifiQrCardTypes(
                     else ssidField.input.setCustomValidity("");
                     if (security === "wpa" && password && !validWifiQrPassword(password)) passwordField.input.setCustomValidity("Use 8–63 bytes, or exactly 64 hexadecimal characters.");
                     else passwordField.input.setCustomValidity("");
-                    portalPasswordField.input.setCustomValidity(open && utf8Bytes(password).length > PORTAL_PASSWORD_MAX_BYTES
-                        ? `The portal password must be ${PORTAL_PASSWORD_MAX_BYTES} bytes or fewer.` : "");
                     if (b.options.length > 255) ssidField.input.setCustomValidity("These credentials are too long to save on the panel.");
                 }
                 [ssidField.input, securityField.select, passwordField.input, portalPasswordField.input, hidden.input].forEach(function (this: any, input?: any) {
