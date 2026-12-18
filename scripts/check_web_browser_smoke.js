@@ -7130,9 +7130,12 @@ async function assertNativeProfileJourney(browser, testCase, documentVersions = 
       waitUntil: "domcontentloaded",
     });
     await page.waitForSelector("#sp-app");
-    await page.waitForFunction(
-      () => window.__eventSources && window.__eventSources.length > 0,
-    );
+    await page.waitForFunction(() => window.__eventSources?.at(-1)?.readyState === 1);
+    if (testCase.exerciseInteractions) {
+      // Wait for the saved layout before seeding events that also render the grid.
+      // A late startup response would otherwise clear a newly selected empty slot.
+      await page.locator('.sp-main [data-slot="2"]').getByText("Energy", { exact: true }).waitFor();
+    }
     await seedNativeDocument(page, nativeState);
     if (testCase.exerciseInteractions) await assertGuestWifiSettings(page, testCase.name);
 
