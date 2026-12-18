@@ -4022,8 +4022,8 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
         await assertGrouped(`${cardOption.label} / ${typeValue || "default"}`);
         if (cardOption.value === "weather" && typeValue === "radar") {
           assert.strictEqual(await cardSettings.count(), 1, `${label}: Radar groups its image options in Card Settings`);
-          assert.strictEqual(await cardSettings.getByLabel("Image fit", { exact: true }).count(), 1,
-            `${label}: Radar Card Settings should include Image fit`);
+          assert.strictEqual(await cardSettings.locator('[id$="-image-label-toggle"]').count(), 1,
+            `${label}: Radar Card Settings should include Show Label`);
         } else if (cardOption.value === "weather" && typeValue) {
           assert.strictEqual(
             await cardSettings.count(),
