@@ -259,6 +259,13 @@ struct Arena : PageArenaAllocator {
 struct Styles : PageNativeSceneStyles {
   mutable PageId page{NO_PAGE}; mutable CardId card{NO_CARD};
   const char* icon(std::string_view name,std::string_view) const override {
+    if (name == "Alarm") return "Alarm";
+    if (name == "Shield Home") return "Shield Home";
+    if (name == "Shield Lock") return "Shield Lock";
+    if (name == "Weather Night") return "Weather Night";
+    if (name == "Airplane") return "Airplane";
+    if (name == "Shield Off") return "Shield Off";
+    if (name == "Alarm Light") return "Alarm Light";
     if (name == "Travel") return "T";
     if (name == "Connecting Airports") return "A";
     if (name == "Airplane Mode Inactive") return "E";
@@ -1590,6 +1597,10 @@ void subpage_indicator_presets() {
     h.scene->loop();
     for (unsigned level = 0; level < 2; ++level) {
       auto *button = h.widgets[level].button;
+      auto *icon = h.widgets[level].icon;
+      const bool alarm_panel = std::string_view(example.entity) == "alarm_control_panel.fixture";
+      const std::string initial_icon = lv_label_get_text(icon);
+      if (alarm_panel && level == 0) assert(initial_icon == "X");
       const auto check = [&](const char *state, bool expected) {
         coordinator.report(example.entity, "", state);
         h.scene->loop();
@@ -1601,8 +1612,28 @@ void subpage_indicator_presets() {
         check(active, true);
         check(example.inactive, false);
       }
+      if (alarm_panel) {
+        for (const auto& [state, glyph] : std::array<std::pair<const char*, const char*>, 7>{{
+                 {"disarmed", "Shield Off"}, {"armed_home", "Shield Home"}, {"armed_away", "Shield Lock"},
+                 {"armed_night", "Weather Night"}, {"armed_vacation", "Airplane"},
+                 {"pending", "Alarm"}, {"triggered", "Alarm Light"}}}) {
+          check(state, std::string_view(state) != "disarmed");
+          assert(std::string_view(lv_label_get_text(icon)) == glyph);
+        }
+        check("arming", true);
+        coordinator.report(example.entity, "arm_mode", "home");
+        h.scene->loop();
+        assert(std::string_view(lv_label_get_text(icon)) == "Shield Home");
+        coordinator.report(example.entity, "arm_mode", "night");
+        h.scene->loop();
+        assert(std::string_view(lv_label_get_text(icon)) == "Weather Night");
+      }
       check(*example.active_states.begin(), true);
       check("unavailable", false);
+      if (alarm_panel)
+        assert(std::string_view(lv_label_get_text(icon)) == "Alarm");
+      else if (std::string_view(example.entity) == "input_boolean.legacy")
+        assert(std::string_view(lv_label_get_text(icon)) == initial_icon);
       click(button);
       h.scene->loop();
       assert(h.scene->active_page() == level + 1);

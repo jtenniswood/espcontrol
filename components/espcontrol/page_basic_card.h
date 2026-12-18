@@ -91,6 +91,9 @@ struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
   bool opens_subpage() const { return kind == BasicCardKind::FOLDER || folder_mode == BasicFolderMode::PREVIEW; }
+  bool shows_alarm_subpage_icon() const {
+    return folder_mode == BasicFolderMode::ALARM && entity.rfind("alarm_control_panel.", 0) == 0;
+  }
   ClimateCardOptions climate;
   MediaActionOptions media;
   union {
