@@ -27,7 +27,8 @@ public:
                     s.unit_lbl,
                     lv_obj_create(s.btn),
                     lv_obj_create(s.btn),
-                    lv_slider_create(s.btn)};
+                    lv_slider_create(s.btn),
+                    s.subpage_lbl};
     }
   }
   ~PageNativeWidgetBank() {
@@ -285,6 +286,7 @@ private:
         config.media_artwork_width_compensation_percent;
     theme.label_lines = config.label_lines;
     theme.label_lines_tall = config.label_lines_tall;
+    theme.subpage_chevrons_enabled = config.subpage_chevrons_enabled;
     return theme;
   }
 

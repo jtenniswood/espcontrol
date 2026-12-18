@@ -166,6 +166,16 @@ export function runIconPickerTests(): void {
         "The current built-in icon must stay marked as selected");
     }
 
+    for (const name of ["Water Pump", "Water Pump Off"]) {
+      const picker = buildPicker(name);
+      picker.input.dispatch("focus");
+      picker.type(name);
+      const current = picker.rows().find((row) => row.labelText === name);
+      check(current?.classes.has("sp-active"), `Saved ${name} icon must stay selected`);
+      picker.key("Enter");
+      check(picker.selected[0] === name, `Reselecting ${name} must preserve its saved ID`);
+    }
+
     {
       const restored = [
         "Battery 10%",

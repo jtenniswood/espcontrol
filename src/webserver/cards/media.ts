@@ -490,7 +490,7 @@ export function registerMediaCardTypes(
                 target.appendChild(groupEntityField.field);
                 groupEntityField.input.pattern = "(?:media_player|sensor)\\.[A-Za-z0-9_]+";
                 groupEntityField.input.addEventListener("change", function (this: any) {
-                    setMediaSpeakerGroupEntity(b, groupEntityField.input.value);
+                    setMediaSpeakerGroupEntity(b, helpers.entityValue(groupEntityField.input));
                     groupEntityField.input.value = mediaSpeakerGroupEntity(b);
                     helpers.saveField("options", b.options);
                 });
@@ -591,7 +591,7 @@ export function registerMediaCardTypes(
                 });
                 var secondaryEntityInput: any = secondaryEntityField.input;
                 function saveSecondaryEntity(this: any) {
-                    setMediaCoverArtSecondaryEntity(b, secondaryEntityInput.value);
+                    setMediaCoverArtSecondaryEntity(b, helpers.entityValue(secondaryEntityInput));
                     helpers.saveField("options", b.options);
                 }
                 secondaryEntityInput.addEventListener("input", saveSecondaryEntity);
@@ -685,7 +685,7 @@ export function registerMediaCardTypes(
                 var renderedPowerAvailable: boolean = !!mediaPowerEntity(b);
                 var renderedPowerEnabled: boolean = mediaControlTabs(b).indexOf("power") >= 0;
                 function syncPowerEntity(this: any) {
-                    setMediaPowerEntity(b, powerEntityField.input.value);
+                    setMediaPowerEntity(b, helpers.entityValue(powerEntityField.input));
                     b._mediaOptionalPowerOpen = true;
                     b._modalSettingsOpen = true;
                     helpers.saveField("options", b.options);

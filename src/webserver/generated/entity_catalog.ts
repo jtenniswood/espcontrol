@@ -237,6 +237,24 @@ export const ENTITY_CATALOG = {
         "metadata_overlay_enabled"
       ]
     },
+    "screen_saver_slideshow_source": {
+      "domain": "text_sensor",
+      "name": "Screen Saver: Slideshow Source",
+      "objectIds": [
+        "screen_saver__slideshow_source",
+        "screen_saver_slideshow_source",
+        "camera_screensaver_slideshow_source"
+      ]
+    },
+    "screen_saver_slideshow_progress": {
+      "domain": "switch",
+      "name": "Screen Saver: Slideshow Progress",
+      "objectIds": [
+        "screen_saver__slideshow_progress",
+        "screen_saver_slideshow_progress",
+        "screensaver_slideshow_progress"
+      ]
+    },
     "screen_saver_camera_image_mode": {
       "domain": "select",
       "name": "Screen Saver: Camera Image Mode",
@@ -867,6 +885,8 @@ export const ENTITY_CATALOG = {
       "screen_saver_camera_entity",
       "screen_saver_metadata_entity",
       "screen_saver_metadata_overlay",
+      "screen_saver_slideshow_source",
+      "screen_saver_slideshow_progress",
       "screen_saver_camera_image_mode",
       "screen_saver_camera_dimming",
       "presence_sensor_entity",

@@ -1,5 +1,5 @@
 import { editorPageOwner } from "../features/page_editor";
-import { CLOCK_BAR_CATALOG, isClockBarSensor } from "../model/clock_bar";
+import { CLOCK_BAR_CATALOG, DEFAULT_CLOCK_BAR_DATE_PARTS, isClockBarSensor, type ClockBarDatePart } from "../model/clock_bar";
 import { clockBarPreviewReading, parseClockBarPreview, placeClockBarItems, type ClockBarPreview } from "../model/clock_bar_layout";
 import { mdiIcon } from "./ui_primitives";
 import { state } from "../state/app_instance";
@@ -105,11 +105,30 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         select.appendChild(o);
     }
     let previewClockText = "--:--";
+    let previewDateParts: Intl.DateTimeFormatPart[] = [];
+    let hasDateElement = false;
     function updateClockText(this: any) {
-        if (!els.clock)
-            return;
-        var now: any = webserverNow();
-        var tzId: any = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
+        if (!els.clock && !hasDateElement) return;
+        const now = webserverNow();
+        const tzId = getTzId(effectiveTimezoneOptionForWeb(state.timezone));
+        if (hasDateElement) {
+            const dateParts = (timeZone: string) => new Intl.DateTimeFormat("en-US", {
+                timeZone, day: "numeric", month: "short", year: "numeric",
+            }).formatToParts(now);
+            try {
+                previewDateParts = dateParts(tzId);
+            } catch {
+                previewDateParts = dateParts("UTC");
+            }
+        }
+        if (els.clock) updateTimeText(now, tzId);
+        refitClockBar?.();
+    }
+    function previewDateText(parts: readonly ClockBarDatePart[] = DEFAULT_CLOCK_BAR_DATE_PARTS) {
+        const values = parts.map(type => previewDateParts.find(part => part.type === type)?.value);
+        return values.every(Boolean) ? values.join(" ") : "--";
+    }
+    function updateTimeText(now: Date, tzId: string) {
         try {
             var parts: any = new Intl.DateTimeFormat("en-US", {
                 timeZone: tzId, hour: "numeric", minute: "2-digit",
@@ -131,10 +150,6 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             els.clock.textContent = String(hr).padStart(2, "0") + ":" + mn;
         }
         previewClockText = els.clock.textContent;
-        if (state.clockBarLayoutSupported && els.clock) {
-            els.topbar?.querySelectorAll(".sp-clockbar-clock").forEach((el: HTMLElement) => { el.textContent = els.clock.textContent; });
-            refitClockBar?.();
-        }
     }
     let clockTimer: ReturnType<typeof setTimeout> | undefined;
     function updateClock(this: any) {
@@ -296,6 +311,7 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
         els.voicePreview = null;
         for (const group of ["left", "middle", "right"] as const) els.clockBarSections[group].innerHTML = "";
         const items = clockBar.layout().items;
+        hasDateElement = items.some(item => item.type === "date");
         const placeholders = new Map<string, { element: HTMLSpanElement; text: string; className: string }>();
         let title: HTMLElement | null = null;
         if (state.editingSubpage != null) {
@@ -329,6 +345,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
                 content.textContent = "--:--";
                 content.className = "sp-clockbar-clock";
                 if (!els.clock) els.clock = content;
+            } else if (item.type === "date") {
+                content.className = "sp-clockbar-value";
             } else {
                 const icon = item.type === "network" ? networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent) :
                     item.type === "weather" ? "weather-sunny-off" : "weather-night";
@@ -359,11 +377,13 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
             for (const [index, item] of items.entries()) {
                 const placeholder = placeholders.get(item.id)!;
                 const reading = readings[index];
-                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time";
+                const icon = item.type === "battery" || !isClockBarSensor(item.type) && item.type !== "time" && item.type !== "date";
                 const className = icon && reading ? "mdi" : item.type === "network"
                     ? "mdi mdi-" + networkPreviewIconSlug(state.networkTransport, state.wifiStrengthPercent)
                     : placeholder.className;
-                const text = reading?.text ?? (item.type === "time" ? previewClockText : placeholder.text);
+                const fallbackText = item.type === "time" ? previewClockText
+                    : item.type === "date" ? previewDateText(item.dateParts) : placeholder.text;
+                const text = reading?.text ?? fallbackText;
                 if (placeholder.element.className !== className) placeholder.element.className = className;
                 if (placeholder.element.textContent !== text) placeholder.element.textContent = text;
             }
@@ -438,6 +458,8 @@ export function createAppStatusPreviewFeature(runtime: UiRuntimeState, core: Cor
     }
     function renderClockBarLayout(this: any) {
         if (state.clockBarLayoutSupported) { renderEditableClockBar(); return; }
+        hasDateElement = false;
+        refitClockBar = null;
         els.topbar?.classList.remove("sp-clockbar-editable");
         els.topbar?.style.removeProperty("grid-template-columns");
         for (const attribute of ["tabindex", "role", "aria-label"]) els.topbar?.removeAttribute(attribute);

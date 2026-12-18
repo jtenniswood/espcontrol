@@ -9,6 +9,8 @@ from pathlib import Path
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.pens.transformPen import TransformPen
+from fontTools.svgLib.path import SVGPath
 from fontTools.ttLib import TTFont
 
 from build import (
@@ -24,6 +26,7 @@ from build import (
 
 ASSETS = ROOT / "common" / "assets"
 SOURCE_FONT = ASSETS / "fonts" / f"materialdesignicons-webfont-{MDI_VERSION}.ttf"
+WATER_PUMP_OUTLINE = ASSETS / "fonts" / "water-pump.svg"
 PLAYBACK_ICONS = {
     0xF5000: "play",
     0xF5001: "pause",
@@ -75,24 +78,33 @@ def generate(output):
     metrics = {".notdef": (units_per_em, 0)}
     cmap = {}
     for codepoint in sorted(set(slots.values())):
-        source_name = aliases.get(codepoint, source_names.get(codepoint))
-        if source_name not in source_glyphs:
-            raise ValueError(f"No Pictogrammers icon for U+{codepoint:X}: {source_name}")
-        outlined = f"{source_name}-outline"
-        if source_name not in SOLID_UI_ICONS and outlined in source_glyphs:
-            source_name = outlined
-
-        outline = DecomposingRecordingPen(source_glyphs)
-        source_glyphs[source_name].draw(outline)
         pen = TTGlyphPen(None)
-        outline.replay(pen)
+        if codepoint == slots["water-pump"]:
+            # Keep the circulation pump used by saved Water Pump selections in v2.18.1.
+            # The Material Symbols SVG uses a 960-unit square with Y increasing down.
+            scale = units_per_em / 960
+            transform = (scale, 0, 0, -scale, 0, source_header.descent)
+            SVGPath(WATER_PUMP_OUTLINE).draw(TransformPen(pen, transform))
+            advance = units_per_em
+        else:
+            source_name = aliases.get(codepoint, source_names.get(codepoint))
+            if source_name not in source_glyphs:
+                raise ValueError(f"No Pictogrammers icon for U+{codepoint:X}: {source_name}")
+            outlined = f"{source_name}-outline"
+            if source_name not in SOLID_UI_ICONS and outlined in source_glyphs:
+                source_name = outlined
+
+            outline = DecomposingRecordingPen(source_glyphs)
+            source_glyphs[source_name].draw(outline)
+            outline.replay(pen)
+            advance = source_metrics[source_name][0]
         name = f"icon{codepoint:X}"
         glyph = pen.glyph()
         glyph.recalcBounds(None)
         glyphs[name] = glyph
         # The source font's stored bounds can differ from the outline bounds.
         # Align the side bearing to the new bounds to preserve the drawn origin.
-        metrics[name] = (source_metrics[source_name][0], glyph.xMin)
+        metrics[name] = (advance, glyph.xMin)
         cmap[codepoint] = name
 
     family = "EspControl Icons"
@@ -108,7 +120,7 @@ def generate(output):
         "fullName": family,
         "psName": "EspControlIcons",
         "uniqueFontIdentifier": "EspControlIcons",
-        "copyright": "Material Design Icons by Pictogrammers.",
+        "copyright": "Material Design Icons by Pictogrammers. Water Pump artwork from Material Symbols by Google LLC.",
         "licenseDescription": "Apache License, Version 2.0",
         "licenseInfoURL": "https://www.apache.org/licenses/LICENSE-2.0",
     })
@@ -126,7 +138,7 @@ def generate(output):
     font.font["head"].modified = 3786912000
     font.font.recalcTimestamp = False
     font.save(output)
-    print(f"{len(cmap)} Pictogrammers Material Design Icons")
+    print(f"{len(cmap)} EspControl icons")
 
 
 def main():

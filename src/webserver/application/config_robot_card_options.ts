@@ -25,7 +25,7 @@ export function renderRobotBatterySensor(panel: HTMLElement, button: { options?:
     panel.appendChild(field.field);
     helpers.requireEntityDomain(field.input, ["sensor"], "Choose a Home Assistant battery sensor.");
     field.input.addEventListener("change", () => {
-        button.options = setConfigOptionValue(button.options, "battery_entity", field.input.value.trim());
+        button.options = setConfigOptionValue(button.options, "battery_entity", helpers.entityValue(field.input).trim());
         helpers.saveField("options", button.options);
     });
 }
