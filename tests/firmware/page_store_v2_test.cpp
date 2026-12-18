@@ -123,6 +123,49 @@ void nested_depth_two() {
     ++cases;
   }
 }
+// Two folders both have a nested page in slot one. Wire IDs deliberately
+// place the second Home folder's nested page ahead of the first one's.
+void nested_siblings_follow_owner_slots() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  auto records = authored_nested(limits);  // Home slot two owns nested wire page one.
+  auto add_folder = [&](uint16_t parent, uint16_t slot, uint16_t owner, uint16_t child) {
+    Row card = records[3];
+    card.id = owner;
+    card.first = parent;
+    card.second = slot;
+    Row page;
+    page.kind = K::PAGE;
+    page.id = child;
+    page.first = parent;
+    page.second = owner;
+    Row navigation;
+    navigation.kind = K::NAVIGATION;
+    navigation.id = owner;
+    navigation.first = child;
+    records.insert(records.end(), {card, page, navigation});
+  };
+  add_folder(0, 1, 55, 63100);
+  add_folder(63100, 1, 56, 63200);
+  add_folder(63000, 2, 57, 63300);  // Empty folder after the last populated page.
+  NativeGraphFixture fixture(limits, records);
+  const auto &store = fixture.store;
+  assert(store.page_count() == 6);
+  assert(store.card(0)->target == 1 && store.card(1)->target == 2);
+  for (PageId parent = 1; parent <= 2; ++parent) {
+    const auto owner = store.page(parent)->first_card;
+    const PageId child = parent + 2;
+    assert(store.card(owner)->target == child);
+    assert(store.page(child)->parent == parent && store.page(child)->owner == owner);
+  }
+  assert(store.page(3)->card_count == 0 && store.page(4)->card_count == 1);
+  const auto leaf = store.page(4)->first_card;
+  assert(store.page(3)->first_card == leaf);
+  assert(store.runtime_card(leaf) == store.card(leaf));
+  assert(store.page(5)->card_count == 0 && store.page(5)->navigable);
+  assert(store.runtime_card(store.page(5)->owner)->target == 5);
+  assert(!store.runtime_card(store.card_count()));
+  ++cases;
+}
 void corpus() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     parity(make_v1(limits, ""), limits);
@@ -211,6 +254,29 @@ void replacement_and_failures() {
       assert(runtime.active().source_version() == 1 && resources.activations == 3);
     }
     assert(allocator.allocations.empty() && allocator.live == 0); ++cases;
+  }
+}
+
+void compact_nested_store() {
+  for (const auto &limits : DEVICE_UI_PROFILES) {
+    NativeGraphFixture expected(limits, authored_nested(limits));
+    auto source = expected.document;
+    Allocator allocator;
+    PageStoreRuntime runtime(limits, allocator, 128 * 1024);
+    assert(runtime.prepare_write(2, source.data(), source.size()));
+    const auto &memory = runtime.memory();
+    // Scratch and the compact copy must never be live at the same time.
+    assert(memory.staged_reserved_bytes == expected.store.memory().arena_bytes);
+    assert(allocator.peak == 4096 + std::max(memory.peak_preparation_scratch_bytes,
+                                            memory.staged_reserved_bytes));
+    assert(memory.peak_reserved_bytes == allocator.peak);
+    assert(runtime.activate_prepared(expected.store.generation(), 2, source.data(), source.size()));
+    std::fill(source.begin(), source.end(), 0);
+    equal_store(expected.store, runtime.active());
+    assert(runtime.active().source_size() == expected.document.size());
+    assert(std::memcmp(runtime.active().source_document(), expected.document.data(),
+                       expected.document.size()) == 0);
+    ++cases;
   }
 }
 
@@ -321,6 +387,34 @@ void nested_write_admission() {
   }
 }
 
+void scratch_follows_import_provenance() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  auto records = authored_nested(limits);
+  Row raw;
+  raw.kind = K::STRING;
+  raw.id = 80;
+  raw.text = "~,,,,,,sub%70age";
+  records.push_back(raw);
+  const auto native = wire(records);
+  records[3].flags = PANEL_CONFIG_V2_RAW_SOURCE;
+  records[3].raw_source = raw.id;
+  const auto imported = wire(records);
+
+  size_t native_bytes = 0, imported_bytes = 0;
+  assert(PageStore::v2_workspace_bytes(native.data(), native.size(), &native_bytes) == PageStoreStatus::OK);
+  assert(PageStore::v2_workspace_bytes(imported.data(), imported.size(), &imported_bytes) == PageStoreStatus::OK);
+  assert(imported_bytes == native_bytes + PANEL_CONFIG_V2_MAX_STRING_BYTES);
+
+  Arena arena(16384), other(16384), scratch;
+  PageStore first, second;
+  assert(stage(native, limits, arena, scratch, first) == PageStoreStatus::OK);
+  assert(PageStore::stage_v2(imported.data(), imported.size(), limits, 7, other.data(),
+      other.size() * 8, scratch.data(), native_bytes, &second) == PageStoreStatus::BUFFER_TOO_SMALL);
+  assert(stage(imported, limits, other, scratch, second) == PageStoreStatus::OK);
+  equal_store(first, second);
+  ++cases;
+}
+
 void hostile_and_bounds() {
   const auto &limits = DEVICE_UI_PROFILES[8]; const auto source = wire(authored(limits));
   Arena arena(16384), other(arena.size()), scratch; PageStore store;
@@ -387,6 +481,9 @@ void dormant_and_owned_source() {
 }
 } // namespace
 int main() {
+  compact_nested_store();
+  scratch_follows_import_provenance();
+  nested_siblings_follow_owner_slots();
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();
   retained_off_grid_subpage_cards();
   corpus(); replacement_and_failures(); hostile_and_bounds(); dormant_and_owned_source();
