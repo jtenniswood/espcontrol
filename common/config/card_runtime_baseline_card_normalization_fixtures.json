@@ -1,5 +1,50 @@
 [
   {
+    "name": "agenda_now: now",
+    "input": "~calendar.family,,Calendar%20Check,Auto,,,agenda_now,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Calendar Check",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_now",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "agenda_next: next",
+    "input": "~calendar.family,,Event%20Upcoming,Auto,,,agenda_next,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Event Upcoming",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda_next",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "agenda: today",
+    "input": "~calendar.family,,Auto,Auto,,,agenda,,",
+    "expected": {
+      "entity": "calendar.family",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "agenda",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
     "name": "flights: current in area",
     "input": "~sensor.flightradar24_current_in_area,Current%20in%20area,Travel,Auto,,,flights,,",
     "expected": {

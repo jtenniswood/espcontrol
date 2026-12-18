@@ -38,6 +38,7 @@ enum class Family : uint8_t {
   WEATHER,
   WEBHOOK,
   UNKNOWN,
+  AGENDA,
 };
 
 struct Registration {

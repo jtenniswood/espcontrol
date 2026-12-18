@@ -35,7 +35,7 @@ class PageHaForecastRequests final : public PageForecastRequests {
         !ha_internal_heap_available("forecast request", HA_ACTION_INTERNAL_FREE_MIN_BYTES,
                                     HA_ACTION_INTERNAL_LARGEST_MIN_BYTES))
       return false;
-    const auto call_id = next_weather_forecast_call_id();
+    const auto call_id = next_ha_read_action_call_id();
     if (call_id == 0) return false;
     esphome::api::HomeassistantActionRequest request;
     if (!ha_action_begin(request, "weather.get_forecasts", false, 2, call_id)) return false;

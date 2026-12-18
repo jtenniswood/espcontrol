@@ -137,6 +137,21 @@ function assertNormalizationFixtures(hooks, groups) {
 }
 
 const hooks = loadHooks();
+
+for (const type of ["agenda_now", "agenda_next"]) {
+  for (const choice of ["off", "time_range", "countdown", "invalid"]) {
+    const options = choice === "off" || choice === "time_range" ? "supporting_information=" + choice : "";
+    const raw = "calendar.family;;Auto;Auto;;;" + type + ";;supporting_information=" + choice;
+    const parsed = hooks.parseButtonConfig(raw);
+    assert.equal(parsed.options, options);
+    assert.equal(hooks.parseButtonConfig(hooks.serializeButtonConfig(parsed)).options, options);
+    const row = "B,1";
+    const subpage = hooks.parseSubpageConfig(row + "|calendar.family::Auto:Auto:::" + type + "::supporting_information=" + choice);
+    assert.equal(subpage.buttons[0].options, options);
+    const restored = hooks.parseSubpageConfig(hooks.serializeSubpageConfig(subpage));
+    assert.equal(restored.buttons[0].options, options);
+  }
+}
 const portraitHooks = loadHooks("?device=guition-esp32-p4-jc1060p470", { cols: 3, rows: 5 });
 const tenInchHooks = loadHooks("?device=guition-esp32-p4-jc8012p4a1");
 const fourInchHooks = loadHooks("?device=esp32-p4-86");

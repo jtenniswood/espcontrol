@@ -59,6 +59,9 @@ enum class CardTypeId : uint8_t {
   WEATHER_FORECAST,
   FLIGHTS,
   GPIO_RELAY,
+  AGENDA,
+  AGENDA_NOW,
+  AGENDA_NEXT,
   UNKNOWN,
 };
 
@@ -107,6 +110,7 @@ enum class CardDriverId : uint8_t {
   WIFI_QR,
   TIMER,
   FLIGHTS,
+  AGENDA,
   UNKNOWN,
 };
 
@@ -178,6 +182,9 @@ inline CardTypeId card_type_id(const std::string &type) {
   if (type == "weather_forecast") return CardTypeId::WEATHER_FORECAST;
   if (type == "flights") return CardTypeId::FLIGHTS;
   if (type == "gpio_relay") return CardTypeId::GPIO_RELAY;
+  if (type == "agenda") return CardTypeId::AGENDA;
+  if (type == "agenda_now") return CardTypeId::AGENDA_NOW;
+  if (type == "agenda_next") return CardTypeId::AGENDA_NEXT;
   return CardTypeId::UNKNOWN;
 }
 
@@ -229,6 +236,9 @@ inline CardRuntimeSpec card_runtime_spec(CardTypeId type) {
     case CardTypeId::WEATHER_FORECAST: return {type, CardDriverId::WEATHER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     case CardTypeId::FLIGHTS: return {type, CardDriverId::FLIGHTS, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     case CardTypeId::GPIO_RELAY: return {type, CardDriverId::INTERNAL, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA_NOW: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_SUBPAGE)};
+    case CardTypeId::AGENDA_NEXT: return {type, CardDriverId::AGENDA, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_SUBPAGE)};
     default: return {};
   }
 }
@@ -646,6 +656,9 @@ inline const char *card_contract_card_label(const std::string &type) {
   if (type == "weather_forecast") return "Weather Forecast";
   if (type == "flights") return "Flights";
   if (type == "gpio_relay") return "GPIO Relay";
+  if (type == "agenda") return "Calendar";
+  if (type == "agenda_next") return "Next";
+  if (type == "agenda_now") return "Now";
   return type.empty() ? "Switch" : type.c_str();
 }
 
@@ -696,6 +709,9 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
   if (type == "weather_forecast") return true;
   if (type == "flights") return true;
   if (type == "gpio_relay") return true;
+  if (type == "agenda") return true;
+  if (type == "agenda_next") return true;
+  if (type == "agenda_now") return true;
   return false;
 }
 
@@ -746,6 +762,9 @@ inline const char *card_contract_default_icon_name(const std::string &type) {
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Travel";
   if (type == "gpio_relay") return "Lightbulb Outline";
+  if (type == "agenda") return "Auto";
+  if (type == "agenda_next") return "Event Upcoming";
+  if (type == "agenda_now") return "Calendar Check";
   return "Auto";
 }
 
@@ -796,6 +815,9 @@ inline const char *card_contract_default_icon_on_name(const std::string &type) {
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Auto";
   if (type == "gpio_relay") return "Lightbulb";
+  if (type == "agenda") return "Auto";
+  if (type == "agenda_next") return "Auto";
+  if (type == "agenda_now") return "Auto";
   return "Auto";
 }
 
@@ -873,6 +895,9 @@ inline const char *card_contract_subpage_type_code(const std::string &type) {
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
   if (type == "gpio_relay") return "GR";
+  if (type == "agenda") return "AG";
+  if (type == "agenda_now") return "AN";
+  if (type == "agenda_next") return "AX";
   return type.c_str();
 }
 
@@ -919,6 +944,9 @@ inline std::string card_contract_subpage_type_from_code(const std::string &code)
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
   if (code == "GR") return "gpio_relay";
+  if (code == "AG") return "agenda";
+  if (code == "AN") return "agenda_now";
+  if (code == "AX") return "agenda_next";
   return code;
 }
 
@@ -965,6 +993,9 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
   if (type == "gpio_relay") return "GR";
+  if (type == "agenda") return "AG";
+  if (type == "agenda_now") return "AN";
+  if (type == "agenda_next") return "AX";
   return type;
 }
 
@@ -1011,5 +1042,8 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
   if (code == "GR") return "gpio_relay";
+  if (code == "AG") return "agenda";
+  if (code == "AN") return "agenda_now";
+  if (code == "AX") return "agenda_next";
   return code;
 }
