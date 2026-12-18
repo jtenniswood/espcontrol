@@ -27,6 +27,7 @@ BACKUP_FIELDS = (
     ('settings', 'screensaver_sensor_unit', 'screen_saver_sensor_unit', 'text', 'Screen Saver: Sensor Unit'),
     ('settings', 'screensaver_camera_entity', 'screen_saver_camera_entity', 'text', 'Screen Saver: Camera Entity'),
     ('settings', 'screensaver_metadata_entity', 'screen_saver_metadata_entity', 'text', 'Screen Saver: Photo Metadata Entity'),
+    ('settings', 'slideshow_progress', 'screen_saver_slideshow_progress', 'switch', 'Screen Saver: Slideshow Progress'),
     ('settings', 'metadata_overlay', 'screen_saver_metadata_overlay', 'switch', 'Screen Saver: Metadata Overlay'),
     ('settings', 'screensaver_camera_image_mode', 'screen_saver_camera_image_mode', 'select', 'Screen Saver: Camera Image Mode'),
     ('settings', 'screensaver_camera_dimming', 'screen_saver_camera_dimming', 'number', 'Screen Saver: Camera Dimming'),

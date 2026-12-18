@@ -416,6 +416,10 @@ export function createSettingsPageHelpersFeature(
             els.setScreensaverMetadataField.style.display = controlState.cameraVisible && state.metadataOverlayOn ? "" : "none";
         if (els.setMetadataOverlayRow)
             els.setMetadataOverlayRow.style.display = cameraDisplay;
+        if (els.setSlideshowProgressRow) {
+            els.setSlideshowProgressRow.style.display = state.slideshowProgressSupported ? cameraDisplay : "none";
+            els.setSlideshowProgressToggle.checked = state.slideshowProgressOn;
+        }
         if (els.setMetadataOverlayToggle)
             els.setMetadataOverlayToggle.checked = state.metadataOverlayOn;
         syncInput(els.setScreensaverMetadata, state.screensaverMetadataEntity);

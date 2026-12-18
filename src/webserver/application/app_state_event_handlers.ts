@@ -295,6 +295,11 @@ export function createAppStateEventHandlersFeature(
                 syncCoverArtScreensaverUi();
                 syncClockScreensaverControls();
             },
+            "switch-screen_saver__slideshow_progress": function (val?: any, d?: any) {
+                state.slideshowProgressSupported = true;
+                state.slideshowProgressOn = d.value === true || val === "ON";
+                syncClockScreensaverControls();
+            },
             "switch-screen_saver__metadata_overlay": function (this: any, val?: any, d?: any) {
                 state.metadataOverlayOn = d.value === true || val === "ON";
                 syncClockScreensaverControls();

@@ -1929,6 +1929,20 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     assert(await cameraPanel.evaluate(panel => parseFloat(getComputedStyle(panel).borderTopWidth) > 0 && parseFloat(getComputedStyle(panel).paddingLeft) > 0), `${label}: camera panel has a visible border and inset padding`);
     for (const id of ["sp-set-screensaver-camera", "sp-set-screensaver-camera-image-mode", "sp-set-ss-clock-overlay", "sp-set-ss-metadata-overlay", "sp-set-screensaver-metadata"])
       assert.strictEqual(await cameraPanel.locator(`#${id}`).count(), 1, `${label}: ${id} belongs to the camera panel`);
+    const slideshowProgress = cameraPanel.locator("#sp-set-ss-slideshow-progress");
+    const slideshowProgressRow = slideshowProgress.locator("..").locator("..");
+    assert.strictEqual(await slideshowProgressRow.isVisible(), false,
+      `${label}: older firmware hides Slideshow Progress Ring`);
+    await page.evaluate(() => window.__seedEspState([
+      { id: "switch-screen_saver__slideshow_progress", state: "OFF", value: false },
+    ]));
+    assert(await slideshowProgressRow.isVisible(), `${label}: Camera mode offers Slideshow Progress Ring`);
+    assert.strictEqual(await slideshowProgress.isChecked(), false, `${label}: progress ring defaults off`);
+    const slideshowProgressPostStart = posts.length;
+    await slideshowProgressRow.locator(".sp-toggle").click();
+    await waitForPost(posts,
+      { domain: "switch", name: "screen_saver__slideshow_progress", action: "turn_on" },
+      `${label}: progress ring toggle enables the firmware overlay`, slideshowProgressPostStart);
     assert(await metadataRow.isVisible(), `${label}: Camera mode offers Display Metadata`);
     assert.strictEqual(await metadataInput.isVisible(), false, `${label}: disabled metadata hides its entity field`);
     const metadataPostStart = posts.length;
