@@ -45,6 +45,8 @@ template<typename... Args> struct Callback {
   void call(Args... args) { if(callback) callback(args...); }
 };
 struct ArtworkImage {
+  void yield_next_cover_() {}
+  void forget_next_cover_match_() {}
   bool service_pending_=false, service_active_=false, update_pending_=false;
   bool animation_visible_=false, animation_redraw_=false, animation_screen_active_=false;
   void* downloader_=nullptr;

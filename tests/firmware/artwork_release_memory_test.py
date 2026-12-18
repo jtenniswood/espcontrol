@@ -85,6 +85,7 @@ struct ArtworkImage {
   void enable_loop() {}
   size_t get_buffer_size_() const { return buffer_width_ * buffer_height_ * 2; }
   size_t get_decode_buffer_size_() const { return decode_buffer_width_ * decode_buffer_height_ * 2; }
+  void forget_next_cover_match_() {}
   void release();
   void end_connection_();
   void discard_decode_buffer_();
