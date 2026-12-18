@@ -1212,12 +1212,135 @@ void test_compact_speaker_text() {
   lv_obj_delete(card);
 }
 
+void test_live_group_speakers() {
+  // #2706: the group lists both speakers. Only the primary reports a volume
+  // through the original dependencies, and the discovery helper later lags.
+  constexpr auto primary = "media_player.room";
+  constexpr auto speaker = "media_player.kinoblue";
+  constexpr auto group = "['media_player.room','media_player.kinoblue']";
+  constexpr auto stale_discovery =
+      R"(v2|[["media_player.kinoblue","Kinobluetooth",0.11,true]])";
+  Fixture fixture;
+  Arena arena;
+  PageCardDependencies dependencies;
+  CoordinatorPageEntitySubscriptions subscriptions(coordinator, 64);
+  MediaTransport transport;
+  PageMediaStateRuntime media(arena, transport, &subscriptions);
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {128, 128, 16384}, &media);
+  assert(media.prepare(fixture.store) && state.prepare(fixture.store));
+  media.activate_prepared(fixture.store);
+  state.activate_prepared(fixture.store);
+
+  PageMediaControlModalStyle style;
+  style.environment.media = &media;
+  style.resolve = [](void*, PageModalToken, const ParsedCfg&, PageMediaControlModalEnvironment&) {
+    return true;
+  };
+  PageMediaControlModalPort port(arena, state, style, nullptr,
+                                 [](void*, PageBindingToken) { return true; });
+  auto router = modal_test_router<ControlModalKind::MEDIA_CONTROL>(port);
+  PageModalRuntime runtime(router, 1);
+  assert(port.install(runtime, true));
+  assert(runtime.prepare(fixture.store));
+  runtime.activate_prepared(fixture.store);
+  auto& t = coordinator.transport();
+  auto& ui = media_control_modal_ui();
+  values();
+  t.send(primary, "volume_level", "0.71");
+  t.send(primary, "group_members", group);
+  t.send("sensor.speaker_group", "data", "");
+  const auto initial_subscriptions = coordinator.subscription_count();
+  media.loop(&state);
+  const auto watched = coordinator.subscription_count();
+  assert(watched == initial_subscriptions + 3);
+
+  const auto open = [&]() {
+    assert(request_without_allocation(runtime, {17, 0}));
+    runtime.loop();
+    assert(ui.active);
+    press(ui.speakers_tab);
+  };
+  const auto close = [&]() {
+    media_control_hide_modal();
+    runtime.loop();
+    assert(!ui.active);
+  };
+  open();
+  auto* row = media_control_find_speaker_row(speaker);
+  assert(row && media_control_group_contains(ui.active, speaker) && !row->volume_known);
+
+  t.send(speaker, "", "playing");
+  t.send(speaker, "friendly_name", "Kinobluetooth");
+  t.send(speaker, "volume_level", "0.35");
+  runtime.loop();
+  assert(row->available && row->volume_known && row->volume_pct == 35);
+  assert(media_control_copy_current_speaker_state(ui.active, row));
+  assert(row->friendly_name == "Kinobluetooth");
+  press(row->volume_plus_btn);
+  assert(last_entity == speaker && last_value == 36);
+  t.send(speaker, "volume_level", "0.36");
+
+  // Disconnect with discovery still reporting the speaker online. Refreshing
+  // the row during a tap must block the command before the next display loop.
+  t.send("sensor.speaker_group", "data", stale_discovery);
+  t.send(speaker, "", "unavailable");
+  const auto before_disconnect = sends;
+  press(row->volume_minus_btn);
+  assert(sends == before_disconnect);
+  runtime.loop();
+  assert(media_control_group_contains(ui.active, speaker) && !row->available && !row->volume_known);
+  int pct = 0;
+  assert(media_control_group_volume_percent(ui.active, &pct) && pct == 71);
+
+  t.send(speaker, "volume_level", "0.2");
+  t.send(speaker, "", "idle");
+  runtime.loop();
+  assert(row->available && row->volume_known && row->volume_pct == 20);
+  assert(media_control_group_volume_percent(ui.active, &pct) && pct == 46);
+  press(row->volume_minus_btn);
+  assert(last_entity == speaker && last_value == 19);
+  close();
+
+  // Opening and regrouping with the same player must reuse the native watches.
+  t.send(primary, "group_members", "[]");
+  media.loop(&state);
+  t.send(primary, "group_members", group);
+  media.loop(&state);
+  open();
+  assert(coordinator.subscription_count() == watched);
+  assert(media_control_find_speaker_row(speaker)->volume_pct == 20);
+  close();
+
+  t.connected = false;
+  coordinator.invalidate_retained_state();
+  media.loop(&state);
+  t.connected = true;
+  values();
+  t.send("sensor.speaker_group", "data", stale_discovery);
+  t.send(primary, "group_members", group);
+  media.loop(&state);
+  open();
+  row = media_control_find_speaker_row(speaker);
+  assert(!row->available && !row->volume_known && coordinator.subscription_count() == watched);
+  t.send(speaker, "", "playing");
+  t.send(speaker, "volume_level", "None");
+  runtime.loop();
+  assert(row->available && !row->volume_known);
+  t.send(speaker, "volume_level", "0.54");
+  runtime.loop();
+  assert(row->available && row->volume_known && row->volume_pct == 54);
+  close();
+  media.retire_active();
+  assert(coordinator.subscription_count() == initial_subscriptions);
+}
+
 int main() {
   test_numeric_inputs();
   lv_init();
   auto* display = lv_display_create(480, 480);
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_panels();
+  test_live_group_speakers();
   test_page_cover(display);
   test_compact_speaker_text();
   lv_display_delete(display);

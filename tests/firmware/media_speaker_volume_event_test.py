@@ -159,8 +159,6 @@ int media_control_clamp_volume(MediaControlCtx *ctx, int pct) {
 }
 '''
 for text, name in (
-    (group, "media_group_valid_entity_id"),
-    (group, "media_group_append_unique"),
     (group, "media_group_merge_candidates"),
     (group, "media_group_step_volume"),
     (group, "media_group_mean_volume"),
