@@ -1,6 +1,7 @@
 import { state } from "../state/app_instance";
 import { ENTITY_CATALOG } from "../generated/entity_catalog";
 import { entityStateKeys } from "../state/event_state";
+import type { HomeAssistantEntityRecord } from "../model/entity_catalog";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
 import { UnsupportedEntityCatalogProtocolError, type EntityCatalogClient } from "./entity_catalog";
 
@@ -12,6 +13,15 @@ type EntityDefinition = {
 };
 
 const entityDefinitions = ENTITY_CATALOG.entities as unknown as Readonly<Record<string, EntityDefinition>>;
+
+// The picker shows a friendly name after selection. Save the underlying ID.
+export function entityValue(input?: (HTMLInputElement & {
+    _entityDisplayValue?: string;
+    _entityValue?: string;
+}) | null): string {
+    if (!input) return "";
+    return input.value === input._entityDisplayValue ? input._entityValue ?? "" : input.value;
+}
 
 export interface EntityPickerOptions {
     readonly catalogQuery?: string;
@@ -182,32 +192,22 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!catalog) rememberConfiguredEntities();
         const records = state.entityCatalogRecords;
         const ids = catalog ?? new Set([...Object.keys(state.entityNames), ...Object.keys(records)]);
-        const counts = new Map<string, number>();
         const suggestions = [];
         for (const id of ids) {
             const parsed = parseHomeAssistantEntity(id);
             if (!parsed || (domains.length && !domains.includes(parsed.domain))) continue;
             const record = records[id];
             if (record?.hidden || record?.disabled) continue;
-            const label = String(record?.name || optionLabelForEntity(id));
-            const location = String(record?.area_name || "").trim();
-            const key = (label + "\u0000" + location).toLowerCase();
-            counts.set(key, (counts.get(key) || 0) + 1);
-            const source = record?.mirror_source_entity_id;
-            const context = [record?.device_name, location].filter(name => name && name !== label);
-            if (typeof source === "string" && source !== id && parseHomeAssistantEntity(source)) {
-                context.push(`EspControl mirror of ${source}`);
-            }
-            const details = context.join(" · ");
-            const showId = !!query && !key.includes(query);
-            if (showId && !id.toLowerCase().includes(query) && !details.toLowerCase().includes(query)) continue;
-            suggestions.push({ value: id, label, location, context: details, key, showId });
+            const name = record?.name || optionLabelForEntity(id);
+            const label = name === id ? titleFromEntityId(id) : name;
+            const location = (record?.area_name || "").trim();
+            const device = (record?.device_name || "").trim();
+            if (query && ![id, label, location, device, record?.mirror_source_entity_id]
+                .some(value => value?.toLowerCase().includes(query))) continue;
+            suggestions.push({ value: id, label, location, device });
         }
-        suggestions.sort((a, b) => Number(!a.location) - Number(!b.location)
+        return suggestions.sort((a, b) => Number(!a.location) - Number(!b.location)
             || a.location.localeCompare(b.location) || a.label.localeCompare(b.label) || a.value.localeCompare(b.value));
-        return suggestions.map(({ value, label, location, context, key, showId }) => ({
-            value, label, location, context, showValue: showId || counts.get(key)! > 1,
-        }));
     }
     let nextPickerId = 0;
     function ensureEntityDropdown(this: any, input?: any) {
@@ -257,48 +257,51 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
             input.value = input._entityDisplayValue;
     }
-    function scheduleEntitySearch(input: any, query: string, cursor = 0) {
+    function scheduleEntitySearch(input: any, query: string) {
         if (!entityCatalog) return;
         const domains: string[] = input._entityDomains.slice();
         const key = JSON.stringify([query, domains]);
-        if (!cursor) {
-            if (input._remoteEntityKey === key) return;
-            cancelEntitySearch(input);
-            input._remoteEntityKey = key;
-            input._remoteEntityNextCursor = null;
-            input._entityIds = undefined;
-        }
-        if (input._remoteEntityLoading) return;
+        if (input._remoteEntityKey === key) return;
+        cancelEntitySearch(input);
+        input._remoteEntityKey = key;
+        input._entityIds = undefined;
         input._remoteEntityLoading = true;
         const controller = input._remoteEntityAbort = new AbortController();
         const active = () => !controller.signal.aborted && pickerHasFocus(input);
         input._remoteEntityTimer = setTimeout(async () => {
+            // Let the previous request finish polling before opening another page on the panel.
             await input._remoteEntityRequest;
             if (!active()) return;
-            input._remoteEntityRequest = entityCatalog.searchPage(query, domains, { signal: controller.signal }, cursor)
-                .then(page => {
+            const ids = new Set<string>();
+            function addRecords(records: HomeAssistantEntityRecord[]) {
+                if (!active()) return;
+                for (const record of records) {
+                    if (ids.has(record.entity_id)) continue;
+                    rememberEntityRecord(record);
+                    ids.add(record.entity_id);
+                }
+                input._entityIds = ids;
+            }
+            input._remoteEntityRequest = entityCatalog.search(query, domains, {
+                signal: controller.signal,
+                onPage(records) {
                     if (!active()) return;
-                    const ids: Set<string> = input._entityIds ?? new Set<string>();
-                    for (const record of page.entities) {
-                        rememberEntityRecord(record);
-                        ids.add(record.entity_id);
-                    }
-                    input._entityIds = ids;
-                    input._remoteEntityNextCursor = page.next_cursor;
-                })
-                .catch(error => {
-                    if (!active()) return;
-                    input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                        ? "Update the EspControl integration to browse entities, or enter an entity ID."
-                        : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
-                });
+                    addRecords(records);
+                    refreshEntityDatalist(input, true);
+                },
+            }).then(addRecords).catch(error => {
+                if (!active()) return;
+                input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
+                    ? "Update the EspControl integration to browse entities, or enter an entity ID."
+                    : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
+            });
             await input._remoteEntityRequest;
             if (!active()) return;
             input._remoteEntityLoading = false;
-            refreshEntityDatalist(input);
-        }, cursor ? 0 : 180);
+            refreshEntityDatalist(input, true);
+        }, 180);
     }
-    function refreshEntityDatalist(this: any, input?: any) {
+    function refreshEntityDatalist(this: any, input?: any, preserveSelection = false) {
         if (!input || !pickerHasFocus(input)) return;
         ensureEntityDropdown(input);
         var dropdown: any = input._entityDropdown;
@@ -312,6 +315,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         const typedQuery = input._entityBrowsing ? "" : input.value.trim();
         const remoteQuery = catalogQuery ?? typedQuery;
         const scroll = dropdown.scrollTop;
+        const activeOptionId = preserveSelection ? input.getAttribute("aria-activedescendant") : null;
         const previousCount = scroll ? dropdown.querySelectorAll(".sp-entity-option").length : 0;
         input.removeAttribute("aria-activedescendant");
         dropdown.replaceChildren();
@@ -326,13 +330,16 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             : suggestions;
         const groups = document.createElement("div");
         dropdown.appendChild(groups);
+        const activeIndex = activeOptionId
+            ? items.findIndex(item => dropdown.id + "-" + item.value === activeOptionId)
+            : -1;
         let group: HTMLElement;
         let currentArea: string | undefined;
         let rendered = 0;
         function appendOptions() {
             // Bound the initial DOM work even on installations with thousands
             // of sensors. Filtering always searches the entire result set.
-            const end = Math.min(items.length, Math.max(previousCount, rendered + 80));
+            const end = Math.min(items.length, Math.max(activeIndex + 1, previousCount, rendered + 80));
             for (; rendered < end; rendered++) {
                 const item = items[rendered]!;
                 if (currentArea !== item.location) {
@@ -349,25 +356,22 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 const option = document.createElement("button");
                 option.type = "button";
                 option.className = "sp-entity-option";
-                option.title = item.value;
-                option.id = dropdown.id + "-" + rendered;
+                option.id = dropdown.id + "-" + item.value;
                 option.tabIndex = -1;
                 option.setAttribute("role", "option");
                 const name = document.createElement("span");
                 name.className = "sp-entity-option-name";
                 name.textContent = item.label;
                 option.appendChild(name);
-                if (item.context) {
-                    const context = document.createElement("span");
-                    context.className = "sp-entity-option-location";
-                    context.textContent = item.context;
-                    option.appendChild(context);
+                if (item.device) {
+                    const device = document.createElement("span");
+                    device.className = "sp-entity-option-device";
+                    device.textContent = item.device;
+                    option.appendChild(device);
                 }
-                if (item.showValue) {
-                    const id = document.createElement("span");
-                    id.className = "sp-entity-option-id";
-                    id.textContent = item.value;
-                    option.appendChild(id);
+                if (option.id === activeOptionId) {
+                    option.setAttribute("aria-selected", "true");
+                    input.setAttribute("aria-activedescendant", option.id);
                 }
                 option.addEventListener("click", () => {
                     input._entitySuppressDropdown = true;
@@ -414,23 +418,11 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
-        if (!input._remoteEntityLoading && !input._remoteEntityError &&
-            Number.isInteger(input._remoteEntityNextCursor)) {
-            const more = document.createElement("button");
-            more.type = "button";
-            more.className = "sp-entity-catalog-retry";
-            more.textContent = "More results";
-            more.addEventListener("click", () => {
-                scheduleEntitySearch(input, remoteQuery, input._remoteEntityNextCursor);
-                refreshEntityDatalist(input);
-            });
-            dropdown.appendChild(more);
-        }
         const open = !!(items.length || input._remoteEntityKey);
         dropdown.classList.toggle("sp-open", open);
         input.setAttribute("aria-expanded", String(open));
         dropdown.scrollTop = scroll;
-        if (open) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (open && !preserveSelection) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any, options: EntityPickerOptions = {}) {
         if (!input || input._entitySuggestionsAttached) return input;
@@ -509,11 +501,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
     function entityInput(this: any, id?: any, value?: any, placeholder?: any, domains?: any, options?: EntityPickerOptions) {
         var el: any = dependencies.textInput(id, value, placeholder);
         return attachEntitySuggestions(el, domains, options);
-    }
-    function entityValue(this: any, input?: any) {
-        if (!input)
-            return "";
-        return input.value === input._entityDisplayValue ? input._entityValue : input.value || "";
     }
     function rememberEntityPostPath(this: any, data?: any) {
         var preferred: any = parseEntityId(data && data.name_id) || parseEntityId(data && data.id);

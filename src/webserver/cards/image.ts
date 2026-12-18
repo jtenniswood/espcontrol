@@ -129,7 +129,7 @@ export function registerImageCardTypes(
             syncVisibility();
             let options = setConfigOptionValue(b.options, "image_modal_refresh_mode", refresh.select.value);
             options = setConfigOptionValue(options, "image_modal_refresh_interval", interval.select.value);
-            options = setConfigOptionValue(options, "image_modal_refresh_trigger", trigger.input.value.trim());
+            options = setConfigOptionValue(options, "image_modal_refresh_trigger", helpers.entityValue(trigger.input).trim());
             b.options = normalizeImageOptions(options, b.entity, true);
             helpers.saveField("options", b.options);
         }
