@@ -1,14 +1,14 @@
 #pragma once
 
-#include <algorithm>
 #include <charconv>
+#include <chrono>
 #include <cstdint>
 #include <string>
 #include <string_view>
 
 namespace espcontrol {
 
-inline constexpr int PHOTO_SLIDESHOW_RING_STEPS = 120;
+inline constexpr int PHOTO_SLIDESHOW_RING_STEPS = 360;
 
 // The companion sends one value so the deadline and slide cannot get out of sync.
 struct PhotoSlideshowProgress {
@@ -36,11 +36,23 @@ struct PhotoSlideshowProgress {
     return timing;
   }
 
-  int progress(int64_t now, std::string_view visible_slide) const {
-    if (interval == 0 || now <= 0 || slide != visible_slide || now < advance_at - interval - 1)
+  int progress(int64_t now_ms, std::string_view visible_slide) const {
+    if (interval == 0 || now_ms <= 0 || slide != visible_slide)
       return -1;
-    const auto elapsed = std::clamp(now - (advance_at - interval), int64_t{0}, int64_t{interval});
-    return static_cast<int>(elapsed * PHOTO_SLIDESHOW_RING_STEPS / interval);
+    const auto elapsed_seconds = now_ms / 1000 - (advance_at - interval);
+    if (elapsed_seconds < -1)
+      return -1;
+    if (elapsed_seconds < 0)
+      return 0;
+    if (elapsed_seconds >= interval)
+      return PHOTO_SLIDESHOW_RING_STEPS;
+    const auto elapsed_ms = elapsed_seconds * 1000 + now_ms % 1000;
+    return static_cast<int>(elapsed_ms * PHOTO_SLIDESHOW_RING_STEPS / (int64_t{interval} * 1000));
+  }
+
+  int progress_now(std::string_view visible_slide) const {
+    const auto now = std::chrono::system_clock::now().time_since_epoch();
+    return progress(std::chrono::duration_cast<std::chrono::milliseconds>(now).count(), visible_slide);
   }
 };
 

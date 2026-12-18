@@ -195,15 +195,15 @@ lvgl:
             - arc:
                 id: camera_screensaver_slideshow_ring
                 align: TOP_RIGHT
-                x: -12
-                y: 12
+                x: -24
+                y: 24
                 width: 28
                 height: 28
                 start_angle: 0
                 end_angle: 360
                 rotation: 270
                 min_value: 0
-                max_value: 120
+                max_value: 360
                 value: 0
                 adjustable: false
                 clickable: false
@@ -229,17 +229,30 @@ script:
               ha_api_state_connected() &&
               id(camera_screensaver_subscribed_generation) == ha_subscription_generation() &&
               id(camera_screensaver_subscribed_entity) == id(screensaver_camera_entity).state) {
-            const auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
-            if (now.is_valid()) {
-              progress = id(camera_screensaver_slideshow_timing).progress(
-                  now.timestamp, id(camera_screensaver_visible_slide));
-            }
+            progress = id(camera_screensaver_slideshow_timing).progress_now(
+                id(camera_screensaver_visible_slide));
           }
           const bool hidden = progress < 0;
           if (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ring) != hidden)
             espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ring, hidden);
           if (!hidden && lv_arc_get_value(ring) != progress)
             lv_arc_set_value(ring, progress);
+
+          // Only animate a visible ring while there is still time to fill.
+          static lv_timer_t *animation = nullptr;
+          static bool animation_running = false;
+          const bool animate = !hidden && progress < espcontrol::PHOTO_SLIDESHOW_RING_STEPS;
+          if (animate == animation_running) return;
+          if (!animate) {
+            lv_timer_pause(animation);
+          } else if (animation) {
+            lv_timer_resume(animation);
+          } else {
+            animation = lv_timer_create([](lv_timer_t *) {
+              id(camera_screensaver_render_slideshow_progress).execute();
+            }, 50, nullptr);
+          }
+          animation_running = animate && animation != nullptr;
 
   - id: camera_screensaver_reset_photo
     then:
