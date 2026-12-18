@@ -672,12 +672,12 @@ export function createSettingsPageFeature(codec: Pick<ConfigCodecFeature, "bindT
             activeColourCard,
             cardStyleCard,
             themeCard,
-            idleCard,
-            clockBarCard,
         ]);
         appendSettingsSection(config, "Display", [
             backlightCard,
             rotationCard,
+            idleCard,
+            clockBarCard,
         ]);
         appendSettingsSection(config, "Sleep & Schedule", [
             coverArtCard,
