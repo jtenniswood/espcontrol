@@ -4020,11 +4020,15 @@ async function assertAllCardSettingsGrouped(page, posts, label) {
       for (const typeValue of typeOptions) {
         await typeSelect.selectOption(typeValue);
         await assertGrouped(`${cardOption.label} / ${typeValue || "default"}`);
-        if (cardOption.value === "weather" && typeValue) {
+        if (cardOption.value === "weather" && typeValue === "radar") {
+          assert.strictEqual(await cardSettings.count(), 1, `${label}: Radar groups its image options in Card Settings`);
+          assert.strictEqual(await cardSettings.locator('[id$="-image-label-toggle"]').count(), 1,
+            `${label}: Radar Card Settings should include Show Label`);
+        } else if (cardOption.value === "weather" && typeValue) {
           assert.strictEqual(
             await cardSettings.count(),
             0,
-            `${label}: Weather ${typeValue} forecast should not show empty Card Settings`,
+            `${label}: Weather ${typeValue} should omit empty Card Settings`,
           );
         }
       }
@@ -8534,8 +8538,13 @@ async function assertCardCurveSettings(browser, testCase) {
       const appearance = page.locator("#sp-settings .card").filter({ has: page.locator("#sp-set-card-curve") });
       if (!(await page.locator("#sp-set-card-curve").isVisible())) await appearance.locator(".card-header").click();
       await page.locator("#sp-set-card-curve").waitFor({ state: "visible" });
-      assert.deepStrictEqual(await page.locator("#sp-settings .card-header h3").allTextContents().then(titles => titles.slice(0, 4)),
-        ["Active Colour", "Card Style", "Theme", "Subpages"], "Subpages has its own Appearance section");
+      const headings = await page.locator("#sp-settings .sp-settings-status-title, #sp-settings .card-header h3").allTextContents();
+      const displayStart = headings.indexOf("Display");
+      const sleepStart = headings.indexOf("Sleep & Schedule");
+      assert.deepStrictEqual(headings.slice(0, displayStart),
+        ["Appearance", "Active Colour", "Card Style", "Theme", "Subpages"], "Appearance contains the appearance cards");
+      assert.deepStrictEqual(headings.slice(displayStart + 1, sleepStart).slice(-2),
+        ["Idle", "Clock Bar"], "Idle and Clock Bar are grouped under Display");
       assert.strictEqual(await page.locator("#sp-set-wallpaper, #sp-set-card-transparency, #sp-set-active-card-transparency").count(), 0,
         "wallpaper controls belong exclusively to the wallpaper PR");
     };
