@@ -21,6 +21,7 @@ BUTTON_RADII = {
     "guition-esp32-p4-jc8012p4a1-v2": 11,
     "guition-esp32-p4-jc8012p4a1-v3": 11,
     "esp32-p4-86": 12,
+    "esp32-p4-86-v3": 12,
     "guition-esp32-s3-4848s040": 8,
 }
 parser = argparse.ArgumentParser(description=__doc__)
