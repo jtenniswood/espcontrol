@@ -109,6 +109,19 @@ function buildPicker(currentIcon: string, customIcons: readonly string[] = ["F0F
 export function runIconPickerTests(): void {
   const previousDocument = (globalThis as any).document;
   try {
+    {
+      const picker = buildPicker("Auto", []);
+      picker.input.dispatch("focus");
+      check(picker.rows()[0].labelText === "Auto" && picker.rows()[1].labelText === "None",
+        "Auto and None should precede the named icons");
+      picker.type("none");
+      picker.key("Enter");
+      check(picker.selected[0] === "None", "None should save an explicit blank icon");
+      const saved = buildPicker("None", []);
+      saved.input.dispatch("focus");
+      check(saved.rows()[1].classes.has("sp-active"), "None should stay selected after reopening");
+    }
+
     // A card using a custom icon shows it at the top of the list, marked as
     // the current icon, when the picker opens.
     {

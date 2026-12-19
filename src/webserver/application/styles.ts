@@ -120,6 +120,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-wifi-qr-preview{display:block;width:84%;height:84%;pointer-events:none}" +
         ".sp-wifi-qr-card.sp-btn-big .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-extra-large .sp-wifi-qr-preview," +
         ".sp-wifi-qr-card.sp-btn-max-tall .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-portrait-large .sp-wifi-qr-preview{width:97%;height:97%}" +
+        ".mdi.mdi-none{display:none!important}" +
+        ".sp-btn:has(>.sp-btn-icon.mdi-none) .sp-btn-label{max-height:100%}" +
         ".sp-btn-icon{position:absolute;left:var(--btn-pad);top:var(--btn-pad);" +
         "font-size:var(--btn-icon);line-height:1;color:var(--card-text-color,var(--preview-text-primary));z-index:1}" +
         ".sp-btn>.sp-btn-label,.sp-btn>.sp-btn-label-row{margin-top:auto}" +

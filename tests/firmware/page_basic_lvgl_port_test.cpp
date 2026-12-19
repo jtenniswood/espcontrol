@@ -837,10 +837,10 @@ struct Fixture {
       assert(writer.finish(&size)==PanelConfigStatus::OK);
       assert(PageStore::stage_v1(document.data(),size,limits,11,arena.data(),arena.size(),&store)==PageStoreStatus::OK);return;
     }
-    button(1,";Rooms;Home;Lightbulb;indicator;;subpage;;");
+    button(1,";Rooms;None;Lightbulb;indicator;;subpage;;");
     button(2,"light.main;;Lightbulb;Lightbulb;sensor.temp; C ;;1;card_off_color=336699");
     button(3,unsupported?"media_player.test;;;;control_modal;;media;;":";;Gauge;Gauge;sensor.temp;°C;sensor;1;active_color");
-    button(4,";;;;sensor.message;;sensor;text;state_labels,state_input=active,state_output="+std::string(600,'x'));
+    button(4,";;None;;sensor.message;;sensor;text;state_labels,state_input=active,state_output="+std::string(600,'x'));
     button(5,";Timer;;;sensor.timer;;sensor;time;");
     button(6,"switch.cycle;Standby;Auto;Auto;sensor.message;;;text;");
     std::string child="~B=Go%20Home:FFFFFF,1,2,3,4|S,,Child,Auto,Auto,sensor.temp,°C,1,|,light.child,Child switch,Auto,Auto,,,,|S,,Message,Auto,Auto,sensor.message,,text,|HC,climate.room,Climate,Auto,Lightbulb,,,0,label_display=status%2Cnumber_display=target%2Ctemperature_step=0.5|,light.omitted,Omitted,Auto,Auto,,,,";
@@ -867,6 +867,7 @@ template<size_t Slots>struct Actions {
   PageRendererRuntime<Slots> *renderer{nullptr};size_t toggles{0},climates{0},commands{0},icon_resolves{0},seeks{0};uint8_t seek_percent{0};float seek_duration{0};PageId seek_page{NO_PAGE};PageBindingToken last;char entity[64]{};
   static const char* icon(void* owner, std::string_view name, std::string_view) {
     ++static_cast<Actions*>(owner)->icon_resolves;
+    if (name == "None") return "";
     return name == "Robot Vacuum"               ? "VAC_NORMAL"
            : name == "Robot Vacuum Alert"       ? "VAC_ALERT"
            : name == "Robot Vacuum Off"         ? "VAC_OFF"
@@ -993,7 +994,11 @@ template<size_t Slots>void profile(const DeviceUiLimits &limits) {
     renderer.update_visible();
     subscriptions.send("light.omitted","","on");renderer.update_visible();
     assert(!lv_obj_has_state(widgets[0].button,LV_STATE_CHECKED));
+    assert(lv_obj_has_flag(widgets[0].icon, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_has_flag(widgets[3].icon, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_margin_top(widgets[3].label, LV_PART_MAIN) == 0);
     subscriptions.send("light.child","","on");renderer.update_visible();
+    assert(!lv_obj_has_flag(widgets[0].icon, LV_OBJ_FLAG_HIDDEN));
     assert(lv_obj_has_state(widgets[0].button,LV_STATE_CHECKED));
     assert(std::strcmp(lv_label_get_text(widgets[0].icon),"ON")==0);
     assert(std::strcmp(lv_label_get_text(widgets[3].label),"Pre Wash")==0);
@@ -1021,6 +1026,7 @@ template<size_t Slots>void profile(const DeviceUiLimits &limits) {
     assert(actions.toggles == 2 && std::strcmp(actions.entity, "light.child") == 0);
     lv_obj_send_event(widgets[2].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.toggles == 2);
+    assert(!lv_obj_has_flag(widgets[3].icon, LV_OBJ_FLAG_HIDDEN));
     subscriptions.send("climate.room","","cool");subscriptions.send("climate.room","hvac_action","cooling");
     subscriptions.send("climate.room","supported_features","426");subscriptions.send("climate.room","target_temp_low","65");subscriptions.send("climate.room","target_temp_high","75");renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[4].value),"65.0-75.0")==0);
