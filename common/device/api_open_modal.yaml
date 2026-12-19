@@ -90,7 +90,9 @@ api:
         - lambda: |-
             auto *scene = espcontrol::application_scene_navigation();
             if (scene)
-              scene->message_status = scene->set_card_sublabel(card_id, message, duration);
+              scene->message_status = scene->set_card_sublabel(
+                  {card_id.empty() ? "" : card_id.c_str(), card_id.size()},
+                  {message.empty() ? "" : message.c_str(), message.size()}, duration);
         - api.respond:
             data: !lambda |-
               auto *scene = espcontrol::application_scene_navigation();
