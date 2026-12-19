@@ -3,6 +3,7 @@
 
 #include <array>
 #include <string>
+#include <tuple>
 
 #include "esphome/components/http_request/http_request.h"
 #include "esphome/components/update/update_entity.h"
@@ -25,7 +26,9 @@ class C6Update final : public update::UpdateEntity, public Component {
   void set_http_request_parent(http_request::HttpRequestComponent *parent) { this->http_request_parent_ = parent; }
 
  private:
+  using Version = std::tuple<int, int, int>;
   struct CheckResult {
+    Version latest{-1, -1, -1};
     std::string version;
     std::string url;
     std::array<uint8_t, 32> sha256{};
@@ -44,6 +47,7 @@ class C6Update final : public update::UpdateEntity, public Component {
 
   http_request::HttpRequestComponent *http_request_parent_{nullptr};
   const char *source_url_{nullptr};
+  Version current_{-1, -1, -1};
   std::string firmware_url_;
   std::array<uint8_t, 32> firmware_sha256_{};
   bool checking_{false};

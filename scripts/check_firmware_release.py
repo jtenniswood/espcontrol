@@ -304,9 +304,9 @@ def make_recovery_files(
     c6_firmware = base / ".build-dependencies" / "network_adapter_esp32c6.bin"
     c6_firmware.parent.mkdir()
     c6_firmware.write_bytes(b"verified-c6-payload")
-    write_release_image(recovery, version)
-    with recovery.open("ab") as handle:
+    with normal_factory.open("ab") as handle:
         handle.write(c6_firmware.read_bytes())
+    recovery.write_bytes(normal_factory.read_bytes())
     run_ok([
         "recovery-manifest",
         "--slug", slug,
@@ -460,7 +460,7 @@ def test_recovery_manifest_and_payload_verification() -> None:
         base = Path(tmp)
         recovery_manifest, recovery, c6, normal_factory, normal_ota = make_recovery_files(base)
         web_manifest = web_manifest_for(base, [RECOVERY_SLUG])
-        run_ok([
+        verify_args = [
             "verify-recovery",
             "--slug", RECOVERY_SLUG,
             "--version", VERSION,
@@ -469,7 +469,8 @@ def test_recovery_manifest_and_payload_verification() -> None:
             "--c6-firmware", str(c6),
             "--normal-factory", str(normal_factory),
             "--normal-ota", str(normal_ota),
-        ])
+        ]
+        run_ok(verify_args)
         run_ok([
             "generate-release-manifest",
             "--version", VERSION,
@@ -489,18 +490,15 @@ def test_recovery_manifest_and_payload_verification() -> None:
             "--recovery-slugs", RECOVERY_SLUG,
         ])
 
-        with normal_factory.open("ab") as handle:
-            handle.write(c6.read_bytes())
-        run_fails([
-            "verify-recovery",
-            "--slug", RECOVERY_SLUG,
-            "--version", VERSION,
-            "--manifest", str(recovery_manifest),
-            "--recovery", str(recovery),
-            "--c6-firmware", str(c6),
-            "--normal-factory", str(normal_factory),
-            "--normal-ota", str(normal_ota),
-        ])
+        payload = c6.read_bytes()
+        for image in (normal_factory, recovery, normal_ota):
+            original = image.read_bytes()
+            image.write_bytes(original + payload)
+            run_fails(verify_args)
+            if image != normal_ota:
+                image.write_bytes(original.replace(payload, b""))
+                run_fails(verify_args)
+            image.write_bytes(original)
 
 
 def test_c6_dependency_preparation_is_verified_and_atomic() -> None:
@@ -573,9 +571,11 @@ def test_recovery_sources_stay_complete() -> None:
     for slug in p4_slugs:
         wrapper = ROOT / "builds" / f"{slug}.recovery.yaml"
         assert wrapper.is_file(), f"{slug}: recovery build wrapper is missing"
-        assert "esp32_c6_recovery.yaml" in wrapper.read_text(encoding="utf-8")
+        assert f"!include {slug}.factory.yaml" in wrapper.read_text(encoding="utf-8")
         normal_factory = ROOT / "builds" / f"{slug}.factory.yaml"
-        assert "esp32_c6_recovery" not in normal_factory.read_text(encoding="utf-8")
+        factory = normal_factory.read_text(encoding="utf-8")
+        assert "esp32_c6_recovery" in factory
+        assert "!include ../common/device/${c6_usb_package}.yaml" in factory
 
 
 def test_valid_files_and_directory() -> None:

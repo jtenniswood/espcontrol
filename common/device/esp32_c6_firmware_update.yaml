@@ -31,6 +31,8 @@ script:
             and:
               - switch.is_on: c6_auto_update_switch
               - lambda: 'return id(esp32_c6_update).last_check_succeeded();'
+              # An unreadable radio can still be updated manually.
+              - lambda: 'return id(esp32_c6_update).update_info.current_version != "unknown";'
               - update.is_available: esp32_c6_update
           then:
             - logger.log:

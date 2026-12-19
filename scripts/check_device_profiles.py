@@ -405,7 +405,7 @@ def test_v3_release_configuration() -> None:
     assert "espcontrol_component_ref: \"HEAD\"" in factory
     assert 'js_include: "../docs/public/webserver/embedded/www.js"' in factory
     assert f"!include {V3_SLUG}.factory.yaml" in recovery
-    assert "esp32_c6_recovery.yaml" in recovery
+    assert "c6_usb_package: esp32_c6_recovery" in factory
 
 
 def test_jc1060p470_v3_configuration() -> None:
