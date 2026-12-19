@@ -9,6 +9,11 @@ on:
   schedule:
     - cron: '15 3 * * *'
   workflow_dispatch:
+    inputs:
+      runner_label:
+        description: Optional self-hosted runner label
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -20,7 +25,7 @@ concurrency:
 jobs:
   cleanup:
     name: Reclaim Runner Disk
-    runs-on: self-hosted
+    runs-on: [self-hosted, "${{ inputs.runner_label || 'Linux' }}"]
     steps:
       - name: Prepare self-hosted workspace
         run: |
