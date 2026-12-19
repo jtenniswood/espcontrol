@@ -293,8 +293,26 @@ bool IRAM_ATTR MipiRgb::frame_complete_(esp_lcd_panel_handle_t,
   return woken == pdTRUE;
 }
 
+bool MipiRgb::prepare_clock_frame() {
+  if (!this->double_buffered_ || this->is_failed() || this->frame_active_ || this->frame_pending_ ||
+      this->photo_to_ || this->pending_photo_duration_ms_ || this->frames_.dirty() || !this->frames_.available())
+    return false;
+  this->frames_.clear_back();
+  this->clock_frame_ = true;
+  return true;
+}
+
 void MipiRgb::begin_frame() {
-  if (this->double_buffered_ && !this->is_failed()) this->frame_active_ = true;
+  if (!this->double_buffered_ || this->frame_active_ || this->is_failed()) return;
+  // A wake can interrupt the clock script before it observes scanout.
+  // Never write into the old front buffer until the ISR has released it.
+  if (this->frame_pending_) this->finish_frame_(true);
+  if (this->is_failed()) return;
+  this->frame_active_ = true;
+  if (this->clock_frame_) {
+    this->frames_.overwrite_full_frame();
+    this->frame_phase_started_ = millis();
+  }
 }
 
 void MipiRgb::submit_frame_(void *context) {
@@ -318,7 +336,10 @@ uint32_t MipiRgb::frame_completion_timeout_ms_() const {
 }
 
 void MipiRgb::end_frame() {
-  if (!this->frame_active_ || this->is_failed()) return;
+  if (!this->frame_active_ || this->is_failed()) {
+    this->clock_frame_ = false;
+    return;
+  }
   this->frame_active_ = false;
   if (this->pending_photo_duration_ms_ && (this->photo_to_ ? this->photo_target_.dirty() : this->frames_.dirty())) {
     this->photo_duration_ms_ = this->pending_photo_duration_ms_;
@@ -330,6 +351,7 @@ void MipiRgb::end_frame() {
     return;
   }
   if (this->frames_.dirty()) this->present_frame_();
+  this->clock_frame_ = false;
 }
 
 void MipiRgb::present_frame_() {
@@ -350,10 +372,29 @@ void MipiRgb::present_frame_() {
     this->mark_failed(LOG_STR("Could not present RGB frame"));
     return;
   }
-  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(this->frame_completion_timeout_ms_())) != pdTRUE) {
+  if (this->clock_frame_)
+    ESP_LOGD("display_mode", "Clock content rendered in %u ms", unsigned(millis() - this->frame_phase_started_));
+  this->frame_phase_started_ = millis();
+  this->frame_pending_ = true;
+  if (!this->clock_frame_) this->finish_frame_(true);
+}
+
+bool MipiRgb::frame_ready() {
+  if (this->frame_pending_) this->finish_frame_(false);
+  return !this->frame_pending_;
+}
+
+void MipiRgb::finish_frame_(bool block) {
+  const uint32_t timeout = this->frame_completion_timeout_ms_();
+  const uint32_t elapsed = millis() - this->frame_phase_started_;
+  const uint32_t remaining = block && elapsed < timeout ? timeout - elapsed : 0;
+  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(remaining)) != pdTRUE) {
+    if (!block && elapsed < timeout) return;
+    this->frame_pending_ = false;
     this->mark_failed(LOG_STR("RGB frame completion timed out"));
     return;
   }
+  this->frame_pending_ = false;
   this->frames_.complete();
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   this->frame_presented_ = true;
@@ -580,6 +621,7 @@ void MipiRgb::write_to_display_(int x_start, int y_start, int w, int h, const ui
   if (this->double_buffered_) {
     const bool standalone = !this->frame_active_;
     if (standalone) this->begin_frame();
+    if (!this->frame_active_) return;
     const auto rotation = pre_rotated ? FrameRotation::NONE : static_cast<FrameRotation>(this->rotation_);
     auto &destination = this->photo_to_ ? this->photo_target_ : this->frames_;
     if (!destination.write(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad, rotation))

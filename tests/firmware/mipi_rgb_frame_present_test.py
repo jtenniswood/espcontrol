@@ -14,6 +14,7 @@ code = r'''
 #include "frame_buffer_pair.h"
 #include "rgb_photo_blend.h"
 #include <cstdlib>
+#define ESP_LOGD(...)
 #define ESP_LOGI(...)
 #define ESP_LOGW(...)
 using std::size_t;
@@ -70,7 +71,7 @@ int esp_lcd_panel_draw_bitmap(void *, int, int, int, int, const void *pixels) {
 }
 int xSemaphoreTake(void *, uint32_t timeout) {
   if (!timeout) {
-    assert(core == 0);
+    if (core != 0) return complete;
     const bool signalled = old_signal;
     old_signal = false;
     return signalled;
@@ -84,6 +85,11 @@ namespace esphome::mipi_rgb {
 struct MipiRgb {
   bool double_buffered_ = true, frame_active_ = false, failed = false;
   FrameBufferPair frames_, photo_target_;
+  bool clock_frame_ = false, frame_pending_ = false;
+  uint32_t frame_phase_started_ = 0;
+  bool prepare_clock_frame();
+  bool frame_ready();
+  void finish_frame_(bool);
   static constexpr size_t PHOTO_CHUNK_PIXELS = test_chunk_pixels;
   size_t photo_chunk_count_() const { return (width_ * height_ + PHOTO_CHUNK_PIXELS - 1) / PHOTO_CHUNK_PIXELS; }
   uint16_t **photo_from_{};
@@ -113,6 +119,9 @@ struct MipiRgb {
   void end_frame();
 };
 '''
+code += function("bool MipiRgb::prepare_clock_frame() {")
+code += function("bool MipiRgb::frame_ready() {")
+code += function("void MipiRgb::finish_frame_(bool block) {")
 code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
@@ -275,6 +284,62 @@ static void check_photo_fade(uint16_t duration_ms) {
   assert(driver.frames_.front()[0] == 0xffff);
 }
 
+static void check_clock_frame() {
+  using namespace esphome::mipi_rgb;
+  MipiRgb driver;
+  core = wait_core = 1;
+  ipc_result = ESP_OK;
+  std::array<uint16_t, 8> front, back;
+  front.fill(1);
+  back.fill(2);
+  driver.frames_.reset(front.data(), back.data(), 4, 2);
+  driver.double_buffered_ = false;
+  assert(!driver.prepare_clock_frame());
+  driver.double_buffered_ = true;
+  // A wake can arrive between clearing the background and drawing labels.
+  // An ordinary partial update must preserve all other dashboard pixels.
+  const uint16_t pixel = 7;
+  assert(driver.prepare_clock_frame());
+  assert(std::all_of(back.begin(), back.end(), [](uint16_t v) { return v == 0; }));
+  assert(!driver.frames_.dirty());
+  driver.clock_frame_ = false;
+  driver.begin_frame();
+  assert(driver.frames_.write(1, 1, 1, 1, reinterpret_cast<const uint8_t *>(&pixel), 0, 0, 0));
+  driver.end_frame();
+  for (size_t i = 0; i < back.size(); ++i) assert(back[i] == (i == 5 ? 7 : 1));
+  driver.frames_.reset(front.data(), back.data(), 4, 2);
+  const auto prior_waits = waits;
+  complete = false;
+  assert(driver.prepare_clock_frame());
+  driver.begin_frame();
+  assert(driver.frames_.write(1, 1, 1, 1, reinterpret_cast<const uint8_t *>(&pixel), 0, 0, 0));
+  driver.begin_frame();
+  driver.end_frame();
+  assert(waits == prior_waits && submitted == back.data() && !driver.frame_ready());
+  assert(driver.frames_.front() == front.data() && !driver.prepare_clock_frame());
+  for (size_t i = 0; i < back.size(); ++i) assert(back[i] == (i == 5 ? 7 : 0));
+  complete = true;
+  assert(driver.frame_ready() && driver.frames_.front() == back.data() && waits == prior_waits);
+
+  // Even when a wake cancels the script, wait before reusing either LCD buffer.
+  assert(driver.prepare_clock_frame());
+  driver.begin_frame();
+  driver.end_frame();
+  assert(driver.frame_pending_);
+  driver.begin_frame();
+  assert(driver.frame_ready() && waits == prior_waits + 1 && driver.frames_.front() == front.data());
+  driver.end_frame();
+
+  // A missing interrupt must not allow a pending frame to be recycled.
+  complete = false;
+  now = UINT32_MAX - 3;
+  assert(driver.prepare_clock_frame());
+  driver.begin_frame();
+  driver.end_frame();
+  now += driver.frame_completion_timeout_ms_();
+  assert(driver.frame_ready() && driver.failed && driver.frames_.front() == front.data());
+}
+
 int main() {
   using namespace esphome::mipi_rgb;
   check_rotated_strips();
@@ -322,6 +387,7 @@ int main() {
   driver.begin_frame(); driver.end_frame();
   assert(!driver.failed && submits == 4 && waits == 3 && submitted[0] == 99 && submitted[4] == 1);
   for (uint16_t duration : {500, 1000, 2000}) check_photo_fade(duration);
+  check_clock_frame();
 }
 '''
 with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:

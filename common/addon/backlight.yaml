@@ -1973,19 +1973,55 @@ script:
                 refresh_screensaver_fullscreen(id(clock_screensaver), id(dim_screensaver_touch_guard));
                 espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);
                 lv_obj_move_foreground(id(clock_screensaver));
-                // Commit the black clock frame while the current UI brightness
-                // is still active. If PWM is lowered before LVGL refreshes, the
-                // previous screen visibly dims before the clock replaces it.
-                lv_refr_now(nullptr);
-                espcontrol::apply_backlight_fade_level(
-                    id(display_backlight),
-                    id(screensaver_clock_target_level));
+                #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                espcontrol::clock_screen_cover().cover(id(main_page)->obj);
+                if (!id(main_lvgl).is_paused() && espcontrol::clock_screen_cover().covers(id(main_page)->obj) &&
+                    lv_display_is_invalidation_enabled(id(main_lvgl).get_disp()) && id(my_display).prepare_clock_frame()) {
+                  espcontrol::clock_screen_cover().invalidate_content(id(clock_screensaver));
+                }
+                #endif
+            # Yield after clearing the inactive S3 buffer. LVGL may draw the
+            # labels itself before the script resumes. Keep UI brightness until
+            # the new frame is on screen, even if a wake interrupts the script.
+            - if:
+                condition:
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    if (id(my_display).clock_frame_prepared()) {
+                      ESP_LOGD("display_mode", "Clock background prepared at %u ms",
+                               unsigned(id(espcontrol_app).display().transition_elapsed_ms(millis())));
+                      return true;
+                    }
+                    #endif
+                    return false;
+                then:
+                  - delay: 0ms
+                  - lambda: |-
+                      #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                      if (id(my_display).clock_frame_prepared() &&
+                          id(espcontrol_app).display().transition_is_current(
+                              static_cast<uint32_t>(generation), espcontrol::DisplayMode::CLOCK))
+                        lv_refr_now(nullptr);
+                      #endif
+                else:
+                  - lambda: 'lv_refr_now(nullptr);'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    return id(my_display).frame_ready();
+                    #else
+                    return true;
+                    #endif
             - lambda: |-
                 if (!id(espcontrol_app).display().transition_is_current(
                       static_cast<uint32_t>(generation), espcontrol::DisplayMode::CLOCK)) {
                   id(show_clock_view).stop();
                   return;
                 }
+                espcontrol::apply_backlight_fade_level(
+                    id(display_backlight),
+                    id(screensaver_clock_target_level));
             - script.execute:
                 id: backlight_note_internal_brightness
                 brightness: !lambda 'return id(screensaver_clock_target_level);'
@@ -2001,6 +2037,11 @@ script:
     mode: single
     then:
       - lvgl.widget.hide: clock_screensaver
+      - lambda: |-
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          id(my_display).cancel_clock_frame();
+          espcontrol::clock_screen_cover().restore();
+          #endif
       - script.execute: screensaver_sensor_refresh_subscription
       - script.execute: clock_overlay_hide
       - script.execute: clock_bar_apply

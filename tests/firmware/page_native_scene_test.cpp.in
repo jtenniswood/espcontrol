@@ -8,6 +8,7 @@
 #include "theme_palette.h"
 #include "button_grid_modal_layout.h"
 #include "lvgl.h"
+#include "clock_screen_cover.h"
 #include "application_scene_runtime.h"
 #include "page_scene_selection.h"
 #include "page_counted_arena.h"
@@ -731,6 +732,76 @@ void navigation_and_state() {
   assert(h.scene->request_settings(epoch));
   PageNativeModalBank::instance->runtime().dismiss(); h.scene->loop();
 }
+void clock_covers_dashboard_until_wake() {
+  Harness h;
+  h.apply(Document(h.limits));
+  const auto binding = h.scene->binding(0);
+  auto *screen = lv_screen_active();
+  auto *clock = lv_obj_create(lv_layer_top());
+  lv_obj_set_size(clock, lv_pct(100), lv_pct(100));
+  lv_obj_set_style_bg_opa(clock, LV_OPA_COVER, LV_PART_MAIN);
+  auto *time = lv_label_create(clock);
+  lv_label_set_text(time, "12:34");
+  lv_obj_center(time);
+  auto *date = lv_label_create(clock);
+  lv_label_set_text(date, "19 December");
+  lv_obj_align(date, LV_ALIGN_CENTER, 0, 40);
+  int grid_draws = 0, clock_draws = 0;
+  auto count_draw = [](lv_event_t *event) {
+    ++*static_cast<int *>(lv_event_get_user_data(event));
+  };
+  lv_obj_add_event_cb(h.root, count_draw, LV_EVENT_DRAW_MAIN, &grid_draws);
+  lv_obj_add_event_cb(clock, count_draw, LV_EVENT_DRAW_MAIN, &clock_draws);
+  lv_refr_now(nullptr);
+  assert(grid_draws > 0 && clock_draws > 0);
+
+  auto &cover = espcontrol::clock_screen_cover();
+  cover.cover(screen);
+  cover.cover(screen);
+  h.platform.shown = false;
+  h.platform.screen_off = cover.covers(screen);
+  coordinator.report("switch.one", "", "on");
+  h.scene->loop();
+  grid_draws = clock_draws = 0;
+  // A pending full-screen redraw must be replaced by only the clock content.
+  uint32_t pixels = 0;
+  auto count_pixels = [](lv_event_t *e) {
+    auto *area = static_cast<const lv_area_t *>(lv_event_get_param(e));
+    *static_cast<uint32_t *>(lv_event_get_user_data(e)) += lv_area_get_size(area);
+  };
+  auto *display = lv_display_get_default();
+  lv_display_add_event_cb(display, count_pixels, LV_EVENT_FLUSH_START, &pixels);
+  lv_obj_invalidate(clock);
+  cover.invalidate_content(clock);
+  lv_refr_now(nullptr);
+  lv_display_remove_event_cb_with_user_data(display, count_pixels, &pixels);
+  lv_area_t time_area{}, date_area{};
+  lv_obj_get_coords(time, &time_area);
+  lv_obj_get_coords(date, &date_area);
+  assert(pixels >= lv_area_get_size(&time_area) + lv_area_get_size(&date_area));
+  assert(pixels < 480 * 480 / 4);
+  assert(grid_draws == 0 && clock_draws > 0);
+  assert(!h.scene->visible(binding));
+
+  // The clock remains on top while the scene catches up on state changes.
+  h.platform.shown = true;
+  h.platform.screen_off = false;
+  h.scene->loop();
+  assert(h.scene->valid(binding));
+  assert(lv_obj_has_state(h.widgets[0].button, LV_STATE_CHECKED));
+  lv_obj_delete(clock);
+  cover.restore();
+  lv_refr_now(nullptr);
+  assert(grid_draws > 0 && !cover.covers(screen));
+
+  // Never unhide a screen that was already hidden by another owner.
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(screen, true);
+  cover.cover(screen);
+  cover.restore();
+  assert(espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(screen));
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(screen, false);
+}
+
 void dimmed_cards_update_with_input_blocked() {
   const auto& limits = DEVICE_UI_PROFILES[8];
   Harness h;
@@ -2649,6 +2720,7 @@ int main(int argc,char** argv) {
   } else {
     buffered_grid_taps<8>();
     switch_press_routing();
+    clock_covers_dashboard_until_wake();
     dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<8>();

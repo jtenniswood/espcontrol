@@ -51,6 +51,11 @@ class MipiRgb : public display::Display {
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
   void screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
+  // One opaque black clock refresh. LVGL supplies only the foreground areas.
+  bool prepare_clock_frame();
+  bool clock_frame_prepared() const { return this->clock_frame_; }
+  void cancel_clock_frame() { this->clock_frame_ = false; }
+  bool frame_ready();
   void begin_frame();
   void end_frame();
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
@@ -109,6 +114,10 @@ class MipiRgb : public display::Display {
   uint32_t frame_isr_core_{0};
   bool double_buffered_{false};
   bool frame_active_{false};
+  bool clock_frame_{false};
+  bool frame_pending_{false};
+  uint32_t frame_phase_started_{0};
+  void finish_frame_(bool block);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   bool frame_presented_{false};
 #endif
