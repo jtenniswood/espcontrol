@@ -293,6 +293,7 @@ export interface AppState {
   clockBarTempRestoreIndoor: boolean;
   clockBarTempRestoreOutdoor: boolean;
   clockBarTempRestoreEntities: string[];
+  cardTapEvents?: boolean;
   nativePanelDocument: PanelConfigDocument | null;
   nativePageSnapshotLoaded: boolean;
   nativeHasNestedPages: boolean;

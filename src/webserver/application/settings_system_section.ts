@@ -29,7 +29,7 @@ const MCP_SETUP_GUIDE = "https://jtenniswood.github.io/espcontrol/guides/ai-layo
 export interface SettingsSystemSectionActions {
     buildWifiCard?(): HTMLElement;
     buildIdentityCard?(): HTMLElement;
-    nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess">;
+    nativePanelConfig: Pick<NativePanelConfigController, "readSnapshot" | "writeAiLayoutAccess" | "writeCardTapEvents">;
     exportBackup(): void;
     importBackup(): void;
 }
@@ -741,7 +741,34 @@ export function createSettingsSystemSectionFeature(
             haHostInput.disabled = !manualEndpoint;
         }
         syncHomeAssistantEndpointFields();
+        const taps = toggleRow("Send card tap events to Home Assistant", "sp-set-card-taps", !!state.cardTapEvents);
+        const tapHelp = infoPanel("sp-card-taps-help",
+            "Send esphome.card_tapped for interactive cards on every page. Copy the Card ID from the card editor to filter automations.");
+        const guide = document.createElement("a");
+        guide.href = "https://espcontrol.app/features/card-tap-events";
+        guide.textContent = "Set up a tap automation";
+        guide.target = "_blank";
+        guide.rel = "noopener";
+        tapHelp.append(" ", guide);
+        taps.input.disabled = state.cardTapEvents === undefined;
+        taps.input.addEventListener("change", async () => {
+            const enabled = taps.input.checked;
+            taps.input.disabled = true;
+            try {
+                const result = await actions.nativePanelConfig.writeCardTapEvents(enabled);
+                if (result !== "saved" && result !== "mirror-failed") taps.input.checked = !enabled;
+            } catch {
+                taps.input.checked = !enabled;
+            } finally {
+                taps.input.disabled = false;
+            }
+        });
+        homeAssistantSettingsBody.append(taps.row, tapHelp);
         var homeAssistantSettingsCard: any = makeCollapsibleCard("Home Assistant", homeAssistantSettingsBody, true, homeAssistantBadge);
+        homeAssistantSettingsCard.querySelector(".card-header")?.addEventListener("click", () => {
+            taps.input.checked = !!state.cardTapEvents;
+            taps.input.disabled = state.cardTapEvents === undefined;
+        });
         return {
             wifiCard: actions.buildWifiCard?.(),
             identityCard: actions.buildIdentityCard?.(),

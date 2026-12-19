@@ -1,3 +1,4 @@
+import { tapsEnabled } from "../model/card_taps";
 import { state } from "../state/app_instance";
 import type { PanelConfigDocument } from "../model";
 import type { ConfigPersistenceFeature } from "./config_post_api";
@@ -61,6 +62,7 @@ export function createAppConfigEventsFeature(
     function applyNativeLayout(document: PanelConfigDocument): void {
         // The graph loader owns refreshes after its first complete snapshot.
         if (state.nativePageSnapshotLoaded) return;
+        state.cardTapEvents = tapsEnabled(document);
         state.subpages = {};
         state.subpageRaw = {};
         state.subpageSavePending = {};

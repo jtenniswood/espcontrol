@@ -142,7 +142,7 @@ class PageConfirmationRuntime final : public PageRuntimeResources {
     if (record_.queued) { record_.queued = false; ++cancelled_; }
   }
   bool needs_maintenance() const { return pending_.modal.opening || record_.plan.modal.opening; }
-  PageConfirmationResult loop() {
+  PageConfirmationResult loop(PageBindingToken *tap = nullptr) {
     if (dispatching_ || !port_.ready()) return PageConfirmationResult::NONE;
     if (pending_.modal.opening && !port_.pending_request(pending_.modal.opening) &&
         !port_.valid(pending_.modal))
@@ -171,6 +171,7 @@ class PageConfirmationRuntime final : public PageRuntimeResources {
     dispatching_ = true;
     const bool sent = port_.send(plan.action, config);
     dispatching_ = false;
+    if (sent && tap) *tap = plan.source;
     if (sent)
       ++sent_;
     else

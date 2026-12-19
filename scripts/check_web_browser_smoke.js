@@ -7004,6 +7004,49 @@ async function assertGuestWifiSettings(page, label) {
   await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
 }
 
+async function assertCardTapSettings(browser, testCase) {
+  const nativeState = nativeConfigState(testCase.slug);
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  await installFakeEventSource(page);
+  try {
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`, { waitUntil: "domcontentloaded" });
+    await page.locator(".sp-main").getByText("Energy", { exact: true }).waitFor();
+    const toggle = page.locator("#sp-set-card-taps");
+    async function openSettings() {
+      await page.getByRole("tab", { name: "System", exact: true }).click();
+      await page.getByRole("heading", { name: "Home Assistant", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector("#sp-set-card-taps")?.disabled === false);
+    }
+    await openSettings();
+    assert.equal(await toggle.isChecked(), false);
+    await page.locator("#sp-set-card-taps + .sp-toggle-track").click();
+    await waitForNativeState(nativeState, () => nativeState.document.settings.card_tap_events === "1", "save tap events");
+    const key = nativeState.document.buttons[1].match(/tid=([0-9a-f]{16})/)[1];
+    assert.match(nativeState.document.subpages[3], /tid=/);
+    assert.doesNotMatch(nativeState.document.buttons[2], /tid=/);
+    await page.getByRole("tab", { name: "Layout" }).click();
+    await page.locator('.sp-main [data-slot="1"]').click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    assert.equal(await page.locator("#sp-inp-tap-id").inputValue(), "card_" + key);
+    if (!(await page.locator("#sp-inp-label").isVisible()))
+      await page.locator(".sp-settings-modal").getByRole("button", { name: "Card Settings", exact: true }).click();
+    await page.locator("#sp-inp-label").fill("Renamed kitchen");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("Renamed kitchen"), "edit with ID");
+    assert(nativeState.document.buttons[1].includes(key));
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await page.locator(".sp-main").getByText("Energy", { exact: true }).waitFor();
+    await openSettings();
+    assert(await toggle.isChecked());
+    await page.locator("#sp-set-card-taps + .sp-toggle-track").click();
+    await waitForNativeState(nativeState, () => !nativeState.document.settings.card_tap_events, "disable tap events");
+    assert(nativeState.document.buttons[1].includes(key));
+  } finally { await context.close(); }
+}
+
 async function assertAiLayoutAccessSettings(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   const context = await browser.newContext({ viewport: testCase.viewport });
@@ -11692,6 +11735,10 @@ async function assertEditableClockBar(browser, testCase) {
       await assertFlightsPreviewLayout(browser);
       return;
     }
+    if (process.env.ESPCONTROL_CARD_TAPS_ONLY === "1") {
+      await assertCardTapSettings(browser, ACTIVE_CASES[0]);
+      return;
+    }
     if (process.env.ESPCONTROL_NATIVE_LAYOUT_ONLY === "1") {
       await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
       for (const testCase of ACTIVE_CASES) await assertNativeLayoutStartup(browser, testCase);
@@ -11878,6 +11925,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertEntityPickerSavesIds(browser, editorCase);
       await assertClimateModalTabOrder(browser, editorCase);
     }
+    await assertCardTapSettings(browser, ACTIVE_CASES[0]);
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);
     await assertClockBarSelectionDiscovery(browser);
     await assertClockBarBackupDiscovery(browser);

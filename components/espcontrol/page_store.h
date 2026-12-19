@@ -140,6 +140,7 @@ class PageStore {
   // and import encodings until persistence and compatibility readers can borrow
   // the durable source directly. They also bind activation to the prepared input.
   const uint8_t *source_document() const { return source_; }
+  bool card_tap_events() const { return card_tap_events_; }
   uint16_t source_version() const { return source_version_; }
   size_t source_size() const { return memory_.source_bytes; }
   const PageStoreMemory &memory() const { return memory_; }
@@ -156,6 +157,7 @@ class PageStore {
   uint16_t page_count_{0};
   uint16_t card_count_{0};
   uint16_t source_version_{1};
+  bool card_tap_events_{false};
   size_t strings_begin_{0};
   PageStoreMemory memory_{};
 };

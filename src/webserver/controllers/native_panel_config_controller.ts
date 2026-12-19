@@ -11,6 +11,7 @@ import {
 } from "../features/native_panel_config";
 import type { PanelConfigDocument } from "../model";
 import { pageDepth, parentPageKey } from "../model/page_keys";
+import { prepareTapIds, TAP_SETTING } from "../model/card_taps";
 import { AI_LAYOUT_ACCESS_SETTING, aiLayoutAccessEnabled } from "../model/ai_layout_access";
 
 export type NativePanelConfigUpdate = (document: PanelConfigDocument, etag: string) => PanelConfigDocument;
@@ -170,16 +171,17 @@ export class NativePanelConfigController {
     if (!client) return null;
     ++this.revision_;
     ++this.saveAttemptId_;
+    const prepare: NativePanelConfigUpdate = (doc, etag) => prepareTapIds(update(doc, etag));
     const save = this.saveQueue_
       .then(async () => this.supported() || await this.waitForDiscovery())
       .then(async (supported) => supported === "legacy-fallback" || supported === "failed"
         ? supported
-        : supported ? client.save(update, options) : "unsupported" as const)
+        : supported ? client.save(prepare, options) : "unsupported" as const)
       .then(async (result) => {
         if (result !== "unsupported" || !client.retryable()) return result;
         const supported = await this.waitForDiscovery();
         if (supported === "legacy-fallback" || supported === "failed") return supported;
-        return supported ? client.save(update, options) : result;
+        return supported ? client.save(prepare, options) : result;
       })
       .then((result) => {
         const document = client.lastDocument();
@@ -242,6 +244,12 @@ export class NativePanelConfigController {
         withButton, this.dependencies.deviceProfile(), "settings", "button_order", order,
       );
     });
+  }
+
+  writeCardTapEvents(enabled: boolean): Promise<NativePanelConfigSaveOutcome> | null {
+    return this.schedule(current => updateNativePanelConfigDocument(
+      current, this.dependencies.deviceProfile(), "settings", TAP_SETTING, enabled ? "1" : "",
+    ));
   }
 
   writeAiLayoutAccess(enabled: boolean): Promise<NativePanelConfigSaveOutcome> | null {

@@ -443,6 +443,9 @@ int main() {
   assert(cfg_field("light.kitchen;Kitchen;Auto;Lightbulb", 3) == "Lightbulb");
   assert(cfg_field("light.kitchen;Kitchen", 4) == "");
 
+  auto tap = parse_cfg("switch.one;One;;;;;;;confirm_on,tid=0123456789abcdef");
+  assert(tap.options == "confirm_on,tid=0123456789abcdef");
+  assert(parse_cfg("switch.one;One;;;;;;;tid=bad").options.empty());
   auto compact = parse_cfg("~sensor.energy,Energy%2C%20Now,Gauge,Auto,sensor.energy,kWh,sensor,1,large_numbers");
   assert(compact.entity == "sensor.energy");
   assert(compact.label == "Energy, Now");
@@ -1114,6 +1117,9 @@ def main() -> int:
         shutil.copy2(CLOCK_BAR_HEADER, tmp_path / "clock_bar.h")
         shutil.copy2(CLOCK_BAR_HEADER.with_name("p4_dashboard_wake.h"), tmp_path / "p4_dashboard_wake.h")
         shutil.copy2(BACKLIGHT_HEADER, tmp_path / "backlight.h")
+        # Backlight includes this for the device UI. The parser harness does
+        # not instantiate its private LVGL refresh implementation.
+        (tmp_path / "clock_screen_cover.h").write_text("#pragma once\n", encoding="utf-8")
         shutil.copy2(BACKLIGHT_HEADER.with_name("photo_metadata.h"), tmp_path / "photo_metadata.h")
         shutil.copy2(BACKLIGHT_FADE_HEADER, tmp_path / "backlight_fade.h")
         shutil.copy2(DISPLAY_MODE_CONTROLLER_HEADER, tmp_path / "display_mode_controller.h")

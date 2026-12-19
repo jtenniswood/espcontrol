@@ -1,3 +1,4 @@
+import { tapsEnabled } from "../model/card_taps";
 import { state } from "../state/app_instance";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { parseGridOrder } from "../model";
@@ -35,6 +36,7 @@ export function createNativePageEditorFeature(options: {
       options.closeSettings();
       state.buttons = prepared.buttons;
       state.subpages = prepared.subpages;
+      state.cardTapEvents = tapsEnabled(document);
       state.nativePanelDocument = prepared.source;
       state.nativePageSnapshotLoaded = true;
       native.client?.acceptSnapshot(prepared.source);

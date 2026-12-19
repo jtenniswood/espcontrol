@@ -236,7 +236,7 @@ class PageCardCommands final : public PageRuntimeResources {
       ++cancelled_;
     }
   }
-  PageCardCommandResult loop() {
+  PageCardCommandResult loop(PageBindingToken *tap = nullptr) {
     if (dispatching_ || !port_.ready() || !count_) return PageCardCommandResult::NONE;
     const auto pending = pop();
     if (!current(pending)) {
@@ -278,6 +278,11 @@ class PageCardCommands final : public PageRuntimeResources {
       ++failed_;
       return PageCardCommandResult::FAILED;
     }
+    // Only discrete commands count. Slider writes and seeks are continuous.
+    if (tap && pending.kind != PageCardCommandKind::MEDIA_SEEK &&
+        pending.kind != PageCardCommandKind::PERCENT && pending.kind != PageCardCommandKind::NUMBER &&
+        pending.kind != PageCardCommandKind::TEMPERATURE)
+      *tap = pending.origin;
     ++dispatched_;
     return PageCardCommandResult::DISPATCHED;
   }

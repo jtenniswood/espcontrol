@@ -1,3 +1,5 @@
+import { cardContractSubpageTypeFromCode } from "./generated/card_contract";
+import { tapKey, tapsEnabled, withTapKey } from "./model/card_taps";
 import { eventStreamEnabled } from "./api/panel_fetch";
 import { reviewBindingRepair } from "./application/binding_repair_review";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
@@ -398,6 +400,22 @@ function composeApplicationContext(): ApplicationContext {
     showBanner: shell.showBanner,
     delay: (callback, milliseconds) => dom.schedule(callback, milliseconds),
     saved: document => {
+      // Enabling events can assign IDs to a whole layout in a single save.
+      // Update just that metadata without replacing in-progress editor state.
+      state.cardTapEvents = tapsEnabled(document);
+      if (state.cardTapEvents) {
+        const sync = (button: { options: string } | undefined, key: string) => {
+          if (button && key && !tapKey(button.options)) button.options = withTapKey(button.options, key);
+        };
+        for (const [slot, raw] of Object.entries(document.buttons))
+          sync(state.buttons[+slot - 1], tapKey(Model.parseRawButtonConfig(raw).options));
+        for (const [slot, raw] of Object.entries(document.subpages)) {
+          const page = state.subpages[slot];
+          if (!page) continue;
+          const parsed = Model.parseRawSubpageConfig(raw, cardContractSubpageTypeFromCode);
+          parsed.buttons.forEach((card, i) => sync(page.buttons[i], tapKey(card.options)));
+        }
+      }
       state.nativeHasNestedPages = panelPageDocumentDepth(document) > 1;
       state.nativePanelDocument = { ...document, buttons: { ...document.buttons }, subpages: { ...document.subpages }, settings: { ...document.settings } };
     },

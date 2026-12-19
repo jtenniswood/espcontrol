@@ -17,6 +17,7 @@ struct PageBindingToken {
   CardId card{NO_CARD};
   uint16_t shell{UINT16_MAX};
   bool back{false};
+  bool remote{false};
 };
 struct PageRendererMemory {
   size_t active_layout_bytes{0}, staged_layout_bytes{0}, peak_layout_bytes{0};

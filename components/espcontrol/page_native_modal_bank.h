@@ -163,7 +163,7 @@ class PageNativeModalBank final : public PageRuntimeResources {
     alarm_commands_.retire_active();
     guest_.retire();
   }
-  void loop() {
+  void loop(PageBindingToken *confirmed = nullptr, PageAlarmCommandOrigin *alarm = nullptr) {
     if (!initialized_ || running_) return;
     // The router checks every family, including draw fences. Only pay for
     // that when an opening, a retiring context or a command needs service.
@@ -180,8 +180,8 @@ class PageNativeModalBank final : public PageRuntimeResources {
     }
     // Commands run before modal collection. Accepted effects can use the source
     // binding retained under an overlay; a closed/replaced token cancels first.
-    if (!stopped_) confirmation_.loop();
-    if (!stopped_) alarm_commands_.loop();
+    if (!stopped_) confirmation_.loop(confirmed);
+    if (!stopped_) alarm_commands_.loop(alarm);
     if (!stopped_) guest_.loop();
     runtime_.loop();
     running_ = false;

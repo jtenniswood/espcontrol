@@ -46,7 +46,7 @@ struct Pin { bool locked() const { return ::locked; } };
 Pin& screensaver_pin() { static Pin pin; return pin; }
 }
 namespace esphome::api {
-struct HomeassistantActionRequest { std::string service; };
+struct HomeassistantActionRequest { std::string service; std::map<std::string,std::string> fields; };
 }
 bool ha_send_entity_action(const std::string& entity,const char* service) {
   ++sends; sent_entity=entity; sent_service=service; return online && api;
@@ -75,8 +75,14 @@ bool send_cover_command_action(const ParsedCfg& p,bool = false) { return ha_send
 std::function<void()>& force_screensaver_action() { static std::function<void()> action; return action; }
 void screen_lock_activate(bool) { locked=true; }
 bool ha_action_begin(esphome::api::HomeassistantActionRequest& r,const char* name,bool,size_t) { r.service=name; return api; }
-void ha_action_add_data(esphome::api::HomeassistantActionRequest&,const char*,const char*) {}
-bool ha_action_send(esphome::api::HomeassistantActionRequest& r) { ++sends; sent_service=r.service; return api; }
+static std::vector<std::map<std::string,std::string>> taps;
+void ha_action_add_data(esphome::api::HomeassistantActionRequest& r,const char* k,std::string_view v) { r.fields[k]=v; }
+bool ha_action_send(esphome::api::HomeassistantActionRequest& r) {
+  if (r.service=="esphome.card_tapped") taps.push_back(r.fields);
+  else { ++sends; sent_service=r.service; }
+  return api;
+}
+#include "card_tap_event.h"
 #include "page_native_card_commands.h"
 
 // Only modal UI and hardware/HA endpoints are doubled. The unmodified complete
@@ -233,7 +239,7 @@ class PageNativeModalBank : public PageRuntimeResources {
   void discard_prepared() override { resources.discard_prepared(); }
   void activate_prepared(const PageStore& store) override { resources.activate_prepared(store); }
   void retire_active() override { resources.retire_active(); }
-  void loop() { if (!runtime_.input_allowed()) { confirm.cancel_queued(); alarm.cancel(); } confirm.loop(); alarm.loop(); runtime_.loop(); }
+  void loop(PageBindingToken *tap=nullptr, PageAlarmCommandOrigin *alarm_tap=nullptr) { if (!runtime_.input_allowed()) { confirm.cancel_queued(); alarm.cancel(); } confirm.loop(tap); alarm.loop(alarm_tap); runtime_.loop(); }
   void stop() { runtime_.stop(); confirm.cancel(); alarm.cancel(); }
   PageModalRuntime& runtime() { return runtime_; }
   const PageModalRuntime& runtime() const { return runtime_; }
@@ -306,6 +312,7 @@ struct Platform : PageNativeScenePlatform {
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
   bool dimmed{false}, screen_off{false};
+  void send_card_tap(const PageStore& store, PageBindingToken t) override { ha_send_card_tap(store,t,"hall"); }
   bool grid_active() const override { return shown; }
   bool grid_dimmed() const override { return dimmed; }
   bool grid_screen_off() const override { return screen_off; }
@@ -324,9 +331,11 @@ struct Document {
   std::array<uint8_t,65536> bytes{}; size_t size{0};
   explicit Document(const DeviceUiLimits& profile, const char* last="number.room;Level;Auto;Auto;;;slider;;",
                     const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr,
-                    const char* child_override=nullptr) {
+                    const char* child_override=nullptr, bool events=false) {
     PanelConfigWriter writer(bytes.data(),bytes.size()); assert(writer.begin()==PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
+    if (events) assert(writer.append_setting(reinterpret_cast<const uint8_t*>("card_tap_events"),15,
+        reinterpret_cast<const uint8_t*>("1"),1)==PanelConfigStatus::OK);
     std::string rows[]={
       "switch.one;Toggle;Auto;Auto;;;;;",
       ";Rooms;Auto;Auto;;;subpage;;",
@@ -337,6 +346,11 @@ struct Document {
       ";QR 2;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open",
       ";QR 3;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open",
       last};
+    if (events) {
+      rows[1]+="tid=0123456789abcdef";
+      rows[2]+="tid=1123456789abcdef";
+      rows[4]+=",tid=2123456789abcdef";
+    }
     if(first)rows[0]=first;
     const size_t count=std::min(size_t{9},size_t{profile.slot_count});
     for(size_t i=0;i<count;++i) {
@@ -694,6 +708,73 @@ void buffered_grid_taps() {
   lv_timer_pause(refresh);
 }
 
+void card_tap_events() {
+  const auto& profile=DEVICE_UI_PROFILES[8];
+  const auto make=[&](bool enabled) {
+    return Document(profile,"number.room;Level;Auto;Auto;;;slider;;","1,2,3,4,5,6,7,8,9",
+        "switch.one;Kitchen;Auto;Auto;;;;;tid=3123456789abcdef",
+        "~B,1|,switch.child,Child,Auto,Auto,,,,tid=4123456789abcdef",enabled);
+  };
+  for (bool enabled : {false,true}) {
+    taps.clear();
+    Harness h;auto doc=make(enabled);h.apply(doc);
+    coordinator.report("switch.one","","off");coordinator.report("switch.child","","on");
+    h.scene->loop();
+    assert(h.scene->active().card_tap_events()==enabled);
+    click(h.widgets[0].button);h.scene->loop();h.scene->loop();
+    assert(taps.size()==size_t(enabled));
+    if (enabled) {
+      const std::map<std::string,std::string> expected{{"display","hall"},{"card_id","card_3123456789abcdef"},
+        {"card_type","switch"},{"label","Kitchen"},{"page","Main"},{"slot","1"},{"entity_id","switch.one"}};
+      assert(taps.back()==expected);
+      ha_send_card_tap(h.scene->active(),h.scene->binding(4),"hall"); // informational image with a forged ID
+      api=false;ha_send_card_tap(h.scene->active(),h.scene->binding(0),"hall");api=true;
+      assert(taps.size()==1);
+    }
+    lv_obj_send_event(h.widgets[1].button,LV_EVENT_PRESSED,nullptr);h.scene->loop();
+    lv_obj_send_event(h.widgets[1].button,LV_EVENT_CLICKED,nullptr);h.scene->loop();
+    assert(taps.size()==2*size_t(enabled));
+    if (enabled) assert(taps.back().at("card_type")=="subpage" && !taps.back().count("entity_id"));
+    click(h.widgets[1].button);h.scene->loop();
+    assert(taps.size()==3*size_t(enabled));
+    if (enabled) assert(taps.back().at("page")=="Rooms" && taps.back().at("card_id")=="card_4123456789abcdef");
+    click(h.widgets[0].button);h.scene->loop();
+    assert(taps.size()==3*size_t(enabled));
+    assert(h.scene->navigate("slot:1"));h.scene->loop();h.scene->loop();
+    assert(taps.size()==3*size_t(enabled));
+    click(h.widgets[2].button);h.scene->loop();h.scene->loop();
+    assert(taps.size()==4*size_t(enabled));
+  }
+  taps.clear();
+  {
+    Harness h;
+    Document doc(profile,"number.room;Level;Auto;Auto;;;slider;;","1,2,3,4,5,6,7,8,9",
+      "switch.one;Kitchen;Auto;Auto;;;;;confirm_on,tid=3123456789abcdef",nullptr,true);
+    h.apply(doc);
+    coordinator.report("switch.one","","off");h.scene->loop();
+    auto& bank=*PageNativeModalBank::instance;
+    click(h.widgets[0].button);h.scene->loop();h.scene->loop();
+    assert(taps.empty());
+    bank.runtime().dismiss();h.scene->loop();h.scene->loop();
+    assert(taps.empty());
+    click(h.widgets[0].button);h.scene->loop();h.scene->loop();
+    assert(taps.empty() && bank.confirm.queue(bank.runtime().token(),h.scene->connection_generation()));
+    h.scene->loop();h.scene->loop();
+    assert(taps.size()==1);
+  }
+  taps.clear();
+  {
+    Harness h;
+    Document doc(profile,"number.room;Level;Auto;Auto;;;slider;;","1,2,3,4,5,6,7,8,9",
+      "trigger_0123456789abcdef0123456789abcdef;Bell;Auto;Auto;;;push;;tid=5123456789abcdef",nullptr,true);
+    h.apply(doc);h.scene->loop();
+    const auto before=sends;
+    click(h.widgets[0].button);h.scene->loop();h.scene->loop();
+    assert(sends==before+1 && sent_service=="esphome.push_button_pressed");
+    assert(taps.size()==1 && taps.back().at("card_type")=="push" && !taps.back().count("entity_id"));
+  }
+  taps.clear();
+}
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
   assert(h.scene->active_page()==0 && h.platform.page==0);
@@ -2669,14 +2750,17 @@ int main(int argc,char** argv) {
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes);
+  const bool card_taps=argc==2&&std::string_view(argv[1])=="--card-taps";
+  assert(argc==1||card_taps||maximum_p4||six||fifteen||nested||subpage_modes);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(subpage_modes) {
+  if(card_taps) {
+    card_tap_events();
+  } else if(subpage_modes) {
     local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<8>();  // Guition 4848S040
     subpage_indicator_presets();

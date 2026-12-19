@@ -10,6 +10,7 @@
 #include "clock_screen_cover.h"
 #include "espcontrol_app.h"
 #include "page_native_scene.h"
+#include "card_tap_event.h"
 
 #ifdef USE_ESP32
 #include "esp_heap_caps.h"
@@ -55,6 +56,9 @@ public:
   bool ready() const {
     return grid_ && hooks_.ready && hooks_.touch_allowed &&
            hooks_.begin_takeover && hooks_.end_takeover;
+  }
+  void send_card_tap(const PageStore &store, PageBindingToken tap) override {
+    ha_send_card_tap(store, tap, esphome::App.get_name().c_str());
   }
   const ThemePalette *palette() const override { return &current_theme(); }
   void apply_palette(const ThemePalette &palette) override {

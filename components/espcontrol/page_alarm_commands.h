@@ -56,7 +56,7 @@ class PageAlarmCommands final : public PageRuntimeResources {
   void cancel();
   void cancel(PageModalToken);
   bool needs_maintenance() const { return pending_.present; }
-  PageAlarmCommandResult loop();
+  PageAlarmCommandResult loop(PageAlarmCommandOrigin *tap = nullptr);
   PageAlarmCommandMemory memory() const;
 
  private:

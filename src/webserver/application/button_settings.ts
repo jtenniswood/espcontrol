@@ -9,6 +9,8 @@ import {
     SENSOR_THRESHOLD_COLORS_OPTION, sensorColorRulesSupported, sensorThresholdColorsSupported,
     sensorThresholdNumber, sensorThresholdRules, validSensorColorEntity, validSensorColorRule,
 } from "../model/sensor_threshold_colors";
+import { copyText } from "./clipboard_text";
+import { interactiveCard, newTapKey, tapKey, withTapKey } from "../model/card_taps";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { createColorSwatches } from "../components/color_swatches";
 import { createSensorColorRulesEditor, createSensorColorTest } from "../components/sensor_color_rules_editor";
@@ -245,6 +247,9 @@ export function createButtonSettingsFeature(
         let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
         const supportingType = b.type;
+        const identity = tapKey(b.options) || (!isNewDraft && tapKey(liveButton?.options)) ||
+            (state.cardTapEvents && interactiveCard(b) ? newTapKey() : "");
+        if (identity) b.options = withTapKey(b.options, identity);
         let addedInformation = additionalSupportingMode(b);
         function retainSupportingInformation() {
             if (b.type === supportingType && addedInformation)
@@ -454,6 +459,7 @@ export function createButtonSettingsFeature(
             if (!state.settingsDraft || state.settingsDraft.key !== draftKey)
                 return Promise.resolve(false);
             var draft: any = state.settingsDraft;
+            if (identity) draft.button.options = withTapKey(draft.button.options, identity);
             if (draft.button.type === "subpage" && !codec.canCreateSubpage(c.isSub ? state.editingSubpage : null)) {
                 showBanner("Subpages are not available at this level on this firmware.", "error");
                 return Promise.resolve(false);
@@ -1168,6 +1174,20 @@ export function createButtonSettingsFeature(
             };
         }
         groupedSettings = groupCardSettingsFields(panel, idPrefix);
+        if (identity && state.cardTapEvents && interactiveCard(b)) {
+            const id = idPrefix + "tap-id";
+            const value = textInput(id, "card_" + identity, "");
+            value.readOnly = true;
+            const field = document.createElement("div");
+            field.className = "sp-field";
+            const copy = createActionButton("sp-action-btn", "Copy card ID");
+            copy.addEventListener("click", async () => {
+                if (await copyText(document, value.value)) copy.textContent = "Copied";
+                else { value.focus(); value.select(); }
+            });
+            field.append(fieldLabel("Card ID", id), value, copy);
+            panel.appendChild(field);
+        }
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {

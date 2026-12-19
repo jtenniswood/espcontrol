@@ -57,6 +57,7 @@ public:
   virtual ~PageNativeScenePlatform() = default;
   // Read-only current display/wake policy. Critical alarm presentation may
   // update that policy synchronously, so the scene samples it after callbacks.
+  virtual void send_card_tap(const PageStore &, PageBindingToken) {}
   virtual bool grid_active() const = 0;
   virtual bool grid_dimmed() const = 0;
   virtual bool grid_screen_off() const { return false; }
@@ -473,10 +474,12 @@ public:
       close_requested_ = false;
       modals_.runtime().dismiss(PageModalClose::USER);
     }
+    PageBindingToken tap;
     if (modals_.runtime().needs_maintenance())
       commands_.cancel();
     else
-      commands_.loop();
+      commands_.loop(&tap);
+    report_tap(tap);
     // Release the redraw even if a lock, disconnect or overlay cancelled the tap.
     if (refresh_deferred_) {
       refresh_deferred_ = false;
@@ -485,7 +488,21 @@ public:
     if (stopped_)
       return;
     reconcile_display();
-    modals_.loop();
+    PageBindingToken confirmed;
+    PageAlarmCommandOrigin alarm;
+    modals_.loop(&confirmed, &alarm);
+    report_tap(confirmed);
+    if (alarm.modal.opening) {
+      if (alarm.modal.kind == ControlModalKind::ALARM_PIN && alarm.modal.opening == origin_.opening)
+        report_tap(origin_.binding);
+    } else {
+      report_tap(alarm.binding);
+    }
+    // An opening may be deferred or rejected. Consume it only once it is live.
+    if (tap_opening_ && modals_.runtime().token().opening == tap_opening_) {
+      tap_opening_ = 0;
+      if (tap_connection_ == connection_generation()) report_tap(origin_.binding);
+    }
     if (stopped_)
       return;
     reconcile_display();
@@ -857,6 +874,7 @@ private:
     CardId card{NO_CARD};
     uint32_t connection{0};
     bool remote_page{false};
+    PageBindingToken folder_tap{};
   } ui_request_;
   bool close_requested_{false}, takeover_requested_{false};
   bool refresh_deferred_{false};
@@ -1100,6 +1118,7 @@ private:
 #endif
     if (!renderer_.open_page(request.page))
       return;
+    if (request.connection == connection_generation()) report_tap(request.folder_tap);
     advance_chrome();
     origin_ = {};
     chrome_dirty_ = layout_dirty_ = true;
@@ -1203,13 +1222,29 @@ private:
     // Queue touch navigation just like remote navigation. Binding here would
     // expose new labels to LVGL before the scene loop paints their state colours.
     // The loop binds, lays out and paints the destination before returning.
-    if (request_page(back ? current->parent : page))
+    if (request_page(back ? current->parent : page)) {
+      if (!back && !t.remote) {
+        ui_request_.folder_tap = t;
+        ui_request_.connection = connection_generation();
+      }
       commands_.cancel();
+    }
+  }
+  uint64_t tap_opening_{0};
+  uint32_t tap_connection_{0};
+  void report_tap(PageBindingToken tap) {
+    if (tap.binding && !tap.remote && !stopped_ && active().card_tap_events() &&
+        tap.configuration == active().generation())
+      platform_.send_card_tap(active(), tap);
   }
   void open(PageBindingToken t,
             ControlModalKind kind = ControlModalKind::NONE) {
     if (grid_valid(this, t) && modals_.runtime().request(t, kind)) {
       origin_ = {modals_.runtime().pending_request(), t};
+      if (!t.remote && modals_.runtime().pending_kind() != ControlModalKind::ALARM_PIN) {
+        tap_opening_ = origin_.opening;
+        tap_connection_ = connection_generation();
+      }
       // A held finger must not operate the controls that appear underneath it.
       auto *pointer = lv_indev_active();
       if (pointer && lv_indev_get_type(pointer) == LV_INDEV_TYPE_POINTER &&
