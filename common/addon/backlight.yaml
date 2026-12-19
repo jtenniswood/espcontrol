@@ -1973,6 +1973,9 @@ script:
                 refresh_screensaver_fullscreen(id(clock_screensaver), id(dim_screensaver_touch_guard));
                 espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);
                 lv_obj_move_foreground(id(clock_screensaver));
+                #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                espcontrol::clock_screen_cover().cover(id(main_page)->obj);
+                #endif
                 // Commit the black clock frame while the current UI brightness
                 // is still active. If PWM is lowered before LVGL refreshes, the
                 // previous screen visibly dims before the clock replaces it.
@@ -2001,6 +2004,10 @@ script:
     mode: single
     then:
       - lvgl.widget.hide: clock_screensaver
+      - lambda: |-
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          espcontrol::clock_screen_cover().restore();
+          #endif
       - script.execute: screensaver_sensor_refresh_subscription
       - script.execute: clock_overlay_hide
       - script.execute: clock_bar_apply

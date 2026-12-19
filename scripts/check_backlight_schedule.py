@@ -154,7 +154,15 @@ def check_clock_switches_without_fade() -> None:
     reveal_overlay = clock_view.index(
         "espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);"
     )
+    cover_dashboard = clock_view.index("clock_screen_cover().cover(id(main_page)->obj);")
     refresh_overlay = clock_view.index("lv_refr_now(nullptr);", reveal_overlay)
+    assert reveal_overlay < cover_dashboard < refresh_overlay, (
+        "the S3 must skip drawing the dashboard behind the opaque clock"
+    )
+    hide_view = source[end:source.index("  - id: clock_overlay_hide", end)]
+    assert hide_view.index("lvgl.widget.hide: clock_screensaver") < hide_view.index(
+        "clock_screen_cover().restore();"
+    ), "all clock exits must restore the covered dashboard"
     direct_brightness = clock_view.index(
         "espcontrol::apply_backlight_fade_level(", refresh_overlay
     )

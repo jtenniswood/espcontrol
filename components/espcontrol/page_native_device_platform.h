@@ -7,6 +7,7 @@
 #include <functional>
 #include <utility>
 
+#include "clock_screen_cover.h"
 #include "espcontrol_app.h"
 #include "page_native_scene.h"
 
@@ -74,6 +75,12 @@ public:
     if (!ready() || !hooks_.ready()) return false;
     auto *page = lv_screen_active();
     const auto mode = app_.display().target_mode();
+#ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+    // The opaque clock needs no image slots. Reuse the screen-off path to
+    // pause card updates without rebuilding the whole grid on wake.
+    if (mode == DisplayMode::CLOCK && page == grid_ && clock_screen_cover().covers(grid_))
+      return true;
+#endif
     // Wake targets ACTIVE before the black page is replaced by the grid.
     return (mode == DisplayMode::DISPLAY_OFF && (page == grid_ || page == hooks_.screen_off_page)) ||
            (mode == DisplayMode::ACTIVE && page == hooks_.screen_off_page);
