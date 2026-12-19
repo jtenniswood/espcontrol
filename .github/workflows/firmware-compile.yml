@@ -125,7 +125,6 @@ jobs:
           # The runner and Docker daemon have separate filesystems. Keep the
           # toolchain and build in each container and copy out only its report.
           compile_config() (
-            config_file="$1"
             container=$(${DOCKER} create \
               -e HOME=/config \
               -e PLATFORMIO_CORE_DIR=/config/.esphome/platformio \
@@ -133,12 +132,14 @@ jobs:
               -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
               --entrypoint /bin/sh \
               "${ESPHOME_IMAGE}" -c '
-                /entrypoint.sh compile "/config/.firmware-builds/$1"
+                target="$1"
+                shift
+                /entrypoint.sh "$@" compile "/config/.firmware-builds/$target"
                 compile_status=$?
                 python3 /config/scripts/report_firmware_size.py \
-                  --target "$1" --build-root /config/.firmware-builds/.esphome \
+                  --target "$target" --build-root /config/.firmware-builds/.esphome \
                   --compile-status "$compile_status" --summary /tmp/firmware-size.md
-              ' sh "$config_file")
+              ' sh "$@")
             trap '${DOCKER} rm -fv "$container" >/dev/null' EXIT
             ${DOCKER} cp "$PWD/." "$container:/config"
             status=0
@@ -152,7 +153,9 @@ jobs:
             fi
             exit "$status"
           )
-          compile_config "${{ matrix.slug }}.factory.yaml"
           if [ "${{ matrix.recovery }}" = "true" ]; then
+            compile_config "${{ matrix.slug }}.factory.yaml" -s c6_usb_package esp32_c6_firmware_update_disabled
             compile_config "${{ matrix.slug }}.recovery.yaml"
+          else
+            compile_config "${{ matrix.slug }}.factory.yaml"
           fi

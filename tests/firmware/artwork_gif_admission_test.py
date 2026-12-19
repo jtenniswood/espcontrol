@@ -31,6 +31,7 @@ using namespace esphome::artwork_image;
 #define ESP_LOGI(...) ((void)0)
 #define ESP_LOGW(...) ((void)0)
 #define ESP_LOGD(...) ((void)0)
+#define ESP_LOGV(...) ((void)0)
 #define ESP_LOGE(...) ((void)0)
 uint32_t millis() { return 100; }
 [[maybe_unused]] constexpr unsigned MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_8BIT = 2;

@@ -6,6 +6,7 @@ import hashlib
 from pathlib import Path
 import re
 
+from esphome import external_files
 import esphome.codegen as cg
 from esphome.components import esp32
 from esphome.components.const import CONF_SHA256
@@ -26,12 +27,8 @@ C6RecoveryComponent = c6_recovery_ns.class_("C6RecoveryComponent", cg.Component)
 
 def validate_sha256(value: str) -> str:
     value = cv.string_strict(value).lower()
-    if len(value) != 64:
+    if not re.fullmatch(r"[0-9a-f]{64}", value):
         raise cv.Invalid("SHA256 must be 64 hexadecimal characters")
-    try:
-        bytes.fromhex(value)
-    except ValueError as exc:
-        raise cv.Invalid(f"SHA256 must be valid hexadecimal: {exc}") from exc
     return value
 
 
@@ -46,7 +43,7 @@ CONFIG_SCHEMA = cv.All(
     cv.Schema(
         {
             cv.GenerateID(CONF_ID): cv.declare_id(C6RecoveryComponent),
-            cv.Required(CONF_PATH): cv.file_,
+            cv.Required(CONF_PATH): cv.string_strict,
             cv.Required(CONF_SHA256): validate_sha256,
             cv.Required(CONF_VERSION): validate_version,
         }
@@ -57,8 +54,18 @@ CONFIG_SCHEMA = cv.All(
 
 def final_validate(config: dict) -> None:
     path = CORE.relative_config_path(config[CONF_PATH])
-    with path.open("rb") as handle:
-        firmware = handle.read()
+    if not path.is_file():
+        # Local factory builds may not have run the release preparation step.
+        # Download only to ESPHome's cache, never to a user-supplied path.
+        url = (
+            "https://esphome.github.io/esp-hosted-firmware/"
+            f"v{config[CONF_VERSION]}/network_adapter_esp32c6.bin"
+        )
+        path = external_files.compute_local_file_dir("c6_recovery") / config[CONF_SHA256]
+        if not path.is_file():
+            external_files.download_content(url, path, allow_stale=False)
+        config[CONF_PATH] = str(path)
+    firmware = path.read_bytes()
     actual = hashlib.sha256(firmware).hexdigest()
     if actual != config[CONF_SHA256]:
         raise cv.Invalid(
