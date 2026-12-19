@@ -37,6 +37,7 @@ PUBLIC_API_ENCRYPTION_PACKAGE = ROOT / "common" / "addon" / "api_encryption_dyna
 PUBLIC_API_ENCRYPTION_REFERENCE = "common/addon/api_encryption_dynamic.yaml"
 LEGACY_OTA_PARTITION_LAYOUTS = {
     "esp32-p4-86": "partitions_32mb_card_images.csv",
+    "esp32-p4-86-v3": "partitions_32mb_card_images.csv",
     "guition-esp32-p4-jc1060p470": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc1060p470-v2": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc4880p443": "partitions_16mb_card_images.csv",
