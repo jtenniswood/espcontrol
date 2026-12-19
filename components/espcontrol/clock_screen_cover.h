@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "src/core/lv_refr_private.h"
 
 namespace espcontrol {
 
@@ -14,6 +15,16 @@ class ClockScreenCover {
       return;
     dashboard_ = dashboard;
     lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(dashboard_, true);
+  }
+
+  // Only for an opaque, full-screen overlay with a freshly cleared RGB
+  // back buffer. Damage queued by dashboard cleanup is fully covered too.
+  void invalidate_content(lv_obj_t *overlay) {
+    lv_obj_update_layout(overlay);
+    auto *display = lv_obj_get_display(overlay);
+    lv_inv_area(display, nullptr);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(overlay); ++i)
+      lv_obj_invalidate(lv_obj_get_child(overlay, i));
   }
 
   void restore() {

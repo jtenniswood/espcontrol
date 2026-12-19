@@ -1971,25 +1971,13 @@ script:
                                                  id(network_status_button));
                 network_status_hide_modal();
                 refresh_screensaver_fullscreen(id(clock_screensaver), id(dim_screensaver_touch_guard));
-                #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
-                // The inactive framebuffer can be cleared directly. Avoid sending
-                // the solid black margins through LVGL's software rotation path.
-                auto *display = id(main_lvgl).get_disp();
-                const bool partial_clock = !id(main_lvgl).is_paused() &&
-                    lv_scr_act() == id(main_page)->obj && lv_display_is_invalidation_enabled(display) &&
-                    id(my_display).prepare_clock_frame();
-                if (partial_clock) lv_display_enable_invalidation(display, false);
-                #endif
                 espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);
                 lv_obj_move_foreground(id(clock_screensaver));
                 #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
                 espcontrol::clock_screen_cover().cover(id(main_page)->obj);
-                if (partial_clock) {
-                  lv_obj_update_layout(id(clock_screensaver));
-                  lv_display_enable_invalidation(display, true);
-                  for (auto *widget : {id(clock_label), id(clock_date_label), id(screensaver_sensor_reading)}) {
-                    lv_obj_invalidate(widget);
-                  }
+                if (!id(main_lvgl).is_paused() && espcontrol::clock_screen_cover().covers(id(main_page)->obj) &&
+                    lv_display_is_invalidation_enabled(id(main_lvgl).get_disp()) && id(my_display).prepare_clock_frame()) {
+                  espcontrol::clock_screen_cover().invalidate_content(id(clock_screensaver));
                 }
                 #endif
                 // Commit the black clock frame while the current UI brightness
