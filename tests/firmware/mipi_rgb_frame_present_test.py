@@ -14,7 +14,7 @@ code = r'''
 #include "frame_buffer_pair.h"
 #include "rgb_photo_blend.h"
 #include <cstdlib>
-#define ESP_LOGD(...)
+#define ESP_LOGD(...) static_cast<void>(0)
 #define ESP_LOGI(...)
 #define ESP_LOGW(...)
 using std::size_t;
