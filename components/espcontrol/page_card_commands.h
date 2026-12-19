@@ -8,7 +8,6 @@
 #include "page_confirmation_policy.h"
 #include "page_entity_state_runtime.h"
 #include "page_media_state_runtime.h"
-#include "page_modal_admission.h"
 #include "page_renderer_runtime.h"
 #include "page_timer_runtime.h"
 #include "page_toggle_state.h"
@@ -300,8 +299,6 @@ class PageCardCommands final : public PageRuntimeResources {
     if (type == "webhook") return PageCardCommandKind::WEBHOOK;
     if (type == "internal" || type == "gpio_relay") return PageCardCommandKind::RELAY;
     if (type == "local" || (type == "action" && mode == "local")) return PageCardCommandKind::LOCAL;
-    if (type == "light_control" && admission::light_tap_toggle(entity, store.field(card, CardField::OPTIONS)))
-      return PageCardCommandKind::TOGGLE;
     if (type.empty() || type == "light_switch")
       return entity.size() > 7 && entity.substr(0, 7) == "button." ? PageCardCommandKind::BUTTON
                                                                    : PageCardCommandKind::TOGGLE;

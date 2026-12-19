@@ -626,13 +626,11 @@ inline std::string light_control_card_options_normalized(const std::string &opti
   std::string tabs = normalize_light_control_tabs_value(
     cfg_option_value(options, LIGHT_CONTROL_TABS_OPTION));
   std::string out = card_supporting_information_options("light_control", options);
-  if (cfg_option_value(options, "light_tap") == "toggle") {
+  const auto hold = cfg_option_value(options, "light_hold");
+  if (light_control_tab_token_valid(hold) &&
+      ("|" + tabs + "|").find("|" + hold + "|") != std::string::npos) {
     if (!out.empty()) out += ',';
-    out += "light_tap=toggle";
-    const auto hold = cfg_option_value(options, "light_hold");
-    if (light_control_tab_token_valid(hold) &&
-        ("|" + tabs + "|").find("|" + hold + "|") != std::string::npos)
-      out += ",light_hold=" + hold;
+    out += "light_hold=" + hold;
   }
   if (tabs != card_runtime_light_control_tabs_default()) {
     if (!out.empty()) out += ',';

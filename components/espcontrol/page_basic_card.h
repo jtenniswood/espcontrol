@@ -110,9 +110,9 @@ struct BasicCardDefinition {
     bool show_status;
     bool screensaver_on_lock;
     bool escaped_newlines;
-    bool light_tap_toggle;
+    bool light_hold;
   };
-  bool toggles_light_on_tap() const { return kind == BasicCardKind::LIGHT && light_tap_toggle; }
+  bool has_light_hold() const { return kind == BasicCardKind::LIGHT && light_hold; }
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.

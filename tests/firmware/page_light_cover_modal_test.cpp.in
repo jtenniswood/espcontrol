@@ -61,24 +61,24 @@ bool slider_parse_light_brightness_pct(esphome::StringRef value,int &out){if(!sl
 
 void test_light_hold_tabs() {
   LightControlCtx ctx;
-  ctx.from_light_card = true;
+  ctx.light_held = true;
   for (const auto &item : {std::pair{"power", LightControlTab::POWER},
                            std::pair{"brightness", LightControlTab::BRIGHTNESS},
                            std::pair{"temperature", LightControlTab::TEMPERATURE},
                            std::pair{"color", LightControlTab::COLOR}}) {
-    ctx.options = light_control_card_options_normalized(std::string("light_tap=toggle,light_hold=") + item.first);
+    ctx.options = light_control_card_options_normalized(std::string("light_hold=") + item.first);
     assert(light_control_opening_tab(&ctx) == item.second);
   }
-  ctx.options = "light_tap=toggle,light_hold=power,light_tabs=brightness%7Cpower";
+  ctx.options = "light_hold=power,light_tabs=brightness%7Cpower";
   assert(light_control_opening_tab(&ctx) == LightControlTab::POWER);
-  ctx.from_light_card = false;
+  ctx.light_held = false;
   assert(light_control_opening_tab(&ctx) == LightControlTab::BRIGHTNESS);
-  ctx.from_light_card = true;
-  ctx.options = "light_tap=toggle,light_hold=color,light_tabs=brightness%7Cpower";
+  ctx.light_held = true;
+  ctx.options = "light_hold=color,light_tabs=brightness%7Cpower";
   assert(light_control_opening_tab(&ctx) == LightControlTab::BRIGHTNESS);
-  assert(light_control_card_options_normalized(ctx.options) == "light_tap=toggle,light_tabs=brightness%7Cpower");
-  assert(light_control_card_options_normalized("light_hold=brightness").empty());
-  ctx.options = "light_tap=toggle,light_tabs=color%7Ctemperature";
+  assert(light_control_card_options_normalized(ctx.options) == "light_tabs=brightness%7Cpower");
+  assert(light_control_card_options_normalized("light_tap=toggle,light_hold=brightness") == "light_hold=brightness");
+  ctx.options = "light_tabs=color%7Ctemperature";
   assert(light_control_opening_tab(&ctx) == LightControlTab::COLOR);
 }
 

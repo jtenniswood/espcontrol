@@ -5325,17 +5325,6 @@
             "omitDefault": true
           },
           {
-            "name": "light_tap",
-            "label": "Tap action",
-            "kind": "choice",
-            "values": [
-              "controls",
-              "toggle"
-            ],
-            "defaultValue": "controls",
-            "omitDefault": true
-          },
-          {
             "name": "light_hold",
             "label": "Long press action",
             "kind": "choice",
@@ -5398,7 +5387,6 @@
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
             "supporting_information",
-            "light_tap",
             "light_hold",
             "light_tabs"
           ],

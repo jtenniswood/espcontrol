@@ -8,7 +8,6 @@
   ],
   "options": [
     {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "brightness", "temperature", "power"], "defaultValue": "brightness", "omitDefault": true},
-    {"name": "light_tap", "label": "Tap action", "kind": "choice", "values": ["controls", "toggle"], "defaultValue": "controls", "omitDefault": true},
     {"name": "light_hold", "label": "Long press action", "kind": "choice", "values": ["controls", "power", "brightness", "temperature", "color"], "defaultValue": "controls", "omitDefault": true},
     {
       "name": "light_tabs",
@@ -59,7 +58,6 @@
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
       "supporting_information",
-      "light_tap",
       "light_hold",
       "light_tabs"
     ],

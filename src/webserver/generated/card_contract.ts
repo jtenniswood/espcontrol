@@ -2802,17 +2802,6 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "omitDefault": true
       },
       {
-        "name": "light_tap",
-        "label": "Tap action",
-        "kind": "choice",
-        "values": [
-          "controls",
-          "toggle"
-        ],
-        "defaultValue": "controls",
-        "omitDefault": true
-      },
-      {
         "name": "light_hold",
         "label": "Long press action",
         "kind": "choice",
@@ -2875,7 +2864,6 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
         "supporting_information",
-        "light_tap",
         "light_hold",
         "light_tabs"
       ],
@@ -5828,7 +5816,6 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "lawn_mower_mode": "lawn_mower_mode",
   "light_hold": "light_hold",
   "light_tabs": "light_tabs",
-  "light_tap": "light_tap",
   "lock_mode": "lock_mode",
   "media_cover_art": "media_cover_art",
   "media_display": "media_display",

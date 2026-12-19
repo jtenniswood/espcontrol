@@ -182,7 +182,7 @@ struct Fixture {
       assert(w.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()), cards[i].size()) ==
              PanelConfigStatus::OK);
     const std::string child =
-        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle|cover,cover.input,Cover,Auto,Auto,modal,,"
+        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3Dbrightness|cover,cover.input,Cover,Auto,Auto,modal,,"
         ",|fan_control,fan.input,Fan,Auto,Auto,,,,|fan_direction,fan.input,Direction,Auto,Auto,,,,|option_"
         "select,select.input,Option,Auto,Auto,,,,";
     assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
@@ -916,6 +916,7 @@ template<size_t Slots>struct Actions {
   }
   bool locked{false}, lock_screensaver{false};
   size_t locks{0};
+  size_t light_holds{0};
   size_t confirmations{0};
   uint32_t confirmation_connection{0};
   bool confirmation_current{false};
@@ -936,6 +937,7 @@ template<size_t Slots>struct Actions {
   PageBasicActions callbacks() {
     auto result =
         PageBasicActions{this, icon, valid, toggle, open, back, climate, action, action, action, media, seek};
+    result.light_hold = [](void* owner, PageBindingToken) { ++static_cast<Actions*>(owner)->light_holds; };
     result.bound = bound;
     result.screen_locked = [](void* owner) { return static_cast<Actions*>(owner)->locked; };
     result.screen_lock = [](void* owner, PageBindingToken token, bool saver) {
@@ -7598,26 +7600,26 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles + 1 && actions.commands == controls);
+      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 0);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(400);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
-      assert(actions.commands == controls + 1);
+      assert(actions.commands == controls + 1 && actions.light_holds == 1);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       lv_obj_send_event(light, LV_EVENT_RELEASED, nullptr);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles + 1 && actions.commands == controls + 1);
+      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 1);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(600);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == controls + 2);
+      assert(actions.commands == controls + 1 && actions.light_holds == 2);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_obj_send_event(light, LV_EVENT_PRESS_LOST, nullptr);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       reconnect();
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles + 1 && actions.commands == controls + 2);
+      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 2);
     }
     for (size_t slot = 2; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;

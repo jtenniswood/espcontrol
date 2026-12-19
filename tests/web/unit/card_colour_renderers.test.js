@@ -190,39 +190,33 @@ test("Action mode changes keep the colour while clearing obsolete mode options",
   }
 });
 
-test("All Controls tap action preserves tabs and colour when changed and reopened", () => {
+test("All Controls keeps default taps and preserves tabs and colour when changed and reopened", () => {
   const e = editor();
   const previousDocument = global.document;
   global.document = e.document;
   try {
     const options = "light_tabs=brightness%7Cpower,card_off_color=FFEC16";
-    const button = { type: "light_control", entity: "light.living_room", options };
+    const button = { type: "light_control", entity: "light.living_room", options: "light_tap=toggle," + options };
     const panel = element();
     e.helpers.renderCardIconPair = () => {};
     const render = () => e.registry.definitions.light_control.renderSettings(panel, button, 1, e.helpers);
     render();
-    const tap = e.inputs["test-light-tap"];
+    assert.equal(e.inputs["test-light-tap"], undefined);
+    assert.equal(button.options, options);
     const hold = e.inputs["test-light-hold"];
-    assert.equal(tap.value, "controls");
-    assert.equal(panel.children[1].style.display, "none");
-    tap.value = "toggle";
-    tap.listeners.change();
-    assert.equal(panel.children[1].style.display, "");
     assert.equal(hold.value, "controls");
     assert.deepEqual(hold.options.map(entry => entry[0]), ["controls", "brightness", "power"]);
-    assert.equal(e.saved.options, "light_tap=toggle," + options);
     hold.value = "power";
     hold.listeners.change();
-    assert.equal(e.saved.options, "light_tap=toggle,light_hold=power," + options);
+    assert.equal(e.saved.options, "light_hold=power," + options);
     render();
     assert.equal(e.inputs["test-light-hold"].value, "power");
-    const reopened = e.inputs["test-light-tap"];
-    assert.equal(reopened.value, "toggle");
+    const reopened = e.inputs["test-light-hold"];
     const tabs = loadTypescriptTest("src/webserver/application/config_modal_tab_options.ts")
       .createConfigModalTabOptionsFeature({ document: e.document, renderButtonSettings() {} });
     const copy = { ...button };
     tabs.setLightControlTabs(copy, ["brightness"]);
-    assert.equal(copy.options, "light_tap=toggle,light_tabs=brightness,card_off_color=FFEC16");
+    assert.equal(copy.options, "light_tabs=brightness,card_off_color=FFEC16");
     reopened.value = "controls";
     reopened.listeners.change();
     assert.equal(e.saved.options, options);

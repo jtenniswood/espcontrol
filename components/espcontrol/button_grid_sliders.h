@@ -272,7 +272,7 @@ struct LightControlCtx {
   int kelvin_max = 6500;
   bool available = true;
   bool on = false;
-  bool from_light_card = false;
+  bool light_held = false;
   bool color_modes_known = false;
   bool rgb_color_supported = true;
   bool updating_slider = false;
@@ -402,7 +402,7 @@ inline LightControlTab light_control_first_visible_tab(LightControlCtx *ctx) {
 
 inline LightControlTab light_control_opening_tab(LightControlCtx *ctx) {
   LightControlTab target;
-  if (ctx && ctx->from_light_card && cfg_option_value(ctx->options, "light_tap") == "toggle" &&
+  if (ctx && ctx->light_held &&
       light_control_tab_from_token(cfg_option_value(ctx->options, "light_hold"), target) &&
       light_control_tab_visible(ctx, target))
     return target;

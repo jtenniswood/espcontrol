@@ -115,6 +115,7 @@ struct PageBasicActions {
   void (*screen_lock)(void*, PageBindingToken, bool screensaver_on_lock){nullptr};
   // Optional pooled device route. Admission only; never send from this callback.
   void (*device)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
+  void (*light_hold)(void*, PageBindingToken){nullptr};
   void (*slider_toggle)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
 };
 inline const lv_style_transition_dsc_t *page_basic_push_transition() {
@@ -3156,7 +3157,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     // A hold consumes the same press token as a tap. Check CLICKED too in
     // case the threshold passed between the last input sample and release.
     if ((code == LV_EVENT_PRESSING || code == LV_EVENT_CLICKED) && shell->definition &&
-        shell->definition->definition.toggles_light_on_tap() && same(shell->pressed, shell->token) &&
+        shell->definition->definition.has_light_hold() && same(shell->pressed, shell->token) &&
         lv_tick_elaps(shell->light_press_ms) >= 400) {
       port->click(*shell, true);
       return;
@@ -3234,7 +3235,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell->definition &&
         has_pressed_color(shell->definition->definition))
       port->paint(shell->index, shell->token);
-    if (shell->definition && shell->definition->definition.toggles_light_on_tap()) {
+    if (shell->definition && shell->definition->definition.has_light_hold()) {
       shell->light_press_ms = lv_tick_get();
       return;
     }
@@ -3262,8 +3263,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (definition.ha_input && !timer_card(*shell) &&
         shell->button_press_connection != port->state_.connection_generation())
       return;
-    if (definition.toggles_light_on_tap() && !held) {
-      if (port->actions_.toggle) port->actions_.toggle(port->actions_.owner, origin, definition.entity);
+    if (held && definition.has_light_hold() && port->actions_.light_hold) {
+      port->actions_.light_hold(port->actions_.owner, origin);
       return;
     }
     if (definition.confirmation) {
