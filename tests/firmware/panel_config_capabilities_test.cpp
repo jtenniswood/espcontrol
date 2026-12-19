@@ -19,6 +19,7 @@ int main() {
                           capabilities.data(), capabilities.size(),
                           &capabilities_size) &&
                       capabilities_size > 0 &&
+                      std::strstr(capabilities.data(), "\"card_messages\":true") != nullptr &&
                       std::strstr(capabilities.data(), "\"max_record_body_bytes\":4096") != nullptr &&
                       std::strstr(capabilities.data(), "\"max_durable_document_bytes\":0") != nullptr &&
                       std::strstr(capabilities.data(), "\"clock_bar\":{\"version\":1,\"date\":true,\"date_parts\":true}") != nullptr &&

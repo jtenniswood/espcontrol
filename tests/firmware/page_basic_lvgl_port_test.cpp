@@ -281,7 +281,7 @@ struct Fixture {
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
                                         std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
     const std::string cards[] = {";Modes;Auto;Auto;indicator;;subpage;;",
-                                 "select.room;;Auto;Auto;;;option_select;;", ";;;;sensor.temp;°C;sensor;1;"};
+                                 "select.room;;Auto;Auto;;;option_select;;", ";;;;sensor.temp;°C;sensor;1;tid=1111111111111111"};
     for (size_t i = 0; i < 3; ++i)
       assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
                                   cards[i].size()) == PanelConfigStatus::OK);
@@ -306,11 +306,11 @@ struct Fixture {
     const std::string cards[] = {";Modes;Auto;Auto;indicator;;subpage;;",
                                  "fan.room;;Auto;Auto;;;fan_switch;;",
                                  "fan.room;;Auto;Auto;;;fan_oscillate;;",
-                                 "fan.room;Fan power;Auto;Auto;;;fan_switch;;supporting_information=status"};
+                                 "fan.room;Fan power;Auto;Auto;;;fan_switch;;supporting_information=status,tid=aaaaaaaaaaaaaaaa"};
     for (size_t i = 0; i < std::size(cards); ++i)
       assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
                                   cards[i].size()) == PanelConfigStatus::OK);
-    const std::string child = "~B,1,2|B,fan.room,,Auto,Auto,,,,|O,fan.room,,Auto,Auto,,,,";
+    const std::string child = "~B,1,2|B,fan.room,,Auto,Auto,,,,tid=bbbbbbbbbbbbbbbb|O,fan.room,,Auto,Auto,,,,";
     assert(writer.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
            PanelConfigStatus::OK);
     const std::string key = "button_order", order = "1,2,3,4";
@@ -564,7 +564,7 @@ struct Fixture {
                                         std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
     const std::string cards[] = {
         ";Levels;Auto;Auto;indicator;;subpage;;", "fan.room;Fan;Auto;Lightbulb;;;fan_speed;;",
-        "light.room;Light;Auto;Auto;;;light_brightness;;", "cover.room;Position;Auto;Auto;;;cover;;",
+        "light.room;Light;Auto;Auto;;;light_brightness;;tid=2222222222222222", "cover.room;Position;Auto;Auto;;;cover;;",
         "cover.room;Tilt;Auto;Auto;tilt;;cover;;"};
     for (size_t i = 0; i < 5; ++i)
       assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
@@ -1677,6 +1677,21 @@ void option_select_profile(const DeviceUiLimits& limits) {
            lv_label_get_long_mode(widgets[1].value) == LV_LABEL_LONG_DOT);
     assert(!lv_obj_has_flag(widgets[1].icon, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_state(widgets[1].button, LV_STATE_CHECKED));
+    const auto resolve = [&](auto id, auto &card) { return port.resolve_message(id, card); };
+    const auto title_y = lv_obj_get_style_y(widgets[2].label, LV_PART_MAIN);
+    assert(std::string_view(port.messages.set("card_1111111111111111", "Heating", 0, 0, resolve)) == "ok");
+    renderer.refresh();
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[2].icon)) == "Heating");
+    assert(std::string_view(lv_label_get_text(widgets[2].value)) == "21.5");
+    subscriptions.send("sensor.temp", "", "22.5");
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[2].value)) == "22.5");
+    assert(std::string_view(port.messages.set("card_1111111111111111", "", 0, 0, resolve)) == "ok");
+    renderer.refresh();
+    renderer.update_visible();
+    assert(lv_obj_has_flag(widgets[2].icon, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_y(widgets[2].label, LV_PART_MAIN) == title_y);
     click(widgets[1].button);
     assert(actions.commands == 1 && renderer.valid(actions.last));
     const auto child = fixture.store.card(0)->target;
@@ -1805,7 +1820,17 @@ void fan_status_profile(const DeviceUiLimits& limits) {
     assert(std::string_view(lv_label_get_text(widgets[1].label)) == "Bedroom");
     assert(std::string_view(lv_label_get_text(widgets[2].label)) == "Bedroom");
     assert(!updates.state_changed());
+    const auto resolve = [&](auto id, auto &card) { return port.resolve_message(id, card); };
+    assert(std::string_view(port.messages.set("card_aaaaaaaaaaaaaaaa", "Boost", 1, 0, resolve)) == "ok");
+    assert(std::string_view(port.messages.set("card_bbbbbbbbbbbbbbbb", "Hidden", 0, 0, resolve)) == "ok");
+    renderer.refresh();
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[3].value)) == "Boost");
     subscriptions.send("fan.room", "", "off");
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[3].value)) == "Boost");
+    assert(port.messages.expire(1000));
+    renderer.refresh();
     renderer.update_visible();
     assert(std::string_view(lv_label_get_text(widgets[3].value)) == "Off");
     subscriptions.send("fan.room", "", "on");
@@ -1822,6 +1847,7 @@ void fan_status_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     lv_obj_send_event(widgets[1].button, LV_EVENT_CLICKED, nullptr);
     assert(actions.commands == 3 && !renderer.valid(old));
+    assert(std::string_view(lv_label_get_text(widgets[1].value)) == "Hidden");
     fan_status_tick += 2999;
     renderer.update_visible();
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "On") == 0);
@@ -5188,6 +5214,21 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     for (size_t slot = 1; slot <= 4; ++slot)
       assert(!lv_obj_has_state(widgets[slot].button, LV_STATE_CHECKED));
     assert(lv_slider_get_value(widgets[1].slider) == 0 && lv_slider_get_value(widgets[2].slider) == 50);
+    const auto resolve = [&](auto id, auto &card) { return port.resolve_message(id, card); };
+    assert(std::string_view(port.messages.set("card_2222222222222222", "Soon", 1, 0, resolve)) == "ok");
+    renderer.refresh();
+    renderer.update_visible();
+    subscriptions.send("light.room", "brightness", "166");
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[2].value)) == "Soon");
+    assert(lv_slider_get_value(widgets[2].slider) == 65);
+    assert(port.messages.expire(1000));
+    renderer.refresh();
+    renderer.update_visible();
+    assert(std::string_view(lv_label_get_text(widgets[2].value)) == "65%");
+    subscriptions.send("light.room", "brightness", "128");
+    renderer.update_visible();
+    lv_obj_update_layout(page);
     percent_geometry_reference(widgets[1], 0, false);
     subscriptions.send("fan.room", "", "on");
     renderer.update_visible();

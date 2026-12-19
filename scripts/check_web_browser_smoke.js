@@ -429,6 +429,7 @@ async function installRoutes(context, slug, options = {}) {
             date_parts: options.clockBarState.datePartsSupported } : undefined,
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
+            card_messages: nativeState.cardMessages,
             preserves_inactive_records: nativeState.preservesInactiveRecords,
             max_record_body_bytes: nativeState.maxRecordBodyBytes, max_v2_document_bytes: 524288,
             max_durable_document_bytes: nativeState.maxDurableDocumentBytes,
@@ -11650,10 +11651,52 @@ async function assertEditableClockBar(browser, testCase) {
   } finally { await context.close(); }
 }
 
+async function assertCardMessages(browser, testCase) {
+  const nativeState = nativeConfigState(testCase.slug);
+  nativeState.cardMessages = true;
+  const identityState = { posts: [], info: {
+    name: "Kitchen", friendly_name: "Kitchen", hostname: "kitchen-b2c3",
+    mac_suffix: "b2c3", ip_address: "192.168.1.25", restart_required: false,
+  } };
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  await installRoutes(context, testCase.slug, { nativeState, identityState });
+  try {
+    const page = await context.newPage();
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => { window.copied = text; } } });
+    });
+    const open = async () => {
+      await page.locator('.sp-main [data-slot="2"]').getByText("Energy", { exact: true }).waitFor();
+      await page.locator('.sp-main [data-slot="2"]').click();
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await page.locator("#sp-inp-advanced").click();
+      const input = page.locator("#sp-inp-card-id");
+      assert(await input.evaluate(el => el.readOnly));
+      return input.inputValue();
+    };
+    await page.goto(`http://espcontrol.test/${testCase.slug}`);
+    const id = await open();
+    assert.match(id, /^card_[0-9a-f]{16}$/);
+    await page.getByRole("button", { name: "Copy action YAML" }).click();
+    await page.waitForFunction(() => window.copied);
+    const yaml = await page.evaluate(() => window.copied);
+    assert(yaml.includes("esphome.kitchen_b2c3_set_card_sublabel") && yaml.includes(id));
+    await page.locator(".sp-settings-modal .sp-save-btn").click();
+    await page.locator(".sp-settings-overlay.sp-visible").waitFor({ state: "hidden" });
+    assert(nativeState.document.buttons[2].includes("tid=" + id.slice(5)));
+    await page.reload();
+    assert.equal(await open(), id);
+  } finally { await context.close(); }
+}
+
 (async function main() {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
   try {
+    if (process.env.ESPCONTROL_CARD_MESSAGES_ONLY === "1") {
+      await assertCardMessages(browser, ACTIVE_CASES[0]);
+      return;
+    }
     if (process.env.ESPCONTROL_ENTITY_PICKER_ONLY === "1") {
       const testCase = ACTIVE_CASES.find(testCase => testCase.exerciseInteractions) || ACTIVE_CASES[0];
       await assertEntityPickerSavesIds(browser, testCase);
@@ -11921,6 +11964,7 @@ async function assertEditableClockBar(browser, testCase) {
       await assertNestedWriterLimits(browser,testCase);
       await assertNestedDurableByteLimit(browser,testCase);
     }
+    await assertCardMessages(browser, ACTIVE_CASES[0]);
     await assertHomeAssistantArtworkWithoutEvents(browser);
     await assertHostedCompatibility(browser);
     await assertFirmwareReleaseChannel(browser);

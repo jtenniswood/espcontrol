@@ -26,6 +26,7 @@
 #include "light_temperature_color.h"
 #include "button_grid_card_sublabel.h"
 #include "page_basic_card.h"
+#include "card_messages.h"
 #include "page_cover_art_frame.h"
 #include "page_cover_art_view.h"
 #include "page_forecast_frame.h"
@@ -510,6 +511,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       for(CardId card=p->first_card;card<p->first_card+p->card_count;++card) {
         BasicCardDefinition view;
         if (!prepare_basic_card(store, card, view, &strings, relay_)) return false;
+        if (!CardMessages::identity(store.field(*store.card(card), CardField::OPTIONS)).empty()) {
+          number_capacity = std::max(number_capacity, CardMessages::max_bytes + 1);
+          numeric_sublabel_capacity = std::max(numeric_sublabel_capacity, CardMessages::max_bytes + 1);
+        }
         if (view.confirmation && !actions_.confirmation) return false;
         if (view.kind == BasicCardKind::WIFI_QR) {
           if (!actions_.wifi_qr || !actions_.bound) return false;
@@ -904,10 +909,31 @@ class PageBasicLvglPort final:public PageRendererPort {
     return true;
   }
   void discard_prepared()override{release(staged_);}
+  CardMessages messages;
+  const char *resolve_message(std::string_view key, CardId &result) {
+    CardId match = NO_CARD;
+    for (PageId page = 0; page < store_.page_count(); ++page) {
+      for (const auto card : store_.page(page)->runtime_cards()) {
+        if (CardMessages::identity(store_.field(*store_.card(card), CardField::OPTIONS)) != key) continue;
+        if (match != NO_CARD) return "ambiguous_card";
+        match = card;
+      }
+    }
+    if (match == NO_CARD) return "unknown_card";
+    const auto &d = prepared(active_)[match].definition;
+    if (store_.field(*store_.card(match), CardField::TYPE) == "screensaver" ||
+        media_text(d.kind) || d.kind == BasicCardKind::EMPTY || d.kind == BasicCardKind::FORECAST ||
+        d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR || (d.kind == BasicCardKind::WIFI_QR && d.qr_tile) ||
+        d.kind == BasicCardKind::FLIGHTS || d.kind == BasicCardKind::SCREEN_LOCK)
+      return "unsupported_layout";
+    result = match;
+    return nullptr;
+  }
   void activate_prepared(const PageStore &store)override {
     if(!staged_.arena)return;
     // PageRendererRuntime has invalidated/unbound old shells before this call.
     detach_text();release(active_);active_=staged_;staged_={};store_=store;
+    messages.reload([this](auto key, auto &card) { return resolve_message(key, card); });
   }
   void retire_active()override {
     if(!active_.arena)return;
@@ -1300,10 +1326,16 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool slider_value = definition.supporting_information != BasicSupportingInformation::HIDE &&
         ((percent_value && !definition.hide_sublabel) || definition.kind == BasicCardKind::NUMBER_SLIDER ||
          definition.kind == BasicCardKind::LIGHT_TEMPERATURE);
-    const auto supporting_text = value.supporting_text();
-    const bool numeric_sublabel = number && value.numeric && !supporting_text.empty() &&
-                                  uses_numeric_sublabel(definition);
+    const auto message = s.cell.back ? std::string_view{} : messages.get(token.card);
+    const auto supporting_text = message.empty() ? value.supporting_text() : message;
+    const bool numeric_sublabel = number && !supporting_text.empty() &&
+                                  (!message.empty() || (value.numeric && uses_numeric_sublabel(definition)));
     const bool text_reading = !supporting_text.empty() && !numeric_sublabel;
+    const bool leaving_numeric = s.numeric_sublabel && !numeric_sublabel;
+    if (leaving_numeric) {
+      restore_label(w.icon, s.icon_layout);
+      lv_obj_set_style_text_opa(w.icon, LV_OPA_COVER, LV_PART_MAIN);
+    }
     if(definition.kind==BasicCardKind::MEDIA_POSITION||(now_playing&&definition.media.progress))position_feedback(s,value);
     if (definition.kind == BasicCardKind::PERCENT_SLIDER) percent_feedback(s, value);
     if (definition.kind == BasicCardKind::NUMBER_SLIDER) number_feedback(s, value);
@@ -1316,10 +1348,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     for(const auto selector:{static_cast<lv_style_selector_t>(LV_PART_MAIN),
          static_cast<lv_style_selector_t>(LV_PART_MAIN)|static_cast<lv_style_selector_t>(LV_STATE_CHECKED)})
       lv_obj_set_style_transition(w.button,definition.push_feedback?page_basic_push_transition():page_basic_no_transition(),selector);
-    write(w.unit,s.unit,active_.unit_capacity,value.unit);
+    write(w.unit,s.unit,active_.unit_capacity, message.empty() || numeric_sublabel ? value.unit : std::string_view{});
     if(now_playing){const char* empty="";if(lv_label_get_text(w.value)!=empty)lv_label_set_text_static(w.value,empty);}
     else {
-      if (percent_value && slider_value) write_percent_sublabel(s, value.percent_slider);
+      if (message.empty() && percent_value && slider_value) write_percent_sublabel(s, value.percent_slider);
       else write(w.value, s.number, active_.number_capacity,
                  text_reading ? supporting_text :
                  (value.numeric || slider_value) ? std::string_view(value.number) : std::string_view{});
@@ -1351,7 +1383,12 @@ class PageBasicLvglPort final:public PageRendererPort {
                     (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.kind == MediaActionKind::CONTROL_MODAL) ||
                     (definition.kind == BasicCardKind::MEDIA_ACTION && definition.media.kind == MediaActionKind::PLAYLIST) ||
                     definition.hide_sublabel || definition.supporting_information == BasicSupportingInformation::HIDE;
-    if (was_stacked && !s.stacked_reading) {
+    if ((was_stacked || leaving_numeric) && !s.stacked_reading) {
+      lv_obj_align(w.sensor_container, s.sensor_align, s.sensor_x, s.sensor_y);
+      lv_obj_set_style_text_font(w.unit, token.page && theme_.child_unit_font ? theme_.child_unit_font : s.unit_font, LV_PART_MAIN);
+      lv_obj_set_style_pad_bottom(w.unit, s.unit_bottom_padding, LV_PART_MAIN);
+      for (auto *reading : {w.value, w.unit})
+        lv_obj_set_style_text_opa(reading, LV_OPA_COVER, LV_PART_MAIN);
       lv_obj_align(w.label, s.label_layout.align, s.label_layout.x, s.label_layout.y);
       lv_obj_set_width(w.label, s.label_layout.width);
       lv_obj_set_style_max_height(w.label, s.title_max_height, LV_PART_MAIN);
@@ -2261,7 +2298,7 @@ class PageBasicLvglPort final:public PageRendererPort {
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
     percent_feedback(shell, value);
-    if (!shell.definition->definition.hide_sublabel &&
+    if (messages.get(shell.token.card).empty() && !shell.definition->definition.hide_sublabel &&
         shell.definition->definition.supporting_information != BasicSupportingInformation::HIDE)
       write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
@@ -2765,7 +2802,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_obj_set_style_radius(w.forecast, lv_obj_get_style_radius(w.button, LV_PART_MAIN), LV_PART_MAIN);
     lv_obj_set_style_clip_corner(w.forecast, true, LV_PART_MAIN);
     lv_obj_move_background(w.forecast);
-    shell.stacked_reading = ready && (surface.policy.age_seconds != UINT32_MAX ||
+    const auto message = messages.get(shell.token.card);
+    shell.stacked_reading = ready && (!message.empty() || surface.policy.age_seconds != UINT32_MAX ||
                                      d.supporting_information == BasicSupportingInformation::IMAGE_AGE);
     shell.bound_title = shell.stacked_reading;
     if (!shell.stacked_reading) {
@@ -2812,7 +2850,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         ellipsize(w.value);
         ellipsize(w.label);
         write(w.unit, shell.unit, active_.unit_capacity, {});
-        write(w.value, shell.number, active_.number_capacity, age);
+        write(w.value, shell.number, active_.number_capacity, message.empty() ? std::string_view(age) : message);
         lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
         position_reading_title(shell);

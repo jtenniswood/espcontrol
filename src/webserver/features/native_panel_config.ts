@@ -1,3 +1,4 @@
+import { prepareCardIds } from "../model/card_identity";
 import {
   PANEL_CONFIG_DOCUMENT_VERSION,
   PANEL_CONFIG_MAX_RECORD_BODY_BYTES,
@@ -65,6 +66,7 @@ interface Capabilities {
     max_navigation_depth?: unknown;
     writable_navigation_depth?: unknown;
     durable_document_version?: unknown;
+    card_messages?: unknown;
     preserves_inactive_records?: unknown;
   };
 }
@@ -118,6 +120,8 @@ export class NativePanelConfigClient {
   private v1Available_ = false;
   private maxV2DocumentBytes_ = MAX_V2_DOCUMENT_BYTES;
   private maxDurableDocumentBytes_: number | null = null;
+  private cardMessages_ = false;
+  supportsCardMessages(): boolean { return this.supported_ && this.cardMessages_; }
   private preservesInactiveRecords_ = false;
   private readDepth_ = 1;
   private writeDepth_ = 1;
@@ -183,6 +187,7 @@ export class NativePanelConfigClient {
         this.maxRecordBodyBytes_ = supported && Number.isInteger(limit) && Number(limit) > 1
           ? Math.min(Number(limit), PANEL_CONFIG_MAX_RECORD_BODY_BYTES) : null;
         const configuration = (capabilities as Capabilities | null)?.configuration;
+        this.cardMessages_ = configuration?.card_messages === true;
         this.preservesInactiveRecords_ = supported === true && configuration?.preserves_inactive_records === true;
         // A readable/readonly/newer native contract must not be mistaken for
         // firmware that only stores legacy text entities.
@@ -361,7 +366,8 @@ export class NativePanelConfigClient {
         const currentDocument = this.decodeDocument(input, version);
         const currentDepth = panelPageDocumentDepth(currentDocument);
         if (currentDepth > this.writableNavigationDepth()) return "nested-pages-unavailable";
-        const updated = update(currentDocument, generation);
+        const candidate = update(currentDocument, generation);
+        const updated = this.supportsCardMessages() ? prepareCardIds(candidate) : candidate;
         const updatedDepth = panelPageDocumentDepth(updated);
         if (updatedDepth > this.writableNavigationDepth()) return "nested-pages-unavailable";
         const limit = this.maxRecordBodyBytes_ ?? 2048;

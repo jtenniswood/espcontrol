@@ -452,6 +452,7 @@ public:
     if (!maintenance_ready())
       return;
     Flag guard(running_);
+    if (view_.messages.expire(PageNativeSceneState::now())) refresh_content();
     refresh_palette();
     if (forecast_refresh_requested_) {
       forecast_refresh_requested_ = false;
@@ -782,6 +783,13 @@ public:
     cover_for_request();
   }
   void refresh_chrome() override { chrome_dirty_ = true; }
+  const char *set_card_sublabel(std::string_view id, std::string_view text, int seconds) override {
+    if (!ready() || changing_) return "not_ready";
+    const auto *result = view_.messages.set(id, text, seconds, PageNativeSceneState::now(),
+        [this](auto key, auto &card) { return view_.resolve_message(key, card); });
+    if (std::string_view(result) == "ok") refresh_content();
+    return result;
+  }
   void refresh_content() override {
     if (!stopped_) layout_dirty_ = true;
   }

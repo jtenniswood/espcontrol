@@ -46,6 +46,8 @@ public:
   virtual void display_takeover() = 0;
   virtual void refresh_chrome() = 0;
   // Producer requests are coalesced by the selected application loop.
+  const char *message_status{"not_ready"};
+  virtual const char *set_card_sublabel(std::string_view, std::string_view, int) { return "not_ready"; }
   virtual void refresh_content() {}
   virtual void refresh_weather_forecasts() {}
   // False refreshes image cards and their fresh metadata; true also refreshes

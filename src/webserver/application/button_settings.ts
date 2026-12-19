@@ -1,3 +1,5 @@
+import { copyText } from "./clipboard_text";
+import { messageAction, newTapKey, supportsMessage, tapKey, withTapKey } from "../model/card_identity";
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import { subpageKind } from "./config_subpage_options";
@@ -68,6 +70,8 @@ export function createButtonSettingsFeature(
     preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
+    panelHostname: () => string | undefined,
+    messageSupport: () => boolean,
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -245,6 +249,13 @@ export function createButtonSettingsFeature(
         let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
         const supportingType = b.type;
+        const canMessage = messageSupport() && (supportsMessage(b) ||
+            (isNewDraft && state.settingsDraft!.typeSelected && !b.type));
+        const identity = state.settingsDraft!.cardKey ||= tapKey(b.options) ||
+            (canMessage ? newTapKey() : "");
+        function retainIdentity() {
+            if (identity) b.options = withTapKey(b.options, identity);
+        }
         let addedInformation = additionalSupportingMode(b);
         function retainSupportingInformation() {
             if (b.type === supportingType && addedInformation)
@@ -1168,6 +1179,39 @@ export function createButtonSettingsFeature(
             };
         }
         groupedSettings = groupCardSettingsFields(panel, idPrefix);
+        if (identity && canMessage) {
+            const advanced = disclosureSection("Advanced", idPrefix + "advanced", false);
+            const id = idPrefix + "card-id";
+            const input = textInput(id, "card_" + identity, "");
+            input.readOnly = true;
+            const field = document.createElement("div");
+            field.className = "sp-field";
+            const copy = createActionButton("sp-action-btn", "Copy");
+            copy.addEventListener("click", async () => {
+                if (await copyText(document, input.value)) copy.textContent = "Copied";
+                else { input.focus(); input.select(); }
+            });
+            const yaml = createActionButton("sp-action-btn", "Copy action YAML");
+            yaml.addEventListener("click", async () => {
+                const host = panelHostname();
+                if (!host) return showBanner("Waiting for the display name. Please try again.", "error");
+                if (await copyText(document, messageAction(host, identity))) yaml.textContent = "Copied";
+                else showBanner("Could not copy the action. See the setup guide.", "error");
+            });
+            const guide = document.createElement("a");
+            guide.href = "https://espcontrol.app/guides/card-messages";
+            guide.target = "_blank";
+            guide.rel = "noopener";
+            guide.textContent = "Sublabel setup guide";
+            field.append(fieldLabel("Card ID", id), input, copy, yaml, guide);
+            if (!tapKey(liveButton?.options) || isNewDraft) {
+                const hint = document.createElement("small");
+                hint.textContent = "Save this card before using its ID.";
+                field.appendChild(hint);
+            }
+            advanced.section.appendChild(field);
+            panel.appendChild(advanced.panel);
+        }
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
@@ -1196,6 +1240,7 @@ export function createButtonSettingsFeature(
                 return;
             if (!validateImageCardLimit())
                 return;
+            retainIdentity();
             if (!validateConfigSize())
                 return;
             saveBtn.disabled = true;

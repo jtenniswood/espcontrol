@@ -104,6 +104,7 @@ export interface AppClipboard {
 }
 
 export interface SettingsDraft {
+  cardKey?: string;
   key: string;
   slot: number;
   homeSlot: number | null;

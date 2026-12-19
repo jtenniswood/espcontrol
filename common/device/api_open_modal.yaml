@@ -80,3 +80,18 @@ api:
                 root["next_cursor"] = cursor + result.pages.size();
               else
                 root["next_cursor"] = nullptr;
+    - action: set_card_sublabel
+      supports_response: optional
+      variables:
+        card_id: string
+        message: string
+        duration: int
+      then:
+        - lambda: |-
+            auto *scene = espcontrol::application_scene_navigation();
+            if (scene)
+              scene->message_status = scene->set_card_sublabel(card_id, message, duration);
+        - api.respond:
+            data: !lambda |-
+              auto *scene = espcontrol::application_scene_navigation();
+              root["status"] = scene ? scene->message_status : "not_ready";
