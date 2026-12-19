@@ -714,7 +714,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
        (out.kind == BasicCardKind::CLIMATE && out.climate.number != ClimateCardNumber::ICON)) &&
       !large_numbers_explicitly_disabled(options);
   out.explicit_large =
-      out.kind == BasicCardKind::CLIMATE && cfg_option_token_present(options, "large_numbers");
+      (out.kind == BasicCardKind::CLIMATE && cfg_option_token_present(options, "large_numbers")) ||
+      (out.kind == BasicCardKind::TEXT && cfg_option_enabled(options, SENSOR_LARGE_TEXT_OPTION));
   const auto mode=cfg_option_value(options,"card_active_color");out.theme_active=mode=="theme";
   out.on_pattern = normalize_card_on_pattern(cfg_option_value(options, "on_pattern")) == "stripes";
   auto color=cfg_option_value(options,"card_off_color");

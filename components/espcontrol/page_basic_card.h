@@ -137,6 +137,9 @@ struct BasicCardDefinition {
   }
   bool custom_off{false},custom_on{false},theme_active{false},active_color{false},large_numbers{false};
   bool presence{false}, push_feedback{false}, explicit_large{false}, ha_input{false}, on_pattern{false};
+  // explicit_large means "large numbers requested" on Climate cards and "Large Text" on Text
+  // sensor cards; sharing it keeps the definition within its memory budget.
+  bool large_text() const { return kind == BasicCardKind::TEXT && explicit_large; }
 };
 // Decoded mapping labels/time units are copied once into preparation storage.
 class BasicCardTextSink {
