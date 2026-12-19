@@ -53,6 +53,35 @@ const char *find_icon(const char *){return "i";}
 bool slider_parse_pct(esphome::StringRef value,int &out){auto text=string_ref_limited(value,32);char *end;float x=std::strtof(text.c_str(),&end);if(end==text.c_str()||!std::isfinite(x))return false;out=std::max(0,std::min(100,int(x)));return true;}
 bool slider_parse_light_brightness_pct(esphome::StringRef value,int &out){if(!slider_parse_pct(value,out))return false;return true;}
 // @contexts
+// @production-function light_control_tab_from_token
+// @production-function light_control_visible_tabs
+// @production-function light_control_tab_visible
+// @production-function light_control_first_visible_tab
+// @production-function light_control_opening_tab
+
+void test_light_hold_tabs() {
+  LightControlCtx ctx;
+  ctx.from_light_card = true;
+  for (const auto &item : {std::pair{"power", LightControlTab::POWER},
+                           std::pair{"brightness", LightControlTab::BRIGHTNESS},
+                           std::pair{"temperature", LightControlTab::TEMPERATURE},
+                           std::pair{"color", LightControlTab::COLOR}}) {
+    ctx.options = light_control_card_options_normalized(std::string("light_tap=toggle,light_hold=") + item.first);
+    assert(light_control_opening_tab(&ctx) == item.second);
+  }
+  ctx.options = "light_tap=toggle,light_hold=power,light_tabs=brightness%7Cpower";
+  assert(light_control_opening_tab(&ctx) == LightControlTab::POWER);
+  ctx.from_light_card = false;
+  assert(light_control_opening_tab(&ctx) == LightControlTab::BRIGHTNESS);
+  ctx.from_light_card = true;
+  ctx.options = "light_tap=toggle,light_hold=color,light_tabs=brightness%7Cpower";
+  assert(light_control_opening_tab(&ctx) == LightControlTab::BRIGHTNESS);
+  assert(light_control_card_options_normalized(ctx.options) == "light_tap=toggle,light_tabs=brightness%7Cpower");
+  assert(light_control_card_options_normalized("light_hold=brightness").empty());
+  ctx.options = "light_tap=toggle,light_tabs=color%7Ctemperature";
+  assert(light_control_opening_tab(&ctx) == LightControlTab::COLOR);
+}
+
 struct BtnSlot {lv_obj_t *btn=nullptr,*icon_lbl=nullptr,*text_lbl=nullptr,*sensor_container=nullptr;};
 struct SliderCtx {bool available=true;lv_obj_t *fill=nullptr;};
 const char *slider_icon_off(const std::string &,const std::string &,const std::string &){return "i";}
@@ -421,6 +450,7 @@ int main() {
   auto *display = lv_display_create(480, 480);
   assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
+  test_light_hold_tabs();
   test_controls();
   test_gesture_budget();
   test_deferred_titles();

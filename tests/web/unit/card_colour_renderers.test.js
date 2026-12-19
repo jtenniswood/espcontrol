@@ -12,7 +12,7 @@ function element(value = "") {
     replaceChildren(...children) { this.children = children; },
     querySelector() { return null; },
     addEventListener(name, callback) { this.listeners[name] = callback; },
-    setCustomValidity() {}, setAttribute() {},
+    setCustomValidity() {},
   };
 }
 
@@ -202,16 +202,27 @@ test("All Controls tap action preserves tabs and colour when changed and reopene
     const render = () => e.registry.definitions.light_control.renderSettings(panel, button, 1, e.helpers);
     render();
     const tap = e.inputs["test-light-tap"];
-    const hint = panel.children[0].children[0];
+    const hold = e.inputs["test-light-hold"];
     assert.equal(tap.value, "controls");
-    assert.equal(hint.hidden, true);
+    assert.equal(panel.children[1].style.display, "none");
     tap.value = "toggle";
     tap.listeners.change();
-    assert.equal(hint.hidden, false);
+    assert.equal(panel.children[1].style.display, "");
+    assert.equal(hold.value, "controls");
+    assert.deepEqual(hold.options.map(entry => entry[0]), ["controls", "brightness", "power"]);
     assert.equal(e.saved.options, "light_tap=toggle," + options);
+    hold.value = "power";
+    hold.listeners.change();
+    assert.equal(e.saved.options, "light_tap=toggle,light_hold=power," + options);
     render();
+    assert.equal(e.inputs["test-light-hold"].value, "power");
     const reopened = e.inputs["test-light-tap"];
     assert.equal(reopened.value, "toggle");
+    const tabs = loadTypescriptTest("src/webserver/application/config_modal_tab_options.ts")
+      .createConfigModalTabOptionsFeature({ document: e.document, renderButtonSettings() {} });
+    const copy = { ...button };
+    tabs.setLightControlTabs(copy, ["brightness"]);
+    assert.equal(copy.options, "light_tap=toggle,light_tabs=brightness,card_off_color=FFEC16");
     reopened.value = "controls";
     reopened.listeners.change();
     assert.equal(e.saved.options, options);

@@ -3308,6 +3308,20 @@
           "omitDefault": true
         },
         {
+          "name": "light_hold",
+          "label": "Long press action",
+          "kind": "choice",
+          "values": [
+            "controls",
+            "power",
+            "brightness",
+            "temperature",
+            "color"
+          ],
+          "defaultValue": "controls",
+          "omitDefault": true
+        },
+        {
           "name": "light_tabs",
           "label": "Visible Tabs",
           "kind": "text",
@@ -3357,6 +3371,7 @@
         "canonicalOptionOrder": [
           "supporting_information",
           "light_tap",
+          "light_hold",
           "light_tabs"
         ],
         "optionHook": "normalize_light_control_options"

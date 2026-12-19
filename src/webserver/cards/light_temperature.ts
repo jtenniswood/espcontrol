@@ -329,19 +329,26 @@ export function registerLightTemperatureCardTypes(
             const tap = helpers.selectField("Tap action", helpers.idPrefix + "light-tap", [
                 ["controls", "Open controls"], ["toggle", "Toggle light"],
             ], configOptionValue(b.options, "light_tap") || "controls");
-            const hint = document.createElement("div");
-            hint.className = "sp-field-hint";
-            hint.id = helpers.idPrefix + "light-tap-hint";
-            hint.textContent = "Hold to open all controls.";
-            hint.hidden = tap.select.value !== "toggle";
-            tap.select.setAttribute("aria-describedby", hint.id);
-            tap.field.appendChild(hint);
             panel.appendChild(tap.field);
-            tap.select.addEventListener("change", () => {
-                hint.hidden = tap.select.value !== "toggle";
-                b.options = normalizeLightControlOptions(setConfigOptionValue(b.options, "light_tap", tap.select.value));
+            const tabs = lightControlTabs(b);
+            const definitions = lightControlTabDefinitions();
+            const hold = helpers.selectField("Long press action", helpers.idPrefix + "light-hold", [
+                ["controls", "Open all controls"],
+                ...tabs.map((value: string) => [value, definitions.find((tab: any) => tab.value === value).label]),
+            ], configOptionValue(b.options, "light_hold") || "controls");
+            panel.appendChild(hold.field);
+            const syncHold = () => {
+                hold.field.style.display = tap.select.value === "toggle" ? "" : "none";
+                hold.select.value = configOptionValue(b.options, "light_hold") || "controls";
+            };
+            syncHold();
+            function saveAction(name: string, value: string) {
+                b.options = normalizeLightControlOptions(setConfigOptionValue(b.options, name, value));
                 helpers.saveField("options", b.options);
-            });
+                syncHold();
+            }
+            tap.select.addEventListener("change", () => saveAction("light_tap", tap.select.value));
+            hold.select.addEventListener("change", () => saveAction("light_hold", hold.select.value));
             var cardSettingsDisclosure: any = helpers.disclosureSection("Card Settings", helpers.idPrefix + "light-card-settings", false);
             var cardSettings: any = cardSettingsDisclosure.section;
             helpers.renderCardTextField(cardSettings, b, helpers, LIGHT_FULL_CONTROL_CARD_METADATA.labelField);

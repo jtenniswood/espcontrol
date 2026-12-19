@@ -76,8 +76,12 @@ export function createConfigModalTabOptionsFeature(
     function normalizeLightControlOptions(this: any, options?: any) {
         const tabs = normalizeLightControlTabs(configOptionValue(options, LIGHT_CONTROL_TABS_OPTION));
         let out = normalizeSupportingInformation("light_control", options);
-        if (configOptionValue(options, "light_tap") === "toggle")
+        if (configOptionValue(options, "light_tap") === "toggle") {
             out = setConfigOptionValue(out, "light_tap", "toggle");
+            const hold = configOptionValue(options, "light_hold");
+            if (tabs.includes(hold))
+                out = setConfigOptionValue(out, "light_hold", hold);
+        }
         return preserveCardColorOptions(options, lightControlTabsAreDefault(tabs)
             ? out
             : setConfigOptionValue(out, LIGHT_CONTROL_TABS_OPTION, tabs.join("|")));

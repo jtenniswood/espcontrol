@@ -272,6 +272,7 @@ struct LightControlCtx {
   int kelvin_max = 6500;
   bool available = true;
   bool on = false;
+  bool from_light_card = false;
   bool color_modes_known = false;
   bool rgb_color_supported = true;
   bool updating_slider = false;
@@ -397,6 +398,15 @@ inline uint32_t light_control_swatch_count(LightControlCtx *ctx) {
 inline LightControlTab light_control_first_visible_tab(LightControlCtx *ctx) {
   LightControlVisibleTabs tabs = light_control_visible_tabs(ctx);
   return tabs.count == 0 ? LightControlTab::POWER : tabs.tabs[0];
+}
+
+inline LightControlTab light_control_opening_tab(LightControlCtx *ctx) {
+  LightControlTab target;
+  if (ctx && ctx->from_light_card && cfg_option_value(ctx->options, "light_tap") == "toggle" &&
+      light_control_tab_from_token(cfg_option_value(ctx->options, "light_hold"), target) &&
+      light_control_tab_visible(ctx, target))
+    return target;
+  return light_control_first_visible_tab(ctx);
 }
 
 inline void light_control_ensure_visible_tab(LightControlCtx *ctx) {
@@ -999,7 +1009,7 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   ui.overlay = shell.overlay;
   ui.panel = shell.panel;
   ui.back_btn = shell.close_btn;
-  ui.tab = light_control_first_visible_tab(ctx);
+  ui.tab = light_control_opening_tab(ctx);
   if (!ui.panel) return;
 
   ui.tab_row = control_modal_create_tab_row(ui.panel);

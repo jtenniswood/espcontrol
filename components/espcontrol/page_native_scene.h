@@ -1385,7 +1385,15 @@ private:
                        Environment &e) { return self(o).resolve(t, c, e); }
     PAGE_NATIVE_RESOLVER(climate,
                          espcontrol::cards::ClimateControlDriverEnvironment);
-    PAGE_NATIVE_RESOLVER(light, PageControlModalEnvironment);
+    // Only a card gesture should choose a long-press tab. Remote opens
+    // of the same entity keep the configured tab order.
+    s.light.owner = this;
+    s.light.resolve = [](void *o, PageModalToken t, const ParsedCfg &c, PageControlModalEnvironment &e) {
+      auto &scene = self(o);
+      if (!scene.resolve(t, c, e)) return false;
+      e.from_light_card = t.opening != 0 && scene.origin_.opening == t.opening;
+      return true;
+    };
     PAGE_NATIVE_RESOLVER(cover, PageControlModalEnvironment);
     PAGE_NATIVE_RESOLVER(fan, PageFanControlModalEnvironment);
     PAGE_NATIVE_RESOLVER(fan_preset, PageFanControlModalEnvironment);

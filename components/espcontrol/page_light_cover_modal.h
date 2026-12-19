@@ -10,6 +10,7 @@ struct PageControlModalEnvironment {
   const lv_font_t *option_title_font{nullptr},*option_value_font{nullptr},*option_menu_font{nullptr};
   const lv_font_t *card_icon_font{nullptr},*icon_font{nullptr};
   int width_compensation_percent{100};
+  bool from_light_card{false};
 };
 struct PageLightModalFamily {
   using Context=LightControlCtx;
@@ -23,6 +24,7 @@ struct PageLightModalFamily {
   }
   static bool initialize_context(Context &ctx,const ParsedCfg &config,const Environment &environment) {
     BtnSlot empty{};
+    ctx.from_light_card = environment.from_light_card;
     return create_light_control_context(empty,config,environment.accent_color,environment.number_font,
       environment.label_font,environment.icon_font,environment.width_compensation_percent,&ctx)==&ctx;
   }

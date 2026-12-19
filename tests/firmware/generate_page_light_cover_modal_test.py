@@ -10,8 +10,8 @@ args=parser.parse_args()
 root=Path(__file__).resolve().parents[2]
 source=(root/'components/espcontrol/button_grid_sliders.h').read_text()
 text=Path(__file__).with_name('page_light_cover_modal_test.cpp.in').read_text()
-contexts=[]
-for name in ('LightControlCtx','CoverControlCtx','LightColorPreset'):
+contexts=[re.search(r'^enum class LightControlTab .*?^};',source,re.MULTILINE|re.DOTALL)[0]]
+for name in ('LightControlCtx','CoverControlCtx','LightColorPreset','LightControlVisibleTabs'):
  contexts.append(re.search(r'^struct '+name+r' \{\n.*?^\};',source,re.MULTILINE|re.DOTALL)[0])
 text=text.replace('// @contexts','\n'.join(contexts))
 for name in re.findall(r'// @production-function (\w+)',text):
