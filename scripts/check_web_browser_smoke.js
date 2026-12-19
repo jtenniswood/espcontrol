@@ -57,6 +57,7 @@ function casesFromManifest() {
   const manifest = readManifest();
   const sharedFourInchSquareSlugs = new Set([
     "esp32-p4-86",
+    "esp32-p4-86-v3",
     "guition-esp32-s3-4848s040",
   ]);
   return Object.entries(manifest.devices || {}).map(([slug, device]) => {

@@ -426,6 +426,23 @@ def test_jc1060p470_v3_configuration() -> None:
     assert device[device.index("display:"):] == v2[v2.index("display:"):]
 
 
+def test_p4_86_silicon_revisions() -> None:
+    for slug, sample in (("esp32-p4-86", "true"), ("esp32-p4-86-v3", "false")):
+        root = ROOT / "devices" / slug
+        hardware = (root / "device/device.yaml").read_text()
+        package = (root / "packages.yaml").read_text()
+        build = (ROOT / "builds" / f"{slug}.factory.yaml").read_text()
+        assert f"engineering_sample: {sample}" in hardware
+        assert "flash_size: 32MB" in hardware
+        assert "model: WAVESHARE-P4-86-PANEL" in hardware
+        assert "jd9365_init_sequence:" in hardware
+        assert f'firmware_manifest_slug: "{slug}"' in package
+        assert f"devices/{slug}/packages.yaml" in (root / "esphome.yaml").read_text()
+        assert f"devices/{slug}/esphome.yaml@main" in build
+        assert f"core: !include {slug}.yaml" in build
+        assert f"../devices/{slug}/packages.yaml" in (ROOT / "builds" / f"{slug}.yaml").read_text()
+
+
 def test_jc4880p443_v3_configuration() -> None:
     slug = "guition-esp32-p4-jc4880p443-v3"
     device = (ROOT / "devices" / slug / "device" / "device.yaml").read_text(encoding="utf-8")
@@ -1083,6 +1100,7 @@ def main() -> int:
     test_generated_yaml(profiles)
     test_v3_release_configuration()
     test_jc1060p470_v3_configuration()
+    test_p4_86_silicon_revisions()
     test_jc4880p443_v3_configuration()
     test_public_api_encryption_policy(profile_slugs)
     test_ota_preserves_deployed_partition_layouts()
