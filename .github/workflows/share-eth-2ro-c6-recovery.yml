@@ -1,0 +1,33 @@
+name: Share ETH-2RO v3 C6 recovery for issue 2707
+
+on:
+  push:
+    branches: [share-eth-2ro-c6-recovery]
+    paths: [.github/workflows/share-eth-2ro-c6-recovery.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # One-off transfer of the verified USB package. Keep the binary out of
+      # the source tree and the release feed used by the web installer.
+      - name: Verify the original recovery ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            repos/jtenniswood/espcontrol/git/blobs/58b75b0a68198899c59a7506eed7ed62b5af4773 \
+            > ETH-2RO-v3-C6-recovery.zip
+          echo 'cb9987203b4f7938f8e966b018361cdb40b5e66c98e8694020ed8f65b3af7b33  ETH-2RO-v3-C6-recovery.zip' | sha256sum --check
+          unzip -t ETH-2RO-v3-C6-recovery.zip
+
+      - uses: actions/upload-artifact@v7.0.1
+        with:
+          path: ETH-2RO-v3-C6-recovery.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 90
