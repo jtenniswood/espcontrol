@@ -7594,13 +7594,13 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
       auto* light = widgets[1].button;
       const auto toggles = actions.toggles, controls = actions.commands;
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
-      lv_tick_inc(549);
+      lv_tick_inc(399);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
       assert(actions.toggles == toggles + 1 && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
-      lv_tick_inc(550);
+      lv_tick_inc(400);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.commands == controls + 1);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);

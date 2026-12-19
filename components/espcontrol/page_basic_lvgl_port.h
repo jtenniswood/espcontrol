@@ -3157,7 +3157,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     // case the threshold passed between the last input sample and release.
     if ((code == LV_EVENT_PRESSING || code == LV_EVENT_CLICKED) && shell->definition &&
         shell->definition->definition.toggles_light_on_tap() && same(shell->pressed, shell->token) &&
-        lv_tick_elaps(shell->light_press_ms) >= 550) {
+        lv_tick_elaps(shell->light_press_ms) >= 400) {
       port->click(*shell, true);
       return;
     }
