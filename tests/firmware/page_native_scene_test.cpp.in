@@ -740,6 +740,12 @@ void clock_covers_dashboard_until_wake() {
   auto *clock = lv_obj_create(lv_layer_top());
   lv_obj_set_size(clock, lv_pct(100), lv_pct(100));
   lv_obj_set_style_bg_opa(clock, LV_OPA_COVER, LV_PART_MAIN);
+  auto *time = lv_label_create(clock);
+  lv_label_set_text(time, "12:34");
+  lv_obj_center(time);
+  auto *date = lv_label_create(clock);
+  lv_label_set_text(date, "19 December");
+  lv_obj_align(date, LV_ALIGN_CENTER, 0, 40);
   int grid_draws = 0, clock_draws = 0;
   auto count_draw = [](lv_event_t *event) {
     ++*static_cast<int *>(lv_event_get_user_data(event));
@@ -757,8 +763,23 @@ void clock_covers_dashboard_until_wake() {
   coordinator.report("switch.one", "", "on");
   h.scene->loop();
   grid_draws = clock_draws = 0;
+  // A pending full-screen redraw must be replaced by only the clock content.
+  uint32_t pixels = 0;
+  auto count_pixels = [](lv_event_t *e) {
+    auto *area = static_cast<const lv_area_t *>(lv_event_get_param(e));
+    *static_cast<uint32_t *>(lv_event_get_user_data(e)) += lv_area_get_size(area);
+  };
+  auto *display = lv_display_get_default();
+  lv_display_add_event_cb(display, count_pixels, LV_EVENT_FLUSH_START, &pixels);
   lv_obj_invalidate(clock);
+  cover.invalidate_content(clock);
   lv_refr_now(nullptr);
+  lv_display_remove_event_cb_with_user_data(display, count_pixels, &pixels);
+  lv_area_t time_area{}, date_area{};
+  lv_obj_get_coords(time, &time_area);
+  lv_obj_get_coords(date, &date_area);
+  assert(pixels >= lv_area_get_size(&time_area) + lv_area_get_size(&date_area));
+  assert(pixels < 480 * 480 / 4);
   assert(grid_draws == 0 && clock_draws > 0);
   assert(!h.scene->visible(binding));
 

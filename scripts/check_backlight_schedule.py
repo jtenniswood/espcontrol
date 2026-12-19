@@ -166,8 +166,18 @@ def check_clock_switches_without_fade() -> None:
     direct_brightness = clock_view.index(
         "espcontrol::apply_backlight_fade_level(", refresh_overlay
     )
-    assert reveal_overlay < refresh_overlay < direct_brightness, (
-        "clock overlay must be rendered before its brightness is applied"
+    start_partial = clock_view.index("id(my_display).prepare_clock_frame()")
+    redraw_content = clock_view.index("clock_screen_cover().invalidate_content(id(clock_screensaver))")
+    yield_to_loop = clock_view.index("delay: 0ms", redraw_content)
+    guard = clock_view.index("transition_is_current(", yield_to_loop)
+    assert cover_dashboard < start_partial < redraw_content < yield_to_loop < guard < refresh_overlay
+    assert hide_view.index("id(my_display).cancel_clock_frame();") < hide_view.index(
+        "clock_screen_cover().restore();"
+    )
+    scanout = clock_view.index("id(my_display).frame_ready()", refresh_overlay)
+    recheck = clock_view.index("transition_is_current(", scanout)
+    assert refresh_overlay < scanout < recheck < direct_brightness, (
+        "wait for the clock frame and recheck ownership before changing brightness"
     )
     print("clock screensaver direct transition: ok")
 
