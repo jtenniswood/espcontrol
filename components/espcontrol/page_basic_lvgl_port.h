@@ -1869,11 +1869,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool painted{false};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
-    // Only the active card mode uses this storage: timed numeric feedback or
+    // Only the active card mode uses this storage: light hold, timed numeric feedback or
     // a confirmed group state waiting for its next membership report.
     union {
       uint32_t pending_ms{0};
       uint32_t membership_revision;
+      uint32_t light_press_ms;
     };
     uint32_t gesture_connection{0};
     // Timers use their own confirmation revision/gesture epoch. Other card
@@ -3152,9 +3153,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->paint(shell->index, shell->token);
       return;
     }
-    if (code != LV_EVENT_CLICKED)
+    // A hold consumes the same press token as a tap. Check CLICKED too in
+    // case the threshold passed between the last input sample and release.
+    if ((code == LV_EVENT_PRESSING || code == LV_EVENT_CLICKED) && shell->definition &&
+        shell->definition->definition.toggles_light_on_tap() && same(shell->pressed, shell->token) &&
+        lv_tick_elaps(shell->light_press_ms) >= 550) {
+      port->click(*shell, true);
       return;
-    port->click(*shell);
+    }
+    if (code == LV_EVENT_CLICKED) port->click(*shell);
   }
   static bool activates_on_press(const BasicCardDefinition &card) {
     if (card.confirmation) return false;
@@ -3227,6 +3234,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell->definition &&
         has_pressed_color(shell->definition->definition))
       port->paint(shell->index, shell->token);
+    if (shell->definition && shell->definition->definition.toggles_light_on_tap()) {
+      shell->light_press_ms = lv_tick_get();
+      return;
+    }
     if (shell->definition && activates_on_press(shell->definition->definition)) {
       // Reuse the click checks after capturing the connection. click() consumes
       // the press token, including when both edges arrive in the same read.
@@ -3240,7 +3251,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->gesture_connection = port->timer_->connection_generation();
     }
   }
-  void click(Shell &item) {
+  void click(Shell &item, bool held = false) {
     auto *shell = &item;
     auto *port = this;
     const auto origin=shell->pressed;shell->pressed={};
@@ -3251,6 +3262,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (definition.ha_input && !timer_card(*shell) &&
         shell->button_press_connection != port->state_.connection_generation())
       return;
+    if (definition.toggles_light_on_tap() && !held) {
+      if (port->actions_.toggle) port->actions_.toggle(port->actions_.owner, origin, definition.entity);
+      return;
+    }
     if (definition.confirmation) {
       if (definition.kind == BasicCardKind::ACTION) {
         if (port->actions_.confirmation)

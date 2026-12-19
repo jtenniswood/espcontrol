@@ -35,7 +35,7 @@ This generated reference lists stable setup facts from the shared card contract.
 | Lights | light_brightness | light | Yes | Own picker item | Supporting Information: show, off | Visible |
 | Lights | light_switch | light | Yes | Lights (light_brightness) | Supporting Information: off, status | Visible |
 | Lights | light_temperature | light | Yes | Lights (light_brightness) | Supporting Information: show, off | Visible |
-| Lights | light_control | light | Yes | Lights (light_brightness) | Supporting Information: off, brightness, temperature, power; Visible Tabs: power, brightness, temperature, color | Hidden |
+| Lights | light_control | light | Yes | Lights (light_brightness) | Supporting Information: off, brightness, temperature, power; Tap action: controls, toggle; Visible Tabs: power, brightness, temperature, color | Hidden |
 | Lock | lock | lock | Yes | Own picker item | Supporting Information: off, status; Type: default, lock, unlock | Visible |
 | Media | media | media_player | Yes | Own picker item | Supporting Information: off, state, group, source, player, media_type, track_title; Type: control_modal, speaker_group, play_pause, previous, next, volume, position, now_playing, cover_art, playlist; Type: default, state; Controls: default, progress, play_pause; Show Track Details; External Source Media Entity; Maximum Volume: 1-100; Speaker Discovery Entity; Power Entity; Modal Tabs: controls, progress, volume, speakers, power; Label Display: label, status; Top Left Display: icon, volume; Media Content ID / URI; Player Source / Input; Destination Player Name; Large Media Numbers | Visible |
 | Option Select | option_select | select, input_select | Yes | Own picker item | None | Hidden |

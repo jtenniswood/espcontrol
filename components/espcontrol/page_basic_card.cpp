@@ -548,6 +548,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
   } else if (type == "light_control") {
     out.unit={};out.kind=BasicCardKind::LIGHT;out.active_color=true;out.push_feedback=true;out.default_label="Light";
+    out.light_tap_toggle = stored_type == "light_control" && admission::light_tap_toggle(out.entity, options);
     set_light_icons();
   } else if (type == "cover") {
     if (out.sensor == "toggle") {

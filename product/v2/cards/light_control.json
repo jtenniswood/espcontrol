@@ -8,6 +8,7 @@
   ],
   "options": [
     {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "brightness", "temperature", "power"], "defaultValue": "brightness", "omitDefault": true},
+    {"name": "light_tap", "label": "Tap action", "kind": "choice", "values": ["controls", "toggle"], "defaultValue": "controls", "omitDefault": true},
     {
       "name": "light_tabs",
       "label": "Visible Tabs",
@@ -57,6 +58,7 @@
     "unknownOptions": "drop",
     "canonicalOptionOrder": [
       "supporting_information",
+      "light_tap",
       "light_tabs"
     ],
     "optionHook": "normalize_light_control_options"

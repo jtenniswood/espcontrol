@@ -5325,6 +5325,17 @@
             "omitDefault": true
           },
           {
+            "name": "light_tap",
+            "label": "Tap action",
+            "kind": "choice",
+            "values": [
+              "controls",
+              "toggle"
+            ],
+            "defaultValue": "controls",
+            "omitDefault": true
+          },
+          {
             "name": "light_tabs",
             "label": "Visible Tabs",
             "kind": "text",
@@ -5373,6 +5384,7 @@
           "unknownOptions": "drop",
           "canonicalOptionOrder": [
             "supporting_information",
+            "light_tap",
             "light_tabs"
           ],
           "optionHook": "normalize_light_control_options"

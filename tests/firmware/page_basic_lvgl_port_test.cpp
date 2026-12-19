@@ -182,7 +182,7 @@ struct Fixture {
       assert(w.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()), cards[i].size()) ==
              PanelConfigStatus::OK);
     const std::string child =
-        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,|cover,cover.input,Cover,Auto,Auto,modal,,"
+        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle|cover,cover.input,Cover,Auto,Auto,modal,,"
         ",|fan_control,fan.input,Fan,Auto,Auto,,,,|fan_direction,fan.input,Direction,Auto,Auto,,,,|option_"
         "select,select.input,Option,Auto,Auto,,,,";
     assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
@@ -7590,7 +7590,36 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     lv_obj_send_event(widgets[0].button, LV_EVENT_CLICKED, nullptr);
     renderer.update_visible();
     assert(renderer.binding(0).page == child);
-    for (size_t slot = 1; slot <= 5; ++slot) {
+    {
+      auto* light = widgets[1].button;
+      const auto toggles = actions.toggles, controls = actions.commands;
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_tick_inc(549);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      assert(actions.toggles == toggles && actions.commands == controls);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      assert(actions.toggles == toggles + 1 && actions.commands == controls);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_tick_inc(550);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      assert(actions.commands == controls + 1);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_obj_send_event(light, LV_EVENT_RELEASED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      assert(actions.toggles == toggles + 1 && actions.commands == controls + 1);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_tick_inc(600);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      assert(actions.commands == controls + 2);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_PRESS_LOST, nullptr);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      reconnect();
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      assert(actions.toggles == toggles + 1 && actions.commands == controls + 2);
+    }
+    for (size_t slot = 2; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
       // Fan direction and the modal openers act on contact and do not repeat.

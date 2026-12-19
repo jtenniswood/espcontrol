@@ -12,7 +12,7 @@ function element(value = "") {
     replaceChildren(...children) { this.children = children; },
     querySelector() { return null; },
     addEventListener(name, callback) { this.listeners[name] = callback; },
-    setCustomValidity() {},
+    setCustomValidity() {}, setAttribute() {},
   };
 }
 
@@ -187,6 +187,36 @@ test("Action mode changes keep the colour while clearing obsolete mode options",
     assert.equal(e.saved.options, button.options, target);
     e.registry.definitions.action.renderSettingsBeforeLabel(element(), button, 1, e.helpers);
     assert.equal(button.options, "card_off_color=00BCD4", target + " reopened");
+  }
+});
+
+test("All Controls tap action preserves tabs and colour when changed and reopened", () => {
+  const e = editor();
+  const previousDocument = global.document;
+  global.document = e.document;
+  try {
+    const options = "light_tabs=brightness%7Cpower,card_off_color=FFEC16";
+    const button = { type: "light_control", entity: "light.living_room", options };
+    const panel = element();
+    e.helpers.renderCardIconPair = () => {};
+    const render = () => e.registry.definitions.light_control.renderSettings(panel, button, 1, e.helpers);
+    render();
+    const tap = e.inputs["test-light-tap"];
+    const hint = panel.children[0].children[0];
+    assert.equal(tap.value, "controls");
+    assert.equal(hint.hidden, true);
+    tap.value = "toggle";
+    tap.listeners.change();
+    assert.equal(hint.hidden, false);
+    assert.equal(e.saved.options, "light_tap=toggle," + options);
+    render();
+    const reopened = e.inputs["test-light-tap"];
+    assert.equal(reopened.value, "toggle");
+    reopened.value = "controls";
+    reopened.listeners.change();
+    assert.equal(e.saved.options, options);
+  } finally {
+    global.document = previousDocument;
   }
 });
 
