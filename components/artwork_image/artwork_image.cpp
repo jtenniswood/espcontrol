@@ -772,7 +772,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
     this->decode_offset_x_ = 0;
     this->decode_offset_y_ = 0;
   }
-  ESP_LOGD(TAG, "Allocating decode buffer of %zu bytes", new_size);
+  ESP_LOGV(TAG, "Allocating decode buffer of %zu bytes", new_size);
   this->decode_buffer_ = this->allocator_.allocate(new_size);
   if (this->decode_buffer_ == nullptr) {
     this->transfer_failure_ = TransferFailure::RESOURCE;
@@ -1825,7 +1825,7 @@ ImageFormat ArtworkImage::detect_format_() {
       if (this->detect_progressive_jpeg_()) {
         ESP_LOGW(TAG, "Detected progressive JPEG from magic bytes; attempting native JPEG decoder");
       } else {
-        ESP_LOGD(TAG, "Detected JPEG from magic bytes; decoder will report baseline/progressive from the header");
+        ESP_LOGV(TAG, "Detected JPEG from magic bytes; decoder will report baseline/progressive from the header");
       }
       return ImageFormat::JPEG;
     }
@@ -1951,7 +1951,7 @@ bool ArtworkImage::create_decoder_(ImageFormat format, size_t total_size) {
   }
 #ifdef USE_ARTWORK_IMAGE_JPEG_SUPPORT
   if (format == ImageFormat::JPEG) {
-    ESP_LOGD(TAG, "Allocating JPEG decoder");
+    ESP_LOGV(TAG, "Allocating JPEG decoder");
     this->decoder_ = esphome::make_unique<JpegDecoder>(this);
   }
 #endif
@@ -2234,10 +2234,10 @@ void ArtworkImage::finish_download_() {
   if (this->transfer_complete_ms_ == 0) this->transfer_complete_ms_ = millis();
   this->log_timing_("success", bytes_read);
   this->log_state_("download-complete");
-  ESP_LOGD(TAG, "Image fully downloaded: bytes=%zu image=%dx%d peak_download_buffer=%zu budget=%zu",
+  ESP_LOGV(TAG, "Image fully downloaded: bytes=%zu image=%dx%d peak_download_buffer=%zu budget=%zu",
            bytes_read, this->width_, this->height_, this->peak_download_buffer_size_,
            this->max_download_buffer_size_);
-  ESP_LOGD(TAG, "Total time: %" PRIu32 "s", (uint32_t) (::time(nullptr) - this->start_time_));
+  ESP_LOGV(TAG, "Total time: %" PRIu32 "s", (uint32_t) (::time(nullptr) - this->start_time_));
   this->replace_animation_();
   this->end_connection_();
 #if defined(USE_ARTWORK_IMAGE_GIF_SUPPORT) && defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -2341,8 +2341,12 @@ void ArtworkImage::queue_pending_update_(const std::string& url) {
 }
 
 void ArtworkImage::log_state_(const char *stage) {
+  // A single image can emit four of these snapshots during publication.
+  // Heap walks and sending the full dumps at 115200 baud both block the
+  // display loop. Keep the per-image timing summary at the normal level.
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
   size_t heap_free = 0;
-  size_t heap_largest = this->allocator_.get_max_free_block_size();
+  size_t heap_largest;
   size_t internal_free = 0;
   size_t internal_largest = 0;
   size_t psram_free = 0;
@@ -2354,11 +2358,13 @@ void ArtworkImage::log_state_(const char *stage) {
   internal_largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   psram_largest = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+  heap_largest = this->allocator_.get_max_free_block_size();
 #endif
   size_t bytes_read = this->downloader_ ? this->downloader_->get_bytes_read() : 0;
   size_t content_length = this->downloader_ ? this->downloader_->content_length : 0;
   size_t retired_bytes = this->retired_buffer_bytes_();
-  ESP_LOGD(TAG,
+  ESP_LOGV(TAG,
            "State %-24s url_len=%zu http=%zu/%zu dl_buf=%zu/%zu image=%dx%d content=%dx%d@%d,%d decode=%dx%d content=%dx%d@%d,%d retired=%zu retired_bytes=%zu heap_free=%zu heap_largest=%zu internal_free=%zu internal_largest=%zu psram_free=%zu psram_largest=%zu pending=%s",
            stage, this->url_.size(), bytes_read, content_length, this->download_buffer_.unread(),
            this->download_buffer_.size(), this->buffer_width_, this->buffer_height_, this->buffer_content_width_,
@@ -2367,6 +2373,9 @@ void ArtworkImage::log_state_(const char *stage) {
            this->decode_offset_x_, this->decode_offset_y_, this->retired_buffers_.size(), retired_bytes, heap_free,
            heap_largest, internal_free, internal_largest, psram_free,
            psram_largest, this->update_pending_ ? "yes" : "no");
+#else
+  (void) stage;
+#endif
 }
 
 void ArtworkImage::end_connection_() {
