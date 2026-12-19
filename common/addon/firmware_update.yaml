@@ -9,6 +9,7 @@
 
 substitutions:
   firmware_version: "dev"
+  firmware_auto_update_restore_mode: RESTORE_DEFAULT_ON
   firmware_channel_base: https://jtenniswood.github.io/espcontrol/firmware/${firmware_manifest_slug}
 
 esphome:
@@ -266,7 +267,7 @@ switch:
     entity_category: config
     icon: "mdi:update"
     optimistic: true
-    restore_mode: RESTORE_DEFAULT_ON
+    restore_mode: ${firmware_auto_update_restore_mode}
     web_server:
       sorting_group_id: sg_firmware
 
