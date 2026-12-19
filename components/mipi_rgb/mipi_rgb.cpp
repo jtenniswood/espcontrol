@@ -295,8 +295,9 @@ bool IRAM_ATTR MipiRgb::frame_complete_(esp_lcd_panel_handle_t,
 
 bool MipiRgb::prepare_clock_frame() {
   if (!this->double_buffered_ || this->is_failed() || this->frame_active_ || this->frame_pending_ ||
-      this->photo_to_ || this->pending_photo_duration_ms_ || !this->frames_.available())
+      this->photo_to_ || this->pending_photo_duration_ms_ || this->frames_.dirty() || !this->frames_.available())
     return false;
+  this->frames_.clear_back();
   this->clock_frame_ = true;
   return true;
 }
@@ -309,7 +310,8 @@ void MipiRgb::begin_frame() {
   if (this->is_failed()) return;
   this->frame_active_ = true;
   if (this->clock_frame_) {
-    std::memset(this->frames_.overwrite_full_frame(), 0, this->width_ * this->height_ * sizeof(uint16_t));
+    this->frames_.overwrite_full_frame();
+    this->frame_phase_started_ = millis();
   }
 }
 
@@ -370,7 +372,9 @@ void MipiRgb::present_frame_() {
     this->mark_failed(LOG_STR("Could not present RGB frame"));
     return;
   }
-  this->frame_submitted_at_ = millis();
+  if (this->clock_frame_)
+    ESP_LOGD("display_mode", "Clock content rendered in %u ms", unsigned(millis() - this->frame_phase_started_));
+  this->frame_phase_started_ = millis();
   this->frame_pending_ = true;
   if (!this->clock_frame_) this->finish_frame_(true);
 }
@@ -382,7 +386,7 @@ bool MipiRgb::frame_ready() {
 
 void MipiRgb::finish_frame_(bool block) {
   const uint32_t timeout = this->frame_completion_timeout_ms_();
-  const uint32_t elapsed = millis() - this->frame_submitted_at_;
+  const uint32_t elapsed = millis() - this->frame_phase_started_;
   const uint32_t remaining = block && elapsed < timeout ? timeout - elapsed : 0;
   if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(remaining)) != pdTRUE) {
     if (!block && elapsed < timeout) return;

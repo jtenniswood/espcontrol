@@ -1980,14 +1980,31 @@ script:
                   espcontrol::clock_screen_cover().invalidate_content(id(clock_screensaver));
                 }
                 #endif
-                // Commit the black clock frame while the current UI brightness
-                // is still active. If PWM is lowered before LVGL refreshes, the
-                // previous screen visibly dims before the clock replaces it.
-                lv_refr_now(nullptr);
-                #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
-                ESP_LOGD("display_mode", "Clock frame submitted at %u ms",
-                         unsigned(id(espcontrol_app).display().transition_elapsed_ms(millis())));
-                #endif
+            # Yield after clearing the inactive S3 buffer. LVGL may draw the
+            # labels itself before the script resumes. Keep UI brightness until
+            # the new frame is on screen, even if a wake interrupts the script.
+            - if:
+                condition:
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    if (id(my_display).clock_frame_prepared()) {
+                      ESP_LOGD("display_mode", "Clock background prepared at %u ms",
+                               unsigned(id(espcontrol_app).display().transition_elapsed_ms(millis())));
+                      return true;
+                    }
+                    #endif
+                    return false;
+                then:
+                  - delay: 0ms
+                  - lambda: |-
+                      #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                      if (id(my_display).clock_frame_prepared() &&
+                          id(espcontrol_app).display().transition_is_current(
+                              static_cast<uint32_t>(generation), espcontrol::DisplayMode::CLOCK))
+                        lv_refr_now(nullptr);
+                      #endif
+                else:
+                  - lambda: 'lv_refr_now(nullptr);'
             - wait_until:
                 condition:
                   lambda: |-
@@ -2022,6 +2039,7 @@ script:
       - lvgl.widget.hide: clock_screensaver
       - lambda: |-
           #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          id(my_display).cancel_clock_frame();
           espcontrol::clock_screen_cover().restore();
           #endif
       - script.execute: screensaver_sensor_refresh_subscription
