@@ -27,13 +27,13 @@ source = r'''
 constexpr const char *TAG = "artwork";
 template <typename... Args> void ignore_log(Args &&...) {}
 #define USE_ESP32
-constexpr int MALLOC_CAP_8BIT = 1, MALLOC_CAP_INTERNAL = 2, MALLOC_CAP_SPIRAM = 4;
+[[maybe_unused]] constexpr int MALLOC_CAP_8BIT = 1, MALLOC_CAP_INTERNAL = 2, MALLOC_CAP_SPIRAM = 4;
 int heap_walks = 0, free_queries = 0;
 size_t heap_caps_get_free_size(int) { ++free_queries; return 1234; }
 size_t heap_caps_get_largest_free_block(int) { ++heap_walks; return 256; }
-bool verbose = false;
+#define ESPHOME_LOG_LEVEL_VERBOSE 6
 #define ESP_LOGD(...) ignore_log(__VA_ARGS__)
-#define ESP_LOGV(...) do { if (verbose) ignore_log(__VA_ARGS__); } while (false)
+#define ESP_LOGV(...) ignore_log(__VA_ARGS__)
 #define ESP_LOGI(...) ignore_log(__VA_ARGS__)
 #define ESP_LOGW(...) ignore_log(__VA_ARGS__)
 constexpr uint32_t RETIRED_BUFFER_GRACE_MS = 300;
@@ -116,11 +116,11 @@ struct ArtworkImage {
 int main() {
   ArtworkImage probe;
   probe.log_state_("download-complete");
-  assert(free_queries > 0 && heap_walks == 0);
-  verbose = true;
-  probe.log_state_("download-complete");
-  assert(heap_walks > 0);
-  verbose = false;
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
+  assert(free_queries > 0 && heap_walks > 0);
+#else
+  assert(free_queries == 0 && heap_walks == 0);
+#endif
   for (int cycle = 0; cycle < 300; ++cycle) {
     ArtworkImage image;
     Downloader downloader;
@@ -156,7 +156,8 @@ with tempfile.TemporaryDirectory(prefix="artwork-release-") as temp:
     cpp = Path(temp) / "release.cpp"
     cpp.write_text(source)
     binary = Path(temp) / "release"
-    subprocess.run([sys.argv[1], "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
-                    str(cpp), "-o", str(binary)], check=True)
-    subprocess.run([str(binary)], check=True)
+    for level in (5, 6):  # ESPHome DEBUG and VERBOSE
+        subprocess.run([sys.argv[1], "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                        f"-DESPHOME_LOG_LEVEL={level}", str(cpp), "-o", str(binary)], check=True)
+        subprocess.run([str(binary)], check=True)
     print("Artwork release: active, retired, decoder and transfer allocations freed across 300 cycles")
