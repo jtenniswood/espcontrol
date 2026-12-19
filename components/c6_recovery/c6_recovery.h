@@ -1,5 +1,6 @@
 #pragma once
 
+#include "esphome/core/defines.h"
 #if defined(USE_ESP32_VARIANT_ESP32P4)
 
 #include <array>

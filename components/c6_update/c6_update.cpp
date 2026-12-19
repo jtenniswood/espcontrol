@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <tuple>
 
+#include <eh_host_mcu_transport_init_event.h>
 #include <esp_hosted.h>
 #include <esp_hosted_host_fw_ver.h>
 #include <esp_ota_ops.h>
@@ -55,10 +56,18 @@ void C6Update::setup() {
     error = esp_hosted_get_coprocessor_fwversion(&version);
   }
   App.feed_wdt();
+  // Either report can rule out a downgrade when the other is stale or missing.
+  const uint32_t handshake = eh_host_mcu_transport_get_fw_version();
   if (error == ESP_OK) {
+    this->current_ = Version{version.major1, version.minor1, version.patch1};
+  }
+  if (handshake != 0) {
+    this->current_ = std::max(this->current_, Version{handshake >> 16, (handshake >> 8) & 0xff, handshake & 0xff});
+  }
+  if (error == ESP_OK || handshake != 0) {
+    const auto [major, minor, patch] = this->current_;
     char text[16];
-    snprintf(text, sizeof(text), "%u.%u.%u", static_cast<unsigned>(version.major1),
-             static_cast<unsigned>(version.minor1), static_cast<unsigned>(version.patch1));
+    snprintf(text, sizeof(text), "%d.%d.%d", major, minor, patch);
     this->update_info_.current_version = text;
   } else {
     this->update_info_.current_version = "unknown";
@@ -152,7 +161,6 @@ void C6Update::fetch_manifest_(CheckResult &result) {
 
   const bool valid = json::parse_json(body.get(), size, [&result](JsonObject root) {
     auto versions = root["versions"].as<JsonArray>();
-    std::tuple<int, int, int> best_version{-1, -1, -1};
     const char *best_sha256 = nullptr;
     for (JsonObject entry : versions) {
       const char *version = entry["version"].as<const char *>();
@@ -168,10 +176,10 @@ void C6Update::fetch_manifest_(CheckResult &result) {
         continue;
       }
       const auto candidate = std::tuple{major, minor, patch};
-      if (candidate > HOST_VERSION || candidate <= best_version) {
+      if (candidate > HOST_VERSION || candidate <= result.latest) {
         continue;
       }
-      best_version = candidate;
+      result.latest = candidate;
       result.version = version;
       result.url = url;
       best_sha256 = sha256;
@@ -194,9 +202,8 @@ void C6Update::finish_check_(CheckResult &result) {
   this->update_info_.latest_version = std::move(result.version);
   this->firmware_url_ = std::move(result.url);
   this->firmware_sha256_ = result.sha256;
-  this->state_ = this->update_info_.latest_version == this->update_info_.current_version
-                     ? update::UPDATE_STATE_NO_UPDATE
-                     : update::UPDATE_STATE_AVAILABLE;
+  this->state_ = this->current_ >= result.latest ? update::UPDATE_STATE_NO_UPDATE
+                                                 : update::UPDATE_STATE_AVAILABLE;
   this->update_info_.has_progress = false;
   this->update_info_.progress = 0.0f;
   this->last_check_succeeded_ = true;
