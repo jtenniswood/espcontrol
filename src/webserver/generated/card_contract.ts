@@ -2806,13 +2806,15 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Long press action",
         "kind": "choice",
         "values": [
+          "none",
+          "toggle",
           "controls",
           "power",
           "brightness",
           "temperature",
           "color"
         ],
-        "defaultValue": "controls",
+        "defaultValue": "none",
         "omitDefault": true
       },
       {

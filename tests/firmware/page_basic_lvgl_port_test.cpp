@@ -166,8 +166,8 @@ struct Fixture {
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
   }
-  struct InputEpochs {};
-  Fixture(const DeviceUiLimits& limits, InputEpochs) {
+  struct InputEpochs { bool toggle; };
+  Fixture(const DeviceUiLimits& limits, InputEpochs input) {
     PanelConfigWriter w(document.data(), document.size());
     assert(w.begin() == PanelConfigStatus::OK);
     assert(w.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
@@ -182,7 +182,8 @@ struct Fixture {
       assert(w.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()), cards[i].size()) ==
              PanelConfigStatus::OK);
     const std::string child =
-        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3Dbrightness|cover,cover.input,Cover,Auto,Auto,modal,,"
+        std::string("~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3D") +
+        (input.toggle ? "toggle" : "brightness") + "|cover,cover.input,Cover,Auto,Auto,modal,,"
         ",|fan_control,fan.input,Fan,Auto,Auto,,,,|fan_direction,fan.input,Direction,Auto,Auto,,,,|option_"
         "select,select.input,Option,Auto,Auto,,,,";
     assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
@@ -7503,8 +7504,8 @@ void confirmation_profile(const DeviceUiLimits& limits) {
 }
 
 template <size_t Slots>
-void input_epoch_profile(const DeviceUiLimits& limits) {
-  Fixture fixture(limits, Fixture::InputEpochs{});
+void input_epoch_case(const DeviceUiLimits& limits, bool toggle) {
+  Fixture fixture(limits, Fixture::InputEpochs{toggle});
   Arena arena;
   Subscriptions subscriptions;
   PageCardDependencies deps;
@@ -7595,31 +7596,36 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     {
       auto* light = widgets[1].button;
       const auto toggles = actions.toggles, controls = actions.commands;
+      const auto check_holds = [&](size_t count) {
+        assert(actions.commands == controls + 1);
+        assert(actions.toggles == toggles + (toggle ? count : 0));
+        assert(actions.light_holds == (toggle ? 0 : count));
+      };
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(399);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 0);
+      check_holds(0);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(400);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
-      assert(actions.commands == controls + 1 && actions.light_holds == 1);
+      check_holds(1);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       lv_obj_send_event(light, LV_EVENT_RELEASED, nullptr);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 1);
+      check_holds(1);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(600);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.commands == controls + 1 && actions.light_holds == 2);
+      check_holds(2);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_obj_send_event(light, LV_EVENT_PRESS_LOST, nullptr);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       reconnect();
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
-      assert(actions.toggles == toggles && actions.commands == controls + 1 && actions.light_holds == 2);
+      check_holds(2);
     }
     for (size_t slot = 2; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;
@@ -7637,7 +7643,7 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     lv_obj_update_layout(page);
     const auto cpp = cpp_allocations, meta = arena.allocations, retained = arena.live,
                lv_retained = lv_live_bytes, registrations = subscriptions.bindings.size();
-    for (int i = 0; i < 1000; ++i) {
+    for (int i = 0; i < (toggle ? 1 : 1000); ++i) {
       const auto commands = actions.commands, toggles = actions.toggles;
       lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
       reconnect();
@@ -7660,8 +7666,14 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
   }
   assert(arena.live == 0);
   lv_obj_delete(page);
+}
+
+template <size_t Slots>
+void input_epoch_profile(const DeviceUiLimits& limits) {
+  input_epoch_case<Slots>(limits, false);
+  input_epoch_case<Slots>(limits, true);
   std::printf(
-      "%s: input epochs, 1000 reconnect/navigation cycles, HA stale clicks rejected, local input retained\n",
+      "%s: input epochs, light hold actions, HA stale clicks rejected, local input retained\n",
       limits.device_profile);
 }
 

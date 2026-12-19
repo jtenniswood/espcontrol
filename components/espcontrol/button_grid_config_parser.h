@@ -627,8 +627,9 @@ inline std::string light_control_card_options_normalized(const std::string &opti
     cfg_option_value(options, LIGHT_CONTROL_TABS_OPTION));
   std::string out = card_supporting_information_options("light_control", options);
   const auto hold = cfg_option_value(options, "light_hold");
-  if (light_control_tab_token_valid(hold) &&
-      ("|" + tabs + "|").find("|" + hold + "|") != std::string::npos) {
+  if (hold == "toggle" || hold == "controls" ||
+      (light_control_tab_token_valid(hold) &&
+       ("|" + tabs + "|").find("|" + hold + "|") != std::string::npos)) {
     if (!out.empty()) out += ',';
     out += "light_hold=" + hold;
   }

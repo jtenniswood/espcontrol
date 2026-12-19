@@ -204,8 +204,8 @@ test("All Controls keeps default taps and preserves tabs and colour when changed
     assert.equal(e.inputs["test-light-tap"], undefined);
     assert.equal(button.options, options);
     const hold = e.inputs["test-light-hold"];
-    assert.equal(hold.value, "controls");
-    assert.deepEqual(hold.options.map(entry => entry[0]), ["controls", "brightness", "power"]);
+    assert.equal(hold.value, "none");
+    assert.deepEqual(hold.options.map(entry => entry[0]), ["none", "toggle", "controls", "brightness", "power"]);
     hold.value = "power";
     hold.listeners.change();
     assert.equal(e.saved.options, "light_hold=power," + options);
@@ -217,7 +217,14 @@ test("All Controls keeps default taps and preserves tabs and colour when changed
     const copy = { ...button };
     tabs.setLightControlTabs(copy, ["brightness"]);
     assert.equal(copy.options, "light_tabs=brightness,card_off_color=FFEC16");
-    reopened.value = "controls";
+    for (const choice of ["controls", "toggle"]) {
+      reopened.value = choice;
+      reopened.listeners.change();
+      assert.equal(e.saved.options, "light_hold=" + choice + "," + options);
+      render();
+      assert.equal(e.inputs["test-light-hold"].value, choice);
+    }
+    reopened.value = "none";
     reopened.listeners.change();
     assert.equal(e.saved.options, options);
   } finally {

@@ -60,6 +60,9 @@ bool slider_parse_light_brightness_pct(esphome::StringRef value,int &out){if(!sl
 // @production-function light_control_opening_tab
 
 void test_light_hold_tabs() {
+  assert(light_control_card_options_normalized("light_hold=none").empty());
+  assert(light_control_card_options_normalized("light_hold=toggle") == "light_hold=toggle");
+  assert(light_control_card_options_normalized("light_hold=controls") == "light_hold=controls");
   LightControlCtx ctx;
   ctx.light_held = true;
   for (const auto &item : {std::pair{"power", LightControlTab::POWER},

@@ -329,9 +329,9 @@ export function registerLightTemperatureCardTypes(
             const tabs = lightControlTabs(b);
             const definitions = lightControlTabDefinitions();
             const hold = helpers.selectField("Long press action", helpers.idPrefix + "light-hold", [
-                ["controls", "Open all controls"],
+                ["none", "None"], ["toggle", "Toggle light"], ["controls", "Open all controls"],
                 ...tabs.map((value: string) => [value, definitions.find((tab: any) => tab.value === value).label]),
-            ], configOptionValue(b.options, "light_hold") || "controls");
+            ], configOptionValue(b.options, "light_hold") || "none");
             panel.appendChild(hold.field);
             hold.select.addEventListener("change", () => {
                 b.options = normalizeLightControlOptions(setConfigOptionValue(b.options, "light_hold", hold.select.value));

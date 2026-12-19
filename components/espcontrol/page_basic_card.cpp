@@ -548,7 +548,14 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     }
   } else if (type == "light_control") {
     out.unit={};out.kind=BasicCardKind::LIGHT;out.active_color=true;out.push_feedback=true;out.default_label="Light";
-    out.light_hold = stored_type == "light_control" && light_control_tab_token_valid(cfg_option_value(options, "light_hold"));
+    out.light_hold = LightHoldAction::NONE;
+    if (stored_type == "light_control") {
+      const auto hold = cfg_option_value(options, "light_hold");
+      if (admission::light_hold_toggle(out.entity, options))
+        out.light_hold = LightHoldAction::TOGGLE;
+      else if (hold == "controls" || light_control_tab_token_valid(hold))
+        out.light_hold = LightHoldAction::CONTROLS;
+    }
     set_light_icons();
   } else if (type == "cover") {
     if (out.sensor == "toggle") {

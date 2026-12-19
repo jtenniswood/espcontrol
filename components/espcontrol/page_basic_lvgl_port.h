@@ -3263,8 +3263,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (definition.ha_input && !timer_card(*shell) &&
         shell->button_press_connection != port->state_.connection_generation())
       return;
-    if (held && definition.has_light_hold() && port->actions_.light_hold) {
-      port->actions_.light_hold(port->actions_.owner, origin);
+    if (held && definition.has_light_hold()) {
+      if (definition.light_hold == LightHoldAction::TOGGLE) {
+        if (port->actions_.toggle) port->actions_.toggle(port->actions_.owner, origin, definition.entity);
+      } else if (port->actions_.light_hold) {
+        port->actions_.light_hold(port->actions_.owner, origin);
+      }
       return;
     }
     if (definition.confirmation) {
