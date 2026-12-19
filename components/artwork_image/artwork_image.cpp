@@ -2342,31 +2342,35 @@ void ArtworkImage::queue_pending_update_(const std::string& url) {
 
 void ArtworkImage::log_state_(const char *stage) {
   size_t heap_free = 0;
-  size_t heap_largest = this->allocator_.get_max_free_block_size();
   size_t internal_free = 0;
-  size_t internal_largest = 0;
   size_t psram_free = 0;
-  size_t psram_largest = 0;
 #ifdef USE_ESP32
   heap_free = heap_caps_get_free_size(MALLOC_CAP_8BIT);
-  heap_largest = heap_caps_get_largest_free_block(MALLOC_CAP_8BIT);
   internal_free = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-  internal_largest = heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   psram_free = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  psram_largest = heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 #endif
   size_t bytes_read = this->downloader_ ? this->downloader_->get_bytes_read() : 0;
   size_t content_length = this->downloader_ ? this->downloader_->content_length : 0;
   size_t retired_bytes = this->retired_buffer_bytes_();
   ESP_LOGD(TAG,
-           "State %-24s url_len=%zu http=%zu/%zu dl_buf=%zu/%zu image=%dx%d content=%dx%d@%d,%d decode=%dx%d content=%dx%d@%d,%d retired=%zu retired_bytes=%zu heap_free=%zu heap_largest=%zu internal_free=%zu internal_largest=%zu psram_free=%zu psram_largest=%zu pending=%s",
+           "State %-24s url_len=%zu http=%zu/%zu dl_buf=%zu/%zu image=%dx%d content=%dx%d@%d,%d decode=%dx%d content=%dx%d@%d,%d retired=%zu retired_bytes=%zu heap_free=%zu internal_free=%zu psram_free=%zu pending=%s",
            stage, this->url_.size(), bytes_read, content_length, this->download_buffer_.unread(),
            this->download_buffer_.size(), this->buffer_width_, this->buffer_height_, this->buffer_content_width_,
            this->buffer_content_height_, this->buffer_offset_x_, this->buffer_offset_y_, this->decode_buffer_width_,
            this->decode_buffer_height_, this->decode_content_width_, this->decode_content_height_,
            this->decode_offset_x_, this->decode_offset_y_, this->retired_buffers_.size(), retired_bytes, heap_free,
-           heap_largest, internal_free, internal_largest, psram_free,
-           psram_largest, this->update_pending_ ? "yes" : "no");
+           internal_free, psram_free, this->update_pending_ ? "yes" : "no");
+  // Finding the largest block walks the heap. Four snapshots during image
+  // publication alone can stall the S3 for over 100 ms. Keep these calls
+  // inside the verbose macro so normal builds skip the walks entirely.
+#ifdef USE_ESP32
+  ESP_LOGV(TAG, "Memory %s heap_largest=%zu internal_largest=%zu psram_largest=%zu", stage,
+           heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
+           heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+           heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+#else
+  ESP_LOGV(TAG, "Memory %s heap_largest=%zu", stage, this->allocator_.get_max_free_block_size());
+#endif
 }
 
 void ArtworkImage::end_connection_() {
