@@ -268,17 +268,19 @@ def verify_recovery_files(
         return
     require_file(c6_firmware, "ESP32-C6 firmware dependency")
     payload = c6_firmware.read_bytes()
-    if payload not in recovery.read_bytes():
-        raise FirmwareReleaseError(
-            f"{recovery} does not contain the verified ESP32-C6 firmware payload"
-        )
-    for path in (normal_factory, normal_ota):
+    for path in (recovery, normal_factory):
         if path is not None:
-            require_file(path, "normal firmware")
-            if payload in path.read_bytes():
+            require_file(path, "USB firmware")
+            if path.read_bytes().count(payload) != 1:
                 raise FirmwareReleaseError(
-                    f"{path} unexpectedly contains the recovery-only ESP32-C6 payload"
+                    f"{path} must contain exactly one verified ESP32-C6 firmware payload"
                 )
+    if normal_ota is not None:
+        require_file(normal_ota, "OTA firmware")
+        if payload in normal_ota.read_bytes():
+            raise FirmwareReleaseError(
+                f"{normal_ota} unexpectedly contains the USB-only ESP32-C6 payload"
+            )
 
 
 def find_first(paths: list[Path]) -> Path | None:
