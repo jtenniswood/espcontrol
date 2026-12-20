@@ -4607,10 +4607,12 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
     renderer.update_visible();
     vertical_pointer(device, input, widgets[1].slider, 75, true);
     char preview[64];
+    const auto held = lv_slider_get_value(widgets[1].slider);
+    assert(held != 49);
     std::snprintf(preview, sizeof(preview), "%s", lv_label_get_text(widgets[1].value));
     subscriptions.send("light.room", "color_temp_kelvin", "5494");
     renderer.update_visible();
-    assert(lv_slider_get_value(widgets[1].slider) == 49 &&
+    assert(lv_slider_get_value(widgets[1].slider) == held &&
            std::strcmp(lv_label_get_text(widgets[1].value), preview) == 0);
     subscriptions.send("light.room", "friendly_name", "Renamed light");
     renderer.update_visible();
@@ -5240,17 +5242,19 @@ void percent_slider_profile(const DeviceUiLimits& limits) {
     vertical_pointer(device, input, widgets[1].slider, 100, true);
     vertical_pointer(device, input, widgets[1].slider, 100, false);
     assert(actions.seeks == 2 && actions.seek_percent == 100);
-    // A repeated report still updates the physical thumb during an active
-    // drag. A later pointer sample then wins, matching the legacy callbacks.
+    // Repeated reports are retained for cancellation without moving the active thumb.
     vertical_pointer(device, input, widgets[1].slider, 75, true);
-    subscriptions.send("fan.room", "percentage", "25");
-    renderer.update_visible();
-    assert(lv_slider_get_value(widgets[1].slider) == 25);
-    subscriptions.send("fan.room", "percentage", "25");
-    renderer.update_visible();
-    assert(lv_slider_get_value(widgets[1].slider) == 25);
+    const auto held = lv_slider_get_value(widgets[1].slider);
+    assert(held != 25);
+    for (int i = 0; i < 2; ++i) {
+      subscriptions.send("fan.room", "percentage", "25");
+      renderer.update_visible();
+      assert(lv_slider_get_value(widgets[1].slider) == held);
+    }
     lv_obj_send_event(widgets[1].slider, LV_EVENT_PRESS_LOST, nullptr);
+    assert(lv_slider_get_value(widgets[1].slider) == 25);
     vertical_pointer(device, input, widgets[1].slider, 75, false);
+    assert(std::string_view(lv_label_get_text(widgets[1].value)) == "25%");
     assert(actions.seeks == 2);
     vertical_pointer(device, input, widgets[1].slider, 100, true);
     vertical_pointer(device, input, widgets[1].slider, 100, false);

@@ -66,7 +66,11 @@ void send_internal_relay_action(const ParsedCfg& config) {
   else ++relay_toggles;
 }
 void send_webhook_action(const ParsedCfg&) { ++sends; }
-bool send_slider_action(const std::string& e,int,bool) { return ha_send_entity_action(e,"percent"); }
+int sent_percent = -1;
+bool send_slider_action(const std::string& e, int percent, bool) {
+  sent_percent = percent;
+  return ha_send_entity_action(e,"percent");
+}
 bool send_numeric_slider_action(const std::string& e,double,const espcontrol::number_slider::Metadata&) { return ha_send_entity_action(e,"number"); }
 bool send_media_playback_action(const std::string& e,const std::string&) { return ha_send_entity_action(e,"media"); }
 bool send_media_playlist_action(const ParsedCfg& p) { return ha_send_entity_action(p.entity,"playlist"); }
@@ -1230,6 +1234,47 @@ void source_styles() {
   assert(styles.resolve(store,1,token,config,alarm));
   assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
+void light_slider_feedback() {
+  for (const auto type : {"slider", "light_brightness", "light_temperature"}) {
+    const bool temperature = std::string_view(type) == "light_temperature";
+    const auto config = std::string("light.room;Dimmer;Auto;Auto;;;") + type + ";;";
+    Document doc(DEVICE_UI_PROFILES[8], config.c_str());
+    Harness h(false, true);
+    h.apply(doc);
+    auto& widget = h.widgets[8];
+    const auto report = [&](int percent) {
+      const int reading = temperature ? 2000 + percent * 45 : (percent * 255 + 50) / 100;
+      coordinator.report("light.room", temperature ? "color_temp_kelvin" : "brightness",
+                         std::to_string(reading).c_str());
+      h.scene->loop();
+    };
+    coordinator.report("light.room", "", "on");
+    report(80);
+    auto* slider = widget.slider;
+    assert(lv_slider_get_value(slider) == 80);
+    const auto before = sends;
+    lv_obj_send_event(slider, LV_EVENT_PRESSED, nullptr);
+    lv_slider_set_value(slider, 40, LV_ANIM_OFF);
+    lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
+    report(75);
+    assert(lv_slider_get_value(slider) == 40 && sends == before);
+    lv_obj_send_event(slider, LV_EVENT_RELEASED, nullptr);
+    h.scene->loop();
+    assert(sends == before + 1);
+    if (!temperature) assert(sent_percent == 40);
+    report(40);
+    lv_tick_inc(1200);
+    report(65);
+    assert(lv_slider_get_value(slider) == 40);
+    if (!temperature) assert(std::string_view(lv_label_get_text(widget.value)) == "40%");
+    lv_tick_inc(600);
+    h.scene->loop();
+    assert(lv_slider_get_value(slider) == 65);
+    report(30);
+    assert(lv_slider_get_value(slider) == 30 && sends == before + 1);
+  }
+}
+
 void slider_input() {
   Document doc(DEVICE_UI_PROFILES[8],"fan.room;Fan;Auto;Auto;;;fan_speed;;");
   Harness h;h.apply(doc);
@@ -2664,19 +2709,24 @@ void maximum_climate_cache_replacements() {
 }
 
 int main(int argc,char** argv) {
+  const bool light_sliders=argc==2&&std::string_view(argv[1])=="--light-sliders";
   const bool subpage_modes=argc==2&&std::string_view(argv[1])=="--subpage-card-modes";
   const bool nested=argc==2&&std::string_view(argv[1])=="--nested";
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes);
+  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(subpage_modes) {
+  if(light_sliders) {
+    slider_input();
+    slider_background_hit_testing();
+    light_slider_feedback();
+  } else if(subpage_modes) {
     local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<8>();  // Guition 4848S040
     subpage_indicator_presets();
