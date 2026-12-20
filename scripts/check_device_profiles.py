@@ -474,7 +474,15 @@ def test_public_api_encryption_policy(profile_slugs: list[str]) -> None:
         dev = (ROOT / "devices" / slug / "dev.yaml").read_text(encoding="utf-8")
         local_build = (ROOT / "builds" / f"{slug}.yaml").read_text(encoding="utf-8")
         assert local_reference in factory, f"{slug}: factory firmware must support dynamic API encryption"
-        assert remote_reference in public_config, f"{slug}: public config must support dynamic API encryption"
+        wrapper = yaml.load(public_config, _EsphomeLoader)
+        assert wrapper["substitutions"]["espcontrol_version"] == "main", slug
+        setup = wrapper["packages"]["setup"]
+        assert setup["ref"] == "${espcontrol_version}", slug
+        assert setup["files"][-3:] == [
+            PUBLIC_API_ENCRYPTION_REFERENCE,
+            f"devices/{slug}/packages.yaml",
+            "common/addon/device_builder.yaml",
+        ], f"{slug}: load dynamic encryption, device and version defaults from one revision"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in dev, f"{slug}: dev firmware must remain plaintext"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in local_build, f"{slug}: local build must remain plaintext"
 
