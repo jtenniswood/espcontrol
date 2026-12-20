@@ -5658,10 +5658,26 @@ async function assertEditSmoke(page, posts, errors) {
 
   await page.locator('.sp-main [data-slot="1"]').click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const catalogRoute = "**/api/v1/ha/entities/search?*";
+  await page.route(catalogRoute, route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("request_id")) {
+      return route.fulfill({ status: 202, json: { status: "pending", request_id: 1 } });
+    }
+    return route.fulfill({ json: {
+      protocol_version: 1,
+      entities: [
+        { entity_id: "light.kitchen", name: "Kitchen" },
+        { entity_id: "switch.hall", name: "Hall" },
+      ],
+      next_cursor: null,
+    } });
+  });
   const switchSuggestions = await entitySuggestionNames(page, "#sp-inp-entity", "light", "Kitchen");
   assert.deepStrictEqual(switchSuggestions, ["Kitchen"],
-    "Search by entity ID matches the compatible, recently used light and displays its name");
+    "Search by entity ID matches the light in the live catalog and displays its name");
   await page.locator("#sp-inp-entity").press("Escape");
+  await page.unroute(catalogRoute);
   await page
     .locator(".sp-settings-modal .sp-disclosure")
     .filter({ hasText: "Card Settings" })
