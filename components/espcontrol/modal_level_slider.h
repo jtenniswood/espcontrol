@@ -11,12 +11,12 @@ namespace espcontrol {
 // The stock slider invalidates its entire track (including knob margins) for
 // every sample. Draw the two moving parts directly so a small drag only has
 // to refresh the strip between the old and new fill edges and handles.
-struct CoverModalSlider {
+struct ModalLevelSlider {
   lv_obj_t *track = nullptr;
-  bool tilt = false;
+  bool fill_from_bottom = false;
 
-  void create(lv_obj_t *panel, bool is_tilt, int initial, uint32_t accent, lv_event_cb_t input) {
-    tilt = is_tilt;
+  void create(lv_obj_t *panel, bool from_bottom, int initial, uint32_t accent, lv_event_cb_t input) {
+    fill_from_bottom = from_bottom;
     level_ = initial;
     range_ = 100;
     track = lv_obj_create(panel);
@@ -39,6 +39,11 @@ struct CoverModalSlider {
     else if (modal::uses_family(profile, modal::LayoutFamily::LARGE_LANDSCAPE))
       width_percent = 60;
     const int width = (card_width * width_percent + 50) / 100;
+    layout(width, height, center_y);
+  }
+
+  void layout(int width, int height, int center_y) const {
+    if (!track) return;
     lv_obj_set_size(track, width, height);
     lv_obj_align(track, LV_ALIGN_CENTER, 0, center_y);
     lv_obj_set_style_radius(track, std::clamp(width / 5, 18, 34), LV_PART_MAIN);
@@ -57,6 +62,18 @@ struct CoverModalSlider {
     area.y1 = std::min<int32_t>({before.edge, after.edge, before.handle.y1, after.handle.y1});
     area.y2 = std::max<int32_t>({before.edge - 1, after.edge - 1, before.handle.y2, after.handle.y2});
     lv_obj_invalidate_area(track, &area);
+  }
+
+  static int input_delta(lv_event_t *event) {
+    const auto code = lv_event_get_code(event);
+    int delta = 0;
+    if (code == LV_EVENT_ROTARY) delta = lv_event_get_rotary_diff(event);
+    else {
+      const auto key = lv_event_get_key(event);
+      if (key == LV_KEY_RIGHT || key == LV_KEY_UP) delta = 1;
+      if (key == LV_KEY_LEFT || key == LV_KEY_DOWN) delta = -1;
+    }
+    return delta;
   }
 
   void sample(lv_indev_t *input) {
@@ -100,7 +117,7 @@ struct CoverModalSlider {
   }
 
   static void draw(lv_event_t *event) {
-    const auto &slider = *static_cast<CoverModalSlider *>(lv_event_get_user_data(event));
+    const auto &slider = *static_cast<ModalLevelSlider *>(lv_event_get_user_data(event));
     if (slider.track != lv_event_get_target(event)) return;
     auto *layer = lv_event_get_layer(event);
     lv_area_t area;
@@ -113,7 +130,7 @@ struct CoverModalSlider {
     // Clip a rounded track at the straight fill edge, then restore the
     // original clip for the handle and subsequent draw tasks.
     const auto clip = layer->_clip_area;
-    if (slider.tilt) layer->_clip_area.y1 = std::max<int32_t>(clip.y1, shape.edge);
+    if (slider.fill_from_bottom) layer->_clip_area.y1 = std::max<int32_t>(clip.y1, shape.edge);
     else layer->_clip_area.y2 = std::min<int32_t>(clip.y2, shape.edge - 1);
     if (layer->_clip_area.y1 <= layer->_clip_area.y2) {
       rect.radius = lv_obj_get_style_radius(slider.track, LV_PART_MAIN);

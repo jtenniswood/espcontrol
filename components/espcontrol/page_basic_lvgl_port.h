@@ -24,6 +24,7 @@
 #include "display_color.h"
 #include "display_utf8_case.h"
 #include "light_temperature_color.h"
+#include "light_slider_feedback.h"
 #include "button_grid_card_sublabel.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
@@ -434,6 +435,18 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.gesture_connection = media_->connection_generation();
     dirty_[token.shell] = true;
     return true;
+  }
+  // Only the originating card holds the accepted value. HA keeps updating
+  // the underlying snapshot, including any changes made by another controller.
+  void preview_light_slider(PageBindingToken token, int target) {
+    if (token.shell >= Slots || !same(shells_[token.shell].token, token) || !feedback_current(token)) return;
+    auto& shell = shells_[token.shell];
+    if (!light_slider_card(shell) || shell.dragging) return;
+    shell.pending_target = target;
+    shell.pending_ms = lv_tick_get();
+    shell.gesture_connection = state_.connection_generation();
+    timed_feedback_ = true;
+    dirty_[token.shell] = true;
   }
   // Called only after a pooled device helper accepts a send. Keep existing
   // toggle feedback without treating queue admission as transport success.
@@ -1674,7 +1687,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     timed_feedback_ = false;
     for (const auto& shell : shells_) {
       if (!shell.token.binding) continue;
-      if (media_ && shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell)) {
+      if (shell.pending_target >= 0 && light_slider_card(shell)) {
+        if (light_slider_settling(lv_tick_get(), shell.pending_ms))
+          timed_feedback_ = true;
+        else
+          dirty_[shell.index] = true;
+      } else if (media_ && shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell)) {
         if (static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
           dirty_[shell.index] = true;
         else
@@ -2022,9 +2040,22 @@ class PageBasicLvglPort final:public PageRendererPort {
     return read_basic_light_temperature(shell.definition->definition,
                                         {shell.token.configuration, shell.token.card}, state_, temperature_);
   }
+  static bool light_slider_card(const Shell& shell) {
+    return temperature_card(shell) ||
+           (percent_card(shell) && shell.definition->definition.percent_slider == PagePercentSliderKind::LIGHT);
+  }
+  bool light_slider_pending(Shell& shell, bool available) {
+    if (shell.pending_target < 0) return false;
+    if (!available || shell.gesture_connection != state_.connection_generation() ||
+        !light_slider_settling(lv_tick_get(), shell.pending_ms)) {
+      shell.pending_target = -1;
+      return false;
+    }
+    return true;
+  }
   void temperature_feedback(Shell& shell, BasicCardState& value) {
     const auto& w = widgets_[shell.index];
-    const auto& snapshot = value.light_temperature;
+    auto& snapshot = value.light_temperature;
     if (shell.dragging && (!snapshot.gesture || !snapshot.available ||
                            shell.gesture_connection != temperature_->connection_generation()))
       cancel_position_gesture(shell);
@@ -2033,6 +2064,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
+    if (shell.dragging || light_slider_pending(shell, snapshot.available)) {
+      const int span = snapshot.maximum - snapshot.minimum;
+      const int kelvin = shell.dragging
+          ? snapshot.minimum + static_cast<int64_t>(lv_slider_get_value(w.slider)) * span / 100
+          : static_cast<int>(shell.pending_target);
+      snapshot.fill_kelvin = kelvin;
+      snapshot.percent = static_cast<uint8_t>((static_cast<int64_t>(kelvin - snapshot.minimum) * 100 + span / 2) / span);
+      value.fill_percent = snapshot.percent;
+      const int display = shell.dragging ? std::clamp((kelvin + 25) / 50 * 50, snapshot.minimum, snapshot.maximum) : kelvin;
+      std::snprintf(value.number, sizeof(value.number), "%d", display);
+      value.unit = "K";
+    }
     lv_slider_set_value(w.slider, snapshot.percent, LV_ANIM_OFF);
   }
   void temperature_pointer(Shell& shell) {
@@ -2061,6 +2104,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->pressed = shell->token;
       shell->dragging = true;
       shell->input = lv_indev_active();
+      shell->pending_target = -1;
       shell->gesture_connection = port->temperature_->connection_generation();
     } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
@@ -2225,9 +2269,12 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
       cancel_position_gesture(shell);
     }
-    if (!shell.dragging || shell.membership_revision != value.percent_slider.write_revision)
-      lv_slider_set_value(w.slider, value.percent_slider.percent, LV_ANIM_OFF);
-    shell.membership_revision = value.percent_slider.write_revision;
+    if (light_slider_pending(shell, value.percent_slider.available)) {
+      value.percent_slider.percent = static_cast<uint8_t>(shell.pending_target);
+      value.percent_slider.fill_known = true;
+      value.fill_percent = value.percent_slider.percent;
+    }
+    if (!shell.dragging) lv_slider_set_value(w.slider, value.percent_slider.percent, LV_ANIM_OFF);
     const auto kind = value.percent_slider.kind;
     const bool inverted =
         kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
@@ -2267,12 +2314,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.fill_percent = value.fill_percent;
     update_fill_geometry(shell);
   }
-  void percent_report(Shell& shell) {
-    const auto value = percent_snapshot(shell);
-    if (shell.membership_revision != value.write_revision)
-      lv_slider_set_value(widgets_[shell.index].slider, value.percent, LV_ANIM_OFF);
-    shell.membership_revision = value.write_revision;
-  }
   static void percent_pointer(Shell& shell) {
     auto* port = shell.port;
     if (!shell.dragging || !shell.input || lv_indev_get_type(shell.input) != LV_INDEV_TYPE_POINTER) return;
@@ -2299,6 +2340,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->pressed = shell->token;
       shell->dragging = true;
       shell->input = lv_indev_active();
+      shell->pending_target = -1;
       shell->gesture_connection = port->percent_slider_->connection_generation();
     } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
@@ -2312,15 +2354,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     const auto code = lv_event_get_code(event);
-    if (code == LV_EVENT_PRESSED) {
+    if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) {
       if (!shell->dragging) return;
-      port->percent_report(*shell);
-      percent_pointer(*shell);
-      port->paint_percent_feedback(*shell);
-      return;
-    }
-    if (code == LV_EVENT_PRESSING) {
-      port->percent_report(*shell);
       percent_pointer(*shell);
       port->paint_percent_feedback(*shell);
       return;
@@ -2338,7 +2373,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     }
     if (code != LV_EVENT_RELEASED || !shell->dragging) return;
-    port->percent_report(*shell);
     percent_pointer(*shell);
     const auto origin = shell->pressed;
     const auto connection = shell->gesture_connection;

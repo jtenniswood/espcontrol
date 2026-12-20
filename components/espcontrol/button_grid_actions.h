@@ -613,10 +613,10 @@ inline lv_color_t kelvin_to_fill_color(int k, int /*min_k*/, int /*max_k*/) {
 }
 
 // Send light.turn_on with color_temp_kelvin mapped from 0-100 pct over [min_k, max_k].
-inline void send_light_temp_action(const std::string &entity_id, int pct, int min_k, int max_k) {
+inline bool send_light_temp_action(const std::string &entity_id, int pct, int min_k, int max_k) {
   esphome::api::HomeassistantActionRequest req;
-  if (!ha_action_begin(req, "light.turn_on", false, 2)) return;
-  if (entity_id.empty()) return;
+  if (!ha_action_begin(req, "light.turn_on", false, 2)) return false;
+  if (entity_id.empty()) return false;
   ha_action_add_entity(req, entity_id);
   int kelvin = min_k + (pct * (max_k - min_k)) / 100;
   if (kelvin < min_k) kelvin = min_k;
@@ -624,7 +624,7 @@ inline void send_light_temp_action(const std::string &entity_id, int pct, int mi
   char buf[8];
   snprintf(buf, sizeof(buf), "%d", kelvin);
   ha_action_add_data(req, "color_temp_kelvin", buf);
-  ha_action_send(req);
+  return ha_action_send(req);
 }
 
 inline void send_light_color_name_action(const std::string &entity_id, const char *color_name) {
