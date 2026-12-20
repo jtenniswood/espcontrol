@@ -293,6 +293,11 @@ add_executable(device_action_helpers_test ${CMAKE_CURRENT_BINARY_DIR}/device_act
 target_compile_features(device_action_helpers_test PRIVATE cxx_std_17)
 target_compile_options(device_action_helpers_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(device_action_helpers_test PRIVATE stubs ../../components/espcontrol)
+if(ESPCONTROL_HAS_DOCUMENT_SANITIZERS)
+  target_compile_options(device_action_helpers_test PRIVATE
+    -fsanitize=address,undefined -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
+  target_link_options(device_action_helpers_test PRIVATE -fsanitize=address,undefined)
+endif()
 add_test(NAME device_action_helpers_test COMMAND device_action_helpers_test)
 
 add_executable(page_timer_commands_test page_timer_commands_test.cpp
