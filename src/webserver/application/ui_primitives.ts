@@ -6,9 +6,9 @@ import {
 } from "../generated/icons";
 
 export const hiddenIconNames: ReadonlySet<string> = new Set(GENERATED_HIDDEN_ICON_NAMES);
-export const iconOptions: readonly string[] = ["Auto", ...GENERATED_ICON_NAMES.filter(
+export const iconOptions: readonly string[] = ["Auto", "None", ...GENERATED_ICON_NAMES.filter(
   (name) => !hiddenIconNames.has(name),
-)].sort();
+).sort()];
 export const domainIcons: Readonly<Record<string, string>> = GENERATED_DOMAIN_ICONS;
 
 export function uniqueOptions(options?: unknown[]): string[] {

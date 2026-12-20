@@ -1387,7 +1387,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         ellipsize(w.value);
       }
       lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !glyph[0]);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (s.numeric_sublabel) {
       // Numeric cards can reuse their hidden icon widget for the supporting line.
@@ -1405,7 +1405,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !glyph[0]);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
     }
     if (s.bound_title) position_reading_title(s);
@@ -3072,7 +3072,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void position_reading_title(const Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
+    auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
                           ? w.sensor_container : w.icon;
     const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
@@ -3086,7 +3086,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     lv_area_t content, reading;
     lv_obj_get_content_coords(w.button, &content);
-    if (top == detail) {
+    if (top == detail || lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(top)) {
       reading.y2 = content.y1 - 1;
     } else {
       lv_obj_get_coords(top, &reading);

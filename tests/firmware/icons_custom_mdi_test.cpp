@@ -8,6 +8,9 @@
 int main() {
   const char* cog = "\U000F0493";
 
+  assert(std::strcmp(find_icon("None"), "") == 0);
+  assert(std::strcmp(find_icon("Unknown icon"), cog) == 0);
+
   // Official firmware has no custom icons, so a well-formed codepoint the
   // font lacks shows no icon rather than the cog.
   assert(custom_icon_glyphs().empty());
