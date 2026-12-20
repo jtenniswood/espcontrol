@@ -1410,10 +1410,10 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     assert.equal(await list.count(), 0, "No remembered list while checking availability");
     await offline;
     await list.getByText(
-      "Install the EspControl Companion in Home Assistant to enable related entities to be automatically listed",
+      "EspControl Companion suggests related entities.",
       { exact: true },
     ).waitFor();
-    const setup = list.getByRole("button", { name: "Install EspControl Companion" });
+    const setup = list.getByRole("button", { name: "Install", exact: true });
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
     assert.equal(await options.count(), 0, "Offline entry has no remembered suggestions");
     assert.equal(await list.getByRole("button").count(), 1);

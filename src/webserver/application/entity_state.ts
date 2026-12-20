@@ -332,11 +332,11 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 hint.className = "sp-entity-dropdown sp-open sp-entity-catalog-status sp-entity-catalog-setup";
                 const message = document.createElement("p");
                 message.textContent = input._catalogNeedsUpdate
-                    ? "Update the EspControl Companion in Home Assistant to enable related entities to be automatically listed"
-                    : "Install the EspControl Companion in Home Assistant to enable related entities to be automatically listed";
+                    ? "Update EspControl Companion to see related entities."
+                    : "EspControl Companion suggests related entities.";
                 const button = document.createElement("button");
                 button.type = "button";
-                button.textContent = input._catalogNeedsUpdate ? "Update EspControl Companion" : "Install EspControl Companion";
+                button.textContent = input._catalogNeedsUpdate ? "Update" : "Install";
                 button.addEventListener("click", () => {
                     window.open("https://github.com/jtenniswood/espcontrol-assistant", "_blank", "noopener,noreferrer");
                 });
