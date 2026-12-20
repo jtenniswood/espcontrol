@@ -327,18 +327,23 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             dropdown.onscroll = null;
             input.setAttribute("aria-expanded", "false");
             if (!input._remoteEntityLoading) {
-                // Keep the setup link outside the listbox so it works as a normal link.
+                // Keep the setup button outside the listbox so it can receive focus.
                 const hint = document.createElement("div");
-                hint.className = "sp-entity-dropdown sp-open sp-entity-catalog-status";
-                const link = document.createElement("a");
-                link.href = "https://github.com/jtenniswood/espcontrol-assistant";
-                link.target = "_blank";
-                link.rel = "noopener noreferrer";
-                link.textContent = input._catalogNeedsUpdate ? "Update EspControl Assistant" : "Add EspControl Assistant";
-                hint.append(link, " to browse entities, or enter an entity ID manually.");
-                // Keep focus on the input until the click, even in browsers that don't focus links.
-                link.addEventListener("mousedown", event => event.preventDefault());
-                link.addEventListener("blur", () => {
+                hint.className = "sp-entity-dropdown sp-open sp-entity-catalog-status sp-entity-catalog-setup";
+                const message = document.createElement("p");
+                message.textContent = input._catalogNeedsUpdate
+                    ? "Update the EspControl Companion in Home Assistant to enable related entities to be automatically listed"
+                    : "Install the EspControl Companion in Home Assistant to enable related entities to be automatically listed";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = input._catalogNeedsUpdate ? "Update EspControl Companion" : "Install EspControl Companion";
+                button.addEventListener("click", () => {
+                    window.open("https://github.com/jtenniswood/espcontrol-assistant", "_blank", "noopener,noreferrer");
+                });
+                hint.append(message, button);
+                // Keep the prompt visible until the click in browsers that don't focus buttons.
+                button.addEventListener("mousedown", event => event.preventDefault());
+                button.addEventListener("blur", () => {
                     closeEntityDropdown(input);
                     showSelectedEntityLabel(input);
                 });

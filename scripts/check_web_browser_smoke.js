@@ -1409,22 +1409,28 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await entity.focus();
     assert.equal(await list.count(), 0, "No remembered list while checking availability");
     await offline;
-    const setup = list.getByRole("link", { name: "Add EspControl Assistant" });
-    await setup.waitFor();
-    assert.equal(await setup.getAttribute("href"), "https://github.com/jtenniswood/espcontrol-assistant");
-    assert.equal(await setup.getAttribute("target"), "_blank");
+    await list.getByText(
+      "Install the EspControl Companion in Home Assistant to enable related entities to be automatically listed",
+      { exact: true },
+    ).waitFor();
+    const setup = list.getByRole("button", { name: "Install EspControl Companion" });
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
     assert.equal(await options.count(), 0, "Offline entry has no remembered suggestions");
-    assert.equal(await list.getByRole("button").count(), 0);
+    assert.equal(await list.getByRole("button").count(), 1);
     assert.equal(await entity.getAttribute("aria-expanded"), "false");
-    await setup.evaluate(link => link.addEventListener("click", event => {
-      event.preventDefault();
-      link.dataset.clicked = "yes";
-    }, { once: true }));
+    await setup.evaluate(button => {
+      const open = window.open;
+      window.open = (...args) => {
+        window.open = open;
+        button.dataset.destination = JSON.stringify(args);
+        return null;
+      };
+    });
     await setup.click();
-    assert.equal(await setup.getAttribute("data-clicked"), "yes");
+    assert.deepStrictEqual(JSON.parse(await setup.getAttribute("data-destination")),
+      ["https://github.com/jtenniswood/espcontrol-assistant", "_blank", "noopener,noreferrer"]);
     await entity.press("Tab");
-    assert(await setup.evaluate(link => document.activeElement === link), "Setup is keyboard accessible");
+    assert(await setup.evaluate(button => document.activeElement === button), "Setup is keyboard accessible");
     await setup.press("Shift+Tab");
     await entity.fill("light.manual");
     await entity.blur();
