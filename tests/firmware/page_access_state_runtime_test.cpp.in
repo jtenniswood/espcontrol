@@ -163,12 +163,23 @@ void parity() {
                                    {espcontrol_i18n, espcontrol_i18n_key});
     assert(runtime.prepare(fixture.store));
     runtime.activate_prepared(fixture.store);
-    runtime.observed(17, "lock.front_door", "", "locked", false);
-    assert(runtime.read({17, 0}).status == "Låst");
-    runtime.observed(17, "lock.front_door", "", "unlocked", false);
-    assert(runtime.read({17, 0}).status == "Låst opp");
-    runtime.observed(17, "lock.front_door", "", "open", false);
-    assert(runtime.read({17, 0}).status == "Åpen");
+    const struct {
+      const char* state;
+      const char* caption;
+    } cases[] = {{"locking", "Låser"},
+                 {"locked", "Låst"},
+                 {"unlocking", "Låser opp"},
+                 {"unlocked", "Låst opp"},
+                 {"opening", "Åpner"},
+                 {"open", "Åpen"},
+                 {"jammed", "Sitter fast"},
+                 {"unknown", "Ukjent"},
+                 {"unavailable", "Utilgjengelig"}};
+    for (const auto& entry : cases) {
+      assert(lock_state_label(entry.state) == entry.caption);
+      runtime.observed(17, "lock.front_door", "", entry.state, false);
+      assert(runtime.read({17, 0}).status == entry.caption);
+    }
   }
   set_espcontrol_language("en");
 }
