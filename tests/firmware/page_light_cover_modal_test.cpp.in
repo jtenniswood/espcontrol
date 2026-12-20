@@ -348,7 +348,9 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     auto &slider = tilt ? cover_ui.tilt_slider : cover_ui.position_slider;
     int &reported = tilt ? ctx.current_tilt : ctx.current_position;
     reported = 20;
-    slider.create(lv_screen_active(), tilt, reported, ctx.accent_color, cover_control_slider_input);
+    slider.create(lv_screen_active(), tilt ? ModalLevelSlider::Style::COVER_TILT
+                                          : ModalLevelSlider::Style::COVER_POSITION,
+                  reported, ctx.accent_color, cover_control_slider_input);
     slider.layout(modal::DeviceProfile{family}, card_width, height - 160, 0);
     lv_refr_now(display);
     lv_area_t area;
@@ -431,13 +433,18 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
   light_ui.active = &light;
   for (bool temperature : {false, true}) {
     auto &slider = temperature ? light_ui.temp_slider : light_ui.slider;
-    slider.create(lv_screen_active(), true, 80, light.accent_color, light_control_slider_input);
-    slider.layout(card_width, height - 160, 0);
+    slider.create(lv_screen_active(), ModalLevelSlider::Style::LIGHT, 80,
+                  light.accent_color, light_control_slider_input);
+    const int panel_width = width == 480 ? 150 : card_width;
+    slider.layout(panel_width, height - 160, 0);
     lv_obj_update_layout(slider.track);
-    const auto touch = [&](int pct, bool down) {
-      pointer.point = {width / 2, 80 + ((height - 161) * (100 - pct) + 50) / 100};
+    const auto touch_y = [&](int y, bool down) {
+      pointer.point = {width / 2, y};
       pointer.state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
       lv_indev_read(device);
+    };
+    const auto touch = [&](int pct, bool down) {
+      touch_y(80 + ((height - 161) * (100 - pct) + 50) / 100, down);
     };
     const auto report = [&](int pct) {
       if (temperature) {
@@ -475,6 +482,44 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
       touch(75, false);
       assert(slider.percent() == 30 && !light.brightness_pending);
       accept_slider = true;
+
+      // Read the actual pixels along the centre line, including partial redraws.
+      const auto accent = lv_color_to_u16(lv_color_hex(light.accent_color));
+      const auto white = lv_color_to_u16(lv_color_white());
+      const auto first_row = [&](uint16_t color) {
+        int y = 80;
+        while (y < height - 80 && frame[y * width + width / 2] != color) ++y;
+        return y;
+      };
+      const auto verify_frame = [&] {
+        lv_refr_now(display);
+        const auto partial = frame;
+        lv_obj_invalidate(slider.track);
+        lv_refr_now(display);
+        assert(partial == frame);
+      };
+      for (int level : {100, 94, 80, 50, 25, 12, 1, 0, 40}) {
+        report(level);
+        verify_frame();
+        const int edge = 80 + ((height - 160) * (100 - level) + 50) / 100;
+        assert(first_row(accent) == edge);
+        if (level >= 12) assert(first_row(white) == edge + panel_width / 8);
+        if (level == 0) assert(first_row(white) == height - 80);
+      }
+      const auto bar = first_row(white);
+      const auto edge = first_row(accent);
+      touch_y(bar + 2, true);
+      verify_frame();
+      assert(slider.percent() == 40 && first_row(accent) == edge);
+      touch_y(bar + 12, true);
+      verify_frame();
+      assert(first_row(white) == bar + 10 && first_row(accent) == edge + 10);
+      touch(0, true);
+      verify_frame();
+      assert(slider.percent() == 0 && sends == before + 1);
+      assert(first_row(accent) == height - 80 && first_row(white) == height - 80);
+      touch(0, false);
+      assert(sends == before + 2 && sent_percent == 0);
     }
     lv_obj_delete(slider.track);
     slider = {};

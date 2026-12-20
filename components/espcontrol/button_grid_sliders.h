@@ -571,7 +571,8 @@ inline void light_control_slider_input(lv_event_t *event) {
   if (code == LV_EVENT_PRESSED) dragging = true;
   if (!dragging) return;
   pending = false;
-  if (code != LV_EVENT_KEY && code != LV_EVENT_ROTARY) slider.sample(lv_event_get_indev(event));
+  if (code != LV_EVENT_KEY && code != LV_EVENT_ROTARY)
+    slider.sample(lv_event_get_indev(event), code == LV_EVENT_PRESSED);
   const int pct = slider.percent();
   if (temperature) light_control_temperature_color(ctx, light_control_pct_to_kelvin(ctx, pct));
   if (code != LV_EVENT_RELEASED) return;
@@ -1055,8 +1056,10 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   control_modal_setup_binary_toggle(
     ui.power_group, ui.power_on_btn, ui.power_off_btn, &ui.power_toggle);
 
-  ui.slider.create(ui.panel, true, light_control_display_pct(ctx), ctx->accent_color, light_control_slider_input);
-  ui.temp_slider.create(ui.panel, true, light_control_kelvin_to_pct(ctx, ctx->current_kelvin),
+  ui.slider.create(ui.panel, espcontrol::ModalLevelSlider::Style::LIGHT,
+                   light_control_display_pct(ctx), ctx->accent_color, light_control_slider_input);
+  ui.temp_slider.create(ui.panel, espcontrol::ModalLevelSlider::Style::LIGHT,
+                        light_control_kelvin_to_pct(ctx, ctx->current_kelvin),
                         ctx->accent_color, light_control_slider_input);
 
   ui.color_grid = lv_obj_create(ui.panel);
@@ -2423,8 +2426,10 @@ inline void cover_control_open_modal(CoverControlCtx *ctx) {
       ctx->option_menu_font, ctx->width_compensation_percent);
   }
 
-  ui.position_slider.create(ui.panel, false, ctx->current_position, ctx->accent_color, cover_control_slider_input);
-  ui.tilt_slider.create(ui.panel, true, ctx->current_tilt, ctx->accent_color, cover_control_slider_input);
+  ui.position_slider.create(ui.panel, espcontrol::ModalLevelSlider::Style::COVER_POSITION,
+                            ctx->current_position, ctx->accent_color, cover_control_slider_input);
+  ui.tilt_slider.create(ui.panel, espcontrol::ModalLevelSlider::Style::COVER_TILT,
+                        ctx->current_tilt, ctx->accent_color, cover_control_slider_input);
 
   cover_control_layout_modal(ctx);
   lv_obj_move_foreground(ui.overlay);
