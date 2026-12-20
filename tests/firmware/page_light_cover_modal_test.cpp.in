@@ -348,8 +348,8 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     auto &slider = tilt ? cover_ui.tilt_slider : cover_ui.position_slider;
     int &reported = tilt ? ctx.current_tilt : ctx.current_position;
     reported = 20;
-    slider.create(lv_screen_active(), tilt ? ModalLevelSlider::Style::COVER_TILT
-                                          : ModalLevelSlider::Style::COVER_POSITION,
+    slider.create(lv_screen_active(), tilt ? ModalLevelSlider::Fill::FROM_BOTTOM
+                                          : ModalLevelSlider::Fill::FROM_TOP,
                   reported, ctx.accent_color, cover_control_slider_input);
     slider.layout(modal::DeviceProfile{family}, card_width, height - 160, 0);
     lv_refr_now(display);
@@ -381,6 +381,9 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     const auto accent = lv_color_to_u16(lv_color_hex(ctx.accent_color));
     assert((frame[(area.y1 + span / 4) * width + width / 2] == accent) == !tilt);
     assert((frame[(area.y2 - span / 4) * width + width / 2] == accent) == tilt);
+    const int middle = area.y1 + lv_area_get_height(&area) / 2;
+    const int inset = expected_width / 8 + 2;
+    assert(frame[(middle + (tilt ? inset : -inset)) * width + width / 2] == lv_color_to_u16(lv_color_white()));
     // Slow movements within the same HA percentage must move the fill.
     // Sample outside the handle, both mid-track and near fully open.
     for (const int offset : {span / 2, 12}) {
@@ -426,6 +429,38 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
   }
   cover_ui = {};
 
+  // The seek bar is horizontal. Dragging its inset handle to the left
+  // must still reach the start of the track.
+  ModalLevelSlider seek;
+  static bool seeking;
+  seek.create(lv_screen_active(), ModalLevelSlider::Fill::FROM_LEFT, 50, ctx.accent_color, [](lv_event_t *e) {
+    if (ModalLevelSlider::input_event(lv_event_get_code(e)))
+      static_cast<ModalLevelSlider *>(lv_event_get_user_data(e))->update(e, seeking);
+  });
+  seek.layout(320, 96, 0);
+  lv_refr_now(display);
+  const int center = width / 2;
+  const int row = height / 2;
+  const auto scrub = [&](int x, bool pressed) {
+    pointer.point = {x, row};
+    pointer.state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lv_indev_read(device);
+    lv_refr_now(display);
+  };
+  const auto bar_color = lv_color_to_u16(lv_color_white());
+  assert(frame[row * width + center - 14] == bar_color);
+  scrub(center - 14, true);
+  assert(seeking && seek.percent() == 50);
+  scrub(center + 18, true);
+  assert(seek.percent() == 60 && frame[row * width + center + 18] == bar_color);
+  const auto partial = frame;
+  lv_obj_invalidate(seek.track);
+  lv_refr_now(display);
+  assert(frame == partial);
+  scrub(center - 160, false);
+  assert(!seeking && seek.percent() == 0);
+  lv_obj_delete(seek.track);
+
   LightControlCtx light;
   light.entity_id = "light.room";
   light.on = true;
@@ -433,7 +468,7 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
   light_ui.active = &light;
   for (bool temperature : {false, true}) {
     auto &slider = temperature ? light_ui.temp_slider : light_ui.slider;
-    slider.create(lv_screen_active(), ModalLevelSlider::Style::LIGHT, 80,
+    slider.create(lv_screen_active(), ModalLevelSlider::Fill::FROM_BOTTOM, 80,
                   light.accent_color, light_control_slider_input);
     const int panel_width = width == 480 ? 150 : card_width;
     slider.layout(panel_width, height - 160, 0);

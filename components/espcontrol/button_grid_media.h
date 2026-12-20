@@ -1,6 +1,7 @@
 #pragma once
 
 #include "lvgl_object_flags.h"
+#include "modal_level_slider.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -127,9 +128,7 @@ struct MediaControlModalUi {
   lv_obj_t *volume_box = nullptr;
   lv_obj_t *title_lbl = nullptr;
   lv_obj_t *artist_lbl = nullptr;
-  lv_obj_t *progress_slider = nullptr;
-  lv_obj_t *progress_fill = nullptr;
-  lv_obj_t *progress_handle = nullptr;
+  espcontrol::ModalLevelSlider progress_slider;
   lv_obj_t *progress_time_lbl = nullptr;
   lv_obj_t *shuffle_btn = nullptr;
   lv_obj_t *previous_btn = nullptr;
@@ -162,7 +161,6 @@ struct MediaControlModalUi {
   std::string display_artist;
   bool display_text_valid = false;
   MediaControlTab tab = MediaControlTab::CONTROLS;
-  bool updating_progress = false;
   bool updating_volume = false;
   bool progress_layout_ready = false;
   bool progress_refresh_pending = false;
@@ -2919,110 +2917,6 @@ inline void media_control_refresh_progress_time_label(MediaControlCtx *ctx, floa
   lv_label_set_display_text(ui.progress_time_lbl, position_buf);
 }
 
-inline lv_obj_t *media_control_create_progress_fill(lv_obj_t *slider, lv_color_t fill_color) {
-  if (!slider) return nullptr;
-  lv_obj_set_style_bg_opa(slider, LV_OPA_TRANSP, LV_PART_INDICATOR);
-  lv_obj_t *fill = lv_obj_create(slider);
-  if (!fill) return nullptr;
-  lv_obj_set_size(fill, 0, 0);
-  theme_set_content_background(fill);
-  lv_obj_set_style_bg_color(fill, fill_color, LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(fill, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_border_width(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_all(fill, 0, LV_PART_MAIN);
-  lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(fill, false);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(fill, false);
-  return fill;
-}
-
-inline lv_obj_t *media_control_create_progress_handle(lv_obj_t *slider) {
-  if (!slider) return nullptr;
-  lv_obj_t *handle = lv_obj_create(slider);
-  if (!handle) return nullptr;
-  lv_obj_set_size(handle, 0, 0);
-  theme_set_primary_foreground_fill(handle);
-  lv_obj_set_style_bg_color(handle, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(handle, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_border_width(handle, 0, LV_PART_MAIN);
-  lv_obj_set_style_shadow_width(handle, 0, LV_PART_MAIN);
-  lv_obj_set_style_pad_all(handle, 0, LV_PART_MAIN);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(handle, false);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(handle, false);
-  return handle;
-}
-
-inline lv_coord_t media_control_progress_handle_inset(lv_obj_t *slider) {
-  if (!slider) return 18;
-  lv_coord_t inset = lv_obj_get_style_radius(slider, LV_PART_MAIN) * 3 / 4;
-  if (inset < 16) inset = 16;
-  if (inset > 28) inset = 28;
-  return inset;
-}
-
-inline lv_coord_t media_control_progress_handle_width(lv_obj_t *slider) {
-  if (!slider) return 6;
-  lv_coord_t width = lv_obj_get_width(slider);
-  lv_coord_t handle_w = width / 70;
-  if (handle_w < 5) handle_w = 5;
-  if (handle_w > 8) handle_w = 8;
-  return handle_w;
-}
-
-inline lv_coord_t media_control_progress_fill_width(lv_obj_t *slider, int pct) {
-  if (!slider) return 0;
-  lv_coord_t width = lv_obj_get_width(slider);
-  if (width <= 0) return 0;
-  lv_coord_t fill_w = (lv_coord_t)((int32_t) width * media_clamp_percent(pct) / 100);
-  lv_coord_t min_handle_cap =
-    media_control_progress_handle_inset(slider) * 2 + media_control_progress_handle_width(slider);
-  if (fill_w < min_handle_cap) fill_w = min_handle_cap;
-  if (fill_w > width) fill_w = width;
-  return fill_w;
-}
-
-inline void media_control_update_progress_fill(lv_obj_t *slider, lv_obj_t *fill,
-                                               lv_obj_t *handle, int pct,
-                                               lv_color_t fill_color) {
-  if (!slider || !fill) return;
-  lv_coord_t width = lv_obj_get_width(slider);
-  lv_coord_t height = lv_obj_get_height(slider);
-  if (width <= 0 || height <= 0) return;
-  pct = media_clamp_percent(pct);
-  theme_set_content_background(fill);
-  lv_obj_set_style_bg_color(fill, fill_color, LV_PART_MAIN);
-  lv_coord_t fill_w = media_control_progress_fill_width(slider, pct);
-  lv_obj_set_size(fill, fill_w, height);
-  lv_obj_set_style_radius(fill, 0, LV_PART_MAIN);
-  lv_obj_align(fill, LV_ALIGN_LEFT_MID, 0, 0);
-  lv_obj_move_foreground(fill);
-  if (handle) lv_obj_move_foreground(handle);
-}
-
-inline void media_control_update_progress_handle(lv_obj_t *slider, lv_obj_t *handle, int pct) {
-  if (!slider || !handle) return;
-  lv_coord_t width = lv_obj_get_width(slider);
-  lv_coord_t height = lv_obj_get_height(slider);
-  if (width <= 0 || height <= 0) return;
-  lv_coord_t handle_h = height * 3 / 5;
-  if (handle_h < 20) handle_h = 20;
-  if (handle_h > height - 12) handle_h = height - 12;
-  if (handle_h < 8) handle_h = 8;
-  lv_coord_t handle_w = media_control_progress_handle_width(slider);
-  lv_coord_t inset = media_control_progress_handle_inset(slider);
-  lv_coord_t fill_w = media_control_progress_fill_width(slider, pct);
-  lv_coord_t x = fill_w - inset;
-  if (x < inset) x = inset;
-  if (x > width - inset - handle_w) x = width - inset - handle_w;
-  if (x > width - handle_w) x = width - handle_w;
-  lv_obj_set_size(handle, handle_w, handle_h);
-  lv_obj_set_style_radius(handle, handle_w / 2, LV_PART_MAIN);
-  lv_obj_align(handle, LV_ALIGN_LEFT_MID, x, 0);
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(handle, false);
-  lv_obj_move_foreground(handle);
-}
-
 inline void media_control_refresh_progress(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || ui.active != ctx) return;
@@ -3033,25 +2927,18 @@ inline void media_control_refresh_progress(MediaControlCtx *ctx) {
   presentation.position = seconds;
   presentation.has_position = true;
   const int pct = presentation.percent(0);
-  if (!ui.progress_slider) return;
+  if (!ui.progress_slider.track) return;
   if (!ui.progress_layout_ready) {
     ui.progress_refresh_pending = true;
     return;
   }
-  if (ui.progress_slider && !ctx->dragging_progress) {
-    ui.updating_progress = true;
-    lv_slider_set_value(ui.progress_slider, pct, LV_ANIM_OFF);
-    ui.updating_progress = false;
+  const bool has_duration = ctx->duration > 0.0f && ctx->available;
+  if (!has_duration) ctx->dragging_progress = false;
+  if (!ctx->dragging_progress) {
+    ui.progress_slider.set(pct);
+    media_control_refresh_progress_time_label(ctx, seconds);
   }
-  media_control_update_progress_fill(
-    ui.progress_slider, ui.progress_fill, ui.progress_handle, pct,
-    lv_color_hex(ctx->accent_color));
-  media_control_update_progress_handle(ui.progress_slider, ui.progress_handle, pct);
-  media_control_refresh_progress_time_label(ctx, seconds);
-  if (ui.progress_slider) {
-    bool has_duration = ctx->duration > 0.0f && ctx->available;
-    media_control_apply_availability(ui.progress_slider, ui.progress_slider, has_duration);
-  }
+  media_control_apply_availability(ui.progress_slider.track, ui.progress_slider.track, has_duration);
   ui.progress_refresh_pending = false;
 }
 
@@ -3395,26 +3282,6 @@ inline lv_obj_t *media_control_create_icon_button(lv_obj_t *parent, const char *
   return btn;
 }
 
-inline void media_control_style_progress_slider(lv_obj_t *slider, uint32_t background_color,
-                                                uint32_t tint_color) {
-  if (!slider) return;
-  lv_slider_set_range(slider, 0, 100);
-  lv_obj_set_style_bg_color(slider, lv_color_hex(background_color), LV_PART_MAIN);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_set_style_bg_color(slider, lv_color_hex(tint_color), LV_PART_INDICATOR);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_INDICATOR);
-  theme_set_content_foreground(slider);
-  lv_obj_set_style_bg_color(slider, lv_color_hex(tint_color), LV_PART_KNOB);
-  lv_obj_set_style_bg_opa(slider, LV_OPA_COVER, LV_PART_KNOB);
-  lv_obj_set_style_border_width(slider, 0, LV_PART_MAIN);
-  lv_obj_set_style_border_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_shadow_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_outline_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_pad_all(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_width(slider, 0, LV_PART_KNOB);
-  lv_obj_set_style_height(slider, 0, LV_PART_KNOB);
-}
-
 inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
   if (!ctx || !ui.content_box || ui.title_lbl) return;
@@ -3499,22 +3366,46 @@ inline void media_control_create_controls_tab_content(MediaControlCtx *ctx) {
   }, LV_EVENT_PRESSED, nullptr);
 }
 
+inline void media_control_progress_input(lv_event_t *event) {
+  const auto code = lv_event_get_code(event);
+  if (!espcontrol::ModalLevelSlider::input_event(code)) return;
+  auto &ui = media_control_modal_ui();
+  auto *ctx = ui.active;
+  if (ui.progress_slider.track != lv_event_get_target(event) || !media_control_action_allowed(ctx)) return;
+  if (!ui.progress_layout_ready || code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET ||
+      !ctx->available || ctx->duration <= 0.0f) {
+    ctx->dragging_progress = false;
+    media_control_refresh_progress(ctx);
+    return;
+  }
+  const int previous = ui.progress_slider.percent();
+  if (!ui.progress_slider.update(event, ctx->dragging_progress)) return;
+  const int value = ui.progress_slider.percent();
+  if (code != LV_EVENT_RELEASED) {
+    if (previous != value) media_control_refresh_progress_time_label(ctx, ctx->duration * value / 100.0f);
+    return;
+  }
+  int requested_seconds;
+  if (!espcontrol::media::seek_seconds(ctx->duration, static_cast<uint8_t>(value), requested_seconds)) return;
+  ctx->seek_pending = true;
+  ctx->seek_target_seconds = ctx->duration * value / 100.0f;
+  ctx->seek_pending_ms = esphome::millis();
+  ctx->position_seconds = ctx->seek_target_seconds;
+  ctx->position_updated_ms = ctx->seek_pending_ms;
+  media_control_refresh_progress(ctx);
+  send_media_seek_action(ctx->entity_id, value, ctx->duration);
+}
+
 inline void media_control_create_progress_tab_content(MediaControlCtx *ctx) {
   MediaControlModalUi &ui = media_control_modal_ui();
-  if (!ctx || !ui.content_box || ui.progress_slider) return;
+  if (!ctx || !ui.content_box || ui.progress_slider.track) return;
 
-  ui.progress_slider = lv_slider_create(ui.content_box);
-  if (!ui.progress_slider) return;
+  ui.progress_slider.create(ui.content_box, espcontrol::ModalLevelSlider::Fill::FROM_LEFT,
+                            0, ctx->accent_color, media_control_progress_input);
+  if (!ui.progress_slider.track) return;
   ui.progress_layout_ready = false;
   ui.progress_refresh_pending = true;
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, true);
-  media_control_style_progress_slider(
-    ui.progress_slider, theme_display_color(current_theme().surface_primary), ctx->accent_color);
-  ui.progress_fill = media_control_create_progress_fill(
-    ui.progress_slider, lv_color_hex(ctx->accent_color));
-  ui.progress_handle = media_control_create_progress_handle(ui.progress_slider);
-  if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, true);
-  if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, true);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider.track, true);
   ui.progress_time_lbl = lv_label_create(ui.content_box);
   if (ui.progress_time_lbl) {
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_time_lbl, true);
@@ -3524,57 +3415,6 @@ inline void media_control_create_progress_tab_content(MediaControlCtx *ctx) {
     if (ctx->title_font) lv_obj_set_style_text_font(ui.progress_time_lbl, ctx->title_font, LV_PART_MAIN);
     apply_text_width_compensation(ui.progress_time_lbl);
   }
-  lv_obj_add_event_cb(ui.progress_slider, [](lv_event_t *e) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (!ui.active || ui.updating_progress) return;
-    if (!ui.progress_layout_ready) {
-      ui.progress_refresh_pending = true;
-      return;
-    }
-    if (ui.active) ui.active->dragging_progress = true;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int value = lv_slider_get_value(slider);
-    media_control_update_progress_fill(
-      slider, ui.progress_fill, ui.progress_handle, value,
-      lv_color_hex(ui.active->accent_color));
-    media_control_update_progress_handle(slider, ui.progress_handle, value);
-    if (ui.active && ui.active->duration > 0.0f) {
-      media_control_refresh_progress_time_label(
-        ui.active, static_cast<float>(static_cast<double>(ui.active->duration) * value / 100.0));
-    }
-  }, LV_EVENT_VALUE_CHANGED, nullptr);
-  lv_obj_add_event_cb(ui.progress_slider, [](lv_event_t *) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (ui.active) ui.active->dragging_progress = true;
-  }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(ui.progress_slider, [](lv_event_t *e) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (!ui.active) return;
-    ui.active->dragging_progress = false;
-    if (!ui.active->available || ui.active->duration <= 0.0f) return;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int value = lv_slider_get_value(slider);
-    int requested_seconds;
-    if (!espcontrol::media::seek_seconds(ui.active->duration, static_cast<uint8_t>(value), requested_seconds)) return;
-    ui.active->seek_pending = true;
-    ui.active->seek_target_seconds = ui.active->duration * value / 100.0f;
-    ui.active->seek_pending_ms = esphome::millis();
-    ui.active->position_seconds = ui.active->seek_target_seconds;
-    ui.active->position_updated_ms = ui.active->seek_pending_ms;
-    media_control_refresh_progress(ui.active);
-    send_media_seek_action(ui.active->entity_id, value, ui.active->duration);
-  }, LV_EVENT_RELEASED, nullptr);
-  lv_obj_add_event_cb(ui.progress_slider, [](lv_event_t *) {
-    MediaControlModalUi &ui = media_control_modal_ui();
-    if (!media_control_action_allowed(ui.active)) return;
-    if (ui.active) {
-      ui.active->dragging_progress = false;
-      media_control_refresh_progress(ui.active);
-    }
-  }, LV_EVENT_PRESS_LOST, nullptr);
 }
 
 inline void media_control_create_volume_tab_content(MediaControlCtx *ctx) {
@@ -4620,9 +4460,7 @@ inline void media_control_clear_tab_content() {
   ui.volume_box = nullptr;
   ui.title_lbl = nullptr;
   ui.artist_lbl = nullptr;
-  ui.progress_slider = nullptr;
-  ui.progress_fill = nullptr;
-  ui.progress_handle = nullptr;
+  ui.progress_slider = {};
   ui.progress_time_lbl = nullptr;
   ui.shuffle_btn = nullptr;
   ui.previous_btn = nullptr;
@@ -4644,7 +4482,6 @@ inline void media_control_clear_tab_content() {
   ui.power_btn = nullptr;
   ui.power_icon_lbl = nullptr;
   ui.power_status_lbl = nullptr;
-  ui.updating_progress = false;
   ui.updating_volume = false;
   ui.progress_layout_ready = false;
   ui.progress_refresh_pending = false;
@@ -4854,24 +4691,17 @@ inline void media_control_layout_modal(MediaControlCtx *ctx, const MediaControlT
     lv_obj_set_size(ui.artist_lbl, text_w, artist_h);
     lv_obj_align(ui.artist_lbl, LV_ALIGN_TOP_MID, 0, text_top + title_h + text_gap);
   }
-  if (ui.progress_box && ui.progress_slider) {
+  if (ui.progress_box && ui.progress_slider.track) {
     ui.progress_layout_ready = false;
-    lv_obj_set_size(ui.progress_slider, progress_slider_w, progress_slider_h);
-    lv_obj_set_style_radius(ui.progress_slider, progress_radius, LV_PART_MAIN);
-    lv_obj_set_style_radius(ui.progress_slider, 0, LV_PART_INDICATOR);
-    lv_obj_set_style_clip_corner(ui.progress_slider, true, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(ui.progress_slider, LV_OPA_TRANSP, LV_PART_KNOB);
-    lv_obj_set_style_width(ui.progress_slider, 0, LV_PART_KNOB);
-    lv_obj_set_style_height(ui.progress_slider, 0, LV_PART_KNOB);
-    lv_obj_align(ui.progress_slider, LV_ALIGN_TOP_MID, 0, progress_slider_y);
+    lv_obj_set_size(ui.progress_slider.track, progress_slider_w, progress_slider_h);
+    lv_obj_set_style_radius(ui.progress_slider.track, progress_radius, LV_PART_MAIN);
+    lv_obj_align(ui.progress_slider.track, LV_ALIGN_TOP_MID, 0, progress_slider_y);
     lv_obj_update_layout(ui.content_box);
-    lv_obj_update_layout(ui.progress_slider);
+    lv_obj_update_layout(ui.progress_slider.track);
     ui.progress_layout_ready = true;
     ui.progress_refresh_pending = true;
     media_control_refresh_progress(ctx);
-    if (ui.progress_fill) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_fill, false);
-    if (ui.progress_handle) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_handle, false);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider, false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.progress_slider.track, false);
   }
   if (ui.progress_time_lbl) {
     lv_coord_t time_h = title_font && title_font->line_height > 0
