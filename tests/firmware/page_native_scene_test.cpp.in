@@ -1261,26 +1261,31 @@ void brightness_drag_redraw() {
   lv_obj_get_coords(w.button, &area);
   const int height = lv_area_get_height(&area);
   assert(height > 200);
-  struct Touch { lv_point_t point; lv_indev_state_t state; } touch{};
+  using namespace esphome::touchscreen;
+  auto* refresh = lv_display_get_refr_timer(display);
+  lv_timer_set_period(refresh, 16);
   auto* pointer = lv_indev_create();
   lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
-  lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
-  lv_indev_set_user_data(pointer, &touch);
-  lv_indev_set_read_cb(pointer, [](lv_indev_t* device, lv_indev_data_t* data) {
-    const auto& current = *static_cast<Touch*>(lv_indev_get_user_data(device));
-    data->point = current.point;
-    data->state = current.state;
-  });
-  auto move = [&](int y, bool pressed = true) {
-    touch = {{(area.x1 + area.x2) / 2, y}, pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED};
+  lv_timer_set_period(lv_indev_get_read_timer(pointer), 16);
+  esphome::lvgl::LvglComponent panel;
+  esphome::lvgl::LVTouchListener binding{pointer};
+  Touchscreen screen;
+  BufferedTouchInput input;
+  assert(input.attach(panel, binding, screen));
+  // Deliver each sample just after a refresh. The panel stub swaps axes.
+  // A forced refresh here would hide a frame of drag latency.
+  auto move = [&](int y, uint32_t ms = 1) {
+    screen.listener->update({{y, (area.x1 + area.x2) / 2, input.idle() ? STATE_PRESSED : STATE_UPDATED}});
     flushed = 0;
-    lv_indev_read(pointer);
-    lv_refr_now(display);
+    lv_tick_inc(ms);
+    lv_timer_handler();
   };
   const auto sent = sends;
   const int y = area.y2 - height / 3;
   move(y);
+  assert(flushed);
   move(y - 1);
+  assert(input.moving());
   printf("S3 slider, one pixel drag: %zu of %u pixels\n", flushed, (unsigned)lv_area_get_size(&area));
   assert(flushed && flushed < lv_area_get_size(&area) / 2);
   move(y - 1);
@@ -1295,7 +1300,19 @@ void brightness_drag_redraw() {
     lv_refr_now(display);
     assert(frame == partial && sends == sent);
   }
-  move(area.y2, false);
+  // Under sustained motion the fill takes priority over the distant label.
+  // The number catches up at rest even when there is no further touch event.
+  move(area.y1 + height / 4, 100);
+  assert(std::string_view(lv_label_get_text(w.value)) == "75%");
+  move(area.y2 - height / 4);
+  assert(flushed && std::string_view(lv_label_get_text(w.value)) == "75%");
+  move(area.y2 - height / 4, 16);
+  assert(!input.moving() && std::string_view(lv_label_get_text(w.value)) == "25%");
+  move(area.y2);
+  screen.listener->release();
+  lv_tick_inc(1);
+  lv_timer_handler();
+  assert(input.idle() && !input.moving());
   h.scene->loop();
   assert(sends == sent + 1 && sent_percent == 0);
   lv_indev_delete(pointer);
