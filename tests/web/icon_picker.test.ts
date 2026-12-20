@@ -114,6 +114,9 @@ export function runIconPickerTests(): void {
       picker.input.dispatch("focus");
       check(picker.rows()[0].labelText === "Auto" && picker.rows()[1].labelText === "None",
         "Auto and None should precede the named icons");
+      const spacer = picker.rows()[1].children[0];
+      check(spacer.className === "sp-icon-option-icon" && spacer.textContent === "",
+        "None should keep an empty icon column so the labels line up");
       picker.type("none");
       picker.key("Enter");
       check(picker.selected[0] === "None", "None should save an explicit blank icon");
