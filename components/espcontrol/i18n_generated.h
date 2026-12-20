@@ -332,6 +332,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
   if (std::strcmp(text, "Clear") == 0) return "Čisto";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuální";
   return text;
 }
 
@@ -643,6 +644,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuel";
   return text;
 }
 
@@ -949,6 +951,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuell";
   return text;
 }
 
@@ -1593,6 +1596,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
+  if (std::strcmp(text, "Actual") == 0) return "Nykyinen";
   return text;
 }
 
@@ -1905,6 +1909,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Non groupé";
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
+  if (std::strcmp(text, "Actual") == 0) return "Actuel";
   return text;
 }
 
@@ -2232,6 +2237,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(text, "Detected") == 0) return "זוהה";
   if (std::strcmp(text, "Clear") == 0) return "פנוי";
+  if (std::strcmp(text, "Actual") == 0) return "נוכחי";
   return text;
 }
 
@@ -2555,6 +2561,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(text, "Detected") == 0) return "Észlelve";
   if (std::strcmp(text, "Clear") == 0) return "Szabad";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuális";
   return text;
 }
 
@@ -2868,6 +2875,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
+  if (std::strcmp(text, "Actual") == 0) return "Attuale";
   return text;
 }
 
@@ -3182,6 +3190,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(text, "Detected") == 0) return "Registrert";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Actual") == 0) return "Faktisk";
   return text;
 }
 
@@ -3495,6 +3504,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
+  if (std::strcmp(text, "Actual") == 0) return "Huidig";
   return text;
 }
 
@@ -3813,6 +3823,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
+  if (std::strcmp(text, "Actual") == 0) return "Aktualna";
   return text;
 }
 
@@ -4133,6 +4144,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Actual") == 0) return "Atual";
   return text;
 }
 
@@ -4454,6 +4466,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Actual") == 0) return "Atual";
   return text;
 }
 
@@ -5100,6 +5113,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Без группы";
   if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
   if (std::strcmp(text, "Clear") == 0) return "Свободно";
+  if (std::strcmp(text, "Actual") == 0) return "Текущая";
   return text;
 }
 
@@ -5421,6 +5435,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(text, "Detected") == 0) return "Zistené";
   if (std::strcmp(text, "Clear") == 0) return "Voľné";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuálna";
   return text;
 }
 
@@ -5739,6 +5754,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(text, "Detected") == 0) return "Zaznano";
   if (std::strcmp(text, "Clear") == 0) return "Prosto";
+  if (std::strcmp(text, "Actual") == 0) return "Dejanska";
   return text;
 }
 
@@ -6054,6 +6070,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
+  if (std::strcmp(text, "Actual") == 0) return "Faktisk";
   return text;
 }
 
@@ -6377,6 +6394,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(text, "Detected") == 0) return "Algılandı";
   if (std::strcmp(text, "Clear") == 0) return "Boş";
+  if (std::strcmp(text, "Actual") == 0) return "Mevcut";
   return text;
 }
 
@@ -6704,6 +6722,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Без групи";
   if (std::strcmp(text, "Detected") == 0) return "Виявлено";
   if (std::strcmp(text, "Clear") == 0) return "Вільно";
+  if (std::strcmp(text, "Actual") == 0) return "Поточна";
   return text;
 }
 
@@ -7041,6 +7060,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ungrouped";
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
+  if (std::strcmp(key, "actual") == 0) return "Actual";
   return key;
 }
 
@@ -7369,6 +7389,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
   if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
+  if (std::strcmp(key, "actual") == 0) return "Aktuální";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7686,6 +7707,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "actual") == 0) return "Aktuel";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7998,6 +8020,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
+  if (std::strcmp(key, "actual") == 0) return "Aktuell";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8657,6 +8680,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
+  if (std::strcmp(key, "actual") == 0) return "Nykyinen";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8976,6 +9000,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non groupé";
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
+  if (std::strcmp(key, "actual") == 0) return "Actuel";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9311,6 +9336,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
   if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
+  if (std::strcmp(key, "actual") == 0) return "נוכחי";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9642,6 +9668,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
   if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
+  if (std::strcmp(key, "actual") == 0) return "Aktuális";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9962,6 +9989,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
+  if (std::strcmp(key, "actual") == 0) return "Attuale";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10283,6 +10311,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "actual") == 0) return "Faktisk";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10600,6 +10629,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
+  if (std::strcmp(key, "actual") == 0) return "Huidig";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10926,6 +10956,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
+  if (std::strcmp(key, "actual") == 0) return "Aktualna";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11253,6 +11284,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "actual") == 0) return "Atual";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11581,6 +11613,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "actual") == 0) return "Atual";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12243,6 +12276,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без группы";
   if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
   if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
+  if (std::strcmp(key, "actual") == 0) return "Текущая";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12572,6 +12606,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
   if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
+  if (std::strcmp(key, "actual") == 0) return "Aktuálna";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12898,6 +12933,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
   if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
+  if (std::strcmp(key, "actual") == 0) return "Dejanska";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13219,6 +13255,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
+  if (std::strcmp(key, "actual") == 0) return "Faktisk";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13550,6 +13587,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
   if (std::strcmp(key, "presence_clear") == 0) return "Boş";
+  if (std::strcmp(key, "actual") == 0) return "Mevcut";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13885,6 +13923,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без групи";
   if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
   if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
+  if (std::strcmp(key, "actual") == 0) return "Поточна";
   return espcontrol_i18n_key_en(key);
 }
 

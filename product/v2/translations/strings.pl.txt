@@ -340,3 +340,4 @@ lock_unlocked=Odblokowany
 speakers_ungrouped=Bez grupy
 presence_detected=Wykryto
 presence_clear=Brak obecności
+actual=Aktualna

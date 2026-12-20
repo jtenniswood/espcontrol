@@ -340,3 +340,4 @@ lock_unlocked=Nyitva
 speakers_ungrouped=Nincs csoportban
 presence_detected=Észlelve
 presence_clear=Szabad
+actual=Aktuális

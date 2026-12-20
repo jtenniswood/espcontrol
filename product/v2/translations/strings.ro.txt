@@ -340,3 +340,4 @@ lock_unlocked=Descuiat
 speakers_ungrouped=Negrupat
 presence_detected=Detectat
 presence_clear=Liber
+actual=Actual

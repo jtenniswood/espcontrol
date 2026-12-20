@@ -342,3 +342,4 @@ lock_unlocked=Unlocked
 speakers_ungrouped=Ungrouped
 presence_detected=Detected
 presence_clear=Clear
+actual=Actual

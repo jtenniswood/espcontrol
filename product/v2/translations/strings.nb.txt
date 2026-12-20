@@ -340,3 +340,4 @@ lock_unlocked=Låst opp
 speakers_ungrouped=Ikke gruppert
 presence_detected=Registrert
 presence_clear=Klart
+actual=Faktisk
