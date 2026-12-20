@@ -8,6 +8,9 @@
 #include "theme_palette.h"
 #include "button_grid_modal_layout.h"
 #include "lvgl.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
+#include "src/misc/cache/instance/lv_image_header_cache.h"
+#include "button_grid_continuous_corners.h"
 #include "clock_screen_cover.h"
 #include "application_scene_runtime.h"
 #include "page_scene_selection.h"
@@ -1255,8 +1258,10 @@ void brightness_drag_redraw() {
   const auto& w = h.widgets[0];
   lv_obj_set_style_bg_opa(w.sensor_container, LV_OPA_TRANSP, LV_PART_MAIN);
   lv_obj_set_style_border_width(w.sensor_container, 0, LV_PART_MAIN);
-  lv_obj_set_style_radius(w.button, 28, LV_PART_MAIN);
+  apply_grid_card_corners(w.button, 26, true);
   lv_refr_now(display);
+  const auto* mask = lv_obj_get_style_bitmap_mask_src(w.button, LV_PART_MAIN);
+  assert(mask);
   lv_area_t area;
   lv_obj_get_coords(w.button, &area);
   const int height = lv_area_get_height(&area);
@@ -1283,7 +1288,16 @@ void brightness_drag_redraw() {
   const auto sent = sends;
   const int y = area.y2 - height / 3;
   move(y);
-  assert(flushed);
+  assert(flushed && !lv_obj_get_style_bitmap_mask_src(w.button, LV_PART_MAIN));
+  // A cancelled drag restores the original mask and sends nothing.
+  lv_indev_reset(pointer, w.slider);
+  screen.listener->release();
+  lv_tick_inc(16);
+  lv_timer_handler();
+  h.scene->loop();
+  assert(sends == sent && lv_obj_get_style_bitmap_mask_src(w.button, LV_PART_MAIN) == mask);
+  move(y);
+  assert(flushed && !lv_obj_get_style_bitmap_mask_src(w.button, LV_PART_MAIN));
   move(y - 1);
   assert(input.moving());
   printf("S3 slider, one pixel drag: %zu of %u pixels\n", flushed, (unsigned)lv_area_get_size(&area));
@@ -1315,6 +1329,7 @@ void brightness_drag_redraw() {
   assert(input.idle() && !input.moving());
   h.scene->loop();
   assert(sends == sent + 1 && sent_percent == 0);
+  assert(lv_obj_get_style_bitmap_mask_src(w.button, LV_PART_MAIN) == mask);
   lv_indev_delete(pointer);
   lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
 }
