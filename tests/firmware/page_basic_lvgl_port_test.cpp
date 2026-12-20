@@ -4674,6 +4674,73 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   lv_obj_delete(page);
 }
 template <size_t Slots>
+void large_text_profile(const DeviceUiLimits& limits) {
+  // A Home Assistant Text sensor with Large Text draws its state in the value label,
+  // centred, and hides the icon and the small bottom label.
+  Fixture fixture(limits, std::string_view("climate.room;;;;sensor.day;;sensor;text;large_text"));
+  Arena arena;
+  Subscriptions transport;
+  PageCardDependencies dependencies;
+  PageEntityStateRuntime ha(dependencies, arena, transport, {128, 128, 8192});
+  auto* page = lv_obj_create(lv_screen_active());
+  std::array<lv_coord_t, Slots + 1> columns{}, rows{};
+  const auto row_count = (Slots + limits.grid_columns - 1) / limits.grid_columns;
+  for (size_t i = 0; i < limits.grid_columns; ++i) columns[i] = LV_GRID_FR(1);
+  columns[limits.grid_columns] = LV_GRID_TEMPLATE_LAST;
+  for (size_t i = 0; i < row_count; ++i) rows[i] = LV_GRID_FR(1);
+  rows[row_count] = LV_GRID_TEMPLATE_LAST;
+  lv_obj_set_size(page, 480, 480);
+  lv_obj_set_grid_dsc_array(page, columns.data(), rows.data());
+  std::array<PageBasicWidgets, Slots> widgets{};
+  for (auto& w : widgets) {
+    w.button = lv_button_create(page);
+    w.icon = lv_label_create(w.button);
+    w.label = lv_label_create(w.button);
+    w.sensor_container = lv_obj_create(w.button);
+    w.value = lv_label_create(w.sensor_container);
+    w.unit = lv_label_create(w.sensor_container);
+  }
+  PageBasicTheme theme;
+  theme.sensor_font = &lv_font_montserrat_14;
+  theme.media_title_font = &lv_font_montserrat_14;
+  Actions<Slots> actions;
+  {
+    PageLabelRefresh cache(arena);
+    PageBasicLvglPort<Slots> port(arena, ha, widgets, {limits.slot_count, limits.grid_columns}, theme,
+                                  actions.callbacks());
+    assert(port.initialize());
+    std::array<lv_obj_t*, Slots * 4> labels{};
+    size_t index = 0;
+    for (const auto& w : widgets)
+      for (auto* label : {w.icon, w.label, w.value, w.unit}) labels[index++] = label;
+    assert(cache.initialize(labels.data(), labels.size()));
+    PageRendererRuntime<Slots> renderer(limits, arena, port);
+    actions.renderer = &renderer;
+    assert(renderer.prepare(fixture.store) && ha.prepare(fixture.store));
+    ha.activate_prepared(fixture.store);
+    renderer.activate_prepared(fixture.store);
+    transport.send("sensor.day", "", "Monday");
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    const auto& w = widgets[0];
+    assert(std::strcmp(lv_label_get_text(w.value), "Monday") == 0);
+    assert(std::strcmp(lv_label_get_text(w.unit), "") == 0);
+    assert(lv_obj_has_flag(w.icon, LV_OBJ_FLAG_HIDDEN) && lv_obj_has_flag(w.label, LV_OBJ_FLAG_HIDDEN));
+    assert(!lv_obj_has_flag(w.sensor_container, LV_OBJ_FLAG_HIDDEN));
+    assert(lv_obj_get_style_text_align(w.value, LV_PART_MAIN) == LV_TEXT_ALIGN_CENTER);
+    assert(lv_label_get_long_mode(w.value) == LV_LABEL_LONG_DOT);
+    assert(lv_obj_get_height(w.value) > 0);
+    transport.send("sensor.day", "", "Tuesday");
+    renderer.update_visible();
+    assert(std::strcmp(lv_label_get_text(w.value), "Tuesday") == 0);
+    renderer.retire_active();
+    ha.retire_active();
+    std::printf("%s: large text sensor value, centred, icon and title hidden\n", limits.device_profile);
+  }
+  assert(arena.live == 0);
+  lv_obj_delete(page);
+}
+template <size_t Slots>
 void deferred_slider_profile(const DeviceUiLimits& limits) {
   const char* cards[] = {"fan.speed;Speed;Auto;Auto;;;slider;;",
                          "input_number.level;Level;Auto;Auto;;;slider;;",
@@ -8468,18 +8535,22 @@ int main() {
       switch (limits.slot_count) {
         case 6:
           local_sensor_profile<6>(limits);
+          large_text_profile<6>(limits);
           local_relay_profile<6>(limits);
           break;
         case 9:
           local_sensor_profile<9>(limits);
+          large_text_profile<9>(limits);
           local_relay_profile<9>(limits);
           break;
         case 15:
           local_sensor_profile<15>(limits);
+          large_text_profile<15>(limits);
           local_relay_profile<15>(limits);
           break;
         case 20:
           local_sensor_profile<20>(limits);
+          large_text_profile<20>(limits);
           local_relay_profile<20>(limits);
           break;
         default:
@@ -8492,21 +8563,25 @@ int main() {
         case 6:
           option_select_profile<6>(limits);
           local_sensor_profile<6>(limits);
+          large_text_profile<6>(limits);
           local_relay_profile<6>(limits);
           break;
         case 9:
           option_select_profile<9>(limits);
           local_sensor_profile<9>(limits);
+          large_text_profile<9>(limits);
           local_relay_profile<9>(limits);
           break;
         case 15:
           option_select_profile<15>(limits);
           local_sensor_profile<15>(limits);
+          large_text_profile<15>(limits);
           local_relay_profile<15>(limits);
           break;
         case 20:
           option_select_profile<20>(limits);
           local_sensor_profile<20>(limits);
+          large_text_profile<20>(limits);
           local_relay_profile<20>(limits);
           break;
         default:
@@ -8523,6 +8598,7 @@ int main() {
           number_slider_profile<6>(limits);
           option_select_profile<6>(limits);
           local_sensor_profile<6>(limits);
+          large_text_profile<6>(limits);
           local_relay_profile<6>(limits);
           break;
         case 9:
@@ -8532,6 +8608,7 @@ int main() {
           number_slider_profile<9>(limits);
           option_select_profile<9>(limits);
           local_sensor_profile<9>(limits);
+          large_text_profile<9>(limits);
           local_relay_profile<9>(limits);
           break;
         case 15:
@@ -8541,6 +8618,7 @@ int main() {
           number_slider_profile<15>(limits);
           option_select_profile<15>(limits);
           local_sensor_profile<15>(limits);
+          large_text_profile<15>(limits);
           local_relay_profile<15>(limits);
           break;
         case 20:
@@ -8550,6 +8628,7 @@ int main() {
           number_slider_profile<20>(limits);
           option_select_profile<20>(limits);
           local_sensor_profile<20>(limits);
+          large_text_profile<20>(limits);
           local_relay_profile<20>(limits);
           break;
         default:
@@ -8614,6 +8693,7 @@ int main() {
         timer_profile<6>(limits);
         option_select_profile<6>(limits);
         local_sensor_profile<6>(limits);
+        large_text_profile<6>(limits);
         local_relay_profile<6>(limits);
         weather_profile<6>(limits);
         forecast_profile<6>(limits);
@@ -8650,6 +8730,7 @@ int main() {
         timer_profile<9>(limits);
         option_select_profile<9>(limits);
         local_sensor_profile<9>(limits);
+        large_text_profile<9>(limits);
         local_relay_profile<9>(limits);
         weather_profile<9>(limits);
         forecast_profile<9>(limits);
@@ -8689,6 +8770,7 @@ int main() {
         timer_profile<15>(limits);
         option_select_profile<15>(limits);
         local_sensor_profile<15>(limits);
+        large_text_profile<15>(limits);
         local_relay_profile<15>(limits);
         weather_profile<15>(limits);
         forecast_profile<15>(limits);
@@ -8725,6 +8807,7 @@ int main() {
         timer_profile<20>(limits);
         option_select_profile<20>(limits);
         local_sensor_profile<20>(limits);
+        large_text_profile<20>(limits);
         local_relay_profile<20>(limits);
         weather_profile<20>(limits);
         forecast_profile<20>(limits);

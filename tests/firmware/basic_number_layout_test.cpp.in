@@ -12,14 +12,22 @@ struct FakeLabel {
   int offset{0};
 };
 struct BtnSlot {
-  FakeLabel sensor, unit;
-  FakeLabel *sensor_lbl{&sensor}, *unit_lbl{&unit};
+  FakeLabel sensor, unit, container;
+  FakeLabel *sensor_lbl{&sensor}, *unit_lbl{&unit}, *sensor_container{&container};
 };
+using lv_font_t = int;
 struct DisplayProfile {
   bool font;
   int percent;
 };
-constexpr int LV_PART_MAIN = 0;
+constexpr int LV_PART_MAIN = 0, LV_ALIGN_CENTER = 1;
+void lv_obj_align(FakeLabel*, int, int, int) {}
+const int* display_media_title_font(const DisplayProfile&) {
+  return &standard_font;
+}
+const int* display_media_control_title_font(const DisplayProfile&) {
+  return &large_font;
+}
 bool sensor_driver_matches(const Context&) {
   return true;
 }

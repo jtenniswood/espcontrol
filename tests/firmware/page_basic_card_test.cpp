@@ -922,6 +922,16 @@ void number_layout_profile(const DeviceUiLimits& limits) {
       assert(basic_number_large_font(card, 3, 3) == (climate && std::string(options) == "large_numbers"));
       assert(basic_number_large_font(card, 1, 1) == (climate && std::string(options) == "large_numbers"));
     }
+  // Large Text applies only to Home Assistant Text sensor cards.
+  for (const auto* precision : {"text", "1"})
+    for (const auto* options : {"", "large_text"}) {
+      Fixture fixture(limits, std::string("climate.room;Room;Auto;Auto;sensor.day;;sensor;") + precision + ";" + options);
+      BasicCardDefinition card;
+      assert(prepare_basic_card(fixture.store, 0, card));
+      const bool expected = std::string(precision) == "text" && std::string(options) == "large_text";
+      assert(card.large_text() == expected);
+      assert(!basic_number_large_font(card, 1, 1));
+    }
 }
 void clock_profile(const DeviceUiLimits& limits) {
   for (const auto* type : {"clock", "timezone"}) {
