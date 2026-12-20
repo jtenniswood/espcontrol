@@ -98,7 +98,7 @@ struct MipiRgb {
   bool still_photo_visible_{};
   uint32_t photo_started_{}, photo_last_present_{}, photo_max_gap_{}, photo_frames_{};
   struct { void start() {} void stop() {} } photo_loop_;
-  void present_frame_();
+  void present_frame_(bool = false);
   void screensaver_photo_ready(bool, bool, bool, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
   bool allocate_photo_snapshots_();
@@ -116,7 +116,8 @@ struct MipiRgb {
   bool is_failed() { return failed; }
   void mark_failed(const char *) { failed = true; }
   void begin_frame();
-  void end_frame();
+  void end_frame(bool = false);
+  void loop();
 };
 '''
 code += function("bool MipiRgb::prepare_clock_frame() {")
@@ -125,9 +126,10 @@ code += function("void MipiRgb::finish_frame_(bool block) {")
 code += function("void MipiRgb::begin_frame() {")
 code += function("void MipiRgb::submit_frame_(void *context) {")
 code += function("uint32_t MipiRgb::frame_completion_timeout_ms_() const {")
-code += function("void MipiRgb::end_frame() {")
+code += function("void MipiRgb::end_frame(bool defer_wait) {")
+code += "\n#define USE_MIPI_RGB_DOUBLE_BUFFER\n" + function("void MipiRgb::loop() {")
 code += function("bool MipiRgb::allocate_photo_snapshots_() {")
-for signature in ("present_frame_()", "screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms)",
+for signature in ("present_frame_(bool defer_wait)", "screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms)",
                   "start_photo_fade_()", "draw_photo_fade_()", "release_photo_fade_()", "reset_screensaver_photo()"):
     code += function("void MipiRgb::" + signature + " {")
 code += r'''
@@ -340,6 +342,36 @@ static void check_clock_frame() {
   assert(driver.frame_ready() && driver.failed && driver.frames_.front() == front.data());
 }
 
+static void check_drag_frames() {
+  using namespace esphome::mipi_rgb;
+  MipiRgb driver;
+  std::array<uint16_t, 8> front{}, back{};
+  driver.frames_.reset(front.data(), back.data(), 4, 2);
+  core = wait_core = 1;
+  const auto prior_waits = waits;
+  const uint16_t pixel = 42;
+  auto drag = [&] {
+    driver.begin_frame();
+    assert(driver.frames_.write(1, 0, 1, 1, reinterpret_cast<const uint8_t *>(&pixel), 0, 0, 0));
+    driver.end_frame(true);
+  };
+  complete = false;
+  drag();
+  driver.loop();
+  assert(driver.frame_pending_ && driver.frames_.front() == front.data() && waits == prior_waits);
+  complete = true;
+  driver.loop();
+  assert(!driver.frame_pending_ && driver.frames_.front() == back.data() && waits == prior_waits);
+  assert(driver.frames_.front()[1] == pixel);
+
+  // A second drag frame arrives before loop() observes the interrupt.
+  drag();
+  assert(driver.frame_pending_);
+  driver.begin_frame();
+  assert(!driver.frame_pending_ && driver.frames_.front() == front.data() && waits == prior_waits + 1);
+  driver.end_frame();
+}
+
 int main() {
   using namespace esphome::mipi_rgb;
   check_rotated_strips();
@@ -388,6 +420,7 @@ int main() {
   assert(!driver.failed && submits == 4 && waits == 3 && submitted[0] == 99 && submitted[4] == 1);
   for (uint16_t duration : {500, 1000, 2000}) check_photo_fade(duration);
   check_clock_frame();
+  check_drag_frames();
 }
 '''
 with tempfile.TemporaryDirectory(prefix="rgb-frame-present-") as directory:
