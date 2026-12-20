@@ -38,6 +38,7 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       !contains(github.event.workflow_run.head_branch, '-pinning.') &&
        (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
     runs-on: self-hosted
     steps:
@@ -78,7 +79,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           RELEASE_TAG=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and (.tag_name | startswith("v0.0.0-nightly.") | not)) | .tag_name' | sed -n '1p')
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("v0.0.0-nightly.") or contains("-pinning.") | not)) | .tag_name' | sed -n '1p')
           if [ -z "${RELEASE_TAG}" ]; then
             echo "No published release exists yet; keeping the checked-in web asset compatibility list."
             exit 0
@@ -113,6 +114,7 @@ jobs:
     if: >-
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.conclusion == 'success' &&
+       !contains(github.event.workflow_run.head_branch, '-pinning.') &&
        (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
     runs-on: self-hosted
     env:
@@ -337,7 +339,7 @@ jobs:
             -H "Authorization: Bearer ${GH_TOKEN}" \
             -H "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases?per_page=20")
-          BETA_ASSETS=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") | not))][0].assets // []')
+          BETA_ASSETS=$(printf '%s' "${RELEASES_JSON}" | jq -c '[.[] | select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") or contains("-pinning.") | not))][0].assets // []')
 
           if [ "${BETA_ASSETS}" != "[]" ]; then
             download_beta_asset() {
@@ -501,7 +503,8 @@ jobs:
       github.repository == 'jtenniswood/espcontrol' &&
       github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.name == 'Build Release'
+      github.event.workflow_run.name == 'Build Release' &&
+      !contains(github.event.workflow_run.head_branch, '-pinning.')
     runs-on: [self-hosted, Linux, X64, espcontrol, runner]
     permissions: {}
     steps:

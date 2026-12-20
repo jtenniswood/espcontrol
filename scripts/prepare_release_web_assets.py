@@ -68,6 +68,7 @@ def supported_versions(tag: str, releases: list[dict]) -> list[str]:
         for release in releases
         if release.get("isDraft") is False and isinstance(release.get("tagName"), str)
         and not release["tagName"].startswith("v0.0.0-nightly.")
+        and "-pinning." not in release["tagName"]
     ][:30]
     stable = [
         release["tagName"]

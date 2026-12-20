@@ -217,7 +217,8 @@ def test_pages_excludes_draft_prereleases() -> None:
     workflow = PAGES_WORKFLOW.read_text(encoding="utf-8")
     assert "select((.draft | not) and .prerelease)" in workflow
     assert "select(.prerelease)" not in workflow
-    assert 'select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") | not))' in workflow
+    assert 'select((.draft | not) and .prerelease and (.tag_name | startswith("v0.0.0-nightly.") or contains("-pinning.") | not))' in workflow
+    assert workflow.count("!contains(github.event.workflow_run.head_branch, '-pinning.')") == 3
     assert 'stage_channel stable "$STABLE_TAG"' in workflow
     assert 'stage_channel nightly "$nightly_tag"' in workflow
     assert 'workflows: ["Build Release", "Nightly Firmware"]' in workflow
@@ -256,12 +257,14 @@ def test_release_preparation_is_workflow_owned() -> None:
             encoding="utf-8",
         )
         releases = [
+            {"tagName": "v1.0.0-pinning.1", "isDraft": False, "isPrerelease": True},
             {"tagName": "v1.0.0", "isDraft": False, "isPrerelease": False},
             {"tagName": "v0.9.0", "isDraft": False, "isPrerelease": False},
             {"tagName": "v1.1.0-beta.1", "isDraft": False, "isPrerelease": True},
         ]
         assert prepare_release_web_assets.prepare(build_script, "v1.1.0", releases) is True
         assert prepare_release_web_assets.prepare(build_script, "v1.1.0", releases) is False
+        assert "v1.0.0-pinning.1" not in build_script.read_text(encoding="utf-8")
         assert (
             '    "dev",\n    "v1.1.0",\n    "v1.0.0",\n    "v0.9.0",\n'
             '    "v1.1.0-beta.1",'
