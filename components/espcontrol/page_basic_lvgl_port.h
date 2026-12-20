@@ -1892,7 +1892,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     union {
       uint32_t pending_ms{0};
       uint32_t membership_revision;
-      int32_t drag_pixels;
+      struct {
+        int16_t pixels;
+        uint16_t label_tick;
+      } drag;
     };
     uint32_t gesture_connection{0};
     // Timers use their own confirmation revision/gesture epoch. Other card
@@ -2332,12 +2335,12 @@ class PageBasicLvglPort final:public PageRendererPort {
   static lv_area_t preview_area(const Shell& shell) {
     lv_area_t area;
     lv_obj_get_coords(shell.port->widgets_[shell.index].button, &area);
-    if (inverted_slider(shell)) area.y2 = area.y1 + shell.drag_pixels - 1;
-    else area.y1 = area.y2 - shell.drag_pixels + 1;
+    if (inverted_slider(shell)) area.y2 = area.y1 + shell.drag.pixels - 1;
+    else area.y1 = area.y2 - shell.drag.pixels + 1;
     return area;
   }
   static void draw_percent_preview(lv_event_t* event, const Shell& shell) {
-    if (!shell.drag_pixels) return;
+    if (!shell.drag.pixels) return;
     const auto& w = shell.port->widgets_[shell.index];
     const auto area = preview_area(shell);
     lv_draw_rect_dsc_t rect;
@@ -2365,9 +2368,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     const bool inverted = inverted_slider(shell);
     const int pixels = percent == 100 ? height : percent == 0 ? 0 : distance;
     const int next = inverted ? height - pixels : pixels;
-    if (!first && shell.drag_pixels == next) return;
-    const int previous = shell.drag_pixels;
-    shell.drag_pixels = next;
+    if (!first && shell.drag.pixels == next) {
+      update_drag_label(shell, true);
+      return;
+    }
+    const int previous = shell.drag.pixels;
+    shell.drag.pixels = next;
     if (first) {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
     } else {
@@ -2385,17 +2391,29 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     }
     lv_obj_invalidate_area(w.button, &area);
-    if (!first && percent == lv_slider_get_value(w.slider)) return;
     auto* display = lv_obj_get_display(w.slider);
+    // The touch timer runs before display refresh. Show the newest edge in
+    // this pass even when the previous frame was less than one period ago.
+    if (auto* timer = lv_display_get_refr_timer(display)) lv_timer_ready(timer);
+    if (!first && percent == lv_slider_get_value(w.slider)) return;
     lv_display_enable_invalidation(display, false);
     lv_slider_set_value(w.slider, percent, LV_ANIM_OFF);
     lv_display_enable_invalidation(display, true);
+    update_drag_label(shell, first);
+  }
+  void update_drag_label(Shell& shell, bool immediate) {
     const auto& definition = shell.definition->definition;
-    if (!definition.hide_sublabel && definition.supporting_information != BasicSupportingInformation::HIDE) {
-      PagePercentSliderSnapshot preview;
-      preview.kind = definition.percent_slider;
-      write_percent_sublabel(shell, preview);
-    }
+    if (definition.hide_sublabel || definition.supporting_information == BasicSupportingInformation::HIDE) return;
+    // The label is at the opposite end of the card for much of a drag.
+    // Updating both regions makes the S3 copy the entire span between them.
+    // Catch up on the first stationary sample. Release always paints the final value.
+    const auto now = static_cast<uint16_t>(lv_tick_get());
+    if (!immediate && definition.percent_slider == PagePercentSliderKind::LIGHT &&
+        static_cast<uint16_t>(now - shell.drag.label_tick) < 96) return;
+    shell.drag.label_tick = now;
+    PagePercentSliderSnapshot preview;
+    preview.kind = definition.percent_slider;
+    write_percent_sublabel(shell, preview);
   }
   static void percent_pointer(Shell& shell) {
     auto* port = shell.port;
@@ -2425,7 +2443,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->input = lv_indev_active();
       shell->pending_target = -1;
       shell->gesture_connection = port->percent_slider_->connection_generation();
-      shell->drag_pixels = 0;
+      shell->drag = {};
     }
     if (pointer_preview(*shell) &&
         (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) {
