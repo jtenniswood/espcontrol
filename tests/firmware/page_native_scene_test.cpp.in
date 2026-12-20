@@ -1234,6 +1234,74 @@ void source_styles() {
   assert(styles.resolve(store,1,token,config,alarm));
   assert(alarm.key_font==&key_font && alarm.pin_font==&key_font);
 }
+void brightness_drag_redraw() {
+  Document doc(DEVICE_UI_PROFILES[8], "light.room;Dimmer;Auto;Auto;;;light_brightness;;",
+               "9d,2,3,4,5,6,7,8,1");
+  Harness h;
+  h.apply(doc);
+  coordinator.report("light.room", "", "on");
+  coordinator.report("light.room", "brightness", "128");
+  h.scene->loop();
+  auto* display = lv_display_get_default();
+  static std::array<uint16_t, 480 * 480> frame;
+  static size_t flushed;
+  lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t* a, uint8_t* data) {
+    auto* pixel = reinterpret_cast<uint16_t*>(data);
+    for (int y = a->y1; y <= a->y2; ++y)
+      for (int x = a->x1; x <= a->x2; ++x) frame[y * 480 + x] = *pixel++;
+    flushed += lv_area_get_size(a);
+    lv_display_flush_ready(d);
+  });
+  const auto& w = h.widgets[0];
+  lv_obj_set_style_bg_opa(w.sensor_container, LV_OPA_TRANSP, LV_PART_MAIN);
+  lv_obj_set_style_border_width(w.sensor_container, 0, LV_PART_MAIN);
+  lv_obj_set_style_radius(w.button, 28, LV_PART_MAIN);
+  lv_refr_now(display);
+  lv_area_t area;
+  lv_obj_get_coords(w.button, &area);
+  const int height = lv_area_get_height(&area);
+  assert(height > 200);
+  struct Touch { lv_point_t point; lv_indev_state_t state; } touch{};
+  auto* pointer = lv_indev_create();
+  lv_indev_set_type(pointer, LV_INDEV_TYPE_POINTER);
+  lv_indev_set_mode(pointer, LV_INDEV_MODE_EVENT);
+  lv_indev_set_user_data(pointer, &touch);
+  lv_indev_set_read_cb(pointer, [](lv_indev_t* device, lv_indev_data_t* data) {
+    const auto& current = *static_cast<Touch*>(lv_indev_get_user_data(device));
+    data->point = current.point;
+    data->state = current.state;
+  });
+  auto move = [&](int y, bool pressed = true) {
+    touch = {{(area.x1 + area.x2) / 2, y}, pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED};
+    flushed = 0;
+    lv_indev_read(pointer);
+    lv_refr_now(display);
+  };
+  const auto sent = sends;
+  const int y = area.y2 - height / 3;
+  move(y);
+  move(y - 1);
+  printf("S3 slider, one pixel drag: %zu of %u pixels\n", flushed, (unsigned)lv_area_get_size(&area));
+  assert(flushed && flushed < lv_area_get_size(&area) / 2);
+  move(y - 1);
+  assert(flushed == 0);
+  const auto color = lv_color_to_u16(lv_obj_get_style_bg_color(w.fill, LV_PART_MAIN));
+  for (int row : {y - 2, y - 3, area.y1 + 10, y + 1, area.y2 - 42, area.y2 - 40, area.y2 - 15, y}) {
+    move(row);
+    const int x = area.x1 + lv_area_get_width(&area) * 2 / 3;
+    assert(frame[row * 480 + x] != color && frame[(row + 1) * 480 + x] == color);
+    const auto partial = frame;
+    lv_obj_invalidate(w.button);
+    lv_refr_now(display);
+    assert(frame == partial && sends == sent);
+  }
+  move(area.y2, false);
+  h.scene->loop();
+  assert(sends == sent + 1 && sent_percent == 0);
+  lv_indev_delete(pointer);
+  lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t*, uint8_t*) { lv_display_flush_ready(d); });
+}
+
 void light_slider_feedback() {
   for (const auto type : {"slider", "light_brightness", "light_temperature"}) {
     const bool temperature = std::string_view(type) == "light_temperature";
@@ -2726,6 +2794,7 @@ int main(int argc,char** argv) {
     slider_input();
     slider_background_hit_testing();
     light_slider_feedback();
+    brightness_drag_redraw();
   } else if(subpage_modes) {
     local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<8>();  // Guition 4848S040

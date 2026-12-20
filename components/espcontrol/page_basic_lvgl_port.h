@@ -1556,7 +1556,8 @@ class PageBasicLvglPort final:public PageRendererPort {
                        ? card_slider_fill_color(correct(definition.off_color))
                        : correct(active_card_color(definition.off_color)))
                 : theme_.active;
-        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
+        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, pointer_preview(s));
       } else {
         s.fill_percent = 0;
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
@@ -1887,11 +1888,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool painted{false};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
-    // Only the active card mode uses this storage: timed numeric feedback or
-    // a confirmed group state waiting for its next membership report.
+    // A pointer press ends pending feedback before reusing its storage.
     union {
       uint32_t pending_ms{0};
       uint32_t membership_revision;
+      int32_t drag_pixels;
     };
     uint32_t gesture_connection{0};
     // Timers use their own confirmation revision/gesture epoch. Other card
@@ -1953,7 +1954,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (kind != BasicCardKind::COVER && kind != BasicCardKind::PERCENT_SLIDER &&
         kind != BasicCardKind::NUMBER_SLIDER && kind != BasicCardKind::LIGHT_TEMPERATURE)
       return;
-    slider_text_contrast_event(event, shell->port->widgets_[shell->index].fill);
+    auto* fill = shell->port->widgets_[shell->index].fill;
+    if (pointer_preview(*shell)) {
+      const auto area = preview_area(*shell);
+      slider_text_contrast_event(event, fill, &area);
+    } else {
+      slider_text_contrast_event(event, fill);
+    }
   }
   void cancel_position_gesture(Shell& shell) {
     auto* input = shell.input;
@@ -2275,9 +2282,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       value.fill_percent = value.percent_slider.percent;
     }
     if (!shell.dragging) lv_slider_set_value(w.slider, value.percent_slider.percent, LV_ANIM_OFF);
-    const auto kind = value.percent_slider.kind;
-    const bool inverted =
-        kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+    const bool inverted = inverted_slider(shell);
     if (shell.dragging) {
       const auto percent = lv_slider_get_value(w.slider);
       value.fill_percent = static_cast<uint8_t>(inverted ? 100 - percent : percent);
@@ -2301,9 +2306,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!percent_card(shell)) return;
     BasicCardState value;
     value.percent_slider = percent_snapshot(shell);
-    const auto kind = value.percent_slider.kind;
-    const bool inverted =
-        kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+    const bool inverted = inverted_slider(shell);
     value.fill_percent = !value.percent_slider.fill_known ? 0
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
@@ -2312,7 +2315,87 @@ class PageBasicLvglPort final:public PageRendererPort {
         shell.definition->definition.supporting_information != BasicSupportingInformation::HIDE)
       write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
+    const auto& w = widgets_[shell.index];
+    if (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.fill)) lv_obj_invalidate(w.button);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
     update_fill_geometry(shell);
+  }
+
+  static bool pointer_preview(const Shell& shell) {
+    return shell.dragging && percent_card(shell) && shell.input &&
+           lv_indev_get_type(shell.input) == LV_INDEV_TYPE_POINTER;
+  }
+  static bool inverted_slider(const Shell& shell) {
+    const auto kind = shell.definition->definition.percent_slider;
+    return kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+  }
+  static lv_area_t preview_area(const Shell& shell) {
+    lv_area_t area;
+    lv_obj_get_coords(shell.port->widgets_[shell.index].button, &area);
+    if (inverted_slider(shell)) area.y2 = area.y1 + shell.drag_pixels - 1;
+    else area.y1 = area.y2 - shell.drag_pixels + 1;
+    return area;
+  }
+  static void draw_percent_preview(lv_event_t* event, const Shell& shell) {
+    if (!shell.drag_pixels) return;
+    const auto& w = shell.port->widgets_[shell.index];
+    const auto area = preview_area(shell);
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    rect.base.obj = w.slider;
+    rect.radius = lv_obj_get_style_radius(w.button, LV_PART_MAIN);
+    rect.bg_color = lv_obj_get_style_bg_color(w.fill, LV_PART_MAIN);
+    rect.bg_opa = lv_obj_get_style_opa_recursive(w.button, LV_PART_MAIN);
+    lv_draw_rect(lv_event_get_layer(event), &rect, &area);
+  }
+  // The LVGL slider is a transparent input target. During a drag, moving its
+  // knob and resizing the fill widget would invalidate the entire card twice.
+  // Draw the preview directly and repaint only the moving edge and changed text.
+  void move_percent_preview(Shell& shell, bool first) {
+    const auto& w = widgets_[shell.index];
+    lv_point_t point;
+    lv_indev_get_point(shell.input, &point);
+    lv_obj_transform_point(w.slider, &point, LV_OBJ_POINT_TRANSFORM_FLAG_INVERSE_RECURSIVE);
+    lv_area_t area;
+    lv_obj_get_coords(w.button, &area);
+    const int height = lv_area_get_height(&area);
+    if (height <= 1) return;
+    const int distance = std::clamp<int>(area.y2 - point.y, 0, height - 1);
+    const int percent = (distance * 100 + (height - 1) / 2) / (height - 1);
+    const bool inverted = inverted_slider(shell);
+    const int pixels = percent == 100 ? height : percent == 0 ? 0 : distance;
+    const int next = inverted ? height - pixels : pixels;
+    if (!first && shell.drag_pixels == next) return;
+    const int previous = shell.drag_pixels;
+    shell.drag_pixels = next;
+    if (first) {
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
+    } else {
+      const int radius = lv_obj_get_style_radius(w.button, LV_PART_MAIN);
+      // LVGL reduces both corner radii when the fill is shorter than its diameter.
+      const int smaller = std::min(previous, next);
+      const int start = smaller < 2 * radius ? 0 : smaller - radius;
+      const int end = std::max(previous, next);
+      if (inverted) {
+        area.y2 = area.y1 + end - 1;
+        area.y1 += start;
+      } else {
+        area.y1 = area.y2 - end + 1;
+        area.y2 -= start;
+      }
+    }
+    lv_obj_invalidate_area(w.button, &area);
+    if (!first && percent == lv_slider_get_value(w.slider)) return;
+    auto* display = lv_obj_get_display(w.slider);
+    lv_display_enable_invalidation(display, false);
+    lv_slider_set_value(w.slider, percent, LV_ANIM_OFF);
+    lv_display_enable_invalidation(display, true);
+    const auto& definition = shell.definition->definition;
+    if (!definition.hide_sublabel && definition.supporting_information != BasicSupportingInformation::HIDE) {
+      PagePercentSliderSnapshot preview;
+      preview.kind = definition.percent_slider;
+      write_percent_sublabel(shell, preview);
+    }
   }
   static void percent_pointer(Shell& shell) {
     auto* port = shell.port;
@@ -2342,7 +2425,16 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->input = lv_indev_active();
       shell->pending_target = -1;
       shell->gesture_connection = port->percent_slider_->connection_generation();
-    } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
+      shell->drag_pixels = 0;
+    }
+    if (pointer_preview(*shell) &&
+        (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) {
+      lv_event_stop_processing(event);
+      port->move_percent_preview(*shell, code == LV_EVENT_PRESSED);
+      if (code == LV_EVENT_RELEASED) percent_slider_event(event);
+      return;
+    }
+    if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
       shell->dragging = false;
       shell->pressed = {};
@@ -2354,18 +2446,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     const auto code = lv_event_get_code(event);
-    if (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING) {
-      if (!shell->dragging) return;
-      percent_pointer(*shell);
-      port->paint_percent_feedback(*shell);
-      return;
-    }
-    if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
-      const bool was = shell->dragging;
-      shell->dragging = false;
-      shell->pressed = {};
-      shell->input = nullptr;
-      if (was) port->paint_percent_feedback(*shell);
+    if (code == LV_EVENT_DRAW_MAIN && pointer_preview(*shell)) {
+      draw_percent_preview(event, *shell);
       return;
     }
     if (code == LV_EVENT_VALUE_CHANGED) {
@@ -2373,7 +2455,6 @@ class PageBasicLvglPort final:public PageRendererPort {
       return;
     }
     if (code != LV_EVENT_RELEASED || !shell->dragging) return;
-    percent_pointer(*shell);
     const auto origin = shell->pressed;
     const auto connection = shell->gesture_connection;
     shell->pressed = {};
@@ -2388,8 +2469,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     const auto percent = lv_slider_get_value(port->widgets_[shell->index].slider);
     if (percent < 0 || percent > 100 ||
-        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent)))
+        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent))) {
+      port->paint_percent_feedback(*shell);
       return;
+    }
     port->paint_percent_feedback(*shell);
     if (port->actions_.percent_slider) port->actions_.percent_slider(port->actions_.owner, origin, percent);
   }
@@ -2426,10 +2509,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_size(w.slider, slider_width, height);
       lv_obj_align(w.slider, LV_ALIGN_CENTER, shift_x, shift_y);
       const auto fill_height = static_cast<int32_t>(height) * shell.fill_percent / 100;
-      const bool inverted =
-          percent_card(shell) &&
-          (shell.definition->definition.percent_slider == PagePercentSliderKind::COVER_POSITION ||
-           shell.definition->definition.percent_slider == PagePercentSliderKind::COVER_TILT);
+      const bool inverted = percent_card(shell) && inverted_slider(shell);
       lv_obj_set_size(w.fill, width, fill_height);
       lv_obj_align(w.fill, inverted ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, shift_x,
                    inverted ? -top : bottom);
