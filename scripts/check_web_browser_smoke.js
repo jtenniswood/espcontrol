@@ -1403,12 +1403,33 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await page.waitForTimeout(250);
     assert.deepStrictEqual(searches, ["old", "desk"], "Blur cancels a pending lookup");
 
-    await entity.focus();
     const list = page.locator(".sp-entity-dropdown.sp-open");
-    await list.locator(".sp-entity-catalog-error").waitFor();
+    const offline = page.waitForResponse(response => response.status() === 503 &&
+      new URL(response.url()).searchParams.get("query") === "");
+    await entity.focus();
+    assert.equal(await list.count(), 0, "No remembered list while checking availability");
+    await offline;
+    const setup = list.getByRole("link", { name: "Add EspControl Assistant" });
+    await setup.waitFor();
+    assert.equal(await setup.getAttribute("href"), "https://github.com/jtenniswood/espcontrol-assistant");
+    assert.equal(await setup.getAttribute("target"), "_blank");
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
-    assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
-    await list.getByText("Retry search", { exact: true }).click();
+    assert.equal(await options.count(), 0, "Offline entry has no remembered suggestions");
+    assert.equal(await list.getByRole("button").count(), 0);
+    assert.equal(await entity.getAttribute("aria-expanded"), "false");
+    await setup.evaluate(link => link.addEventListener("click", event => {
+      event.preventDefault();
+      link.dataset.clicked = "yes";
+    }, { once: true }));
+    await setup.click();
+    assert.equal(await setup.getAttribute("data-clicked"), "yes");
+    await entity.press("Tab");
+    assert(await setup.evaluate(link => document.activeElement === link), "Setup is keyboard accessible");
+    await setup.press("Shift+Tab");
+    await entity.fill("light.manual");
+    await entity.blur();
+    assert.equal(await entity.inputValue(), "light.manual");
+    await entity.focus();
     await options.nth(24).waitFor();
     assert.equal(await list.locator("select").count(), 0, "The picker has no room filter");
     assert.equal(await list.getByRole("button", { name: "More results", exact: true }).count(), 0);
@@ -1439,10 +1460,12 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
     assert.equal(await options.last().textContent(), "Fixture 90");
     await entity.fill("office");
+    await list.waitFor();
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.equal(await list.evaluate(el => el.scrollTop), 0);
     assert.equal(await options.count(), 48, "Search pagination keeps all results for the area");
     await entity.fill("reading corner");
+    await list.waitFor();
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.equal(await options.count(), 1, "Search matches the Home Assistant device name");
     assert.deepStrictEqual(searches, ["old", "desk", "office", "office", "reading corner"]);
