@@ -257,6 +257,17 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
             input.value = input._entityDisplayValue;
     }
+    function closeAfterBlur(input: HTMLInputElement) {
+        if (pickerHasFocus(input)) return;
+        // Collapsing the inline list moves nearby controls. Keep the pressed
+        // control in place until the browser has delivered its click.
+        if (document.body.matches(":active")) {
+            requestAnimationFrame(() => closeAfterBlur(input));
+            return;
+        }
+        closeEntityDropdown(input);
+        showSelectedEntityLabel(input);
+    }
     function scheduleEntitySearch(input: any, query: string) {
         if (!entityCatalog) return;
         const domains: string[] = input._entityDomains.slice();
@@ -343,10 +354,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 hint.append(message, button);
                 // Keep the prompt visible until the click in browsers that don't focus buttons.
                 button.addEventListener("mousedown", event => event.preventDefault());
-                button.addEventListener("blur", () => {
-                    closeEntityDropdown(input);
-                    showSelectedEntityLabel(input);
-                });
+                button.addEventListener("blur", () => closeAfterBlur(input));
                 dropdown.after(hint);
                 input._entityHint = hint;
             }
@@ -457,7 +465,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         }
         input.addEventListener("focus", openPicker);
         input.addEventListener("click", () => {
-            if (!input._entityDropdown?.classList.contains("sp-open")) openPicker();
+            if (!input._remoteEntityLoading && !input._entityDropdown?.classList.contains("sp-open")) openPicker();
         });
         input.addEventListener("input", () => {
             if (input._entityValue && input.value !== input._entityValue) {
@@ -468,24 +476,13 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (input._entityDropdown) input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
         });
-        function closeAfterBlur() {
-            if (pickerHasFocus(input)) return;
-            // Collapsing the inline list moves nearby controls. Keep the pressed
-            // control in place until the browser has delivered its click.
-            if (document.body.matches(":active")) {
-                requestAnimationFrame(closeAfterBlur);
-                return;
-            }
-            closeEntityDropdown(input);
-            showSelectedEntityLabel(input);
-        }
         input.addEventListener("blur", (event: FocusEvent) => {
-            if (!input._entityHint?.contains(event.relatedTarget)) closeAfterBlur();
+            if (!input._entityHint?.contains(event.relatedTarget)) closeAfterBlur(input);
         });
         input.addEventListener("keydown", (event: KeyboardEvent) => {
             const list: HTMLElement = input._entityDropdown;
             if (!list?.classList.contains("sp-open")) {
-                if (event.key !== "Escape" || !input._entityHint?.isConnected) return;
+                if (event.key !== "Escape" || !(input._remoteEntityLoading || input._entityHint?.isConnected)) return;
             }
             if (event.key === "Escape") {
                 event.preventDefault();

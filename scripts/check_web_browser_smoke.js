@@ -1384,10 +1384,11 @@ async function assertConfiguratorEfficiency(browser, testCase) {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
+    await entity.click();
     finishOldSearch();
     const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
     await options.first().waitFor();
-    assert.deepStrictEqual(searches, ["old", "desk"], "Superseded failures do not block the latest search");
+    assert.deepStrictEqual(searches, ["old", "desk"], "The latest typed search survives a superseded failure and a caret click");
     assert.deepStrictEqual(await options.locator(".sp-entity-option-name").allTextContents(), ["Desk", "Desk"]);
     assert.deepStrictEqual(await options.locator(".sp-entity-option-device").allTextContents(),
       ["Task Lamp", "Monitor Light"], "Duplicate names show their parent devices");
@@ -1398,6 +1399,11 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await entity.press("Escape");
     assert.equal(await options.count(), 0);
     assert(await entity.isVisible(), "Dismissing suggestions keeps the draft open");
+    await entity.fill("dismiss");
+    await entity.press("Escape");
+    assert(await entity.isVisible(), "Escape during a pending search keeps the editor open");
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "Escape cancels a pending lookup");
     await entity.fill("pending");
     await entity.blur();
     await page.waitForTimeout(250);
