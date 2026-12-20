@@ -61,7 +61,9 @@ export function createButtonSettingsIconPickerFeature(
             options.forEach(function (this: any, opt?: any) {
                 var row: any = document.createElement("div");
                 row.className = "sp-icon-option" + (opt === currentIcon ? " sp-active" : "");
-                row.appendChild(mdiIcon(opt, "sp-icon-option-icon mdi"));
+                row.appendChild(opt === "None"
+                    ? textSpan("", "sp-icon-option-icon")
+                    : mdiIcon(opt, "sp-icon-option-icon mdi"));
                 row.appendChild(textSpan(opt, "sp-icon-option-label"));
                 row._lcName = opt.toLowerCase();
                 row._optName = opt;
