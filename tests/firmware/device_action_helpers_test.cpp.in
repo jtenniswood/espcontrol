@@ -3,10 +3,12 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "button_grid_subpage_parser.h"
 #include "media_playback_clock.h"
+#include "number_slider_policy.h"
 
 template <class... Args>
 void log_sink(Args&&...) {}
@@ -16,7 +18,7 @@ namespace esphome::api {
 struct HomeassistantActionRequest {
   uint32_t call_id{0};
   std::string service;
-  std::map<std::string, std::string> data;
+  std::map<std::string, std::string_view> data;
 };
 struct ActionResponse {
   bool success;
@@ -26,7 +28,11 @@ struct ActionResponse {
 }  // namespace esphome::api
 using Request = esphome::api::HomeassistantActionRequest;
 using Response = esphome::api::ActionResponse;
-std::vector<Request> requests;
+struct SentRequest {
+  std::string service;
+  std::map<std::string, std::string> data;
+};
+std::vector<SentRequest> requests;
 std::map<uint32_t, std::function<void(const Response&)>> callbacks;
 std::string reject_begin, reject_send;
 bool register_ok = true;
@@ -40,7 +46,9 @@ bool ha_action_begin(Request& r, const char* service, bool, size_t, uint32_t cal
 void ha_action_add_data(Request& r, const char* key, const char* value) { r.data[key] = value; }
 void ha_action_add_entity(Request& r, const std::string& entity) { r.data["entity_id"] = entity; }
 bool ha_action_send(Request& r) {
-  requests.push_back(r);
+  // Like ESPHome, borrow the field bytes until the request is sent.
+  requests.push_back({r.service, {}});
+  for (const auto& [key, value] : r.data) requests.back().data[key] = value;
   return r.service != reject_send;
 }
 bool ha_register_action_response_callback(uint32_t id, std::function<void(const Response&)> callback) {
@@ -57,6 +65,9 @@ bool ha_send_entity_action(const std::string& entity, const char* service, const
   if (key) ha_action_add_data(request, key, value);
   return ha_action_send(request);
 }
+// @production-function is_cover_entity
+// @production-function is_fan_entity
+// @production-function send_slider_action
 // @production-function cover_command_service
 // @production-function cover_tilt_command_service
 // @production-function cover_position_value
@@ -69,6 +80,20 @@ bool ha_send_entity_action(const std::string& entity, const char* service, const
 #include "page_native_device_commands.h"
 using namespace espcontrol::pages;
 int main() {
+  for (const int percent : {1, 37, 100}) {
+    assert(send_slider_action("light.room", percent));
+    assert(requests.back().service == "light.turn_on");
+    assert(requests.back().data.at("entity_id") == "light.room");
+    assert(requests.back().data.at("brightness_pct") == std::to_string(percent));
+    assert(send_slider_action("fan.room", percent));
+    assert(requests.back().data.at("percentage") == std::to_string(percent));
+    for (const bool tilt : {false, true}) {
+      assert(send_slider_action("cover.room", percent, tilt));
+      assert(requests.back().data.at(tilt ? "tilt_position" : "position") == std::to_string(percent));
+    }
+  }
+  assert(send_slider_action("light.room", 0));
+  assert(requests.back().service == "light.turn_off" && requests.back().data.count("brightness_pct") == 0);
   using A = PageDeviceAction;
   ParsedCfg config;
   config.entity = "fan.room";

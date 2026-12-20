@@ -57,7 +57,7 @@ class MipiRgb : public display::Display {
   void cancel_clock_frame() { this->clock_frame_ = false; }
   bool frame_ready();
   void begin_frame();
-  void end_frame();
+  void end_frame(bool defer_wait = false);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   // Call on the application loop, where the front buffer is presented.
   bool copy_presented_frame(uint8_t *output, size_t size) const;
@@ -122,7 +122,7 @@ class MipiRgb : public display::Display {
   bool frame_presented_{false};
 #endif
   FrameBufferPair frames_;
-  void present_frame_();
+  void present_frame_(bool defer_wait = false);
   bool allocate_photo_snapshots_();
   void start_photo_fade_();
   void draw_photo_fade_();

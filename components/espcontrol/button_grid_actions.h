@@ -469,8 +469,8 @@ inline bool send_cover_command_action(const ParsedCfg &p, bool tilt_command = fa
     req.call_id = call_id;
   }
   ha_action_add_entity(req, p.entity);
+  char buf[8];  // The request borrows the position until ha_action_send().
   if (has_position) {
-    char buf[8];
     snprintf(buf, sizeof(buf), "%d", cover_position_value(p.unit));
     ha_action_add_data(req, tilt_command ? "tilt_position" : "position", buf);
   }
@@ -542,6 +542,7 @@ inline bool send_numeric_slider_action(const std::string &entity_id, double valu
 // Send HA action for a percentage slider change or its on-card toggle.
 inline bool send_slider_action(const std::string &entity_id, int value, bool cover_tilt = false) {
   esphome::api::HomeassistantActionRequest req;
+  char buf[12];  // Keep the formatted percentage alive through ha_action_send().
   if (value < 0) {
     if (espcontrol::number_slider::is_numeric_entity(entity_id)) {
       ESP_LOGW("slider", "Numeric slider %s has no toggle action", entity_id.c_str());
@@ -560,7 +561,6 @@ inline bool send_slider_action(const std::string &entity_id, int value, bool cov
       cover_tilt ? "cover.set_cover_tilt_position" : "cover.set_cover_position",
       false, 2)) return false;
     ha_action_add_entity(req, entity_id);
-    char buf[12];
     snprintf(buf, sizeof(buf), "%d", value);
     ha_action_add_data(req, cover_tilt ? "tilt_position" : "position", buf);
   } else if (is_fan_entity(entity_id)) {
@@ -570,7 +570,6 @@ inline bool send_slider_action(const std::string &entity_id, int value, bool cov
     } else {
       if (!ha_action_begin(req, "fan.turn_on", false, 2)) return false;
       ha_action_add_entity(req, entity_id);
-      char buf[12];
       snprintf(buf, sizeof(buf), "%d", value);
       ha_action_add_data(req, "percentage", buf);
     }
@@ -580,7 +579,6 @@ inline bool send_slider_action(const std::string &entity_id, int value, bool cov
   } else if (espcontrol::number_slider::has_domain(entity_id, "light")) {
     if (!ha_action_begin(req, "light.turn_on", false, 2)) return false;
     ha_action_add_entity(req, entity_id);
-    char buf[12];
     snprintf(buf, sizeof(buf), "%d", value);
     ha_action_add_data(req, "brightness_pct", buf);
   } else {
@@ -615,10 +613,10 @@ inline lv_color_t kelvin_to_fill_color(int k, int /*min_k*/, int /*max_k*/) {
 }
 
 // Send light.turn_on with color_temp_kelvin mapped from 0-100 pct over [min_k, max_k].
-inline void send_light_temp_action(const std::string &entity_id, int pct, int min_k, int max_k) {
+inline bool send_light_temp_action(const std::string &entity_id, int pct, int min_k, int max_k) {
   esphome::api::HomeassistantActionRequest req;
-  if (!ha_action_begin(req, "light.turn_on", false, 2)) return;
-  if (entity_id.empty()) return;
+  if (!ha_action_begin(req, "light.turn_on", false, 2)) return false;
+  if (entity_id.empty()) return false;
   ha_action_add_entity(req, entity_id);
   int kelvin = min_k + (pct * (max_k - min_k)) / 100;
   if (kelvin < min_k) kelvin = min_k;
@@ -626,7 +624,7 @@ inline void send_light_temp_action(const std::string &entity_id, int pct, int mi
   char buf[8];
   snprintf(buf, sizeof(buf), "%d", kelvin);
   ha_action_add_data(req, "color_temp_kelvin", buf);
-  ha_action_send(req);
+  return ha_action_send(req);
 }
 
 inline void send_light_color_name_action(const std::string &entity_id, const char *color_name) {

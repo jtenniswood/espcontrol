@@ -24,6 +24,7 @@
 #include "display_color.h"
 #include "display_utf8_case.h"
 #include "light_temperature_color.h"
+#include "light_slider_feedback.h"
 #include "button_grid_card_sublabel.h"
 #include "page_basic_card.h"
 #include "page_cover_art_frame.h"
@@ -316,6 +317,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         }
       }
       if(w.slider) {
+        // Let a moving dimmer use native rounded corners. A bitmap mask forces
+        // LVGL to render every strip to an intermediate ARGB layer first.
+        lv_obj_set_style_bitmap_mask_src(w.button, nullptr, LV_STATE_USER_3);
         lv_slider_set_range(w.slider,0,100);lv_slider_set_value(w.slider,0,LV_ANIM_OFF);
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_FLOATING>(w.slider, true);
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_EVENT_BUBBLE>(w.slider, false);
@@ -434,6 +438,18 @@ class PageBasicLvglPort final:public PageRendererPort {
     shell.gesture_connection = media_->connection_generation();
     dirty_[token.shell] = true;
     return true;
+  }
+  // Only the originating card holds the accepted value. HA keeps updating
+  // the underlying snapshot, including any changes made by another controller.
+  void preview_light_slider(PageBindingToken token, int target) {
+    if (token.shell >= Slots || !same(shells_[token.shell].token, token) || !feedback_current(token)) return;
+    auto& shell = shells_[token.shell];
+    if (!light_slider_card(shell) || shell.dragging) return;
+    shell.pending_target = target;
+    shell.pending_ms = lv_tick_get();
+    shell.gesture_connection = state_.connection_generation();
+    timed_feedback_ = true;
+    dirty_[token.shell] = true;
   }
   // Called only after a pooled device helper accepts a send. Keep existing
   // toggle feedback without treating queue admission as transport success.
@@ -1387,7 +1403,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         ellipsize(w.value);
       }
       lv_obj_align(w.sensor_container, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !glyph[0]);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else if (s.numeric_sublabel) {
       // Numeric cards can reuse their hidden icon widget for the supporting line.
@@ -1405,7 +1421,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, true);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, false);
     } else {
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.icon, !glyph[0]);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.sensor_container, true);
     }
     if (s.bound_title) position_reading_title(s);
@@ -1543,7 +1559,8 @@ class PageBasicLvglPort final:public PageRendererPort {
                        ? card_slider_fill_color(correct(definition.off_color))
                        : correct(active_card_color(definition.off_color)))
                 : theme_.active;
-        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
+        lv_obj_set_style_bg_color(w.fill,lv_color_hex(fill_color),LV_PART_MAIN);
+        espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, pointer_preview(s));
       } else {
         s.fill_percent = 0;
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
@@ -1674,7 +1691,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     timed_feedback_ = false;
     for (const auto& shell : shells_) {
       if (!shell.token.binding) continue;
-      if (media_ && shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell)) {
+      if (shell.pending_target >= 0 && light_slider_card(shell)) {
+        if (light_slider_settling(lv_tick_get(), shell.pending_ms))
+          timed_feedback_ = true;
+        else
+          dirty_[shell.index] = true;
+      } else if (media_ && shell.pending_target >= 0 && !timer_card(shell) && !group_card(shell)) {
         if (static_cast<uint32_t>(media_->now_ms() - shell.pending_ms) >= pending_timeout(shell))
           dirty_[shell.index] = true;
         else
@@ -1869,11 +1891,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool painted{false};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
-    // Only the active card mode uses this storage: timed numeric feedback or
-    // a confirmed group state waiting for its next membership report.
+    // A pointer press ends pending feedback before reusing its storage.
     union {
       uint32_t pending_ms{0};
       uint32_t membership_revision;
+      struct {
+        int16_t pixels;
+        uint16_t label_tick;
+      } drag;
     };
     uint32_t gesture_connection{0};
     // Timers use their own confirmation revision/gesture epoch. Other card
@@ -1935,7 +1960,13 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (kind != BasicCardKind::COVER && kind != BasicCardKind::PERCENT_SLIDER &&
         kind != BasicCardKind::NUMBER_SLIDER && kind != BasicCardKind::LIGHT_TEMPERATURE)
       return;
-    slider_text_contrast_event(event, shell->port->widgets_[shell->index].fill);
+    auto* fill = shell->port->widgets_[shell->index].fill;
+    if (pointer_preview(*shell)) {
+      const auto area = preview_area(*shell);
+      slider_text_contrast_event(event, fill, &area);
+    } else {
+      slider_text_contrast_event(event, fill);
+    }
   }
   void cancel_position_gesture(Shell& shell) {
     auto* input = shell.input;
@@ -1944,6 +1975,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       number_slider_->cancel({shell.token.configuration, shell.token.card});
     if (dragging && temperature_card(shell) && temperature_)
       temperature_->cancel({shell.token.configuration, shell.token.card});
+    end_dimmer_preview(shell);
     shell.input = nullptr;
     shell.dragging = false;
     shell.pressed = {};
@@ -2022,9 +2054,22 @@ class PageBasicLvglPort final:public PageRendererPort {
     return read_basic_light_temperature(shell.definition->definition,
                                         {shell.token.configuration, shell.token.card}, state_, temperature_);
   }
+  static bool light_slider_card(const Shell& shell) {
+    return temperature_card(shell) ||
+           (percent_card(shell) && shell.definition->definition.percent_slider == PagePercentSliderKind::LIGHT);
+  }
+  bool light_slider_pending(Shell& shell, bool available) {
+    if (shell.pending_target < 0) return false;
+    if (!available || shell.gesture_connection != state_.connection_generation() ||
+        !light_slider_settling(lv_tick_get(), shell.pending_ms)) {
+      shell.pending_target = -1;
+      return false;
+    }
+    return true;
+  }
   void temperature_feedback(Shell& shell, BasicCardState& value) {
     const auto& w = widgets_[shell.index];
-    const auto& snapshot = value.light_temperature;
+    auto& snapshot = value.light_temperature;
     if (shell.dragging && (!snapshot.gesture || !snapshot.available ||
                            shell.gesture_connection != temperature_->connection_generation()))
       cancel_position_gesture(shell);
@@ -2033,6 +2078,18 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, true);
     else
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
+    if (shell.dragging || light_slider_pending(shell, snapshot.available)) {
+      const int span = snapshot.maximum - snapshot.minimum;
+      const int kelvin = shell.dragging
+          ? snapshot.minimum + static_cast<int64_t>(lv_slider_get_value(w.slider)) * span / 100
+          : static_cast<int>(shell.pending_target);
+      snapshot.fill_kelvin = kelvin;
+      snapshot.percent = static_cast<uint8_t>((static_cast<int64_t>(kelvin - snapshot.minimum) * 100 + span / 2) / span);
+      value.fill_percent = snapshot.percent;
+      const int display = shell.dragging ? std::clamp((kelvin + 25) / 50 * 50, snapshot.minimum, snapshot.maximum) : kelvin;
+      std::snprintf(value.number, sizeof(value.number), "%d", display);
+      value.unit = "K";
+    }
     lv_slider_set_value(w.slider, snapshot.percent, LV_ANIM_OFF);
   }
   void temperature_pointer(Shell& shell) {
@@ -2061,6 +2118,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->pressed = shell->token;
       shell->dragging = true;
       shell->input = lv_indev_active();
+      shell->pending_target = -1;
       shell->gesture_connection = port->temperature_->connection_generation();
     } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
@@ -2225,12 +2283,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.slider, false);
       cancel_position_gesture(shell);
     }
-    if (!shell.dragging || shell.membership_revision != value.percent_slider.write_revision)
-      lv_slider_set_value(w.slider, value.percent_slider.percent, LV_ANIM_OFF);
-    shell.membership_revision = value.percent_slider.write_revision;
-    const auto kind = value.percent_slider.kind;
-    const bool inverted =
-        kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+    if (light_slider_pending(shell, value.percent_slider.available)) {
+      value.percent_slider.percent = static_cast<uint8_t>(shell.pending_target);
+      value.percent_slider.fill_known = true;
+      value.fill_percent = value.percent_slider.percent;
+    }
+    if (!shell.dragging) lv_slider_set_value(w.slider, value.percent_slider.percent, LV_ANIM_OFF);
+    const bool inverted = inverted_slider(shell);
     if (shell.dragging) {
       const auto percent = lv_slider_get_value(w.slider);
       value.fill_percent = static_cast<uint8_t>(inverted ? 100 - percent : percent);
@@ -2254,9 +2313,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (!percent_card(shell)) return;
     BasicCardState value;
     value.percent_slider = percent_snapshot(shell);
-    const auto kind = value.percent_slider.kind;
-    const bool inverted =
-        kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+    const bool inverted = inverted_slider(shell);
     value.fill_percent = !value.percent_slider.fill_known ? 0
                          : inverted                       ? 100 - value.percent_slider.percent
                                                           : value.percent_slider.percent;
@@ -2265,13 +2322,106 @@ class PageBasicLvglPort final:public PageRendererPort {
         shell.definition->definition.supporting_information != BasicSupportingInformation::HIDE)
       write_percent_sublabel(shell, value.percent_slider);
     shell.fill_percent = value.fill_percent;
+    const auto& w = widgets_[shell.index];
+    if (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.fill)) lv_obj_invalidate(w.button);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, false);
     update_fill_geometry(shell);
   }
-  void percent_report(Shell& shell) {
-    const auto value = percent_snapshot(shell);
-    if (shell.membership_revision != value.write_revision)
-      lv_slider_set_value(widgets_[shell.index].slider, value.percent, LV_ANIM_OFF);
-    shell.membership_revision = value.write_revision;
+
+  static bool pointer_preview(const Shell& shell) {
+    return shell.dragging && percent_card(shell) && shell.input &&
+           lv_indev_get_type(shell.input) == LV_INDEV_TYPE_POINTER;
+  }
+  static void end_dimmer_preview(Shell& shell) {
+    if (pointer_preview(shell) && light_slider_card(shell))
+      lv_obj_clear_state(shell.port->widgets_[shell.index].button, LV_STATE_USER_3);
+  }
+  static bool inverted_slider(const Shell& shell) {
+    const auto kind = shell.definition->definition.percent_slider;
+    return kind == PagePercentSliderKind::COVER_POSITION || kind == PagePercentSliderKind::COVER_TILT;
+  }
+  static lv_area_t preview_area(const Shell& shell) {
+    lv_area_t area;
+    lv_obj_get_coords(shell.port->widgets_[shell.index].button, &area);
+    if (inverted_slider(shell)) area.y2 = area.y1 + shell.drag.pixels - 1;
+    else area.y1 = area.y2 - shell.drag.pixels + 1;
+    return area;
+  }
+  static void draw_percent_preview(lv_event_t* event, const Shell& shell) {
+    if (!shell.drag.pixels) return;
+    const auto& w = shell.port->widgets_[shell.index];
+    const auto area = preview_area(shell);
+    lv_draw_rect_dsc_t rect;
+    lv_draw_rect_dsc_init(&rect);
+    rect.base.obj = w.slider;
+    rect.radius = lv_obj_get_style_radius(w.button, LV_PART_MAIN);
+    rect.bg_color = lv_obj_get_style_bg_color(w.fill, LV_PART_MAIN);
+    rect.bg_opa = lv_obj_get_style_opa_recursive(w.button, LV_PART_MAIN);
+    lv_draw_rect(lv_event_get_layer(event), &rect, &area);
+  }
+  // The LVGL slider is a transparent input target. During a drag, moving its
+  // knob and resizing the fill widget would invalidate the entire card twice.
+  // Draw the preview directly and repaint only the moving edge and changed text.
+  void move_percent_preview(Shell& shell, bool first) {
+    const auto& w = widgets_[shell.index];
+    lv_point_t point;
+    lv_indev_get_point(shell.input, &point);
+    lv_obj_transform_point(w.slider, &point, LV_OBJ_POINT_TRANSFORM_FLAG_INVERSE_RECURSIVE);
+    lv_area_t area;
+    lv_obj_get_coords(w.button, &area);
+    const int height = lv_area_get_height(&area);
+    if (height <= 1) return;
+    const int distance = std::clamp<int>(area.y2 - point.y, 0, height - 1);
+    const int percent = (distance * 100 + (height - 1) / 2) / (height - 1);
+    const bool inverted = inverted_slider(shell);
+    const int pixels = percent == 100 ? height : percent == 0 ? 0 : distance;
+    const int next = inverted ? height - pixels : pixels;
+    if (!first && shell.drag.pixels == next) {
+      update_drag_label(shell, true);
+      return;
+    }
+    const int previous = shell.drag.pixels;
+    shell.drag.pixels = next;
+    if (first) {
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.fill, true);
+    } else {
+      const int radius = lv_obj_get_style_radius(w.button, LV_PART_MAIN);
+      // LVGL reduces both corner radii when the fill is shorter than its diameter.
+      const int smaller = std::min(previous, next);
+      const int start = smaller < 2 * radius ? 0 : smaller - radius;
+      const int end = std::max(previous, next);
+      if (inverted) {
+        area.y2 = area.y1 + end - 1;
+        area.y1 += start;
+      } else {
+        area.y1 = area.y2 - end + 1;
+        area.y2 -= start;
+      }
+    }
+    lv_obj_invalidate_area(w.button, &area);
+    auto* display = lv_obj_get_display(w.slider);
+    // The touch timer runs before display refresh. Show the newest edge in
+    // this pass even when the previous frame was less than one period ago.
+    if (auto* timer = lv_display_get_refr_timer(display)) lv_timer_ready(timer);
+    if (!first && percent == lv_slider_get_value(w.slider)) return;
+    lv_display_enable_invalidation(display, false);
+    lv_slider_set_value(w.slider, percent, LV_ANIM_OFF);
+    lv_display_enable_invalidation(display, true);
+    update_drag_label(shell, first);
+  }
+  void update_drag_label(Shell& shell, bool immediate) {
+    const auto& definition = shell.definition->definition;
+    if (definition.hide_sublabel || definition.supporting_information == BasicSupportingInformation::HIDE) return;
+    // The label is at the opposite end of the card for much of a drag.
+    // Updating both regions makes the S3 copy the entire span between them.
+    // Catch up on the first stationary sample. Release always paints the final value.
+    const auto now = static_cast<uint16_t>(lv_tick_get());
+    if (!immediate && definition.percent_slider == PagePercentSliderKind::LIGHT &&
+        static_cast<uint16_t>(now - shell.drag.label_tick) < 96) return;
+    shell.drag.label_tick = now;
+    PagePercentSliderSnapshot preview;
+    preview.kind = definition.percent_slider;
+    write_percent_sublabel(shell, preview);
   }
   static void percent_pointer(Shell& shell) {
     auto* port = shell.port;
@@ -2289,6 +2439,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     const auto code = lv_event_get_code(event);
+    if (code == LV_EVENT_DRAW_MAIN && pointer_preview(*shell)) {
+      // Skip the transparent stock bar and knob underneath the preview.
+      lv_event_stop_processing(event);
+      draw_percent_preview(event, *shell);
+      return;
+    }
     if (code == LV_EVENT_PRESSED) {
       const auto snapshot = port->percent_snapshot(*shell);
       if (!snapshot.available || !port->actions_.valid ||
@@ -2299,9 +2455,22 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->pressed = shell->token;
       shell->dragging = true;
       shell->input = lv_indev_active();
+      shell->pending_target = -1;
       shell->gesture_connection = port->percent_slider_->connection_generation();
-    } else if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
+      shell->drag = {};
+      if (pointer_preview(*shell) && light_slider_card(*shell))
+        lv_obj_add_state(port->widgets_[shell->index].button, LV_STATE_USER_3);
+    }
+    if (pointer_preview(*shell) &&
+        (code == LV_EVENT_PRESSED || code == LV_EVENT_PRESSING || code == LV_EVENT_RELEASED)) {
+      lv_event_stop_processing(event);
+      port->move_percent_preview(*shell, code == LV_EVENT_PRESSED);
+      if (code == LV_EVENT_RELEASED) percent_slider_event(event);
+      return;
+    }
+    if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       const bool was = shell->dragging;
+      end_dimmer_preview(*shell);
       shell->dragging = false;
       shell->pressed = {};
       shell->input = nullptr;
@@ -2312,36 +2481,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
     auto* port = shell->port;
     const auto code = lv_event_get_code(event);
-    if (code == LV_EVENT_PRESSED) {
-      if (!shell->dragging) return;
-      port->percent_report(*shell);
-      percent_pointer(*shell);
-      port->paint_percent_feedback(*shell);
-      return;
-    }
-    if (code == LV_EVENT_PRESSING) {
-      port->percent_report(*shell);
-      percent_pointer(*shell);
-      port->paint_percent_feedback(*shell);
-      return;
-    }
-    if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
-      const bool was = shell->dragging;
-      shell->dragging = false;
-      shell->pressed = {};
-      shell->input = nullptr;
-      if (was) port->paint_percent_feedback(*shell);
-      return;
-    }
     if (code == LV_EVENT_VALUE_CHANGED) {
       if (shell->dragging) port->paint_percent_feedback(*shell);
       return;
     }
     if (code != LV_EVENT_RELEASED || !shell->dragging) return;
-    port->percent_report(*shell);
-    percent_pointer(*shell);
     const auto origin = shell->pressed;
     const auto connection = shell->gesture_connection;
+    end_dimmer_preview(*shell);
     shell->pressed = {};
     shell->dragging = false;
     shell->input = nullptr;
@@ -2354,8 +2501,10 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     const auto percent = lv_slider_get_value(port->widgets_[shell->index].slider);
     if (percent < 0 || percent > 100 ||
-        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent)))
+        !port->percent_slider_->preview({origin.configuration, origin.card}, static_cast<uint8_t>(percent))) {
+      port->paint_percent_feedback(*shell);
       return;
+    }
     port->paint_percent_feedback(*shell);
     if (port->actions_.percent_slider) port->actions_.percent_slider(port->actions_.owner, origin, percent);
   }
@@ -2392,10 +2541,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_size(w.slider, slider_width, height);
       lv_obj_align(w.slider, LV_ALIGN_CENTER, shift_x, shift_y);
       const auto fill_height = static_cast<int32_t>(height) * shell.fill_percent / 100;
-      const bool inverted =
-          percent_card(shell) &&
-          (shell.definition->definition.percent_slider == PagePercentSliderKind::COVER_POSITION ||
-           shell.definition->definition.percent_slider == PagePercentSliderKind::COVER_TILT);
+      const bool inverted = percent_card(shell) && inverted_slider(shell);
       lv_obj_set_size(w.fill, width, fill_height);
       lv_obj_align(w.fill, inverted ? LV_ALIGN_TOP_MID : LV_ALIGN_BOTTOM_MID, shift_x,
                    inverted ? -top : bottom);
@@ -3072,7 +3218,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void position_reading_title(const Shell& shell) {
     const auto& w = widgets_[shell.index];
-    const auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
+    auto* top = lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(w.icon) || shell.numeric_sublabel
                           ? w.sensor_container : w.icon;
     const auto* detail = shell.stacked_reading ? w.sensor_container : shell.numeric_sublabel ? w.icon : nullptr;
     const int subtitle_height = detail ? lv_obj_get_height(detail) : 0;
@@ -3086,7 +3232,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     }
     lv_area_t content, reading;
     lv_obj_get_content_coords(w.button, &content);
-    if (top == detail) {
+    if (top == detail || lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(top)) {
       reading.y2 = content.y1 - 1;
     } else {
       lv_obj_get_coords(top, &reading);

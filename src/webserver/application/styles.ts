@@ -120,6 +120,8 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-wifi-qr-preview{display:block;width:84%;height:84%;pointer-events:none}" +
         ".sp-wifi-qr-card.sp-btn-big .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-extra-large .sp-wifi-qr-preview," +
         ".sp-wifi-qr-card.sp-btn-max-tall .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-portrait-large .sp-wifi-qr-preview{width:97%;height:97%}" +
+        ".mdi.mdi-none{display:none!important}" +
+        ".sp-btn:has(>.sp-btn-icon.mdi-none) .sp-btn-label{max-height:100%}" +
         ".sp-btn-icon{position:absolute;left:var(--btn-pad);top:var(--btn-pad);" +
         "font-size:var(--btn-icon);line-height:1;color:var(--card-text-color,var(--preview-text-primary));z-index:1}" +
         ".sp-btn>.sp-btn-label,.sp-btn>.sp-btn-label-row{margin-top:auto}" +
@@ -450,9 +452,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "font-family:inherit;transition:background .25s,border-color .25s}" +
         ".sp-secondary-btn:hover{background:var(--border);border-color:var(--text3)}" +
         ".sp-secondary-btn:disabled{opacity:.45;cursor:not-allowed}" +
-        ".sp-select{appearance:none;-webkit-appearance:none;" +
-        "background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2398989f' d='M6 8L1 3h10z'/%3E%3C/svg%3E\");" +
-        "background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}" +
+        ".sp-select{appearance:none;-webkit-appearance:none}" +
         "select option{background:var(--surface);color:var(--text)}" +
         ".sp-settings-modal .sp-entity-input-wrap{scroll-margin-block:8px 60px}" +
         ".sp-entity-dropdown{display:none;position:relative;margin-top:6px;" +
@@ -467,16 +467,20 @@ export function createWebStyles(dragAnimation: boolean): string {
         "font-size:var(--text-xs);font-weight:600;line-height:1.35;border-bottom:1px solid var(--border)}" +
         ".sp-entity-option-device{display:block;margin-top:2px;color:var(--text2);font-size:var(--text-xs);font-weight:400;line-height:1.25}" +
         ".sp-entity-option:hover,.sp-entity-option:focus,.sp-entity-option[aria-selected=true]{background:var(--accent-soft);outline:none}" +
+        ".sp-entity-catalog-setup p{margin:0 0 8px;color:var(--text2)}" +
+        ".sp-entity-catalog-setup button{background:var(--accent);color:#fff;border:0;border-radius:999px;" +
+        "padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}" +
+        ".sp-entity-catalog-setup button:focus-visible{outline:2px solid #fff;outline-offset:2px}" +
         ".sp-entity-catalog-status{padding:10px 12px;color:var(--text3);font-size:.8rem;line-height:1.35}" +
-        ".sp-entity-catalog-error{padding:10px 12px;color:var(--text2);font-size:.8rem;line-height:1.35}" +
-        ".sp-entity-catalog-retry{display:block;margin:0 12px 10px;padding:6px 9px;border:1px solid var(--border);" +
-        "border-radius:6px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer}" +
         ".sp-field-error{font-size:.75rem;color:#f66f81;margin-top:6px;line-height:1.35}" +
         ".sp-icon-picker{position:relative}" +
         ".sp-icon-picker-input{width:100%;padding:10px 12px;padding-left:36px;background:var(--surface2);" +
         "border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:.875rem;" +
         "font-family:inherit;box-sizing:border-box;outline:none;" +
         "transition:border-color .25s,box-shadow .25s}" +
+        ".sp-select,.sp-icon-picker-input,.sp-entity-input-wrap>input[role=combobox]{" +
+        "background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2398989f' d='M6 8L1 3h10z'/%3E%3C/svg%3E\");" +
+        "background-repeat:no-repeat;background-position:right 12px center;padding-right:32px}" +
         ".sp-icon-picker-input:focus{border-color:var(--accent);" +
         "box-shadow:0 0 0 3px var(--accent-soft)}" +
         ".sp-icon-picker-input::placeholder{color:var(--text3)}" +
