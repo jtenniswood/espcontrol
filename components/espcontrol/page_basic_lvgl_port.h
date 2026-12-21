@@ -353,7 +353,8 @@ class PageBasicLvglPort final:public PageRendererPort {
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN | LV_OBJ_FLAG_IGNORE_LAYOUT>(w.subpage_chevron, true);
         espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(w.subpage_chevron, false);
         lv_obj_set_style_text_opa(w.subpage_chevron, LV_OPA_70, LV_PART_MAIN);
-        lv_obj_align(w.subpage_chevron, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+        // Keep the bottom title's full width when the marker is shown.
+        lv_obj_align(w.subpage_chevron, LV_ALIGN_TOP_RIGHT, 0, 0);
         lv_obj_move_foreground(w.subpage_chevron);
       }
       if(theme_.sensor_font)lv_obj_set_style_text_font(w.value,theme_.sensor_font,LV_PART_MAIN);
@@ -1014,10 +1015,6 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (w.subpage_chevron) {
       const bool show = theme_.subpage_chevrons_enabled && s.definition && s.definition->definition.opens_subpage();
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.subpage_chevron, !show);
-      if (show) {
-        const auto *font = lv_obj_get_style_text_font(w.subpage_chevron, LV_PART_MAIN);
-        lv_obj_set_style_pad_right(w.label, s.label_layout.right + font->line_height + 2, LV_PART_MAIN);
-      }
     }
     if (s.definition && s.definition->definition.kind == BasicCardKind::TEXT) {
       lv_label_set_long_mode(w.label, LV_LABEL_LONG_WRAP);
