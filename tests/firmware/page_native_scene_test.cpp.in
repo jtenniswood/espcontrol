@@ -1519,19 +1519,24 @@ void subpage_chevron_appearance() {
   assert(hidden(regular) && hidden(folder));
   assert(std::string_view(lv_label_get_text(folder.label)) == title);
 
-  // Make the word fit by a few pixels. Reserving the chevron's width in the
-  // label would make LVGL split it across lines.
+  // Make the word fit beside the visible glyph, where reserving the chevron
+  // font's line height would make LVGL split it across lines.
   const auto* font = lv_obj_get_style_text_font(folder.label, LV_PART_MAIN);
+  const auto* marker_font = lv_obj_get_style_text_font(folder.subpage_chevron, LV_PART_MAIN);
+  lv_font_glyph_dsc_t marker_glyph{};
+  assert(lv_font_get_glyph_dsc(marker_font, &marker_glyph, '>', 0));
+  const int marker_clearance = marker_glyph.adv_w - marker_glyph.ofs_x + 2;
   lv_point_t text_size{};
   lv_text_get_size(&text_size, title, font,
                    lv_obj_get_style_text_letter_space(folder.label, LV_PART_MAIN),
                    0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
   lv_obj_update_layout(h.root);
-  const auto excess = lv_obj_get_content_width(folder.label) - text_size.x - 2;
+  const auto excess = lv_obj_get_content_width(folder.label) - text_size.x - marker_clearance - 2;
   lv_obj_set_width(h.root, lv_obj_get_width(h.root) - excess * limits.grid_columns);
   lv_obj_update_layout(h.root);
   const auto title_width = lv_obj_get_content_width(folder.label);
-  assert(title_width >= text_size.x && title_width <= text_size.x + 3);
+  assert(title_width >= text_size.x + marker_clearance);
+  assert(title_width < text_size.x + marker_font->line_height + 2);
   assert(lv_obj_get_height(folder.label) == font->line_height);
 
   auto theme = h.theme;
@@ -1542,13 +1547,14 @@ void subpage_chevron_appearance() {
   assert(hidden(regular) && !hidden(folder));
   assert(!lv_obj_has_flag(folder.subpage_chevron, LV_OBJ_FLAG_CLICKABLE));
   assert(lv_obj_get_height(folder.label) == font->line_height);
-  assert(lv_obj_get_content_width(folder.label) == title_width);
+  assert(lv_obj_get_content_width(folder.label) == title_width - marker_clearance);
   lv_area_t tile{}, marker{}, label{};
   lv_obj_get_coords(folder.button, &tile);
   lv_obj_get_coords(folder.subpage_chevron, &marker);
-  lv_obj_get_coords(folder.label, &label);
+  lv_obj_get_content_coords(folder.label, &label);
   assert(marker.x1 > (tile.x1 + tile.x2) / 2 && marker.x2 <= tile.x2);
-  assert(marker.y1 >= tile.y1 && marker.y2 < label.y1);
+  assert(marker.y1 > (tile.y1 + tile.y2) / 2 && marker.y2 <= tile.y2);
+  assert(label.x2 + 2 < marker.x1 + marker_glyph.ofs_x);
 
   click(folder.button);
   h.scene->loop();
