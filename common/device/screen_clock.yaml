@@ -186,7 +186,7 @@ lvgl:
           hidden: true
           on_press:
             then:
-              - script.execute: screensaver_wake
+              - script.execute: { id: screensaver_wake_from, reason: "dimmed screen touch" }
       - obj:
           id: screensaver_wake_touch_guard
           x: 0

@@ -92,7 +92,7 @@ button:
                   return !id(espcontrol_app).display().target_mode_is(
                       espcontrol::DisplayMode::ACTIVE);
               then:
-                - script.execute: screensaver_wake
+                - script.execute: { id: screensaver_wake_from, reason: "grid touch" }
               else:
                 - lambda: 'if (!espcontrol::pooled_application_selected()) handle_button_click(id(button_${num}_config).state, ${num}, id(button_${num}));'
   on_long_press:
@@ -112,7 +112,7 @@ button:
                   return !id(espcontrol_app).display().target_mode_is(
                       espcontrol::DisplayMode::ACTIVE);
               then:
-                - script.execute: screensaver_wake
+                - script.execute: { id: screensaver_wake_from, reason: "grid touch" }
               else:
                 - lambda: |-
                     ESP_LOGD("button", "Treating grid card long press as normal tap for slot ${num}");

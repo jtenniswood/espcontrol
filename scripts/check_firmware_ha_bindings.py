@@ -2714,9 +2714,9 @@ def firmware_screen_wake_button_errors(backlight_path: Path, root: Path) -> list
     required_sequence = (
         "      - script.execute: cover_art_pause_after_touch\n"
         "      - script.wait: cover_art_pause_after_touch\n"
-        "      - script.execute: screensaver_wake"
+        r"      - script.execute: (?:screensaver_wake\b|\{ id: screensaver_wake_from,)"
     )
-    if "on_press:" not in button_block or required_sequence not in button_block:
+    if "on_press:" not in button_block or not re.search(required_sequence, button_block):
         errors.append(f"{rel}: run the complete touch-equivalent Screen: Wake sequence")
     return errors
 
@@ -3340,9 +3340,10 @@ def firmware_screen_schedule_screensaver_override_errors(backlight_path: Path, r
             and "script.execute: screensaver_presence_update" in wake_body
         ):
             wake_body += presence_update_body
+        wake_action = re.search(r"script.execute: (?:screensaver_wake\b|\{ id: screensaver_wake_from,)", wake_body)
         typed_presence_wake = (
             "presence_can_wake_display(" in wake_body
-            and "script.execute: screensaver_wake" in wake_body
+            and wake_action is not None
         )
         controller_presence_wake = (
             not typed_presence_wake
@@ -3359,7 +3360,7 @@ def firmware_screen_schedule_screensaver_override_errors(backlight_path: Path, r
         if typed_presence_wake:
             reconcile_index = wake_body.find("script.execute: screen_schedule_check")
             sensor_guard_index = wake_body.find("screen_schedule_sensor_trigger(")
-            wake_action_index = wake_body.find("script.execute: screensaver_wake")
+            wake_action_index = wake_action.start()
             separate_schedule_sensor = "id(schedule_presence_detected)" in text
             if separate_schedule_sensor and (
                 reconcile_index != -1 or sensor_guard_index != -1
@@ -3375,10 +3376,10 @@ def firmware_screen_schedule_screensaver_override_errors(backlight_path: Path, r
                 )
         if controller_presence_wake and (
             "target_mode_is(\n                          espcontrol::DisplayMode::COVER_ART)" not in wake_body
-            or "script.execute: screensaver_wake" not in wake_body
+            or wake_action is None
         ):
             errors.append(f"{rel}: clear cover art when presence wakes the screensaver")
-        wake_index = wake_body.find("script.execute: screensaver_wake")
+        wake_index = wake_action.start() if wake_action else -1
         pre_wake_body = wake_body[:wake_index] if wake_index != -1 else wake_body
         required_tokens = (
             "screen_schedule_waiting_for_time(",
@@ -3605,7 +3606,7 @@ def firmware_open_modal_api_errors(root: Path, package_paths: tuple[Path, ...]) 
     modal_script = scripts_text[modal_script_start:modal_script_end if modal_script_end >= 0 else None]
     api_required = ("action: open_modal", "entity_id: string", "id: open_entity_modal")
     script_required = ("mode: restart", "espcontrol_can_open_modal(entity_id,",
-                      "script.execute: screensaver_wake", "script.wait: screensaver_wake",
+                      "script.execute: { id: screensaver_wake_from,", "script.wait: screensaver_wake",
                       "espcontrol_open_modal(entity_id,", "script.execute: screensaver_idle_check",
                       "script.execute: home_screen_idle_check")
     api_positions = [api_text.find(value) for value in api_required]

@@ -8,7 +8,7 @@ script:
     then:
       - script.stop: open_entity_modal
       - script.stop: open_remote_subpage
-      - script.execute: screensaver_wake
+      - script.execute: { id: screensaver_wake_from, reason: "remote navigation" }
       - script.wait: screensaver_wake
       - lambda: |-
           espcontrol_navigate(target, id(main_page)->obj);
@@ -29,7 +29,7 @@ script:
                 !id(connectivity_setup_display_active) && !id(ha_connection_warning_active) &&
                 espcontrol_navigation_ready());
           then:
-            - script.execute: screensaver_wake
+            - script.execute: { id: screensaver_wake_from, reason: "remote modal" }
             - script.wait: screensaver_wake
             - if:
                 condition:
@@ -55,7 +55,7 @@ script:
                 !id(connectivity_setup_display_active) && !id(ha_connection_warning_active) &&
                 espcontrol_navigation_ready());
           then:
-            - script.execute: screensaver_wake
+            - script.execute: { id: screensaver_wake_from, reason: "remote subpage" }
             - script.wait: screensaver_wake
             - if:
                 condition:

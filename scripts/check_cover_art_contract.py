@@ -878,7 +878,7 @@ for required in (
     "espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(id(cover_art_screensaver))",
     "script.execute: cover_art_pause_after_touch",
     "script.wait: cover_art_pause_after_touch",
-    "script.execute: screensaver_wake",
+    'script.execute: { id: screensaver_wake_from, reason: "touchscreen" }',
 ):
     assert required in touch, f"Missing cover-art touch routing: {required}"
 control = yaml_script_body(screen, "cover_art_toggle_playback") or ""

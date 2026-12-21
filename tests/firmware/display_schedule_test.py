@@ -6,6 +6,7 @@ code. Hardware, rendering and unrelated scripts are doubles. The small script
 runner models restart, delay and wait so both periodic callback orders execute.
 """
 import argparse
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -38,11 +39,15 @@ def generate(root, device_slug):
         if flag.startswith("-DESPCONTROL_KEEP_LVGL_ACTIVE_ON_DISPLAY_OFF")
     )
     scripts["touchscreen_press"] = {"then": device["touchscreen"][0]["on_touch"]}
+    light = next(light for light in device["light"] if light["id"] == "display_backlight")
+    scripts["backlight_on"] = {"then": light["on_turn_on"]["then"]}
+    scripts["backlight_off"] = {"then": light["on_turn_off"]["then"]}
     selected = {"display_mode_reconcile", "screen_schedule_check", "screen_schedule_wake",
                 "display_mode_apply_transition", "display_mode_effect_active", "display_mode_effect_off",
                 "display_active_finalize", "screensaver_idle_check",
                 "backlight_pause_display_off", "display_mode_clear_cover_art",
-                "touchscreen_press", "cover_art_handle_touch", "screensaver_wake",
+                "touchscreen_press", "cover_art_handle_touch", "screensaver_wake", "screensaver_wake_from",
+                "backlight_on", "backlight_off",
                 "display_backlight_handle_off", "screen_schedule_manual_sleep",
                 "screen_schedule_wake_timeout_check", "screen_schedule_observe_timed_window"}
     # Exercise the entire ACTIVE branch, including the guarded completion and
@@ -62,8 +67,11 @@ def generate(root, device_slug):
 
     def actions(items, owner):
         result = []
-        context = "".join(f"int {p} = {owner}.args[{i}]; (void){p}; "
-                          for i, p in enumerate(scripts[owner].get("parameters", {})))
+        context = "".join(
+            f"const auto &{param} = std::get<{('std::string' if kind == 'string' else 'int')}>"
+            f"({owner}.args[{i}]); (void){param}; "
+            for i, (param, kind) in enumerate(scripts[owner].get("parameters", {}).items())
+        )
         for item in items:
             kind, value = next(iter(item.items()))
             if kind == "lambda":
@@ -86,7 +94,14 @@ def generate(root, device_slug):
                 else:
                     args = []
                     if isinstance(value, dict):
-                        args = [f"([&] {{ {expr} }})()" for key, expr in value.items() if key != "id"]
+                        parameters = scripts.get(target, {}).get("parameters", {})
+                        for key, expr in value.items():
+                            if key == "id":
+                                continue
+                            if parameters.get(key) == "string":
+                                args.append(f"std::string({json.dumps(expr)})")
+                            else:
+                                args.append(f"([&] {{ {expr} }})()")
                     method = "execute" if kind == "script.execute" else "stop"
                     result.append(f"call([&] {{ {context}{target}.{method}({', '.join(args)}); }})")
             elif kind == "globals.set":
@@ -106,7 +121,10 @@ def generate(root, device_slug):
 
     setups = [f"{name}.steps = {actions(scripts[name]['then'], name)};" for name in sorted(selected)]
     helpers = (root / "components/espcontrol/backlight.h").read_text()
-    helpers = helpers[helpers.index("inline bool screen_schedule_in_window"):helpers.index("inline bool screen_schedule_blocks_cover_art")]
+    clear_manual_sleep = helpers[helpers.index("inline void backlight_clear_manual_sleep"):
+                                 helpers.index("using BacklightDisplayTakeoverCallback")]
+    helpers = clear_manual_sleep + helpers[helpers.index("inline bool screen_schedule_in_window"):
+                                           helpers.index("inline bool screen_schedule_blocks_cover_art")]
     display_config = (root / "common/config/display.yaml").read_text().split("  - id: clock_bar_apply\n", 1)[1]
     clock_bar_mode = display_config[display_config.index("          const auto &display ="):
                                     display_config.index("          ClockBarVisibility visibility")]

@@ -103,8 +103,7 @@ script:
           id: connectivity_setup_display_active
           value: 'true'
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "Wi-Fi setup");
       - script.execute: display_mode_reconcile
       - script.wait: display_mode_apply_transition
       - script.execute: clock_bar_hide

@@ -220,8 +220,7 @@ switch:
                 call.set_value("disabled");
                 call.perform();
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "schedule disabled");
       - globals.set:
           id: manual_wake_ms
           value: '0'
@@ -855,8 +854,7 @@ script:
     mode: restart
     then:
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "schedule boot guard");
       - globals.set: { id: manual_wake_ms, value: '0' }
       - script.execute: display_mode_reconcile
 
@@ -867,8 +865,7 @@ script:
     mode: restart
     then:
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "scheduled sleep");
       - globals.set: { id: manual_wake_ms, value: '0' }
       - script.execute: display_mode_reconcile
 
@@ -892,8 +889,7 @@ script:
     then:
       - script.stop: screen_schedule_wake_timeout_check
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "schedule keep awake");
       - globals.set: { id: manual_wake_ms, value: '0' }
       - script.execute: display_mode_reconcile
       - script.wait: display_mode_apply_transition
@@ -909,8 +905,7 @@ script:
       - script.stop: home_screen_idle_check
       - script.stop: screen_schedule_wake_timeout_check
       - lambda: |-
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "scheduled clock");
       - globals.set: { id: manual_wake_ms, value: '0' }
       - script.execute: display_mode_reconcile
       - script.wait: display_mode_apply_transition
@@ -934,7 +929,7 @@ script:
                 now.hour, (int) id(schedule_on_hour).state, (int) id(schedule_off_hour).state);
             if (id(timed_schedule_was_night) && !timed_night &&
                 allow_resume && id(schedule_resume_manual_sleep).state) {
-              controller.clear(espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+              backlight_clear_manual_sleep(controller, "schedule on hour");
             }
             id(timed_schedule_was_night) = timed_night;
           }

@@ -23,7 +23,7 @@ button:
     on_press:
       - script.execute: cover_art_pause_after_touch
       - script.wait: cover_art_pause_after_touch
-      - script.execute: screensaver_wake
+      - script.execute: { id: screensaver_wake_from, reason: "Screen Wake button" }
 
 text_sensor:
   - platform: template
@@ -1084,7 +1084,7 @@ script:
                           return espcontrol::presence_can_wake_display(
                               id(espcontrol_app).display().resolve());
                       then:
-                        - script.execute: screensaver_wake
+                        - script.execute: { id: screensaver_wake_from, reason: "presence" }
                       else:
                         # Presence must clear a sleep request recorded while the
                         # room was empty, even when another mode remains visible.
@@ -1365,9 +1365,11 @@ script:
           value: '0'
       - lambda: |-
           id(screen_schedule_observe_timed_window).execute(false);
-          id(espcontrol_app).display().request(
+          if (id(espcontrol_app).display().request(
               espcontrol::DisplayRequestSource::MANUAL_SLEEP,
-              espcontrol::DisplayMode::DISPLAY_OFF);
+              espcontrol::DisplayMode::DISPLAY_OFF)) {
+            ESP_LOGD("display_mode", "Manual sleep requested by Display Backlight off");
+          }
       - script.execute: display_mode_reconcile
 
   # Setup screen burn-in protection
@@ -1447,6 +1449,24 @@ script:
             - script.execute: home_screen_idle_check
 
   # Wake from screensaver
+  - id: screensaver_wake_from
+    parameters:
+      reason: string
+    then:
+      - lambda: |-
+          if (!id(screensaver_wake).is_running() && id(espcontrol_app).display().request_active(
+                  espcontrol::DisplayRequestSource::MANUAL_SLEEP)) {
+            // ESPHome delivers the on edge before on_state consumes the expected
+            // brightness. A match is a clue about the origin of the light call.
+            const bool matches_firmware_brightness = reason == "Display Backlight on" &&
+                id(backlight_expected_internal_level_valid) &&
+                std::fabs(id(display_backlight).remote_values.get_brightness() -
+                          id(backlight_expected_internal_level)) < 0.005f;
+            ESP_LOGD("display_mode", "Manual sleep wake requested by %s%s", reason.c_str(),
+                     matches_firmware_brightness ? " (matches firmware brightness)" : "");
+          }
+      - script.execute: screensaver_wake
+
   - id: screensaver_wake
     # A held or noisy touch can emit another event before the restore delays
     # below finish. Do not restart midway through that restore, otherwise the
@@ -1536,8 +1556,7 @@ script:
           id(espcontrol_app).display().clear(espcontrol::DisplayRequestSource::IDLE_TIMER);
           id(espcontrol_app).display().clear(espcontrol::DisplayRequestSource::PRESENCE_SENSOR);
           id(espcontrol_app).display().clear(espcontrol::DisplayRequestSource::SETUP_TIMEOUT);
-          id(espcontrol_app).display().clear(
-              espcontrol::DisplayRequestSource::MANUAL_SLEEP);
+          backlight_clear_manual_sleep(id(espcontrol_app).display(), "wake");
           if (id(schedule_enabled).state) {
             auto now = panel_time_or_fallback(id(panel_time).now(), id(homeassistant_time).now());
             bool schedule_night = screen_schedule_night_active(

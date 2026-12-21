@@ -2,10 +2,13 @@
 #include <array>
 #include <cassert>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <functional>
 #include <iostream>
 #include <string>
+#include <string_view>
+#include <variant>
 #include <vector>
 #include "display_mode_controller.h"
 #include "p4_dashboard_wake.h"
@@ -13,7 +16,17 @@ using namespace espcontrol;
 #define id(x) x
 #define ESP_LOGD(...) log_stub(__VA_ARGS__)
 #define ESP_LOGW(...) log_stub(__VA_ARGS__)
-template<typename... T> void log_stub(T...) {}
+std::vector<std::string> manual_sleep_logs;
+template<typename... T> void log_stub(const char *, const char *format, T... args) {
+  if (std::string_view(format).rfind("Manual sleep", 0) != 0) return;
+  if constexpr (sizeof...(args) == 0) {
+    manual_sleep_logs.emplace_back(format);
+  } else {
+    char message[128];
+    std::snprintf(message, sizeof(message), format, args...);
+    manual_sleep_logs.emplace_back(message);
+  }
+}
 uint32_t now_ms = 1000;
 uint32_t millis() { return now_ms; }
 using Next = std::function<void()>;
@@ -35,9 +48,10 @@ void advance(uint32_t ms) {
 }
 using Step = std::function<void(Next)>;
 using Steps = std::vector<Step>;
+using ScriptArgument = std::variant<int, std::string>;
 struct Script {
   Steps steps;
-  std::array<int, 3> args{};
+  std::array<ScriptArgument, 3> args{};
   Next io;
   unsigned epoch = 0;
   bool running = false;
@@ -47,7 +61,7 @@ struct Script {
     if (index == steps.size()) { running = false; return; }
     steps[index]([this, index, token] { run(index + 1, token); });
   }
-  void execute(int a = 0, int b = 0, int c = 0) {
+  void execute(ScriptArgument a = 0, ScriptArgument b = 0, ScriptArgument c = 0) {
     stop(); args = {a, b, c}; ++calls; running = true;
     if (io) io();
     run(0, epoch);
@@ -100,6 +114,14 @@ struct Toggle { bool state = false; } schedule_enabled{true}, cover_art_screensa
 Toggle schedule_resume_manual_sleep;
 Toggle clock_bar_enabled{true};
 bool timed_schedule_was_night = false;
+bool backlight_expected_internal_level_valid = false;
+float backlight_expected_internal_level = 0;
+struct {
+  struct {
+    float brightness = 0.75f;
+    float get_brightness() const { return brightness; }
+  } remote_values;
+} display_backlight;
 #define USE_WIFI
 namespace wifi {
 struct TestStation {
@@ -182,6 +204,8 @@ void reset(DisplayMode night_mode = DisplayMode::CLOCK) {
   display_backlight_handle_off.stop(); screen_schedule_manual_sleep.stop();
   screen_schedule_wake_timeout_check.stop();
   App.complete = true;
+  manual_sleep_logs.clear();
+  backlight_expected_internal_level_valid = false;
   screen_display_source = {};
   timed_schedule_was_night = false;
   schedule_resume_manual_sleep.state = false;
@@ -222,7 +246,7 @@ int main() {
   auto &controller = espcontrol_app.display();
   navigate_after_api.io = [] { active_page = home.obj; display_active_finalize.execute(); };
   display_mode_apply_transition.io = [&] {
-    if (static_cast<DisplayMode>(display_mode_apply_transition.args[1]) != DisplayMode::ACTIVE)
+    if (static_cast<DisplayMode>(std::get<int>(display_mode_apply_transition.args[1])) != DisplayMode::ACTIVE)
       controller.complete_transition(controller.resolve(), millis());
   };
   screensaver_sleep_timer.io = [&] {
@@ -335,6 +359,8 @@ int main() {
       advance(1000);
       assert(controller.request_active(DisplayRequestSource::MANUAL_SLEEP) == !opt_in);
       assert(screen_display_source.state == (opt_in ? "default" : "manual_sleep"));
+      assert(manual_sleep_logs.size() == (opt_in ? 2U : 1U));
+      if (opt_in) assert(manual_sleep_logs.back() == "Manual sleep cleared by schedule on hour");
       assert(screensaver_idle_check.is_running() == opt_in);
 
       // A deliberate OFF later in the morning still stays latched.
@@ -396,6 +422,57 @@ int main() {
     advance(500);
     assert(controller.current_mode_is(DisplayMode::ACTIVE));
     assert(screen_display_source.state == "default");
+  }
+
+  // Reproduce the reported daytime sequence through the device callbacks.
+  // Sleep stays latched across polling. Inject a known touch or backlight ON
+  // to verify that an accepted wake records its own reason.
+  for (const std::string_view wake_reason : {"none", "touchscreen", "Display Backlight on",
+                                             "Display Backlight on (matches firmware brightness)"}) {
+    reset();
+    controller = {};
+    clock_time.hour = 12;
+    screensaver_action_clock = true;
+    controller.request(DisplayRequestSource::IDLE_TIMER, DisplayMode::CLOCK);
+    controller.complete_transition(controller.resolve());
+    display_mode_reconcile.execute();
+    assert(screen_display_source.state == "idle_timer");
+    touchscreen_press.execute();
+    advance(1000);
+    assert(screen_display_source.state == "default");
+    assert(manual_sleep_logs.empty());
+
+    const int brightness_writes = backlight_apply_brightness.calls;
+    backlight_off.execute();
+    assert(screen_display_source.state == "manual_sleep");
+    assert(manual_sleep_logs.size() == 1);
+    assert(manual_sleep_logs[0] == "Manual sleep requested by Display Backlight off");
+    advance(103);
+    display_mode_reconcile.execute();
+    screen_schedule_check.execute();
+    assert(screen_display_source.state == "manual_sleep");
+    if (wake_reason == "touchscreen") {
+      touchscreen_press.execute();
+    } else {
+      advance(547);
+      assert(controller.current_mode_is(DisplayMode::DISPLAY_OFF));
+      assert(screen_display_source.state == "manual_sleep");
+      assert(backlight_apply_brightness.calls == brightness_writes);
+      if (wake_reason == "none") {
+        assert(manual_sleep_logs.size() == 1);
+        continue;
+      }
+      backlight_expected_internal_level_valid = true;
+      backlight_expected_internal_level = wake_reason == "Display Backlight on" ? 0.35f : 0.75f;
+      backlight_on.execute();
+    }
+    assert(screen_display_source.state == "default");
+    assert(manual_sleep_logs.size() == 3);
+    assert(manual_sleep_logs[1] == "Manual sleep wake requested by " + std::string(wake_reason));
+    assert(manual_sleep_logs[2] == "Manual sleep cleared by wake");
+    advance(650);
+    assert(controller.current_mode_is(DisplayMode::ACTIVE));
+    assert(backlight_apply_brightness.calls > brightness_writes);
   }
 
   // A takeover has its own diagnostic source, even when the mode stays ACTIVE.
@@ -466,7 +543,7 @@ int main() {
     active_page = off.obj;
     screen_rotation_select.state = rotation;
     screensaver_wake_touch_guard_active = false;
-    backlight_pause_display_off.execute(controller.generation());
+    backlight_pause_display_off.execute(static_cast<int>(controller.generation()));
     advance(100);
     assert(lvgl_paused && !lvgl_snow);
 
@@ -510,7 +587,7 @@ int main() {
     controller.request(test.source, DisplayMode::DISPLAY_OFF);
     auto transition = controller.resolve();
     assert(controller.start_transition(transition, millis()));
-    display_mode_effect_off.execute(transition.generation);
+    display_mode_effect_off.execute(static_cast<int>(transition.generation));
     advance(200);
     assert(lvgl_paused);
     const bool retained = test.source != DisplayRequestSource::MANUAL_SLEEP && !test.protected_at_sleep;
@@ -557,7 +634,7 @@ int main() {
     const auto sleep = controller.resolve();
     assert(controller.start_transition(sleep, millis()));
     prepare_display_presentation.execute(static_cast<int>(DisplayMode::DISPLAY_OFF));
-    display_mode_effect_off.execute(sleep.generation);
+    display_mode_effect_off.execute(static_cast<int>(sleep.generation));
     advance(200);
     assert(controller.complete_transition(sleep, millis()));
 

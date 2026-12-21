@@ -29,6 +29,13 @@
 #include <esp_system.h>
 #endif
 
+inline void backlight_clear_manual_sleep(espcontrol::DisplayModeController &display,
+                                         const char *reason) {
+  if (display.clear(espcontrol::DisplayRequestSource::MANUAL_SLEEP)) {
+    ESP_LOGD("display_mode", "Manual sleep cleared by %s", reason);
+  }
+}
+
 using BacklightDisplayTakeoverCallback = void (*)();
 
 inline BacklightDisplayTakeoverCallback &backlight_display_takeover_callback() {

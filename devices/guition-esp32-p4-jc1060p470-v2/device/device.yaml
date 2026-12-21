@@ -280,7 +280,7 @@ light:
                       return id(espcontrol_app).display().current_mode_is(
                           espcontrol::DisplayMode::DISPLAY_OFF);
                   then:
-                    - script.execute: screensaver_wake
+                    - script.execute: { id: screensaver_wake_from, reason: "Display Backlight on" }
     on_turn_off:
       then:
         - script.execute: display_backlight_handle_off

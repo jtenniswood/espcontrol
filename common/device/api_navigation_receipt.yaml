@@ -8,7 +8,7 @@
       - script.stop: open_entity_modal
       - script.stop: open_remote_subpage
       - script.stop: remote_navigate
-      - script.execute: screensaver_wake
+      - script.execute: { id: screensaver_wake_from, reason: "remote navigation" }
       - wait_until:
           condition:
             lambda: 'return !id(screensaver_wake).is_running();'

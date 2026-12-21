@@ -264,7 +264,7 @@ lvgl:
           on_press:
             - script.execute: cover_art_pause_after_touch
             - script.wait: cover_art_pause_after_touch
-            - script.execute: screensaver_wake
+            - script.execute: { id: screensaver_wake_from, reason: "cover art touch" }
           x: 0
           y: 0
           width: 100%
@@ -604,7 +604,7 @@ script:
           then:
             - script.execute: cover_art_pause_after_touch
             - script.wait: cover_art_pause_after_touch
-            - script.execute: screensaver_wake
+            - script.execute: { id: screensaver_wake_from, reason: "touchscreen" }
 
   - id: cover_art_refresh_playback_setting
     mode: restart

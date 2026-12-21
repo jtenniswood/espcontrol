@@ -299,7 +299,7 @@ light:
                       return controller.current_mode_is(espcontrol::DisplayMode::DISPLAY_OFF) &&
                              !controller.target_mode_is(espcontrol::DisplayMode::ACTIVE);
                   then:
-                    - script.execute: screensaver_wake
+                    - script.execute: { id: screensaver_wake_from, reason: "Display Backlight on" }
     on_turn_off:
       then:
         - script.execute: display_backlight_handle_off
@@ -490,7 +490,7 @@ script:
   - id: s3_backlight_sweep_test
     mode: restart
     then:
-      - script.execute: screensaver_wake
+      - script.execute: { id: screensaver_wake_from, reason: "display test" }
       - script.wait: screensaver_wake
       - script.execute:
           id: backlight_note_internal_brightness
