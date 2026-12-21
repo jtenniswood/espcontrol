@@ -10,7 +10,8 @@
     "esp32-p4-86",
     "esp32-p4-86-v3",
     "guition-esp32-s3-4848s040",
-    "guition-esp32-p4-jc1060p470-v3"
+    "guition-esp32-p4-jc1060p470-v3",
+    "sunton-esp32-8048s043"
   ],
   "button": {
     "input": "~media_player.kitchen,Morning%2C Mix,Music,Auto,playlist,,media,,playlist_content_id=media-source%253A//music/morning%252Cmix=50%2525%2Cplaylist_player_source=Kitchen%252C Main=Zone 50%2525",
@@ -43,27 +44,73 @@
       "firmware_update_frequency": "Weekly"
     },
     "panelNormalized": {
-      "indoorTempEnable": false, "outdoorTempEnable": false, "indoorTempEntity": "", "outdoorTempEntity": "",
+      "indoorTempEnable": false,
+      "outdoorTempEnable": false,
+      "indoorTempEntity": "",
+      "outdoorTempEntity": "",
       "clockBarLayout": null,
-      "clockBarTemperatureEntities": [], "clockBarTemperaturePrecision": 0, "clockBar": false, "clockBarTime": true, "clockBarNightMode": false, "networkStatusIcon": true,
-      "voiceServices": false, "alarmDelayAudio": false, "alarmDelayTts": true,
+      "clockBarTemperatureEntities": [],
+      "clockBarTemperaturePrecision": 0,
+      "clockBar": false,
+      "clockBarTime": true,
+      "clockBarNightMode": false,
+      "networkStatusIcon": true,
+      "voiceServices": false,
+      "alarmDelayAudio": false,
+      "alarmDelayTts": true,
       "alarmDelayEntryAnnouncement": "Please disarm the alarm",
       "alarmDelayExitAnnouncement": "Alarm arming, please leave the house",
-      "alarmDelayBeepVolume": 0.45, "alarmDelayFinalCountdown": 10,
-      "temperatureDegreeSymbol": true, "subpageChevron": false,
-      "timezone": "Europe/London (GMT+0)", "temperatureUnit": "°F", "forecastOrder": "High/Low", "language": "en", "clockFormat": "12h",
-      "hasNtpServer1": false, "hasNtpServer2": false, "hasNtpServer3": false,
-      "ntpServer1": "pool.ntp.org", "ntpServer2": "time.nist.gov", "ntpServer3": "time.google.com",
-      "screensaverMode": "disabled", "presenceSensorEntity": "", "screensaverCameraEntity": "", "screensaverMetadataEntity": "", "metadataOverlay": false, "screensaverCameraImageMode": "Fit", "screensaverCameraDimming": 0, "mediaPlayerSleepPrevention": true,
-      "mediaPlayerSleepPreventionEntity": "", "coverArtScreensaver": false, "coverArtMediaPlayerEntity": "",
-      "coverArtSecondaryMediaPlayerEntity": "", "coverArtPlaybackControl": true,
+      "alarmDelayBeepVolume": 0.45,
+      "alarmDelayFinalCountdown": 10,
+      "temperatureDegreeSymbol": true,
+      "subpageChevron": false,
+      "timezone": "Europe/London (GMT+0)",
+      "temperatureUnit": "\u00b0F",
+      "forecastOrder": "High/Low",
+      "language": "en",
+      "clockFormat": "12h",
+      "hasNtpServer1": false,
+      "hasNtpServer2": false,
+      "hasNtpServer3": false,
+      "ntpServer1": "pool.ntp.org",
+      "ntpServer2": "time.nist.gov",
+      "ntpServer3": "time.google.com",
+      "screensaverMode": "disabled",
+      "presenceSensorEntity": "",
+      "screensaverCameraEntity": "",
+      "screensaverMetadataEntity": "",
+      "metadataOverlay": false,
+      "screensaverCameraImageMode": "Fit",
+      "screensaverCameraDimming": 0,
+      "mediaPlayerSleepPrevention": true,
+      "mediaPlayerSleepPreventionEntity": "",
+      "coverArtScreensaver": false,
+      "coverArtMediaPlayerEntity": "",
+      "coverArtSecondaryMediaPlayerEntity": "",
+      "coverArtPlaybackControl": true,
       "coverArtTrackControls": false,
-      "coverArtAttributeConditions": "", "coverArtDelay": 10, "coverArtTrackOverlayDuration": 5,
-      "coverArtHideExternalInput": true, "coverArtHomeAssistantHost": "", "coverArtHomeAssistantEndpointMode": "Manual", "coverArtHomeAssistantProtocol": "https", "coverArtHomeAssistantPort": 8123,
-      "autoUpdate": true, "updateFrequency": "Weekly", "screensaverAction": "off", "clockScreensaver": false, "clockDate": false, "clockOverlay": false,
-      "clockBrightnessDay": 35, "clockBrightnessNight": 35, "screensaverDimmedBrightness": 10,
-      "screensaverDimmedBrightnessDay": 10, "screensaverDimmedBrightnessNight": 10,
-      "screensaverTimeout": 300, "homeScreenTimeout": 60, "screenRotation": "90"
+      "coverArtAttributeConditions": "",
+      "coverArtDelay": 10,
+      "coverArtTrackOverlayDuration": 5,
+      "coverArtHideExternalInput": true,
+      "coverArtHomeAssistantHost": "",
+      "coverArtHomeAssistantEndpointMode": "Manual",
+      "coverArtHomeAssistantProtocol": "https",
+      "coverArtHomeAssistantPort": 8123,
+      "autoUpdate": true,
+      "updateFrequency": "Weekly",
+      "screensaverAction": "off",
+      "clockScreensaver": false,
+      "clockDate": false,
+      "clockOverlay": false,
+      "clockBrightnessDay": 35,
+      "clockBrightnessNight": 35,
+      "screensaverDimmedBrightness": 10,
+      "screensaverDimmedBrightnessDay": 10,
+      "screensaverDimmedBrightnessNight": 10,
+      "screensaverTimeout": 300,
+      "homeScreenTimeout": 60,
+      "screenRotation": "90"
     },
     "screenInput": {
       "brightness_day": 80,
@@ -76,30 +123,69 @@
       "schedule_wake_timeout": 30
     },
     "screenNormalized": {
-      "brightnessDayVal": 80, "brightnessNightVal": 20,
-      "brightnessMode": "sunrise_sunset", "manualBrightnessVal": 100,
-      "brightnessDawnTime": "06:00", "brightnessDuskTime": "18:00", "scheduleTrigger": "time",
-      "scheduleEnabled": true, "scheduleSensorActivation": "on", "scheduleSensorEntity": "", "scheduleOnHour": 6, "scheduleOffHour": 23, "scheduleMode": "clock",
-      "scheduleWakeTimeout": 30, "scheduleWakeBrightness": 10, "scheduleDimmedBrightness": 10,
-      "scheduleClockBrightness": 10, "scheduleClockTextColor": "FFFFFF"
+      "brightnessDayVal": 80,
+      "brightnessNightVal": 20,
+      "brightnessMode": "sunrise_sunset",
+      "manualBrightnessVal": 100,
+      "brightnessDawnTime": "06:00",
+      "brightnessDuskTime": "18:00",
+      "scheduleTrigger": "time",
+      "scheduleEnabled": true,
+      "scheduleSensorActivation": "on",
+      "scheduleSensorEntity": "",
+      "scheduleOnHour": 6,
+      "scheduleOffHour": 23,
+      "scheduleMode": "clock",
+      "scheduleWakeTimeout": 30,
+      "scheduleWakeBrightness": 10,
+      "scheduleDimmedBrightness": 10,
+      "scheduleClockBrightness": 10,
+      "scheduleClockTextColor": "FFFFFF"
     }
   },
   "backup": {
     "version": 2,
     "format": "espcontrol.backup",
     "device": "panel-a",
-    "source": { "device": "panel-a", "slots": 2 },
+    "source": {
+      "device": "panel-a",
+      "slots": 2
+    },
     "exported_at": "2026-07-12T12:00:00.000Z",
     "button_order": "1,2d",
     "button_on_color": "0073FF",
     "buttons": [
-      { "entity": "light.kitchen", "label": "Kitchen", "icon": "Auto", "icon_on": "Auto", "sensor": "", "unit": "", "type": "switch", "precision": "", "options": "" },
-      { "entity": "", "label": "", "icon": "Auto", "icon_on": "Auto", "sensor": "", "unit": "", "type": "", "precision": "", "options": "" }
+      {
+        "entity": "light.kitchen",
+        "label": "Kitchen",
+        "icon": "Auto",
+        "icon_on": "Auto",
+        "sensor": "",
+        "unit": "",
+        "type": "switch",
+        "precision": "",
+        "options": ""
+      },
+      {
+        "entity": "",
+        "label": "",
+        "icon": "Auto",
+        "icon_on": "Auto",
+        "sensor": "",
+        "unit": "",
+        "type": "",
+        "precision": "",
+        "options": ""
+      }
     ],
     "subpages": {},
     "subpage_objects": {},
-    "settings": { "timezone": "Europe/London (GMT+0)" },
-    "screen": { "brightness_day": 80 }
+    "settings": {
+      "timezone": "Europe/London (GMT+0)"
+    },
+    "screen": {
+      "brightness_day": 80
+    }
   },
   "postUrls": {
     "coverArtDelay30": [
@@ -109,5 +195,8 @@
       "/number/Screen%20Saver%3A%20Cover%20Art%20Delay/set?value=30"
     ]
   },
-  "bundleBudget": { "minified": 2750000, "gzip": 1150000 }
+  "bundleBudget": {
+    "minified": 2750000,
+    "gzip": 1150000
+  }
 }

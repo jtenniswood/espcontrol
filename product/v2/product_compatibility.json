@@ -187,7 +187,8 @@
         "esp32-p4-86",
         "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
-        "guition-esp32-p4-jc1060p470-v3"
+        "guition-esp32-p4-jc1060p470-v3",
+	"sunton-esp32-8048s043"
       ]
     }
   },

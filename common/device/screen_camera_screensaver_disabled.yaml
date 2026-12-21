@@ -2,6 +2,11 @@
 # These no-op effects keep the common display-mode orchestrator uniform while
 # legacy imported Camera selections are converted to Display Off in display.yaml.
 
+globals:
+  - id: camera_screensaver_transition_generation
+    type: uint32_t
+    initial_value: '0'
+
 script:
   - id: camera_screensaver_text_refresh
     mode: restart
@@ -26,4 +31,12 @@ script:
     parameters:
       generation: int
       target_mode: int
+    then: []
+
+  - id: camera_screensaver_apply_dimming
+    mode: restart
+    then: []
+
+  - id: camera_screensaver_cancel_download
+    mode: restart
     then: []

@@ -1,0 +1,31 @@
+# =============================================================================
+# FACTORY BUILD - Sunton ESP32-8048S043
+# =============================================================================
+# 4.3-inch 800x480 ESP32-S3 RGB touchscreen
+# Experimental EspControl development profile
+# =============================================================================
+
+substitutions:
+  firmware_version: "0.0.0"
+  espcontrol_component_url: "file:///config"
+  espcontrol_component_ref: "HEAD"
+
+
+packages:
+  core: !include ../devices/sunton-esp32-8048s043/packages.yaml
+  api_encryption: !include ../common/addon/api_encryption_dynamic.yaml
+
+
+esphome:
+  project:
+    name: jtenniswood.espcontrol
+    version: "${firmware_version}"
+
+  dashboard_import:
+    package_import_url: github://DracoGSJ/espcontrol/devices/sunton-esp32-8048s043/esphome.yaml@add-sunton-8048s043
+
+web_server:
+  port: 80
+  version: 3
+  js_url: "/espcontrol/editor.js?device=${device_slug}&v=${firmware_version}"
+  js_include: "../docs/public/webserver/embedded/www.js"

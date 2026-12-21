@@ -594,3 +594,9 @@ script:
       - lambda: 'id(camera_screensaver_visible_slide).clear();'
       - script.execute: camera_screensaver_render_slideshow_progress
       - lvgl.widget.hide: camera_screensaver
+
+  - id: camera_screensaver_cancel_download
+    mode: restart
+    then:
+      - lambda: |-
+          id(camera_screensaver_downloaded_image)->cancel_update();

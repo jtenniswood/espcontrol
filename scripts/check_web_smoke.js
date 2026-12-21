@@ -366,12 +366,18 @@ for (const [slug, device] of Object.entries(manifest.devices || {})) {
     `${slug}: generated web UI must register DOMContentLoaded startup wiring`
   );
 }
-
 for (const [slug, device] of Object.entries(manifest.devices || {})) {
   if (!device.rotation || !device.rotation.enabled) continue;
-  const featureConfig = generated.match(/features:\{[^}]*\}/)?.[0] || "";
+
+  const escapedSlug = slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const deviceMatch = generated.match(
+    new RegExp(`"${escapedSlug}":\\{[\\s\\S]*?features:\\{[^}]*\\}`)
+  );
+  const featureConfig =
+    deviceMatch?.[0].match(/features:\{[^}]*\}/)?.[0] || "";
+
   assert(
-    /features:\{[^}]*screenRotation:!0/.test(generated),
+    /screenRotation:!0/.test(featureConfig),
     `${slug}: generated web UI must expose screen rotation when rotation is enabled`
   );
   assert.deepStrictEqual(device.rotation.options, ALL_ROTATIONS, `${slug}: normal rotation options`);

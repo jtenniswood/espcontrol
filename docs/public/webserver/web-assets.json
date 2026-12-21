@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "bundles": [
     {
-      "id": "5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068",
-      "sha256": "5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068",
-      "path": "bundles/5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068/www.js",
+      "id": "f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f",
+      "sha256": "f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f",
+      "path": "bundles/f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -16,7 +16,8 @@
         "esp32-p4-86",
         "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
-        "guition-esp32-p4-jc1060p470-v3"
+        "guition-esp32-p4-jc1060p470-v3",
+        "sunton-esp32-8048s043"
       ],
       "firmwareVersions": [
         "dev"
@@ -24,9 +25,9 @@
       "webAssetVersion": 2
     },
     {
-      "id": "5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068",
-      "sha256": "5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068",
-      "path": "bundles/5132174488601f43dbb1f6381da467fc302e5d92df4b18f950da642253c3c068/www.js",
+      "id": "f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f",
+      "sha256": "f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f",
+      "path": "bundles/f7f040cfda2c8aff9179c2c03c7668c968775f52894afbb889c1160b6a516d3f/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -38,7 +39,8 @@
         "esp32-p4-86",
         "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
-        "guition-esp32-p4-jc1060p470-v3"
+        "guition-esp32-p4-jc1060p470-v3",
+        "sunton-esp32-8048s043"
       ],
       "firmwareVersions": [
         "dev"
@@ -60,7 +62,8 @@
         "esp32-p4-86",
         "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
-        "guition-esp32-p4-jc1060p470-v3"
+        "guition-esp32-p4-jc1060p470-v3",
+        "sunton-esp32-8048s043"
       ],
       "firmwareVersions": [
         "v2.10.0",
@@ -86,7 +89,8 @@
         "esp32-p4-86",
         "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
-        "guition-esp32-p4-jc1060p470-v3"
+        "guition-esp32-p4-jc1060p470-v3",
+        "sunton-esp32-8048s043"
       ],
       "firmwareVersions": [
         "v2.10.0",
