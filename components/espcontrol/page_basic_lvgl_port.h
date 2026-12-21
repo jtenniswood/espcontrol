@@ -1015,8 +1015,13 @@ class PageBasicLvglPort final:public PageRendererPort {
       const bool show = theme_.subpage_chevrons_enabled && s.definition && s.definition->definition.opens_subpage();
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.subpage_chevron, !show);
       if (show) {
-        const auto *font = lv_obj_get_style_text_font(w.subpage_chevron, LV_PART_MAIN);
-        lv_obj_set_style_pad_right(w.label, s.label_layout.right + font->line_height + 2, LV_PART_MAIN);
+        const auto* font = lv_obj_get_style_text_font(w.subpage_chevron, LV_PART_MAIN);
+        lv_font_glyph_dsc_t metrics{};
+        // The right-aligned glyph's left bearing is empty space the title can use.
+        const int inset = single_glyph_metrics(font, lv_label_get_text(w.subpage_chevron), metrics)
+                              ? std::max(0, metrics.adv_w - metrics.ofs_x)
+                              : (font ? font->line_height : 0);
+        lv_obj_set_style_pad_right(w.label, s.label_layout.right + inset + 2, LV_PART_MAIN);
       }
     }
     if (s.definition && s.definition->definition.kind == BasicCardKind::TEXT) {
@@ -1936,18 +1941,20 @@ class PageBasicLvglPort final:public PageRendererPort {
     memory_.invalid_text += result.invalid;
     if(changed||lv_label_get_text(label)!=buffer)lv_label_set_text_static(label,buffer);
   }
-  static void set_card_icon(lv_obj_t* label, const char* glyph, lv_coord_t base_padding) {
-    const std::string_view text(glyph);
+  static bool single_glyph_metrics(const lv_font_t* font, std::string_view text, lv_font_glyph_dsc_t& metrics) {
     uint32_t codepoint = 0;
     size_t length = 0;
+    return font && decode_utf8_codepoint(text, 0, codepoint, length) == Utf8DecodeStatus::VALID &&
+           length == text.size() && lv_font_get_glyph_dsc(font, &metrics, codepoint, 0) &&
+           metrics.box_w > 0;
+  }
+  static void set_card_icon(lv_obj_t* label, const char* glyph, lv_coord_t base_padding) {
     lv_font_glyph_dsc_t metrics{};
     const auto* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
     // Cancel the glyph's left bearing inside the label so width compensation
     // scales the correction and the artwork together.
     auto padding = base_padding;
-    if (font && decode_utf8_codepoint(text, 0, codepoint, length) == Utf8DecodeStatus::VALID &&
-        length == text.size() && lv_font_get_glyph_dsc(font, &metrics, codepoint, 0) &&
-        metrics.box_w > 0)
+    if (single_glyph_metrics(font, glyph, metrics))
       padding -= metrics.ofs_x;
     if (lv_obj_get_style_pad_left(label, LV_PART_MAIN) != padding)
       lv_obj_set_style_pad_left(label, padding, LV_PART_MAIN);

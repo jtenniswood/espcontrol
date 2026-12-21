@@ -331,12 +331,12 @@ struct Document {
   std::array<uint8_t,65536> bytes{}; size_t size{0};
   explicit Document(const DeviceUiLimits& profile, const char* last="number.room;Level;Auto;Auto;;;slider;;",
                     const char* root_order="1,2,3,4,5,6,7,8,9", const char* first=nullptr,
-                    const char* child_override=nullptr) {
+                    const char* child_override=nullptr, std::string_view folder_label="Rooms") {
     PanelConfigWriter writer(bytes.data(),bytes.size()); assert(writer.begin()==PanelConfigStatus::OK);
     assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
     std::string rows[]={
       "switch.one;Toggle;Auto;Auto;;;;;",
-      ";Rooms;Auto;Auto;;;subpage;;",
+      ";" + std::string(folder_label) + ";Auto;Auto;;;subpage;;",
       "climate.root;Climate;Auto;Auto;;;climate;;",
       "media_player.room;Speaker;Auto;Auto;control_modal;;media;;number_display=volume",
       "image.front;Image;Auto;Auto;;;image;;image_label,image_icon",
@@ -407,6 +407,8 @@ struct ProfileHarness {
       }
       source[i]={w.button,w.icon,w.label,w.sensor_container,w.value,w.unit};
       if (chevrons) {
+        lv_obj_set_width(w.label, lv_pct(100));
+        lv_obj_align(w.label, LV_ALIGN_BOTTOM_LEFT, 0, 0);
         source[i].subpage_lbl = lv_label_create(w.button);
         lv_label_set_text_static(source[i].subpage_lbl, ">");
       }
@@ -1506,14 +1508,36 @@ void subpage_chevron_appearance() {
   ProfileHarness<ProfileIndex> h(false, false, nullptr, false, true);
   const auto &limits = h.limits;
   const PageViewGeometry geometry{limits.slot_count, limits.grid_columns};
-  h.apply(Document(limits));
+  const auto title = "Předpověď";
+  h.apply(Document(limits, "number.room;Level;Auto;Auto;;;slider;;", "1,2,3,4,5,6,7,8,9",
+                   nullptr, nullptr, title));
   const auto &regular = h.widgets[0];
   const auto &folder = h.widgets[1];
-  const auto original_padding = lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN);
   const auto hidden = [](const PageBasicWidgets &w) {
     return lv_obj_has_flag(w.subpage_chevron, LV_OBJ_FLAG_HIDDEN);
   };
   assert(hidden(regular) && hidden(folder));
+  assert(std::string_view(lv_label_get_text(folder.label)) == title);
+
+  // Make the word fit beside the visible glyph, where reserving the chevron
+  // font's line height would make LVGL split it across lines.
+  const auto* font = lv_obj_get_style_text_font(folder.label, LV_PART_MAIN);
+  const auto* marker_font = lv_obj_get_style_text_font(folder.subpage_chevron, LV_PART_MAIN);
+  lv_font_glyph_dsc_t marker_glyph{};
+  assert(lv_font_get_glyph_dsc(marker_font, &marker_glyph, '>', 0));
+  const int marker_clearance = marker_glyph.adv_w - marker_glyph.ofs_x + 2;
+  lv_point_t text_size{};
+  lv_text_get_size(&text_size, title, font,
+                   lv_obj_get_style_text_letter_space(folder.label, LV_PART_MAIN),
+                   0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  lv_obj_update_layout(h.root);
+  const auto excess = lv_obj_get_content_width(folder.label) - text_size.x - marker_clearance - 2;
+  lv_obj_set_width(h.root, lv_obj_get_width(h.root) - excess * limits.grid_columns);
+  lv_obj_update_layout(h.root);
+  const auto title_width = lv_obj_get_content_width(folder.label);
+  assert(title_width >= text_size.x + marker_clearance);
+  assert(title_width < text_size.x + marker_font->line_height + 2);
+  assert(lv_obj_get_height(folder.label) == font->line_height);
 
   auto theme = h.theme;
   theme.subpage_chevrons_enabled = true;
@@ -1522,12 +1546,15 @@ void subpage_chevron_appearance() {
   lv_obj_update_layout(h.root);
   assert(hidden(regular) && !hidden(folder));
   assert(!lv_obj_has_flag(folder.subpage_chevron, LV_OBJ_FLAG_CLICKABLE));
-  assert(lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN) > original_padding);
-  lv_area_t tile{}, marker{};
+  assert(lv_obj_get_height(folder.label) == font->line_height);
+  assert(lv_obj_get_content_width(folder.label) == title_width - marker_clearance);
+  lv_area_t tile{}, marker{}, label{};
   lv_obj_get_coords(folder.button, &tile);
   lv_obj_get_coords(folder.subpage_chevron, &marker);
+  lv_obj_get_content_coords(folder.label, &label);
   assert(marker.x1 > (tile.x1 + tile.x2) / 2 && marker.x2 <= tile.x2);
   assert(marker.y1 > (tile.y1 + tile.y2) / 2 && marker.y2 <= tile.y2);
+  assert(label.x2 + 2 < marker.x1 + marker_glyph.ofs_x);
 
   click(folder.button);
   h.scene->loop();
@@ -1539,8 +1566,10 @@ void subpage_chevron_appearance() {
   theme.subpage_chevrons_enabled = false;
   assert(h.scene->reconfigure(geometry, theme));
   h.scene->loop();
+  lv_obj_update_layout(h.root);
   assert(hidden(regular) && hidden(folder));
-  assert(lv_obj_get_style_pad_right(folder.label, LV_PART_MAIN) == original_padding);
+  assert(lv_obj_get_content_width(folder.label) == title_width);
+  assert(lv_obj_get_height(folder.label) == font->line_height);
 }
 
 void appearance_transactions() {
