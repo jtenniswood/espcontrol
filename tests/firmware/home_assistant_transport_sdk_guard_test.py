@@ -23,7 +23,8 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
         ("2026.11.4", False),
         ("2026.12.0", True),
         ("2026.12.1", True),
-        ("2026.12.2", False),
+        ("2026.12.2", True),
+        ("2026.12.3", False),
     ):
         major, minor, patch = version.split(".")
         include = directory / version
@@ -64,4 +65,20 @@ with tempfile.TemporaryDirectory(prefix="owned-ha-sdk-guard-") as temporary:
             assert dispatch_result.returncode == 0, dispatch_result.stderr
             subprocess.run([str(binary)], check=True)
 
-print("PASS transport checks for audited SDKs and rejection of unaudited patches")
+    for version, audited in (("2026.12.2", True), ("2026.12.3", False)):
+        binary = directory / f"panel-identity-{version}"
+        command = [compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                   "-I", str(directory / version), "-I", str(HERE / "panel_identity_stubs"),
+                   "-I", str(ROOT / "components/espcontrol"),
+                   str(HERE / "panel_identity_runtime_test.cpp"),
+                   str(ROOT / "components/espcontrol/panel_identity.cpp"),
+                   "-o", str(binary)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        if audited:
+            assert result.returncode == 0, result.stderr
+            subprocess.run([str(binary)], check=True)
+        else:
+            assert result.returncode != 0, "Unaudited panel identity SDK must fail compilation"
+            assert "Review panel identity startup adapter" in result.stderr, result.stderr
+
+print("PASS transport and panel identity checks for audited SDKs and rejection of unaudited patches")
