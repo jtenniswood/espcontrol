@@ -181,13 +181,13 @@ void PageAccessStateRuntime::update(History& source, std::string_view raw) {
   const char* translated = nullptr;
   if (raw.empty())
     translated = "--";
-  else if (!lock && raw == "open")
+  else if (raw == "open")
     translated = captions_.key ? captions_.key("state_open") : "Open";
   else {
     format_status_text(caption, sizeof(caption), raw);
-    translated = !lock && captions_.text ? captions_.text(caption) : caption;
+    translated = captions_.text ? captions_.text(caption) : caption;
   }
-  if (!translated) translated = !lock && raw == "open" ? "Open" : caption;
+  if (!translated) translated = raw == "open" ? "Open" : caption;
   if (source.has_status && std::strcmp(text(source), translated) == 0) return;
   if (translated == caption) {
     std::memcpy(source.caption, caption, std::strlen(caption) + 1);
