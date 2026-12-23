@@ -7537,6 +7537,8 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_swit
     w.icon = lv_label_create(w.button);
     w.label = lv_label_create(w.button);
     w.sensor_container = lv_obj_create(w.button);
+    lv_obj_set_style_bg_opa(w.sensor_container, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(w.sensor_container, 0, LV_PART_MAIN);
     w.value = lv_label_create(w.sensor_container);
     w.unit = lv_label_create(w.sensor_container);
   }
@@ -7616,11 +7618,23 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_swit
       lv_tick_inc(199);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       lv_refr_now(lv_display_get_default());
+      // At half time the filled portion and remaining track must be distinct.
+      lv_area_t bounds;
+      lv_obj_get_coords(light, &bounds);
+      const auto sample = [&](int third) {
+        const auto x = bounds.x1 + third * lv_area_get_width(&bounds) / 3;
+        const auto y = bounds.y2 - 6;
+        assert(x >= 0 && x < 480 && y >= 0 && y < 480);
+        return framebuffer[y * 480 + x];
+      };
+      assert(sample(1) != sample(2));
       lv_tick_inc(200);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
       check_holds(0);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) == sample(2));
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
       lv_tick_inc(400);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
