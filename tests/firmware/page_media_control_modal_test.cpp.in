@@ -33,6 +33,7 @@ uint32_t& ha_subscription_generation();
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
 #include "theme_palette.h"
+#include "modal_level_slider.h"
 using namespace espcontrol;
 using namespace espcontrol::pages;
 using namespace espcontrol::configuration;
@@ -401,17 +402,6 @@ void media_control_set_speaker_status(const char*, bool = false, bool = false) {
 uint32_t readable_text_color_for_bg(uint32_t) {
   return 0xFFFFFF;
 }
-void media_control_style_progress_slider(lv_obj_t* slider, uint32_t, uint32_t) {
-  lv_slider_set_range(slider, 0, 100);
-}
-lv_obj_t* media_control_create_progress_fill(lv_obj_t* slider, lv_color_t) {
-  return lv_obj_create(slider);
-}
-lv_obj_t* media_control_create_progress_handle(lv_obj_t* slider) {
-  return lv_obj_create(slider);
-}
-void media_control_update_progress_fill(lv_obj_t*, lv_obj_t*, lv_obj_t*, int, lv_color_t) {}
-void media_control_update_progress_handle(lv_obj_t*, lv_obj_t*, int) {}
 int media_clamp_percent(int);
 bool media_control_shuffle_supported(MediaControlCtx*);
 bool media_control_repeat_supported(MediaControlCtx*);
@@ -478,6 +468,7 @@ void media_control_set_volume_value(MediaControlCtx*, int);
 // @production-function media_control_create_box
 // @production-function media_control_create_icon_button
 // @production-function media_control_create_controls_tab_content
+// @production-function media_control_progress_input
 // @production-function media_control_create_progress_tab_content
 // @production-function media_control_create_volume_tab_content
 // @production-function media_control_create_power_tab_content
@@ -800,10 +791,9 @@ void test_panels() {
     // Delayed seek reports retain the target until the actual player acknowledges.
     if (ui.progress_tab) {
       press(ui.progress_tab);
-      auto* slider = ui.progress_slider;
+      auto* slider = ui.progress_slider.track;
       lv_obj_send_event(slider, LV_EVENT_PRESSED, nullptr);
-      lv_slider_set_value(slider, 70, LV_ANIM_OFF);
-      lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
+      ui.progress_slider.set(70);
       lv_obj_send_event(slider, LV_EVENT_RELEASED, nullptr);
       assert(last_action == "seek" && last_value == 70 && ui.active->seek_pending);
       runtime.loop();

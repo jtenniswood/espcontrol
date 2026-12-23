@@ -486,6 +486,13 @@ void climate_profile(const DeviceUiLimits &limits) {
         : (selected == "target" && shown != "target") || (selected == "label" && shown == "actual")
             ? "Target 20.20°C" : "Heating";
     assert(std::strcmp(value.text,expected)==0);
+    set_espcontrol_language("nb");
+    auto localized = read_basic_card(definition, {17, 0}, state, 2, u8"°C", espcontrol_i18n);
+    const auto expected_nb = selected == "actual" && shown != "actual" ? "Faktisk -2.40°C"
+        : (selected == "target" && shown != "target") || (selected == "label" && shown == "actual")
+            ? "Mål 20.20°C" : "Varmer";
+    assert(std::strcmp(localized.text, expected_nb) == 0);
+    set_espcontrol_language("en");
   }
 }
 

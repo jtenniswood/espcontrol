@@ -1,0 +1,2 @@
+# Ethernet builds must omit WiFi credentials.
+{}

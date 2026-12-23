@@ -26,7 +26,8 @@ uint32_t &ha_subscription_generation();
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
 #include "theme_palette.h"
-#include "cover_modal_slider.h"
+#include "modal_level_slider.h"
+#include "light_slider_feedback.h"
 using namespace espcontrol;using namespace espcontrol::pages;using namespace espcontrol::configuration;
 using ClimateTargetKind=climate::TargetKind;
 constexpr uint32_t DEFAULT_ACCENT_COLOR=0xFF8C00;
@@ -126,12 +127,12 @@ ControlModalStateService<lv_obj_t> modal_service;
 auto &control_modal_active(){return modal_service.active();}
 auto &control_modal_service(){return modal_service;}
 std::string clock_label;void set_clock_bar_modal_label(const std::string &label){clock_label=label;}
-struct LightControlModalUi {LightControlCtx *active=nullptr;lv_obj_t *overlay=nullptr,*color_grid=nullptr,*temp_slider=nullptr,*temp_slider_fill=nullptr,*temp_slider_handle=nullptr,*button=nullptr;};
+struct LightControlModalUi {LightControlCtx *active=nullptr;lv_obj_t *overlay=nullptr,*color_grid=nullptr,*button=nullptr; ModalLevelSlider slider, temp_slider;};
 struct CoverControlModalUi {
   CoverControlCtx *active = nullptr;
   lv_obj_t *overlay = nullptr, *button = nullptr;
   int pending_preset = -1;
-  CoverModalSlider position_slider, tilt_slider;
+  ModalLevelSlider position_slider, tilt_slider;
 };
 LightControlModalUi light_ui;CoverControlModalUi cover_ui;
 auto &light_control_modal_ui(){return light_ui;}auto &cover_control_modal_ui(){return cover_ui;}
@@ -142,12 +143,9 @@ void control_modal_delete_overlay(ControlModalKind kind,lv_obj_t *overlay){if(ov
 // @production-function cover_control_can_open_modal
 void light_control_apply_card_visual(LightControlCtx *){}
 int light_control_display_pct(LightControlCtx *ctx){return ctx->on?ctx->current_pct:0;}
-void light_control_set_modal_value(LightControlCtx *,int){}
+
 void light_control_apply_modal_power(LightControlCtx *){}
-void light_control_set_temp_modal_value(LightControlCtx *,int){}
-int light_control_kelvin_to_pct(LightControlCtx *,int){return 50;}
-void light_control_update_slider_fill(lv_obj_t *,lv_obj_t *,lv_obj_t *,int,lv_color_t){}
-void light_control_update_slider_handle(lv_obj_t *,lv_obj_t *,int){}
+
 lv_color_t kelvin_to_fill_color(int,int,int){return lv_color_hex(0);}
 // Production colour-grid rebuild runs against real native widgets, including
 // its click payloads and gesture rebinding. Only theme/layout/transport are doubled.
@@ -158,7 +156,16 @@ void theme_set_content_background(lv_obj_t *){}
 void control_modal_apply_pressed_fill(lv_obj_t *){}
 int slider_clamp_pct(int value){return std::max(0,std::min(100,value));}
 // @production-function light_control_pct_to_kelvin
-void send_light_temp_action(const std::string &,int,int,int){}
+// @production-function light_control_kelvin_to_pct
+// @production-function light_control_set_modal_value
+// @production-function light_control_temperature_color
+// @production-function light_control_set_temp_modal_value
+// @production-function light_control_refresh_sliders
+int sent_temperature = -1;
+bool send_light_temp_action(const std::string &, int percent, int, int) {
+  sent_temperature = percent;
+  return true;
+}
 void send_light_rgb_action(const std::string &,uint32_t){}
 // @production-function light_control_rebuild_color_grid
 void light_control_apply_tab_visibility(){}
@@ -173,13 +180,16 @@ void cover_control_apply_supported_features(CoverControlCtx *ctx,bool known,int 
 size_t sends=0;std::function<void()> during_send;
 int sent_percent = -1;
 bool sent_tilt = false;
-bool send_slider_action(const std::string &entity, int percent, bool tilt) {
-  assert(entity == "cover.room");
+bool accept_slider = true;
+bool send_slider_action(const std::string &entity, int percent, bool tilt = false) {
+  assert(entity == "cover.room" || entity == "light.room");
+  if (!accept_slider) return false;
   ++sends;
   sent_percent = percent;
   sent_tilt = tilt;
   return true;
 }
+// @production-function light_control_slider_input
 // @production-function cover_control_slider_input
 void light_control_open_modal(LightControlCtx *ctx){
  if(!light_control_can_open_modal(ctx)){return;}light_ui.active=ctx;light_ui.overlay=lv_obj_create(lv_layer_top());light_ui.button=lv_button_create(light_ui.overlay);
@@ -370,7 +380,9 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     auto &slider = tilt ? cover_ui.tilt_slider : cover_ui.position_slider;
     int &reported = tilt ? ctx.current_tilt : ctx.current_position;
     reported = 20;
-    slider.create(lv_screen_active(), tilt, reported, ctx.accent_color, cover_control_slider_input);
+    slider.create(lv_screen_active(), tilt ? ModalLevelSlider::Fill::FROM_BOTTOM
+                                          : ModalLevelSlider::Fill::FROM_TOP,
+                  reported, ctx.accent_color, cover_control_slider_input);
     slider.layout(modal::DeviceProfile{family}, card_width, height - 160, 0);
     lv_refr_now(display);
     lv_area_t area;
@@ -401,6 +413,9 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     const auto accent = lv_color_to_u16(lv_color_hex(ctx.accent_color));
     assert((frame[(area.y1 + span / 4) * width + width / 2] == accent) == !tilt);
     assert((frame[(area.y2 - span / 4) * width + width / 2] == accent) == tilt);
+    const int middle = area.y1 + lv_area_get_height(&area) / 2;
+    const int inset = expected_width / 8 + 2;
+    assert(frame[(middle + (tilt ? inset : -inset)) * width + width / 2] == lv_color_to_u16(lv_color_white()));
     // Slow movements within the same HA percentage must move the fill.
     // Sample outside the handle, both mid-track and near fully open.
     for (const int offset : {span / 2, 12}) {
@@ -445,6 +460,138 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     slider = {};
   }
   cover_ui = {};
+
+  // The seek bar is horizontal. Dragging its inset handle to the left
+  // must still reach the start of the track.
+  ModalLevelSlider seek;
+  static bool seeking;
+  seek.create(lv_screen_active(), ModalLevelSlider::Fill::FROM_LEFT, 50, ctx.accent_color, [](lv_event_t *e) {
+    if (ModalLevelSlider::input_event(lv_event_get_code(e)))
+      static_cast<ModalLevelSlider *>(lv_event_get_user_data(e))->update(e, seeking);
+  });
+  seek.layout(320, 96, 0);
+  lv_refr_now(display);
+  const int center = width / 2;
+  const int row = height / 2;
+  const auto scrub = [&](int x, bool pressed) {
+    pointer.point = {x, row};
+    pointer.state = pressed ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    lv_indev_read(device);
+    lv_refr_now(display);
+  };
+  const auto bar_color = lv_color_to_u16(lv_color_white());
+  assert(frame[row * width + center - 14] == bar_color);
+  scrub(center - 14, true);
+  assert(seeking && seek.percent() == 50);
+  scrub(center + 18, true);
+  assert(seek.percent() == 60 && frame[row * width + center + 18] == bar_color);
+  const auto partial = frame;
+  lv_obj_invalidate(seek.track);
+  lv_refr_now(display);
+  assert(frame == partial);
+  scrub(center - 160, false);
+  assert(!seeking && seek.percent() == 0);
+  lv_obj_delete(seek.track);
+
+  LightControlCtx light;
+  light.entity_id = "light.room";
+  light.on = true;
+  light.current_pct = 80;
+  light_ui.active = &light;
+  for (bool temperature : {false, true}) {
+    auto &slider = temperature ? light_ui.temp_slider : light_ui.slider;
+    slider.create(lv_screen_active(), ModalLevelSlider::Fill::FROM_BOTTOM, 80,
+                  light.accent_color, light_control_slider_input);
+    const int panel_width = width == 480 ? 150 : card_width;
+    slider.layout(panel_width, height - 160, 0);
+    lv_obj_update_layout(slider.track);
+    const auto touch_y = [&](int y, bool down) {
+      pointer.point = {width / 2, y};
+      pointer.state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+      lv_indev_read(device);
+    };
+    const auto touch = [&](int pct, bool down) {
+      touch_y(80 + ((height - 161) * (100 - pct) + 50) / 100, down);
+    };
+    const auto report = [&](int pct) {
+      if (temperature) {
+        light.current_kelvin = light_control_pct_to_kelvin(&light, pct);
+        light_control_set_temp_modal_value(&light, light.current_kelvin);
+      } else {
+        light.current_pct = pct;
+        light_control_set_modal_value(&light, pct);
+      }
+    };
+    const auto before = sends;
+    sent_temperature = -1;
+    touch(42, true);
+    assert(slider.percent() == 42);
+    report(60);
+    assert(slider.percent() == 42 && sends == before && sent_temperature == -1);
+    touch(40, false);
+    if (temperature) assert(sent_temperature == 60);
+    else assert(sent_percent == 40 && sends == before + 1);
+    report(40);
+    lv_tick_inc(1200);
+    report(65);
+    assert(slider.percent() == 40);
+    lv_tick_inc(600);
+    light_control_refresh_sliders(&light);
+    assert(slider.percent() == 65);
+    touch(85, true);
+    report(30);
+    lv_obj_send_event(slider.track, LV_EVENT_PRESS_LOST, nullptr);
+    touch(85, false);
+    assert(slider.percent() == 30 && sends == before + (temperature ? 0 : 1));
+    if (!temperature) {
+      accept_slider = false;
+      touch(75, true);
+      touch(75, false);
+      assert(slider.percent() == 30 && !light.brightness_pending);
+      accept_slider = true;
+
+      // Read the actual pixels along the centre line, including partial redraws.
+      const auto accent = lv_color_to_u16(lv_color_hex(light.accent_color));
+      const auto white = lv_color_to_u16(lv_color_white());
+      const auto first_row = [&](uint16_t color) {
+        int y = 80;
+        while (y < height - 80 && frame[y * width + width / 2] != color) ++y;
+        return y;
+      };
+      const auto verify_frame = [&] {
+        lv_refr_now(display);
+        const auto partial = frame;
+        lv_obj_invalidate(slider.track);
+        lv_refr_now(display);
+        assert(partial == frame);
+      };
+      for (int level : {100, 94, 80, 50, 25, 12, 1, 0, 40}) {
+        report(level);
+        verify_frame();
+        const int edge = 80 + ((height - 160) * (100 - level) + 50) / 100;
+        assert(first_row(accent) == edge);
+        if (level >= 12) assert(first_row(white) == edge + panel_width / 8);
+        if (level == 0) assert(first_row(white) == height - 80);
+      }
+      const auto bar = first_row(white);
+      const auto edge = first_row(accent);
+      touch_y(bar + 2, true);
+      verify_frame();
+      assert(slider.percent() == 40 && first_row(accent) == edge);
+      touch_y(bar + 12, true);
+      verify_frame();
+      assert(first_row(white) == bar + 10 && first_row(accent) == edge + 10);
+      touch(0, true);
+      verify_frame();
+      assert(slider.percent() == 0 && sends == before + 1);
+      assert(first_row(accent) == height - 80 && first_row(white) == height - 80);
+      touch(0, false);
+      assert(sends == before + 2 && sent_percent == 0);
+    }
+    lv_obj_delete(slider.track);
+    slider = {};
+  }
+  light_ui = {};
   lv_indev_delete(device);
 }
 

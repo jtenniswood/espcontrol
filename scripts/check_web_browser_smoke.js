@@ -1384,10 +1384,11 @@ async function assertConfiguratorEfficiency(browser, testCase) {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     });
+    await entity.click();
     finishOldSearch();
     const options = page.locator(".sp-entity-dropdown.sp-open .sp-entity-option");
     await options.first().waitFor();
-    assert.deepStrictEqual(searches, ["old", "desk"], "Superseded failures do not block the latest search");
+    assert.deepStrictEqual(searches, ["old", "desk"], "The latest typed search survives a superseded failure and a caret click");
     assert.deepStrictEqual(await options.locator(".sp-entity-option-name").allTextContents(), ["Desk", "Desk"]);
     assert.deepStrictEqual(await options.locator(".sp-entity-option-device").allTextContents(),
       ["Task Lamp", "Monitor Light"], "Duplicate names show their parent devices");
@@ -1398,17 +1399,49 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     await entity.press("Escape");
     assert.equal(await options.count(), 0);
     assert(await entity.isVisible(), "Dismissing suggestions keeps the draft open");
+    await entity.fill("dismiss");
+    await entity.press("Escape");
+    assert(await entity.isVisible(), "Escape during a pending search keeps the editor open");
+    await page.waitForTimeout(250);
+    assert.deepStrictEqual(searches, ["old", "desk"], "Escape cancels a pending lookup");
     await entity.fill("pending");
     await entity.blur();
     await page.waitForTimeout(250);
     assert.deepStrictEqual(searches, ["old", "desk"], "Blur cancels a pending lookup");
 
-    await entity.focus();
     const list = page.locator(".sp-entity-dropdown.sp-open");
-    await list.locator(".sp-entity-catalog-error").waitFor();
+    const offline = page.waitForResponse(response => response.status() === 503 &&
+      new URL(response.url()).searchParams.get("query") === "");
+    await entity.focus();
+    assert.equal(await list.count(), 0, "No remembered list while checking availability");
+    await offline;
+    await list.getByText(
+      "EspControl Companion suggests related entities.",
+      { exact: true },
+    ).waitFor();
+    const setup = list.getByRole("button", { name: "Install", exact: true });
     assert.equal(await entity.inputValue(), "pending", "Browsing preserves the field value");
-    assert(await options.count() > 0, "Remembered choices remain when the integration is offline");
-    await list.getByText("Retry search", { exact: true }).click();
+    assert.equal(await options.count(), 0, "Offline entry has no remembered suggestions");
+    assert.equal(await list.getByRole("button").count(), 1);
+    assert.equal(await entity.getAttribute("aria-expanded"), "false");
+    await setup.evaluate(button => {
+      const open = window.open;
+      window.open = (...args) => {
+        window.open = open;
+        button.dataset.destination = JSON.stringify(args);
+        return null;
+      };
+    });
+    await setup.click();
+    assert.deepStrictEqual(JSON.parse(await setup.getAttribute("data-destination")),
+      ["https://github.com/jtenniswood/espcontrol-assistant", "_blank", "noopener,noreferrer"]);
+    await entity.press("Tab");
+    assert(await setup.evaluate(button => document.activeElement === button), "Setup is keyboard accessible");
+    await setup.press("Shift+Tab");
+    await entity.fill("light.manual");
+    await entity.blur();
+    assert.equal(await entity.inputValue(), "light.manual");
+    await entity.focus();
     await options.nth(24).waitFor();
     assert.equal(await list.locator("select").count(), 0, "The picker has no room filter");
     assert.equal(await list.getByRole("button", { name: "More results", exact: true }).count(), 0);
@@ -1439,10 +1472,12 @@ async function assertConfiguratorEfficiency(browser, testCase) {
     assert.deepStrictEqual(await list.locator(".sp-entity-area").allTextContents(), ["Hall", "Office", "No area"]);
     assert.equal(await options.last().textContent(), "Fixture 90");
     await entity.fill("office");
+    await list.waitFor();
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.equal(await list.evaluate(el => el.scrollTop), 0);
     assert.equal(await options.count(), 48, "Search pagination keeps all results for the area");
     await entity.fill("reading corner");
+    await list.waitFor();
     await list.locator(".sp-entity-catalog-status").waitFor({ state: "hidden" });
     assert.equal(await options.count(), 1, "Search matches the Home Assistant device name");
     assert.deepStrictEqual(searches, ["old", "desk", "office", "office", "reading corner"]);
@@ -5623,10 +5658,26 @@ async function assertEditSmoke(page, posts, errors) {
 
   await page.locator('.sp-main [data-slot="1"]').click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
+  const catalogRoute = "**/api/v1/ha/entities/search?*";
+  await page.route(catalogRoute, route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (!params.has("request_id")) {
+      return route.fulfill({ status: 202, json: { status: "pending", request_id: 1 } });
+    }
+    return route.fulfill({ json: {
+      protocol_version: 1,
+      entities: [
+        { entity_id: "light.kitchen", name: "Kitchen" },
+        { entity_id: "switch.hall", name: "Hall" },
+      ],
+      next_cursor: null,
+    } });
+  });
   const switchSuggestions = await entitySuggestionNames(page, "#sp-inp-entity", "light", "Kitchen");
   assert.deepStrictEqual(switchSuggestions, ["Kitchen"],
-    "Search by entity ID matches the compatible, recently used light and displays its name");
+    "Search by entity ID matches the light in the live catalog and displays its name");
   await page.locator("#sp-inp-entity").press("Escape");
+  await page.unroute(catalogRoute);
   await page
     .locator(".sp-settings-modal .sp-disclosure")
     .filter({ hasText: "Card Settings" })

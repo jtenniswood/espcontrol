@@ -154,6 +154,33 @@ void parity() {
                runtime.read({17, 2}).status == snapshot.status);
       }
     }
+  set_espcontrol_language("nb");
+  {
+    Arena arena;
+    Subscriptions subscriptions;
+    Fixture fixture(17, "lock.front_door", false, DEVICE_UI_PROFILES[8], "lock", "", false);
+    PageAccessStateRuntime runtime(arena, subscriptions, now, 64, 4096,
+                                   {espcontrol_i18n, espcontrol_i18n_key});
+    assert(runtime.prepare(fixture.store));
+    runtime.activate_prepared(fixture.store);
+    const struct {
+      const char* state;
+      const char* caption;
+    } cases[] = {{"locking", "Låser"},
+                 {"locked", "Låst"},
+                 {"unlocking", "Låser opp"},
+                 {"unlocked", "Låst opp"},
+                 {"opening", "Åpner"},
+                 {"open", "Åpen"},
+                 {"jammed", "Sitter fast"},
+                 {"unknown", "Ukjent"},
+                 {"unavailable", "Utilgjengelig"}};
+    for (const auto& entry : cases) {
+      assert(lock_state_label(entry.state) == entry.caption);
+      runtime.observed(17, "lock.front_door", "", entry.state, false);
+      assert(runtime.read({17, 0}).status == entry.caption);
+    }
+  }
   set_espcontrol_language("en");
 }
 
