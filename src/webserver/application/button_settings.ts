@@ -1185,7 +1185,29 @@ export function createButtonSettingsFeature(
                 if (await copyText(document, value.value)) copy.textContent = "Copied";
                 else { value.focus(); value.select(); }
             });
-            field.append(fieldLabel("Card ID", id), value, copy);
+            const trigger = createActionButton("sp-action-btn", "Copy automation trigger");
+            const yaml = `trigger: event
+event_type: esphome.card_tapped
+event_data:
+  card_id: card_${identity}`;
+            trigger.addEventListener("click", async () => {
+                if (await copyText(document, yaml)) {
+                    trigger.textContent = "Trigger copied";
+                    return;
+                }
+                let fallback = field.querySelector("textarea");
+                if (!fallback) {
+                    fallback = document.createElement("textarea");
+                    fallback.readOnly = true;
+                    fallback.rows = 4;
+                    fallback.setAttribute("aria-label", "Home Assistant trigger YAML");
+                    fallback.value = yaml;
+                    field.appendChild(fallback);
+                }
+                fallback.focus();
+                fallback.select();
+            });
+            field.append(fieldLabel("Card ID", id), value, copy, trigger);
             panel.appendChild(field);
         }
         var saveRow: any = document.createElement("div");

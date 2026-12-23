@@ -163,7 +163,7 @@ class PageNativeModalBank final : public PageRuntimeResources {
     alarm_commands_.retire_active();
     guest_.retire();
   }
-  void loop(PageBindingToken *confirmed = nullptr, PageAlarmCommandOrigin *alarm = nullptr) {
+  void loop(PageCardTap *confirmed = nullptr, PageAlarmCommandOrigin *alarm = nullptr) {
     if (!initialized_ || running_) return;
     // The router checks every family, including draw fences. Only pay for
     // that when an opening, a retiring context or a command needs service.

@@ -57,7 +57,7 @@ public:
     return grid_ && hooks_.ready && hooks_.touch_allowed &&
            hooks_.begin_takeover && hooks_.end_takeover;
   }
-  void send_card_tap(const PageStore &store, PageBindingToken tap) override {
+  void send_card_tap(const PageStore &store, PageCardTap tap) override {
     ha_send_card_tap(store, tap, esphome::App.get_name().c_str());
   }
   const ThemePalette *palette() const override { return &current_theme(); }

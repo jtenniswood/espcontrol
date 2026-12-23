@@ -5,6 +5,7 @@
 
 #include "button_grid_subpage_parser.h"
 #include "number_slider_policy.h"
+#include "page_card_tap.h"
 #include "page_confirmation_policy.h"
 #include "page_entity_state_runtime.h"
 #include "page_media_state_runtime.h"
@@ -236,7 +237,7 @@ class PageCardCommands final : public PageRuntimeResources {
       ++cancelled_;
     }
   }
-  PageCardCommandResult loop(PageBindingToken *tap = nullptr) {
+  PageCardCommandResult loop(PageCardTap *tap = nullptr) {
     if (dispatching_ || !port_.ready() || !count_) return PageCardCommandResult::NONE;
     const auto pending = pop();
     if (!current(pending)) {
@@ -261,6 +262,24 @@ class PageCardCommands final : public PageRuntimeResources {
     config.type = active_.field(*card, CardField::TYPE);
     config.precision = active_.field(*card, CardField::PRECISION);
     config.options = active_.field(*card, CardField::OPTIONS);
+    PageCardTap event{pending.origin};
+    if (tap && active_.card_tap_events()) {
+      using K = PageCardCommandKind;
+      switch (pending.kind) {
+        case K::TOGGLE:
+        case K::SLIDER_TOGGLE:
+          event.interaction = "toggle";
+          event.capture(graph_, config.entity);
+          break;
+        case K::TURN_ON: event.direction(graph_, config.entity, PageConfirmationAction::TURN_ON); break;
+        case K::TURN_OFF: event.direction(graph_, config.entity, PageConfirmationAction::TURN_OFF); break;
+        case K::OPEN: event.direction(graph_, config.entity, PageConfirmationAction::OPEN); break;
+        case K::CLOSE: event.direction(graph_, config.entity, PageConfirmationAction::CLOSE); break;
+        case K::TIMER_START: event.interaction = "timer_start"; break;
+        case K::TIMER_CANCEL: event.interaction = "timer_cancel"; break;
+        default: break;
+      }
+    }
     // Reentrant input can queue a later intent, never this one twice.
     dispatching_ = true;
     const bool typed = control(pending.kind);
@@ -282,7 +301,7 @@ class PageCardCommands final : public PageRuntimeResources {
     if (tap && pending.kind != PageCardCommandKind::MEDIA_SEEK &&
         pending.kind != PageCardCommandKind::PERCENT && pending.kind != PageCardCommandKind::NUMBER &&
         pending.kind != PageCardCommandKind::TEMPERATURE)
-      *tap = pending.origin;
+      *tap = event;
     ++dispatched_;
     return PageCardCommandResult::DISPATCHED;
   }

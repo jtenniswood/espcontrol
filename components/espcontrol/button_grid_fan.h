@@ -3,6 +3,7 @@
 #include "lvgl_object_flags.h"
 
 #include "fan_control_modal_lifetime.h"
+#include "modal_level_slider.h"
 
 // Internal implementation detail for button_grid.h. Include button_grid.h from device YAML.
 
@@ -47,7 +48,6 @@ struct FanCardCtx {
   bool supported_features_known = false;
   int supported_features = 0;
   bool dragging_speed = false;
-  bool updating_speed = false;
   bool has_custom_label = false;
 };
 
@@ -126,9 +126,7 @@ struct FanControlModalUi {
   lv_obj_t *power_off_btn = nullptr;
   ControlModalBinaryToggle power_toggle;
   lv_obj_t *speed_group = nullptr;
-  lv_obj_t *speed_slider = nullptr;
-  lv_obj_t *speed_fill = nullptr;
-  lv_obj_t *speed_handle = nullptr;
+  espcontrol::ModalLevelSlider speed_slider;
   lv_obj_t *speed_minus_btn = nullptr;
   lv_obj_t *speed_plus_btn = nullptr;
   lv_obj_t *preset_list = nullptr;
@@ -680,16 +678,7 @@ inline void fan_control_apply_light(FanCardCtx *ctx) {
 inline void fan_control_set_speed_value(FanCardCtx *ctx, int pct) {
   FanControlModalUi &ui = fan_control_modal_ui();
   if (!fan_modal_context_current(ctx) || ui.active != ctx) return;
-  if (ctx->dragging_speed) return;
-  pct = slider_clamp_pct(pct);
-  if (ui.speed_slider) {
-    ctx->updating_speed = true;
-    lv_slider_set_value(ui.speed_slider, pct, LV_ANIM_OFF);
-    ctx->updating_speed = false;
-  }
-  light_control_update_slider_fill(
-    ui.speed_slider, ui.speed_fill, ui.speed_handle, pct, lv_color_hex(ctx->on_color));
-  light_control_update_slider_handle(ui.speed_slider, ui.speed_handle, pct);
+  if (!ctx->dragging_speed) ui.speed_slider.set(slider_clamp_pct(pct));
 }
 
 inline std::string fan_control_card_title(FanCardCtx *ctx) {
@@ -919,14 +908,9 @@ inline void fan_control_layout_modal(FanCardCtx *ctx) {
     lv_coord_t slider_h = content_h - step_h - gap;
     if (slider_h < 100) slider_h = content_h * 2 / 3;
     lv_coord_t slider_w = control_w;
-    light_control_layout_slider(ui.speed_slider, slider_w, slider_h,
-      -content_h / 2 + slider_h / 2,
-      ctx->width_compensation_percent);
-    lv_obj_update_layout(ui.panel);
-    light_control_update_slider_fill(
-      ui.speed_slider, ui.speed_fill, ui.speed_handle, ctx->on ? ctx->percentage : 0,
-      lv_color_hex(ctx->on_color));
-    light_control_update_slider_handle(ui.speed_slider, ui.speed_handle, ctx->on ? ctx->percentage : 0);
+    ui.speed_slider.layout(slider_w, slider_h, -content_h / 2 + slider_h / 2);
+    if (ui.speed_slider.track) apply_width_compensation(ui.speed_slider.track, ctx->width_compensation_percent);
+    fan_control_set_speed_value(ctx, ctx->on ? ctx->percentage : 0);
     lv_coord_t btn_w = (slider_w - gap) / 2;
     if (ui.speed_minus_btn) {
       lv_obj_set_size(ui.speed_minus_btn, btn_w, step_h);
@@ -1001,6 +985,24 @@ inline bool fan_control_can_open_modal(FanCardCtx *ctx) {
          fan_control_visible_tabs(ctx).count > 0;
 }
 
+inline void fan_control_speed_input(lv_event_t *event) {
+  const auto code = lv_event_get_code(event);
+  if (!espcontrol::ModalLevelSlider::input_event(code)) return;
+  auto &ui = fan_control_modal_ui();
+  auto *ctx = ui.active;
+  if (ui.speed_slider.track != lv_event_get_target(event) || !fan_modal_action_allowed(ctx)) return;
+  if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET || !fan_speed_supported(ctx)) {
+    ctx->dragging_speed = false;
+    fan_control_set_speed_value(ctx, ctx->on ? ctx->percentage : 0);
+    return;
+  }
+  if (!ui.speed_slider.update(event, ctx->dragging_speed) || code != LV_EVENT_RELEASED) return;
+  ctx->percentage = ui.speed_slider.percent();
+  ctx->percentage_known = true;
+  fan_control_refresh_card(ctx);
+  send_fan_percentage_action(ctx, ctx->percentage);
+}
+
 inline void fan_control_open_modal(FanCardCtx *ctx) {
   if (!fan_control_can_open_modal(ctx)) return;
   FanControlVisibleTabs visible_tabs = fan_control_visible_tabs(ctx);
@@ -1064,47 +1066,10 @@ inline void fan_control_open_modal(FanCardCtx *ctx) {
   lv_obj_set_style_shadow_width(ui.speed_group, 0, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.speed_group, 0, LV_PART_MAIN);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.speed_group, false);
-  ui.speed_slider = lv_slider_create(ui.speed_group);
-  light_control_style_slider(ui.speed_slider, ctx->on_color);
-  lv_slider_set_value(ui.speed_slider, slider_clamp_pct(ctx->percentage), LV_ANIM_OFF);
-  ui.speed_fill = light_control_create_slider_fill(ui.speed_slider, lv_color_hex(ctx->on_color));
-  ui.speed_handle = light_control_create_slider_handle(ui.speed_slider);
+  ui.speed_slider.create(ui.speed_group, espcontrol::ModalLevelSlider::Fill::FROM_BOTTOM,
+                         ctx->on ? ctx->percentage : 0, ctx->on_color, fan_control_speed_input);
   ui.speed_minus_btn = fan_control_create_icon_button(ui.speed_group, find_icon("Minus"), ctx->icon_font);
   ui.speed_plus_btn = fan_control_create_icon_button(ui.speed_group, find_icon("Plus"), ctx->icon_font);
-  lv_obj_add_event_cb(ui.speed_slider, [](lv_event_t *e) {
-    FanControlModalUi &ui = fan_control_modal_ui();
-    if (fan_modal_action_allowed(ui.active)) ui.active->dragging_speed = true;
-  }, LV_EVENT_PRESSED, nullptr);
-  lv_obj_add_event_cb(ui.speed_slider, [](lv_event_t *e) {
-    FanControlModalUi &ui = fan_control_modal_ui();
-    if (!fan_modal_action_allowed(ui.active) || ui.active->updating_speed) return;
-    ui.active->dragging_speed = true;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int pct = lv_slider_get_value(slider);
-    ui.active->percentage = pct;
-    ui.active->percentage_known = true;
-    light_control_update_slider_fill(
-      slider, ui.speed_fill, ui.speed_handle, pct, lv_color_hex(ui.active->on_color));
-    light_control_update_slider_handle(slider, ui.speed_handle, pct);
-    fan_control_refresh_card(ui.active);
-  }, LV_EVENT_VALUE_CHANGED, nullptr);
-  lv_obj_add_event_cb(ui.speed_slider, [](lv_event_t *e) {
-    FanControlModalUi &ui = fan_control_modal_ui();
-    if (!fan_modal_action_allowed(ui.active)) return;
-    ui.active->dragging_speed = false;
-    if (!ui.active->available) return;
-    lv_obj_t *slider = static_cast<lv_obj_t *>(lv_event_get_target(e));
-    int pct = lv_slider_get_value(slider);
-    ui.active->percentage = pct;
-    ui.active->percentage_known = true;
-    fan_control_set_speed_value(ui.active, pct);
-    fan_control_refresh_card(ui.active);
-    send_fan_percentage_action(ui.active, pct);
-  }, LV_EVENT_RELEASED, nullptr);
-  lv_obj_add_event_cb(ui.speed_slider, [](lv_event_t *e) {
-    FanControlModalUi &ui = fan_control_modal_ui();
-    if (fan_modal_context_current(ui.active)) ui.active->dragging_speed = false;
-  }, LV_EVENT_PRESS_LOST, nullptr);
   if (ui.speed_minus_btn) lv_obj_add_event_cb(ui.speed_minus_btn, [](lv_event_t *e) {
     (void) e;
     FanControlModalUi &ui = fan_control_modal_ui();

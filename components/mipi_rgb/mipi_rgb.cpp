@@ -304,7 +304,7 @@ bool MipiRgb::prepare_clock_frame() {
 
 void MipiRgb::begin_frame() {
   if (!this->double_buffered_ || this->frame_active_ || this->is_failed()) return;
-  // A wake can interrupt the clock script before it observes scanout.
+  // A new drag frame or a wake can arrive before scanout completes.
   // Never write into the old front buffer until the ISR has released it.
   if (this->frame_pending_) this->finish_frame_(true);
   if (this->is_failed()) return;
@@ -335,7 +335,7 @@ uint32_t MipiRgb::frame_completion_timeout_ms_() const {
   return 2 * frame_ms + 20;
 }
 
-void MipiRgb::end_frame() {
+void MipiRgb::end_frame(bool defer_wait) {
   if (!this->frame_active_ || this->is_failed()) {
     this->clock_frame_ = false;
     return;
@@ -350,11 +350,11 @@ void MipiRgb::end_frame() {
     this->photo_target_.reset(this->photo_to_, this->photo_to_, this->width_, this->height_);
     return;
   }
-  if (this->frames_.dirty()) this->present_frame_();
+  if (this->frames_.dirty()) this->present_frame_(defer_wait);
   this->clock_frame_ = false;
 }
 
-void MipiRgb::present_frame_() {
+void MipiRgb::present_frame_(bool defer_wait) {
   FrameSubmission submission{this, this->frames_.prepare_present()};
 #ifndef CONFIG_FREERTOS_UNICORE
   if (xPortGetCoreID() != this->frame_isr_core_) {
@@ -376,7 +376,7 @@ void MipiRgb::present_frame_() {
     ESP_LOGD("display_mode", "Clock content rendered in %u ms", unsigned(millis() - this->frame_phase_started_));
   this->frame_phase_started_ = millis();
   this->frame_pending_ = true;
-  if (!this->clock_frame_) this->finish_frame_(true);
+  if (!this->clock_frame_ && !defer_wait) this->finish_frame_(true);
 }
 
 bool MipiRgb::frame_ready() {
@@ -534,6 +534,9 @@ bool MipiRgb::copy_presented_frame(uint8_t *output, size_t size) const {
 
 void MipiRgb::loop() {
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  // Poll without blocking touch delivery. begin_frame() still fences buffer
+  // reuse if LVGL starts another refresh before the interrupt arrives.
+  if (this->frame_pending_) this->finish_frame_(false);
   if (this->photo_to_ && !this->frame_active_ && !this->is_failed()) this->draw_photo_fade_();
 #endif
 }

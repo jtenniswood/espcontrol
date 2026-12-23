@@ -57,7 +57,7 @@ public:
   virtual ~PageNativeScenePlatform() = default;
   // Read-only current display/wake policy. Critical alarm presentation may
   // update that policy synchronously, so the scene samples it after callbacks.
-  virtual void send_card_tap(const PageStore &, PageBindingToken) {}
+  virtual void send_card_tap(const PageStore &, PageCardTap) {}
   virtual bool grid_active() const = 0;
   virtual bool grid_dimmed() const = 0;
   virtual bool grid_screen_off() const { return false; }
@@ -474,7 +474,7 @@ public:
       close_requested_ = false;
       modals_.runtime().dismiss(PageModalClose::USER);
     }
-    PageBindingToken tap;
+    PageCardTap tap;
     if (modals_.runtime().needs_maintenance())
       commands_.cancel();
     else
@@ -488,20 +488,20 @@ public:
     if (stopped_)
       return;
     reconcile_display();
-    PageBindingToken confirmed;
+    PageCardTap confirmed;
     PageAlarmCommandOrigin alarm;
     modals_.loop(&confirmed, &alarm);
     report_tap(confirmed);
     if (alarm.modal.opening) {
       if (alarm.modal.kind == ControlModalKind::ALARM_PIN && alarm.modal.opening == origin_.opening)
-        report_tap(origin_.binding);
+        report_tap({origin_.binding, "alarm_action"});
     } else {
-      report_tap(alarm.binding);
+      report_tap({alarm.binding, "alarm_action"});
     }
     // An opening may be deferred or rejected. Consume it only once it is live.
     if (tap_opening_ && modals_.runtime().token().opening == tap_opening_) {
       tap_opening_ = 0;
-      if (tap_connection_ == connection_generation()) report_tap(origin_.binding);
+      if (tap_connection_ == connection_generation()) report_tap({origin_.binding, "open_controls"});
     }
     if (stopped_)
       return;
@@ -1118,7 +1118,7 @@ private:
 #endif
     if (!renderer_.open_page(request.page))
       return;
-    if (request.connection == connection_generation()) report_tap(request.folder_tap);
+    if (request.connection == connection_generation()) report_tap({request.folder_tap, "open_subpage"});
     advance_chrome();
     origin_ = {};
     chrome_dirty_ = layout_dirty_ = true;
@@ -1232,10 +1232,11 @@ private:
   }
   uint64_t tap_opening_{0};
   uint32_t tap_connection_{0};
-  void report_tap(PageBindingToken tap) {
+  void report_tap(PageCardTap event) {
+    const auto &tap = event.origin;
     if (tap.binding && !tap.remote && !stopped_ && active().card_tap_events() &&
         tap.configuration == active().generation())
-      platform_.send_card_tap(active(), tap);
+      platform_.send_card_tap(active(), event);
   }
   void open(PageBindingToken t,
             ControlModalKind kind = ControlModalKind::NONE) {
@@ -1270,6 +1271,8 @@ private:
     if (kind == PageCardCommandKind::MEDIA_SEEK)
       s.view_.preview_seek(t, {s.connection_generation(), v.write_revision},
                            v.integer, v.number);
+    if (kind == PageCardCommandKind::PERCENT || kind == PageCardCommandKind::TEMPERATURE)
+      s.view_.preview_light_slider(t, v.integer);
     if (kind == PageCardCommandKind::DEVICE_ACTION)
       s.view_.preview_device(t, s.connection_generation(), v.write_revision);
   }

@@ -293,6 +293,11 @@ add_executable(device_action_helpers_test ${CMAKE_CURRENT_BINARY_DIR}/device_act
 target_compile_features(device_action_helpers_test PRIVATE cxx_std_17)
 target_compile_options(device_action_helpers_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(device_action_helpers_test PRIVATE stubs ../../components/espcontrol)
+if(ESPCONTROL_HAS_DOCUMENT_SANITIZERS)
+  target_compile_options(device_action_helpers_test PRIVATE
+    -fsanitize=address,undefined -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
+  target_link_options(device_action_helpers_test PRIVATE -fsanitize=address,undefined)
+endif()
 add_test(NAME device_action_helpers_test COMMAND device_action_helpers_test)
 
 add_executable(page_timer_commands_test page_timer_commands_test.cpp
@@ -1930,6 +1935,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   target_link_libraries(page_native_scene_test PRIVATE lvgl::lvgl)
   add_test(NAME page_native_scene_test COMMAND page_native_scene_test)
   add_test(NAME page_native_card_taps_test COMMAND page_native_scene_test --card-taps)
+  add_test(NAME page_native_light_sliders_test COMMAND page_native_scene_test --light-sliders)
   add_test(NAME page_native_nested_navigation_test COMMAND page_native_scene_test --nested)
   add_test(NAME page_native_subpage_card_modes_test COMMAND page_native_scene_test --subpage-card-modes)
   add_test(NAME page_native_scene_p4_capacity_test COMMAND page_native_scene_test --maximum-p4)

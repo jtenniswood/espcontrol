@@ -1,6 +1,6 @@
 #pragma once
 
-#include "page_renderer_runtime.h"
+#include "page_card_tap.h"
 
 namespace espcontrol::pages {
 // Match interactiveCard in the editor. A stored ID by itself never authorizes
@@ -18,7 +18,8 @@ inline bool tap_card_type(std::string_view type, std::string_view mode, std::str
   return false;
 }
 
-inline void ha_send_card_tap(const PageStore &store, PageBindingToken tap, const char *display) {
+inline void ha_send_card_tap(const PageStore &store, PageCardTap event, const char *display) {
+  const auto &tap = event.origin;
   if (!store.card_tap_events() || tap.back || tap.remote || !ha_api_available()) return;
   const auto *page = store.page({tap.configuration, tap.page});
   if (!page || !page->includes_runtime_card(tap.card)) return;
@@ -37,7 +38,8 @@ inline void ha_send_card_tap(const PageStore &store, PageBindingToken tap, const
       entity.find('.', dot + 1) == std::string_view::npos &&
       entity.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.") == std::string_view::npos;
   esphome::api::HomeassistantActionRequest request;
-  if (!ha_action_begin(request, "esphome.card_tapped", true, 6 + has_entity)) return;
+  if (!ha_action_begin(request, "esphome.card_tapped", true, 7 + has_entity +
+      (event.previous_state != nullptr) + (event.requested_state != nullptr))) return;
   const std::string id = "card_" + key;
   const std::string slot = std::to_string(card->slot);
   const auto *owner = store.card(page->owner);
@@ -48,6 +50,9 @@ inline void ha_send_card_tap(const PageStore &store, PageBindingToken tap, const
   ha_action_add_data(request, "label", field(CardField::LABEL));
   ha_action_add_data(request, "page", title.empty() ? std::string_view("Subpage") : title);
   ha_action_add_data(request, "slot", slot.c_str());
+  ha_action_add_data(request, "interaction", event.interaction);
+  if (event.previous_state) ha_action_add_data(request, "previous_state", event.previous_state);
+  if (event.requested_state) ha_action_add_data(request, "requested_state", event.requested_state);
   if (has_entity) ha_action_add_data(request, "entity_id", entity);
   ha_action_send(request);
 }
