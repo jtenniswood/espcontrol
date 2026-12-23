@@ -120,7 +120,17 @@ def _validate_gpio_relay_pins(config):
     return config
 
 
-CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _validate_gpio_relay_pins, _consume_endpoint_socket)
+def _validate_sdk_version(config):
+    from .sdk_compatibility import check_sdk_version
+
+    try:
+        check_sdk_version(Version.parse(__version__))
+    except ValueError as error:
+        raise cv.Invalid(str(error)) from error
+    return config
+
+
+CONFIG_SCHEMA = cv.All(CONFIG_SCHEMA, _validate_sdk_version, _validate_gpio_relay_pins, _consume_endpoint_socket)
 
 
 @coroutine_with_priority(CoroPriority.FINAL)
