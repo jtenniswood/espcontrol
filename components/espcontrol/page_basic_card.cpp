@@ -261,6 +261,8 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     if (out.entity.substr(0, 6) == "light.") set_light_icons();
     out.text_overlay=!out.sensor.empty()&&precision=="text";
     out.kind=out.entity.empty()?BasicCardKind::EMPTY:BasicCardKind::TOGGLE;
+    out.light_hold = admission::light_switch_controls(stored_type, out.entity, options)
+                         ? LightHoldAction::CONTROLS : LightHoldAction::NONE;
   } else if (type == "sensor") {
     if (out.sensor == "local") {
       out.kind = out.entity.empty()    ? BasicCardKind::EMPTY

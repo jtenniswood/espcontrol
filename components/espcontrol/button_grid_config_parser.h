@@ -226,6 +226,11 @@ inline void retain_additional_card_supporting_information(
     std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
     const std::string &original) {
   const auto mode = additional_card_supporting_information(type, sensor, precision, original);
+  if (type == "light_switch") {
+    const auto hold = cfg_option_value(original, "light_hold");
+    if (hold == "controls" || card_runtime_light_control_tab_valid(hold))
+      options += (options.empty() ? "" : ",") + std::string("light_hold=") + hold;
+  }
   if ((type == "vacuum" || type == "lawn_mower") && robot_battery_entity(options).empty()) {
     const auto battery = robot_battery_entity(original);
     if (!battery.empty()) options += (options.empty() ? "" : ",") + std::string("battery_entity=") + battery;

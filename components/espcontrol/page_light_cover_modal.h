@@ -2,6 +2,7 @@
 
 // Include after the legacy light/cover UI helpers, as part of button_grid.h.
 #include "page_legacy_modal_port.h"
+#include "page_modal_admission.h"
 
 namespace espcontrol::pages {
 struct PageControlModalEnvironment {
@@ -19,6 +20,8 @@ struct PageLightModalFamily {
   static constexpr const char *tag="light panel setup";
   static LightModalLifetime &lifetime(){return light_modal_lifetime();}
   static bool matches(const PageStore &store,const CardDefinition &card) {
+    if (admission::light_switch_controls(store.field(card, CardField::TYPE), store.field(card, CardField::ENTITY),
+                                         store.field(card, CardField::OPTIONS))) return true;
     return espcontrol::cards::context_for(std::string(store.field(card,CardField::TYPE)),
       std::string(store.field(card,CardField::SENSOR))).runtime.driver==espcontrol::card_runtime::CardDriverId::LIGHT_CONTROL;
   }

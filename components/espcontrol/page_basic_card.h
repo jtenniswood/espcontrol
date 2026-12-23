@@ -113,7 +113,9 @@ struct BasicCardDefinition {
     bool escaped_newlines;
     LightHoldAction light_hold;
   };
-  bool has_light_hold() const { return kind == BasicCardKind::LIGHT && light_hold != LightHoldAction::NONE; }
+  bool has_light_hold() const {
+    return (kind == BasicCardKind::LIGHT || kind == BasicCardKind::TOGGLE) && light_hold != LightHoldAction::NONE;
+  }
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.

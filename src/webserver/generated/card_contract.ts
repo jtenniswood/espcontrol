@@ -2643,6 +2643,21 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         ],
         "defaultValue": "off",
         "omitDefault": true
+      },
+      {
+        "name": "light_hold",
+        "label": "Long press action",
+        "kind": "choice",
+        "values": [
+          "none",
+          "controls",
+          "power",
+          "brightness",
+          "temperature",
+          "color"
+        ],
+        "defaultValue": "none",
+        "omitDefault": true
       }
     ],
     "label": "Lights",
@@ -2684,7 +2699,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       },
       "unknownOptions": "drop",
       "canonicalOptionOrder": [
-        "supporting_information"
+        "supporting_information",
+        "light_hold"
       ]
     },
     "default": {

@@ -166,7 +166,7 @@ struct Fixture {
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
   }
-  struct InputEpochs { bool toggle; };
+  struct InputEpochs { bool toggle, light_switch; };
   Fixture(const DeviceUiLimits& limits, InputEpochs input) {
     PanelConfigWriter w(document.data(), document.size());
     assert(w.begin() == PanelConfigStatus::OK);
@@ -182,7 +182,8 @@ struct Fixture {
       assert(w.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()), cards[i].size()) ==
              PanelConfigStatus::OK);
     const std::string child =
-        std::string("~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3D") +
+        std::string("~B,1,2,3,4,5|") + (input.light_switch ? "light_switch" : "light_control") +
+        ",light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3D" +
         (input.toggle ? "toggle" : "brightness") + "|cover,cover.input,Cover,Auto,Auto,modal,,"
         ",|fan_control,fan.input,Fan,Auto,Auto,,,,|fan_direction,fan.input,Direction,Auto,Auto,,,,|option_"
         "select,select.input,Option,Auto,Auto,,,,";
@@ -7514,8 +7515,8 @@ void confirmation_profile(const DeviceUiLimits& limits) {
 }
 
 template <size_t Slots>
-void input_epoch_case(const DeviceUiLimits& limits, bool toggle) {
-  Fixture fixture(limits, Fixture::InputEpochs{toggle});
+void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_switch = false) {
+  Fixture fixture(limits, Fixture::InputEpochs{toggle, light_switch});
   Arena arena;
   Subscriptions subscriptions;
   PageCardDependencies deps;
@@ -7607,12 +7608,15 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle) {
       auto* light = widgets[1].button;
       const auto toggles = actions.toggles, controls = actions.commands;
       const auto check_holds = [&](size_t count) {
-        assert(actions.commands == controls + 1);
-        assert(actions.toggles == toggles + (toggle ? count : 0));
+        assert(actions.commands == controls + (light_switch ? 0 : 1));
+        assert(actions.toggles == toggles + (light_switch ? 1 : 0) + (toggle ? count : 0));
         assert(actions.light_holds == (toggle ? 0 : count));
       };
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
-      lv_tick_inc(399);
+      lv_tick_inc(199);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_refr_now(lv_display_get_default());
+      lv_tick_inc(200);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
@@ -7653,7 +7657,7 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle) {
     lv_obj_update_layout(page);
     const auto cpp = cpp_allocations, meta = arena.allocations, retained = arena.live,
                lv_retained = lv_live_bytes, registrations = subscriptions.bindings.size();
-    for (int i = 0; i < (toggle ? 1 : 1000); ++i) {
+    for (int i = 0; i < (toggle || light_switch ? 1 : 1000); ++i) {
       const auto commands = actions.commands, toggles = actions.toggles;
       lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
       reconnect();
@@ -7682,6 +7686,7 @@ template <size_t Slots>
 void input_epoch_profile(const DeviceUiLimits& limits) {
   input_epoch_case<Slots>(limits, false);
   input_epoch_case<Slots>(limits, true);
+  input_epoch_case<Slots>(limits, false, true);
   std::printf(
       "%s: input epochs, light hold actions, HA stale clicks rejected, local input retained\n",
       limits.device_profile);

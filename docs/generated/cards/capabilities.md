@@ -33,7 +33,7 @@ This generated reference lists stable setup facts from the shared card contract.
 | Gate | gate | cover | Yes | Own picker item | Interaction: default, open, close, stop; Display: label, status | Visible |
 | Internal Switches | internal | None | Yes | Own picker item | Supporting Information: off, status; Mode: switch, push | Visible |
 | Lights | light_brightness | light | Yes | Own picker item | Supporting Information: show, off | Visible |
-| Lights | light_switch | light | Yes | Lights (light_brightness) | Supporting Information: off, status | Visible |
+| Lights | light_switch | light | Yes | Lights (light_brightness) | Supporting Information: off, status; Long press action: none, controls, power, brightness, temperature, color | Visible |
 | Lights | light_temperature | light | Yes | Lights (light_brightness) | Supporting Information: show, off | Visible |
 | Lights | light_control | light | Yes | Lights (light_brightness) | Supporting Information: off, brightness, temperature, power; Long press action: none, toggle, controls, power, brightness, temperature, color; Visible Tabs: power, brightness, temperature, color | Hidden |
 | Lock | lock | lock | Yes | Own picker item | Supporting Information: off, status; Type: default, lock, unlock | Visible |

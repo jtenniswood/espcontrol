@@ -64,6 +64,9 @@ void test_light_hold_tabs() {
   assert(light_control_card_options_normalized("light_hold=none").empty());
   assert(light_control_card_options_normalized("light_hold=toggle") == "light_hold=toggle");
   assert(light_control_card_options_normalized("light_hold=controls") == "light_hold=controls");
+  auto saved = parse_cfg("light.room;Lamp;Auto;Auto;;;light_switch;;supporting_information=status,light_hold=brightness");
+  assert(saved.options == "supporting_information=status,light_hold=brightness");
+  assert(parse_cfg("light.room;Lamp;Auto;Auto;;;light_switch;;light_hold=toggle").options.empty());
   LightControlCtx ctx;
   ctx.light_held = true;
   for (const auto &item : {std::pair{"power", LightControlTab::POWER},
@@ -211,8 +214,9 @@ struct Arena:PageArenaAllocator {
   void release(void *p,size_t size)override{assert(live.at(p)==size);live.erase(p);std::free(p);}
 };
 struct Fixture {
- explicit Fixture(uint32_t generation=17){const auto &limits=DEVICE_UI_PROFILES[8];PanelConfigWriter writer(document.data(),document.size());assert(writer.begin()==PanelConfigStatus::OK);assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
- const char *cards[]={"light.room;Lamp;Auto;Auto;;;light_control;0;","cover.room;Blind;Auto;Auto;modal;;cover;0;"};
+ explicit Fixture(uint32_t generation=17, bool light_switch=false){const auto &limits=DEVICE_UI_PROFILES[8];PanelConfigWriter writer(document.data(),document.size());assert(writer.begin()==PanelConfigStatus::OK);assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
+ const char *cards[]={light_switch ? "light.room;Lamp;Auto;Auto;;;light_switch;;light_hold=controls" :
+                                      "light.room;Lamp;Auto;Auto;;;light_control;0;","cover.room;Blind;Auto;Auto;modal;;cover;0;"};
  for(size_t i=0;i<2;++i)assert(writer.append_button(i+1,reinterpret_cast<const uint8_t *>(cards[i]),std::strlen(cards[i]))==PanelConfigStatus::OK);
  assert(writer.finish(&size)==PanelConfigStatus::OK);assert(PageStore::stage_v1(document.data(),size,limits,generation,storage.data(),storage.size(),&store)==PageStoreStatus::OK);}
  std::array<uint8_t,8192>document{};size_t size=0;alignas(std::max_align_t)std::array<uint8_t,32768>storage{};PageStore store;
@@ -221,7 +225,7 @@ void values(){auto &t=coordinator.transport();t.send("light.room","","on");t.sen
 // One dispatcher/runtime enforces one live panel across both families.
 
 static PageModalToken last_style_token{};
-void test_controls(){Fixture fixture,next(18);Arena arena;PageCardDependencies source;CoordinatorPageEntitySubscriptions subscriptions(coordinator,16);
+void test_controls(bool light_switch=false){Fixture fixture(17,light_switch),next(18);Arena arena;PageCardDependencies source;CoordinatorPageEntitySubscriptions subscriptions(coordinator,16);
  {PageEntityStateRuntime state(source,arena,subscriptions,{64,64,8192});assert(state.prepare(fixture.store));state.activate_prepared(fixture.store);values();
    bool styles = true;
    PageLightModalStyle style;
@@ -602,6 +606,7 @@ int main() {
   lv_timer_pause(lv_display_get_refr_timer(display));
   test_light_hold_tabs();
   test_controls();
+  test_controls(true);
   test_gesture_budget();
   test_deferred_titles();
   test_cover_sliders(display, 480, 480, modal::LayoutFamily::COMPACT_SQUARE, 96, 96);

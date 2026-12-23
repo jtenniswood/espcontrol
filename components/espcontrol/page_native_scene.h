@@ -1041,7 +1041,7 @@ private:
       const auto type=active().field(card,CardField::TYPE);
       const auto configured=type=="alarm" || type=="alarm_action"
         ? PageAlarmStateRuntime::effective_entity(active(),id) : active().field(card,CardField::ENTITY);
-      if(configured!=entity)return false;
+      if(configured!=entity || type=="light_switch")return false;
       const auto kind=modals_.runtime().card_kind({active().generation(),id});
       return kind!=ControlModalKind::NONE && kind!=ControlModalKind::SWITCH_CONFIRMATION;
     });

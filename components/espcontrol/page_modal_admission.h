@@ -64,6 +64,12 @@ inline int hex_digit(char value) {
   return -1;
 }
 
+inline bool light_switch_controls(std::string_view type, std::string_view entity, std::string_view options) {
+  if (type != "light_switch" || entity.size() <= 6 || entity.substr(0, 6) != "light.") return false;
+  const auto hold = encoded_option(options, "light_hold");
+  return hold == "controls" || contains(hold, CARD_CONTRACT_LIGHT_CONTROL_TABS);
+}
+
 inline bool light_hold_toggle(std::string_view entity, std::string_view options) {
   return entity.size() > 6 && entity.substr(0, 6) == "light." && encoded_option(options, "light_hold") == "toggle";
 }
