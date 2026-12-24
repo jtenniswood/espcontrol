@@ -414,7 +414,7 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     ParsedCfg saved;
     saved.options = options;
     const auto config = power::decode_config_v1(saved);
-    out.power = {config.installed_components, config.invert_grid, config.invert_battery, power::summary_index(config.summary)};
+    out.power = {config.installed_components, config.invert_grid, config.invert_battery, power::summary_index(config.summary), false};
     // Reuse the numeric card's unused text mapping slots. The page arena
     // owns the decoded strings, so live updates never parse options.
     if (!copy(config.solar_entity, out.text_input) || !copy(config.grid_entity, out.text_output) ||
@@ -1479,8 +1479,11 @@ static BasicCardState read_basic_card_base(
   if (card.kind == BasicCardKind::POWER) {
     using namespace power;
     const auto summary = card.power.summary;
+    const bool compact = card.power.compact;
     const auto frame = [&](const char *name) { return energy_frame(state, handle, card.sensor, name); };
     result.label = card.label.empty() ? basic_card_default_label(card, translate) : card.label;
+    if (compact && summary == SELF && result.label == "Self-sufficiency")
+      result.label = espcontrol_i18n("Self-supply");
     result.numeric = true;
     std::strcpy(result.number, "--");
     if (summary <= BATTERY) {
@@ -1490,21 +1493,28 @@ static BasicCardState read_basic_card_base(
               {card.power.invert_grid, card.power.invert_battery}, card.power.installed});
       const auto reading = flow.nodes[summary];
       result.unit = format_watts(reading, result.number, sizeof(result.number));
-      if (summary == HOME) flow.format_secondary(result.text, sizeof(result.text));
+      if (summary == HOME) {
+        if (compact && (flow.grid_status == Status::IMPORTING || flow.grid_status == Status::EXPORTING))
+          std::snprintf(result.text,sizeof(result.text),"%s",status_text(flow.grid_status));
+        else flow.format_secondary(result.text, sizeof(result.text));
+      }
       if (summary == GRID || summary == BATTERY) {
         const char *status = status_text(summary == GRID ? flow.grid_status : flow.battery_status);
         std::snprintf(result.text, sizeof(result.text), "%s", status);
         if (summary == BATTERY) {
           if (card.sensor.empty()) soc = read_power_measurement(state, handle, card.text_output_2, Node::BATTERY, true);
           if (soc.valid()) {
-            if (reading.valid()) std::snprintf(result.text, sizeof(result.text), "%s · %s %s",
-                status, result.number, result.unit.data());
+            if (reading.valid() && compact && flow.battery_status != Status::IDLE)
+              std::snprintf(result.text, sizeof(result.text), "%s %s %s", result.number, result.unit.data(),
+                  espcontrol_i18n(flow.battery_status == Status::CHARGING ? "in" : "out"));
+            else if (reading.valid() && !compact)
+              std::snprintf(result.text, sizeof(result.text), "%s · %s %s", status, result.number, result.unit.data());
             std::snprintf(result.number, sizeof(result.number), "%.0f", soc.value);
             result.unit = "%";
           }
         }
       }
-      if (!card.sensor.empty() && (summary == SOLAR || !reading.valid())) {
+      if (!card.sensor.empty() && (summary == SOLAR || (compact && summary == HOME) || !reading.valid())) {
         // A configured energy counter need not have a matching power meter.
         // Keep daily fallback readings visibly distinct from instantaneous W.
         const auto day = fields<10>(frame("energy_today"));
@@ -1514,8 +1524,9 @@ static BasicCardState read_basic_card_base(
           result.unit = "kWh";
           std::snprintf(result.text, sizeof(result.text), "%s", espcontrol_i18n(
               summary == GRID ? "Imported today" : summary == BATTERY ? "Charged today" : "Today"));
-        } else if (today.valid() && summary == SOLAR)
-          std::snprintf(result.text, sizeof(result.text), "%.1f kWh · %s", today.value, espcontrol_i18n("Today"));
+        } else if (today.valid() && (summary == SOLAR || summary == HOME)) {
+          std::snprintf(result.text, sizeof(result.text), "%s %.1f kWh", espcontrol_i18n("Today"), today.value);
+        }
       }
     } else if (summary == COST) {
       const auto money = fields<5>(frame("energy_cost"));
@@ -1523,7 +1534,7 @@ static BasicCardState read_basic_card_base(
       if (currency_code(money[0]) && buy.valid() && sell.valid()) {
         std::snprintf(result.number, sizeof(result.number), "%.2f", buy.value - sell.value);
         result.unit = money[0];
-        if (previous.valid()) std::snprintf(result.text, sizeof(result.text), "%s · %.2f",
+        if (previous.valid()) std::snprintf(result.text, sizeof(result.text), compact ? "%s %.2f" : "%s · %.2f",
             espcontrol_i18n("Yesterday"), previous.value);
       }
     } else {
