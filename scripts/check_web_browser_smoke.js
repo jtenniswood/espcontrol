@@ -7670,6 +7670,80 @@ async function assertTimerEntityValidation(page) {
     !document.querySelector(".sp-settings-overlay.sp-visible"));
 }
 
+async function assertEnergyDiscovery(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  try {
+    await installRoutes(context, testCase.slug);
+    const sensor = (id, name, unit, device_class = "power") =>
+      ({ entity_id: "sensor." + id, name, unit, device_class, domain: "sensor", available: true });
+    const pages = [
+      [sensor("solar_power", "Solar production", "kW"), sensor("grid_power", "Grid exchange", "W"),
+        sensor("battery_power", "Battery power", "W"), sensor("house_power", "Home consumption", "W")],
+      [sensor("battery_soc", "Battery level", "%", "battery"), sensor("grid_import", "Grid import", "W"),
+        sensor("solar_today", "Solar today", "kWh", "energy"), sensor("water", "Water today", "L", "water"),
+        sensor("low_carbon", "Low-carbon energy", "Wh", "energy")],
+    ];
+    let fail = false;
+    await context.route("**/api/v1/ha/entities/search?*", route => {
+      const params = new URL(route.request().url()).searchParams;
+      if (fail) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+      if (!params.has("request_id"))
+        return route.fulfill({ json: { status: "pending", request_id: params.get("cursor") === "4" ? 2 : 1 } });
+      const index = Number(params.get("request_id")) - 1;
+      return route.fulfill({ json: { protocol_version: 1, entities: pages[index], next_cursor: index ? null : 4 } });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    const posts = [];
+    page.on("request", request => { if (request.method() === "POST") posts.push(postRecord(request.url())); });
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await page.evaluate(events => window.__seedEspState(events), seededEvents().concat({ id: "text-button_order", state: "" }));
+    const add = page.locator(".sp-main .sp-empty-cell").first();
+    const discover = page.getByRole("button", { name: "Discover energy cards" });
+    const save = page.locator(".sp-settings-modal .sp-save-btn");
+    const review = page.getByRole("button", { name: "Review Power card" });
+    const written = () => posts.filter(record => /^button[ _]\d+[ _]config$/i.test(record.name));
+    await add.click();
+    await discover.click();
+    await review.waitFor();
+    assert.equal(await page.locator(".sp-energy-row").count(), 9);
+    assert.equal(await page.locator(".sp-energy-tiles").getByText("Grid exchange").count(), 1);
+    if (process.env.ESPCONTROL_POWER_SCREENSHOTS) {
+      fs.mkdirSync(process.env.ESPCONTROL_POWER_SCREENSHOTS, { recursive: true });
+      await page.locator(".sp-settings-modal").screenshot({ path: path.join(process.env.ESPCONTROL_POWER_SCREENSHOTS, "energy-" + testCase.slug + ".png") });
+    }
+    await review.click();
+    assert.equal(await page.locator("#sp-inp-power-entity").inputValue(), "sensor.house_power");
+    assert.equal(written().length, 0);
+    await save.click();
+    await page.locator(".sp-settings-overlay").waitFor({ state: "hidden" });
+    for (const value of ["sensor.house_power", "solar_entity=sensor.solar_power", "grid_entity=sensor.grid_power",
+      "battery_entity=sensor.battery_power", "battery_soc_entity=sensor.battery_soc"])
+      assert(written().some(record => record.value.includes(value)), value);
+    await add.click();
+    fail = true;
+    await discover.click();
+    await page.getByText(/Couldn’t finish reading/).waitFor();
+    await page.getByRole("button", { name: "All cards", exact: true }).click();
+    fail = false;
+    await discover.click();
+    await review.waitFor();
+    await page.getByRole("button", { name: "Energy", exact: true }).click();
+    assert.equal(await page.locator(".sp-energy-row").count(), 2);
+    await page.getByRole("button", { name: "Utilities", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Filter energy sensors" }).fill("water");
+    assert.equal(await page.locator(".sp-energy-row").count(), 1);
+    await page.locator(".sp-energy-row").press("Enter");
+    assert.equal(await page.locator("#sp-inp-unit").inputValue(), "L");
+    await save.click();
+    await page.locator(".sp-settings-overlay").waitFor({ state: "hidden" });
+    assert(written().some(record => record.value.split(";").slice(4, 7).join(";") === "sensor.water;L;sensor"), JSON.stringify(written()));
+    console.log("Energy discovery passed: " + testCase.slug);
+  } finally { await context.close(); }
+}
+
 async function assertPowerDashboard(browser, testCase) {
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, testCase.slug);
@@ -11915,6 +11989,10 @@ async function assertEditableClockBar(browser, testCase) {
       console.log("Entity picker saves IDs, displays entity and device names, and loads all pages automatically.");
       return;
     }
+    if (process.env.ESPCONTROL_ENERGY_ONLY === "1") {
+      for (const testCase of ACTIVE_CASES) await assertEnergyDiscovery(browser, testCase);
+      return;
+    }
     if (process.env.ESPCONTROL_POWER_ONLY === "1") {
       for (const testCase of ACTIVE_CASES) await assertPowerDashboard(browser, testCase);
       console.log("Power configurator browser checks passed.");
@@ -12135,6 +12213,7 @@ async function assertEditableClockBar(browser, testCase) {
     if (editorCase) {
       await assertConfiguratorEfficiency(browser, editorCase);
       await assertEntityPickerSavesIds(browser, editorCase);
+      await assertEnergyDiscovery(browser, editorCase);
       await assertClimateModalTabOrder(browser, editorCase);
     }
     await assertAiLayoutAccessSettings(browser, ACTIVE_CASES[0]);

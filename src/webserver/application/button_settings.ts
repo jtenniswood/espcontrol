@@ -1,3 +1,6 @@
+import { energyPickerEntry } from "./energy_picker";
+import type { EntityCatalogClient } from "./entity_catalog";
+import type { EnergyDraft } from "../model/energy_discovery";
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { powerConfigSizeError } from "../model/power_card";
 import { state } from "../state/app_instance";
@@ -69,6 +72,7 @@ export function createButtonSettingsFeature(
     preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
+    catalog?: EntityCatalogClient,
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -620,7 +624,7 @@ export function createButtonSettingsFeature(
             });
             draft.autoSelectedButton = null;
         }
-        function selectCardType(this: any, newType?: any) {
+        function selectCardType(this: any, newType?: any, preset?: EnergyDraft) {
             if (!isNewDraft)
                 return;
             var pickerType: any = newType;
@@ -642,6 +646,7 @@ export function createButtonSettingsFeature(
             var td: any = cardRegistry.definitions[newType];
             if (td && td.onSelect && !keepMediaEntity)
                 td.onSelect(b);
+            if (preset) Object.assign(b, preset);
             if (pickerType === "media_control") {
                 b.sensor = "cover_art";
                 b.label = "Cover Art";
@@ -794,6 +799,15 @@ export function createButtonSettingsFeature(
                 if (settingsModal)
                     settingsModal.classList.add("sp-card-chooser-open");
                 title.textContent = "Choose a card";
+                if (catalog && ["power", "sensor"].every(key => typeOpts.some((opt: CardPickerOption) => opt.key === key && !opt.disabled))) {
+                    panel.appendChild(energyPickerEntry(panel, title, catalog, () => {
+                        renderButtonSettings();
+                        container.querySelector(".sp-energy-action")?.focus();
+                    }, preset => {
+                        if (panel.isConnected && state.settingsDraft && state.settingsDraft.key === draftKey && !state.settingsDraft.typeSelected)
+                            selectCardType(preset.type, preset);
+                    }));
+                }
                 panel.appendChild(renderCardTypeList(typeOpts));
                 container.appendChild(panel);
                 return;
