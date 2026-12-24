@@ -65,11 +65,24 @@ static double weight(int s, int d, int i, int j) {
 }
 
 int main() {
-  assert(ScanlineResampler::workspace_size(480, 640, 480) == 14400);
-  assert(ScanlineResampler::workspace_size(480, 480, 480) == 14400);
-  assert(ScanlineResampler::workspace_size(480, 1, 480) == 14400);
-  assert(ScanlineResampler::workspace_size(480, 240, 480) == 17280);
+  assert(ScanlineResampler::workspace_size(480, 640, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 480, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 1, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 240, 480) == 11520);
   assert(ScanlineResampler::workspace_size(0, 240, 480) == 0);
+
+  // Full brightness exercises the largest weighted sums, both sides of
+  // the compact accumulator limit, and the large-dimension fallback.
+  for (int sh : {65535, 65536, 70000}) {
+    assert(ScanlineResampler::workspace_size(1, sh, 1) == (sh <= 65535 ? 18u : 30u));
+    const auto white = resize(std::vector<ResampleColor>(sh, {255, 255, 255}), 1, sh, 1, 1, 1, 1);
+    assert(white[0].r == 255 && white[0].g == 255 && white[0].b == 255);
+  }
+  for (int ch : {32767, 32768, 35000}) {
+    assert(ScanlineResampler::workspace_size(1, 2, ch) == (ch <= 32767 ? 24u : 36u));
+    const auto white = resize({{255,255,255}, {255,255,255}}, 1, 2, 1, ch, 1, ch, 0, 0, true, false, true);
+    for (const auto &color : white) assert(color.r == 255 && color.g == 255 && color.b == 255);
+  }
 
   // Exhaust common normalization divisors and adversarial full-width inputs.
   ResampleDivider32 divider;

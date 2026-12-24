@@ -120,11 +120,11 @@ int main() {
    Decoder decoder(&image);
    image.fixed_width_ = image.fixed_height_ = 480;
    assert(decoder.set_size(640, 360) && decoder.prepare_filtered_resize(640, 360));
-   assert(image.decode_content_height_ == 272 && decoder.workspace_bytes() == 14400);
+   assert(image.decode_content_height_ == 272 && decoder.workspace_bytes() == 8640);
    image.resize_mode_ = ImageResizeMode::COVER;
    image.fixed_height_ = 240;
    assert(decoder.set_size(320, 320) && decoder.prepare_filtered_resize(320, 320));
-   assert(image.decode_content_height_ == 480 && decoder.workspace_bytes() == 17280);
+   assert(image.decode_content_height_ == 480 && decoder.workspace_bytes() == 11520);
    assert(allocations == 1);
  }
  assert(allocations == 0);
