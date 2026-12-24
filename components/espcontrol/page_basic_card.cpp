@@ -1504,10 +1504,18 @@ static BasicCardState read_basic_card_base(
           }
         }
       }
-      if (summary == SOLAR && !card.sensor.empty()) {
-        const auto today = metric(fields<10>(frame("energy_today"))[1]);
-        if (today.valid()) std::snprintf(result.text, sizeof(result.text), "%.1f kWh · %s",
-            today.value, espcontrol_i18n("Today"));
+      if (!card.sensor.empty() && (summary == SOLAR || !reading.valid())) {
+        // A configured energy counter need not have a matching power meter.
+        // Keep daily fallback readings visibly distinct from instantaneous W.
+        const auto day = fields<10>(frame("energy_today"));
+        const auto today = metric(day[summary == SOLAR ? 1 : summary == HOME ? 0 : summary == GRID ? 2 : 4]);
+        if (today.valid() && !reading.valid() && !(summary == BATTERY && soc.valid())) {
+          std::snprintf(result.number, sizeof(result.number), "%.2f", today.value);
+          result.unit = "kWh";
+          std::snprintf(result.text, sizeof(result.text), "%s", espcontrol_i18n(
+              summary == GRID ? "Imported today" : summary == BATTERY ? "Charged today" : "Today"));
+        } else if (today.valid() && summary == SOLAR)
+          std::snprintf(result.text, sizeof(result.text), "%.1f kWh · %s", today.value, espcontrol_i18n("Today"));
       }
     } else if (summary == COST) {
       const auto money = fields<5>(frame("energy_cost"));

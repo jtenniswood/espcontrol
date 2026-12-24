@@ -30,12 +30,34 @@ inline void power_ring_draw(lv_event_t *event) {
   }
 }
 
+inline void power_battery_direction(lv_event_t *event) {
+  auto &ui = power_flow_ui();
+  if (!ui.card || !ui.battery_arrow) return;
+  auto *object = ui.details[3];
+  lv_area_t box;
+  lv_obj_get_coords(object, &box);
+  const int x = (box.x1 + box.x2)/2, y = (box.y1 + box.y2)/2;
+  const int r = (box.y2-box.y1)/3;
+  const int dy = ui.battery_status == espcontrol::power::Status::CHARGING ? r : -r;
+  lv_draw_line_dsc_t arrow;
+  lv_draw_line_dsc_init(&arrow);
+  arrow.color = lv_obj_get_style_text_color(object,LV_PART_MAIN);
+  arrow.round_start = arrow.round_end = 1;
+  arrow.width = std::max(2,r/4);
+  arrow.p1 = {x,y+dy};
+  for (int side=-1; side<=1; ++side) {
+    arrow.p2 = {x+side*r*3/4, side ? y+dy/4 : y-dy};
+    lv_draw_line(lv_event_get_layer(event),&arrow);
+  }
+}
+
 // Only move the ten-pixel objects on active links. Modal teardown stops this
 // without having to cancel a timer or release a pending animation callback.
 inline void power_flow_animate(uint32_t now) {
   auto &ui = power_flow_ui();
   if (!ui.card || ui.tab || now - ui.tick < 80) return;
   ui.tick = now;
+  if (!lv_obj_is_visible(ui.area)) return;
   for (size_t i=0; i<7; ++i) {
     if (!ui.card->calculation.edge_active(static_cast<espcontrol::power::Edge>(i))) continue;
     const auto &p = ui.paths[i].points;
@@ -62,9 +84,28 @@ inline lv_color_t power_report_color(uint8_t id) {
                                              ui.card->display));
 }
 
-inline void power_history_draw(lv_event_t *event) {
+inline void power_report_draw(lv_event_t *event) {
   auto &ui = power_flow_ui();
-  if (!ui.card || ui.tab != 2) return;
+  if (!ui.card || !ui.tab || ui.tab == 3) return;
+  if (ui.tab == 1) {
+    // A single share bar links self-sufficiency with its grid complement.
+    const auto share = ui.card->report.today[6];
+    if (!share.valid()) return;
+    lv_area_t bounds;
+    lv_obj_get_coords(ui.report,&bounds);
+    const int left = bounds.x1+16, right = bounds.x2-16;
+    const int split = left + std::lround((right-left)*share.value/100);
+    for (int i=0; i<2; ++i) {
+      lv_draw_line_dsc_t part;
+      lv_draw_line_dsc_init(&part);
+      part.width = 6;
+      part.color = power_report_color(i ? 2 : 5);
+      part.p1 = {i ? split : left, bounds.y2-10};
+      part.p2 = {i ? right : split, bounds.y2-10};
+      if (part.p2.x > part.p1.x) lv_draw_line(lv_event_get_layer(event),&part);
+    }
+    return;
+  }
   const auto &week = ui.card->report.week;
   lv_area_t box;
   lv_obj_get_coords(ui.report,&box);
@@ -144,7 +185,8 @@ inline void power_report_refresh(bool restyle) {
     const char *names[] = {"Home","Solar","Imported","Exported","Charged","Discharged","Self-sufficiency","Low-carbon","Water","Gas"};
     const char *prices[] = {"Import cost","Export credit","Est. savings","Yesterday","Net today"};
     const uint8_t colors[] = {1,0,2,2,3,3,5,6,7,8};
-    const int row = height/(costs ? 3 : 5);
+    const int row = (height-(!costs && report.today[6].valid() ? 18 : 0))/(costs ? 3 : 5);
+    lv_obj_invalidate(ui.report);
     for (int i=0; i<(costs ? 5 : 10); ++i) {
       const int cell = costs && i == 4 ? w : w/2;
       const int x = (i%2)*cell, y = (i/2)*row+row/2;
@@ -191,6 +233,6 @@ inline bool power_report_create() {
   if (!ui.report) return false;
   lv_obj_remove_style_all(ui.report);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(ui.report,false);
-  lv_obj_add_event_cb(ui.report,power_history_draw,LV_EVENT_DRAW_MAIN,nullptr);
+  lv_obj_add_event_cb(ui.report,power_report_draw,LV_EVENT_DRAW_MAIN,nullptr);
   return true;
 }

@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 const { loadTypescriptTest } = require("./helpers/load_typescript_test");
-const { energyReading, powerDraft, sensorDraft, suggestFlow } = loadTypescriptTest("src/webserver/model/energy_discovery.ts");
+const { dashboardChoices, energyReading, powerDraft, sensorDraft, suggestFlow } = loadTypescriptTest("src/webserver/model/energy_discovery.ts");
 
 function read(id, unit, device_class, extras = {}) {
   return energyReading({ entity_id: "sensor." + id, domain: "sensor", available: true, unit, device_class, ...extras });
@@ -55,4 +55,21 @@ test("unsupported, hidden and disconnected sensors are excluded", () => {
   assert.equal(read("phone_battery", "%", "battery"), undefined);
   assert.equal(read("tank", "L", "volume"), undefined);
   assert.equal(read("solar", "W", "energy"), undefined);
+});
+
+test("Energy dashboard snapshots distinguish counters, zero watts and missing fields", () => {
+  const payload = {
+    entity_id: "sensor.kitchen_energy_dashboard",
+    energy_live: "1,,,,,,15",
+    energy_today: "1,13.5,34.7,0.768,15.1,10.5,3.2,94,0.762,277,1.82",
+    energy_cost: "1,GBP,2.40,0.93,1.80,1.96",
+  };
+  const choices = dashboardChoices(payload);
+  assert.deepEqual(choices.map(choice => choice.value),
+    ["13.50 kWh", "34.70 kWh", "0.77 kWh", "10.50 kWh", "1.47 GBP", "94%", "0.76 kWh", "277 L", "1.82 m³"]);
+  assert.equal(choices[2].detail, "Imported today");
+  assert.equal(dashboardChoices({ ...payload, energy_live: "1,0,0,0,0,0,15" })[0].value, "0 W");
+  assert.deepEqual(dashboardChoices({ ...payload, entity_id: "sensor.a,summary=gas" }), []);
+  assert.deepEqual(dashboardChoices({ ...payload, energy_live: "1,12,30", energy_today: "2,2,3",
+    energy_cost: "1,GBP,nan,0,,0" }), []);
 });

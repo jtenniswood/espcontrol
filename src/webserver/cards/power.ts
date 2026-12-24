@@ -55,6 +55,8 @@ export function registerPowerCardTypes(registry: CardRegistry, fields: Pick<Cont
         const next = powerSummaries.find(([id]) => id === summary.select.value);
         if (next && (!card.label || card.label === "Power Dashboard" || card.label === current?.[1])) {
           card.label = next[1];
+          const input = document.getElementById(helpers.idPrefix + "label") as HTMLInputElement | null;
+          if (input) input.value = card.label;
           helpers.saveField("label", card.label);
         }
         saveOption("summary", summary.select.value);

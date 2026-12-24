@@ -130,16 +130,24 @@ export function dashboardChoices(payload: unknown): EnergyChoice[] {
         Number((Math.abs(v)/1000).toFixed(2)) + " kW";
     const direction = (v: number, positive: string, negative: string) =>
         Math.abs(v) <= 1 ? "Idle" : v > 0 ? positive : negative;
-    if (mask && Number.isInteger(mask) && mask <= 15) {
+    function daily(id: string, label: string, index: number, detail: string) {
+        const value = today[index];
+        if (value != null && value >= 0) add(id, label, value.toFixed(2) + " kWh", detail);
+    }
+    if (mask && Number.isInteger(mask) && mask >= 2 && mask <= 15 && (mask & 2)) {
         if ((mask & 2) && home != null && home >= 0) add("home", "Home", watts(home), "Consumption now");
+        else daily("home", "Home", 0, "Today");
         if ((mask & 1) && solar != null && solar >= 0) add("solar","Solar",watts(solar),
             today[1] != null ? today[1].toFixed(1) + " kWh today" : "Generation now");
+        else if (mask & 1) daily("solar", "Solar", 1, "Today");
         if ((mask & 4) && grid != null) add("grid","Grid",watts(grid),direction(grid,"Importing","Exporting"));
+        else if (mask & 4) daily("grid", "Grid", 2, "Imported today");
         if (mask & 8) {
             const status = battery == null ? "Battery level" : direction(battery,"Discharging","Charging");
             if (level != null && level >= 0 && level <= 100)
                 add("battery","Battery",Math.round(level) + "%",status + (battery == null ? "" : " · " + watts(battery)));
             else if (battery != null) add("battery","Battery",watts(battery),status);
+            else daily("battery", "Battery", 4, "Charged today");
         }
     }
     if (buy != null && credit != null && currency && /^[A-Z]{3}$/.test(currency))

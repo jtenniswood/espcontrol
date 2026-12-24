@@ -136,7 +136,8 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_obj_t *dots[7]{}, *tabs[4]{}, *report = nullptr;
   uint32_t tick = 0;
   uint8_t tab = 0;
-  bool laying_out = false;
+  bool laying_out = false, battery_arrow = false;
+  espcontrol::power::Status battery_status = espcontrol::power::Status::UNAVAILABLE;
 };
 inline PowerFlowUi &power_flow_ui() { static PowerFlowUi ui; return ui; }
 inline const PowerFlowUi &power_flow_reset_value() {
@@ -342,6 +343,7 @@ inline void power_flow_layout() {
     }
     lv_obj_set_pos(ui.report, node_x, node_y);
     lv_obj_set_size(ui.report, width, height);
+    if (ui.tab) lv_obj_update_layout(ui.report);
     power_report_refresh(true);
   }
   lv_obj_set_size(ui.area, width, height);
@@ -377,8 +379,7 @@ inline void power_flow_layout() {
     lv_obj_set_height(ui.names[i], text_h);
     lv_obj_set_height(ui.values[i], value_h);
     lv_obj_set_height(ui.details[i], text_h);
-    if (i == 3 && ui.card->has_soc && ui.card->battery_soc.valid())
-      lv_obj_set_style_text_font(ui.details[i], display_icon_font(ui.card->display), LV_PART_MAIN);
+    if (i == 3 && ui.battery_arrow) lv_obj_set_width(ui.details[i],text_h);
     lv_obj_set_height(ui.detail_rows[i], text_h);
     lv_obj_set_style_text_color(ui.details[i], lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
     lv_obj_set_height(ui.headings[i], text_h);
@@ -423,11 +424,11 @@ inline std::string power_node_detail(const espcontrol::power::Calculation &calc,
   if (index == 3) return espcontrol::power::status_text(calc.battery_status);
   return {};
 }
-inline void power_flow_update_nodes(PowerFlowNodes &ui, PowerCardCtx *ctx) {
+inline void power_flow_update_nodes(PowerFlowUi &ui, PowerCardCtx *ctx) {
   if (!ui.nodes[0]) return;
   const auto &calc = ctx->calculation;
   for (size_t i = 0; i < 4; ++i) {
-    power_flow_set_visible(ui.nodes[i], !power_flow_ui().tab && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
+    power_flow_set_visible(ui.nodes[i], !ui.tab && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
     power_set_text(ui.values[i], calc.nodes[i].valid()
       ? power_reading_text(calc.nodes[i]) : "—");
     // Keep sidebar diagnostics intact; diagram invalid values use only a dash.
@@ -439,17 +440,18 @@ inline void power_flow_update_nodes(PowerFlowNodes &ui, PowerCardCtx *ctx) {
       if (available_soc)
         format_fixed_decimal(soc, sizeof(soc), ctx->battery_soc.value, 0);
       if (power_set_text(ui.soc, available_soc ? std::string(soc) + "%" : "")) lv_obj_invalidate(ui.nodes[3]);
-      const auto *font = available_soc ? display_icon_font(ctx->display) :
-          lv_obj_get_style_text_font(ui.names[i],LV_PART_MAIN);
-      if (font && font != lv_obj_get_style_text_font(ui.details[i],LV_PART_MAIN))
-        lv_obj_set_style_text_font(ui.details[i],font,LV_PART_MAIN);
-      if (available_soc && !detail.empty()) {
-        // Keep the percentage legible. An arrow conveys the battery direction
-        // in the circle while the sidebar spells it out.
-        detail = calc.battery_status == espcontrol::power::Status::CHARGING ? find_icon("Arrow Down") :
-                 calc.battery_status == espcontrol::power::Status::DISCHARGING ? find_icon("Arrow Up") : "";
-      }
       power_flow_set_visible(ui.soc, available_soc);
+      // Reserve a small arrow cell independent of each device's icon font.
+      const auto status = calc.battery_status;
+      const bool arrow = available_soc && calc.nodes[i].valid() &&
+          (status == espcontrol::power::Status::CHARGING || status == espcontrol::power::Status::DISCHARGING);
+      if (available_soc) detail.clear();
+      if (arrow != ui.battery_arrow || status != ui.battery_status) {
+        ui.battery_arrow = arrow;
+        ui.battery_status = status;
+        lv_obj_set_width(ui.details[i], arrow ? lv_obj_get_height(ui.details[i]) : LV_SIZE_CONTENT);
+        lv_obj_invalidate(ui.details[i]);
+      }
     }
     power_set_text(ui.details[i], detail);
   }
@@ -572,6 +574,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     if (ui.details[i]) lv_obj_set_width(ui.details[i], LV_SIZE_CONTENT);
     if (!ui.values[i] || !ui.details[i]) return false;
     if (i == 3) {
+      lv_obj_add_event_cb(ui.details[i],power_battery_direction,LV_EVENT_DRAW_MAIN,nullptr);
       // The whole combined third row shares the native muted text role.
       ui.soc = power_flow_label(ui.detail_rows[i], label_font);
       if (!ui.soc) return false;
@@ -669,6 +672,10 @@ inline void power_flow_open(PowerCardCtx *ctx) {
       espcontrol::cards::sensor_driver_apply_background(slot, palette);
     }
   }
+  if (ctx->integrated && std::none_of(ctx->calculation.nodes.begin(),ctx->calculation.nodes.end(),
+        [](const auto &r) { return r.valid(); }) &&
+      std::any_of(ctx->report.today.begin(),ctx->report.today.end(),[](const auto &r) { return r.valid(); }))
+    ui.tab = 1;
   if (ctx->integrated && !power_report_create()) { power_flow_hide(); return; }
   ui.status = power_flow_label(ui.shell.panel, label_font);
   if (!ui.status) { power_flow_hide(); return; }
@@ -701,6 +708,10 @@ inline void power_flow_open(PowerCardCtx *ctx) {
   }, LV_EVENT_DELETE, nullptr);
   power_flow_update(ctx);
   power_flow_layout();
+  if (ui.tab) {
+    lv_obj_update_layout(ui.report);
+    power_report_refresh(true);
+  }
   // Bindings start with compile-time Dark. Record the active palette after all
   // native slots exist so a view opened in Light also refreshes on Light->Dark.
   apply_current_theme();

@@ -73,7 +73,7 @@ class PagePowerModalPort final : public PageModalPort {
   }
   void update(void *pointer, PageModalToken) override {
     auto &record = *static_cast<Record *>(pointer);
-    if (visible(pointer)) power_flow_animate(lv_tick_get());
+    if (visible(pointer) && !power_flow_ui().tab) power_flow_animate(lv_tick_get());
     const auto revision = graph_.revision();
     if (record.seen == revision) return;
     if (!graph_.changed_since(record.handle, record.seen)) {

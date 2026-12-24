@@ -272,6 +272,7 @@ struct CardPalette{bool has_sensor_color=false;uint32_t surface_sensor_val=0;};
 // @production_helpers
 inline bool apply_subpage_back_colors(lv_obj_t *o,const std::string&,const DisplayProfile&){apply_button_colors(o,true,theme.surface_card,true,theme.surface_card);return true;}
 
+bool lv_obj_is_visible(lv_obj_t *obj) {return !(obj->flags&LV_OBJ_FLAG_HIDDEN);}
 int lv_obj_get_child_count(lv_obj_t *obj) {return lv_obj_get_child_cnt(obj);}
 void lv_obj_set_style_pad_top(lv_obj_t *,int,int){}
 #include "button_grid_power.h"
@@ -668,6 +669,8 @@ int main() {
   send(view_ui.tabs[1],LV_EVENT_CLICKED);
   assert(view_ui.tab==1&&view_ui.area->flags&LV_OBJ_FLAG_HIDDEN);
   assert(view_ui.report->children[1]->text=="13.00 kWh");
+  drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
+  assert(drawn_lines.size()==2);
   send(view_ui.tabs[2],LV_EVENT_CLICKED);
   drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
   assert(drawn_lines.size()==14);
