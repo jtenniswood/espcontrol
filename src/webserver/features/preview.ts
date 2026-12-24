@@ -246,7 +246,7 @@ export function cardTypePickerOptions(
       continue;
     }
     if (pickerKey && pickerKey !== typeKey) continue;
-    if (isSub && !allowInSubpage) continue;
+    if (isSub && (!allowInSubpage || typeKey === "subpage")) continue;
     if (definition.isAvailable && !definition.isAvailable({ isSub }) && selectedTypeKey !== typeKey) continue;
     options.push({ key: typeKey, label, disabled: false, ...cardTypePickerDetails(typeKey, label) });
   }

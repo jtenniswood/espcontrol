@@ -89,6 +89,33 @@ void subpage_presets(const DeviceUiLimits &limits) {
   assert(prepare_basic_card(text.store, 0, definition, &pool));
   assert(definition.opens_subpage() && definition.kind == BasicCardKind::TEXT);
   assert(definition.escaped_newlines);
+  assert(state.prepare(text.store));
+  state.activate_prepared(text.store);
+  subscriptions.send("input_text.warnings", "", R"(rain\n\nwind)");
+  assert(std::string_view(read_basic_card(definition, {17, 0}, state).text) == "Rain\n\nWind");
+
+  struct DetailCase {
+    const char *preset, *mode, *entity, *primary, *attribute, *reading, *expected;
+  };
+  for (const auto& test : std::initializer_list<DetailCase>{
+      {"lights", "brightness", "light.desk", "on", "brightness", "255", "100%"},
+      {"lights", "temperature", "light.desk", "on", "color_temp_kelvin", "3000", "3000 K"},
+      {"vacuum", "battery", "vacuum.flat", "cleaning", "battery_level", "54", "54%"},
+      {"lawn_mower", "battery", "lawn_mower.yard", "mowing", "battery_level", "78", "78%"},
+      {"cover", "tilt", "cover.desk", "open", "current_tilt_position", "65", "65% tilt"},
+      {"lock", "status", "lock.door", "locked", "", "", "Locked"},
+      {"media", "state", "media_player.room", "playing", "", "", "Playing"},
+  }) {
+    Fixture folder(limits, std::string(test.entity) + ";Room;;;indicator;;subpage;;subpage_kind=" +
+                   test.preset + ",supporting_information=" + test.mode);
+    assert(prepare_basic_card(folder.store, 0, definition, &pool) && definition.opens_subpage() && !definition.ha_input);
+    assert(state.prepare(folder.store));
+    state.activate_prepared(folder.store);
+    subscriptions.send(test.entity, "", test.primary);
+    if (*test.attribute) subscriptions.send(test.entity, test.attribute, test.reading);
+    const auto result = read_basic_card(definition, {17, 0}, state);
+    assert(result.label == "Room" && result.supporting_text() == test.expected);
+  }
 }
 
 void display_text() {
@@ -1887,6 +1914,31 @@ void weather_profile(const DeviceUiLimits &limits) {
   value = read_basic_card(definition, {17, 0}, state);
   assert(value.formatted_label && std::string_view(value.text) == "Partly Cloudy Night");
   assert(value.supporting_text() == "--");
+  for (const bool folder : {false, true}) {
+    Fixture combined(limits, folder
+        ? "weather.home;Local;;;indicator;;subpage;;supporting_information=temperature_humidity,subpage_kind=weather"
+        : "weather.home;;;;;;weather;;supporting_information=temperature_humidity");
+    assert(prepare_basic_card(combined.store, 0, definition) && state.prepare(combined.store));
+    assert(definition.opens_subpage() == folder);
+    state.activate_prepared(combined.store);
+    transport.send("weather.home", "", "sunny");
+    transport.send("weather.home", "temperature", "-2.50");
+    transport.send("weather.home", "temperature_unit", "°C");
+    assert(read_basic_card(definition, {17, 0}, state).supporting_text() == "-2.5 °C / --");
+    transport.send("weather.home", "humidity", "61");
+    value = read_basic_card(definition, {17, 0}, state);
+    assert(value.label == "Sunny" && value.supporting_text() == "-2.5 °C / 61 %");
+    transport.send("weather.home", "", "custom__condition");
+    value = read_basic_card(definition, {17, 0}, state);
+    assert(value.formatted_label && std::string_view(value.text) == "Custom Condition");
+    assert(value.supporting_text() == "-2.5 °C / 61 %");
+    transport.send("weather.home", "humidity", "101");
+    assert(read_basic_card(definition, {17, 0}, state).supporting_text() == "-2.5 °C / --");
+  }
+  Fixture week(limits, "weather.home;Local;;;indicator;;subpage;daily;subpage_kind=weather");
+  assert(prepare_basic_card(week.store, 0, definition) && definition.opens_subpage());
+  assert(basic_card_is_forecast(week.store, 0) == card_runtime_weather_forecast_supported());
+  assert((definition.kind == BasicCardKind::FORECAST) == card_runtime_weather_forecast_supported());
   Fixture empty(limits,";;;;;;weather;0;");assert(prepare_basic_card(empty.store,0,definition));assert(state.prepare(empty.store));state.activate_prepared(empty.store);value=read_basic_card(definition,{17,0},state);assert(value.label=="Cloudy");
   Fixture forecast(limits,"weather.home;;;;;;weather;daily;");
   if (card_runtime_weather_forecast_supported()) {

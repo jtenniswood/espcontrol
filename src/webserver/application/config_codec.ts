@@ -4,6 +4,7 @@ import { state } from "../state/app_instance";
 import * as EspControlModel from "../model";
 import {
     configOptionEnabled,
+    setConfigOption,
     configOptionValue,
     normalizedCardColorOptions,
     setConfigOptionValue,
@@ -58,12 +59,13 @@ import { entityValue } from "./entity_state";
 import type { CardRegistry } from "./card_registry";
 import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ConfigMediaOptionsFeature } from "./config_media_options";
-import type { ConfigImageOptionsFeature } from "./config_image_options";
+import { isWeatherRadarCard, type ConfigImageOptionsFeature } from "./config_image_options";
 import type { ConfigModalTabOptionsFeature } from "./config_modal_tab_options";
 import type { ConfigAccessClimateAlarmOptionsFeature } from "./config_access_climate_alarm_options";
 import type { ConfigConfirmationOptionsFeature } from "./config_confirmation_options";
 import {
     IMAGE_ICON_OPTION,
+    IMAGE_LABEL_OPTION,
     MEDIA_COVER_ART_OPTION,
     copyLargeNumbersOption,
 } from "./config_option_core";
@@ -204,7 +206,8 @@ export function createConfigCodecFeature(
         return cardIsWifiSharing(b) || cardSupportsMaxSize(b);
     }
     function cardSupportsMaxSize(this: any, b?: any) {
-        return !!(b && (b.type === "image" || (b.type === "sensor" && b.precision === "text") ||
+        const type = b?.type === "subpage" ? subpageKind(b) : b?.type;
+        return !!(b && (type === "image" || isWeatherRadarCard(b) || (type === "sensor" && b.precision === "text") ||
             (b.type === "media" && mediaEditorMode(b.sensor) === "cover_art")));
     }
     function cardSupportsSquareMaxSizes(this: any, b?: any) {
@@ -456,8 +459,21 @@ export function createConfigCodecFeature(
     }
     function normalizeSavedConfigSubpageFields(this: any, b?: any) {
         applySubpagePresetConfig(b);
+        if (subpageKind(b) === "weather") b.precision = normalizeWeatherCardMode(b.precision);
+        // Camera folders used to always show the label. An explicit opt-out
+        // distinguishes them from new Camera cards with a hidden label.
+        if (subpageKind(b) === "image" && configOptionValue(b.options, "image_label") !== "off")
+            b.options = setConfigOption(b.options, "image_label", true);
     }
     function normalizeSavedConfigSubpageOptions(this: any, options?: any, b?: any) {
+        const kind = subpageKind(b);
+        if (kind === "weather" || kind === "image") {
+            const image = kind === "image" || isWeatherRadarCard(b);
+            let display = image ? normalizeImageOptions(options, b.entity) : normalizeWeatherOptions(options, b);
+            if (kind === "image" && !configOptionEnabled(options, IMAGE_LABEL_OPTION))
+                display = setConfigOptionValue(display, IMAGE_LABEL_OPTION, "off");
+            return ["subpage_kind=" + kind, display].filter(Boolean).join(",");
+        }
         return normalizeSubpageOptions(options || "", b && b.sensor, b && b.precision);
     }
     function normalizeFlightsOptions(options: string): string {
@@ -681,7 +697,7 @@ export function createConfigCodecFeature(
             options = normalizeFlightsOptions(options);
         }
         else if (type === "subpage") {
-            options = normalizeSubpageOptions(options, sensor, precision);
+            options = normalizeSavedConfigSubpageOptions(options, b);
         }
         else if (type === "webhook") {
             var webhookButton: any = EspControlModel.cloneCardConfig(b || {});
@@ -1036,7 +1052,7 @@ export function createConfigCodecFeature(
         renderButtonSettings();
     }
     function canCreateSubpage(parent: number | null = state.editingSubpage): boolean {
-        return pageDepth(parent ?? 0) + 1 <= configPersistence.writableNavigationDepth();
+        return !parent && configPersistence.writableNavigationDepth() >= 1;
     }
     function enterChildSubpage(parent: number | null, slot: number) {
         return enterSubpage(childPageKey(parent ?? 0, slot));

@@ -53,7 +53,8 @@ inline std::string_view encoded_option(std::string_view options, std::string_vie
 // PageStore supplies normalized option values for the runtime and modal.
 inline bool daily_forecast(std::string_view type, std::string_view precision, std::string_view options) {
   return type == "weather_forecast" ||
-         (type == "weather" && (forecast_precision(precision) ||
+         ((type == "weather" || (type == "subpage" && encoded_option(options, "subpage_kind") == "weather")) &&
+          (forecast_precision(precision) ||
           (precision == "rainfall" && encoded_option(options, "rainfall_source") == "forecast")));
 }
 

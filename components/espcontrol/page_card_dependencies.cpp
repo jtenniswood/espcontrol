@@ -199,6 +199,7 @@ class CardEmitter {
         if (weather_metric_mode(config.precision) || config.precision == "rainfall")
           return (config.precision == "rainfall" && !config.unit.empty()) ||
                  pair(config.entity, "unit_of_measurement");
+        if (detail == "temperature_humidity") return attributes(config.entity, {"temperature", "temperature_unit", "humidity"});
         if (detail == "temperature" || detail == "apparent_temperature")
           return pair(config.entity, detail.c_str()) && pair(config.entity, "temperature_unit");
         if (detail == "humidity") return pair(config.entity, "humidity");
@@ -228,13 +229,16 @@ class CardEmitter {
             return pair(config.entity) && attributes(config.entity, {"friendly_name", "hvac_action",
                 "current_temperature", "temperature", "target_temp_low", "target_temp_high", "fan_mode", "preset_mode"});
           if (!friendly(config, config.entity) || !pair(config.entity)) return false;
+          if (detail == "battery") return pair(config.entity, "battery_level") && pair(robot_battery_entity(config.options));
+          if (detail == "brightness") return pair(config.entity, "brightness");
+          if (detail == "temperature") return attributes(config.entity, {"color_temp_kelvin", "color_mode"});
+          if (detail == "position") return pair(config.entity, "current_position");
+          if (detail == "tilt") return pair(config.entity, "current_tilt_position");
           if (kind == "climate") return pair(config.entity, "hvac_action");
           if (kind == "alarm" && starts(config.entity, "alarm_control_panel."))
             return pair(config.entity, "arm_mode");
           if (kind == "cover" && config.precision == "position" && starts(config.entity, "cover."))
             return pair(config.entity, "current_position");
-          if (kind == "image" && (starts(config.entity, "camera.") || starts(config.entity, "image.")))
-            return attributes(config.entity, {"entity_picture", "access_token"});
         }
         return true;
       case Driver::MEDIA_PLAY_PAUSE:
@@ -330,8 +334,8 @@ bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink 
         if (config.entity.empty()) config.entity=parent.entity;
         if (config.options.empty()) config.options=parent.options;
       }
-      if (subpage_card_preview_type(config.type, config.entity, config.sensor, config.options) == "sensor")
-        config.type = "sensor";
+      const auto preview = subpage_card_preview_type(config.type, config.entity, config.sensor, config.options);
+      if (!preview.empty() && preview != "climate") config.type = preview;
       if (!CardEmitter(sink,card_id,policy_.low_heap_media_control).emit(config,page_id!=0,aggregate)) return false;
     }
   }

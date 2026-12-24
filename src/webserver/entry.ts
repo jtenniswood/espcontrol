@@ -667,6 +667,8 @@ function composeApplicationContext(): ApplicationContext {
   const nativeTransfers = createNativePageTransfersFeature({
     native: nativePanelConfig, editor: () => nativePages, layout, api: requestApi, grid, shell,
     validate: (entries, target, moving) => {
+      if (target && entries.some(entry => entry.button.type === "subpage"))
+        throw new Error("Subpage cards can only be placed on the home screen.");
       let images = 0;
       const checkCard = (button: CardConfig, inSubpage: boolean) => {
         const definition = cards.definitions[button.type || ""];

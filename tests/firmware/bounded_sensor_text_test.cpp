@@ -37,6 +37,12 @@ int main() {
   assert(length == escaped.size() && std::string_view(output)[5] == '\\');
   espcontrol::pages::format_sensor_text(output, sizeof(output), escaped, 256, true);
   assert(std::string_view(output) == "First\nSecond");
+  for (const auto input : {R"(first\n\nsecond)", R"(first\n \nsecond)", R"(first\n_\nsecond)", "first\r\n\r\nsecond"}) {
+    espcontrol::pages::format_sensor_text(output, sizeof(output), input, 256, true);
+    assert(std::string_view(output) == "First\n\nSecond");
+  }
+  espcontrol::pages::format_sensor_text(output, 8, R"(a\n\n\nb)", 256, true);
+  assert(std::string_view(output) == "A\n\n\nB");
   const char exact[]={'p','r','e','_','w','a','s','h','X'};
   assert(espcontrol::pages::format_sensor_text(output,sizeof(output),{exact,8})==8&&std::strcmp(output,"Pre Wash")==0);
   assert(espcontrol::pages::format_sensor_text(output,sizeof(output),"a\xFF" "b")==2&&std::strcmp(output,"Ab")==0);

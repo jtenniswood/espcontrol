@@ -777,7 +777,7 @@ const sensorOptionSpecs = hooks.cardContractOptions("sensor");
 const sensorOptionByName = Object.fromEntries(sensorOptionSpecs.map((option) => [option.name, option]));
 assert.deepStrictEqual(
   Array.from(sensorOptionSpecs, (option) => option.name),
-  ["supporting_information", "large_numbers", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
+  ["supporting_information", "large_numbers", "escaped_newlines", "time_unit", "active_color", "threshold_colors", "color_rules", "state_labels", "state_input", "state_output", "state_input_2", "state_output_2"],
   "sensor option specs preserve current option order"
 );
 assert.strictEqual(sensorOptionByName.threshold_colors.label, "Threshold colours");
@@ -1657,6 +1657,13 @@ for (const [type, entity, sensor, unit, mode, otherOptions] of [
   ["lawn_mower", "lawn_mower.yard", "status", "", "off", ""],
   ["timer", "timer.office", "", "3", "finishes_at", ""],
   ["weather", "weather.home", "", "", "humidity", ""],
+  ["weather", "weather.home", "", "", "temperature_humidity", ""],
+  ["subpage", "weather.home", "indicator", "", "temperature_humidity", "subpage_kind=weather"],
+  ["subpage", "light.office", "indicator", "", "brightness", "subpage_kind=lights"],
+  ["subpage", "vacuum.office", "indicator", "", "battery", "subpage_kind=vacuum,battery_entity=sensor.battery"],
+  ["subpage", "cover.office", "indicator", "", "tilt", "subpage_kind=cover"],
+  ["subpage", "media_player.office", "indicator", "", "state", "subpage_kind=media"],
+  ["subpage", "camera.office", "indicator", "", "age", "subpage_kind=image,image_label,image_modal_refresh_mode=periodic"],
   ["media", "media_player.office", "position", "", "track_title", ""],
   ["image", "image.driveway", "", "", "image_age", "image_label"],
   ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],

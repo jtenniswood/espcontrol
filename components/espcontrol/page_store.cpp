@@ -140,9 +140,7 @@ class PageStoreBuilder {
       page.card_count = children.size();
       set_runtime_cards(page, limits);
       for (size_t child = 0; child < children.size(); ++child) {
-        // This is precisely the existing subpage-to-grid interpretation,
-        // including generated card normalization and compact field decoding.
-        set_card(cards[next_card++], parsed_cfg_from_subpage_btn(children[child]), child + 1);
+        set_card(cards[next_card++], children[child], child + 1);
       }
       ++next_page;
     }
@@ -211,11 +209,7 @@ class PageStoreBuilder {
     ParsedCfg saved{std::string(fields[0]),std::string(fields[1]),std::string(fields[2]),
       std::string(fields[3]),std::string(fields[4]),std::string(fields[5]),
       std::string(fields[6]),std::string(fields[7]),std::string(fields[8])};
-    if(child) {
-      SubpageBtn button{saved.entity,saved.label,saved.icon,saved.icon_on,saved.sensor,
-        saved.unit,saved.type,saved.precision,saved.options};
-      *parsed=parsed_cfg_from_subpage_btn(normalize_subpage_btn(std::move(button)));
-    } else *parsed=normalize_parsed_cfg(std::move(saved));
+    *parsed=normalize_parsed_cfg(std::move(saved));
     return true;
   }
 
