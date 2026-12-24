@@ -11,6 +11,7 @@ import type { HomeAssistantEntityPage, HomeAssistantEntityRecord } from "../mode
 export class UnsupportedEntityCatalogProtocolError extends Error {}
 
 export interface EntityCatalogClient {
+    energyDashboard?(signal: AbortSignal): Promise<unknown>;
     panelRoom(): Promise<string | null>;
     searchPage(query: string, domains?: string[], options?: EntityCatalogSearchOptions, cursor?: number): Promise<HomeAssistantEntityPage>;
     /** Search the HA catalog through the display's native ESPHome connection. */
@@ -173,5 +174,10 @@ export function createEntityCatalogClient(
         }
         return page;
     }
-    return { search, searchPage, panelRoom };
+    async function energyDashboard(signal: AbortSignal) {
+        const params = new URLSearchParams({ field: "energy_dashboard", limit: "1", cursor: "0" });
+        const page = await requestPage(params, 0, signal);
+        return "energy" in page ? page.energy : null;
+    }
+    return { search, searchPage, panelRoom, energyDashboard };
 }

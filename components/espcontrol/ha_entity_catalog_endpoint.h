@@ -334,7 +334,7 @@ class HaEntityCatalogHandler final
     const std::string field = request->arg("field").empty() ? "entity" : request->arg("field");
     const std::string area = request->arg("area");
     std::string device_id;
-    if (field == catalog_contract::PANEL_ROOM_FIELD) {
+    if (field == catalog_contract::PANEL_ROOM_FIELD || field == "energy_dashboard") {
       char mac[esphome::MAC_ADDRESS_BUFFER_SIZE];
       esphome::get_mac_address_into_buffer(mac);
       device_id = mac;
