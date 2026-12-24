@@ -11,9 +11,14 @@ static std::vector<ResampleColor> resize(const std::vector<ResampleColor> &sourc
                                        int sw, int sh, int cw, int ch,
                                        int tw, int th, int ox = 0, int oy = 0, bool fast = false, bool cached = false, bool bounded = false) {
   std::vector<ResampleColor> result(tw * th, {7, 11, 13});
-  std::vector<uint64_t> memory((ScanlineResampler::workspace_size(tw) + 7) / 8);
+  const int visible_width = std::min(tw, ox + cw) - std::max(0, ox);
+  const size_t bytes = ScanlineResampler::workspace_size(visible_width, sh, ch);
+  // Exercise the exact allocation, including cropped frames and odd widths.
+  std::vector<uint64_t> memory((bytes + 7) / 8 + 1, UINT64_MAX);
   ScanlineResampler scaler;
-  assert(scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), memory.size() * 8));
+  assert(bytes > 0);
+  assert(!scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), bytes - 1));
+  assert(scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), bytes));
   std::vector<ResampleAxis32> axes(tw);
   if (cached && scaler.fast_dimensions_supported())
     assert(scaler.cache_horizontal_axes(axes.data(), axes.size()));
@@ -43,6 +48,8 @@ static std::vector<ResampleColor> resize(const std::vector<ResampleColor> &sourc
       assert(fast ? scaler.push_row_fast(y, read, emit) : scaler.push_row(y, read, emit));
     }
   }
+  const auto *guard = reinterpret_cast<const uint8_t *>(memory.data()) + bytes;
+  for (size_t i = 0; i < sizeof(uint64_t); ++i) assert(guard[i] == 0xff);
   return result;
 }
 
@@ -58,6 +65,12 @@ static double weight(int s, int d, int i, int j) {
 }
 
 int main() {
+  assert(ScanlineResampler::workspace_size(480, 640, 480) == 14400);
+  assert(ScanlineResampler::workspace_size(480, 480, 480) == 14400);
+  assert(ScanlineResampler::workspace_size(480, 1, 480) == 14400);
+  assert(ScanlineResampler::workspace_size(480, 240, 480) == 17280);
+  assert(ScanlineResampler::workspace_size(0, 240, 480) == 0);
+
   // Exhaust common normalization divisors and adversarial full-width inputs.
   ResampleDivider32 divider;
   assert(!divider.configure(0));
