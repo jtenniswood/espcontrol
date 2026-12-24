@@ -122,7 +122,8 @@ bool card_background_text_on_image(lv_obj_t *object) {
   if (!runtime || runtime->widget_refs.empty()) return false;
   for (auto *parent = object; parent; parent = lv_obj_get_parent(parent)) {
     for (const auto &ref : runtime->widget_refs) {
-      if (ref.btn == parent && ref.widget && !lv_obj_has_flag(ref.widget, LV_OBJ_FLAG_HIDDEN)) return true;
+      if (ref.btn == parent && ref.widget &&
+          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ref.widget)) return true;
     }
   }
   return false;
@@ -193,7 +194,7 @@ void card_background_set_widget_source_hidden(
   image_card_set_widget_source(widget, image);
   // The shared image helper reveals its widget. Keep it hidden until its
   // decoded image is ready and the page containing it is active.
-  if (widget) lv_obj_add_flag(widget, LV_OBJ_FLAG_HIDDEN);
+  if (widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, true);
 }
 
 void card_background_release_download_slot(CardBackgroundImageCtx *ctx);
@@ -363,9 +364,10 @@ bool card_background_reveal_ready_widgets() {
     const auto &state = runtime.controller.resource(i);
     if (!state.active || !state.ready) continue;
     for (const auto &binding : runtime.contexts[i].bindings) {
-      if (!binding.active || !binding.widget || !lv_obj_has_flag(binding.widget, LV_OBJ_FLAG_HIDDEN) ||
+      if (!binding.active || !binding.widget ||
+          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(binding.widget) ||
           !card_background_widget_on_page(binding.btn, page)) continue;
-      lv_obj_clear_flag(binding.widget, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, false);
       lv_obj_invalidate(binding.btn);
       revealed = true;
     }
@@ -390,7 +392,7 @@ void card_background_handle_download_error(CardBackgroundImageCtx *ctx) {
   }
   for (auto &binding : ctx->bindings) {
     if (!binding.active) continue;
-    if (binding.widget) lv_obj_add_flag(binding.widget, LV_OBJ_FLAG_HIDDEN);
+    if (binding.widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, true);
   }
   card_background_reveal_ready_widgets();
 }
@@ -763,8 +765,8 @@ void apply_image(BtnSlot &s, const ParsedCfg &p,
 #else
   lv_obj_t *img = lv_img_create(s.btn);
 #endif
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_CLICKABLE);
-  lv_obj_clear_flag(img, LV_OBJ_FLAG_SCROLLABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(img, false);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(img, false);
   lv_obj_set_style_pad_all(img, 0, LV_PART_MAIN);
   lv_obj_set_style_border_width(img, 0, LV_PART_MAIN);
   // Image backgrounds stay solid even when the button changes state. Override
@@ -779,7 +781,7 @@ void apply_image(BtnSlot &s, const ParsedCfg &p,
     lv_obj_set_style_img_opa(img, LV_OPA_COVER, selector);
     lv_obj_set_style_img_recolor_opa(img, LV_OPA_TRANSP, selector);
   }
-  lv_obj_add_flag(img, LV_OBJ_FLAG_HIDDEN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(img, true);
   image_card_apply_tile_image_align(img);
   card_background_register_widget(s.btn, img, id);
 

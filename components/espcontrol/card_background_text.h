@@ -1,5 +1,7 @@
 #pragma once
 
+#include "lvgl_object_flags.h"
+
 // Called from LVGL's draw-task event, before dispatch. Render the shadow and
 // foreground from the same live label descriptor, so text, fonts, wrapping,
 // scrolling, visibility and geometry cannot drift between two label objects.
@@ -55,7 +57,7 @@ inline void card_background_text_event_cb(lv_event_t *event) {
 inline void card_background_bind_text_label(lv_obj_t *object, bool slider = false) {
   lv_obj_remove_event_cb(object, card_background_text_event_cb);
   if (!slider && lv_obj_check_type(object, &lv_label_class)) {
-    lv_obj_add_flag(object, LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SEND_DRAW_TASK_EVENTS>(object, true);
     lv_obj_add_event_cb(object, card_background_text_event_cb, LV_EVENT_DRAW_TASK_ADDED, nullptr);
   }
 }
