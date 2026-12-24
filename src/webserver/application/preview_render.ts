@@ -5,6 +5,8 @@ import { cardContractCard } from "../generated/card_contract";
 import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { PREVIEW_THEME_COLORS, defaultCardBackgroundColor, previewEffectiveTheme } from "../state/preview_theme";
 import { configOptionValue, cardActiveColor } from "../model/config_primitives";
+import { powerColor } from "../model/power_card";
+import { powerPreviewColor } from "../features/preview";
 import { sensorColorFallback } from "../model/sensor_threshold_colors";
 import { LOCAL_SENSOR_SOURCE } from "../features/sensor_card_mode_controller";
 import { PANEL_CONFIG_MAX_SLOT_COUNT } from "../model/panel_config";
@@ -320,6 +322,11 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 sensorBadge +
                     iconHtml +
                     labelHtml;
+            if (b.type === "power") {
+                const chosen = powerColor(b.options, configOptionValue(b.options, "summary") || "home");
+                const unit = btn.querySelector(".sp-sensor-unit");
+                if (chosen && unit) unit.style.color = powerPreviewColor(chosen, contrastBackground);
+            }
             // Offer renaming only when the preview displays a name that can be saved.
             if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
                 ((detail && b.type !== "weather") || previewHtmlValue(typePreview, "labelEditable", true))) {

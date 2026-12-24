@@ -1,7 +1,7 @@
 import type { CardRegistry } from "../application/card_registry";
 import { cardContractAllowInSubpage, cardContractCardLabel, cardContractDefaultConfig, cardContractHidden, cardContractOptions } from "../generated/card_contract";
 import { normalizeSavedConfigPower } from "../generated/saved_config_power";
-import { decodePowerCardConfigV1, normalizePowerOptions, validPowerEntity, powerSummaries } from "../model/power_card";
+import { decodePowerCardConfigV1, normalizePowerOptions, validPowerEntity, powerSummaries, requiresEnergyDashboard } from "../model/power_card";
 import { setConfigOption, setConfigOptionValue, preserveCardColorOptions } from "../model/config_primitives";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
 
@@ -41,7 +41,7 @@ export function registerPowerCardTypes(registry: CardRegistry, fields: Pick<Cont
         manual.hidden = !!helpers.entityValue(energy.input).trim();
         if (homeField) homeField.hidden = manual.hidden;
         for (const option of Array.from(summary.select.options as HTMLOptionsCollection))
-          option.disabled = !manual.hidden && powerSummaries.slice(4).some(([id]) => id === option.value);
+          option.disabled = !manual.hidden && requiresEnergyDashboard(option.value);
       };
       updateSource();
       helpers.requireField(energy.input, "Choose an Energy dashboard sensor.", undefined,
@@ -138,7 +138,7 @@ export function registerPowerCardTypes(registry: CardRegistry, fields: Pick<Cont
       return {
         buttonClass: "sp-power-card",
         iconHtml: fields.cardSensorPreviewHtml(card, helpers, "--",
-          id === "battery" && !batterySocEntity && !energyEntity ? "W" : unit, "sp-energy-" + id),
+          id === "battery" && !batterySocEntity && !energyEntity ? "W" : unit),
         labelHtml: fields.cardBadgeLabelHtml(helpers, card.label || "Power Dashboard", null,
           installedComponents & 12 ? "Unavailable" : ""),
       };

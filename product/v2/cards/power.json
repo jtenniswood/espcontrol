@@ -14,7 +14,8 @@
     {"name": "invert_battery", "label": "Invert Battery power sign", "kind": "flag", "omitDefault": true},
     {"name": "exclude_solar", "label": "Exclude Solar component", "kind": "flag", "omitDefault": true},
     {"name": "exclude_grid", "label": "Exclude Grid component", "kind": "flag", "omitDefault": true},
-    {"name": "exclude_battery", "label": "Exclude Battery component", "kind": "flag", "omitDefault": true}
+    {"name": "exclude_battery", "label": "Exclude Battery component", "kind": "flag", "omitDefault": true},
+    {"name": "rgb", "label": "Power colours", "kind": "text", "defaultValue": "", "omitDefault": true}
   ],
   "normalization": {
     "fields": {
@@ -29,7 +30,7 @@
       "options": {"policy": "hook", "hook": "normalize_power_options"}
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "energy_entity", "summary", "invert_grid", "invert_battery", "exclude_solar", "exclude_grid", "exclude_battery"],
+    "canonicalOptionOrder": ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "energy_entity", "summary", "invert_grid", "invert_battery", "exclude_solar", "exclude_grid", "exclude_battery", "rgb"],
     "optionHook": "normalize_power_options"
   },
   "default": {

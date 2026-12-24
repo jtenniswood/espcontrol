@@ -102,8 +102,9 @@ inline void power_flow_animate(uint32_t now, bool layout = false) {
 
 inline lv_color_t power_report_color(uint8_t id) {
   const auto &ui = power_flow_ui();
-  return lv_color_hex(display_correct_color(espcontrol::power::accent(id, current_theme().background == 0),
-                                             ui.card->display));
+  const auto &theme = current_theme();
+  const auto color = espcontrol::power::accent(ui.card->palette.colors[id], theme.surface_card, theme.text_primary);
+  return lv_color_hex(display_correct_color(color, ui.card->display));
 }
 
 // Up to four daily totals share the space. A lone reading fills its row.

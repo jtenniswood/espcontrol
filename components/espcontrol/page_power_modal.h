@@ -49,6 +49,7 @@ class PagePowerModalPort final : public PageModalPort {
     record->config = power::decode_config_v1(config);
     auto &view = record->view;
     view.display = env.display;
+    view.palette = record->config.palette;
     view.label_font = env.font;
     view.grid_cols = env.columns;
     view.grid_rows = env.rows;

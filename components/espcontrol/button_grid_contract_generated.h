@@ -379,6 +379,7 @@ constexpr const char *CARD_CONTRACT_OPTION_NAME_PORTAL_PASS64 = "portal_pass64";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_POWER_ENTITY = "power_entity";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_PRESSURE_SOURCE = "pressure_source";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_RAINFALL_SOURCE = "rainfall_source";
+constexpr const char *CARD_CONTRACT_OPTION_NAME_RGB = "rgb";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SCREENSAVER_ON_LOCK = "screensaver_on_lock";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SCRIPT_FIELDS = "script_fields";
 constexpr const char *CARD_CONTRACT_OPTION_NAME_SECURITY = "security";

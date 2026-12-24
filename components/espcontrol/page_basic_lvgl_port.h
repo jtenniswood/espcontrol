@@ -1545,9 +1545,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       for (auto* label : {w.icon, w.label, w.value, w.unit, w.subpage_chevron}) {
         if (label) lv_obj_set_style_text_color(label, lv_color_hex(paint_foreground), LV_PART_MAIN);
       }
-      if (definition.kind == BasicCardKind::POWER && w.unit && !definition.custom_off)
-        lv_obj_set_style_text_color(w.unit, lv_color_hex(power::accent(definition.power.summary,
-            paint_foreground > 0x808080)), LV_PART_MAIN);
+      if (definition.kind == BasicCardKind::POWER && w.unit && definition.power.colored) {
+        const auto surface = custom_pressed && lv_obj_has_state(w.button, LV_STATE_PRESSED) ? pressed_background : background;
+        lv_obj_set_style_text_color(w.unit, lv_color_hex(power::accent(definition.power.accent(), surface, paint_foreground)), LV_PART_MAIN);
+      }
       s.painted = true;
       s.background = background;
       s.foreground = paint_foreground;

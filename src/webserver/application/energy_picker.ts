@@ -11,7 +11,6 @@ const icons: Record<EnergySource, string> = {
 
 function sourceIcon(source: EnergySource) {
     const icon = mdiIcon(icons[source], "mdi sp-energy-icon");
-    icon.dataset.source = source;
     icon.setAttribute("aria-hidden", "true");
     return icon;
 }
@@ -202,7 +201,7 @@ export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalo
                     if (!selected.delete(choice.id)) selected.add(choice.id);
                     tile.setAttribute("aria-pressed", String(selected.has(choice.id)));
                     update();
-                }, "sp-energy-choice sp-energy-" + choice.id);
+                }, "sp-energy-choice");
                 tile.setAttribute("aria-pressed", "false");
                 tile.append(textSpan(choice.draft.label,"sp-energy-title"),
                     textSpan(choice.value,"sp-energy-value"), textSpan(choice.detail,"sp-energy-detail"));

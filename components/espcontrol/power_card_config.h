@@ -1,5 +1,7 @@
 #pragma once
 
+#include "power_colors.h"
+
 #include <cstdint>
 #include <string>
 
@@ -15,6 +17,7 @@ struct ConfigV1 {
   bool invert_grid = false;
   bool invert_battery = false;
   std::string energy_entity, summary;
+  Palette palette{};
   uint8_t installed_components = 0x0F; // Model order: Solar, Home, Grid, Battery.
 };
 
@@ -29,6 +32,7 @@ inline ConfigV1 decode_config_v1(const ParsedCfg &saved) {
     cfg_option_token_present(saved.options, "invert_battery"),
     trim_saved_option_value(cfg_option_value(saved.options, "energy_entity")),
     trim_saved_option_value(cfg_option_value(saved.options, "summary")),
+    Palette::decode(cfg_option_value(saved.options, "rgb")),
   };
   // Legacy exclude_home is ignored: Home is always part of the system.
   const char *excluded[] = {"exclude_solar", nullptr, "exclude_grid", "exclude_battery"};
@@ -49,6 +53,11 @@ inline std::string normalize_options(const std::string &options) {
     if (!cfg_option_token_present(options, name)) continue;
     if (!out.empty()) out += ',';
     out += name;
+  }
+  const auto colors = Palette::decode(cfg_option_value(options, "rgb")).encode();
+  if (!colors.empty()) {
+    if (!out.empty()) out += ',';
+    out += "rgb=" + colors;
   }
   return out;
 }

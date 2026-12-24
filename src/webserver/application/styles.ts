@@ -160,8 +160,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn-compact>.sp-card-label-stack>.sp-btn-label{white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-flights-sublabel{max-width:100%;flex-shrink:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
         ".sp-sensor-value{font-size:var(--sensor-value);line-height:1;font-weight:300}" +
-        ".sp-energy-home{--energy:#9981e3}.sp-energy-solar{--energy:#da9028}.sp-energy-grid{--energy:#4597dd}.sp-energy-battery{--energy:#27a892}.sp-energy-cost{--energy:#da668b}.sp-energy-self,.sp-energy-carbon{--energy:#68ad50}.sp-energy-water{--energy:#15a8c8}.sp-energy-gas{--energy:#ea7443}" +
-        ".sp-power-card .sp-sensor-unit{color:var(--energy)}" +
+        ".sp-card-color-editor[hidden],.sp-power-colour-editor[hidden]{display:none}" +
+        ".sp-power-colour-editor .sp-secondary-btn{margin-top:12px;width:224px;max-width:100%}" +
+        ".sp-power-colour-editor [aria-pressed=true].sp-secondary-btn{box-shadow:inset 0 0 0 2px var(--accent)}" +
         ".sp-sensor-unit{font-size:var(--btn-label);line-height:1;color:var(--card-text-color,var(--preview-text-primary))}" +
         ".sp-slider-preview{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;pointer-events:none}" +
         ".sp-slider-track{display:block;width:100%;height:100%;position:relative}" +
@@ -360,11 +361,11 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-energy-footer .sp-energy-note{margin:2px 0 6px}.sp-energy-footer .sp-energy-action{margin-bottom:0}" +
         ".sp-energy-summaries{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}" +
         ".sp-energy-choice{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:12px;background:var(--surface2);border:2px solid transparent;border-radius:15px;font:inherit;color:inherit;text-align:left;cursor:pointer}" +
-        ".sp-energy-choice[aria-pressed=true],.sp-energy-choice:focus-visible{border-color:var(--energy)}" +
+        ".sp-energy-choice[aria-pressed=true],.sp-energy-choice:focus-visible{border-color:var(--accent)}" +
         ".sp-energy-choice:after{content:'';position:absolute;right:10px;top:12px;width:14px;height:14px;border:1px solid var(--text2);border-radius:50%}" +
-        ".sp-energy-choice[aria-pressed=true]:after{content:'✓';font-size:12px;text-align:center;line-height:14px;color:#111;background:var(--energy);border-color:var(--energy)}" +
+        ".sp-energy-choice[aria-pressed=true]:after{content:'✓';font-size:12px;text-align:center;line-height:14px;color:#fff;background:var(--accent);border-color:var(--accent)}" +
         ".sp-energy-title{font-weight:600;font-size:.85rem;padding-right:18px;overflow-wrap:anywhere}" +
-        ".sp-energy-value{font-size:1.28rem;font-weight:600;color:var(--energy);margin-top:auto;overflow-wrap:anywhere}" +
+        ".sp-energy-value{font-size:1.28rem;font-weight:600;margin-top:auto;overflow-wrap:anywhere}" +
         ".sp-energy-choice .sp-energy-detail{white-space:normal;overflow-wrap:anywhere}" +
         ".sp-energy-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}" +
         ".sp-energy-tiles>div{display:grid;align-items:center;grid-template-columns:auto 1fr;gap:4px 6px;" +
@@ -376,10 +377,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-energy-detail,.sp-energy-row>span:nth-child(2),.sp-energy-row>span:nth-child(2)>span{display:block;" +
         "overflow:hidden;white-space:nowrap;text-overflow:ellipsis;min-width:0}" +
         ".sp-energy-unit{margin-left:auto;font-size:.8rem;color:var(--text2)}" +
-        ".sp-energy-icon{color:var(--accent-hover);font-size:1.15rem;line-height:1}" +
-        ".sp-energy-icon[data-source=Solar],.sp-energy-icon[data-source=Gas]{color:#d78c13}" +
-        ".sp-energy-icon[data-source=Grid],.sp-energy-icon[data-source=Water]{color:#389ada}" +
-        ".sp-energy-icon[data-source=Battery],.sp-energy-icon[data-source=Carbon]{color:#18a48d}" +
+        ".sp-energy-icon{color:var(--text2);font-size:1.15rem;line-height:1}" +
         ".sp-card-type-list{display:flex;flex-direction:column;gap:2px}" +
         ".sp-card-type-option{min-width:0;min-height:44px;display:flex;align-items:center;gap:10px;" +
         "padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--text);" +

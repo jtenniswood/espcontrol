@@ -404,8 +404,16 @@ int main() {
       assert(ui.lines[i]->line_color == ui.icons[source]->color);
       assert(ui.lines[i]->line_color == ui.arrows[i]->line_color);
     }
-    assert(ui.lines[0]->line_color != ui.lines[3]->line_color);
-    assert(ui.lines[0]->line_color != ui.lines[5]->line_color);
+    for (auto *icon : ui.icons) assert(icon->color==theme.text_primary);
+    card->palette=espcontrol::power::Palette::decode("FF8C00..54B7C8.64AD54");
+    power_flow_accents(theme);
+    assert(ui.icons[0]->color==0xFF8C00 && ui.icons[1]->color==theme.text_primary);
+    for (size_t i=0;i<7;++i) {
+      const auto source = i < 3 ? 0 : i < 5 ? 3 : 2;
+      const auto expected=ui.icons[source]->color;
+      assert(ui.lines[i]->line_color==expected && ui.arrows[i]->line_color==expected);
+      assert(ui.dots[i]->bg==expected);
+    }
     drawn_lines.clear();drawn_arcs.clear();send(ui.lines[0],LV_EVENT_DRAW_MAIN);
     assert(drawn_lines.size()==2&&drawn_arcs.size()==1);
     assert(drawn_arcs[0].end_angle-drawn_arcs[0].start_angle==90);
@@ -469,8 +477,12 @@ int main() {
     publish("sensor.s","1500");assert((ui.status->flags&LV_OBJ_FLAG_HIDDEN));
     const auto old_theme = theme;
     theme.background = 0xe3e3e3;
+    theme.surface_sensor = 0xf5f5f5;
+    theme.text_primary = 0x333333;
     apply_current_theme();
-    assert(ui.icons[0]->color==0xAB5900 && ui.lines[5]->line_color==0x226DAE);
+    assert(ui.icons[0]->color!=0xFF8C00 && ui.icons[1]->color==theme.text_primary);
+    assert(ui.lines[5]->line_color==ui.icons[2]->color);
+    card->palette={};
     assert(ui.area==area && objects==count && ui.paths[0].points[0].x==point.x);
     theme=old_theme;apply_current_theme();
     data.disconnect();refresh();assert(ui.status->text=="Unavailable");
@@ -743,6 +755,11 @@ int main() {
     }
   };
   check_panels(4);assert(drawn_lines.empty());
+  for (int i=1; i<8; i+=2) assert(tiles[i]->color==theme.text_primary);
+  owner->palette=Palette::decode("FF8C00....FFFFFF.54B7C8");
+  power_report_refresh(false);
+  assert(tiles[1]->color==theme.text_primary && tiles[3]->color==0xFF8C00 && tiles[5]->color==0x54B7C8);
+  owner->palette={};
   const int maximum=objects;
   const auto complete=owner->report;
   // A missing tariff cannot be treated as free energy. Show an available meter instead.
