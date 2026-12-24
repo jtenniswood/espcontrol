@@ -65,7 +65,7 @@ export function createControlsFieldsFeature(
     shell: Pick<ControlsShellFeature, "createDisclosureChevron" | "showBanner">,
     requestApi: Pick<ApplicationApiFeature, "postNumber">,
     cardImages: CardImageService,
-    renderUi: { renderPreview(): void; renderButtonSettings(): void },
+    renderUi: { renderPreview(): void },
 ): ControlsFieldsFeature {
     const { createDisclosureChevron } = shell;
     const { showBanner } = shell;
@@ -592,6 +592,7 @@ export function createControlsFieldsFeature(
         let deleting = false;
         const syncActions = () => {
             const available = cardImages.info().available;
+            select.disabled = !available || deleting;
             uploadBtn.hidden = !available || uploading || deleting;
             deleteBtn.hidden = !available || !selectedImage() || uploading || deleting;
             upload.disabled = !available || uploading || deleting;
@@ -619,7 +620,6 @@ export function createControlsFieldsFeature(
         const fillSelect = (items: readonly any[] = []) => {
             const current = selectedImage();
             const info = cardImages.info();
-            select.disabled = !info.available;
             syncCardImageStorageBanner(availability, info);
             select.innerHTML = "";
             const none = document.createElement("option");
@@ -665,6 +665,20 @@ export function createControlsFieldsFeature(
             });
             helpers.trackUpload?.(pending);
         });
+        // A deletion clears references across the entire panel. Keep Save
+        // blocked even if the editor is rebuilt before the device replies.
+        const trackDeletion = (pending: Promise<boolean>) => {
+            deleting = true;
+            helpers.onImageDeletion(true);
+            syncActions();
+            const finished = () => {
+                deleting = false;
+                helpers.onImageDeletion(false);
+                if (field.isConnected) syncActions();
+            };
+            void pending.then(finished, finished);
+        };
+        if (cardImages.pendingDeletion) trackDeletion(cardImages.pendingDeletion);
         deleteBtn.addEventListener("click", () => {
             if (!cardImages.info().available || uploading || deleting) return;
             const id = selectedImage();
@@ -672,19 +686,12 @@ export function createControlsFieldsFeature(
             const used = cardImages.countUsage(id);
             if (used && !window.confirm("This image is used by " + used + " card" + (used === 1 ? "" : "s") + ". Delete it anyway?"))
                 return;
-            deleting = true;
-            syncActions();
-            cardImages.deleteSafely(id).then(() => cardImages.list(true)).then((items) => {
-                fillSelect(items);
-                showBanner("Image deleted.", "success");
-                renderUi.renderPreview();
-                renderUi.renderButtonSettings();
-            }).catch((error) => {
-                showBanner(error?.message || "Could not delete image.", "error");
-            }).finally(() => {
-                deleting = false;
-                if (deleteBtn.isConnected) syncActions();
-            });
+            const pending = cardImages.deleteSafely(id);
+            trackDeletion(pending);
+            void pending.then(
+                () => showBanner("Image deleted.", "success"),
+                error => showBanner(error?.message || "Could not delete image.", "error"),
+            );
         });
         fillSelect(cardImages.feature.cachedImages());
         void cardImages.list(false).then(fillSelect).catch(() => fillSelect([]));

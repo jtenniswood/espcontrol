@@ -11966,7 +11966,17 @@ async function assertCardBackgroundTabs(browser, testCase) {
     try {
       await installRoutes(context, testCase.slug, { nativeState });
       const library = [{ id: "test-image", name: "Living room", size: 4 }];
-      let releaseUpload;
+      let releaseUpload, releaseDelete;
+      await context.route("**/api/card-images/test-image", async route => {
+        assert.strictEqual(route.request().method(), "DELETE");
+        const succeed = await new Promise(resolve => { releaseDelete = resolve; });
+        if (!succeed) return route.fulfill({ status: 503, body: "Delete failed" });
+        library.shift();
+        const cleared = saved().replace(/bg_image=test-image,?/, "");
+        if (subpage) nativeState.document.subpages[3] = cleared;
+        else nativeState.document.buttons[1] = cleared;
+        await route.fulfill({ contentType: "application/json", body: "{}" });
+      });
       await context.route("**/api/card-images", async route => {
         if (route.request().method() === "POST") {
           await new Promise(resolve => { releaseUpload = resolve; });
@@ -11976,7 +11986,7 @@ async function assertCardBackgroundTabs(browser, testCase) {
           return;
         }
         await route.fulfill({ contentType: "application/json",
-          body: JSON.stringify({ available: true, max_active_backgrounds: 9, images: library }) });
+          body: JSON.stringify({ available: true, reference_transactions: true, max_active_backgrounds: 9, images: library }) });
       });
       const page = await context.newPage();
       const errors = [];
@@ -12075,6 +12085,29 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
       await waitForNativeState(nativeState, () => subpage ? !saved().includes("bg_image=") : saved().includes("slow-upload"),
         "slow upload respects the latest background selection");
+      await open();
+      await image.click();
+      await images.getByRole("combobox").selectOption("test-image");
+      await save.click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => saved().includes("test-image"), "picture ready for deletion");
+      await open();
+      for (const succeed of [false, true]) {
+        releaseDelete = undefined;
+        const before = nativeState.puts.length;
+        page.once("dialog", dialog => dialog.accept());
+        await images.getByRole("button", { name: "Delete image", exact: true }).click();
+        await waitForNativeState(nativeState, () => !!releaseDelete, "delete started");
+        const blocked = await save.isDisabled();
+        releaseDelete(succeed);
+        assert(blocked, "Save must be unavailable during a pending deletion");
+        await page.waitForFunction(() => document.querySelector(".sp-save-btn:enabled"));
+        assert.strictEqual(nativeState.puts.length, before, "no early layout write during deletion");
+        assert.strictEqual(saved().includes("test-image"), !succeed, "the transaction owns the saved reference");
+      }
+      await save.click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      assert(!saved().includes("test-image"), "Save cannot restore the deleted background");
       assert.deepStrictEqual(errors, [], "background tabs have no browser errors");
     } finally { await context.close(); }
   }

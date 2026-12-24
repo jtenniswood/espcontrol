@@ -1186,6 +1186,7 @@ export function createButtonSettingsFeature(
                 updateThresholds();
             };
         }
+        var saveBtn: any = createActionButton("sp-action-btn sp-save-btn", "Save");
         groupedSettings = groupCardSettingsFields(panel, idPrefix);
         if (colourControls) {
             const backgroundColour = colourControls;
@@ -1204,6 +1205,9 @@ export function createButtonSettingsFeature(
             }
             var imageControls = renderCardBackgroundControl(backgroundColour.section, b, {
                 ...typeHelpers,
+                onImageDeletion(deleting: boolean) {
+                    saveBtn.disabled = deleting;
+                },
                 trackUpload(upload: Promise<boolean>) {
                     pendingBackgroundUploads.set(b, upload);
                     void upload.finally(() => {
@@ -1269,7 +1273,6 @@ export function createButtonSettingsFeature(
         else if (editSubBtn) {
             rightGroup.appendChild(editSubBtn);
         }
-        var saveBtn: any = createActionButton("sp-action-btn sp-save-btn", "Save");
         saveBtn.addEventListener("click", async function (this: any) {
             if (saveBtn.disabled)
                 return;

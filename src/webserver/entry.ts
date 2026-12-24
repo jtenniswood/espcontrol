@@ -535,7 +535,6 @@ function composeApplicationContext(): ApplicationContext {
   });
   fields = createControlsFieldsFeature(cards, configurationOptions, shell, requestApi, cardImages, {
     renderPreview: () => preview.render(),
-    renderButtonSettings: () => buttonSettings.render(),
   });
   const placement = createPreviewGridPlacementFeature({
     controller: previewPlacement,

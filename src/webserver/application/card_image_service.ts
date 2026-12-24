@@ -75,6 +75,7 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
     dependencies.renderButtonSettings();
   };
 
+  let pendingDeletion: Promise<boolean> | null = null;
   const deleteSafely = async (value: unknown): Promise<boolean> => {
     const id = normalizeCardBackgroundImageId(value);
     if (!id) throw new Error("Invalid card image ID.");
@@ -91,7 +92,7 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
         rerender,
       });
     }
-    return deleteCardImageConfigurationFirst({
+    const deleted = await deleteCardImageConfigurationFirst({
       waitForPendingPosts: dependencies.requestApi.postQueueIdle,
       resetPostError: dependencies.requestApi.resetPostQueueError,
       clearReferences: () => dependencies.persistence.clearCardImageReferences(id),
@@ -99,6 +100,8 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
       deleteImage: () => cardImages.delete(id),
       rerender,
     });
+    rerender();
+    return deleted;
   };
 
   return {
@@ -113,7 +116,12 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
     upload: (file: Blob) => cardImages.upload(file),
     rename: (id: unknown, name: unknown) => cardImages.rename(id, name),
     delete: (id: unknown) => cardImages.delete(id),
-    deleteSafely,
+    get pendingDeletion() { return pendingDeletion; },
+    deleteSafely(value: unknown) {
+      if (pendingDeletion) return Promise.reject(new Error("An image is already being deleted."));
+      pendingDeletion = deleteSafely(value).finally(() => { pendingDeletion = null; });
+      return pendingDeletion;
+    },
   };
 }
 
