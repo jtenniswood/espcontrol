@@ -365,7 +365,7 @@ inline bool light_control_tab_from_token(const std::string &value, LightControlT
 
 inline LightControlVisibleTabs light_control_visible_tabs(LightControlCtx *ctx) {
   LightControlVisibleTabs visible;
-  std::string value = cfg_option_value(ctx ? ctx->options : "", LIGHT_CONTROL_TABS_OPTION);
+  std::string value = ctx ? cfg_option_value(ctx->options, LIGHT_CONTROL_TABS_OPTION) : "";
   if (value.empty()) value = LIGHT_CONTROL_DEFAULT_TABS_VALUE;
 
   size_t start = 0;
@@ -400,12 +400,13 @@ inline LightControlTab light_control_first_visible_tab(LightControlCtx *ctx) {
 }
 
 inline LightControlTab light_control_opening_tab(LightControlCtx *ctx) {
+  const auto visible = light_control_visible_tabs(ctx);
   LightControlTab target;
   if (ctx && ctx->light_held &&
       light_control_tab_from_token(cfg_option_value(ctx->options, "light_hold"), target) &&
-      light_control_tab_visible(ctx, target))
+      visible.contains(target))
     return target;
-  return light_control_first_visible_tab(ctx);
+  return visible.tabs[0];
 }
 
 inline void light_control_ensure_visible_tab(LightControlCtx *ctx) {

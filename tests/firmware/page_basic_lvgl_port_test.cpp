@@ -6922,6 +6922,7 @@ struct ForecastRequests:PageForecastRequests {
   void cancel(void *,PageForecastToken)override{receive=nullptr;}
   void reply(){auto callback=receive;receive=nullptr;assert(callback);callback(owner,token,"WF1|2026-10-17|2026-10-18|°C|mm|km/h\n2026-10-17|sunny|20|10|0|0|1|50\n2026-10-18|rainy|18|9|20|1|2|75\n2026-10-19|cloudy|21|9|20|1|2|75\n",true);}
 };
+static size_t flushed_pixels = 0;
 static std::array<uint16_t,480*480>framebuffer{};
 void forecast_pixel_compare(const PageBasicWidgets &widgets,PageForecastSnapshot snapshot,weather::View view,const PageBasicTheme &theme) {
   lv_refr_now(lv_display_get_default());const auto expected=framebuffer;
@@ -7615,7 +7616,14 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_swit
         assert(actions.light_holds == (toggle ? 0 : count));
       };
       lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
-      lv_tick_inc(199);
+      lv_refr_now(lv_display_get_default());
+      flushed_pixels = 0;
+      for (int i = 0; i < 9; ++i) {
+        lv_tick_inc(20);
+        lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+        lv_refr_now(lv_display_get_default());
+      }
+      lv_tick_inc(19);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       lv_refr_now(lv_display_get_default());
       // At half time the filled portion and remaining track must be distinct.
@@ -7628,6 +7636,18 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_swit
         return framebuffer[y * 480 + x];
       };
       assert(sample(1) != sample(2));
+      // Ten frames should cost less than two full track repaints plus
+      // the rounded cap. Repeated samples at the same time do no work.
+      assert(flushed_pixels > 0 && flushed_pixels <= 6u * lv_area_get_width(&bounds));
+      const auto halfway = flushed_pixels;
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_refr_now(lv_display_get_default());
+      assert(flushed_pixels == halfway);
+      // The incremental result must match a complete redraw.
+      const auto partial = framebuffer;
+      lv_obj_invalidate(light);
+      lv_refr_now(lv_display_get_default());
+      assert(partial == framebuffer);
       lv_tick_inc(200);
       lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
       assert(actions.toggles == toggles && actions.commands == controls);
@@ -7654,6 +7674,28 @@ void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_swit
       reconnect();
       lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
       check_holds(2);
+
+      // The pointer can remain locked to the original button after leaving it.
+      PointerInput input;
+      auto* device = lv_indev_create();
+      lv_indev_set_type(device, LV_INDEV_TYPE_POINTER);
+      lv_indev_set_display(device, lv_display_get_default());
+      lv_indev_set_user_data(device, &input);
+      lv_indev_set_read_cb(device, PointerInput::read);
+      lv_timer_pause(lv_indev_get_read_timer(device));
+      pointer(device, input, light, 50, true);
+      lv_tick_inc(180);
+      pointer(device, input, light, 50, true);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) != sample(2));
+      pointer(device, input, light, 115, true);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) == sample(2));
+      lv_tick_inc(300);
+      pointer(device, input, light, 50, true);
+      pointer(device, input, light, 50, false);
+      check_holds(2);
+      lv_indev_delete(device);
     }
     for (size_t slot = 2; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;
@@ -8013,6 +8055,7 @@ int main() {
   lv_display_set_buffers(display, draw_buffer.data(), nullptr, sizeof(draw_buffer),
                          LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t* area, uint8_t* data) {
+    flushed_pixels += lv_area_get_width(area) * lv_area_get_height(area);
     const auto* pixels = reinterpret_cast<uint16_t*>(data);
     size_t index = 0;
     for (int y = area->y1; y <= area->y2; ++y)
