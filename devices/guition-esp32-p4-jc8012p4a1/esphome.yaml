@@ -2,14 +2,14 @@
 # ESPHOME ENTRY POINT - Guition ESP32-P4 JC8012P4A1
 # =============================================================================
 # User-facing config file. Set your device name and WiFi credentials here.
-# The remote package reference pulls in the full device configuration from
-# GitHub so the device stays up-to-date automatically.
+# Set espcontrol_version in Device Builder to select a release instead of main.
 # =============================================================================
 
 # ---------------------------------------------------------------------------
 # Device identity
 # ---------------------------------------------------------------------------
 substitutions:
+  espcontrol_version: "main"
   name: "your-device-name"
   friendly_name: "Your Device Name"
 
@@ -24,11 +24,11 @@ wifi:
 # Remote package (pulls full config from GitHub)
 # ---------------------------------------------------------------------------
 packages:
-  api_encryption:
-    url: https://github.com/jtenniswood/espcontrol/
-    file: common/addon/api_encryption_dynamic.yaml
-    refresh: 1s
   setup:
     url: https://github.com/jtenniswood/espcontrol/
-    file: devices/guition-esp32-p4-jc8012p4a1/packages.yaml
+    ref: ${espcontrol_version}
+    files:
+      - common/addon/api_encryption_dynamic.yaml
+      - devices/guition-esp32-p4-jc8012p4a1/packages.yaml
+      - common/addon/device_builder.yaml
     refresh: 1s

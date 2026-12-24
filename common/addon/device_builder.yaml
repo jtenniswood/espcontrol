@@ -1,0 +1,13 @@
+# Loaded after the device manifest by the public wrappers only.
+substitutions:
+  espcontrol_component_ref: ${espcontrol_version}
+  cover_art_placeholder_file: "https://raw.githubusercontent.com/jtenniswood/espcontrol/${espcontrol_version}/common/assets/cover_art_placeholder.svg"
+  # Recognise vMAJOR.MINOR.PATCH with an optional prerelease suffix.
+  espcontrol_release_parts: ${espcontrol_version[1:].split("-")[0].split(".")}
+  espcontrol_is_release: >-
+    ${espcontrol_version.startswith("v") and espcontrol_release_parts | length == 3
+      and espcontrol_release_parts[0].isdigit()
+      and espcontrol_release_parts[1].isdigit()
+      and espcontrol_release_parts[2].isdigit()}
+  firmware_version: ${espcontrol_version if espcontrol_is_release else "dev"}
+  firmware_auto_update_restore_mode: ${"RESTORE_DEFAULT_OFF" if espcontrol_is_release else "RESTORE_DEFAULT_ON"}

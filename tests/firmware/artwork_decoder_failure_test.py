@@ -16,6 +16,9 @@ for name in ("create_decoder_", "decode_buffered_data_", "resize_"):
 errors = re.search(r"enum DecodeError : int \{.*?\};",
                    (component / "image_decoder.h").read_text(), re.S)
 assert errors
+jpeg = re.search(r"^int HOT JpegDecoder::decode\(.*?^\}",
+                 (component / "jpeg_image.cpp").read_text(), re.M | re.S)
+assert jpeg
 
 source = r'''
 #include <array>
@@ -35,6 +38,7 @@ using std::make_unique;
 #define USE_ARTWORK_IMAGE_PNG_SUPPORT
 #define USE_ARTWORK_IMAGE_BMP_SUPPORT
 #define ESP_LOGD(...) ((void)0)
+#define ESP_LOGV(...) ((void)0)
 #define ESP_LOGI(...) ((void)0)
 #define ESP_LOGE(...) ((void)0)
 uint32_t millis() { return 50; }
@@ -94,7 +98,30 @@ struct ArtworkImage {
   bool decode_buffered_data_();
 };
 ''' + "\n".join(methods) + r'''
+namespace s3 {
+#define CONFIG_IDF_TARGET_ESP32S3
+#define HOT
+struct JpegDecoder {
+  size_t download_size_ = 8;
+  bool decode_started_ = false;
+  int setup_result = 0, scans = 0;
+  int start_decode_(uint8_t*, size_t) { decode_started_ = setup_result == 0; return setup_result; }
+  int decode_scanlines_() { ++scans; return 8; }
+  int decode(uint8_t*, size_t);
+};
+''' + jpeg[0] + r'''
+}
 int main() {
+  {
+    uint8_t data[8]{};
+    s3::JpegDecoder jpeg;
+    assert(jpeg.decode(data, 7) == 0 && !jpeg.decode_started_);
+    jpeg.setup_result = DECODE_ERROR_OUT_OF_MEMORY;
+    assert(jpeg.decode(data, 8) == DECODE_ERROR_OUT_OF_MEMORY && !jpeg.scans);
+    jpeg.setup_result = 0;
+    assert(jpeg.decode(data, 8) == 0 && jpeg.decode_started_ && !jpeg.scans);
+    assert(jpeg.decode(data, 8) == 8 && jpeg.scans == 1);
+  }
   {
     ArtworkImage image;
     prepare_result = 0;

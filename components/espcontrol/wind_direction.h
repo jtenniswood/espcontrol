@@ -44,6 +44,10 @@ inline const char *label(int direction) {
   return direction >= 0 && direction < 8 ? labels[direction] : "--";
 }
 
+inline int arrow_direction(int bearing, bool reversed) {
+  return bearing >= 0 && bearing < 8 && reversed ? (bearing + 4) % 8 : bearing;
+}
+
 inline const char *icon(int direction) {
   static const char *icons[] = {"Arrow Up", "Wind arrow-top-right", "Wind arrow-right",
     "Wind arrow-bottom-right", "Arrow Down", "Wind arrow-bottom-left",

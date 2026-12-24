@@ -31,12 +31,17 @@ test("separate wind sensors preserve their source and render two required fields
     assert.equal(options.weatherWindUsesSensors(config), true);
     assert.equal(options.normalizeWeatherOptions("ignored=1,wind_source=sensors", config), "wind_source=sensors");
     assert.equal(options.normalizeWeatherOptions("wind_source=sensors", { precision: "today" }), "");
+    assert.equal(options.normalizeWeatherOptions("wind_arrow=towards,wind_source=sensors", config),
+        "wind_source=sensors,wind_arrow=towards");
     let weather;
     registerWeatherCardTypes({ register: (_, definition) => weather = definition }, options, {}, {}, {});
+    const reversePreview = weather.renderPreview({ ...config, options: "wind_arrow=towards" });
+    assert.match(reversePreview.iconHtml, /arrow-bottom-left/);
+    assert.match(reversePreview.labelHtml, /North East/);
     const oldDocument = globalThis.document;
     globalThis.document = { createElement: () => ({ appendChild: () => {} }) };
     const fields = [];
-    let sourceChange;
+    let sourceChange, arrowChange;
     const helpers = {
         renderCardModeSelector: () => {},
         markCardPrimaryField: () => {},
@@ -47,9 +52,15 @@ test("separate wind sensors preserve their source and render two required fields
         },
         fieldWithControl: () => ({}),
         segmentControl: (choices, value, onChange) => {
-            assert.equal(value, "sensors");
-            assert.deepEqual(choices.map(([key]) => key), ["weather", "sensors"]);
-            sourceChange = onChange;
+            if (choices[0][0] === "weather") {
+                assert.equal(value, "sensors");
+                assert.deepEqual(choices.map(([key]) => key), ["weather", "sensors"]);
+                sourceChange = onChange;
+            } else {
+                assert.equal(value, "from");
+                assert.deepEqual(choices.map(([key]) => key), ["from", "towards"]);
+                arrowChange = onChange;
+            }
             return { segment: {} };
         },
         renderCardEntityField: (_panel, _button, _helpers, metadata) => fields.push(metadata.entity),
@@ -61,9 +72,11 @@ test("separate wind sensors preserve their source and render two required fields
     // Re-register with a real rerender callback for changing sources.
     registerWeatherCardTypes({ register: (_, definition) => weather = definition }, options, {}, {}, { renderButtonSettings: () => {} });
     weather.renderSettings({ appendChild: () => {} }, config, 1, helpers);
+    arrowChange("towards");
     sourceChange("weather");
     assert.equal(config.entity, "");
     assert.equal(config.sensor, "");
     assert.equal(options.weatherWindUsesSensors(config), false);
+    assert.equal(options.weatherWindArrowReversed(config), true);
     globalThis.document = oldDocument;
 });

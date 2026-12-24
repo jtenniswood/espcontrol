@@ -21,6 +21,8 @@ function runtimeIconNames(sources, knownNames) {
       logLevel: "silent",
     });
     for (const match of code.matchAll(/\bmdi-([a-z0-9-]+)\b/g)) {
+      // The picker uses mdi-none to hide an icon without loading a glyph.
+      if (match[1] === "none") continue;
       // Explicit classes must be checked even when the name is unknown: a
       // typo or missing local codepoint must not silently remove the glyph.
       names.add(match[1]);

@@ -1,0 +1,2 @@
+packages:
+  hardware: !include ../../esp32-p4-86/device/touchscreen_ethernet.yaml

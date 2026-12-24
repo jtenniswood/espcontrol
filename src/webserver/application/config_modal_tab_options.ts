@@ -1,3 +1,4 @@
+import { createReorderableToggleRow } from "./ui_primitives";
 import { normalizeSupportingInformation } from "./card_supporting_information";
 import { preserveCardColorOptions } from "../model/config_primitives";
 import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
@@ -323,7 +324,7 @@ export function createConfigModalTabOptionsFeature(
             heading.appendChild(helpers.fieldLabel("Modal Tabs"));
             section.appendChild(heading);
         }
-        var list: any = dependencies.document.createElement("div");
+        const list = dependencies.document.createElement("div");
         list.className = "sp-light-tab-list";
         section.appendChild(list);
         function listRows(this: any) {
@@ -359,53 +360,69 @@ export function createConfigModalTabOptionsFeature(
             }
             saveTabsFromRows();
         }
+        let draggedRow: HTMLElement | undefined;
+        let markedRow: HTMLElement | undefined;
+        function clearDropMarker() {
+            markedRow?.classList.remove("sp-tab-drop-before", "sp-tab-drop-after");
+            markedRow = undefined;
+        }
+        function dropPosition(event: DragEvent) {
+            const row = event.target instanceof Element
+                ? event.target.closest<HTMLElement>(".sp-light-tab-row")
+                : null;
+            if (!row || row.parentElement !== list || row === draggedRow)
+                return;
+            const rect = row.getBoundingClientRect();
+            const after = event.clientY > rect.top + rect.height / 2;
+            const before = after ? row.nextElementSibling : row;
+            if (before !== draggedRow && before !== draggedRow?.nextElementSibling)
+                return { row, after, before };
+        }
+        function finishDrag() {
+            clearDropMarker();
+            draggedRow?.classList.remove("sp-dragging");
+            draggedRow = undefined;
+        }
+        list.addEventListener("dragover", event => {
+            if (!draggedRow)
+                return;
+            event.preventDefault();
+            clearDropMarker();
+            const position = dropPosition(event);
+            if (position) {
+                markedRow = position.row;
+                // Keep the source attached until drop so browsers can complete the drag.
+                markedRow.classList.add(position.after ? "sp-tab-drop-after" : "sp-tab-drop-before");
+            }
+        });
+        list.addEventListener("dragleave", event => {
+            if (!(event.relatedTarget instanceof Node) || !list.contains(event.relatedTarget))
+                clearDropMarker();
+        });
+        list.addEventListener("drop", event => {
+            if (!draggedRow)
+                return;
+            event.preventDefault();
+            const row = draggedRow;
+            const position = dropPosition(event);
+            finishDrag();
+            if (position) {
+                list.insertBefore(row, position.before);
+                saveTabsFromRows();
+            }
+        });
+        list.addEventListener("dragend", finishDrag);
         orderedDefinitions.forEach(function (this: any, definition?: any) {
             var tabIndex: any = tabs.indexOf(definition.value);
             var visible: any = tabIndex >= 0;
             var available: any = !config.tabAvailable || config.tabAvailable(b, definition.value);
-            var row: any = dependencies.document.createElement("div");
-            row.className = "sp-light-tab-row";
-            row.classList.toggle("sp-disabled", !available);
+            const { row, moveUp, moveDown, input } = createReorderableToggleRow(dependencies.document, {
+                id: helpers.idPrefix + config.idPrefix + definition.value,
+                label: definition.label,
+                checked: visible,
+                available,
+            });
             row.setAttribute("data-tab", definition.value);
-            row.draggable = available;
-            var controls: any = dependencies.document.createElement("div");
-            controls.className = "sp-light-tab-controls";
-            var drag: any = dependencies.document.createElement("button");
-            drag.type = "button";
-            drag.className = "sp-light-tab-drag mdi mdi-drag";
-            drag.setAttribute("aria-label", "Drag " + definition.label);
-            drag.tabIndex = -1;
-            var moveUp: any = dependencies.document.createElement("button");
-            moveUp.type = "button";
-            moveUp.className = "sp-light-tab-move mdi mdi-chevron-up";
-            moveUp.setAttribute("aria-label", "Move " + definition.label + " up");
-            var moveDown: any = dependencies.document.createElement("button");
-            moveDown.type = "button";
-            moveDown.className = "sp-light-tab-move mdi mdi-chevron-down";
-            moveDown.setAttribute("aria-label", "Move " + definition.label + " down");
-            moveUp.disabled = !available;
-            moveDown.disabled = !available;
-            controls.appendChild(drag);
-            controls.appendChild(moveUp);
-            controls.appendChild(moveDown);
-            row.appendChild(controls);
-            var label: any = dependencies.document.createElement("label");
-            label.className = "sp-light-tab-label";
-            label.htmlFor = helpers.idPrefix + config.idPrefix + definition.value;
-            label.textContent = definition.label;
-            row.appendChild(label);
-            var toggle: any = dependencies.document.createElement("label");
-            toggle.className = "sp-toggle";
-            var input: any = dependencies.document.createElement("input");
-            input.type = "checkbox";
-            input.id = helpers.idPrefix + config.idPrefix + definition.value;
-            input.checked = visible;
-            input.disabled = !available;
-            var track: any = dependencies.document.createElement("span");
-            track.className = "sp-toggle-track";
-            toggle.appendChild(input);
-            toggle.appendChild(track);
-            row.appendChild(toggle);
             input.addEventListener("change", function (this: any) {
                 if (!available)
                     return;
@@ -423,28 +440,13 @@ export function createConfigModalTabOptionsFeature(
             });
             moveUp.addEventListener("click", function (this: any) { moveRow(row, -1); });
             moveDown.addEventListener("click", function (this: any) { moveRow(row, 1); });
-            row.addEventListener("dragstart", function (this: any, event?: any) {
-                if (!available)
+            row.addEventListener("dragstart", event => {
+                if (!available || !event.dataTransfer)
                     return;
+                draggedRow = row;
                 row.classList.add("sp-dragging");
                 event.dataTransfer.effectAllowed = "move";
                 event.dataTransfer.setData("text/plain", definition.value);
-            });
-            row.addEventListener("dragend", function (this: any) {
-                row.classList.remove("sp-dragging");
-            });
-            row.addEventListener("dragover", function (this: any, event?: any) {
-                var dragging: any = list.querySelector(".sp-dragging");
-                if (!dragging || dragging === row)
-                    return;
-                event.preventDefault();
-                var rect: any = row.getBoundingClientRect();
-                var after: any = event.clientY > rect.top + rect.height / 2;
-                list.insertBefore(dragging, after ? row.nextSibling : row);
-            });
-            row.addEventListener("drop", function (this: any, event?: any) {
-                event.preventDefault();
-                saveTabsFromRows();
             });
             list.appendChild(row);
         });

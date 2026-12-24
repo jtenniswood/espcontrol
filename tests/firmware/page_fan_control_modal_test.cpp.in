@@ -26,6 +26,7 @@ uint32_t& ha_subscription_generation();
 #include "page_modal_runtime.h"
 #include "panel_config_document.h"
 #include "theme_palette.h"
+#include "modal_level_slider.h"
 using namespace espcontrol;
 using namespace espcontrol::pages;
 using namespace espcontrol::configuration;
@@ -269,10 +270,7 @@ void fan_control_apply_power(FanCardCtx*) {
 void fan_control_apply_oscillation(FanCardCtx*) {}
 void fan_control_apply_direction(FanCardCtx*) {}
 void fan_control_apply_light(FanCardCtx*) {}
-void fan_control_set_speed_value(FanCardCtx* ctx, int value) {
-  if (fan_control_modal_ui().speed_slider && !ctx->dragging_speed)
-    lv_slider_set_value(fan_control_modal_ui().speed_slider, value, LV_ANIM_OFF);
-}
+// @production-function fan_control_set_speed_value
 void fan_control_apply_tab_visibility() {}
 void fan_control_layout_modal(FanCardCtx*) {}
 void fan_control_hide_modal();
@@ -289,6 +287,7 @@ lv_obj_t* control_modal_create_list_row(lv_obj_t* parent, const std::string& lab
   return button;
 }
 // @production-function send_fan_percentage_action
+// @production-function fan_control_speed_input
 // @production-function send_fan_step_action
 // @production-function send_fan_preset_action
 // @production-function fan_control_toggle_modal_power
@@ -310,7 +309,8 @@ void fan_control_open_modal(FanCardCtx* ctx) {
   ui.power_on_btn = lv_button_create(ui.panel);
   lv_obj_add_event_cb(
       ui.power_on_btn, [](lv_event_t*) { fan_control_toggle_modal_power(); }, LV_EVENT_CLICKED, nullptr);
-  ui.speed_slider = lv_slider_create(ui.panel);
+  ui.speed_slider.create(ui.panel, ModalLevelSlider::Fill::FROM_BOTTOM, ctx->percentage,
+                         ctx->on_color, fan_control_speed_input);
   ui.preset_list = lv_obj_create(ui.panel);
   modal_service.set_active(ControlModalKind::FAN_CONTROL, ui.overlay, fan_control_hide_modal,
                            ControlModalDismissPolicy::DISMISS);
@@ -483,6 +483,19 @@ void test_controls() {
       send_fan_step_action(ui.active, true);
       assert(last_service == "fan.increase_speed" && last_key == "percentage_step" && last_value == "25");
     }
+    auto* track = ui.speed_slider.track;
+    const auto before_drag = sends;
+    lv_obj_send_event(track, LV_EVENT_PRESSED, nullptr);
+    ui.speed_slider.set(55);
+    t.send("fan.room", "percentage", "38");
+    runtime.loop();
+    assert(ui.speed_slider.percent() == 55 && sends == before_drag);
+    lv_obj_send_event(track, LV_EVENT_PRESS_LOST, nullptr);
+    assert(ui.speed_slider.percent() == (ui.active->on ? 38 : 0) && sends == before_drag);
+    lv_obj_send_event(track, LV_EVENT_PRESSED, nullptr);
+    ui.speed_slider.set(64);
+    lv_obj_send_event(track, LV_EVENT_RELEASED, nullptr);
+    assert(sends == before_drag + 1 && last_service == "fan.set_percentage" && last_value == "64");
     t.send("fan.room", "percentage", "87");
     {
       espcontrol::ModalCallbackDispatchScope dispatch;

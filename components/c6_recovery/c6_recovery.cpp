@@ -1,3 +1,4 @@
+#include "esphome/core/defines.h"
 #if defined(USE_ESP32_VARIANT_ESP32P4)
 
 #include "c6_recovery.h"
@@ -13,6 +14,11 @@
 #include "esphome/core/application.h"
 #include "esphome/core/log.h"
 
+#include "esphome/core/preferences.h"
+
+#include <eh_host_mcu_transport_init_event.h>
+#include <esp_system.h>
+#include <esp_wifi.h>
 #include <esp_hosted.h>
 #include <esp_ota_ops.h>
 
@@ -55,9 +61,21 @@ void C6RecoveryComponent::setup() {
     return;
   }
 
-  esp_hosted_coprocessor_fwver_t version_info;
+  const auto chip = eh_host_mcu_transport_get_chip_id();
+  if (eh_host_mcu_transport_verify_chip_match(chip) != 0) {
+    ESP_LOGE(TAG, "Cannot confirm ESP32-C6 hardware, skipping offline update");
+    return;
+  }
+
+  esp_hosted_coprocessor_fwver_t version_info{};
   std::string current = "unknown";
-  if (esp_hosted_get_coprocessor_fwversion(&version_info) == ESP_OK) {
+  esp_err_t version_error;
+  {
+    watchdog::WatchdogManager watchdog(15000);
+    version_error = esp_hosted_get_coprocessor_fwversion(&version_info);
+  }
+  App.feed_wdt();
+  if (version_error == ESP_OK) {
     char buffer[16];
     snprintf(buffer, sizeof(buffer), "%" PRIu32 ".%" PRIu32 ".%" PRIu32,
              version_info.major1, version_info.minor1, version_info.patch1);
@@ -72,10 +90,28 @@ void C6RecoveryComponent::setup() {
     return;
   }
 
-  ESP_LOGW(TAG, "Installing offline ESP32-C6 recovery firmware");
-  if (!this->verify_firmware_() || !this->install_firmware_()) {
+  // Legacy radios can omit both version reports. Persist the attempt before
+  // writing so even a power loss cannot trigger an endless repair cycle.
+  auto attempt = global_preferences->make_preference<bool>(fnv1_hash("c6_recovery:" + this->target_version_));
+  bool started = false;
+  if (attempt.load(&started) && started) {
+    ESP_LOGW(TAG, "Offline C6 update already attempted, check the USB logs");
+    return;
+  }
+  if (!this->verify_firmware_()) {
     this->mark_failed();
-    ESP_LOGE(TAG, "ESP32-C6 recovery failed; reconnect USB and run recovery again");
+    return;
+  }
+  started = true;
+  if (!attempt.save(&started) || !attempt.sync()) {
+    ESP_LOGE(TAG, "Cannot save the C6 update marker, skipping offline update");
+    return;
+  }
+
+  ESP_LOGW(TAG, "Installing offline ESP32-C6 recovery firmware");
+  if (!this->install_firmware_()) {
+    this->mark_failed();
+    ESP_LOGE(TAG, "ESP32-C6 recovery failed, check USB logs before retrying");
     return;
   }
 
@@ -83,7 +119,9 @@ void C6RecoveryComponent::setup() {
 #ifdef USE_OTA_ROLLBACK
   esp_ota_mark_app_valid_cancel_rollback();
 #endif
-  this->set_timeout(1000, []() { App.safe_reboot(); });
+  // The radio is restarting. Do not start Wi-Fi or send a stop RPC to it.
+  esp_unregister_shutdown_handler(reinterpret_cast<shutdown_handler_t>(esp_wifi_stop));
+  arch_restart();
 }
 
 void C6RecoveryComponent::dump_config() {
@@ -99,6 +137,15 @@ bool C6RecoveryComponent::should_install_(const std::string &current) const {
   std::tuple<int, int, int> target_version;
   if (!parse_version(this->target_version_, target_version)) {
     ESP_LOGE(TAG, "Invalid recovery target version: %s", this->target_version_.c_str());
+    return false;
+  }
+  // ESP-Hosted also reports a packed version during SDIO negotiation. Either
+  // report can veto a downgrade, including when the version RPC times out.
+  const uint32_t handshake = eh_host_mcu_transport_get_fw_version();
+  const std::tuple<int, int, int> link_version{int(handshake >> 16), int((handshake >> 8) & 0xff),
+                                               int(handshake & 0xff)};
+  if (link_version >= target_version) {
+    ESP_LOGI(TAG, "C6 handshake confirms target firmware or newer (0x%06x)", unsigned(handshake));
     return false;
   }
   if (!parse_version(current, current_version)) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Track allocations through the production ArtworkImage release methods."""
+"""Track artwork heap diagnostics and allocations through release."""
 from pathlib import Path
 import re
 import subprocess
@@ -10,7 +10,7 @@ root = Path(__file__).resolve().parents[2]
 implementation = (root / "components/artwork_image/artwork_image.cpp").read_text()
 methods = []
 for name in ("release", "end_connection_", "discard_decode_buffer_", "retire_active_buffer_",
-             "cleanup_retired_buffers_", "retired_buffer_bytes_", "limit_retired_buffers_"):
+             "cleanup_retired_buffers_", "retired_buffer_bytes_", "limit_retired_buffers_", "log_state_"):
     match = re.search(rf"^(?:void|size_t) ArtworkImage::{name}\([^\n]*\).*?^\}}", implementation,
                       re.M | re.S)
     assert match, name
@@ -26,6 +26,14 @@ source = r'''
 #include <vector>
 constexpr const char *TAG = "artwork";
 template <typename... Args> void ignore_log(Args &&...) {}
+#define USE_ESP32
+[[maybe_unused]] constexpr int MALLOC_CAP_8BIT = 1, MALLOC_CAP_INTERNAL = 2, MALLOC_CAP_SPIRAM = 4;
+int heap_walks = 0, free_queries = 0;
+size_t heap_caps_get_free_size(int) { ++free_queries; return 1234; }
+size_t heap_caps_get_largest_free_block(int) { ++heap_walks; return 256; }
+#define ESPHOME_LOG_LEVEL_VERBOSE 6
+#define ESP_LOGD(...) ignore_log(__VA_ARGS__)
+#define ESP_LOGV(...) ignore_log(__VA_ARGS__)
 #define ESP_LOGI(...) ignore_log(__VA_ARGS__)
 #define ESP_LOGW(...) ignore_log(__VA_ARGS__)
 constexpr uint32_t RETIRED_BUFFER_GRACE_MS = 300;
@@ -42,7 +50,10 @@ void deallocate(uint8_t *p, size_t size) {
   assert(live.erase(p) == 1);
   free(p);
 }
-struct Allocator { void deallocate(uint8_t *p, size_t size) { ::deallocate(p, size); } };
+struct Allocator {
+  void deallocate(uint8_t *p, size_t size) { ::deallocate(p, size); }
+  size_t get_max_free_block_size() const { ++heap_walks; return 256; }
+};
 struct Decoder {
   uint8_t *scratch = allocate(48);
   ~Decoder() { deallocate(scratch, 48); }
@@ -50,6 +61,8 @@ struct Decoder {
 struct DownloadBuffer {
   uint8_t *data = nullptr;
   size_t capacity = 0;
+  size_t unread() const { return 0; }
+  size_t size() const { return capacity; }
   void reset() {}
   void shrink_to(size_t size) {
     assert(size == 0);
@@ -58,7 +71,12 @@ struct DownloadBuffer {
     capacity = 0;
   }
 };
-struct Downloader { bool ended = false; void end() { ended = true; } };
+struct Downloader {
+  bool ended = false;
+  size_t content_length = 0;
+  size_t get_bytes_read() const { return 0; }
+  void end() { ended = true; }
+};
 struct ArtworkImage {
   struct RetiredBuffer { uint8_t *data; size_t size; uint32_t retired_at; };
   Allocator allocator_;
@@ -72,7 +90,7 @@ struct ArtworkImage {
   int decode_offset_x_ = 0, decode_offset_y_ = 0;
   bool update_pending_ = false, service_pending_ = false, cache_invalidated = false;
   bool gif_decoding_ = false, buffer_is_animated_ = false;
-  std::string pending_url_;
+  std::string url_, pending_url_;
   std::vector<RetiredBuffer> retired_buffers_;
   std::unique_ptr<Decoder> decoder_;
   DownloadBuffer download_buffer_;
@@ -85,6 +103,7 @@ struct ArtworkImage {
   void enable_loop() {}
   size_t get_buffer_size_() const { return buffer_width_ * buffer_height_ * 2; }
   size_t get_decode_buffer_size_() const { return decode_buffer_width_ * decode_buffer_height_ * 2; }
+  void log_state_(const char *);
   void release();
   void end_connection_();
   void discard_decode_buffer_();
@@ -95,6 +114,13 @@ struct ArtworkImage {
 };
 ''' + "\n".join(methods) + r'''
 int main() {
+  ArtworkImage probe;
+  probe.log_state_("download-complete");
+#if ESPHOME_LOG_LEVEL >= ESPHOME_LOG_LEVEL_VERBOSE
+  assert(free_queries > 0 && heap_walks > 0);
+#else
+  assert(free_queries == 0 && heap_walks == 0);
+#endif
   for (int cycle = 0; cycle < 300; ++cycle) {
     ArtworkImage image;
     Downloader downloader;
@@ -130,7 +156,8 @@ with tempfile.TemporaryDirectory(prefix="artwork-release-") as temp:
     cpp = Path(temp) / "release.cpp"
     cpp.write_text(source)
     binary = Path(temp) / "release"
-    subprocess.run([sys.argv[1], "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
-                    str(cpp), "-o", str(binary)], check=True)
-    subprocess.run([str(binary)], check=True)
+    for level in (5, 6):  # ESPHome DEBUG and VERBOSE
+        subprocess.run([sys.argv[1], "-std=c++17", "-Wall", "-Wextra", "-Werror", "-UNDEBUG",
+                        f"-DESPHOME_LOG_LEVEL={level}", str(cpp), "-o", str(binary)], check=True)
+        subprocess.run([str(binary)], check=True)
     print("Artwork release: active, retired, decoder and transfer allocations freed across 300 cycles")

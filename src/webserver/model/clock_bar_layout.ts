@@ -1,4 +1,4 @@
-import { parseClockBarLayout, type ClockBarElement, type ClockBarGroup } from "./clock_bar";
+import { DEFAULT_CLOCK_BAR_DATE_PARTS, parseClockBarLayout, type ClockBarElement, type ClockBarGroup } from "./clock_bar";
 
 export interface ClockBarPreview {
   items: ClockBarElement[];
@@ -21,7 +21,9 @@ export function parseClockBarPreview(value: unknown): ClockBarPreview | null {
 export function clockBarPreviewReading(frame: ClockBarPreview, item: ClockBarElement) {
   const index = frame.items.findIndex(previous => previous.id === item.id && previous.type === item.type &&
     previous.source === item.source && previous.entity === item.entity && previous.label === item.label &&
-    previous.unit === item.unit && previous.precision === item.precision && previous.icon === item.icon);
+    previous.unit === item.unit && previous.precision === item.precision && previous.icon === item.icon &&
+    (item.type !== "date" || (previous.dateParts ?? DEFAULT_CLOCK_BAR_DATE_PARTS).join() ===
+      (item.dateParts ?? DEFAULT_CLOCK_BAR_DATE_PARTS).join()));
   return frame.readings[index];
 }
 export interface ClockBarMeasuredItem { id: string; group: ClockBarGroup; width: number }

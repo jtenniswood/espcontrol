@@ -25,6 +25,55 @@ import {
     copyLargeNumbersOption,
     largeNumbersExplicitlyDisabled,
 } from "./config_option_core";
+function normalizeSensorTimeUnit(this: any, value?: any) {
+    value = String(value || "").trim().toLowerCase();
+    return value === "seconds" || value === "minutes" || value === "hours" || value === "days" ? value : "";
+}
+function legacySensorStateInput(this: any, options?: any) {
+    if (configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION))
+        return "high";
+    if (configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION))
+        return "low";
+    return "";
+}
+function legacySensorStateOutput(this: any, options?: any) {
+    if (configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION)) {
+        return configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION);
+    }
+    if (configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION)) {
+        return configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION);
+    }
+    return "";
+}
+export function normalizeSensorOptions(this: any, options?: any, precision?: any) {
+    var out: any = "";
+    if (configOptionEnabled(options, SENSOR_LARGE_NUMBERS_OPTION) &&
+        cardContractOptionSupportedFor("sensor", SENSOR_LARGE_NUMBERS_OPTION, { precision: precision })) {
+        out = copyLargeNumbersOption(out, options);
+    }
+    else if (largeNumbersExplicitlyDisabled(options) &&
+        cardContractOptionSupportedFor("sensor", SENSOR_LARGE_NUMBERS_OPTION, { precision: precision })) {
+        out = copyLargeNumbersOption(out, options);
+    }
+    if (configOptionEnabled(options, SENSOR_ACTIVE_COLOR_OPTION) &&
+        cardContractOptionSupportedFor("sensor", SENSOR_ACTIVE_COLOR_OPTION, { precision: precision })) {
+        out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
+    }
+    out = normalizeSensorColorOptions(options, precision, out);
+    if (precision === "text" && configOptionEnabled(options, SENSOR_STATE_LABELS_OPTION)) {
+        out = setConfigOption(out, SENSOR_STATE_LABELS_OPTION, true);
+        out = setConfigOptionValue(out, SENSOR_STATE_INPUT_OPTION, configOptionValue(options, SENSOR_STATE_INPUT_OPTION) || legacySensorStateInput(options));
+        out = setConfigOptionValue(out, SENSOR_STATE_OUTPUT_OPTION, configOptionValue(options, SENSOR_STATE_OUTPUT_OPTION) || legacySensorStateOutput(options));
+        out = setConfigOptionValue(out, SENSOR_STATE_INPUT_2_OPTION, configOptionValue(options, SENSOR_STATE_INPUT_2_OPTION));
+        out = setConfigOptionValue(out, SENSOR_STATE_OUTPUT_2_OPTION, configOptionValue(options, SENSOR_STATE_OUTPUT_2_OPTION));
+    }
+    if (precision === "text" && configOptionEnabled(options, "escaped_newlines"))
+        out = setConfigOption(out, "escaped_newlines", true);
+    if (precision === "time")
+        out = setConfigOptionValue(out, SENSOR_TIME_UNIT_OPTION, normalizeSensorTimeUnit(configOptionValue(options, SENSOR_TIME_UNIT_OPTION)));
+    return preserveCardColorOptions(options, out);
+}
+
 export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
     const sensorCardLocalSource = LOCAL_SENSOR_SOURCE;
     function sensorCardModeController(this: any) {
@@ -63,9 +112,9 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
             b.options = setConfigOption(b.options, SENSOR_LARGE_NUMBERS_OPTION, true);
         return b.options;
     }
-    function normalizeSensorTimeUnit(this: any, value?: any) {
-        value = String(value || "").trim().toLowerCase();
-        return value === "seconds" || value === "minutes" || value === "hours" || value === "days" ? value : "";
+    function normalizeSensorButtonOptions(button: { type: string; precision: string }, options: string): string {
+        const normalized = normalizeSensorOptions(options, button.precision);
+        return button.type === "subpage" ? "subpage_kind=sensor" + (normalized ? "," + normalized : "") : normalized;
     }
     function sensorTimeUnit(this: any, b?: any) {
         return normalizeSensorTimeUnit(b ? configOptionValue(b.options, SENSOR_TIME_UNIT_OPTION) : "");
@@ -74,11 +123,11 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         if (!b)
             return "";
         b.options = setConfigOptionValue(b.options, SENSOR_TIME_UNIT_OPTION, normalizeSensorTimeUnit(value));
-        b.options = normalizeSensorOptions(b.options, b.precision);
+        b.options = normalizeSensorButtonOptions(b, b.options);
         return b.options;
     }
     function sensorActiveColorEnabled(this: any, b?: any) {
-        return !!(b && b.type === "sensor" &&
+        return !!(b && (b.type === "sensor" || configOptionValue(b.options, "subpage_kind") === "sensor") &&
             configOptionEnabled(b.options, SENSOR_ACTIVE_COLOR_OPTION));
     }
     function setSensorActiveColorEnabled(this: any, b?: any, enabled?: any) {
@@ -88,24 +137,8 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         return b.options;
     }
     function sensorStateLabelsEnabled(this: any, b?: any) {
-        return !!(b && b.type === "sensor" && b.precision === "text" &&
+        return !!(b && (b.type === "sensor" || configOptionValue(b.options, "subpage_kind") === "sensor") && b.precision === "text" &&
             configOptionEnabled(b.options, SENSOR_STATE_LABELS_OPTION));
-    }
-    function legacySensorStateInput(this: any, options?: any) {
-        if (configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION))
-            return "high";
-        if (configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION))
-            return "low";
-        return "";
-    }
-    function legacySensorStateOutput(this: any, options?: any) {
-        if (configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION)) {
-            return configOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION);
-        }
-        if (configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION)) {
-            return configOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION);
-        }
-        return "";
     }
     function sensorStateInput(this: any, b?: any) {
         return sensorStateLabelsEnabled(b)
@@ -141,34 +174,8 @@ export function createConfigSensorOptionsFeature(cardRegistry: CardRegistry) {
         options = setConfigOptionValue(options, SENSOR_STATE_OUTPUT_2_OPTION, enabled ? outputText2 : "");
         options = setConfigOptionValue(options, SENSOR_STATE_LOW_LABEL_OPTION, "");
         options = setConfigOptionValue(options, SENSOR_STATE_HIGH_LABEL_OPTION, "");
-        b.options = normalizeSensorOptions(options, b.precision);
+        b.options = normalizeSensorButtonOptions(b, options);
         return b.options;
-    }
-    function normalizeSensorOptions(this: any, options?: any, precision?: any) {
-        var out: any = "";
-        if (configOptionEnabled(options, SENSOR_LARGE_NUMBERS_OPTION) &&
-            cardContractOptionSupportedFor("sensor", SENSOR_LARGE_NUMBERS_OPTION, { precision: precision })) {
-            out = copyLargeNumbersOption(out, options);
-        }
-        else if (largeNumbersExplicitlyDisabled(options) &&
-            cardContractOptionSupportedFor("sensor", SENSOR_LARGE_NUMBERS_OPTION, { precision: precision })) {
-            out = copyLargeNumbersOption(out, options);
-        }
-        if (configOptionEnabled(options, SENSOR_ACTIVE_COLOR_OPTION) &&
-            cardContractOptionSupportedFor("sensor", SENSOR_ACTIVE_COLOR_OPTION, { precision: precision })) {
-            out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
-        }
-        out = normalizeSensorColorOptions(options, precision, out);
-        if (precision === "text" && configOptionEnabled(options, SENSOR_STATE_LABELS_OPTION)) {
-            out = setConfigOption(out, SENSOR_STATE_LABELS_OPTION, true);
-            out = setConfigOptionValue(out, SENSOR_STATE_INPUT_OPTION, configOptionValue(options, SENSOR_STATE_INPUT_OPTION) || legacySensorStateInput(options));
-            out = setConfigOptionValue(out, SENSOR_STATE_OUTPUT_OPTION, configOptionValue(options, SENSOR_STATE_OUTPUT_OPTION) || legacySensorStateOutput(options));
-            out = setConfigOptionValue(out, SENSOR_STATE_INPUT_2_OPTION, configOptionValue(options, SENSOR_STATE_INPUT_2_OPTION));
-            out = setConfigOptionValue(out, SENSOR_STATE_OUTPUT_2_OPTION, configOptionValue(options, SENSOR_STATE_OUTPUT_2_OPTION));
-        }
-        if (precision === "time")
-            out = setConfigOptionValue(out, SENSOR_TIME_UNIT_OPTION, normalizeSensorTimeUnit(configOptionValue(options, SENSOR_TIME_UNIT_OPTION)));
-        return preserveCardColorOptions(options, out);
     }
     function normalizeDateTimeOptions(this: any, type?: any, options?: any, precision?: any) {
         var out = "";

@@ -37,6 +37,7 @@ PUBLIC_API_ENCRYPTION_PACKAGE = ROOT / "common" / "addon" / "api_encryption_dyna
 PUBLIC_API_ENCRYPTION_REFERENCE = "common/addon/api_encryption_dynamic.yaml"
 LEGACY_OTA_PARTITION_LAYOUTS = {
     "esp32-p4-86": "partitions_32mb_card_images.csv",
+    "esp32-p4-86-v3": "partitions_32mb_card_images.csv",
     "guition-esp32-p4-jc1060p470": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc1060p470-v2": "partitions_16mb_card_images.csv",
     "guition-esp32-p4-jc4880p443": "partitions_16mb_card_images.csv",
@@ -405,7 +406,7 @@ def test_v3_release_configuration() -> None:
     assert "espcontrol_component_ref: \"HEAD\"" in factory
     assert 'js_include: "../docs/public/webserver/embedded/www.js"' in factory
     assert f"!include {V3_SLUG}.factory.yaml" in recovery
-    assert "esp32_c6_recovery.yaml" in recovery
+    assert "c6_usb_package: esp32_c6_recovery" in factory
 
 
 def test_jc1060p470_v3_configuration() -> None:
@@ -423,6 +424,23 @@ def test_jc1060p470_v3_configuration() -> None:
     assert 'name: "espcontrol-jc1060p470-v3"' in build
     # Retain the panel initialization that was physically tested in issue #2442.
     assert device[device.index("display:"):] == v2[v2.index("display:"):]
+
+
+def test_p4_86_silicon_revisions() -> None:
+    for slug, sample in (("esp32-p4-86", "true"), ("esp32-p4-86-v3", "false")):
+        root = ROOT / "devices" / slug
+        hardware = (root / "device/device.yaml").read_text()
+        package = (root / "packages.yaml").read_text()
+        build = (ROOT / "builds" / f"{slug}.factory.yaml").read_text()
+        assert f"engineering_sample: {sample}" in hardware
+        assert "flash_size: 32MB" in hardware
+        assert "model: WAVESHARE-P4-86-PANEL" in hardware
+        assert "jd9365_init_sequence:" in hardware
+        assert f'firmware_manifest_slug: "{slug}"' in package
+        assert f"devices/{slug}/packages.yaml" in (root / "esphome.yaml").read_text()
+        assert f"devices/{slug}/esphome.yaml@main" in build
+        assert f"core: !include {slug}.yaml" in build
+        assert f"../devices/{slug}/packages.yaml" in (ROOT / "builds" / f"{slug}.yaml").read_text()
 
 
 def test_jc4880p443_v3_configuration() -> None:
@@ -456,7 +474,15 @@ def test_public_api_encryption_policy(profile_slugs: list[str]) -> None:
         dev = (ROOT / "devices" / slug / "dev.yaml").read_text(encoding="utf-8")
         local_build = (ROOT / "builds" / f"{slug}.yaml").read_text(encoding="utf-8")
         assert local_reference in factory, f"{slug}: factory firmware must support dynamic API encryption"
-        assert remote_reference in public_config, f"{slug}: public config must support dynamic API encryption"
+        wrapper = yaml.load(public_config, _EsphomeLoader)
+        assert wrapper["substitutions"]["espcontrol_version"] == "main", slug
+        setup = wrapper["packages"]["setup"]
+        assert setup["ref"] == "${espcontrol_version}", slug
+        assert setup["files"][-3:] == [
+            PUBLIC_API_ENCRYPTION_REFERENCE,
+            f"devices/{slug}/packages.yaml",
+            "common/addon/device_builder.yaml",
+        ], f"{slug}: load dynamic encryption, device and version defaults from one revision"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in dev, f"{slug}: dev firmware must remain plaintext"
         assert PUBLIC_API_ENCRYPTION_REFERENCE not in local_build, f"{slug}: local build must remain plaintext"
 
@@ -1082,6 +1108,7 @@ def main() -> int:
     test_generated_yaml(profiles)
     test_v3_release_configuration()
     test_jc1060p470_v3_configuration()
+    test_p4_86_silicon_revisions()
     test_jc4880p443_v3_configuration()
     test_public_api_encryption_policy(profile_slugs)
     test_ota_preserves_deployed_partition_layouts()

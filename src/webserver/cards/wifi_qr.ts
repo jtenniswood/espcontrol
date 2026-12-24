@@ -29,6 +29,8 @@ export function registerWifiQrCardTypes(
     const SSID_OPTION = "ssid64";
     const SECURITY_OPTION = "security";
     const PASSWORD_OPTION = "pass64";
+    const PORTAL_PASSWORD_OPTION = "portal_pass64";
+    const PORTAL_PASSWORD_MAX_BYTES = 72; // The panel decoder accepts up to 96 Base64 characters.
     const HIDDEN_OPTION = "hidden";
     const { cardBadgePreview } = fields;
     const {
@@ -114,11 +116,12 @@ export function registerWifiQrCardTypes(
             if (!b.icon || b.icon === "Auto") b.icon = "Wifi";
         }
         var ssid: any = wifiQrSsid(b);
-        var password: any = wifiQrPassword(b);
         var security: any = wifiQrSecurity(b);
+        const passwordOption = security === "open" ? PORTAL_PASSWORD_OPTION : PASSWORD_OPTION;
+        const password = base64urlDecode(configOptionValue(b.options, passwordOption));
         var options: any = ssid ? setConfigOptionValue("", SSID_OPTION, base64urlEncode(ssid)) : "";
         if (security === "open") options = setConfigOptionValue(options, SECURITY_OPTION, "open");
-        else if (password) options = setConfigOptionValue(options, PASSWORD_OPTION, base64urlEncode(password));
+        if (password) options = setConfigOptionValue(options, passwordOption, base64urlEncode(password));
         if (wifiQrHidden(b)) options = setConfigOption(options, HIDDEN_OPTION, true);
         b.options = preserveCardColorOptions(b.options, options);
         setWifiQrTabs(b, tabs);
@@ -129,7 +132,10 @@ export function registerWifiQrCardTypes(
         b.options = preserveCardColorOptions(b.options, "");
         if (ssid) b.options = setConfigOptionValue(b.options, SSID_OPTION, base64urlEncode(ssid));
         if (security === "open") b.options = setConfigOptionValue(b.options, SECURITY_OPTION, "open");
-        else if (password) b.options = setConfigOptionValue(b.options, PASSWORD_OPTION, base64urlEncode(password));
+        if (password) {
+            const passwordOption = security === "open" ? PORTAL_PASSWORD_OPTION : PASSWORD_OPTION;
+            b.options = setConfigOptionValue(b.options, passwordOption, base64urlEncode(password));
+        }
         if (hidden) b.options = setConfigOption(b.options, HIDDEN_OPTION, true);
         setWifiQrTabs(b, tabs);
         normalizeWifiQrConfig(b);
@@ -187,27 +193,41 @@ export function registerWifiQrCardTypes(
                 var ssidField: any = helpers.textField("Network name (SSID)", helpers.idPrefix + "wifi-ssid", wifiQrSsid(b), "Guest Wifi");
                 var securityField: any = helpers.selectField("Security", helpers.idPrefix + "wifi-security", [["wpa", "WPA/WPA2 Personal"], ["open", "Open"]], wifiQrSecurity(b));
                 var passwordField: any = helpers.textField("Password", helpers.idPrefix + "wifi-password", wifiQrPassword(b), "8–63 characters, or 64 hexadecimal characters");
+                const portalPasswordField = helpers.textField(
+                    "Portal password (optional)", helpers.idPrefix + "wifi-portal-password",
+                    base64urlDecode(configOptionValue(b.options, PORTAL_PASSWORD_OPTION)),
+                    "Shown in Connection Details",
+                );
                 var hidden: any = helpers.toggleRow("Hidden network", helpers.idPrefix + "wifi-hidden", wifiQrHidden(b));
                 networkSettings.appendChild(ssidField.field); networkSettings.appendChild(securityField.field); networkSettings.appendChild(passwordField.field);
+                networkSettings.appendChild(portalPasswordField.field);
                 networkSettings.appendChild(hidden.row);
                 function hasCredentialBytes(this: any, value?: any) { return utf8Bytes(value).length > 0; }
                 helpers.requireField(ssidField.input, "Add a network name before saving.", undefined, hasCredentialBytes);
                 helpers.requireField(passwordField.input, "Add a Wifi password before saving.", function () { return securityField.select.value === "wpa"; }, hasCredentialBytes);
+                helpers.requireField(
+                    portalPasswordField.input,
+                    `The portal password must be ${PORTAL_PASSWORD_MAX_BYTES} bytes or fewer.`,
+                    () => securityField.select.value === "open",
+                    (value: string) => utf8Bytes(value).length <= PORTAL_PASSWORD_MAX_BYTES,
+                );
                 if (!isQrCard(b)) helpers.renderBasicCardFields(panel, b, helpers, WIFI_QR_CARD_METADATA, { entity: false, label: false });
                 function save(this: any) {
                     var ssid: any = ssidField.input.value;
                     var security: any = securityField.select.value;
-                    var password: any = passwordField.input.value;
+                    const open = security === "open";
+                    const password = open ? portalPasswordField.input.value : passwordField.input.value;
                     updateOptions(b, ssid, security, password, hidden.input.checked);
                     helpers.saveField("options", b.options);
-                    passwordField.field.hidden = security === "open";
+                    passwordField.field.hidden = open;
+                    portalPasswordField.field.hidden = !open;
                     if (ssid && utf8Bytes(ssid).length > 32) ssidField.input.setCustomValidity("The network name must be 32 bytes or fewer.");
                     else ssidField.input.setCustomValidity("");
                     if (security === "wpa" && password && !validWifiQrPassword(password)) passwordField.input.setCustomValidity("Use 8–63 bytes, or exactly 64 hexadecimal characters.");
                     else passwordField.input.setCustomValidity("");
                     if (b.options.length > 255) ssidField.input.setCustomValidity("These credentials are too long to save on the panel.");
                 }
-                [ssidField.input, securityField.select, passwordField.input, hidden.input].forEach(function (this: any, input?: any) {
+                [ssidField.input, securityField.select, passwordField.input, portalPasswordField.input, hidden.input].forEach(function (this: any, input?: any) {
                     input.addEventListener("input", save); input.addEventListener("change", save); input.addEventListener("blur", save);
                 });
                 save();

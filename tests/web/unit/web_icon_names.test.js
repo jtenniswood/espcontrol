@@ -35,7 +35,7 @@ test("runtime literal icons remain discoverable after type erasure", () => {
 });
 
 test("unknown explicit MDI classes cannot evade missing-glyph validation", () => {
-  assert.deepEqual(scan('const html = "<i class=mdi-missing-glyph></i>";'), ["missing-glyph"]);
+  assert.deepEqual(scan('const html = "<i class=mdi-none></i><i class=mdi-missing-glyph></i>";'), ["missing-glyph"]);
 });
 
 test("the actual native reconnect type does not introduce a refresh glyph", () => {

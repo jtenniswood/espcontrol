@@ -1,6 +1,9 @@
 #pragma once
 
+#include <list>
+
 #include "ha_state_limits.h"
+#include "media_group_discovery.h"
 #include "media_input_state.h"
 #include "media_metadata_policy.h"
 #include "media_playback_clock.h"
@@ -46,9 +49,11 @@ struct PageMediaMemory {
 // Prepare this owner before the state graph so staged live deliveries are seen.
 class PageMediaStateRuntime final : public PageRuntimeResources, public PageEntityObserver {
  public:
-  PageMediaStateRuntime(PageArenaAllocator& allocator, PageMediaTransport& transport)
+  PageMediaStateRuntime(PageArenaAllocator& allocator, PageMediaTransport& transport,
+                        PageEntitySubscriptions* subscriptions = nullptr)
       : allocator_(allocator),
         transport_(transport),
+        subscriptions_(subscriptions),
         connection_(transport.connection_generation()),
         tick_ms_(transport.now_ms()) {}
   ~PageMediaStateRuntime() override;
@@ -79,7 +84,9 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
   // Counts live membership reports, including unchanged values. Copied cache
   // snapshots do not acknowledge a pending confirmation.
   uint32_t group_revision(ConfigurationHandle, std::string_view entity) const;
-  void loop();
+  uint32_t group_readings_revision() const { return group_readings_revision_; }
+  bool group_member_reading(const std::string& entity, MediaGroupMemberReading& output) const;
+  void loop(PageEntityStateRuntime* graph = nullptr);
   uint64_t revision() const {
     return revision_ + playback_ticks_;
   }
@@ -96,6 +103,7 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
     uint8_t artwork_content{0};
     bool state_known{false}, resync{false}, role_refresh{false};
     uint8_t requirements{0};
+    CardId group_card{NO_CARD};
     char state[HA_SHORT_STATE_MAX_LEN + 1]{};
     media::PlaybackClock clock;
     media::MediaInputState input;
@@ -117,6 +125,14 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
     uint32_t generation{0};
     size_t card_count{0};
   };
+  struct GroupMember {
+    PageMediaStateRuntime* runtime;
+    MediaGroupMemberReading reading;
+    PageEntitySubscriptionBatch batch;
+  };
+  bool update_group_subscriptions(PageEntityStateRuntime&, const Slot&);
+  static void deliver_group_reading(void*, uint32_t, uint32_t, std::string_view);
+  void release_group_subscriptions();
   const CardSources* card_sources(ConfigurationHandle) const;
   const Source* source(ConfigurationHandle, std::string_view entity) const;
   static bool content_present(const Source&);
@@ -127,6 +143,10 @@ class PageMediaStateRuntime final : public PageRuntimeResources, public PageEnti
   void release(int);
   PageArenaAllocator& allocator_;
   PageMediaTransport& transport_;
+  PageEntitySubscriptions* subscriptions_;
+  std::list<GroupMember> group_readings_;
+  uint32_t group_readings_revision_{0};
+  bool groups_dirty_{false};
   Slot slots_[2];
   int active_{-1}, staged_{-1};
   uint32_t connection_, tick_ms_, next_seek_revision_{0};

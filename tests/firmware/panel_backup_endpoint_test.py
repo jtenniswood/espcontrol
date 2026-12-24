@@ -67,18 +67,45 @@ int httpd_resp_send_chunk(httpd_req_t *r, const char *v, size_t n) {
 // let the handler's error, authorization and streaming paths run on the host.
 struct JsonObject;
 struct JsonValue {
+  std::string &json;
+  std::string key;
   template<class T> JsonValue &operator=(const T &) { return *this; }
-  template<class T> T to() { return T(); }
+  template<class T> T to() { return T{json}; }
+  bool set(JsonObject value);
 };
-struct JsonObject { JsonValue operator[](const char *) { return {}; } };
+struct JsonObject {
+  std::string &json;
+  JsonValue operator[](const char *key) { return {json,key}; }
+};
+bool JsonValue::set(JsonObject value) {
+  json="{\""+key+"\":"+value.json+"}";
+  return true;
+}
 bool allocation_failed=false;
 struct JsonDocument {
+  std::map<std::string,std::string> sections;
   explicit JsonDocument(void *) {}
-  JsonValue operator[](const char *) { return {}; }
+  JsonValue operator[](const char *key) { return {sections[key],key}; }
   bool overflowed() const { return allocation_failed; }
 };
-void serializeJson(JsonObject, std::string &out) { out="{}"; }
-namespace esphome::json { void *heap_json_allocator() { return nullptr; } }
+void serializeJson(JsonObject object, std::string &out) {
+  out=object.json.empty() ? "{}" : object.json;
+}
+namespace esphome::json {
+void *heap_json_allocator() { return nullptr; }
+bool parse_json(std::string value, std::function<bool(JsonObject)> read) {
+  return value!="invalid" && read({value});
+}
+}
+namespace espcontrol::clockbar {
+struct ClockBar {
+  bool available=true;
+  std::string layout;
+  bool ready() const { return available; }
+  std::string value() const { assert(on_main_loop); return layout; }
+};
+ClockBar &configuration() { static ClockBar bar; return bar; }
+}
 namespace esphome::web_server_idf {
 class AsyncWebServerRequest {
  public:
@@ -216,8 +243,11 @@ int main() {
   const auto &graph_limits=DEVICE_UI_PROFILES[8];
   service.document=pages::test::wire(pages::test::authored_nested(graph_limits));
   configure(graph_limits.device_profile,graph_limits.slot_count,[&](JsonObject,JsonObject){assert(on_main_loop);++snapshots;});
+  auto &bar=clockbar::configuration();
+  bar.layout=R"({"version":1,"items":[{"id":"cb2","type":"humidity","group":"right","source":"ha","entity":"sensor.room","label":"Room","unit":"%","precision":1,"prominence":"subtle"}]})";
   request={};handler.handleRequest(&request);
   assert(request.response.status==200&&request.response.complete&&snapshots==1&&native_buffers==0);
+  assert(request.response.body.find("\"settings\":{\"clock_bar_layout\":"+bar.layout+"}")!=std::string::npos);
   assert(request.response.body.find("\"version\":3")!=std::string::npos);
   assert(request.response.body.find("\"document_version\":2")!=std::string::npos);
   const int graph_chunks=request.response.chunks;
@@ -260,14 +290,26 @@ int main() {
   request={}; handler.handleRequest(&request);
   assert(request.response.status==500 && !request.response.complete);
   allocation_failed=false; snapshots=0;
+  bar.layout=R"({"version":1,"items":[]})";
   request={}; handler.handleRequest(&request);
   assert(request.response.status==200 && request.response.complete);
+  assert(request.response.body.find("\"settings\":{\"clock_bar_layout\":"+bar.layout+"}")!=std::string::npos);
   assert(snapshots==1 && request.response.chunks>2);
   assert(request.response.type=="application/json");
   assert(request.response.headers["Cache-Control"]=="no-store");
   assert(request.response.headers["Content-Disposition"]=="attachment; filename=\"espcontrol-backup.json\"");
   assert(request.response.body.find("\"format\":\"espcontrol.backup\"")!=std::string::npos);
   assert(request.response.body.substr(request.response.body.size()-3)=="\"}}");
+  bar.available=false;
+  request={}; handler.handleRequest(&request);
+  assert(request.response.status==503 && request.response.chunks==0);
+  bar.available=true; bar.layout="invalid";
+  request={}; handler.handleRequest(&request);
+  assert(request.response.status==500 && request.response.chunks==0);
+  bar.layout.clear();
+  request={}; handler.handleRequest(&request);
+  assert(request.response.status==200 && request.response.complete);
+  assert(request.response.body.find("\"settings\":{}")!=std::string::npos);
   request={}; request.response.fail_after=0; handler.handleRequest(&request);
   assert(!request.response.complete && request.response.chunks==0);
   // Main-loop delay must return a real 503, and a late callback must not

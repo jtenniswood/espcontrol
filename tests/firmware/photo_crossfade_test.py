@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Drive the P4 compositor through LVGL flushes and the panel transfer callback."""
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
 root = Path(__file__).resolve().parents[2]
+header = (root / 'components/artwork_image/artwork_image.h').read_text()
+support = re.search(r'constexpr bool supports_screensaver_photo_crossfade\(.*?^}', header, re.S | re.M)[0]
 renderer = (root / 'components/artwork_image/photo_crossfade.cpp').read_text()
 renderer = renderer[renderer.index('namespace esphome::artwork_image'):renderer.index('#elif')]
 stubs = r'''
@@ -14,6 +17,7 @@ stubs = r'''
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#include <string_view>
 #define ESP_LOGI(...)
 constexpr int ESP_OK = 0, LV_COLOR_FORMAT_RGB565 = 1, LV_DISPLAY_RENDER_MODE_PARTIAL = 2;
 constexpr int MALLOC_CAP_SPIRAM = 1, MALLOC_CAP_DMA = 2, PPA_OPERATION_BLEND = 0;
@@ -101,6 +105,15 @@ struct LvglComponent {
 }}
 '''
 checks = r'''
+using esphome::artwork_image::supports_screensaver_photo_crossfade;
+#ifdef USE_ESP32_VARIANT_ESP32P4
+static_assert(supports_screensaver_photo_crossfade("guition-esp32-p4-jc1060p470-v3"));
+static_assert(supports_screensaver_photo_crossfade("guition-esp32-p4-jc4880p443-v3"));
+#else
+static_assert(supports_screensaver_photo_crossfade("guition-esp32-s3-4848s040"));
+static_assert(!supports_screensaver_photo_crossfade("other"));
+#endif
+
 int main() {
   using namespace esphome::artwork_image;
   esphome::lvgl::LvglComponent host;
@@ -143,8 +156,10 @@ int main() {
 '''
 with tempfile.TemporaryDirectory() as directory:
     source = Path(directory) / 'test.cpp'
-    source.write_text(stubs + renderer + checks)
+    source.write_text(stubs + 'namespace esphome::artwork_image {\n' + support + '\n}\n' + renderer + checks)
     binary = source.with_suffix('')
-    subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror', str(source), '-o', str(binary)], check=True)
+    compiler = ['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror']
+    subprocess.run([*compiler, '-DUSE_ESP32_VARIANT_ESP32P4', '-fsyntax-only', str(source)], check=True)
+    subprocess.run([*compiler, str(source), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
 print('Photo crossfade timing, ownership, interruption and fallback checks passed.')

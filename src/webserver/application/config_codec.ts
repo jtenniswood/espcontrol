@@ -54,6 +54,7 @@ import { normalizeSavedConfigLightControl } from "../generated/saved_config_ligh
 import { normalizeSavedConfigWebhook } from "../generated/saved_config_webhook";
 import { normalizeSavedConfigSubpage } from "../generated/saved_config_subpage";
 import { normalizeSavedConfigSwitch } from "../generated/saved_config_switch";
+import { entityValue } from "./entity_state";
 import type { CardRegistry } from "./card_registry";
 import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ConfigMediaOptionsFeature } from "./config_media_options";
@@ -203,7 +204,7 @@ export function createConfigCodecFeature(
         return cardIsWifiSharing(b) || cardSupportsMaxSize(b);
     }
     function cardSupportsMaxSize(this: any, b?: any) {
-        return !!(b && (b.type === "image" ||
+        return !!(b && (b.type === "image" || (b.type === "sensor" && b.precision === "text") ||
             (b.type === "media" && mediaEditorMode(b.sensor) === "cover_art")));
     }
     function cardSupportsSquareMaxSizes(this: any, b?: any) {
@@ -1066,12 +1067,13 @@ export function createConfigCodecFeature(
     }
     function bindTextPost(this: any, input?: any, postName?: any, opts?: any) {
         input.addEventListener("blur", function (this: any) {
+            const value = entityValue(this);
             if (opts && opts.onBlur)
-                opts.onBlur(this.value);
+                opts.onBlur(value);
             if (opts && opts.post)
-                opts.post(this.value);
+                opts.post(value);
             else
-                requests().postText(postName, this.value);
+                requests().postText(postName, value);
             if (opts && opts.rerender)
                 renderPreview();
         });

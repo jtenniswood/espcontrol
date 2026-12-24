@@ -560,9 +560,7 @@ export function normalizeBackupPanelSettings(
     temperatureDegreeSymbol: objectValue(settings, "temperature_degree_symbol") != null
       ? !!settings.temperature_degree_symbol
       : true,
-    subpageChevron: objectValue(settings, "subpage_chevron") != null
-      ? !!settings.subpage_chevron
-      : true,
+    subpageChevron: !!objectValue(settings, "subpage_chevron"),
     timezone: String(settings.timezone || current.timezone),
     temperatureUnit: normalizeTemperatureUnit(settings.temperature_unit),
     forecastOrder: normalizeForecastOrder(settings.forecast_order),

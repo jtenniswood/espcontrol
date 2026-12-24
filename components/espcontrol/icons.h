@@ -281,6 +281,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Printer 3D",                         "\U000F042B"},
     {"Projector",                          "\U000F042E"},
     {"Projector Off",                      "\U000F1A23"},
+    {"QR Code",                            "\U000F0432"},
     {"Recycle",                            "\U000F044C"},
     {"Remote Back",                        "\U000F030D"},
     {"Remote Desktop",                     "\U000F08B9"},
@@ -592,6 +593,8 @@ inline const char* custom_mdi_icon_glyph(const char* name) {
 // Linear search for an icon name; returns fallback (cog) if not found
 inline const char* find_icon(const char* name) {
   if (name == nullptr) return "\U000F0493";
+  // A configured blank glyph is distinct from Auto and an unresolved name.
+  if (std::strcmp(name, "None") == 0) return "";
   if (const char* custom = custom_mdi_icon_glyph(name)) return custom;
   // Keep serialized icon names from releases that used the typographic
   // "Wi-Fi" spelling working after the visible labels moved to "Wifi".

@@ -51,8 +51,13 @@ class MipiRgb : public display::Display {
   void set_double_buffered(bool enabled) { this->double_buffered_ = enabled; }
   void screensaver_photo_ready(bool cached, bool animated, bool crossfade, uint16_t duration_ms = 1000);
   void reset_screensaver_photo();
+  // One opaque black clock refresh. LVGL supplies only the foreground areas.
+  bool prepare_clock_frame();
+  bool clock_frame_prepared() const { return this->clock_frame_; }
+  void cancel_clock_frame() { this->clock_frame_ = false; }
+  bool frame_ready();
   void begin_frame();
-  void end_frame();
+  void end_frame(bool defer_wait = false);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   // Call on the application loop, where the front buffer is presented.
   bool copy_presented_frame(uint8_t *output, size_t size) const;
@@ -109,18 +114,25 @@ class MipiRgb : public display::Display {
   uint32_t frame_isr_core_{0};
   bool double_buffered_{false};
   bool frame_active_{false};
+  bool clock_frame_{false};
+  bool frame_pending_{false};
+  uint32_t frame_phase_started_{0};
+  void finish_frame_(bool block);
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   bool frame_presented_{false};
 #endif
   FrameBufferPair frames_;
-  void present_frame_();
+  void present_frame_(bool defer_wait = false);
+  bool allocate_photo_snapshots_();
   void start_photo_fade_();
   void draw_photo_fade_();
   void release_photo_fade_();
   bool still_photo_visible_{false};
   uint16_t pending_photo_duration_ms_{0};
   uint16_t photo_duration_ms_{0};
-  uint16_t *photo_from_{nullptr};
+  static constexpr size_t PHOTO_CHUNK_PIXELS = 16 * 1024;
+  size_t photo_chunk_count_() const { return (this->width_ * this->height_ + PHOTO_CHUNK_PIXELS - 1) / PHOTO_CHUNK_PIXELS; }
+  uint16_t **photo_from_{nullptr};
   uint16_t *photo_to_{nullptr};
   FrameBufferPair photo_target_;  // LVGL draws clock/metadata changes into the destination snapshot.
   uint32_t photo_started_{0}, photo_last_present_{0}, photo_max_gap_{0}, photo_frames_{0};

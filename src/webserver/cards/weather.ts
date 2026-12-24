@@ -1,4 +1,5 @@
-import { setConfigOptionValue } from "../model/config_primitives";
+import { preserveCardColorOptions, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
+import { isWeatherRadarCard, WEATHER_RADAR_OPTION } from "../application/config_image_options";
 import {
     cardContractAllowInSubpage,
     cardContractCardLabel,
@@ -24,6 +25,7 @@ export function registerWeatherCardTypes(
     _clockBar: Pick<ClockBarFeature, "temperatureUnitSymbol">,
     fields: ControlsFieldsFeature,
     cardUi: CardUiServices,
+    renderImageSettings: (panel: any, button: any, helpers: any) => void,
 ): WeatherCardRegistration {
     const { renderButtonSettings } = cardUi;
     const { cardBadgeLabelHtml } = fields;
@@ -32,6 +34,7 @@ export function registerWeatherCardTypes(
         weatherModeOptions,
         normalizeWeatherCardMode,
         weatherWindUsesSensors,
+        weatherWindArrowReversed,
         rainfallUsesForecast,
         weatherMetricMode,
         weatherMetricUsesForecast,
@@ -53,12 +56,29 @@ export function registerWeatherCardTypes(
             idSuffix: "weather-display",
             options: weatherModeOptions,
             value: function (this: any, b?: any) {
+                if (isWeatherRadarCard(b)) return "radar";
                 return weatherCardIsForecastMode(b) ? "forecast" : normalizeWeatherCardMode(b.precision);
             },
             onChange: function (this: any, b?: any, helpers?: any) {
                 // Forecast is an editor grouping; retain the saved period values.
                 const precision = this.value === "forecast"
                     ? (weatherCardIsForecastMode(b) ? b.precision : "today") : this.value;
+                const radar = this.value === "radar";
+                if (radar || isWeatherRadarCard(b)) {
+                    b.type = radar ? "image" : "weather";
+                    b.entity = "";
+                    b.label = "";
+                    b.icon = "Auto";
+                    b.icon_on = "Auto";
+                    b.sensor = "";
+                    b.unit = "";
+                    b.precision = radar ? "" : precision;
+                    const options = radar ? setConfigOption("image_modal_mode=fit", WEATHER_RADAR_OPTION, true) : "";
+                    b.options = preserveCardColorOptions(b.options, options);
+                    helpers.saveField("type", b.type);
+                    renderButtonSettings();
+                    return;
+                }
                 if (weatherWindUsesSensors(b) && precision !== "wind") {
                     b.entity = "";
                     b.sensor = "";
@@ -67,6 +87,7 @@ export function registerWeatherCardTypes(
                     helpers.saveField("sensor", b.sensor);
                     helpers.saveField("options", b.options);
                 }
+                if (precision !== "wind") b.options = setConfigOptionValue(b.options, "wind_arrow", "");
                 const next = { precision, options: "" };
                 if (readingUsesSensor(b) !== readingUsesSensor(next)) {
                     b.entity = "";
@@ -113,6 +134,10 @@ export function registerWeatherCardTypes(
         },
         renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
             const typeField = helpers.renderCardModeSelector(panel, b, helpers, WEATHER_CARD_METADATA);
+            if (isWeatherRadarCard(b)) {
+                renderImageSettings(panel, b, helpers);
+                return;
+            }
             if (weatherCardIsForecastMode(b)) {
                 // Keep Type and Period together above the collapsible settings.
                 const forecastFields = document.createElement("div");
@@ -149,6 +174,14 @@ export function registerWeatherCardTypes(
                     });
                 source.segment.id = helpers.idPrefix + "wind-source";
                 sourceFields.appendChild(helpers.fieldWithControl("Wind Source", source.segment.id, source.segment));
+                const arrow = helpers.segmentControl(
+                    [["from", "From"], ["towards", "Towards"]],
+                    weatherWindArrowReversed(b) ? "towards" : "from", (value: string) => {
+                        b.options = setConfigOptionValue(b.options, "wind_arrow", value === "towards" ? value : "");
+                        helpers.saveField("options", b.options);
+                    });
+                arrow.segment.id = helpers.idPrefix + "wind-arrow";
+                sourceFields.appendChild(helpers.fieldWithControl("Arrow Points", arrow.segment.id, arrow.segment));
                 if (weatherWindUsesSensors(b)) {
                     helpers.renderCardEntityField(sourceFields, b, helpers, {
                         entity: {
@@ -225,7 +258,8 @@ export function registerWeatherCardTypes(
             if (b.precision === "wind") {
                 return {
                     buttonClass: "sp-weather-wind-card",
-                    iconHtml: '<span class="sp-btn-icon mdi mdi-arrow-top-right"></span>',
+                    iconHtml: '<span class="sp-btn-icon mdi mdi-' +
+                        (weatherWindArrowReversed(b) ? "arrow-bottom-left" : "arrow-top-right") + '"></span>',
                     labelHtml: '<span class="sp-btn-label">North East<span class="sp-weather-wind-speed sp-card-sublabel sp-card-sublabel-line">12.5 km/h</span></span>',
                     labelEditable: false,
                 };

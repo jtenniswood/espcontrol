@@ -322,8 +322,10 @@ struct Harness {
   struct Encoder : PageQrEncoder {
     PageLvglQrEncoder real;
     size_t calls{0};
+    std::string_view expected_payload;
     bool encode(std::string_view text, int side, bool compact, PageQrMatrix& matrix) override {
       ++calls;
+      if (!expected_payload.empty()) assert(text == expected_payload);
       return real.encode(text, side, compact, matrix);
     }
   } encoder;
@@ -570,9 +572,21 @@ void options_and_offline(const DeviceUiLimits& limits) {
     assert(h.arena.live == blocks);
   }
   {
-    Harness h(limits, "wifi_tabs=credentials", "ssid64=R3Vlc3Q,security=wpa,pass64=UGFzc3dvcmQ,hidden");
+    Harness h(limits, "wifi_tabs=credentials", "ssid64=R3Vlc3Q,security=wpa,pass64=UGFzc3dvcmQ,portal_pass64=MTIzNA,hidden");
     assert(h.open().opening);
     assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 4)), "Password"));
+    h.close();
+  }
+  for (const auto& [option, displayed] :
+       std::array<std::pair<const char*, const char*>, 3>{{{"", "None"},
+                                                       {",portal_pass64=MTIzNA", "1234"},
+                                                       {",portal_pass64=!", "None"}}}) {
+    Harness h(limits, "wifi_tabs=qr|credentials", std::string("ssid64=R3Vlc3Q,security=open") + option);
+    h.encoder.expected_payload = "WIFI:T:nopass;S:Guest;H:false;;";
+    assert(h.open().opening);
+    assert(h.encoder.calls);
+    h.select(1);
+    assert(!std::strcmp(lv_label_get_text(lv_obj_get_child(h.details(), 4)), displayed));
     h.close();
   }
   {
