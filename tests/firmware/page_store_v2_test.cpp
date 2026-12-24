@@ -53,7 +53,24 @@ Bytes imported(const Bytes &source) {
       scratch.data(), scratch.size() * 8, &size) == PanelConfigImportStatus::OK);
   output.resize(size); return output;
 }
+void check_runtime_pages(const PageStore &store) {
+  for (CardId card = 0; card < store.card_count(); ++card) {
+    PageId expected = NO_PAGE;
+    for (PageId p = 0; p < store.page_count(); ++p) {
+      if (store.page(p)->includes_runtime_card(card)) {
+        expected = p;
+        break;
+      }
+    }
+    assert(store.runtime_page(card) == expected);
+    assert(store.runtime_card(card) == (expected == NO_PAGE ? nullptr : store.card(card)));
+  }
+  assert(store.runtime_page(store.card_count()) == NO_PAGE);
+  assert(store.runtime_page(NO_CARD) == NO_PAGE);
+}
 void equal_store(const PageStore &left, const PageStore &right) {
+  check_runtime_pages(left);
+  check_runtime_pages(right);
   assert(left.generation() == right.generation() && left.page_count() == right.page_count() && left.card_count() == right.card_count());
   for (PageId i = 0; i < left.page_count(); ++i) {
     const auto &a = *left.page(i), &b = *right.page(i);
@@ -101,6 +118,7 @@ void nested_depth_two() {
     Arena arena(16384),other(16384),scratch;PageStore store;
     assert(stage(source,old_limits,other,scratch,store)==PageStoreStatus::INVALID_DOCUMENT);
     assert(stage(source,limits,arena,scratch,store)==PageStoreStatus::OK);
+    check_runtime_pages(store);
     assert(store.page_count()==3 && store.card_count()==static_cast<size_t>(limits.slot_count)+2);
     const CardId folder=limits.slot_count,leaf=folder+1;
     assert(store.page(1)->parent==0 && store.page(1)->owner==1);
@@ -362,6 +380,35 @@ void hostile_and_bounds() {
   assert(stage(corrupt, limits, other, scratch, store) == PageStoreStatus::INVALID_DOCUMENT);
 }
 
+void empty_pages_share_the_next_card_offset() {
+  const auto &limits = DEVICE_UI_PROFILES[0];
+  const std::string folder = ";Room;Auto;Auto;;;subpage;;";
+  const std::string child = "B,1|light.room:Room:Auto:Auto:::light_switch";
+  Bytes source(8192);
+  PanelConfigWriter writer(source.data(), source.size());
+  assert(writer.begin() == PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),
+      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+  for (uint8_t slot = 1; slot <= 5; ++slot) {
+    assert(writer.append_button(slot, reinterpret_cast<const uint8_t *>(folder.data()), folder.size()) ==
+           PanelConfigStatus::OK);
+    if (slot == 3 || slot == 5)
+      assert(writer.append_subpage(slot, reinterpret_cast<const uint8_t *>(child.data()), child.size()) ==
+             PanelConfigStatus::OK);
+  }
+  size_t size = 0;
+  assert(writer.finish(&size) == PanelConfigStatus::OK);
+  source.resize(size);
+  parity(source, limits);
+  Arena arena(16384), scratch;
+  PageStore store;
+  check_runtime_pages(store);
+  const auto v2 = imported(source);
+  assert(stage(v2, limits, arena, scratch, store) == PageStoreStatus::OK);
+  assert(store.runtime_page(limits.slot_count) == 3);
+  assert(store.runtime_page(limits.slot_count + 1) == 5);
+}
+
 void dormant_and_owned_source() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     Bytes source(8192); PanelConfigWriter writer(source.data(), source.size());
@@ -389,6 +436,7 @@ void dormant_and_owned_source() {
 int main() {
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();
   retained_off_grid_subpage_cards();
+  empty_pages_share_the_next_card_offset();
   corpus(); replacement_and_failures(); hostile_and_bounds(); dormant_and_owned_source();
   std::cout << "PASS direct v2 PageStore parity/normalization/identities/admission/atomic replacement " << cases << " cases\n";
 }

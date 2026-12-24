@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -107,13 +108,18 @@ class PageStore {
   const CardDefinition *card(ConfigurationHandle handle) const {
     return handle.generation == generation_ ? card(handle.index) : nullptr;
   }
+  PageId runtime_page(CardId id) const {
+    if (id >= card_count_) return NO_PAGE;
+    if (id < pages_[0].card_count)
+      return pages_[0].includes_runtime_card(id) ? 0 : NO_PAGE;
+    // Both store formats append cards in page order. Empty pages share
+    // the next page's start, so take the last start at or before this id.
+    const auto *owner = std::upper_bound(pages_ + 1, pages_ + page_count_, id,
+        [](CardId card, const PageDefinition &page) { return card < page.first_card; }) - 1;
+    return owner->includes_runtime_card(id) ? static_cast<PageId>(owner - pages_) : NO_PAGE;
+  }
   const CardDefinition *runtime_card(CardId id) const {
-    if (id >= card_count_) return nullptr;
-    for (PageId page = 0; page < page_count_; ++page) {
-      const auto &definition = pages_[page];
-      if (definition.includes_runtime_card(id)) return cards_ + id;
-    }
-    return nullptr;
+    return runtime_page(id) == NO_PAGE ? nullptr : cards_ + id;
   }
   const CardDefinition *runtime_card(ConfigurationHandle handle) const {
     return handle.generation == generation_ ? runtime_card(handle.index) : nullptr;
