@@ -3,8 +3,10 @@
 #include <algorithm>
 #include <cstring>
 #include <limits>
+#include <memory>
 #include <new>
 #include <string>
+#include <type_traits>
 
 #include "button_grid_subpage_parser.h"
 #include "panel_config_document.h"
@@ -481,6 +483,32 @@ PageStoreStatus PageStore::stage_v2(const uint8_t *document, size_t size,
   if (workspace_capacity < needed) return PageStoreStatus::BUFFER_TOO_SMALL;
   return PageStoreBuilder(static_cast<uint8_t *>(arena), capacity, generation)
       .build_v2(document, size, limits, workspace, needed, output);
+}
+
+PageStoreStatus PageStore::compact_into(void *destination) {
+  const size_t used = memory_.arena_bytes;
+  if (!destination || !arena_ || reinterpret_cast<uintptr_t>(destination) % alignof(PageDefinition) ||
+      reinterpret_cast<uintptr_t>(destination) % alignof(CardDefinition) ||
+      overlaps(destination, used, arena_, arena_capacity_))
+    return PageStoreStatus::INVALID_ARGUMENT;
+
+  // Both formats store page/card IDs and arena-relative string offsets.
+  // Preserve the record layout, then copy the source and interned strings
+  // together. Only this view's pointers need rebasing.
+  static_assert(std::is_trivially_copyable_v<PageDefinition> && std::is_trivially_copyable_v<CardDefinition>);
+  auto *base = static_cast<uint8_t *>(destination);
+  auto *pages = reinterpret_cast<PageDefinition *>(base + (reinterpret_cast<const uint8_t *>(pages_) - arena_));
+  auto *cards = reinterpret_cast<CardDefinition *>(base + (reinterpret_cast<const uint8_t *>(cards_) - arena_));
+  const size_t source_offset = source_ - arena_;
+  std::uninitialized_copy_n(pages_, page_count_, pages);
+  std::uninitialized_copy_n(cards_, card_count_, cards);
+  std::memcpy(base + source_offset, source_, used - source_offset);
+  pages_ = pages;
+  cards_ = cards;
+  source_ = base + source_offset;
+  arena_ = base;
+  arena_capacity_ = used;
+  return PageStoreStatus::OK;
 }
 
 std::string_view PageStore::string(StringId id) const {

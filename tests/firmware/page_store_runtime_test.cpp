@@ -248,6 +248,45 @@ void compact_preparation_and_failures() {
   assert(allocator.allocations.empty() && allocator.live_bytes == 0);
 }
 
+void compact_store_owns_records_strings_and_source(const DeviceUiLimits &limits) {
+  std::array<uint8_t, 1024> bytes{};
+  PanelConfigWriter writer(bytes.data(), bytes.size());
+  const std::string folder = ";Folder;Auto;Auto;;;subpage;;";
+  const std::string children = "~B=Back%20Up,1,2|S,sensor.one,One%7CTwo,Auto,Auto,,,,|S,sensor.one,One%7CTwo,Auto,Auto,,,,";
+  assert(writer.begin() == PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),
+      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+  assert(writer.append_button(1, reinterpret_cast<const uint8_t *>(folder.data()), folder.size()) == PanelConfigStatus::OK);
+  assert(writer.append_subpage(1, reinterpret_cast<const uint8_t *>(children.data()), children.size()) == PanelConfigStatus::OK);
+  size_t size = 0;
+  assert(writer.finish(&size) == PanelConfigStatus::OK);
+  PanelConfigRepresentation v2(ConfigurationBuffer::allocate_host, ConfigurationBuffer::release_host);
+  assert(v2.convert(1, 2, bytes.data(), size, PANEL_CONFIG_V2_HTTP_MAX_BYTES) == PanelConfigRepresentationStatus::OK);
+  for (uint16_t version : {1, 2}) {
+    const uint8_t *source = version == 1 ? bytes.data() : v2.data();
+    const size_t length = version == 1 ? size : v2.size();
+    std::vector<uint8_t> input(source, source + length);
+    Allocator allocator;
+    PageStoreRuntime runtime(limits, allocator, limits.page_store_bytes);
+    assert(runtime.prepare_write(version, input.data(), length));
+    std::fill(input.begin(), input.end(), 0);
+    assert(runtime.activate_prepared(42, version, source, length));
+    const auto &store = runtime.active();
+    const size_t used = store.memory().arena_bytes;
+    assert(allocator.allocations.size() == 1 && allocator.live_bytes == used && used < 4096);
+    // The grouping index and compact arena must never overlap in time.
+    assert(allocator.peak_bytes == 4096 + std::max(used, runtime.memory().peak_preparation_scratch_bytes));
+    assert(runtime.memory().peak_reserved_bytes == allocator.peak_bytes);
+    assert(store.source_size() == length && std::memcmp(store.source_document(), source, length) == 0);
+    const auto *page = store.page(store.card(0)->target);
+    assert(page && page->card_count == 2 && store.string(page->order) == "B=Back%20Up,1,2");
+    const auto *first = store.runtime_card(page->first_card);
+    const auto *second = store.runtime_card(page->first_card + 1);
+    assert(first && second && first->fields == second->fields);
+    assert(store.field(*first, CardField::LABEL) == "One|Two");
+  }
+}
+
 void write_admission_preserves_boot_and_inactive_source() {
   struct ResourcesSpy:PageRuntimeResources {
     size_t prepares=0;
@@ -445,6 +484,8 @@ int main() {
   write_admission_preserves_boot_and_inactive_source();
   staged_service_lifecycle();
   compact_preparation_and_failures();
+  for (const auto &limits : DEVICE_UI_PROFILES)
+    compact_store_owns_records_strings_and_source(limits);
   bounded_replacements_and_validation();
   small_edits_with_fragmented_memory();
   parsing_growth_preserves_admission_and_rollback();
