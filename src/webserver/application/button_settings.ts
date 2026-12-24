@@ -72,6 +72,8 @@ export function createButtonSettingsFeature(
     fields: ControlsFieldsFeature,
     panelHostname: () => string | undefined,
     messageSupport: () => boolean,
+    previewSupport: () => boolean,
+    panelFetch: typeof fetch,
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -1195,7 +1197,7 @@ export function createButtonSettingsFeature(
             yaml.addEventListener("click", async () => {
                 const host = panelHostname();
                 if (!host) return showBanner("Waiting for the display name. Please try again.", "error");
-                if (await copyText(document, messageAction(host, identity))) yaml.textContent = "Copied";
+                if (await copyText(document, messageAction(host, identity, b.label || b.entity || b.sensor || b.type))) yaml.textContent = "Copied";
                 else showBanner("Could not copy the action. See the setup guide.", "error");
             });
             const guide = document.createElement("a");
@@ -1204,12 +1206,49 @@ export function createButtonSettingsFeature(
             guide.rel = "noopener";
             guide.textContent = "Sublabel setup guide";
             field.append(fieldLabel("Card ID", id), input, copy, yaml, guide);
-            if (!tapKey(liveButton?.options) || isNewDraft) {
+            const saved = !isNewDraft && tapKey(liveButton?.options) === identity;
+            if (previewSupport()) {
+                const test = createActionButton("sp-action-btn", "Send test message");
+                const status = document.createElement("small");
+                status.setAttribute("role", "status");
+                test.disabled = !saved;
+                test.addEventListener("click", async () => {
+                    test.disabled = true;
+                    status.textContent = "Sending…";
+                    try {
+                        const response = await panelFetch("/api/v1/card-message/test", {
+                            method: "POST", credentials: "include", headers: { "X-EspControl-Card": input.value },
+                        });
+                        if (!response.ok) throw new Error();
+                        const messages: Record<string, string> = {
+                            ok: "Sent “Test message” for 10 seconds. View the card on the display.",
+                            message_active: "This card already has a message. Wait for it to end or clear it first.",
+                            storage_full: "All eight messages are in use. Clear one or wait for it to end.",
+                            unknown_card: "Card not found. Save the card and reopen it.",
+                            ambiguous_card: "Duplicate card ID. Save the layout and reopen the card.",
+                            unsupported_layout: "This layout has no sublabel. Choose another layout.",
+                        };
+                        status.textContent = messages[await response.text()] || "Display busy. Try again shortly.";
+                    } catch {
+                        status.textContent = "Could not reach the display. Check the connection and retry.";
+                    } finally {
+                        test.disabled = false;
+                    }
+                });
+                field.append(test, status);
+            }
+            if (!saved) {
                 const hint = document.createElement("small");
-                hint.textContent = "Save this card before using its ID.";
+                hint.textContent = "Save and reopen this card before testing or using its ID.";
                 field.appendChild(hint);
             }
             advanced.section.appendChild(field);
+            panel.appendChild(advanced.panel);
+        } else if (messageSupport() && b.type && !canMessage) {
+            const advanced = disclosureSection("Advanced", idPrefix + "advanced", false);
+            const hint = document.createElement("small");
+            hint.textContent = "This layout has no sublabel for Home Assistant messages.";
+            advanced.section.appendChild(hint);
             panel.appendChild(advanced.panel);
         }
         var saveRow: any = document.createElement("div");

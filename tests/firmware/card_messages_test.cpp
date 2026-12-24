@@ -17,6 +17,7 @@ int main() {
   assert(send(1, "start", 1, UINT32_MAX - 100) == "ok");
   assert(send(1, "new", 2, 50) == "ok");
   assert(send(2, "保留", 0, 55) == "ok");
+  assert(std::string_view(messages.set("card_aaaaaaaaaaaaaaa1", "Test message", 10, 60, resolve, true)) == "message_active");
   assert(!messages.expire(1000));
   assert(messages.get(1) == "new");
   assert(messages.expire(2050));

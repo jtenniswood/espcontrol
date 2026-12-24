@@ -751,6 +751,7 @@ function composeApplicationContext(): ApplicationContext {
     confirmationOptions, configurationCodec, layout, runtime, entityState,
     shell, requestApi, grid, iconPicker, selection, preview, interactions, fields,
     () => identity.current()?.hostname, () => nativePanelConfig.client?.supportsCardMessages() ?? false,
+    () => nativePanelConfig.client?.supportsCardPreview() ?? false, dom.fetch,
   );
   const configEvents = createAppConfigEventsFeature(configurationPersistence, configurationCodec, layout, renderQueue);
   const nativePages = createNativePageEditorFeature({ native: nativePanelConfig, codec: configurationCodec, layout, runtime,

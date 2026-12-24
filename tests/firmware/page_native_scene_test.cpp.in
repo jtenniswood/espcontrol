@@ -704,6 +704,12 @@ void card_message_lifecycle() {
   const char *order = "1,2,3,4,5,6,7,8,9";
   const char *qr = ";QR;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open,tid=cccccccccccccccc";
   h.apply(Document(h.limits, qr, order, first, child));
+  espcontrol::PanelPageChoices choices;
+  assert(h.scene->list_message_cards(0, choices));
+  assert(choices.pages.size() == 2);
+  assert(choices.pages[0].key == "card_aaaaaaaaaaaaaaaa");
+  assert(choices.pages[0].path.find("Home / Toggle") == 0);
+  assert(choices.pages[1].path.find("Child") != std::string::npos);
   assert(send("card_cccccccccccccccc", "No", 0) == "unsupported_layout");
   assert(send("card_dddddddddddddddd", "No", 0) == "unknown_card");
   assert(send("card_aaaaaaaaaaaaaaaa", "Hold", 0) == "ok");

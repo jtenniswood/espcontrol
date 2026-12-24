@@ -55,7 +55,8 @@ class CardMessages {
 
   // Resolve returns nullptr on success or a static error string.
   template<class Resolve>
-  const char *set(std::string_view id, std::string_view text, int seconds, uint32_t now, Resolve resolve) {
+  const char *set(std::string_view id, std::string_view text, int seconds, uint32_t now, Resolve resolve,
+                  bool preview = false) {
     if (seconds < 0 || seconds > 86400) return "invalid_duration";
     if (text.size() > max_bytes) return "text_too_long";
     for (size_t offset = 0; offset < text.size();) {
@@ -72,6 +73,7 @@ class CardMessages {
     Entry *slot = nullptr;
     for (auto &entry : entries_) {
       if (entry.card == card) {
+        if (preview) return "message_active";
         slot = &entry;
         break;
       }

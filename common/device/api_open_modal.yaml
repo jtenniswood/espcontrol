@@ -97,3 +97,27 @@ api:
             data: !lambda |-
               auto *scene = espcontrol::application_scene_navigation();
               root["status"] = scene ? scene->message_status : "not_ready";
+    - action: list_message_cards
+      supports_response: only
+      variables:
+        cursor: int
+      then:
+        - api.respond:
+            data: !lambda |-
+              auto *scene = espcontrol::application_scene_navigation();
+              espcontrol::PanelPageChoices result;
+              if (!scene || cursor < 0 || !scene->list_message_cards(cursor, result)) {
+                root["status"] = "not_ready";
+                return;
+              }
+              root["status"] = "ok";
+              auto cards = root["cards"].to<JsonArray>();
+              for (const auto &card : result.pages) {
+                auto entry = cards.add<JsonObject>();
+                entry["card_id"] = card.key;
+                entry["path"] = card.path;
+              }
+              if (result.more)
+                root["next_cursor"] = cursor + result.pages.size();
+              else
+                root["next_cursor"] = nullptr;

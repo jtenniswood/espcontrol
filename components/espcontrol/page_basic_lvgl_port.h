@@ -920,14 +920,16 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
     }
     if (match == NO_CARD) return "unknown_card";
-    const auto &d = prepared(active_)[match].definition;
-    if (store_.field(*store_.card(match), CardField::TYPE) == "screensaver" ||
-        media_text(d.kind) || d.kind == BasicCardKind::EMPTY || d.kind == BasicCardKind::FORECAST ||
-        d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR || (d.kind == BasicCardKind::WIFI_QR && d.qr_tile) ||
-        d.kind == BasicCardKind::FLIGHTS || d.kind == BasicCardKind::SCREEN_LOCK)
-      return "unsupported_layout";
+    if (!supports_message(match)) return "unsupported_layout";
     result = match;
     return nullptr;
+  }
+  bool supports_message(CardId match) {
+    const auto &d = prepared(active_)[match].definition;
+    return !(store_.field(*store_.card(match), CardField::TYPE) == "screensaver" ||
+        media_text(d.kind) || d.kind == BasicCardKind::EMPTY || d.kind == BasicCardKind::FORECAST ||
+        d.kind == BasicCardKind::CLOCK || d.kind == BasicCardKind::CALENDAR || (d.kind == BasicCardKind::WIFI_QR && d.qr_tile) ||
+        d.kind == BasicCardKind::FLIGHTS || d.kind == BasicCardKind::SCREEN_LOCK);
   }
   void activate_prepared(const PageStore &store)override {
     if(!staged_.arena)return;

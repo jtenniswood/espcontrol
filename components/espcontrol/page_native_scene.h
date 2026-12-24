@@ -661,6 +661,30 @@ public:
     });
     return true;
   }
+  bool list_message_cards(size_t offset, PanelPageChoices &result) override {
+    if (!ready() || changing_) return false;
+    size_t position = 0;
+    for (PageId page = 0; page < active().page_count(); ++page) {
+      const auto path = dashboard_page_path(page);
+      if (path.empty()) continue;
+      for (const auto index : active().page(page)->runtime_cards()) {
+        const auto &card = *active().card(index);
+        const auto key = CardMessages::identity(active().field(card, CardField::OPTIONS));
+        if (key.empty() || !view_.supports_message(index)) continue;
+        if (position++ < offset) continue;
+        if (result.pages.size() == PanelPageChoices::PAGE_SIZE) {
+          result.more = true;
+          return true;
+        }
+        auto label = trim(active().field(card, CardField::LABEL));
+        if (label.empty()) label = active().field(card, CardField::ENTITY);
+        auto name = path + " / " + std::string(label) + " [slot " + std::to_string(card.slot) + "]";
+        limit_home_assistant_page_state(name);
+        result.pages.push_back({"card_" + std::string(key), std::move(name)});
+      }
+    }
+    return true;
+  }
   bool can_open_page_key(std::string_view key) const override {
     return remote_allowed() && page_for_key(key) != NO_PAGE;
   }
@@ -783,10 +807,10 @@ public:
     cover_for_request();
   }
   void refresh_chrome() override { chrome_dirty_ = true; }
-  const char *set_card_sublabel(std::string_view id, std::string_view text, int seconds) override {
+  const char *set_card_sublabel(std::string_view id, std::string_view text, int seconds, bool preview = false) override {
     if (!ready() || changing_) return "not_ready";
     const auto *result = view_.messages.set(id, text, seconds, PageNativeSceneState::now(),
-        [this](auto key, auto &card) { return view_.resolve_message(key, card); });
+        [this](auto key, auto &card) { return view_.resolve_message(key, card); }, preview);
     if (std::string_view(result) == "ok") refresh_content();
     return result;
   }

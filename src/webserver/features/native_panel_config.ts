@@ -67,6 +67,7 @@ interface Capabilities {
     writable_navigation_depth?: unknown;
     durable_document_version?: unknown;
     card_messages?: unknown;
+    card_preview?: unknown;
     preserves_inactive_records?: unknown;
   };
 }
@@ -120,6 +121,8 @@ export class NativePanelConfigClient {
   private v1Available_ = false;
   private maxV2DocumentBytes_ = MAX_V2_DOCUMENT_BYTES;
   private maxDurableDocumentBytes_: number | null = null;
+  private cardPreview_ = false;
+  supportsCardPreview(): boolean { return this.supportsCardMessages() && this.cardPreview_; }
   private cardMessages_ = false;
   supportsCardMessages(): boolean { return this.supported_ && this.cardMessages_; }
   private preservesInactiveRecords_ = false;
@@ -187,6 +190,7 @@ export class NativePanelConfigClient {
         this.maxRecordBodyBytes_ = supported && Number.isInteger(limit) && Number(limit) > 1
           ? Math.min(Number(limit), PANEL_CONFIG_MAX_RECORD_BODY_BYTES) : null;
         const configuration = (capabilities as Capabilities | null)?.configuration;
+        this.cardPreview_ = configuration?.card_preview === true;
         this.cardMessages_ = configuration?.card_messages === true;
         this.preservesInactiveRecords_ = supported === true && configuration?.preserves_inactive_records === true;
         // A readable/readonly/newer native contract must not be mistaken for

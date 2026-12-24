@@ -430,6 +430,7 @@ async function installRoutes(context, slug, options = {}) {
           screensaver_pin: options.screensaverPinState ? { version: 1 } : undefined,
           configuration: { read: true, write: true, document_versions: nativeState.documentVersions || [1],
             card_messages: nativeState.cardMessages,
+            card_preview: nativeState.cardMessages,
             preserves_inactive_records: nativeState.preservesInactiveRecords,
             max_record_body_bytes: nativeState.maxRecordBodyBytes, max_v2_document_bytes: 524288,
             max_durable_document_bytes: nativeState.maxDurableDocumentBytes,
@@ -11676,6 +11677,8 @@ async function assertCardMessages(browser, testCase) {
     };
     await page.goto(`http://espcontrol.test/${testCase.slug}`);
     const id = await open();
+    const test = page.getByRole("button", { name: "Send test message" });
+    assert(await test.isDisabled());
     assert.match(id, /^card_[0-9a-f]{16}$/);
     await page.getByRole("button", { name: "Copy action YAML" }).click();
     await page.waitForFunction(() => window.copied);
@@ -11686,6 +11689,17 @@ async function assertCardMessages(browser, testCase) {
     assert(nativeState.document.buttons[2].includes("tid=" + id.slice(5)));
     await page.reload();
     assert.equal(await open(), id);
+    let result = "ok";
+    await page.route("**/api/v1/card-message/test", route => {
+      assert.equal(route.request().method(), "POST");
+      assert.equal(route.request().headers()["x-espcontrol-card"], id);
+      return route.fulfill({ status: 200, body: result });
+    });
+    await test.click();
+    await page.getByText(/for 10 seconds. View the card/).waitFor();
+    result = "message_active";
+    await test.click();
+    await page.getByText(/already has a message/).waitFor();
   } finally { await context.close(); }
 }
 

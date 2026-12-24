@@ -30,6 +30,7 @@ public:
   // Empty when the dashboard is not being presented.
   virtual std::string visible_page_path() const { return {}; }
   virtual bool list_panel_pages(size_t, PanelPageChoices &) const { return false; }
+  virtual bool list_message_cards(size_t, PanelPageChoices &) { return false; }
   virtual bool can_open_page_key(std::string_view) const { return false; }
   virtual bool open_page_key(std::string_view) { return false; }
   virtual bool critical_active() const = 0;
@@ -47,7 +48,7 @@ public:
   virtual void refresh_chrome() = 0;
   // Producer requests are coalesced by the selected application loop.
   const char *message_status{"not_ready"};
-  virtual const char *set_card_sublabel(std::string_view, std::string_view, int) { return "not_ready"; }
+  virtual const char *set_card_sublabel(std::string_view, std::string_view, int, bool = false) { return "not_ready"; }
   virtual void refresh_content() {}
   virtual void refresh_weather_forecasts() {}
   // False refreshes image cards and their fresh metadata; true also refreshes

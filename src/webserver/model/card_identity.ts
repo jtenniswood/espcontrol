@@ -16,8 +16,9 @@ export function supportsMessage(card: Partial<CardConfig>): boolean {
   return true;
 }
 
-export function messageAction(hostname: string, key: string): string {
-  return `action: esphome.${hostname.replace(/-/g, "_")}_set_card_sublabel
+export function messageAction(hostname: string, key: string, label = ""): string {
+  const alias = label ? "alias: " + JSON.stringify(hostname + " / " + label) + "\n" : "";
+  return `${alias}action: esphome.${hostname.replace(/-/g, "_")}_set_card_sublabel
 data:
   card_id: card_${key}
   message: "Turning off in 5 min"
