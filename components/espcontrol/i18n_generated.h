@@ -345,11 +345,8 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Nízkouhlíková";
   if (std::strcmp(text, "Water") == 0) return "Voda";
   if (std::strcmp(text, "Gas") == 0) return "Plyn";
-  if (std::strcmp(text, "Net today") == 0) return "Dnes čisté";
+  if (std::strcmp(text, "Net cost") == 0) return "Čisté náklady";
   if (std::strcmp(text, "Yesterday") == 0) return "Včera";
-  if (std::strcmp(text, "Import cost") == 0) return "Cena odběru";
-  if (std::strcmp(text, "Export credit") == 0) return "Výkup";
-  if (std::strcmp(text, "Est. savings") == 0) return "Odhad úspor";
   return text;
 }
 
@@ -673,11 +670,8 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Self-supply") == 0) return "Selvforsyning";
   if (std::strcmp(text, "Low-carbon") == 0) return "Lav CO2";
   if (std::strcmp(text, "Water") == 0) return "Vand";
-  if (std::strcmp(text, "Net today") == 0) return "Netto i dag";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettopris";
   if (std::strcmp(text, "Yesterday") == 0) return "I går";
-  if (std::strcmp(text, "Import cost") == 0) return "Køb af el";
-  if (std::strcmp(text, "Export credit") == 0) return "Salg af el";
-  if (std::strcmp(text, "Est. savings") == 0) return "Anslået besparelse";
   if (std::strcmp(text, "No measurement") == 0) return "Ingen måling";
   if (std::strcmp(text, "Readings only") == 0) return "Kun målinger";
   if (std::strcmp(text, "Stale") == 0) return "Forældet";
@@ -1008,11 +1002,8 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Self-supply") == 0) return "Autarkie";
   if (std::strcmp(text, "Low-carbon") == 0) return "CO2-arm";
   if (std::strcmp(text, "Water") == 0) return "Wasser";
-  if (std::strcmp(text, "Net today") == 0) return "Heute netto";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokosten";
   if (std::strcmp(text, "Yesterday") == 0) return "Gestern";
-  if (std::strcmp(text, "Import cost") == 0) return "Bezugskosten";
-  if (std::strcmp(text, "Export credit") == 0) return "Vergütung";
-  if (std::strcmp(text, "Est. savings") == 0) return "Gesch. Ersparnis";
   if (std::strcmp(text, "No measurement") == 0) return "Nicht gemessen";
   if (std::strcmp(text, "Readings only") == 0) return "Nur Messwerte";
   if (std::strcmp(text, "Stale") == 0) return "Veraltet";
@@ -1357,11 +1348,8 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Self-supply") == 0) return "Autosuficiencia";
   if (std::strcmp(text, "Low-carbon") == 0) return "Bajo carbono";
   if (std::strcmp(text, "Water") == 0) return "Agua";
-  if (std::strcmp(text, "Net today") == 0) return "Neto hoy";
+  if (std::strcmp(text, "Net cost") == 0) return "Coste neto";
   if (std::strcmp(text, "Yesterday") == 0) return "Ayer";
-  if (std::strcmp(text, "Import cost") == 0) return "Coste de compra";
-  if (std::strcmp(text, "Export credit") == 0) return "Abono por venta";
-  if (std::strcmp(text, "Est. savings") == 0) return "Ahorro estimado";
   if (std::strcmp(text, "No measurement") == 0) return "Sin medición";
   if (std::strcmp(text, "Readings only") == 0) return "Solo lecturas";
   if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
@@ -1701,11 +1689,8 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Vähähiilinen";
   if (std::strcmp(text, "Water") == 0) return "Vesi";
   if (std::strcmp(text, "Gas") == 0) return "Kaasu";
-  if (std::strcmp(text, "Net today") == 0) return "Tänään netto";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokulu";
   if (std::strcmp(text, "Yesterday") == 0) return "Eilen";
-  if (std::strcmp(text, "Import cost") == 0) return "Ostohinta";
-  if (std::strcmp(text, "Export credit") == 0) return "Myyntihyvitys";
-  if (std::strcmp(text, "Est. savings") == 0) return "Arvioitu säästö";
   if (std::strcmp(text, "No measurement") == 0) return "Ei mittausta";
   if (std::strcmp(text, "Readings only") == 0) return "Vain lukemat";
   if (std::strcmp(text, "Stale") == 0) return "Vanhentunut";
@@ -2044,11 +2029,8 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Bas carbone";
   if (std::strcmp(text, "Water") == 0) return "Eau";
   if (std::strcmp(text, "Gas") == 0) return "Gaz";
-  if (std::strcmp(text, "Net today") == 0) return "Net du jour";
+  if (std::strcmp(text, "Net cost") == 0) return "Coût net";
   if (std::strcmp(text, "Yesterday") == 0) return "Hier";
-  if (std::strcmp(text, "Import cost") == 0) return "Coût des achats";
-  if (std::strcmp(text, "Export credit") == 0) return "Crédit de vente";
-  if (std::strcmp(text, "Est. savings") == 0) return "Économies est.";
   if (std::strcmp(text, "No measurement") == 0) return "Sans mesure";
   if (std::strcmp(text, "Readings only") == 0) return "Mesures seules";
   if (std::strcmp(text, "Stale") == 0) return "Périmé";
@@ -2392,11 +2374,8 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "דל פחמן";
   if (std::strcmp(text, "Water") == 0) return "מים";
   if (std::strcmp(text, "Gas") == 0) return "גז";
-  if (std::strcmp(text, "Net today") == 0) return "נטו היום";
+  if (std::strcmp(text, "Net cost") == 0) return "עלות נטו";
   if (std::strcmp(text, "Yesterday") == 0) return "אתמול";
-  if (std::strcmp(text, "Import cost") == 0) return "עלות היבוא";
-  if (std::strcmp(text, "Export credit") == 0) return "זיכוי יצוא";
-  if (std::strcmp(text, "Est. savings") == 0) return "חיסכון משוער";
   return text;
 }
 
@@ -2733,11 +2712,8 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Alacsony CO2";
   if (std::strcmp(text, "Water") == 0) return "Víz";
   if (std::strcmp(text, "Gas") == 0) return "Gáz";
-  if (std::strcmp(text, "Net today") == 0) return "Mai nettó";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettó költség";
   if (std::strcmp(text, "Yesterday") == 0) return "Tegnap";
-  if (std::strcmp(text, "Import cost") == 0) return "Vételi költség";
-  if (std::strcmp(text, "Export credit") == 0) return "Jóváírás";
-  if (std::strcmp(text, "Est. savings") == 0) return "Becsült megtakarítás";
   return text;
 }
 
@@ -3073,11 +3049,8 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Self-supply") == 0) return "Autonomia";
   if (std::strcmp(text, "Low-carbon") == 0) return "Basse emissioni";
   if (std::strcmp(text, "Water") == 0) return "Acqua";
-  if (std::strcmp(text, "Net today") == 0) return "Netto oggi";
+  if (std::strcmp(text, "Net cost") == 0) return "Costo netto";
   if (std::strcmp(text, "Yesterday") == 0) return "Ieri";
-  if (std::strcmp(text, "Import cost") == 0) return "Costo acquisto";
-  if (std::strcmp(text, "Export credit") == 0) return "Credito vendita";
-  if (std::strcmp(text, "Est. savings") == 0) return "Risparmio stim.";
   if (std::strcmp(text, "No measurement") == 0) return "Non misurato";
   if (std::strcmp(text, "Readings only") == 0) return "Solo letture";
   if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
@@ -3408,11 +3381,8 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Lavkarbon";
   if (std::strcmp(text, "Water") == 0) return "Vann";
   if (std::strcmp(text, "Gas") == 0) return "Gass";
-  if (std::strcmp(text, "Net today") == 0) return "Netto i dag";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokostnad";
   if (std::strcmp(text, "Yesterday") == 0) return "I går";
-  if (std::strcmp(text, "Import cost") == 0) return "Strømkjøp";
-  if (std::strcmp(text, "Export credit") == 0) return "Strømsalg";
-  if (std::strcmp(text, "Est. savings") == 0) return "Anslått spart";
   return text;
 }
 
@@ -3742,11 +3712,8 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Discharged") == 0) return "Ontladen";
   if (std::strcmp(text, "Self-supply") == 0) return "Zelfvoorziening";
   if (std::strcmp(text, "Low-carbon") == 0) return "CO2-arm";
-  if (std::strcmp(text, "Net today") == 0) return "Netto vandaag";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokosten";
   if (std::strcmp(text, "Yesterday") == 0) return "Gisteren";
-  if (std::strcmp(text, "Import cost") == 0) return "Inkoopkosten";
-  if (std::strcmp(text, "Export credit") == 0) return "Teruglevering";
-  if (std::strcmp(text, "Est. savings") == 0) return "Geschat bespaard";
   if (std::strcmp(text, "No measurement") == 0) return "Niet gemeten";
   if (std::strcmp(text, "Readings only") == 0) return "Alleen waarden";
   if (std::strcmp(text, "Stale") == 0) return "Verouderd";
@@ -4081,11 +4048,8 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Niskoemisyjna";
   if (std::strcmp(text, "Water") == 0) return "Woda";
   if (std::strcmp(text, "Gas") == 0) return "Gaz";
-  if (std::strcmp(text, "Net today") == 0) return "Dziś netto";
+  if (std::strcmp(text, "Net cost") == 0) return "Koszt netto";
   if (std::strcmp(text, "Yesterday") == 0) return "Wczoraj";
-  if (std::strcmp(text, "Import cost") == 0) return "Koszt zakupu";
-  if (std::strcmp(text, "Export credit") == 0) return "Zwrot za energię";
-  if (std::strcmp(text, "Est. savings") == 0) return "Szac. oszczędności";
   if (std::strcmp(text, "No measurement") == 0) return "Brak pomiaru";
   if (std::strcmp(text, "Readings only") == 0) return "Tylko odczyty";
   if (std::strcmp(text, "Stale") == 0) return "Nieaktualne";
@@ -4427,11 +4391,8 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Baixo carbono";
   if (std::strcmp(text, "Water") == 0) return "Água";
   if (std::strcmp(text, "Gas") == 0) return "Gás";
-  if (std::strcmp(text, "Net today") == 0) return "Líquido hoje";
+  if (std::strcmp(text, "Net cost") == 0) return "Custo líquido";
   if (std::strcmp(text, "Yesterday") == 0) return "Ontem";
-  if (std::strcmp(text, "Import cost") == 0) return "Custo de compra";
-  if (std::strcmp(text, "Export credit") == 0) return "Crédito de venda";
-  if (std::strcmp(text, "Est. savings") == 0) return "Economia est.";
   return text;
 }
 
@@ -4771,11 +4732,8 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Baixo carbono";
   if (std::strcmp(text, "Water") == 0) return "Água";
   if (std::strcmp(text, "Gas") == 0) return "Gás";
-  if (std::strcmp(text, "Net today") == 0) return "Líquido hoje";
+  if (std::strcmp(text, "Net cost") == 0) return "Custo líquido";
   if (std::strcmp(text, "Yesterday") == 0) return "Ontem";
-  if (std::strcmp(text, "Import cost") == 0) return "Custo de compra";
-  if (std::strcmp(text, "Export credit") == 0) return "Crédito de venda";
-  if (std::strcmp(text, "Est. savings") == 0) return "Poupança est.";
   if (std::strcmp(text, "No measurement") == 0) return "Sem medição";
   if (std::strcmp(text, "Readings only") == 0) return "Apenas leituras";
   if (std::strcmp(text, "Stale") == 0) return "Desatualizado";
@@ -5111,11 +5069,8 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Emisii reduse";
   if (std::strcmp(text, "Water") == 0) return "Apă";
   if (std::strcmp(text, "Gas") == 0) return "Gaz";
-  if (std::strcmp(text, "Net today") == 0) return "Net azi";
+  if (std::strcmp(text, "Net cost") == 0) return "Cost net";
   if (std::strcmp(text, "Yesterday") == 0) return "Ieri";
-  if (std::strcmp(text, "Import cost") == 0) return "Cost import";
-  if (std::strcmp(text, "Export credit") == 0) return "Credit export";
-  if (std::strcmp(text, "Est. savings") == 0) return "Economii est.";
   return text;
 }
 
@@ -5455,11 +5410,8 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Мало CO2";
   if (std::strcmp(text, "Water") == 0) return "Вода";
   if (std::strcmp(text, "Gas") == 0) return "Газ";
-  if (std::strcmp(text, "Net today") == 0) return "Итог за день";
+  if (std::strcmp(text, "Net cost") == 0) return "Чистые затраты";
   if (std::strcmp(text, "Yesterday") == 0) return "Вчера";
-  if (std::strcmp(text, "Import cost") == 0) return "Покупка энергии";
-  if (std::strcmp(text, "Export credit") == 0) return "Продажа энергии";
-  if (std::strcmp(text, "Est. savings") == 0) return "Оценка экономии";
   return text;
 }
 
@@ -5794,11 +5746,8 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Nízke emisie";
   if (std::strcmp(text, "Water") == 0) return "Voda";
   if (std::strcmp(text, "Gas") == 0) return "Plyn";
-  if (std::strcmp(text, "Net today") == 0) return "Dnes v čistom";
+  if (std::strcmp(text, "Net cost") == 0) return "Čisté náklady";
   if (std::strcmp(text, "Yesterday") == 0) return "Včera";
-  if (std::strcmp(text, "Import cost") == 0) return "Cena odberu";
-  if (std::strcmp(text, "Export credit") == 0) return "Výkup";
-  if (std::strcmp(text, "Est. savings") == 0) return "Odhad úspor";
   return text;
 }
 
@@ -6130,11 +6079,8 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Nizkoogljično";
   if (std::strcmp(text, "Water") == 0) return "Voda";
   if (std::strcmp(text, "Gas") == 0) return "Plin";
-  if (std::strcmp(text, "Net today") == 0) return "Danes neto";
+  if (std::strcmp(text, "Net cost") == 0) return "Neto strošek";
   if (std::strcmp(text, "Yesterday") == 0) return "Včeraj";
-  if (std::strcmp(text, "Import cost") == 0) return "Strošek nakupa";
-  if (std::strcmp(text, "Export credit") == 0) return "Dobropis";
-  if (std::strcmp(text, "Est. savings") == 0) return "Ocena prihranka";
   return text;
 }
 
@@ -6462,11 +6408,8 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Self-supply") == 0) return "Självförsörjning";
   if (std::strcmp(text, "Low-carbon") == 0) return "Låg CO2";
   if (std::strcmp(text, "Water") == 0) return "Vatten";
-  if (std::strcmp(text, "Net today") == 0) return "Netto idag";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokostnad";
   if (std::strcmp(text, "Yesterday") == 0) return "Igår";
-  if (std::strcmp(text, "Import cost") == 0) return "Elköp";
-  if (std::strcmp(text, "Export credit") == 0) return "Elförsäljning";
-  if (std::strcmp(text, "Est. savings") == 0) return "Beräknat sparat";
   if (std::strcmp(text, "No measurement") == 0) return "Ingen mätning";
   if (std::strcmp(text, "Readings only") == 0) return "Endast värden";
   if (std::strcmp(text, "Stale") == 0) return "Inaktuellt";
@@ -6806,11 +6749,8 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Düşük karbon";
   if (std::strcmp(text, "Water") == 0) return "Su";
   if (std::strcmp(text, "Gas") == 0) return "Gaz";
-  if (std::strcmp(text, "Net today") == 0) return "Bugün net";
+  if (std::strcmp(text, "Net cost") == 0) return "Net maliyet";
   if (std::strcmp(text, "Yesterday") == 0) return "Dün";
-  if (std::strcmp(text, "Import cost") == 0) return "Alış maliyeti";
-  if (std::strcmp(text, "Export credit") == 0) return "Satış geliri";
-  if (std::strcmp(text, "Est. savings") == 0) return "Tahmini tasarruf";
   return text;
 }
 
@@ -7151,11 +7091,8 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Low-carbon") == 0) return "Мало CO2";
   if (std::strcmp(text, "Water") == 0) return "Вода";
   if (std::strcmp(text, "Gas") == 0) return "Газ";
-  if (std::strcmp(text, "Net today") == 0) return "За сьогодні";
+  if (std::strcmp(text, "Net cost") == 0) return "Чисті витрати";
   if (std::strcmp(text, "Yesterday") == 0) return "Учора";
-  if (std::strcmp(text, "Import cost") == 0) return "Вартість купівлі";
-  if (std::strcmp(text, "Export credit") == 0) return "Дохід від продажу";
-  if (std::strcmp(text, "Est. savings") == 0) return "Оцінка економії";
   return text;
 }
 
@@ -7516,11 +7453,8 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Low-carbon";
   if (std::strcmp(key, "power_water") == 0) return "Water";
   if (std::strcmp(key, "power_gas") == 0) return "Gas";
-  if (std::strcmp(key, "power_net_today") == 0) return "Net today";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Net cost";
   if (std::strcmp(key, "power_yesterday") == 0) return "Yesterday";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Import cost";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Export credit";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Est. savings";
   if (std::strcmp(key, "power_no_measurement") == 0) return "No measurement";
   if (std::strcmp(key, "power_readings_only") == 0) return "Readings only";
   if (std::strcmp(key, "power_stale") == 0) return "Stale";
@@ -7865,11 +7799,8 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Nízkouhlíková";
   if (std::strcmp(key, "power_water") == 0) return "Voda";
   if (std::strcmp(key, "power_gas") == 0) return "Plyn";
-  if (std::strcmp(key, "power_net_today") == 0) return "Dnes čisté";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Čisté náklady";
   if (std::strcmp(key, "power_yesterday") == 0) return "Včera";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Cena odběru";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Výkup";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Odhad úspor";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8199,11 +8130,8 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "power_self_supply") == 0) return "Selvforsyning";
   if (std::strcmp(key, "power_low_carbon") == 0) return "Lav CO2";
   if (std::strcmp(key, "power_water") == 0) return "Vand";
-  if (std::strcmp(key, "power_net_today") == 0) return "Netto i dag";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettopris";
   if (std::strcmp(key, "power_yesterday") == 0) return "I går";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Køb af el";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Salg af el";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Anslået besparelse";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen måling";
   if (std::strcmp(key, "power_readings_only") == 0) return "Kun målinger";
   if (std::strcmp(key, "power_stale") == 0) return "Forældet";
@@ -8540,11 +8468,8 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "power_self_supply") == 0) return "Autarkie";
   if (std::strcmp(key, "power_low_carbon") == 0) return "CO2-arm";
   if (std::strcmp(key, "power_water") == 0) return "Wasser";
-  if (std::strcmp(key, "power_net_today") == 0) return "Heute netto";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokosten";
   if (std::strcmp(key, "power_yesterday") == 0) return "Gestern";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Bezugskosten";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Vergütung";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Gesch. Ersparnis";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Nicht gemessen";
   if (std::strcmp(key, "power_readings_only") == 0) return "Nur Messwerte";
   if (std::strcmp(key, "power_stale") == 0) return "Veraltet";
@@ -8896,11 +8821,8 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "power_self_supply") == 0) return "Autosuficiencia";
   if (std::strcmp(key, "power_low_carbon") == 0) return "Bajo carbono";
   if (std::strcmp(key, "power_water") == 0) return "Agua";
-  if (std::strcmp(key, "power_net_today") == 0) return "Neto hoy";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Coste neto";
   if (std::strcmp(key, "power_yesterday") == 0) return "Ayer";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Coste de compra";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Abono por venta";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Ahorro estimado";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Sin medición";
   if (std::strcmp(key, "power_readings_only") == 0) return "Solo lecturas";
   if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
@@ -9248,11 +9170,8 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Vähähiilinen";
   if (std::strcmp(key, "power_water") == 0) return "Vesi";
   if (std::strcmp(key, "power_gas") == 0) return "Kaasu";
-  if (std::strcmp(key, "power_net_today") == 0) return "Tänään netto";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokulu";
   if (std::strcmp(key, "power_yesterday") == 0) return "Eilen";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Ostohinta";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Myyntihyvitys";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Arvioitu säästö";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ei mittausta";
   if (std::strcmp(key, "power_readings_only") == 0) return "Vain lukemat";
   if (std::strcmp(key, "power_stale") == 0) return "Vanhentunut";
@@ -9598,11 +9517,8 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Bas carbone";
   if (std::strcmp(key, "power_water") == 0) return "Eau";
   if (std::strcmp(key, "power_gas") == 0) return "Gaz";
-  if (std::strcmp(key, "power_net_today") == 0) return "Net du jour";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Coût net";
   if (std::strcmp(key, "power_yesterday") == 0) return "Hier";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Coût des achats";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Crédit de vente";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Économies est.";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Sans mesure";
   if (std::strcmp(key, "power_readings_only") == 0) return "Mesures seules";
   if (std::strcmp(key, "power_stale") == 0) return "Périmé";
@@ -9954,11 +9870,8 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "דל פחמן";
   if (std::strcmp(key, "power_water") == 0) return "מים";
   if (std::strcmp(key, "power_gas") == 0) return "גז";
-  if (std::strcmp(key, "power_net_today") == 0) return "נטו היום";
+  if (std::strcmp(key, "power_net_cost") == 0) return "עלות נטו";
   if (std::strcmp(key, "power_yesterday") == 0) return "אתמול";
-  if (std::strcmp(key, "power_import_cost") == 0) return "עלות היבוא";
-  if (std::strcmp(key, "power_export_credit") == 0) return "זיכוי יצוא";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "חיסכון משוער";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10303,11 +10216,8 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Alacsony CO2";
   if (std::strcmp(key, "power_water") == 0) return "Víz";
   if (std::strcmp(key, "power_gas") == 0) return "Gáz";
-  if (std::strcmp(key, "power_net_today") == 0) return "Mai nettó";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettó költség";
   if (std::strcmp(key, "power_yesterday") == 0) return "Tegnap";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Vételi költség";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Jóváírás";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Becsült megtakarítás";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10650,11 +10560,8 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "power_self_supply") == 0) return "Autonomia";
   if (std::strcmp(key, "power_low_carbon") == 0) return "Basse emissioni";
   if (std::strcmp(key, "power_water") == 0) return "Acqua";
-  if (std::strcmp(key, "power_net_today") == 0) return "Netto oggi";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Costo netto";
   if (std::strcmp(key, "power_yesterday") == 0) return "Ieri";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Costo acquisto";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Credito vendita";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Risparmio stim.";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Non misurato";
   if (std::strcmp(key, "power_readings_only") == 0) return "Solo letture";
   if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
@@ -10992,11 +10899,8 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Lavkarbon";
   if (std::strcmp(key, "power_water") == 0) return "Vann";
   if (std::strcmp(key, "power_gas") == 0) return "Gass";
-  if (std::strcmp(key, "power_net_today") == 0) return "Netto i dag";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokostnad";
   if (std::strcmp(key, "power_yesterday") == 0) return "I går";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Strømkjøp";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Strømsalg";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Anslått spart";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11330,11 +11234,8 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "power_discharged") == 0) return "Ontladen";
   if (std::strcmp(key, "power_self_supply") == 0) return "Zelfvoorziening";
   if (std::strcmp(key, "power_low_carbon") == 0) return "CO2-arm";
-  if (std::strcmp(key, "power_net_today") == 0) return "Netto vandaag";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokosten";
   if (std::strcmp(key, "power_yesterday") == 0) return "Gisteren";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Inkoopkosten";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Teruglevering";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Geschat bespaard";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Niet gemeten";
   if (std::strcmp(key, "power_readings_only") == 0) return "Alleen waarden";
   if (std::strcmp(key, "power_stale") == 0) return "Verouderd";
@@ -11677,11 +11578,8 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Niskoemisyjna";
   if (std::strcmp(key, "power_water") == 0) return "Woda";
   if (std::strcmp(key, "power_gas") == 0) return "Gaz";
-  if (std::strcmp(key, "power_net_today") == 0) return "Dziś netto";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Koszt netto";
   if (std::strcmp(key, "power_yesterday") == 0) return "Wczoraj";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Koszt zakupu";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Zwrot za energię";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Szac. oszczędności";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Brak pomiaru";
   if (std::strcmp(key, "power_readings_only") == 0) return "Tylko odczyty";
   if (std::strcmp(key, "power_stale") == 0) return "Nieaktualne";
@@ -12030,11 +11928,8 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Baixo carbono";
   if (std::strcmp(key, "power_water") == 0) return "Água";
   if (std::strcmp(key, "power_gas") == 0) return "Gás";
-  if (std::strcmp(key, "power_net_today") == 0) return "Líquido hoje";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Custo líquido";
   if (std::strcmp(key, "power_yesterday") == 0) return "Ontem";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Custo de compra";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Crédito de venda";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Economia est.";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12381,11 +12276,8 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Baixo carbono";
   if (std::strcmp(key, "power_water") == 0) return "Água";
   if (std::strcmp(key, "power_gas") == 0) return "Gás";
-  if (std::strcmp(key, "power_net_today") == 0) return "Líquido hoje";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Custo líquido";
   if (std::strcmp(key, "power_yesterday") == 0) return "Ontem";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Custo de compra";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Crédito de venda";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Poupança est.";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Sem medição";
   if (std::strcmp(key, "power_readings_only") == 0) return "Apenas leituras";
   if (std::strcmp(key, "power_stale") == 0) return "Desatualizado";
@@ -12729,11 +12621,8 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Emisii reduse";
   if (std::strcmp(key, "power_water") == 0) return "Apă";
   if (std::strcmp(key, "power_gas") == 0) return "Gaz";
-  if (std::strcmp(key, "power_net_today") == 0) return "Net azi";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Cost net";
   if (std::strcmp(key, "power_yesterday") == 0) return "Ieri";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Cost import";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Credit export";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Economii est.";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13081,11 +12970,8 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Мало CO2";
   if (std::strcmp(key, "power_water") == 0) return "Вода";
   if (std::strcmp(key, "power_gas") == 0) return "Газ";
-  if (std::strcmp(key, "power_net_today") == 0) return "Итог за день";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Чистые затраты";
   if (std::strcmp(key, "power_yesterday") == 0) return "Вчера";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Покупка энергии";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Продажа энергии";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Оценка экономии";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13428,11 +13314,8 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Nízke emisie";
   if (std::strcmp(key, "power_water") == 0) return "Voda";
   if (std::strcmp(key, "power_gas") == 0) return "Plyn";
-  if (std::strcmp(key, "power_net_today") == 0) return "Dnes v čistom";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Čisté náklady";
   if (std::strcmp(key, "power_yesterday") == 0) return "Včera";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Cena odberu";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Výkup";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Odhad úspor";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13772,11 +13655,8 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Nizkoogljično";
   if (std::strcmp(key, "power_water") == 0) return "Voda";
   if (std::strcmp(key, "power_gas") == 0) return "Plin";
-  if (std::strcmp(key, "power_net_today") == 0) return "Danes neto";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Neto strošek";
   if (std::strcmp(key, "power_yesterday") == 0) return "Včeraj";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Strošek nakupa";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Dobropis";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Ocena prihranka";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -14110,11 +13990,8 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "power_self_supply") == 0) return "Självförsörjning";
   if (std::strcmp(key, "power_low_carbon") == 0) return "Låg CO2";
   if (std::strcmp(key, "power_water") == 0) return "Vatten";
-  if (std::strcmp(key, "power_net_today") == 0) return "Netto idag";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokostnad";
   if (std::strcmp(key, "power_yesterday") == 0) return "Igår";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Elköp";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Elförsäljning";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Beräknat sparat";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen mätning";
   if (std::strcmp(key, "power_readings_only") == 0) return "Endast värden";
   if (std::strcmp(key, "power_stale") == 0) return "Inaktuellt";
@@ -14462,11 +14339,8 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Düşük karbon";
   if (std::strcmp(key, "power_water") == 0) return "Su";
   if (std::strcmp(key, "power_gas") == 0) return "Gaz";
-  if (std::strcmp(key, "power_net_today") == 0) return "Bugün net";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Net maliyet";
   if (std::strcmp(key, "power_yesterday") == 0) return "Dün";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Alış maliyeti";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Satış geliri";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Tahmini tasarruf";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -14815,11 +14689,8 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "power_low_carbon") == 0) return "Мало CO2";
   if (std::strcmp(key, "power_water") == 0) return "Вода";
   if (std::strcmp(key, "power_gas") == 0) return "Газ";
-  if (std::strcmp(key, "power_net_today") == 0) return "За сьогодні";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Чисті витрати";
   if (std::strcmp(key, "power_yesterday") == 0) return "Учора";
-  if (std::strcmp(key, "power_import_cost") == 0) return "Вартість купівлі";
-  if (std::strcmp(key, "power_export_credit") == 0) return "Дохід від продажу";
-  if (std::strcmp(key, "power_estimated_savings") == 0) return "Оцінка економії";
   return espcontrol_i18n_key_en(key);
 }
 
