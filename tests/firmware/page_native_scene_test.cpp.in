@@ -2844,21 +2844,55 @@ void maximum_climate_cache_replacements() {
   }
 }
 
+void power_card_modal_routing() {
+  Document doc(DEVICE_UI_PROFILES[8], "sensor.home;Home;Auto;Auto;;;power;;grid_entity=sensor.net,exclude_solar,exclude_battery");
+  Harness h;
+  h.apply(doc);
+  const auto channels = coordinator.entries.size();
+  const auto count = objects(h.root);
+  auto &card = h.widgets[8];
+  coordinator.report("sensor.home", "", "1.25");
+  coordinator.report("sensor.home", "unit_of_measurement", "kW");
+  coordinator.report("sensor.net", "", "1250");
+  coordinator.report("sensor.net", "unit_of_measurement", "W");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(card.value)) == "1250");
+  assert(std::string_view(lv_label_get_text(card.unit)) == "W");
+  assert(!lv_obj_has_flag(card.sensor_container, LV_OBJ_FLAG_HIDDEN));
+  assert(lv_obj_has_flag(card.button, LV_OBJ_FLAG_CLICKABLE));
+  auto &modal = PageNativeModalBank::instance->runtime();
+  for (int repeat = 0; repeat < 3; ++repeat) {
+    click(card.button);
+    h.scene->loop();
+    assert(modal.token().kind == ControlModalKind::POWER_FLOW);
+    static_cast<ApplicationSceneNavigation &>(*h.scene).close_modal();
+    h.scene->loop();
+    h.scene->loop();
+    assert(coordinator.entries.size() == channels && objects(h.root) == count);
+  }
+  coordinator.report("sensor.home", "unit_of_measurement", "kWh");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(card.value)) == "--");
+}
+
 int main(int argc,char** argv) {
+  const bool power=argc==2&&std::string_view(argv[1])=="--power";
   const bool light_sliders=argc==2&&std::string_view(argv[1])=="--light-sliders";
   const bool subpage_modes=argc==2&&std::string_view(argv[1])=="--subpage-card-modes";
   const bool nested=argc==2&&std::string_view(argv[1])=="--nested";
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
+  assert(argc==1||power||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(light_sliders) {
+  if(power) {
+    power_card_modal_routing();
+  } else if(light_sliders) {
     slider_input();
     slider_background_hit_testing();
     light_slider_feedback();

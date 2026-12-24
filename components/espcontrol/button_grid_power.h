@@ -31,7 +31,7 @@ inline void power_sidebar_layout(PowerSidebarSlot &slot, const DisplayProfile &d
   const auto *small = display_small_text_font(display, label);
   const auto *value = lv_obj_get_style_text_font(slot.sensor_lbl, LV_PART_MAIN);
   if (!label || !small || !value) return;
-  const int detail = lv_obj_has_flag(slot.secondary_lbl, LV_OBJ_FLAG_HIDDEN) ? 0 : small->line_height + 2;
+  const int detail = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.secondary_lbl) ? 0 : small->line_height + 2;
   lv_obj_set_style_text_font(slot.secondary_lbl, small, LV_PART_MAIN);
   lv_obj_align(slot.text_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -detail);
   lv_label_set_long_mode(slot.text_lbl, LV_LABEL_LONG_DOT);
@@ -148,9 +148,8 @@ inline void power_flow_hide() {
   ui = power_flow_reset_value();
 }
 inline void power_flow_set_visible(lv_obj_t *obj, bool visible) {
-  if (!obj || (lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN) != visible)) return;
-  if (visible) lv_obj_clear_flag(obj, LV_OBJ_FLAG_HIDDEN);
-  else lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+  if (!obj || (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(obj) != visible)) return;
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, !visible);
 }
 inline int power_flow_text_width(const char *text, const lv_font_t *font) {
   if (!font) return 0;
@@ -221,7 +220,7 @@ inline void power_flow_apply_surfaces(const ThemePalette &theme) {
   palette.surface_sensor_val = display_correct_color(theme.surface_sensor, ui.card->display);
   espcontrol::cards::sensor_driver_apply_background(surface_slot, palette);
   lv_obj_set_style_bg_opa(surface, LV_OPA_COVER, LV_PART_MAIN);
-  lv_obj_clear_flag(surface, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(surface, false);
   apply_grid_card_corners(surface, ui.card->radius,
                           ui.card->continuous_corners);
   // An opaque page backing prevents the native mask's 254-alpha interior
@@ -501,7 +500,7 @@ inline void power_flow_update(PowerCardCtx *ctx) {
       }
     }
     power_set_text(slot.secondary_lbl, detail);
-    const bool detail_changed = lv_obj_has_flag(slot.secondary_lbl, LV_OBJ_FLAG_HIDDEN) != detail.empty();
+    const bool detail_changed = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.secondary_lbl) != detail.empty();
     power_flow_set_visible(slot.secondary_lbl, !detail.empty());
     // Initial population precedes native grid sizing; layout() applies these
     // bounds once tracks exist. Live updates then reuse the resolved cells.
@@ -532,7 +531,7 @@ inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font) {
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
   lv_obj_set_width(label, lv_pct(100));
   lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
-  lv_obj_clear_flag(label, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
   return label;
 }
 inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
@@ -543,8 +542,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     ui.nodes[i] = lv_obj_create(parent);
     if (!ui.nodes[i]) return false;
     lv_obj_remove_style_all(ui.nodes[i]);
-    lv_obj_clear_flag(ui.nodes[i], LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(ui.nodes[i], LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.nodes[i], false);
     lv_obj_set_height(ui.nodes[i], LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(ui.nodes[i], LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(ui.nodes[i], 3, LV_PART_MAIN);
@@ -553,8 +551,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     if (!heading) return false;
     ui.headings[i] = heading;
     lv_obj_remove_style_all(heading);
-    lv_obj_clear_flag(heading, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(heading, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(heading, false);
     lv_obj_set_width(heading, lv_pct(100));
     lv_obj_set_style_pad_column(heading, 4, LV_PART_MAIN);
     const int line_height = label_font ? label_font->line_height : 20;
@@ -564,8 +561,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     auto *icon_cell = lv_obj_create(heading);
     if (!icon_cell) return false;
     lv_obj_remove_style_all(icon_cell);
-    lv_obj_clear_flag(icon_cell, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(icon_cell, LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(icon_cell, false);
     lv_obj_set_size(icon_cell, line_height, line_height);
     const auto *icon_font = display_icon_font(ctx->display);
     auto *icon = power_flow_label(icon_cell, icon_font);
@@ -586,8 +582,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     ui.detail_rows[i] = lv_obj_create(ui.nodes[i]);
     if (!ui.detail_rows[i]) return false;
     lv_obj_remove_style_all(ui.detail_rows[i]);
-    lv_obj_clear_flag(ui.detail_rows[i], LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(ui.detail_rows[i], LV_OBJ_FLAG_CLICKABLE);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.detail_rows[i], false);
     lv_obj_set_size(ui.detail_rows[i], LV_SIZE_CONTENT, line_height);
     lv_obj_set_flex_flow(ui.detail_rows[i], LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(ui.detail_rows[i], LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -616,23 +611,20 @@ inline void power_flow_open(PowerCardCtx *ctx) {
   ui.dashboard = lv_obj_create(ui.shell.panel);
   if (!ui.dashboard) { power_flow_hide(); return; }
   lv_obj_remove_style_all(ui.dashboard);
-  lv_obj_clear_flag(ui.dashboard, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(ui.dashboard, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.dashboard, false);
   ui.diagram = lv_obj_create(ui.dashboard);
   if (!ui.diagram) { power_flow_hide(); return; }
   lv_obj_remove_style_all(ui.diagram);
-  lv_obj_clear_flag(ui.diagram, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(ui.diagram, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.diagram, false);
   ui.area = lv_obj_create(ui.shell.panel);
   if (!ui.area) { power_flow_hide(); return; }
   lv_obj_remove_style_all(ui.area);
-  lv_obj_clear_flag(ui.area, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_clear_flag(ui.area, LV_OBJ_FLAG_CLICKABLE);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.area, false);
   for (size_t i = 0; i < 7; ++i) {
     ui.lines[i] = lv_obj_create(ui.area);
     if (ui.lines[i]) {
       lv_obj_remove_style_all(ui.lines[i]);
-      lv_obj_clear_flag(ui.lines[i], LV_OBJ_FLAG_SCROLLABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.lines[i], false);
       lv_obj_add_event_cb(ui.lines[i], power_flow_draw_stroke, LV_EVENT_DRAW_MAIN, &ui.paths[i]);
     }
     ui.arrows[i] = lv_line_create(ui.area);
@@ -640,8 +632,8 @@ inline void power_flow_open(PowerCardCtx *ctx) {
     for (auto *line : {ui.lines[i], ui.arrows[i]}) {
       lv_obj_set_pos(line, 0, 0);
       lv_obj_set_style_line_rounded(line, true, LV_PART_MAIN);
-      lv_obj_clear_flag(line, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_add_flag(line, LV_OBJ_FLAG_HIDDEN);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(line, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(line, true);
     }
   }
   const auto *label_font = display_volume_label_font(ctx->display,
@@ -679,9 +671,9 @@ inline void power_flow_open(PowerCardCtx *ctx) {
       lv_obj_set_style_text_opa(slot.secondary_lbl, LV_OPA_70, LV_PART_MAIN);
       lv_obj_align(slot.secondary_lbl, LV_ALIGN_BOTTOM_LEFT, 0, 0);
       display_apply_slot_text_width(slot, ctx->display);
-      lv_obj_add_flag(slot.icon_lbl, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(slot.sensor_container, LV_OBJ_FLAG_HIDDEN);
-      lv_obj_clear_flag(button, LV_OBJ_FLAG_CLICKABLE);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(button, false);
       power_set_text(slot.text_lbl, espcontrol_i18n(names[i]));
       CardPalette palette;
       palette.has_sensor_color = true;

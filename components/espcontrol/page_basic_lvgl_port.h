@@ -1136,6 +1136,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::FAN_PRESET ||
           s.definition->definition.kind == BasicCardKind::OPTION_SELECT ||
           s.definition->definition.kind == BasicCardKind::COVER ||
+          s.definition->definition.kind == BasicCardKind::POWER ||
           s.definition->definition.kind == BasicCardKind::FORECAST ||
           s.definition->definition.kind == BasicCardKind::MEDIA_ACTION ||
           s.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART ||
@@ -1472,7 +1473,8 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::TEXT || definition.kind == BasicCardKind::DURATION ||
            definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
            definition.kind == BasicCardKind::STATUS || definition.kind == BasicCardKind::WEATHER ||
-           definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::FLIGHTS ||
+           definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::FORECAST ||
+           definition.kind == BasicCardKind::FLIGHTS ||
            definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
