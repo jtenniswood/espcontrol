@@ -64,6 +64,16 @@ inline int hex_digit(char value) {
   return -1;
 }
 
+inline bool light_switch_controls(std::string_view type, std::string_view entity, std::string_view options) {
+  if (type != "light_switch" || entity.size() <= 6 || entity.substr(0, 6) != "light.") return false;
+  const auto hold = encoded_option(options, "light_hold");
+  return hold == "controls" || contains(hold, CARD_CONTRACT_LIGHT_CONTROL_TABS);
+}
+
+inline bool light_hold_toggle(std::string_view entity, std::string_view options) {
+  return entity.size() > 6 && entity.substr(0, 6) == "light." && encoded_option(options, "light_hold") == "toggle";
+}
+
 // The saved-option decoder preserves malformed percent runs and '+' literally.
 // Exactly one decoded ASCII byte can only be a literal byte or one %HH escape.
 inline bool option_equals_ascii(std::string_view options, std::string_view name, char expected) {

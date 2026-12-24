@@ -1,5 +1,5 @@
 import { renderSupportingInformation, supportingInformation } from "../application/card_supporting_information";
-import { preserveCardColorOptions } from "../model/config_primitives";
+import { configOptionValue, preserveCardColorOptions, setConfigOptionValue } from "../model/config_primitives";
 import {
     cardContractAllowInSubpage,
     cardContractCard,
@@ -13,6 +13,7 @@ import type { CardRegistry, CardUiServices } from "../application/card_registry"
 import type { ConfigModalTabOptionsFeature } from "../application/config_modal_tab_options";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
 export interface LightCardRegistration {
+    readonly renderHoldField: (panel: HTMLElement, button: any, helpers: any) => void;
     readonly controlTypeMetadata: any;
     readonly renderControlTypeField: (panel?: any, button?: any, helpers?: any) => any;
     readonly lightTempDefaultRange: (this: any) => any;
@@ -201,6 +202,24 @@ export function registerLightTemperatureCardTypes(
     function renderLightControlTypeField(this: any, panel?: any, b?: any, helpers?: any) {
         return helpers.renderCardModeSelector(panel, b, helpers, LIGHT_CONTROL_TYPE_METADATA);
     }
+    function renderLightHoldField(panel: HTMLElement, b: any, helpers: any) {
+        const isSwitch = b.type === "light_switch";
+        const tabs = lightControlTabs(isSwitch ? {} : b);
+        const definitions = lightControlTabDefinitions();
+        const hold = helpers.selectField("Long press action", helpers.idPrefix + "light-hold", [
+            ["none", "None"],
+            ...(isSwitch ? [] : [["toggle", "Toggle light"]]),
+            ["controls", "Open all controls"],
+            ...tabs.map((value: string) => [value, definitions.find((tab: any) => tab.value === value).label]),
+        ], configOptionValue(b.options, "light_hold") || "none");
+        panel.appendChild(hold.field);
+        hold.select.addEventListener("change", () => {
+            const value = hold.select.value;
+            const options = setConfigOptionValue(b.options, "light_hold", value === "none" ? "" : value);
+            b.options = isSwitch ? options : normalizeLightControlOptions(options);
+            helpers.saveField("options", b.options);
+        });
+    }
     function renderLightControlTabSettings(this: any, panel?: any, b?: any, helpers?: any) {
         var modalSettingsDisclosure: any = helpers.disclosureSection("Modal Settings", helpers.idPrefix + "light-modal-settings", b._modalSettingsOpen === true);
         renderModalTabSettings(modalSettingsDisclosure.section, b, helpers, {
@@ -326,6 +345,7 @@ export function registerLightTemperatureCardTypes(
             renderLightControlTypeField(panel, b, helpers);
             b.options = normalizeLightControlOptions(b.options);
             helpers.renderCardEntityField(panel, b, helpers, LIGHT_FULL_CONTROL_CARD_METADATA);
+            renderLightHoldField(panel, b, helpers);
             var cardSettingsDisclosure: any = helpers.disclosureSection("Card Settings", helpers.idPrefix + "light-card-settings", false);
             var cardSettings: any = cardSettingsDisclosure.section;
             helpers.renderCardTextField(cardSettings, b, helpers, LIGHT_FULL_CONTROL_CARD_METADATA.labelField);
@@ -348,6 +368,7 @@ export function registerLightTemperatureCardTypes(
     return {
         controlTypeMetadata: LIGHT_CONTROL_TYPE_METADATA,
         renderControlTypeField: renderLightControlTypeField,
+        renderHoldField: renderLightHoldField,
         lightTempDefaultRange,
         lightTempParseRange,
         lightTempClampMin,

@@ -226,6 +226,11 @@ inline void retain_additional_card_supporting_information(
     std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
     const std::string &original) {
   const auto mode = additional_card_supporting_information(type, sensor, precision, original);
+  if (type == "light_switch") {
+    const auto hold = cfg_option_value(original, "light_hold");
+    if (hold == "controls" || card_runtime_light_control_tab_valid(hold))
+      options += (options.empty() ? "" : ",") + std::string("light_hold=") + hold;
+  }
   if ((type == "vacuum" || type == "lawn_mower") && robot_battery_entity(options).empty()) {
     const auto battery = robot_battery_entity(original);
     if (!battery.empty()) options += (options.empty() ? "" : ",") + std::string("battery_entity=") + battery;
@@ -626,6 +631,13 @@ inline std::string light_control_card_options_normalized(const std::string &opti
   std::string tabs = normalize_light_control_tabs_value(
     cfg_option_value(options, LIGHT_CONTROL_TABS_OPTION));
   std::string out = card_supporting_information_options("light_control", options);
+  const auto hold = cfg_option_value(options, "light_hold");
+  if (hold == "toggle" || hold == "controls" ||
+      (light_control_tab_token_valid(hold) &&
+       ("|" + tabs + "|").find("|" + hold + "|") != std::string::npos)) {
+    if (!out.empty()) out += ',';
+    out += "light_hold=" + hold;
+  }
   if (tabs != card_runtime_light_control_tabs_default()) {
     if (!out.empty()) out += ',';
     out += std::string(LIGHT_CONTROL_TABS_OPTION) + "=" + encode_compact_field(tabs);

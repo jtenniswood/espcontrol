@@ -3142,6 +3142,21 @@
           ],
           "defaultValue": "off",
           "omitDefault": true
+        },
+        {
+          "name": "light_hold",
+          "label": "Long press action",
+          "kind": "choice",
+          "values": [
+            "none",
+            "controls",
+            "power",
+            "brightness",
+            "temperature",
+            "color"
+          ],
+          "defaultValue": "none",
+          "omitDefault": true
         }
       ],
       "label": "Lights",
@@ -3182,7 +3197,7 @@
           }
         },
         "unknownOptions": "drop",
-        "canonicalOptionOrder": ["supporting_information"]
+        "canonicalOptionOrder": ["supporting_information", "light_hold"]
       },
       "default": {
         "entity": "",
@@ -3297,6 +3312,22 @@
           "omitDefault": true
         },
         {
+          "name": "light_hold",
+          "label": "Long press action",
+          "kind": "choice",
+          "values": [
+            "none",
+            "toggle",
+            "controls",
+            "power",
+            "brightness",
+            "temperature",
+            "color"
+          ],
+          "defaultValue": "none",
+          "omitDefault": true
+        },
+        {
           "name": "light_tabs",
           "label": "Visible Tabs",
           "kind": "text",
@@ -3345,6 +3376,7 @@
         "unknownOptions": "drop",
         "canonicalOptionOrder": [
           "supporting_information",
+          "light_hold",
           "light_tabs"
         ],
         "optionHook": "normalize_light_control_options"

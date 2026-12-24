@@ -273,6 +273,7 @@ struct LightControlCtx {
   int kelvin_max = 6500;
   bool available = true;
   bool on = false;
+  bool light_held = false;
   bool color_modes_known = false;
   bool rgb_color_supported = true;
   uint32_t brightness_released = 0;
@@ -364,7 +365,7 @@ inline bool light_control_tab_from_token(const std::string &value, LightControlT
 
 inline LightControlVisibleTabs light_control_visible_tabs(LightControlCtx *ctx) {
   LightControlVisibleTabs visible;
-  std::string value = cfg_option_value(ctx ? ctx->options : "", LIGHT_CONTROL_TABS_OPTION);
+  std::string value = ctx ? cfg_option_value(ctx->options, LIGHT_CONTROL_TABS_OPTION) : "";
   if (value.empty()) value = LIGHT_CONTROL_DEFAULT_TABS_VALUE;
 
   size_t start = 0;
@@ -396,6 +397,16 @@ inline uint32_t light_control_swatch_count(LightControlCtx *ctx) {
 inline LightControlTab light_control_first_visible_tab(LightControlCtx *ctx) {
   LightControlVisibleTabs tabs = light_control_visible_tabs(ctx);
   return tabs.count == 0 ? LightControlTab::POWER : tabs.tabs[0];
+}
+
+inline LightControlTab light_control_opening_tab(LightControlCtx *ctx) {
+  const auto visible = light_control_visible_tabs(ctx);
+  LightControlTab target;
+  if (ctx && ctx->light_held &&
+      light_control_tab_from_token(cfg_option_value(ctx->options, "light_hold"), target) &&
+      visible.contains(target))
+    return target;
+  return visible.tabs[0];
 }
 
 inline void light_control_ensure_visible_tab(LightControlCtx *ctx) {
@@ -871,7 +882,7 @@ inline void light_control_open_modal(LightControlCtx *ctx) {
   ui.overlay = shell.overlay;
   ui.panel = shell.panel;
   ui.back_btn = shell.close_btn;
-  ui.tab = light_control_first_visible_tab(ctx);
+  ui.tab = light_control_opening_tab(ctx);
   if (!ui.panel) return;
 
   ui.tab_row = control_modal_create_tab_row(ui.panel);

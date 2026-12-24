@@ -116,6 +116,7 @@ struct PageBasicActions {
   void (*screen_lock)(void*, PageBindingToken, bool screensaver_on_lock){nullptr};
   // Optional pooled device route. Admission only; never send from this callback.
   void (*device)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
+  void (*light_hold)(void*, PageBindingToken){nullptr};
   void (*slider_toggle)(void*, PageBindingToken, uint32_t pressed_connection){nullptr};
 };
 inline const lv_style_transition_dsc_t *page_basic_push_transition() {
@@ -1896,10 +1897,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     bool painted{false};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
+    uint8_t hold_progress{0};  // Last scheduled frame, in 2 ms units.
     // A pointer press ends pending feedback before reusing its storage.
     union {
       uint32_t pending_ms{0};
       uint32_t membership_revision;
+      uint32_t light_press_ms;
       struct {
         int16_t pixels;
         uint16_t label_tick;
@@ -3265,6 +3268,62 @@ class PageBasicLvglPort final:public PageRendererPort {
            (definition.custom_off && !definition.custom_on && !definition.theme_active &&
             !(definition.kind == BasicCardKind::WIFI_QR && definition.qr_tile));
   }
+  static constexpr uint32_t LIGHT_HOLD_MS = 400;
+  static constexpr uint32_t HOLD_FRAME_MS = 2;
+  static_assert(LIGHT_HOLD_MS / HOLD_FRAME_MS <= UINT8_MAX);
+  // Draw only during an active hold. Reuse the button instead of adding a
+  // widget or timer to every grid slot.
+  static lv_area_t hold_area(lv_obj_t *button) {
+    lv_area_t area;
+    lv_obj_get_coords(button, &area);
+    const auto inset = lv_area_get_width(&area) / 6;
+    area.x1 += inset;
+    area.x2 -= inset;
+    area.y2 -= 5;
+    area.y1 = area.y2 - 2;
+    return area;
+  }
+  static int hold_width(const lv_area_t &area, uint8_t progress) {
+    return lv_area_get_width(&area) * progress * HOLD_FRAME_MS / LIGHT_HOLD_MS;
+  }
+  static void update_hold(Shell &shell, lv_obj_t *button, uint8_t progress) {
+    const auto previous = shell.hold_progress;
+    if (previous == progress) return;
+    auto area = hold_area(button);
+    // The first and last frames include the entire track. Between them
+    // only the advancing edge and the old rounded cap need repainting.
+    const auto before = hold_width(area, previous);
+    const auto after = hold_width(area, progress);
+    if (before == after) return;
+    if (before && after) {
+      area.x2 = area.x1 + after - 1;
+      area.x1 += std::max(0, before - 2);
+    }
+    shell.hold_progress = progress;
+    lv_obj_invalidate_area(button, &area);
+  }
+  static bool outside_button(lv_event_t *event, lv_obj_t *button) {
+    auto *input = lv_event_get_indev(event);
+    if (!input || lv_indev_get_type(input) != LV_INDEV_TYPE_POINTER) return false;
+    lv_point_t point;
+    lv_indev_get_point(input, &point);
+    return !lv_obj_hit_test(button, &point);
+  }
+  static void draw_hold(lv_event_t *event, lv_obj_t *button, uint8_t progress) {
+    auto area = hold_area(button);
+    const auto width = hold_width(area, progress);
+    if (!width) return;
+    lv_draw_rect_dsc_t line;
+    lv_draw_rect_dsc_init(&line);
+    line.base.obj = button;
+    line.radius = 2;
+    line.bg_color = lv_obj_get_style_text_color(button, LV_PART_MAIN);
+    line.bg_opa = LV_OPA_30;
+    lv_draw_rect(lv_event_get_layer(event), &line, &area);
+    line.bg_opa = LV_OPA_COVER;
+    area.x2 = area.x1 + width - 1;
+    lv_draw_rect(lv_event_get_layer(event), &line, &area);
+  }
   static void event(lv_event_t *event) {
     auto *shell=static_cast<Shell *>(lv_event_get_user_data(event));auto *port=shell->port;
     if (port->stop_covered_input(event)) return;
@@ -3293,7 +3352,37 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->press(*shell);
       return;
     }
-    if (code == LV_EVENT_PRESS_LOST) {
+    if (shell->pressed.binding && shell->definition && shell->definition->definition.has_light_hold() &&
+        same(shell->pressed, shell->token)) {
+      auto *button = port->widgets_[shell->index].button;
+      if (code == LV_EVENT_DRAW_POST) {
+        if (shell->hold_progress) draw_hold(event, button, shell->hold_progress);
+        return;
+      }
+      if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET || code == LV_EVENT_RELEASED) {
+        update_hold(*shell, button, 0);
+      } else if (code == LV_EVENT_PRESSING || code == LV_EVENT_CLICKED) {
+        // LVGL can keep the original button pressed after a finger slides off.
+        // Discard the token so moving back inside cannot revive the gesture.
+        if (outside_button(event, button)) {
+          update_hold(*shell, button, 0);
+          shell->pressed = {};
+          if (has_pressed_color(shell->definition->definition)) port->paint(shell->index, shell->token);
+          return;
+        }
+        // Check release as well. The action uses the full millisecond clock,
+        // independently of the progress animation and display refresh rate.
+        const auto elapsed = lv_tick_elaps(shell->light_press_ms);
+        if (elapsed >= LIGHT_HOLD_MS || code == LV_EVENT_CLICKED) {
+          update_hold(*shell, button, 0);
+          port->click(*shell, elapsed >= LIGHT_HOLD_MS);
+        } else {
+          update_hold(*shell, button, static_cast<uint8_t>(elapsed / HOLD_FRAME_MS));
+        }
+        return;
+      }
+    }
+    if (code == LV_EVENT_PRESS_LOST || code == LV_EVENT_INDEV_RESET) {
       shell->pressed = {};
       if (shell->definition &&
           has_pressed_color(shell->definition->definition))
@@ -3305,9 +3394,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       port->paint(shell->index, shell->token);
       return;
     }
-    if (code != LV_EVENT_CLICKED)
-      return;
-    port->click(*shell);
+    if (code == LV_EVENT_CLICKED) port->click(*shell);
   }
   static bool activates_on_press(const BasicCardDefinition &card) {
     if (card.confirmation) return false;
@@ -3380,6 +3467,11 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (shell->definition &&
         has_pressed_color(shell->definition->definition))
       port->paint(shell->index, shell->token);
+    if (shell->definition && shell->definition->definition.has_light_hold()) {
+      shell->hold_progress = 0;
+      shell->light_press_ms = lv_tick_get();
+      return;
+    }
     if (shell->definition && activates_on_press(shell->definition->definition)) {
       // Reuse the click checks after capturing the connection. click() consumes
       // the press token, including when both edges arrive in the same read.
@@ -3393,7 +3485,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell->gesture_connection = port->timer_->connection_generation();
     }
   }
-  void click(Shell &item) {
+  void click(Shell &item, bool held = false) {
     auto *shell = &item;
     auto *port = this;
     const auto origin=shell->pressed;shell->pressed={};
@@ -3404,6 +3496,14 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (definition.ha_input && !timer_card(*shell) &&
         shell->button_press_connection != port->state_.connection_generation())
       return;
+    if (held && definition.has_light_hold()) {
+      if (definition.light_hold == LightHoldAction::TOGGLE) {
+        if (port->actions_.toggle) port->actions_.toggle(port->actions_.owner, origin, definition.entity);
+      } else if (port->actions_.light_hold) {
+        port->actions_.light_hold(port->actions_.owner, origin);
+      }
+      return;
+    }
     if (definition.confirmation) {
       if (definition.kind == BasicCardKind::ACTION) {
         if (port->actions_.confirmation)

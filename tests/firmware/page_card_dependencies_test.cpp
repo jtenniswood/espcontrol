@@ -123,6 +123,10 @@ void actions_and_numeric_controls() {
   assert((declarations("cover.blind;Blind;Auto;Auto;modal;;cover;;")==
       std::set<std::string>{"cover.blind/","cover.blind/current_position","cover.blind/current_tilt_position","cover.blind/supported_features"}));
   assert(declarations("cover.blind;;Auto;Auto;modal;;cover;;").count("cover.blind/friendly_name")==1);
+  assert(declarations("light.kitchen;Light;Auto;Auto;;;light_switch;;light_hold=brightness") ==
+         declarations("light.kitchen;Light;Auto;Auto;;;light_control;;"));
+  assert((declarations("light.kitchen;Light;Auto;Auto;;;light_switch;;") ==
+          std::set<std::string>{"light.kitchen/"}));
   assert((declarations("light.kitchen;Light;Auto;Auto;;;light_control;;")==
       std::set<std::string>{"light.kitchen/","light.kitchen/brightness","light.kitchen/color_temp_kelvin",
           "light.kitchen/supported_color_modes","light.kitchen/friendly_name"}));

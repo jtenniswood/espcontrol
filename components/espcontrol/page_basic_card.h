@@ -87,6 +87,7 @@ enum class BasicSupportingInformation : uint8_t {
   OFF, BRIGHTNESS, TEMPERATURE, SPEED, PRESET, STATUS, STATE, READING, GROUP, POSITION, TILT, BATTERY, AGE, HIDE, FAN_MODE, MEDIA_SOURCE, MEDIA_PLAYER, MEDIA_TYPE, POWER, FINISHES_AT, TRACK_TITLE,
   APPARENT_TEMPERATURE, HUMIDITY, IMAGE_AGE
 };
+enum class LightHoldAction : uint8_t { NONE, CONTROLS, TOGGLE };
 struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
@@ -110,7 +111,11 @@ struct BasicCardDefinition {
     bool show_status;
     bool screensaver_on_lock;
     bool escaped_newlines;
+    LightHoldAction light_hold;
   };
+  bool has_light_hold() const {
+    return (kind == BasicCardKind::LIGHT || kind == BasicCardKind::TOGGLE) && light_hold != LightHoldAction::NONE;
+  }
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;
   const char *default_label{nullptr}; // Phrase or key; avoid a second per-card pointer.

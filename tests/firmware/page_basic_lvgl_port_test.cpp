@@ -166,8 +166,8 @@ struct Fixture {
     assert(PageStore::stage_v1(document.data(), size, limits, 11, arena.data(), arena.size(), &store) ==
            PageStoreStatus::OK);
   }
-  struct InputEpochs {};
-  Fixture(const DeviceUiLimits& limits, InputEpochs) {
+  struct InputEpochs { bool toggle, light_switch; };
+  Fixture(const DeviceUiLimits& limits, InputEpochs input) {
     PanelConfigWriter w(document.data(), document.size());
     assert(w.begin() == PanelConfigStatus::OK);
     assert(w.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
@@ -182,7 +182,9 @@ struct Fixture {
       assert(w.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()), cards[i].size()) ==
              PanelConfigStatus::OK);
     const std::string child =
-        "~B,1,2,3,4,5|light_control,light.input,Light,Auto,Auto,,,,|cover,cover.input,Cover,Auto,Auto,modal,,"
+        std::string("~B,1,2,3,4,5|") + (input.light_switch ? "light_switch" : "light_control") +
+        ",light.input,Light,Auto,Auto,,,,light_tap%3Dtoggle%2Clight_hold%3D" +
+        (input.toggle ? "toggle" : "brightness") + "|cover,cover.input,Cover,Auto,Auto,modal,,"
         ",|fan_control,fan.input,Fan,Auto,Auto,,,,|fan_direction,fan.input,Direction,Auto,Auto,,,,|option_"
         "select,select.input,Option,Auto,Auto,,,,";
     assert(w.append_subpage(1, reinterpret_cast<const uint8_t*>(child.data()), child.size()) ==
@@ -917,6 +919,7 @@ template<size_t Slots>struct Actions {
   }
   bool locked{false}, lock_screensaver{false};
   size_t locks{0};
+  size_t light_holds{0};
   size_t confirmations{0};
   uint32_t confirmation_connection{0};
   bool confirmation_current{false};
@@ -937,6 +940,7 @@ template<size_t Slots>struct Actions {
   PageBasicActions callbacks() {
     auto result =
         PageBasicActions{this, icon, valid, toggle, open, back, climate, action, action, action, media, seek};
+    result.light_hold = [](void* owner, PageBindingToken) { ++static_cast<Actions*>(owner)->light_holds; };
     result.bound = bound;
     result.screen_locked = [](void* owner) { return static_cast<Actions*>(owner)->locked; };
     result.screen_lock = [](void* owner, PageBindingToken token, bool saver) {
@@ -6918,6 +6922,7 @@ struct ForecastRequests:PageForecastRequests {
   void cancel(void *,PageForecastToken)override{receive=nullptr;}
   void reply(){auto callback=receive;receive=nullptr;assert(callback);callback(owner,token,"WF1|2026-10-17|2026-10-18|°C|mm|km/h\n2026-10-17|sunny|20|10|0|0|1|50\n2026-10-18|rainy|18|9|20|1|2|75\n2026-10-19|cloudy|21|9|20|1|2|75\n",true);}
 };
+static size_t flushed_pixels = 0;
 static std::array<uint16_t,480*480>framebuffer{};
 void forecast_pixel_compare(const PageBasicWidgets &widgets,PageForecastSnapshot snapshot,weather::View view,const PageBasicTheme &theme) {
   lv_refr_now(lv_display_get_default());const auto expected=framebuffer;
@@ -7511,8 +7516,8 @@ void confirmation_profile(const DeviceUiLimits& limits) {
 }
 
 template <size_t Slots>
-void input_epoch_profile(const DeviceUiLimits& limits) {
-  Fixture fixture(limits, Fixture::InputEpochs{});
+void input_epoch_case(const DeviceUiLimits& limits, bool toggle, bool light_switch = false) {
+  Fixture fixture(limits, Fixture::InputEpochs{toggle, light_switch});
   Arena arena;
   Subscriptions subscriptions;
   PageCardDependencies deps;
@@ -7533,6 +7538,8 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     w.icon = lv_label_create(w.button);
     w.label = lv_label_create(w.button);
     w.sensor_container = lv_obj_create(w.button);
+    lv_obj_set_style_bg_opa(w.sensor_container, LV_OPA_TRANSP, LV_PART_MAIN);
+    lv_obj_set_style_border_width(w.sensor_container, 0, LV_PART_MAIN);
     w.value = lv_label_create(w.sensor_container);
     w.unit = lv_label_create(w.sensor_container);
   }
@@ -7600,7 +7607,97 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     lv_obj_send_event(widgets[0].button, LV_EVENT_CLICKED, nullptr);
     renderer.update_visible();
     assert(renderer.binding(0).page == child);
-    for (size_t slot = 1; slot <= 5; ++slot) {
+    {
+      auto* light = widgets[1].button;
+      const auto toggles = actions.toggles, controls = actions.commands;
+      const auto check_holds = [&](size_t count) {
+        assert(actions.commands == controls + (light_switch ? 0 : 1));
+        assert(actions.toggles == toggles + (light_switch ? 1 : 0) + (toggle ? count : 0));
+        assert(actions.light_holds == (toggle ? 0 : count));
+      };
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_refr_now(lv_display_get_default());
+      flushed_pixels = 0;
+      for (int i = 0; i < 9; ++i) {
+        lv_tick_inc(20);
+        lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+        lv_refr_now(lv_display_get_default());
+      }
+      lv_tick_inc(19);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_refr_now(lv_display_get_default());
+      // At half time the filled portion and remaining track must be distinct.
+      lv_area_t bounds;
+      lv_obj_get_coords(light, &bounds);
+      const auto sample = [&](int third) {
+        const auto x = bounds.x1 + third * lv_area_get_width(&bounds) / 3;
+        const auto y = bounds.y2 - 6;
+        assert(x >= 0 && x < 480 && y >= 0 && y < 480);
+        return framebuffer[y * 480 + x];
+      };
+      assert(sample(1) != sample(2));
+      // Ten frames should cost less than two full track repaints plus
+      // the rounded cap. Repeated samples at the same time do no work.
+      assert(flushed_pixels > 0 && flushed_pixels <= 6u * lv_area_get_width(&bounds));
+      const auto halfway = flushed_pixels;
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_refr_now(lv_display_get_default());
+      assert(flushed_pixels == halfway);
+      // The incremental result must match a complete redraw.
+      const auto partial = framebuffer;
+      lv_obj_invalidate(light);
+      lv_refr_now(lv_display_get_default());
+      assert(partial == framebuffer);
+      lv_tick_inc(200);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      assert(actions.toggles == toggles && actions.commands == controls);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      check_holds(0);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) == sample(2));
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_tick_inc(400);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      check_holds(1);
+      lv_obj_send_event(light, LV_EVENT_PRESSING, nullptr);
+      lv_obj_send_event(light, LV_EVENT_RELEASED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      check_holds(1);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_tick_inc(600);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      check_holds(2);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_PRESS_LOST, nullptr);
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      lv_obj_send_event(light, LV_EVENT_PRESSED, nullptr);
+      reconnect();
+      lv_obj_send_event(light, LV_EVENT_CLICKED, nullptr);
+      check_holds(2);
+
+      // The pointer can remain locked to the original button after leaving it.
+      PointerInput input;
+      auto* device = lv_indev_create();
+      lv_indev_set_type(device, LV_INDEV_TYPE_POINTER);
+      lv_indev_set_display(device, lv_display_get_default());
+      lv_indev_set_user_data(device, &input);
+      lv_indev_set_read_cb(device, PointerInput::read);
+      lv_timer_pause(lv_indev_get_read_timer(device));
+      pointer(device, input, light, 50, true);
+      lv_tick_inc(180);
+      pointer(device, input, light, 50, true);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) != sample(2));
+      pointer(device, input, light, 115, true);
+      lv_refr_now(lv_display_get_default());
+      assert(sample(1) == sample(2));
+      lv_tick_inc(300);
+      pointer(device, input, light, 50, true);
+      pointer(device, input, light, 50, false);
+      check_holds(2);
+      lv_indev_delete(device);
+    }
+    for (size_t slot = 2; slot <= 5; ++slot) {
       const auto commands = actions.commands, climates = actions.climates;
       lv_obj_send_event(widgets[slot].button, LV_EVENT_PRESSED, nullptr);
       // Fan direction and the modal openers act on contact and do not repeat.
@@ -7616,7 +7713,7 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
     lv_obj_update_layout(page);
     const auto cpp = cpp_allocations, meta = arena.allocations, retained = arena.live,
                lv_retained = lv_live_bytes, registrations = subscriptions.bindings.size();
-    for (int i = 0; i < 1000; ++i) {
+    for (int i = 0; i < (toggle || light_switch ? 1 : 1000); ++i) {
       const auto commands = actions.commands, toggles = actions.toggles;
       lv_obj_send_event(widgets[1].button, LV_EVENT_PRESSED, nullptr);
       reconnect();
@@ -7639,8 +7736,15 @@ void input_epoch_profile(const DeviceUiLimits& limits) {
   }
   assert(arena.live == 0);
   lv_obj_delete(page);
+}
+
+template <size_t Slots>
+void input_epoch_profile(const DeviceUiLimits& limits) {
+  input_epoch_case<Slots>(limits, false);
+  input_epoch_case<Slots>(limits, true);
+  input_epoch_case<Slots>(limits, false, true);
   std::printf(
-      "%s: input epochs, 1000 reconnect/navigation cycles, HA stale clicks rejected, local input retained\n",
+      "%s: input epochs, light hold actions, HA stale clicks rejected, local input retained\n",
       limits.device_profile);
 }
 
@@ -7951,6 +8055,7 @@ int main() {
   lv_display_set_buffers(display, draw_buffer.data(), nullptr, sizeof(draw_buffer),
                          LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display, [](lv_display_t* d, const lv_area_t* area, uint8_t* data) {
+    flushed_pixels += lv_area_get_width(area) * lv_area_get_height(area);
     const auto* pixels = reinterpret_cast<uint16_t*>(data);
     size_t index = 0;
     for (int y = area->y1; y <= area->y2; ++y)
