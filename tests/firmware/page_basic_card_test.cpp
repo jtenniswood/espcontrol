@@ -151,7 +151,7 @@ void profile(const DeviceUiLimits &limits) {
     PageEntityStateRuntime graph(dependencies,arena,subs,{16,16,1024});
     assert(graph.prepare(fixture.store));
     graph.activate_prepared(fixture.store);
-    assert(subs.bindings.size()==4);
+    assert(subs.bindings.size()==3);  // Live, today and costs share one sensor.
     subs.send("sensor.energy","energy_live","1,3280,1620,-1160,-500,72,15");
     subs.send("sensor.energy","energy_today","1,13,34.7,0.7,15.1,10.5,3.2,94,0.76,277,1.8");
     subs.send("sensor.energy","energy_cost","1,GBP,2.40,0.93,1.80,1.96");
