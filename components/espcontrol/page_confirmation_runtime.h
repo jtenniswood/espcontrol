@@ -4,6 +4,7 @@
 #include <string>
 
 #include "button_grid_subpage_parser.h"
+#include "page_card_tap.h"
 #include "page_confirmation_policy.h"
 #include "page_entity_state_runtime.h"
 #include "page_fan_mode.h"
@@ -142,7 +143,7 @@ class PageConfirmationRuntime final : public PageRuntimeResources {
     if (record_.queued) { record_.queued = false; ++cancelled_; }
   }
   bool needs_maintenance() const { return pending_.modal.opening || record_.plan.modal.opening; }
-  PageConfirmationResult loop() {
+  PageConfirmationResult loop(PageCardTap *tap = nullptr) {
     if (dispatching_ || !port_.ready()) return PageConfirmationResult::NONE;
     if (pending_.modal.opening && !port_.pending_request(pending_.modal.opening) &&
         !port_.valid(pending_.modal))
@@ -169,8 +170,12 @@ class PageConfirmationRuntime final : public PageRuntimeResources {
     record_.queued = false;
     record_.sent = true;
     dispatching_ = true;
+    PageCardTap event{plan.source};
+    const bool report = tap && active_.card_tap_events() && !plan.source.remote;
+    if (report) event.direction(graph_, config.entity, plan.action);
     const bool sent = port_.send(plan.action, config);
     dispatching_ = false;
+    if (sent && report && plan.connection == graph_.connection_generation()) *tap = event;
     if (sent)
       ++sent_;
     else

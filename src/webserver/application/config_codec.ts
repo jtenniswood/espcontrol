@@ -1,3 +1,4 @@
+import { tapKey, withTapKey } from "../model/card_taps";
 import { normalizeSupportingInformation, preserveAdditionalSupportingInformation } from "./card_supporting_information";
 import { childPageKey, pageDepth, parentPageKey } from "../model/page_keys";
 import { state } from "../state/app_instance";
@@ -470,7 +471,7 @@ export function createConfigCodecFeature(
         const originalOptions = b?.options;
         var cardColorOptions: any = b ? normalizedCardColorOptions(b.options) : "";
         if (b)
-            b.options = withoutCardColorOptions(b.options || "");
+            b.options = withTapKey(withoutCardColorOptions(b.options || ""), "");
         if (b)
             migrateSavedConfigActionLegacy(b);
         var wasLegacyTextSensor: any = !!(b && b.type === "text_sensor");
@@ -520,6 +521,7 @@ export function createConfigCodecFeature(
         }
         if (b) b.options = preserveAdditionalSupportingInformation(b, originalOptions);
         if (b && cardColorOptions) b.options = [b.options || "", cardColorOptions].filter(Boolean).join(",");
+        if (b) b.options = withTapKey(b.options, tapKey(originalOptions));
         return b;
     }
     function isBrightnessSliderType(this: any, type?: any) {
@@ -650,7 +652,7 @@ export function createConfigCodecFeature(
         const originalOptions = b?.options;
         var options: any = originalOptions || "";
         var cardColorOptions: any = normalizedCardColorOptions(options);
-        options = withoutCardColorOptions(options);
+        options = withTapKey(withoutCardColorOptions(options), "");
         if (type === "") {
             options = normalizeSwitchConfirmationOptions(options);
         }
@@ -791,6 +793,7 @@ export function createConfigCodecFeature(
         }
         options = preserveAdditionalSupportingInformation({ type, sensor, precision, entity: b?.entity, options }, originalOptions);
         if (cardColorOptions) options = [options || "", cardColorOptions].filter(Boolean).join(",");
+        options = withTapKey(options, tapKey(originalOptions));
         return trimConfigFields([
             (type === "door_window" || type === "presence" || type === "screen_lock") ? "" : savedSubpageEntity(b),
             label,

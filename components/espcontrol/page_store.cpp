@@ -82,6 +82,9 @@ class PageStoreBuilder {
                  std::string_view(reinterpret_cast<const char *>(record.key),
                                   record.key_size) == "button_order") {
         order = {record.value, record.value_size};
+      } else if (record.type == PanelConfigRecordType::SETTING &&
+                 std::string_view(reinterpret_cast<const char *>(record.key), record.key_size) == "card_tap_events") {
+        store_.card_tap_events_ = record.value_size == 1 && record.value[0] == '1';
       }
     }
 
@@ -238,6 +241,8 @@ class PageStoreBuilder {
           state.roots[row.second-1]=row.id;root_count=std::max(root_count,size_t(row.second));
         }
       } else if(row.kind==Kind::PAGE)++page_count;
+      else if (row.kind == Kind::SETTING && reader.string(row.id) == "card_tap_events")
+        store_.card_tap_events_ = reader.string(row.first) == "1";
       else if(row.kind==Kind::SETTING && reader.string(row.id)=="button_order" &&
               reader.string(row.first)!=reader.string(root.third))return PageStoreStatus::INVALID_DOCUMENT;
     }

@@ -1,3 +1,4 @@
+import { mapChildTapKeys, newTapKey, tapKey, withTapKey } from "./card_taps";
 import type { CardConfig } from "../contracts/types";
 import { cardContractSubpageTypeFromCode } from "../generated/card_contract";
 import { decodeConfigField } from "./config_primitives";
@@ -14,7 +15,8 @@ export function newTriggerCardId(): string {
 }
 
 /** Old cards may remain label-only until the owner assigns an ID. */
-export function rekeyTriggerCard<T extends Pick<CardConfig, "type" | "entity">>(card: T): T {
+export function rekeyTriggerCard<T extends Pick<CardConfig, "type" | "entity"> & { options?: string }>(card: T): T {
+  if (card.options && tapKey(card.options)) card = { ...card, options: withTapKey(card.options, newTapKey()) };
   return card.type === "push" && triggerCardId(card.entity)
     ? { ...card, entity: newTriggerCardId() }
     : card;
@@ -22,6 +24,7 @@ export function rekeyTriggerCard<T extends Pick<CardConfig, "type" | "entity">>(
 
 /** Rekey descendants without changing sibling tokens, page order or spelling. */
 export function rekeySubpageTriggers(raw: string): string {
+  raw = mapChildTapKeys(raw, card => tapKey(card.options) ? newTapKey() : "");
   const compact = raw.startsWith("~");
   const delimiter = compact ? "," : ":";
   return raw.split("|").map((token, index) => {

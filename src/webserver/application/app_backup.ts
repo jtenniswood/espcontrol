@@ -1,3 +1,4 @@
+import { prepareTapIds, tapsEnabled } from "../model/card_taps";
 import { clearScreensaverPinForRestore } from "./screensaver_pin";
 import { resetAwareFetch } from "../api/reset_session";
 import type { ClockBarLayout } from "../model/clock_bar";
@@ -518,6 +519,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     layoutRestoreResult = await queueLegacyLayoutRestore();
                 }
                 else {
+                    nativeDocument = prepareTapIds(nativeDocument);
                     var nativeRestore: any = nativeController.writeDocument(nativeDocument);
                     layoutRestoreResult = nativeRestore ? await nativeRestore : "failed";
                     if (layoutRestoreResult === "legacy-fallback") {
@@ -558,6 +560,7 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                 finally {
                     controllers.layout.gridCols = activeGridCols;
                 }
+                state.cardTapEvents = tapsEnabled(nativeDocument);
                 state.nativePanelDocument = { ...nativeDocument, buttons: { ...nativeDocument.buttons }, subpages: { ...nativeDocument.subpages }, settings: { ...nativeDocument.settings } };
                 state.nativeHasNestedPages = panelPageDocumentDepth(nativeDocument) > 1;
                 state.nativeConfigReadOnly = false;

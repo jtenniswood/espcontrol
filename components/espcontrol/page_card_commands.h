@@ -5,6 +5,7 @@
 
 #include "button_grid_subpage_parser.h"
 #include "number_slider_policy.h"
+#include "page_card_tap.h"
 #include "page_confirmation_policy.h"
 #include "page_entity_state_runtime.h"
 #include "page_media_state_runtime.h"
@@ -145,7 +146,8 @@ class PageCardCommands final : public PageRuntimeResources {
         }
       }
     }
-    Pending next{origin, kind, local(kind) ? 0 : pressed_connection, true, {}, activation_};
+    // Local commands still run offline. Only their optional event is session-bound.
+    Pending next{origin, kind, pressed_connection, true, {}, activation_};
     return enqueue(next);
   }
   bool request_percent(PageBindingToken origin, uint32_t connection, int percent) {
@@ -236,7 +238,7 @@ class PageCardCommands final : public PageRuntimeResources {
       ++cancelled_;
     }
   }
-  PageCardCommandResult loop() {
+  PageCardCommandResult loop(PageCardTap *tap = nullptr) {
     if (dispatching_ || !port_.ready() || !count_) return PageCardCommandResult::NONE;
     const auto pending = pop();
     if (!current(pending)) {
@@ -261,6 +263,28 @@ class PageCardCommands final : public PageRuntimeResources {
     config.type = active_.field(*card, CardField::TYPE);
     config.precision = active_.field(*card, CardField::PRECISION);
     config.options = active_.field(*card, CardField::OPTIONS);
+    // Drop continuous writes and remote activations before consulting entity state.
+    using K = PageCardCommandKind;
+    const bool report = tap && active_.card_tap_events() && !pending.origin.remote &&
+        pending.kind != K::MEDIA_SEEK && pending.kind != K::PERCENT &&
+        pending.kind != K::NUMBER && pending.kind != K::TEMPERATURE;
+    PageCardTap event{pending.origin};
+    if (report) {
+      switch (pending.kind) {
+        case K::TOGGLE:
+        case K::SLIDER_TOGGLE:
+          event.interaction = "toggle";
+          event.capture(graph_, config.entity);
+          break;
+        case K::TURN_ON: event.direction(graph_, config.entity, PageConfirmationAction::TURN_ON); break;
+        case K::TURN_OFF: event.direction(graph_, config.entity, PageConfirmationAction::TURN_OFF); break;
+        case K::OPEN: event.direction(graph_, config.entity, PageConfirmationAction::OPEN); break;
+        case K::CLOSE: event.direction(graph_, config.entity, PageConfirmationAction::CLOSE); break;
+        case K::TIMER_START: event.interaction = "timer_start"; break;
+        case K::TIMER_CANCEL: event.interaction = "timer_cancel"; break;
+        default: break;
+      }
+    }
     // Reentrant input can queue a later intent, never this one twice.
     dispatching_ = true;
     const bool typed = control(pending.kind);
@@ -278,6 +302,9 @@ class PageCardCommands final : public PageRuntimeResources {
       ++failed_;
       return PageCardCommandResult::FAILED;
     }
+    // Dispatch may synchronously rebind the scene or reconnect Home Assistant.
+    if (report && pending.activation == activation_ && pending.connection == graph_.connection_generation())
+      *tap = event;
     ++dispatched_;
     return PageCardCommandResult::DISPATCHED;
   }

@@ -202,7 +202,7 @@ bool PageAlarmCommands::queue(PageAlarmCommandOrigin origin, alarm::Action actio
   wipe(next);
   return true;
 }
-PageAlarmCommandResult PageAlarmCommands::loop() {
+PageAlarmCommandResult PageAlarmCommands::loop(PageAlarmCommandOrigin *tap) {
   if (dispatching_ || !pending_.present) return PageAlarmCommandResult::NONE;
   if (!current(pending_) || (!pending_.code_size && requires_pin(pending_.origin.card(), pending_.action))) {
     cancel();
@@ -220,6 +220,7 @@ PageAlarmCommandResult PageAlarmCommands::loop() {
                                {command.code, command.code_size});
   dispatching_ = false;
   if (sent) {
+    if (tap) *tap = command.origin;
     ++sent_;
     acknowledgements_.accepted(handle, command.origin.connection, command.action, command.code_size != 0,
                                command.confirm_pin ? command.origin.modal.opening : 0);

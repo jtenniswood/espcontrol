@@ -372,7 +372,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         !actions_.valid(actions_.owner, token))
       return false;
     auto &shell = shells_[token.shell];
-    press(shell);
+    press(shell, true);
     if (!same(token, shell.token))
       return false;
     click(shell);
@@ -3347,7 +3347,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         return false;
     }
   }
-  void press(Shell &item) {
+  void press(Shell &item, bool remote = false) {
     auto *shell = &item;
     auto *port = this;
     // Device wake handlers can clear their guard before CLICKED in the same
@@ -3357,6 +3357,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         !port->actions_.valid(port->actions_.owner, shell->token))
       return;
     shell->pressed = shell->token;
+    shell->pressed.remote = remote;
     if (shell->token.back ||
         (shell->definition && shell->definition->definition.opens_subpage())) {
       // Queue navigation on touch-down. Waiting for CLICKED first renders the
