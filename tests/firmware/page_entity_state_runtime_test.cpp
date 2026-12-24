@@ -994,6 +994,39 @@ void shared_observers_see_borrowed_previous_values() {
   observers.remove(second);
 }
 
+void channel_lookup_grows_only_when_the_next_entry_needs_it() {
+  Fixture fixture;
+  Arena arena;
+  Subscriptions transport;
+  Source source;
+  for (size_t i = 0; i < 20; ++i)
+    source.items.push_back({0, "sensor.shared", std::to_string(i)});
+  source.items.push_back(source.items.front());
+  PageEntityStateRuntime state(source, arena, transport, {21, 21, 128});
+
+  // Twenty distinct channels and a repeated declaration fit in 32 buckets.
+  // Limit only the temporary build lookup, after allocating the staged arena.
+  size_t requested = 0;
+  arena.reject = [&](size_t bytes) {
+    if (!state.memory().staged_arena_bytes) return false;
+    requested = bytes;
+    return bytes > 32 * sizeof(uint32_t);
+  };
+  assert(state.prepare(fixture.store));
+  assert(requested == 32 * sizeof(uint32_t));
+  state.activate_prepared(17);
+  assert(state.dependency_count({17, 0}) == 20);
+
+  source.items.push_back({0, "sensor.shared", "20"});
+  assert(!state.prepare(fixture.store));
+  assert(requested == 64 * sizeof(uint32_t));
+  assert(arena.live.size() == 1 && state.dependency({17, 0}, 19).attribute == "19");
+  arena.reject = {};
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(18);
+  assert(state.dependency({18, 0}, 20).attribute == "20");
+}
+
 void link_index_is_deferred_until_card_order_or_width_requires_it() {
   Fixture fixture;
   Arena arena;
@@ -1312,6 +1345,7 @@ int main() {
   unique_dependency_graph_sizing_is_bounded();
   shared_exhaustion_survives_replacement();
   registration_scratch_is_fallible_counted_and_released_after_the_batch();
+  channel_lookup_grows_only_when_the_next_entry_needs_it();
   link_index_is_deferred_until_card_order_or_width_requires_it();
   colliding_channel_names_keep_identity_and_card_ordinals();
   maximum_shared_state_replacement_is_atomic();
