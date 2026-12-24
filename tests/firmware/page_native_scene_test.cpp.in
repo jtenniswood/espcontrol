@@ -462,7 +462,7 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   assert(writer.begin()==PanelConfigStatus::OK);
   assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
   const std::string folder=indicator?";Folder;Auto;Auto;indicator;;subpage;;":";Folder;Auto;Auto;;;subpage;;";
-  const std::string child="~B,1|,switch.hidden,Hidden,Auto,Auto,,,,";
+  const std::string child="~B,1,2|,switch.hidden,Hidden,Auto,Auto,,,,|LC,light.desk,Desk,Auto,Auto,,,,";
   assert(writer.append_button(1,reinterpret_cast<const uint8_t*>(folder.data()),folder.size())==PanelConfigStatus::OK);
   assert(writer.append_subpage(1,reinterpret_cast<const uint8_t*>(child.data()),child.size())==PanelConfigStatus::OK);
   const uint8_t order='1';
@@ -479,6 +479,43 @@ template<size_t ProfileIndex> void hidden_state_does_not_redraw_home(bool indica
   }
   assert((indicator?invalidations>0:invalidations==0)&&h.counted.memory().allocation_calls==allocations);
   coordinator.report("switch.hidden","","on");
+  h.scene->loop();lv_refr_now(lv_display_get_default());
+  if (indicator) {
+    auto *button = h.widgets[0].button;
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    // An already-lit folder stays lit while a second child changes.
+    invalidations = 0;
+    for (unsigned i=0; i<64; ++i) {
+      coordinator.report("light.desk", "", i%2 ? "on" : "off");
+      coordinator.report("light.desk", "brightness", i%2 ? "204" : "153");
+      h.scene->loop();
+      lv_refr_now(lv_display_get_default());
+      assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    }
+    assert(invalidations == 0);
+    // The second child takes over even though its last update preceded
+    // the first child's off report.
+    invalidations = 0;
+    coordinator.report("switch.hidden", "", "off");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(lv_obj_has_state(button, LV_STATE_CHECKED));
+    assert(invalidations == 0);
+    invalidations = 0;
+    for (unsigned i=0; i<64; ++i) {
+      coordinator.report("light.desk", "brightness", i%2 ? "204" : "153");
+      h.scene->loop();lv_refr_now(lv_display_get_default());
+    }
+    assert(invalidations == 0);
+    coordinator.report("light.desk", "", "off");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(invalidations > 0 && !lv_obj_has_state(button, LV_STATE_CHECKED));
+    invalidations = 0;
+    coordinator.report("light.desk", "brightness", "64");
+    h.scene->loop();lv_refr_now(lv_display_get_default());
+    assert(invalidations == 0 && !lv_obj_has_state(button, LV_STATE_CHECKED));
+    assert(h.counted.memory().allocation_calls == allocations);
+    coordinator.report("switch.hidden", "", "on");
+  }
   assert(h.scene->navigate("slot:1"));h.scene->loop();lv_refr_now(lv_display_get_default());
   assert(lv_obj_has_state(h.widgets[1].button,LV_STATE_CHECKED));
   invalidations=0;coordinator.report("switch.hidden","","off");
@@ -2872,6 +2909,8 @@ int main(int argc,char** argv) {
   } else if(subpage_modes) {
     local_relay_input_during_ha_outage<7>();  // Waveshare P4-86
     local_relay_input_during_ha_outage<s3_profile>();  // Guition 4848S040
+    hidden_state_does_not_redraw_home<s3_profile>(true);
+    hidden_state_does_not_redraw_home<0>(true);
     subpage_indicator_presets();
     subpage_chevron_appearance<0>();  // 7-inch Guition
     subpage_chevron_appearance<7>();  // 4-inch P4-86
