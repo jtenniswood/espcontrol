@@ -19,11 +19,15 @@ class Loader(yaml.SafeLoader):
 Loader.add_constructor("!lambda", lambda loader, node: loader.construct_scalar(node))
 
 def generate(root, device_slug):
-    scripts = {}
-    for filename in ("addon/backlight.yaml", "addon/backlight_schedule.yaml",
-                     "device/screen_cover_art.yaml"):
+    backlight = yaml.load((root / "common/addon/backlight.yaml").read_text(), Loader)
+    scripts = {script["id"]: script for script in backlight["script"]}
+    for filename in ("addon/backlight_schedule.yaml", "device/screen_cover_art.yaml"):
         text = (root / "common" / filename).read_text()
         scripts.update({s["id"]: s for s in yaml.load(text[text.index("script:\n"):], Loader)["script"]})
+    boot = backlight["esphome"]["on_boot"]
+    assert isinstance(boot, list), "ESPHome drops the screensaver hook when later packages append boot lists"
+    register_card = next(action["lambda"] for handler in boot for action in handler["then"]
+                         if "force_screensaver_action()" in action.get("lambda", ""))
     board = root / "devices" / device_slug
     device = yaml.load((board / "device/device.yaml").read_text(), yaml.BaseLoader)
     profile = yaml.load((board / "packages.yaml").read_text(), yaml.BaseLoader)
@@ -43,7 +47,7 @@ def generate(root, device_slug):
                 "display_active_finalize", "screensaver_idle_check",
                 "backlight_pause_display_off", "display_mode_clear_cover_art",
                 "touchscreen_press", "cover_art_handle_touch", "screensaver_wake",
-                "display_backlight_handle_off", "screen_schedule_manual_sleep",
+                "display_backlight_handle_off", "screen_schedule_manual_sleep", "force_screensaver",
                 "screen_schedule_wake_timeout_check", "screen_schedule_observe_timed_window"}
     # Exercise the entire ACTIVE branch, including the guarded completion and
     # finalizer call. Other presentation modes are hardware doubles below.
@@ -105,6 +109,7 @@ def generate(root, device_slug):
         return "Steps{" + ",\n".join(result) + "}"
 
     setups = [f"{name}.steps = {actions(scripts[name]['then'], name)};" for name in sorted(selected)]
+    setups.append(register_card)
     helpers = (root / "components/espcontrol/backlight.h").read_text()
     helpers = helpers[helpers.index("inline bool screen_schedule_in_window"):helpers.index("inline bool screen_schedule_blocks_cover_art")]
     display_config = (root / "common/config/display.yaml").read_text().split("  - id: clock_bar_apply\n", 1)[1]

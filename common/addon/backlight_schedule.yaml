@@ -646,9 +646,9 @@ number:
     name: "${entity_screen_schedule_wake_brightness}"
     internal: true
     id: schedule_wake_brightness
-    min_value: 10
+    min_value: 1
     max_value: 100
-    step: 5
+    step: 1
     initial_value: 10
     optimistic: true
     restore_value: true
@@ -1056,7 +1056,7 @@ script:
           } else if (id(manual_wake_ms) != 0) {
             pct = id(schedule_wake_brightness).state;
             if (std::isnan(pct) || pct <= 0) pct = 10;
-            if (pct < 10) pct = 10;
+            if (pct < 1) pct = 1;
             if (pct > 100) pct = 100;
           } else if (screen_schedule_night_active(
                        id(screen_schedule_trigger).state,
