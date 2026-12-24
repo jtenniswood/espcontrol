@@ -17,6 +17,7 @@ template<typename... T> void log_stub(T...) {}
 uint32_t now_ms = 1000;
 uint32_t millis() { return now_ms; }
 using Next = std::function<void()>;
+Next &force_screensaver_action() { static Next action; return action; }
 struct Event { uint32_t at; Next next; };
 std::vector<Event> events;
 void later(uint32_t delay, Next next) { events.push_back({now_ms + delay, std::move(next)}); }
@@ -229,6 +230,24 @@ int main() {
     controller.request(DisplayRequestSource::IDLE_TIMER, DisplayMode::DISPLAY_OFF);
     display_mode_reconcile.execute();
   };
+  // The local card must run the selected action immediately, even with presence.
+  assert(force_screensaver_action());
+  for (auto mode : {"timer", "sensor"}) {
+    for (auto action : {DisplayMode::DISPLAY_OFF, DisplayMode::DIMMED, DisplayMode::CLOCK}) {
+      reset(DisplayMode::ACTIVE);
+      clock_time.hour = 9;
+      screensaver_mode.state = mode;
+      presence_detected = true;
+      screensaver_action_clock = action == DisplayMode::CLOCK;
+      screensaver_action_dimmed = action == DisplayMode::DIMMED;
+      force_screensaver_action()();
+      assert(controller.target_source_is(DisplayRequestSource::MANUAL_SLEEP));
+      assert(controller.current_mode_is(action));
+      touchscreen_press.execute();
+      advance(1000);
+      assert(controller.current_mode_is(DisplayMode::ACTIVE));
+    }
+  }
   // Both callback orders, all scheduled modes, and a temporary night wake.
   for (auto mode : {DisplayMode::CLOCK, DisplayMode::DISPLAY_OFF, DisplayMode::ACTIVE}) {
     for (bool fast_first : {false, true}) {
