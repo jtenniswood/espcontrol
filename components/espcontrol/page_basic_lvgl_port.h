@@ -1162,6 +1162,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (background_port_ && !cell.back) {
       if (const auto *card = store.card(cell.card))
         s.background_bound = background_port_->bind_card_background(w, store, *card);
+      // The native contrast callback already draws the shadow and splits its
+      // foreground at the fill edge. Leave other labels on the generic path.
+      if (s.background_bound && w.fill && uses_slider_contrast(s)) {
+        for (auto* label : {w.icon, w.label, w.value, w.unit})
+          lv_obj_remove_event_cb(label, card_background_text_event_cb);
+      }
     }
     // Do not read the new state graph here: its activation may follow ours.
   }
@@ -1983,13 +1989,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_pad_left(label, padding, LV_PART_MAIN);
     if (std::strcmp(lv_label_get_text(label), glyph) != 0) lv_label_set_text_static(label, glyph);
   }
+  static bool uses_slider_contrast(const Shell& shell) {
+    if (!shell.definition) return false;
+    const auto kind = shell.definition->definition.kind;
+    return kind == BasicCardKind::COVER || kind == BasicCardKind::PERCENT_SLIDER ||
+           kind == BasicCardKind::NUMBER_SLIDER || kind == BasicCardKind::LIGHT_TEMPERATURE;
+  }
   static void contrast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
-    if (!shell || !shell->definition) return;
-    const auto kind=shell->definition->definition.kind;
-    if (kind != BasicCardKind::COVER && kind != BasicCardKind::PERCENT_SLIDER &&
-        kind != BasicCardKind::NUMBER_SLIDER && kind != BasicCardKind::LIGHT_TEMPERATURE)
-      return;
+    if (!shell || !uses_slider_contrast(*shell)) return;
     auto* fill = shell->port->widgets_[shell->index].fill;
     if (pointer_preview(*shell)) {
       const auto area = preview_area(*shell);

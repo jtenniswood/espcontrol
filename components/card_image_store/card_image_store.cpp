@@ -22,7 +22,13 @@ static constexpr uint32_t CARD_IMAGE_INDEX_MAGIC = 0x43494E58;  // CINX
 static constexpr uint32_t CARD_IMAGE_INDEX_VERSION_LEGACY = 1;
 static constexpr uint32_t CARD_IMAGE_INDEX_VERSION = 2;
 static constexpr uint32_t CARD_IMAGE_CACHE_MAGIC = 0x4354484D;  // CTHM
+#if defined(CONFIG_IDF_TARGET_ESP32P4)
+// Earlier P4 frames may have zoomed past the centre crop. Only the
+// disposable frames need to be regenerated, never the JPEGs or their names.
+static constexpr uint32_t CARD_IMAGE_CACHE_VERSION = 2;
+#else
 static constexpr uint32_t CARD_IMAGE_CACHE_VERSION = 1;
+#endif
 static constexpr size_t CARD_IMAGE_RAM_CACHE_MAX_BYTES = 1536 * 1024;
 static constexpr esp_partition_subtype_t CARD_IMAGE_PARTITION_SUBTYPE =
     static_cast<esp_partition_subtype_t>(0x40);
@@ -188,7 +194,9 @@ bool CardImageStore::header_valid_(const CardImageHeader &header, size_t offset)
 }
 
 bool CardImageStore::cache_header_valid_(const CardImageCacheHeader &header, size_t offset) const {
-  if (header.magic != CARD_IMAGE_CACHE_MAGIC || header.version != CARD_IMAGE_CACHE_VERSION) return false;
+  // Both versions have the same layout. A stale frame must not invalidate
+  // the index containing it or roll the library back to an older snapshot.
+  if (header.magic != CARD_IMAGE_CACHE_MAGIC || (header.version != 1 && header.version != 2)) return false;
   if (header.size == 0 || header.size > CARD_IMAGE_CACHE_MAX_BYTES || header.width == 0 || header.height == 0) {
     return false;
   }
@@ -359,7 +367,8 @@ bool CardImageStore::load_index_() {
           records_valid = false;
           break;
         }
-        loaded_caches.push_back(this->cache_info_from_header_(record, offset));
+        if (record.version == CARD_IMAGE_CACHE_VERSION)
+          loaded_caches.push_back(this->cache_info_from_header_(record, offset));
       } else {
         records_valid = false;
         break;
@@ -476,7 +485,7 @@ void CardImageStore::scan_legacy_index_() {
     } else if (magic == CARD_IMAGE_CACHE_MAGIC) {
       CardImageCacheHeader header{};
       if (esp_partition_read(partition, offset, &header, sizeof(header)) != ESP_OK ||
-          !this->cache_header_valid_(header, offset)) continue;
+          !this->cache_header_valid_(header, offset) || header.version != CARD_IMAGE_CACHE_VERSION) continue;
       this->caches_.push_back(this->cache_info_from_header_(header, offset));
     }
   }

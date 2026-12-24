@@ -1012,6 +1012,31 @@ void test_cache_is_confined_to_disposable_region() {
   expect(offset >= cache_start, "cache record must stay inside the disposable region");
 }
 
+void test_stale_crop_does_not_roll_back_the_library() {
+  flash.reset();
+  TestCardImageStore store;
+  const auto source = upload(store);
+  std::vector<uint8_t> pixels(16 * 16 * 2, 0x42);
+  expect(store.write_rgb565_cache(source.id, source.crc32, 16, 16, pixels.data(), pixels.size()) == ESP_OK,
+         "store a frame before the crop changes");
+  const auto other = upload(store);
+  const auto offset = find_magic(CACHE_MAGIC);
+  expect(offset != static_cast<size_t>(-1), "expected a cached frame");
+  auto *version = flash.bytes.data() + offset + sizeof(uint32_t);
+  *version = *version == 1 ? 2 : 1;
+  const auto erases = flash.erases;
+  TestCardImageStore rebooted;
+  CardImageInfo found;
+  expect(rebooted.find(other.id, found) && rebooted.find(source.id, found) && found.name == source.name,
+         "an obsolete crop must not lose newer uploads or image metadata");
+  expect(!rebooted.has_rgb565_cache(source.id, source.crc32, 16, 16) && flash.erases == erases,
+         "ignore old crops without rewriting flash on boot");
+  expect(rebooted.write_rgb565_cache(source.id, source.crc32, 16, 16, pixels.data(), pixels.size()) == ESP_OK,
+         "the corrected frame can reuse the stale cache space");
+  TestCardImageStore again;
+  expect(again.has_rgb565_cache(source.id, source.crc32, 16, 16), "reuse the corrected crop after restart");
+}
+
 void test_cache_overflow_does_not_churn_flash() {
   flash.reset();
   TestCardImageStore store;
@@ -1307,6 +1332,7 @@ int main() {
   test_recovered_index_stays_ahead_of_surviving_slot();
   test_corrupt_image_payload_is_rejected();
   test_cache_is_confined_to_disposable_region();
+  test_stale_crop_does_not_roll_back_the_library();
   test_cache_overflow_does_not_churn_flash();
   test_full_grid_reuses_flash_and_ram_together();
   test_cache_releases_ram_on_store_destruction();

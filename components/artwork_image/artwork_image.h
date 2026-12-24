@@ -193,6 +193,7 @@ class ArtworkImage : public PollingComponent,
   int get_content_offset_x() const { return this->buffer_offset_x_; }
   int get_content_offset_y() const { return this->buffer_offset_y_; }
   ImageResizeMode get_resize_mode() const { return this->resize_mode_; }
+  bool is_direct_container_stream() const { return this->direct_container_stream_; }
   image::ImageType image_type() const { return this->type_; }
   const uint8_t *get_buffer_data() const { return this->buffer_; }
   size_t get_active_buffer_size() const { return this->get_buffer_size_(); }

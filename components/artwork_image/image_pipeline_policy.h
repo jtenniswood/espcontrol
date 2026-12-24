@@ -461,6 +461,8 @@ struct P4CoverScalePlan {
   uint32_t crop_x{0};
   uint32_t crop_y{0};
   uint32_t scale_units{0};
+  uint32_t output_width{0};
+  uint32_t output_height{0};
 };
 
 // PPA represents the fractional part of its scale in fixed-size steps and
@@ -472,7 +474,8 @@ constexpr P4CoverScalePlan p4_cover_scale_plan(uint32_t source_width,
                                                uint32_t target_width,
                                                uint32_t target_height,
                                                uint32_t fractional_steps,
-                                               uint32_t max_scale_units) {
+                                               uint32_t max_scale_units,
+                                               bool trim_output = false) {
   P4CoverScalePlan plan{};
   if (source_width == 0 || source_height == 0 || target_width == 0 ||
       target_height == 0 || fractional_steps == 0 || max_scale_units == 0) {
@@ -481,15 +484,20 @@ constexpr P4CoverScalePlan p4_cover_scale_plan(uint32_t source_width,
 
   uint32_t cover_width = source_width;
   uint32_t cover_height = source_height;
-  if (static_cast<uint64_t>(source_width) * target_height >
-      static_cast<uint64_t>(source_height) * target_width) {
-    cover_width = static_cast<uint32_t>(
-        static_cast<uint64_t>(source_height) * target_width / target_height);
-    if (cover_width == 0) cover_width = 1;
-  } else {
-    cover_height = static_cast<uint32_t>(
-        static_cast<uint64_t>(source_width) * target_height / target_width);
-    if (cover_height == 0) cover_height = 1;
+  // Local card images can trim a few extra output pixels during the final
+  // copy. Pick the smallest scale that covers the card along both axes.
+  // Rounding the source crop first can needlessly zoom into a small cover.
+  if (!trim_output) {
+    if (static_cast<uint64_t>(source_width) * target_height >
+        static_cast<uint64_t>(source_height) * target_width) {
+      cover_width = static_cast<uint32_t>(
+          static_cast<uint64_t>(source_height) * target_width / target_height);
+      if (cover_width == 0) cover_width = 1;
+    } else {
+      cover_height = static_cast<uint32_t>(
+          static_cast<uint64_t>(source_width) * target_height / target_width);
+      if (cover_height == 0) cover_height = 1;
+    }
   }
 
   auto ceil_div = [](uint64_t numerator, uint64_t denominator) constexpr -> uint32_t {
@@ -509,18 +517,18 @@ constexpr P4CoverScalePlan p4_cover_scale_plan(uint32_t source_width,
     uint32_t crop_height = ceil_div(
         static_cast<uint64_t>(target_height) * fractional_steps, scale_units);
     if (crop_width > cover_width || crop_height > cover_height) continue;
-    if (static_cast<uint64_t>(crop_width) * scale_units / fractional_steps !=
-            target_width ||
-        static_cast<uint64_t>(crop_height) * scale_units / fractional_steps !=
-            target_height) {
-      continue;
-    }
+    const auto width = static_cast<uint64_t>(crop_width) * scale_units / fractional_steps;
+    const auto height = static_cast<uint64_t>(crop_height) * scale_units / fractional_steps;
+    if (!trim_output && (width != target_width || height != target_height)) continue;
+    if (width > UINT32_MAX || height > UINT32_MAX) return {};
     plan.valid = true;
     plan.crop_width = crop_width;
     plan.crop_height = crop_height;
     plan.crop_x = (source_width - crop_width) / 2;
     plan.crop_y = (source_height - crop_height) / 2;
     plan.scale_units = scale_units;
+    plan.output_width = static_cast<uint32_t>(width);
+    plan.output_height = static_cast<uint32_t>(height);
     return plan;
   }
   return plan;
