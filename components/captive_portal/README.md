@@ -7,7 +7,9 @@ Adapted from [Espframe PR #257](https://github.com/jtenniswood/espframe/pull/257
 The setup access point uses IPv4, including when a custom build enables IPv6
 for station connections. The upstream DNS
 server chooses an IPv6 socket but receives client addresses into `sockaddr_in`.
-This patch explicitly creates and binds an IPv4 socket for setup AP DNS. It also
+This patch explicitly creates and binds an IPv4 socket for setup AP DNS. A queries
+return the hotspot address. AAAA queries receive an empty successful response
+so clients waiting for both lookups can proceed without a timeout. The responder
 clears counts for omitted authority/additional records when replying to EDNS queries.
 
 `portal.html` was decoded from the gzip array in that version's `captive_index.h`;

@@ -17,6 +17,7 @@ static constexpr uint16_t DNS_QR_FLAG = 1 << 15;
 static constexpr uint16_t DNS_AA_FLAG = 1 << 10;
 static constexpr uint16_t DNS_OPCODE_MASK = 0x7800;
 static constexpr uint16_t DNS_QTYPE_A = 0x0001;
+static constexpr uint16_t DNS_QTYPE_AAAA = 0x001C;
 static constexpr uint16_t DNS_QCLASS_IN = 0x0001;
 static constexpr uint16_t DNS_ANSWER_TTL = 300;
 
@@ -53,7 +54,7 @@ void DNSServer::start(const network::IPAddress &ip) {
   ESP_LOGV(TAG, "Starting DNS server on %s", ip.str_to(ip_buf));
 #endif
 
-  // The setup AP and this A-record responder use IPv4. The generic IP socket
+  // The setup AP and this DNS responder use IPv4. The generic IP socket
   // factory chooses AF_INET6 when station IPv6 is enabled, which does not match
   // the sockaddr_in used by recvfrom()/sendto() below. Keep AP DNS on IPv4,
   // independently of the normal station network's IPv6 configuration.
@@ -141,7 +142,7 @@ void DNSServer::process_next_request() {
       return;
     }
     // Check if we have room for this label plus the length byte
-    if (ptr + label_len + 1 > end) {
+    if (end - ptr <= label_len) {
       return;  // Would overflow
     }
     ptr += label_len + 1;
@@ -154,7 +155,7 @@ void DNSServer::process_next_request() {
   ptr++;  // Skip the null terminator
 
   // Check we have room for the question
-  if (ptr + sizeof(DNSQuestion) > end) {
+  if (static_cast<size_t>(end - ptr) < sizeof(DNSQuestion)) {
     return;  // Request truncated
   }
 
@@ -163,44 +164,36 @@ void DNSServer::process_next_request() {
   uint16_t qtype = ntohs(question->type);
   uint16_t qclass = ntohs(question->dns_class);
 
-  // We only handle A queries
-  if (qtype != DNS_QTYPE_A || qclass != DNS_QCLASS_IN) {
-    ESP_LOGV(TAG, "Not an A query: type=0x%04X, class=0x%04X", qtype, qclass);
-    return;  // Not an A query
-  }
-
-  // Build DNS response by modifying the request in-place
-  header->flags = htons(DNS_QR_FLAG | DNS_AA_FLAG);  // Response + Authoritative
-  header->an_count = htons(1);                       // One answer
-  // Only the question and our A answer are sent; discard counts for omitted
-  // authority/additional records, including an EDNS OPT from the request.
-  header->ns_count = 0;
-  header->ar_count = 0;
-
-  // Add answer section after the question
-  size_t question_len = (ptr + sizeof(DNSQuestion)) - this->buffer_ - sizeof(DNSHeader);
-  size_t answer_offset = sizeof(DNSHeader) + question_len;
-
-  // Check if we have room for the answer
-  if (answer_offset + sizeof(DNSAnswer) > sizeof(this->buffer_)) {
-    ESP_LOGW(TAG, "Response too large");
+  if (qclass != DNS_QCLASS_IN || (qtype != DNS_QTYPE_A && qtype != DNS_QTYPE_AAAA)) {
+    ESP_LOGV(TAG, "Unsupported query: type=0x%04X, class=0x%04X", qtype, qclass);
     return;
   }
 
-  DNSAnswer *answer = (DNSAnswer *) (this->buffer_ + answer_offset);
+  // Dual-stack clients can wait for both lookups. The setup AP has only an
+  // IPv4 address, so answer AAAA with NOERROR and no records (NODATA).
+  header->flags = htons(DNS_QR_FLAG | DNS_AA_FLAG);  // Response + Authoritative
+  header->an_count = htons(qtype == DNS_QTYPE_A ? 1 : 0);
+  // Omit authority/additional records, including any EDNS OPT.
+  header->ns_count = 0;
+  header->ar_count = 0;
 
-  // Pointer to name in question (offset from start of packet)
-  answer->ptr_offset = htons(0xC000 | sizeof(DNSHeader));
-  answer->type = htons(DNS_QTYPE_A);
-  answer->dns_class = htons(DNS_QCLASS_IN);
-  answer->ttl = htonl(DNS_ANSWER_TTL);
-  answer->addr_len = htons(4);
+  size_t response_len = (ptr - this->buffer_) + sizeof(DNSQuestion);
+  if (qtype == DNS_QTYPE_A) {
+    if (response_len + sizeof(DNSAnswer) > sizeof(this->buffer_)) {
+      ESP_LOGW(TAG, "Response too large");
+      return;
+    }
 
-  // Get the raw IP address
-  ip4_addr_t addr = this->server_ip_;
-  answer->ip_addr = addr.addr;
-
-  size_t response_len = answer_offset + sizeof(DNSAnswer);
+    auto *answer = reinterpret_cast<DNSAnswer *>(this->buffer_ + response_len);
+    answer->ptr_offset = htons(0xC000 | sizeof(DNSHeader));  // Name in the question
+    answer->type = htons(DNS_QTYPE_A);
+    answer->dns_class = htons(DNS_QCLASS_IN);
+    answer->ttl = htonl(DNS_ANSWER_TTL);
+    answer->addr_len = htons(4);
+    ip4_addr_t addr = this->server_ip_;
+    answer->ip_addr = addr.addr;
+    response_len += sizeof(DNSAnswer);
+  }
 
   // Send response
   ssize_t sent =
