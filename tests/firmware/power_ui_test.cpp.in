@@ -432,10 +432,6 @@ int main() {
     ui.paths[0]=saved;
     assert(ui.soc->color==theme.text_muted&&ui.soc->mode==LV_LABEL_LONG_CLIP);
     assert(ui.values[3]->text=="500 W");
-    assert(!(ui.battery_arrow->flags&LV_OBJ_FLAG_HIDDEN));
-    assert(ui.grid_arrow->flags&LV_OBJ_FLAG_HIDDEN);
-    drawn_lines.clear();send(ui.battery_arrow,LV_EVENT_DRAW_MAIN);
-    assert(drawn_lines.size()==3&&drawn_lines[1].p1.y>drawn_lines[1].p2.y);
     // Hardware regression: labels must not inherit dashboard/diagram/area draw
     // frames. Assert the actual production parent chain and resolved bounds.
     lv_area_t path_bounds;lv_obj_get_coords(ui.area,&path_bounds);
@@ -449,7 +445,8 @@ int main() {
     }
     for(auto *icon:ui.icons){
       int levels=0;for(auto *p=icon;p&&p!=ui.shell.overlay;p=p->parent)++levels;
-      assert(levels==4||levels==5); // Only grid and battery need a direction row.
+      assert(levels==4);
+      assert(icon->parent->children.size()==1); // A single centred icon in every circle.
     }
     // Full-panel center remains authoritative with both small and large Back.
     const auto centered=[&](){
@@ -470,7 +467,7 @@ int main() {
     }
     assert(sizeof(PowerFlowUi)<=2304); // fixed storage, no extra LVGL objects
     auto *area=ui.area;const int count=objects;const auto point=ui.paths[0].points[0];
-    assert(count<=75); // three-row nodes include bounded horizontal detail containers
+    assert(count<=71); // All four nodes share the same shallow icon layout.
     publish("sensor.s","unknown");assert(ui.lines[0]->flags&LV_OBJ_FLAG_HIDDEN);assert(ui.values[1]->text=="1 kW");
     assert(ui.status->text=="Unavailable");
     publish("sensor.s","900");assert(ui.status->text=="Inconsistent readings");
@@ -699,8 +696,6 @@ int main() {
 
     }
     assert(missing_ui.soc->text=="78%"&&objects==missing_objects);
-    assert(missing_ui.grid_arrow->flags&LV_OBJ_FLAG_HIDDEN);
-    assert(missing_ui.battery_arrow->flags&LV_OBJ_FLAG_HIDDEN);
   }
   power_flow_hide();
   assert(objects==0);
@@ -789,17 +784,25 @@ int main() {
   apply_current_theme();check_tabs();theme=saved_theme;apply_current_theme();
   owner->calculation=decode_live("1,3280,1620,-1160,-500,72,15",owner->battery_soc);
   power_flow_update(owner);
-  assert(view_ui.flowing&&view_ui.battery_arrow&&view_ui.battery_status==Status::CHARGING);
+  const auto check_route = [&](Edge edge, bool active) {
+    const auto i = static_cast<size_t>(edge);
+    for (auto *object : {view_ui.lines[i], view_ui.arrows[i], view_ui.dots[i]})
+      assert(!(object->flags & LV_OBJ_FLAG_HIDDEN) == active);
+  };
+  assert(view_ui.flowing);
+  check_route(Edge::SOLAR_GRID, true);
+  check_route(Edge::SOLAR_BATTERY, true);
+  check_route(Edge::GRID_HOME, false);
+  check_route(Edge::BATTERY_HOME, false);
   power_flow_animate(1000);
   auto &vertical=view_ui.paths[1].motion;
-  drawn_lines.clear();send(view_ui.grid_arrow,LV_EVENT_DRAW_MAIN);
-  assert(drawn_lines.size()==3&&drawn_lines[1].p1.x<drawn_lines[1].p2.x);
+  const auto charging_y = view_ui.dots[1]->y;
   const float start=vertical.distance, stopped=view_ui.paths[6].motion.distance;
   power_flow_animate(1032);assert(vertical.distance==start);
   power_flow_animate(1040);
   assert(std::abs(vertical.distance-start-40*view_ui.pixels_per_ms)<0.001);
   assert(view_ui.paths[6].motion.distance==stopped);
-  assert(view_ui.charge_opacity<255&&view_ui.charge_opacity>=160);
+  assert(view_ui.dots[1]->y > charging_y); // Down toward the battery.
   vertical.distance=vertical.length-view_ui.arrow_clearance-0.1f;
   power_flow_animate(1080);
   assert(vertical.distance<3&&view_ui.dots[1]->bg_opacity<100);
@@ -812,13 +815,17 @@ int main() {
   owner->calculation=decode_live("1,0,1860,1100,760,,15",owner->battery_soc);
   power_flow_update(owner);
   assert(view_ui.soc->flags&LV_OBJ_FLAG_HIDDEN);
-  drawn_lines.clear();send(view_ui.grid_arrow,LV_EVENT_DRAW_MAIN);
-  assert(drawn_lines.size()==3&&drawn_lines[1].p1.x>drawn_lines[1].p2.x);
-  drawn_lines.clear();send(view_ui.battery_arrow,LV_EVENT_DRAW_MAIN);
-  assert(drawn_lines.size()==3&&drawn_lines[1].p1.y<drawn_lines[1].p2.y);
+  check_route(Edge::SOLAR_GRID, false);
+  check_route(Edge::SOLAR_BATTERY, false);
+  check_route(Edge::GRID_HOME, true);
+  check_route(Edge::BATTERY_HOME, true);
+  power_flow_animate(4140);
+  const auto importing_x = view_ui.dots[5]->x;
+  power_flow_animate(4180);
+  assert(view_ui.dots[5]->x > importing_x); // Right toward the home.
   owner->calculation=decode_live("1,0,0,0,0,72,15",owner->battery_soc);
   power_flow_update(owner);assert(!view_ui.flowing);
-  power_flow_animate(4200);assert(view_ui.tick==4100&&objects==maximum);
+  power_flow_animate(4250);assert(view_ui.tick==4180&&objects==maximum);
   power_flow_hide();assert(objects==0);
   power_flow_animate(4500);
   for(int rows:{3,4}){
