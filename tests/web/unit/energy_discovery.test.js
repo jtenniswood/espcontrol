@@ -21,8 +21,14 @@ test("only live compatible sensors can populate a signed power field", () => {
     options: "solar_entity=sensor.pv_generation,grid_entity=sensor.grid_power,battery_entity=sensor.battery_power,battery_soc_entity=sensor.battery_soc" });
   assert.equal(totals.meter, undefined);
   for (const id of ["grid_import", "grid_export", "battery_charging", "battery_discharge", "grid_l2",
-    "battery_to_grid", "solar_peak", "grid_maximum", "solar_forecast", "grid_to_house", "grid_phase_2"])
+    "battery_to_grid", "solar_peak", "grid_maximum", "solar_forecast", "grid_to_house", "grid_phase_2", "grid_consumption", "grid_production",
+    "solar_export", "ev_battery", "solar_pv1", "grid_output"])
     assert.equal(read(id, "W", "power").meter, undefined, id);
+  for (const id of ["battery_target_soc", "ev_soc", "car_state_of_charge"])
+    assert.equal(read(id, "%", "battery").meter, undefined, id);
+  assert.equal(read("solar_efficiency", "%"), undefined);
+  assert.equal(read("inverter_efficiency", "%"), undefined);
+  assert.equal(read("solar_output", "W", "power").meter, "Solar");
   const ambiguous = suggestFlow([grid, read("grid_power_2", "W"), solar]);
   assert.equal(ambiguous.Grid, null);
   assert.equal(powerDraft(ambiguous).options, "solar_entity=sensor.pv_generation");

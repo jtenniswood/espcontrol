@@ -130,8 +130,10 @@ export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalo
                 action("Review Power card", () => choose(powerDraft(matches)), "sp-secondary-btn sp-energy-action"));
         }
 
+        let scanned = 0;
         function addPage(records: HomeAssistantEntityRecord[]) {
             if (cancel.signal.aborted) return;
+            scanned += records.length;
             const count = readings.size;
             for (const record of records) {
                 const item = energyReading(record);
@@ -139,14 +141,18 @@ export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalo
             }
             if (count !== readings.size) {
                 sensors.hidden = false;
+                // Do not replace focused rows as subsequent catalog pages arrive.
+                if (!search.value && count > limit) return;
+                const focus = Array.from(list.children).indexOf(document.activeElement!);
                 renderList();
+                if (focus >= 0) list.querySelectorAll("button")[focus]?.focus({ preventScroll: true });
             }
         }
         status.textContent = "Looking for Home Assistant sensors…";
         // Only suggest a combined card once all pages have been checked for duplicates.
         catalog.search("", ["sensor"], { signal: cancel.signal, onPage: addPage }).then(records => {
             if (cancel.signal.aborted) return;
-            addPage(records);
+            addPage(records.slice(scanned));
             if (readings.size) {
                 status.remove();
                 renderFlow();
