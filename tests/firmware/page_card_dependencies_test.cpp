@@ -87,6 +87,8 @@ void unlinked_legacy_child_folder_is_rejected() {
   assert(!PageCardDependencies().enumerate(store,sink));
 }
 void sensor_fields_and_modes() {
+  assert((declarations(";Home;Auto;Auto;;;power;;energy_entity=sensor.energy,summary=home")==
+      std::set<std::string>{"sensor.energy/energy_live","sensor.energy/energy_today","sensor.energy/energy_cost"}));
   assert(declarations("sensor.unused;Name;Auto;Auto;;;sensor;1;").empty());
   assert(declarations(";Name;Auto;Auto;sensor.temperature;°C;sensor;1;")==std::set<std::string>{"sensor.temperature/"});
   assert((declarations(";;Auto;Auto;sensor.temperature;°C;sensor;1;")==

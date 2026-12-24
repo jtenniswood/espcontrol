@@ -109,6 +109,7 @@ struct PageNativeModalStyles {
   TestStyle<PageOptionSelectModalEnvironment> options;
   TestStyle<PageMediaVolumeModalEnvironment> volume;
   TestStyle<PageMediaControlModalEnvironment> media;
+  PagePowerModalStyle power;
   PageWeatherModalStyle weather;
   TestStyle<PageConfirmationModalEnvironment> confirmation;
   TestStyle<PageAlarmModalEnvironment> alarm;
@@ -146,6 +147,7 @@ class PageNativeModalBank : public PageRuntimeResources {
         return ControlModalKind::COVER_CONTROL;
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
+      if (type=="power") return ControlModalKind::POWER_FLOW;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
       if (basic_card_is_forecast(store, card.index)) {
         PageForecastSnapshot snapshot;
@@ -185,6 +187,7 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
+      if (t.kind==ControlModalKind::POWER_FLOW) { PagePowerModalStyle e; return s.power.resolve(s.power.owner,t,c,e); }
       if (t.kind==ControlModalKind::WEATHER_FORECAST) { PageWeatherModalStyle e; return s.weather.resolve(s.weather.owner,t,c,e); }
       if (t.kind==ControlModalKind::SWITCH_CONFIRMATION) { PageConfirmationModalEnvironment e; return s.confirmation.resolve(s.confirmation.owner,t,c,e) && owner.confirm.bind(t,c); }
       if (t.kind==ControlModalKind::NETWORK_STATUS) { PageNetworkStatusEnvironment e; s.network.settings(s.network.owner,true); return s.network.resolve(s.network.owner,local,t,e); }
@@ -289,6 +292,7 @@ struct Styles : PageNativeSceneStyles {
   TEST_STYLE(PageOptionSelectModalEnvironment)
   TEST_STYLE(PageMediaVolumeModalEnvironment)
   TEST_STYLE(PageMediaControlModalEnvironment)
+  TEST_STYLE(PagePowerModalStyle)
   TEST_STYLE(PageWeatherModalStyle)
   TEST_STYLE(PageConfirmationModalEnvironment)
   TEST_STYLE(PageAlarmModalEnvironment)
@@ -1222,6 +1226,12 @@ void source_styles() {
   // All other family resolvers use the same immutable source identity.
   PageControlModalEnvironment control; PageFanControlModalEnvironment fan;
   PageMediaVolumeModalEnvironment volume; PageMediaControlModalEnvironment media;
+  PagePowerModalStyle power;
+  // A tile's active colour is independent of the display-wide flow colour.
+  ParsedCfg power_config;
+  power_config.options="card_active_color=custom,card_on_color=123456";
+  assert(styles.resolve(store,1,token,power_config,power) && power.font==&child_font &&
+         power.columns==3 && power.rows==3 && power.radius==18 && power.flow_color==0x444422);
   PageWeatherModalStyle weather; PageAlarmModalEnvironment alarm;
   PageExpandedImageModalEnvironment image; PageWifiQrModalEnvironment wifi;
   assert(styles.resolve(store,1,token,config,control) && styles.resolve(store,1,token,config,fan) &&
@@ -2837,21 +2847,98 @@ void maximum_climate_cache_replacements() {
   }
 }
 
+void shared_power_summaries() {
+  const auto &profile = DEVICE_UI_PROFILES[8];
+  Document doc(profile);
+  PanelConfigWriter writer(doc.bytes.data(),doc.bytes.size());
+  assert(writer.begin()==PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
+  const char *ids[] = {"home","solar","grid","battery","cost","self","carbon","water","gas"};
+  const char *labels[] = {"Home","Solar","Grid","Battery","Energy cost","Self-sufficiency","Low-carbon","Water","Gas"};
+  for(int i=0;i<9;++i) {
+    const std::string row=std::string(";")+labels[i]+";Auto;Auto;;;power;;energy_entity=sensor.panel_energy_dashboard,summary="+ids[i];
+    assert(writer.append_button(i+1,reinterpret_cast<const uint8_t*>(row.data()),row.size())==PanelConfigStatus::OK);
+  }
+  const std::string order="1,2,3,4,5,6,7,8,9";
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"),12,reinterpret_cast<const uint8_t*>(order.data()),order.size())==PanelConfigStatus::OK);
+  assert(writer.finish(&doc.size)==PanelConfigStatus::OK);
+  Harness h(false,true);
+  h.apply(doc);
+  const auto channels = coordinator.entries.size();
+  const auto count = objects(h.root);
+  coordinator.report("sensor.panel_energy_dashboard","energy_live","1,3280,1620,-1160,-500,72,15");
+  coordinator.report("sensor.panel_energy_dashboard","energy_today","1,13.5,34.7,0.768,15.1,10.5,3.2,94,0.762,277,1.82");
+  coordinator.report("sensor.panel_energy_dashboard","energy_cost","1,GBP,2.40,0.93,1.80,1.96");
+  h.scene->loop();
+  h.scene->loop();
+  assert(channels == 3);
+  const char *numbers[] = {"1.62","3.28","1.16","72","1.47","94","0.76","277","1.82"};
+  const char *units[] = {"kW","kW","kW","%","GBP","%","kWh","L","m³"};
+  for (size_t i=0; i<9; ++i) {
+    auto &widget = h.widgets[i];
+    assert(std::string_view(lv_label_get_text(widget.value)) == numbers[i]);
+    assert(std::string_view(lv_label_get_text(widget.unit)) == units[i]);
+    click(widget.button);
+    h.scene->loop();
+    assert(PageNativeModalBank::instance->runtime().token().kind==ControlModalKind::POWER_FLOW);
+    static_cast<ApplicationSceneNavigation &>(*h.scene).close_modal();
+    h.scene->loop();
+    h.scene->loop();
+    assert(coordinator.entries.size()==channels && objects(h.root)==count);
+  }
+}
+
+void power_card_modal_routing() {
+  Document doc(DEVICE_UI_PROFILES[8], "sensor.home;Home;Auto;Auto;;;power;;grid_entity=sensor.net,exclude_solar,exclude_battery");
+  Harness h;
+  h.apply(doc);
+  const auto channels = coordinator.entries.size();
+  const auto count = objects(h.root);
+  auto &card = h.widgets[8];
+  coordinator.report("sensor.home", "", "1.25");
+  coordinator.report("sensor.home", "unit_of_measurement", "kW");
+  coordinator.report("sensor.net", "", "1250");
+  coordinator.report("sensor.net", "unit_of_measurement", "W");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(card.value)) == "1.25");
+  assert(std::string_view(lv_label_get_text(card.unit)) == "kW");
+  assert(!lv_obj_has_flag(card.sensor_container, LV_OBJ_FLAG_HIDDEN));
+  assert(lv_obj_has_flag(card.button, LV_OBJ_FLAG_CLICKABLE));
+  auto &modal = PageNativeModalBank::instance->runtime();
+  for (int repeat = 0; repeat < 3; ++repeat) {
+    click(card.button);
+    h.scene->loop();
+    assert(modal.token().kind == ControlModalKind::POWER_FLOW);
+    static_cast<ApplicationSceneNavigation &>(*h.scene).close_modal();
+    h.scene->loop();
+    h.scene->loop();
+    assert(coordinator.entries.size() == channels && objects(h.root) == count);
+  }
+  coordinator.report("sensor.home", "unit_of_measurement", "kWh");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(card.value)) == "--");
+}
+
 int main(int argc,char** argv) {
+  const bool power=argc==2&&std::string_view(argv[1])=="--power";
   const bool light_sliders=argc==2&&std::string_view(argv[1])=="--light-sliders";
   const bool subpage_modes=argc==2&&std::string_view(argv[1])=="--subpage-card-modes";
   const bool nested=argc==2&&std::string_view(argv[1])=="--nested";
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
+  assert(argc==1||power||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(light_sliders) {
+  if(power) {
+    source_styles();
+    power_card_modal_routing();
+    shared_power_summaries();
+  } else if(light_sliders) {
     slider_input();
     slider_background_hit_testing();
     light_slider_feedback();

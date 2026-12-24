@@ -30,6 +30,7 @@ static const IconEntry ICON_ENTRIES[] = {
     {"Update",                             "\U000F06B0"},
     {"Wifi QR Tab",                        "\U000F0432"},
     {"Wifi Password Tab",                  "\U000F0306"},
+    {"Power Today Tab",                    "\U000F00F6"},
     {"Wifi Setup",                         "\U000F0928"},
     {"Wifi Strength Outline",              "\U000F092F"},
     {"Wifi Strength 1",                    "\U000F091F"},

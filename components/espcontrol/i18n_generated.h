@@ -336,6 +336,17 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
   if (std::strcmp(text, "Clear") == 0) return "Čisto";
   if (std::strcmp(text, "Actual") == 0) return "Aktuální";
+  if (std::strcmp(text, "Power") == 0) return "Výkon";
+  if (std::strcmp(text, "Imported") == 0) return "Odběr";
+  if (std::strcmp(text, "Exported") == 0) return "Dodávka";
+  if (std::strcmp(text, "Charged") == 0) return "Nabito";
+  if (std::strcmp(text, "Discharged") == 0) return "Vybito";
+  if (std::strcmp(text, "Self-supply") == 0) return "Soběstačnost";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Nízkouhlíková";
+  if (std::strcmp(text, "Water") == 0) return "Voda";
+  if (std::strcmp(text, "Gas") == 0) return "Plyn";
+  if (std::strcmp(text, "Net cost") == 0) return "Čisté náklady";
+  if (std::strcmp(text, "Yesterday") == 0) return "Včera";
   return text;
 }
 
@@ -651,6 +662,19 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
   if (std::strcmp(text, "Actual") == 0) return "Aktuel";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
+  if (std::strcmp(text, "Imported") == 0) return "Import";
+  if (std::strcmp(text, "Exported") == 0) return "Eksport";
+  if (std::strcmp(text, "Charged") == 0) return "Opladet";
+  if (std::strcmp(text, "Discharged") == 0) return "Afladet";
+  if (std::strcmp(text, "Self-supply") == 0) return "Selvforsyning";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Lav CO2";
+  if (std::strcmp(text, "Water") == 0) return "Vand";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettopris";
+  if (std::strcmp(text, "Yesterday") == 0) return "I går";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen måling";
+  if (std::strcmp(text, "Readings only") == 0) return "Kun målinger";
+  if (std::strcmp(text, "Stale") == 0) return "Forældet";
   return text;
 }
 
@@ -961,6 +985,28 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
   if (std::strcmp(text, "Actual") == 0) return "Aktuell";
+  if (std::strcmp(text, "Power") == 0) return "Leistung";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Leistungsübersicht";
+  if (std::strcmp(text, "Charging") == 0) return "Lädt";
+  if (std::strcmp(text, "Discharging") == 0) return "Entlädt";
+  if (std::strcmp(text, "Importing") == 0) return "Importiert";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportiert";
+  if (std::strcmp(text, "Grid") == 0) return "Netz";
+  if (std::strcmp(text, "Battery") == 0) return "Batterie";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Geschätzte Flüsse";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(text, "Imported") == 0) return "Bezug";
+  if (std::strcmp(text, "Exported") == 0) return "Einspeisung";
+  if (std::strcmp(text, "Charged") == 0) return "Geladen";
+  if (std::strcmp(text, "Discharged") == 0) return "Entladen";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autarkie";
+  if (std::strcmp(text, "Low-carbon") == 0) return "CO2-arm";
+  if (std::strcmp(text, "Water") == 0) return "Wasser";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokosten";
+  if (std::strcmp(text, "Yesterday") == 0) return "Gestern";
+  if (std::strcmp(text, "No measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(text, "Readings only") == 0) return "Nur Messwerte";
+  if (std::strcmp(text, "Stale") == 0) return "Veraltet";
   return text;
 }
 
@@ -1285,6 +1331,28 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Despejado";
+  if (std::strcmp(text, "Power") == 0) return "Potencia";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Panel de potencia";
+  if (std::strcmp(text, "Charging") == 0) return "Cargando";
+  if (std::strcmp(text, "Discharging") == 0) return "Descargando";
+  if (std::strcmp(text, "Importing") == 0) return "Importando";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportando";
+  if (std::strcmp(text, "Grid") == 0) return "Red";
+  if (std::strcmp(text, "Battery") == 0) return "Batería";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flujos estimados";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(text, "Imported") == 0) return "Importada";
+  if (std::strcmp(text, "Exported") == 0) return "Exportada";
+  if (std::strcmp(text, "Charged") == 0) return "Carga";
+  if (std::strcmp(text, "Discharged") == 0) return "Descarga";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autosuficiencia";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Bajo carbono";
+  if (std::strcmp(text, "Water") == 0) return "Agua";
+  if (std::strcmp(text, "Net cost") == 0) return "Coste neto";
+  if (std::strcmp(text, "Yesterday") == 0) return "Ayer";
+  if (std::strcmp(text, "No measurement") == 0) return "Sin medición";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo lecturas";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -1612,6 +1680,20 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
   if (std::strcmp(text, "Actual") == 0) return "Nykyinen";
+  if (std::strcmp(text, "Power") == 0) return "Teho";
+  if (std::strcmp(text, "Imported") == 0) return "Ostettu";
+  if (std::strcmp(text, "Exported") == 0) return "Myyty";
+  if (std::strcmp(text, "Charged") == 0) return "Ladattu";
+  if (std::strcmp(text, "Discharged") == 0) return "Purettu";
+  if (std::strcmp(text, "Self-supply") == 0) return "Omavaraisuus";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Vähähiilinen";
+  if (std::strcmp(text, "Water") == 0) return "Vesi";
+  if (std::strcmp(text, "Gas") == 0) return "Kaasu";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokulu";
+  if (std::strcmp(text, "Yesterday") == 0) return "Eilen";
+  if (std::strcmp(text, "No measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(text, "Readings only") == 0) return "Vain lukemat";
+  if (std::strcmp(text, "Stale") == 0) return "Vanhentunut";
   return text;
 }
 
@@ -1928,6 +2010,30 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
   if (std::strcmp(text, "Actual") == 0) return "Actuel";
+  if (std::strcmp(text, "Power") == 0) return "Puissance";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Tableau de puissance";
+  if (std::strcmp(text, "Charging") == 0) return "Charge";
+  if (std::strcmp(text, "Discharging") == 0) return "Décharge";
+  if (std::strcmp(text, "Importing") == 0) return "Importation";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportation";
+  if (std::strcmp(text, "Solar") == 0) return "Solaire";
+  if (std::strcmp(text, "Grid") == 0) return "Réseau";
+  if (std::strcmp(text, "Battery") == 0) return "Batterie";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flux estimés";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(text, "Imported") == 0) return "Importée";
+  if (std::strcmp(text, "Exported") == 0) return "Exportée";
+  if (std::strcmp(text, "Charged") == 0) return "Charge";
+  if (std::strcmp(text, "Discharged") == 0) return "Décharge";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autonomie";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Bas carbone";
+  if (std::strcmp(text, "Water") == 0) return "Eau";
+  if (std::strcmp(text, "Gas") == 0) return "Gaz";
+  if (std::strcmp(text, "Net cost") == 0) return "Coût net";
+  if (std::strcmp(text, "Yesterday") == 0) return "Hier";
+  if (std::strcmp(text, "No measurement") == 0) return "Sans mesure";
+  if (std::strcmp(text, "Readings only") == 0) return "Mesures seules";
+  if (std::strcmp(text, "Stale") == 0) return "Périmé";
   return text;
 }
 
@@ -2259,6 +2365,17 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "זוהה";
   if (std::strcmp(text, "Clear") == 0) return "פנוי";
   if (std::strcmp(text, "Actual") == 0) return "נוכחי";
+  if (std::strcmp(text, "Power") == 0) return "הספק";
+  if (std::strcmp(text, "Imported") == 0) return "יבוא";
+  if (std::strcmp(text, "Exported") == 0) return "יצוא";
+  if (std::strcmp(text, "Charged") == 0) return "טעינה";
+  if (std::strcmp(text, "Discharged") == 0) return "פריקה";
+  if (std::strcmp(text, "Self-supply") == 0) return "עצמאות";
+  if (std::strcmp(text, "Low-carbon") == 0) return "דל פחמן";
+  if (std::strcmp(text, "Water") == 0) return "מים";
+  if (std::strcmp(text, "Gas") == 0) return "גז";
+  if (std::strcmp(text, "Net cost") == 0) return "עלות נטו";
+  if (std::strcmp(text, "Yesterday") == 0) return "אתמול";
   return text;
 }
 
@@ -2586,6 +2703,17 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Észlelve";
   if (std::strcmp(text, "Clear") == 0) return "Szabad";
   if (std::strcmp(text, "Actual") == 0) return "Aktuális";
+  if (std::strcmp(text, "Power") == 0) return "Teljesítmény";
+  if (std::strcmp(text, "Imported") == 0) return "Vételezés";
+  if (std::strcmp(text, "Exported") == 0) return "Betáplálás";
+  if (std::strcmp(text, "Charged") == 0) return "Töltés";
+  if (std::strcmp(text, "Discharged") == 0) return "Kisütés";
+  if (std::strcmp(text, "Self-supply") == 0) return "Önellátás";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Alacsony CO2";
+  if (std::strcmp(text, "Water") == 0) return "Víz";
+  if (std::strcmp(text, "Gas") == 0) return "Gáz";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettó költség";
+  if (std::strcmp(text, "Yesterday") == 0) return "Tegnap";
   return text;
 }
 
@@ -2903,6 +3031,29 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
   if (std::strcmp(text, "Actual") == 0) return "Attuale";
+  if (std::strcmp(text, "Power") == 0) return "Potenza";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Dashboard potenza";
+  if (std::strcmp(text, "Charging") == 0) return "In carica";
+  if (std::strcmp(text, "Discharging") == 0) return "In scarica";
+  if (std::strcmp(text, "Importing") == 0) return "Importazione";
+  if (std::strcmp(text, "Exporting") == 0) return "Esportazione";
+  if (std::strcmp(text, "Solar") == 0) return "Solare";
+  if (std::strcmp(text, "Grid") == 0) return "Rete";
+  if (std::strcmp(text, "Battery") == 0) return "Batteria";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flussi stimati";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(text, "Imported") == 0) return "Importata";
+  if (std::strcmp(text, "Exported") == 0) return "Esportata";
+  if (std::strcmp(text, "Charged") == 0) return "Carica";
+  if (std::strcmp(text, "Discharged") == 0) return "Scarica";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autonomia";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Basse emissioni";
+  if (std::strcmp(text, "Water") == 0) return "Acqua";
+  if (std::strcmp(text, "Net cost") == 0) return "Costo netto";
+  if (std::strcmp(text, "Yesterday") == 0) return "Ieri";
+  if (std::strcmp(text, "No measurement") == 0) return "Non misurato";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo letture";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -3221,6 +3372,17 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Registrert";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
   if (std::strcmp(text, "Actual") == 0) return "Faktisk";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
+  if (std::strcmp(text, "Imported") == 0) return "Import";
+  if (std::strcmp(text, "Exported") == 0) return "Eksport";
+  if (std::strcmp(text, "Charged") == 0) return "Ladet";
+  if (std::strcmp(text, "Discharged") == 0) return "Utladet";
+  if (std::strcmp(text, "Self-supply") == 0) return "Selvforsyning";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Lavkarbon";
+  if (std::strcmp(text, "Water") == 0) return "Vann";
+  if (std::strcmp(text, "Gas") == 0) return "Gass";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokostnad";
+  if (std::strcmp(text, "Yesterday") == 0) return "I går";
   return text;
 }
 
@@ -3538,6 +3700,23 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
   if (std::strcmp(text, "Actual") == 0) return "Huidig";
+  if (std::strcmp(text, "Power") == 0) return "Vermogen";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Vermogensdashboard";
+  if (std::strcmp(text, "Charging") == 0) return "Laden";
+  if (std::strcmp(text, "Discharging") == 0) return "Ontladen";
+  if (std::strcmp(text, "Importing") == 0) return "Importeren";
+  if (std::strcmp(text, "Exporting") == 0) return "Exporteren";
+  if (std::strcmp(text, "Imported") == 0) return "Afname";
+  if (std::strcmp(text, "Exported") == 0) return "Teruglevering";
+  if (std::strcmp(text, "Charged") == 0) return "Geladen";
+  if (std::strcmp(text, "Discharged") == 0) return "Ontladen";
+  if (std::strcmp(text, "Self-supply") == 0) return "Zelfvoorziening";
+  if (std::strcmp(text, "Low-carbon") == 0) return "CO2-arm";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokosten";
+  if (std::strcmp(text, "Yesterday") == 0) return "Gisteren";
+  if (std::strcmp(text, "No measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(text, "Readings only") == 0) return "Alleen waarden";
+  if (std::strcmp(text, "Stale") == 0) return "Verouderd";
   return text;
 }
 
@@ -3860,6 +4039,20 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
   if (std::strcmp(text, "Actual") == 0) return "Aktualna";
+  if (std::strcmp(text, "Power") == 0) return "Moc";
+  if (std::strcmp(text, "Imported") == 0) return "Pobrano";
+  if (std::strcmp(text, "Exported") == 0) return "Oddano";
+  if (std::strcmp(text, "Charged") == 0) return "Naładowano";
+  if (std::strcmp(text, "Discharged") == 0) return "Rozładowano";
+  if (std::strcmp(text, "Self-supply") == 0) return "Samowystarcz.";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Niskoemisyjna";
+  if (std::strcmp(text, "Water") == 0) return "Woda";
+  if (std::strcmp(text, "Gas") == 0) return "Gaz";
+  if (std::strcmp(text, "Net cost") == 0) return "Koszt netto";
+  if (std::strcmp(text, "Yesterday") == 0) return "Wczoraj";
+  if (std::strcmp(text, "No measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(text, "Readings only") == 0) return "Tylko odczyty";
+  if (std::strcmp(text, "Stale") == 0) return "Nieaktualne";
   return text;
 }
 
@@ -4184,6 +4377,22 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power") == 0) return "Potência";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(text, "Charging") == 0) return "Carregando";
+  if (std::strcmp(text, "Discharging") == 0) return "Descarregando";
+  if (std::strcmp(text, "Importing") == 0) return "Importando";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportando";
+  if (std::strcmp(text, "Imported") == 0) return "Importada";
+  if (std::strcmp(text, "Exported") == 0) return "Exportada";
+  if (std::strcmp(text, "Charged") == 0) return "Carga";
+  if (std::strcmp(text, "Discharged") == 0) return "Descarga";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autonomia";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Baixo carbono";
+  if (std::strcmp(text, "Water") == 0) return "Água";
+  if (std::strcmp(text, "Gas") == 0) return "Gás";
+  if (std::strcmp(text, "Net cost") == 0) return "Custo líquido";
+  if (std::strcmp(text, "Yesterday") == 0) return "Ontem";
   return text;
 }
 
@@ -4509,6 +4718,25 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power") == 0) return "Potência";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(text, "Charging") == 0) return "A carregar";
+  if (std::strcmp(text, "Discharging") == 0) return "A descarregar";
+  if (std::strcmp(text, "Importing") == 0) return "A importar";
+  if (std::strcmp(text, "Exporting") == 0) return "A exportar";
+  if (std::strcmp(text, "Imported") == 0) return "Importada";
+  if (std::strcmp(text, "Exported") == 0) return "Exportada";
+  if (std::strcmp(text, "Charged") == 0) return "Carga";
+  if (std::strcmp(text, "Discharged") == 0) return "Descarga";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autonomia";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Baixo carbono";
+  if (std::strcmp(text, "Water") == 0) return "Água";
+  if (std::strcmp(text, "Gas") == 0) return "Gás";
+  if (std::strcmp(text, "Net cost") == 0) return "Custo líquido";
+  if (std::strcmp(text, "Yesterday") == 0) return "Ontem";
+  if (std::strcmp(text, "No measurement") == 0) return "Sem medição";
+  if (std::strcmp(text, "Readings only") == 0) return "Apenas leituras";
+  if (std::strcmp(text, "Stale") == 0) return "Desatualizado";
   return text;
 }
 
@@ -4832,6 +5060,17 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
   if (std::strcmp(text, "Detected") == 0) return "Detectat";
   if (std::strcmp(text, "Clear") == 0) return "Liber";
+  if (std::strcmp(text, "Power") == 0) return "Putere";
+  if (std::strcmp(text, "Imported") == 0) return "Import";
+  if (std::strcmp(text, "Exported") == 0) return "Export";
+  if (std::strcmp(text, "Charged") == 0) return "Încărcare";
+  if (std::strcmp(text, "Discharged") == 0) return "Descărcare";
+  if (std::strcmp(text, "Self-supply") == 0) return "Autonomie";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Emisii reduse";
+  if (std::strcmp(text, "Water") == 0) return "Apă";
+  if (std::strcmp(text, "Gas") == 0) return "Gaz";
+  if (std::strcmp(text, "Net cost") == 0) return "Cost net";
+  if (std::strcmp(text, "Yesterday") == 0) return "Ieri";
   return text;
 }
 
@@ -5162,6 +5401,17 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
   if (std::strcmp(text, "Clear") == 0) return "Свободно";
   if (std::strcmp(text, "Actual") == 0) return "Текущая";
+  if (std::strcmp(text, "Power") == 0) return "Мощность";
+  if (std::strcmp(text, "Imported") == 0) return "Из сети";
+  if (std::strcmp(text, "Exported") == 0) return "В сеть";
+  if (std::strcmp(text, "Charged") == 0) return "Заряд";
+  if (std::strcmp(text, "Discharged") == 0) return "Разряд";
+  if (std::strcmp(text, "Self-supply") == 0) return "Автономность";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Мало CO2";
+  if (std::strcmp(text, "Water") == 0) return "Вода";
+  if (std::strcmp(text, "Gas") == 0) return "Газ";
+  if (std::strcmp(text, "Net cost") == 0) return "Чистые затраты";
+  if (std::strcmp(text, "Yesterday") == 0) return "Вчера";
   return text;
 }
 
@@ -5487,6 +5737,17 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zistené";
   if (std::strcmp(text, "Clear") == 0) return "Voľné";
   if (std::strcmp(text, "Actual") == 0) return "Aktuálna";
+  if (std::strcmp(text, "Power") == 0) return "Výkon";
+  if (std::strcmp(text, "Imported") == 0) return "Odber";
+  if (std::strcmp(text, "Exported") == 0) return "Dodávka";
+  if (std::strcmp(text, "Charged") == 0) return "Nabité";
+  if (std::strcmp(text, "Discharged") == 0) return "Vybité";
+  if (std::strcmp(text, "Self-supply") == 0) return "Sebestačnosť";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Nízke emisie";
+  if (std::strcmp(text, "Water") == 0) return "Voda";
+  if (std::strcmp(text, "Gas") == 0) return "Plyn";
+  if (std::strcmp(text, "Net cost") == 0) return "Čisté náklady";
+  if (std::strcmp(text, "Yesterday") == 0) return "Včera";
   return text;
 }
 
@@ -5809,6 +6070,17 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zaznano";
   if (std::strcmp(text, "Clear") == 0) return "Prosto";
   if (std::strcmp(text, "Actual") == 0) return "Dejanska";
+  if (std::strcmp(text, "Power") == 0) return "Moč";
+  if (std::strcmp(text, "Imported") == 0) return "Prevzem";
+  if (std::strcmp(text, "Exported") == 0) return "Oddaja";
+  if (std::strcmp(text, "Charged") == 0) return "Polnjenje";
+  if (std::strcmp(text, "Discharged") == 0) return "Praznjenje";
+  if (std::strcmp(text, "Self-supply") == 0) return "Samooskrba";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Nizkoogljično";
+  if (std::strcmp(text, "Water") == 0) return "Voda";
+  if (std::strcmp(text, "Gas") == 0) return "Plin";
+  if (std::strcmp(text, "Net cost") == 0) return "Neto strošek";
+  if (std::strcmp(text, "Yesterday") == 0) return "Včeraj";
   return text;
 }
 
@@ -6128,6 +6400,19 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
   if (std::strcmp(text, "Actual") == 0) return "Faktisk";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
+  if (std::strcmp(text, "Imported") == 0) return "Import";
+  if (std::strcmp(text, "Exported") == 0) return "Export";
+  if (std::strcmp(text, "Charged") == 0) return "Laddat";
+  if (std::strcmp(text, "Discharged") == 0) return "Urladdat";
+  if (std::strcmp(text, "Self-supply") == 0) return "Självförsörjning";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Låg CO2";
+  if (std::strcmp(text, "Water") == 0) return "Vatten";
+  if (std::strcmp(text, "Net cost") == 0) return "Nettokostnad";
+  if (std::strcmp(text, "Yesterday") == 0) return "Igår";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(text, "Readings only") == 0) return "Endast värden";
+  if (std::strcmp(text, "Stale") == 0) return "Inaktuellt";
   return text;
 }
 
@@ -6455,6 +6740,17 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Algılandı";
   if (std::strcmp(text, "Clear") == 0) return "Boş";
   if (std::strcmp(text, "Actual") == 0) return "Mevcut";
+  if (std::strcmp(text, "Power") == 0) return "Güç";
+  if (std::strcmp(text, "Imported") == 0) return "Alınan";
+  if (std::strcmp(text, "Exported") == 0) return "Satılan";
+  if (std::strcmp(text, "Charged") == 0) return "Şarj";
+  if (std::strcmp(text, "Discharged") == 0) return "Deşarj";
+  if (std::strcmp(text, "Self-supply") == 0) return "Öz yeterlilik";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Düşük karbon";
+  if (std::strcmp(text, "Water") == 0) return "Su";
+  if (std::strcmp(text, "Gas") == 0) return "Gaz";
+  if (std::strcmp(text, "Net cost") == 0) return "Net maliyet";
+  if (std::strcmp(text, "Yesterday") == 0) return "Dün";
   return text;
 }
 
@@ -6786,6 +7082,17 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Виявлено";
   if (std::strcmp(text, "Clear") == 0) return "Вільно";
   if (std::strcmp(text, "Actual") == 0) return "Поточна";
+  if (std::strcmp(text, "Power") == 0) return "Потужність";
+  if (std::strcmp(text, "Imported") == 0) return "З мережі";
+  if (std::strcmp(text, "Exported") == 0) return "У мережу";
+  if (std::strcmp(text, "Charged") == 0) return "Заряд";
+  if (std::strcmp(text, "Discharged") == 0) return "Розряд";
+  if (std::strcmp(text, "Self-supply") == 0) return "Автономність";
+  if (std::strcmp(text, "Low-carbon") == 0) return "Мало CO2";
+  if (std::strcmp(text, "Water") == 0) return "Вода";
+  if (std::strcmp(text, "Gas") == 0) return "Газ";
+  if (std::strcmp(text, "Net cost") == 0) return "Чисті витрати";
+  if (std::strcmp(text, "Yesterday") == 0) return "Учора";
   return text;
 }
 
@@ -7127,6 +7434,30 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
   if (std::strcmp(key, "actual") == 0) return "Actual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Power";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Power Dashboard";
+  if (std::strcmp(key, "charging") == 0) return "Charging";
+  if (std::strcmp(key, "discharging") == 0) return "Discharging";
+  if (std::strcmp(key, "importing") == 0) return "Importing";
+  if (std::strcmp(key, "exporting") == 0) return "Exporting";
+  if (std::strcmp(key, "solar") == 0) return "Solar";
+  if (std::strcmp(key, "grid") == 0) return "Grid";
+  if (std::strcmp(key, "battery") == 0) return "Battery";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Inferred flows";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Inconsistent readings";
+  if (std::strcmp(key, "power_imported") == 0) return "Imported";
+  if (std::strcmp(key, "power_exported") == 0) return "Exported";
+  if (std::strcmp(key, "power_charged") == 0) return "Charged";
+  if (std::strcmp(key, "power_discharged") == 0) return "Discharged";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Self-supply";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Low-carbon";
+  if (std::strcmp(key, "power_water") == 0) return "Water";
+  if (std::strcmp(key, "power_gas") == 0) return "Gas";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Net cost";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Yesterday";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "No measurement";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Readings only";
+  if (std::strcmp(key, "power_stale") == 0) return "Stale";
   return key;
 }
 
@@ -7459,6 +7790,17 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
   if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
   if (std::strcmp(key, "actual") == 0) return "Aktuální";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Výkon";
+  if (std::strcmp(key, "power_imported") == 0) return "Odběr";
+  if (std::strcmp(key, "power_exported") == 0) return "Dodávka";
+  if (std::strcmp(key, "power_charged") == 0) return "Nabito";
+  if (std::strcmp(key, "power_discharged") == 0) return "Vybito";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Soběstačnost";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Nízkouhlíková";
+  if (std::strcmp(key, "power_water") == 0) return "Voda";
+  if (std::strcmp(key, "power_gas") == 0) return "Plyn";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Čisté náklady";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Včera";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7780,6 +8122,19 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   if (std::strcmp(key, "actual") == 0) return "Aktuel";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
+  if (std::strcmp(key, "power_imported") == 0) return "Import";
+  if (std::strcmp(key, "power_exported") == 0) return "Eksport";
+  if (std::strcmp(key, "power_charged") == 0) return "Opladet";
+  if (std::strcmp(key, "power_discharged") == 0) return "Afladet";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Selvforsyning";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Lav CO2";
+  if (std::strcmp(key, "power_water") == 0) return "Vand";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettopris";
+  if (std::strcmp(key, "power_yesterday") == 0) return "I går";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen måling";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Kun målinger";
+  if (std::strcmp(key, "power_stale") == 0) return "Forældet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8096,6 +8451,28 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
   if (std::strcmp(key, "actual") == 0) return "Aktuell";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Leistung";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Leistungsübersicht";
+  if (std::strcmp(key, "charging") == 0) return "Lädt";
+  if (std::strcmp(key, "discharging") == 0) return "Entlädt";
+  if (std::strcmp(key, "importing") == 0) return "Importiert";
+  if (std::strcmp(key, "exporting") == 0) return "Exportiert";
+  if (std::strcmp(key, "grid") == 0) return "Netz";
+  if (std::strcmp(key, "battery") == 0) return "Batterie";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Geschätzte Flüsse";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(key, "power_imported") == 0) return "Bezug";
+  if (std::strcmp(key, "power_exported") == 0) return "Einspeisung";
+  if (std::strcmp(key, "power_charged") == 0) return "Geladen";
+  if (std::strcmp(key, "power_discharged") == 0) return "Entladen";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autarkie";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "CO2-arm";
+  if (std::strcmp(key, "power_water") == 0) return "Wasser";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokosten";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Gestern";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Nur Messwerte";
+  if (std::strcmp(key, "power_stale") == 0) return "Veraltet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8427,6 +8804,28 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potencia";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Panel de potencia";
+  if (std::strcmp(key, "charging") == 0) return "Cargando";
+  if (std::strcmp(key, "discharging") == 0) return "Descargando";
+  if (std::strcmp(key, "importing") == 0) return "Importando";
+  if (std::strcmp(key, "exporting") == 0) return "Exportando";
+  if (std::strcmp(key, "grid") == 0) return "Red";
+  if (std::strcmp(key, "battery") == 0) return "Batería";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flujos estimados";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(key, "power_imported") == 0) return "Importada";
+  if (std::strcmp(key, "power_exported") == 0) return "Exportada";
+  if (std::strcmp(key, "power_charged") == 0) return "Carga";
+  if (std::strcmp(key, "power_discharged") == 0) return "Descarga";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autosuficiencia";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Bajo carbono";
+  if (std::strcmp(key, "power_water") == 0) return "Agua";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Coste neto";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Ayer";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sin medición";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo lecturas";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8762,6 +9161,20 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
   if (std::strcmp(key, "actual") == 0) return "Nykyinen";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Teho";
+  if (std::strcmp(key, "power_imported") == 0) return "Ostettu";
+  if (std::strcmp(key, "power_exported") == 0) return "Myyty";
+  if (std::strcmp(key, "power_charged") == 0) return "Ladattu";
+  if (std::strcmp(key, "power_discharged") == 0) return "Purettu";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Omavaraisuus";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Vähähiilinen";
+  if (std::strcmp(key, "power_water") == 0) return "Vesi";
+  if (std::strcmp(key, "power_gas") == 0) return "Kaasu";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokulu";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Eilen";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Vain lukemat";
+  if (std::strcmp(key, "power_stale") == 0) return "Vanhentunut";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9085,6 +9498,30 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
   if (std::strcmp(key, "actual") == 0) return "Actuel";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Puissance";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Tableau de puissance";
+  if (std::strcmp(key, "charging") == 0) return "Charge";
+  if (std::strcmp(key, "discharging") == 0) return "Décharge";
+  if (std::strcmp(key, "importing") == 0) return "Importation";
+  if (std::strcmp(key, "exporting") == 0) return "Exportation";
+  if (std::strcmp(key, "solar") == 0) return "Solaire";
+  if (std::strcmp(key, "grid") == 0) return "Réseau";
+  if (std::strcmp(key, "battery") == 0) return "Batterie";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flux estimés";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(key, "power_imported") == 0) return "Importée";
+  if (std::strcmp(key, "power_exported") == 0) return "Exportée";
+  if (std::strcmp(key, "power_charged") == 0) return "Charge";
+  if (std::strcmp(key, "power_discharged") == 0) return "Décharge";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autonomie";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Bas carbone";
+  if (std::strcmp(key, "power_water") == 0) return "Eau";
+  if (std::strcmp(key, "power_gas") == 0) return "Gaz";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Coût net";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Hier";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sans mesure";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Mesures seules";
+  if (std::strcmp(key, "power_stale") == 0) return "Périmé";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9424,6 +9861,17 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
   if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
   if (std::strcmp(key, "actual") == 0) return "נוכחי";
+  if (std::strcmp(key, "power_compact_title") == 0) return "הספק";
+  if (std::strcmp(key, "power_imported") == 0) return "יבוא";
+  if (std::strcmp(key, "power_exported") == 0) return "יצוא";
+  if (std::strcmp(key, "power_charged") == 0) return "טעינה";
+  if (std::strcmp(key, "power_discharged") == 0) return "פריקה";
+  if (std::strcmp(key, "power_self_supply") == 0) return "עצמאות";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "דל פחמן";
+  if (std::strcmp(key, "power_water") == 0) return "מים";
+  if (std::strcmp(key, "power_gas") == 0) return "גז";
+  if (std::strcmp(key, "power_net_cost") == 0) return "עלות נטו";
+  if (std::strcmp(key, "power_yesterday") == 0) return "אתמול";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9759,6 +10207,17 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
   if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
   if (std::strcmp(key, "actual") == 0) return "Aktuális";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Teljesítmény";
+  if (std::strcmp(key, "power_imported") == 0) return "Vételezés";
+  if (std::strcmp(key, "power_exported") == 0) return "Betáplálás";
+  if (std::strcmp(key, "power_charged") == 0) return "Töltés";
+  if (std::strcmp(key, "power_discharged") == 0) return "Kisütés";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Önellátás";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Alacsony CO2";
+  if (std::strcmp(key, "power_water") == 0) return "Víz";
+  if (std::strcmp(key, "power_gas") == 0) return "Gáz";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettó költség";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Tegnap";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10083,6 +10542,29 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
   if (std::strcmp(key, "actual") == 0) return "Attuale";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potenza";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Dashboard potenza";
+  if (std::strcmp(key, "charging") == 0) return "In carica";
+  if (std::strcmp(key, "discharging") == 0) return "In scarica";
+  if (std::strcmp(key, "importing") == 0) return "Importazione";
+  if (std::strcmp(key, "exporting") == 0) return "Esportazione";
+  if (std::strcmp(key, "solar") == 0) return "Solare";
+  if (std::strcmp(key, "grid") == 0) return "Rete";
+  if (std::strcmp(key, "battery") == 0) return "Batteria";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flussi stimati";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(key, "power_imported") == 0) return "Importata";
+  if (std::strcmp(key, "power_exported") == 0) return "Esportata";
+  if (std::strcmp(key, "power_charged") == 0) return "Carica";
+  if (std::strcmp(key, "power_discharged") == 0) return "Scarica";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autonomia";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Basse emissioni";
+  if (std::strcmp(key, "power_water") == 0) return "Acqua";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Costo netto";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Ieri";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Non misurato";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo letture";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10408,6 +10890,17 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   if (std::strcmp(key, "actual") == 0) return "Faktisk";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
+  if (std::strcmp(key, "power_imported") == 0) return "Import";
+  if (std::strcmp(key, "power_exported") == 0) return "Eksport";
+  if (std::strcmp(key, "power_charged") == 0) return "Ladet";
+  if (std::strcmp(key, "power_discharged") == 0) return "Utladet";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Selvforsyning";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Lavkarbon";
+  if (std::strcmp(key, "power_water") == 0) return "Vann";
+  if (std::strcmp(key, "power_gas") == 0) return "Gass";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokostnad";
+  if (std::strcmp(key, "power_yesterday") == 0) return "I går";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10729,6 +11222,23 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
   if (std::strcmp(key, "actual") == 0) return "Huidig";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Vermogen";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Vermogensdashboard";
+  if (std::strcmp(key, "charging") == 0) return "Laden";
+  if (std::strcmp(key, "discharging") == 0) return "Ontladen";
+  if (std::strcmp(key, "importing") == 0) return "Importeren";
+  if (std::strcmp(key, "exporting") == 0) return "Exporteren";
+  if (std::strcmp(key, "power_imported") == 0) return "Afname";
+  if (std::strcmp(key, "power_exported") == 0) return "Teruglevering";
+  if (std::strcmp(key, "power_charged") == 0) return "Geladen";
+  if (std::strcmp(key, "power_discharged") == 0) return "Ontladen";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Zelfvoorziening";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "CO2-arm";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokosten";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Gisteren";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Alleen waarden";
+  if (std::strcmp(key, "power_stale") == 0) return "Verouderd";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11059,6 +11569,20 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
   if (std::strcmp(key, "actual") == 0) return "Aktualna";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Moc";
+  if (std::strcmp(key, "power_imported") == 0) return "Pobrano";
+  if (std::strcmp(key, "power_exported") == 0) return "Oddano";
+  if (std::strcmp(key, "power_charged") == 0) return "Naładowano";
+  if (std::strcmp(key, "power_discharged") == 0) return "Rozładowano";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Samowystarcz.";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Niskoemisyjna";
+  if (std::strcmp(key, "power_water") == 0) return "Woda";
+  if (std::strcmp(key, "power_gas") == 0) return "Gaz";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Koszt netto";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Wczoraj";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Tylko odczyty";
+  if (std::strcmp(key, "power_stale") == 0) return "Nieaktualne";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11390,6 +11914,22 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potência";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(key, "charging") == 0) return "Carregando";
+  if (std::strcmp(key, "discharging") == 0) return "Descarregando";
+  if (std::strcmp(key, "importing") == 0) return "Importando";
+  if (std::strcmp(key, "exporting") == 0) return "Exportando";
+  if (std::strcmp(key, "power_imported") == 0) return "Importada";
+  if (std::strcmp(key, "power_exported") == 0) return "Exportada";
+  if (std::strcmp(key, "power_charged") == 0) return "Carga";
+  if (std::strcmp(key, "power_discharged") == 0) return "Descarga";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autonomia";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Baixo carbono";
+  if (std::strcmp(key, "power_water") == 0) return "Água";
+  if (std::strcmp(key, "power_gas") == 0) return "Gás";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Custo líquido";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Ontem";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11722,6 +12262,25 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potência";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(key, "charging") == 0) return "A carregar";
+  if (std::strcmp(key, "discharging") == 0) return "A descarregar";
+  if (std::strcmp(key, "importing") == 0) return "A importar";
+  if (std::strcmp(key, "exporting") == 0) return "A exportar";
+  if (std::strcmp(key, "power_imported") == 0) return "Importada";
+  if (std::strcmp(key, "power_exported") == 0) return "Exportada";
+  if (std::strcmp(key, "power_charged") == 0) return "Carga";
+  if (std::strcmp(key, "power_discharged") == 0) return "Descarga";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autonomia";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Baixo carbono";
+  if (std::strcmp(key, "power_water") == 0) return "Água";
+  if (std::strcmp(key, "power_gas") == 0) return "Gás";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Custo líquido";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Ontem";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sem medição";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Apenas leituras";
+  if (std::strcmp(key, "power_stale") == 0) return "Desatualizado";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12053,6 +12612,17 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectat";
   if (std::strcmp(key, "presence_clear") == 0) return "Liber";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Putere";
+  if (std::strcmp(key, "power_imported") == 0) return "Import";
+  if (std::strcmp(key, "power_exported") == 0) return "Export";
+  if (std::strcmp(key, "power_charged") == 0) return "Încărcare";
+  if (std::strcmp(key, "power_discharged") == 0) return "Descărcare";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Autonomie";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Emisii reduse";
+  if (std::strcmp(key, "power_water") == 0) return "Apă";
+  if (std::strcmp(key, "power_gas") == 0) return "Gaz";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Cost net";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Ieri";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12391,6 +12961,17 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
   if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
   if (std::strcmp(key, "actual") == 0) return "Текущая";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Мощность";
+  if (std::strcmp(key, "power_imported") == 0) return "Из сети";
+  if (std::strcmp(key, "power_exported") == 0) return "В сеть";
+  if (std::strcmp(key, "power_charged") == 0) return "Заряд";
+  if (std::strcmp(key, "power_discharged") == 0) return "Разряд";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Автономность";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Мало CO2";
+  if (std::strcmp(key, "power_water") == 0) return "Вода";
+  if (std::strcmp(key, "power_gas") == 0) return "Газ";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Чистые затраты";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Вчера";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12724,6 +13305,17 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
   if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
   if (std::strcmp(key, "actual") == 0) return "Aktuálna";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Výkon";
+  if (std::strcmp(key, "power_imported") == 0) return "Odber";
+  if (std::strcmp(key, "power_exported") == 0) return "Dodávka";
+  if (std::strcmp(key, "power_charged") == 0) return "Nabité";
+  if (std::strcmp(key, "power_discharged") == 0) return "Vybité";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Sebestačnosť";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Nízke emisie";
+  if (std::strcmp(key, "power_water") == 0) return "Voda";
+  if (std::strcmp(key, "power_gas") == 0) return "Plyn";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Čisté náklady";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Včera";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13054,6 +13646,17 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
   if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
   if (std::strcmp(key, "actual") == 0) return "Dejanska";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Moč";
+  if (std::strcmp(key, "power_imported") == 0) return "Prevzem";
+  if (std::strcmp(key, "power_exported") == 0) return "Oddaja";
+  if (std::strcmp(key, "power_charged") == 0) return "Polnjenje";
+  if (std::strcmp(key, "power_discharged") == 0) return "Praznjenje";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Samooskrba";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Nizkoogljično";
+  if (std::strcmp(key, "power_water") == 0) return "Voda";
+  if (std::strcmp(key, "power_gas") == 0) return "Plin";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Neto strošek";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Včeraj";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13379,6 +13982,19 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
   if (std::strcmp(key, "actual") == 0) return "Faktisk";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
+  if (std::strcmp(key, "power_imported") == 0) return "Import";
+  if (std::strcmp(key, "power_exported") == 0) return "Export";
+  if (std::strcmp(key, "power_charged") == 0) return "Laddat";
+  if (std::strcmp(key, "power_discharged") == 0) return "Urladdat";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Självförsörjning";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Låg CO2";
+  if (std::strcmp(key, "power_water") == 0) return "Vatten";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Nettokostnad";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Igår";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Endast värden";
+  if (std::strcmp(key, "power_stale") == 0) return "Inaktuellt";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13714,6 +14330,17 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
   if (std::strcmp(key, "presence_clear") == 0) return "Boş";
   if (std::strcmp(key, "actual") == 0) return "Mevcut";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Güç";
+  if (std::strcmp(key, "power_imported") == 0) return "Alınan";
+  if (std::strcmp(key, "power_exported") == 0) return "Satılan";
+  if (std::strcmp(key, "power_charged") == 0) return "Şarj";
+  if (std::strcmp(key, "power_discharged") == 0) return "Deşarj";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Öz yeterlilik";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Düşük karbon";
+  if (std::strcmp(key, "power_water") == 0) return "Su";
+  if (std::strcmp(key, "power_gas") == 0) return "Gaz";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Net maliyet";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Dün";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -14053,6 +14680,17 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
   if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
   if (std::strcmp(key, "actual") == 0) return "Поточна";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Потужність";
+  if (std::strcmp(key, "power_imported") == 0) return "З мережі";
+  if (std::strcmp(key, "power_exported") == 0) return "У мережу";
+  if (std::strcmp(key, "power_charged") == 0) return "Заряд";
+  if (std::strcmp(key, "power_discharged") == 0) return "Розряд";
+  if (std::strcmp(key, "power_self_supply") == 0) return "Автономність";
+  if (std::strcmp(key, "power_low_carbon") == 0) return "Мало CO2";
+  if (std::strcmp(key, "power_water") == 0) return "Вода";
+  if (std::strcmp(key, "power_gas") == 0) return "Газ";
+  if (std::strcmp(key, "power_net_cost") == 0) return "Чисті витрати";
+  if (std::strcmp(key, "power_yesterday") == 0) return "Учора";
   return espcontrol_i18n_key_en(key);
 }
 

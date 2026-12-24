@@ -1,4 +1,5 @@
 #pragma once
+#include "power_summary.h"
 
 #include "lvgl.h"
 #include "lvgl_object_flags.h"
@@ -725,7 +726,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (view.default_label)
           caption_capacity = std::max(caption_capacity, std::strlen(basic_card_default_label(view, theme_.translate)) + 1);
         caption_capacity = std::max(caption_capacity, view.label.size() + 1);
-        unit_capacity = std::max(unit_capacity, view.unit.size() + 1);
+        unit_capacity = std::max(unit_capacity, view.kind == BasicCardKind::POWER ? size_t{5} : view.unit.size() + 1);
       }
     }
     if(has_forecast)for(PageId page=0;page<store.page_count();++page) {
@@ -1136,6 +1137,7 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::FAN_PRESET ||
           s.definition->definition.kind == BasicCardKind::OPTION_SELECT ||
           s.definition->definition.kind == BasicCardKind::COVER ||
+          s.definition->definition.kind == BasicCardKind::POWER ||
           s.definition->definition.kind == BasicCardKind::FORECAST ||
           s.definition->definition.kind == BasicCardKind::MEDIA_ACTION ||
           s.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART ||
@@ -1192,6 +1194,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     using Detail = BasicSupportingInformation;
     const auto detail = card.supporting_information;
     switch (card.kind) {
+      case BasicCardKind::POWER:
+        return true;
       case BasicCardKind::CLIMATE:
         return card.climate.number != ClimateCardNumber::ICON &&
                (card.climate.label != ClimateCardLabel::OFF || detail == Detail::FAN_MODE || detail == Detail::PRESET);
@@ -1214,6 +1218,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(s.cell.back){value.label=s.back.custom_label.empty()?theme_.back_label:s.back.custom_label;definition.custom_off=s.back.custom_color;definition.off_color=s.back.background_color;}
     else {
       definition = s.definition->definition;
+      if (definition.kind == BasicCardKind::POWER) definition.power.compact = s.cell.column_span == 1;
       value = read_basic_card(
           definition, {token.configuration, token.card}, state_, s.cell.column_span > 1 ? 2 : 1,
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,
@@ -1245,7 +1250,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
       checked = definition.color_rules.empty() && value.on &&
                 (definition.kind == BasicCardKind::TOGGLE || definition.active_color);
-      number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
+      number = definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
                definition.kind == BasicCardKind::TIMER ||
                (definition.kind == BasicCardKind::CLIMATE &&
                 definition.climate.number != ClimateCardNumber::ICON) ||
@@ -1470,7 +1475,8 @@ class PageBasicLvglPort final:public PageRendererPort {
            definition.kind == BasicCardKind::TEXT || definition.kind == BasicCardKind::DURATION ||
            definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
            definition.kind == BasicCardKind::STATUS || definition.kind == BasicCardKind::WEATHER ||
-           definition.kind == BasicCardKind::FORECAST || definition.kind == BasicCardKind::FLIGHTS ||
+           definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::FORECAST ||
+           definition.kind == BasicCardKind::FLIGHTS ||
            definition.kind == BasicCardKind::IMAGE)
             ? theme_.sensor_surface
             : theme_.surface;
@@ -1538,6 +1544,10 @@ class PageBasicLvglPort final:public PageRendererPort {
       }
       for (auto* label : {w.icon, w.label, w.value, w.unit, w.subpage_chevron}) {
         if (label) lv_obj_set_style_text_color(label, lv_color_hex(paint_foreground), LV_PART_MAIN);
+      }
+      if (definition.kind == BasicCardKind::POWER && w.unit && definition.power.colored) {
+        const auto surface = custom_pressed && lv_obj_has_state(w.button, LV_STATE_PRESSED) ? pressed_background : background;
+        lv_obj_set_style_text_color(w.unit, lv_color_hex(power::accent(definition.power.accent(), surface, paint_foreground)), LV_PART_MAIN);
       }
       s.painted = true;
       s.background = background;
@@ -3339,6 +3349,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       case BasicCardKind::OPTION_SELECT:
       case BasicCardKind::MEDIA_CONTROL:
       case BasicCardKind::MEDIA_COVER_ART:
+      case BasicCardKind::POWER:
       case BasicCardKind::FORECAST:
       case BasicCardKind::WIFI_QR:
       case BasicCardKind::IMAGE:
@@ -3536,7 +3547,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     else if ((definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY) &&
              port->actions_.toggle)
       port->actions_.toggle(port->actions_.owner,origin,definition.entity);
-    else if ((definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::COVER ||
+    else if ((definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::COVER ||
               definition.kind == BasicCardKind::FAN_CONTROL) &&
              port->actions_.control)
       port->actions_.control(port->actions_.owner, origin);

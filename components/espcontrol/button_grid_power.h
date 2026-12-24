@@ -1,0 +1,676 @@
+#pragma once
+
+#include <cstring>
+
+#include "power_summary.h"
+#include "power_flow_layout.h"
+
+// Implemented by the existing grid/theme adapters later in button_grid.h.
+inline bool apply_subpage_back_colors(lv_obj_t *, const std::string &, const DisplayProfile &);
+inline void apply_standard_sensor_number_style(const BtnSlot &, const DisplayProfile &);
+inline void theme_apply_grid_button(lv_obj_t *, uint32_t, const ThemePalette &, bool, bool);
+namespace espcontrol::cards {
+inline void sensor_driver_apply_background(BtnSlot &, const CardPalette &);
+}
+
+struct PowerCardCtx {
+  DisplayProfile display{};
+  const lv_font_t *label_font = nullptr;
+  espcontrol::power::Calculation calculation{};
+  espcontrol::power::Reading battery_soc{};
+  int grid_cols = 1, grid_rows = 1, grid_gap = 0, card_pad = 0, radius = 0;
+  bool continuous_corners = false, has_soc = false, integrated = false;
+  espcontrol::power::EnergyReport report{};
+  espcontrol::power::Palette palette{};
+  uint32_t flow_color = current_button_primary_color();
+  bool report_changed = false;
+};
+
+struct PowerSidebarSlot : BtnSlot {
+  lv_obj_t *secondary_lbl = nullptr;
+};
+
+inline void power_sidebar_layout(PowerSidebarSlot &slot, const DisplayProfile &display) {
+  const auto *label = lv_obj_get_style_text_font(slot.text_lbl, LV_PART_MAIN);
+  const auto *small = display_small_text_font(display, label);
+  const auto *value = lv_obj_get_style_text_font(slot.sensor_lbl, LV_PART_MAIN);
+  if (!label || !small || !value) return;
+  const int detail = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.secondary_lbl) ? 0 : small->line_height + 2;
+  lv_obj_set_style_text_font(slot.secondary_lbl, small, LV_PART_MAIN);
+  lv_obj_align(slot.text_lbl, LV_ALIGN_BOTTOM_LEFT, 0, -detail);
+  lv_label_set_long_mode(slot.text_lbl, LV_LABEL_LONG_DOT);
+  lv_obj_set_height(slot.text_lbl, label->line_height);
+  lv_obj_set_height(slot.sensor_lbl, value->line_height);
+  lv_obj_set_style_max_width(slot.sensor_lbl, std::max<int>(1, lv_obj_get_content_width(slot.btn) -
+      lv_obj_get_width(slot.unit_lbl) - lv_obj_get_style_pad_column(slot.sensor_container, LV_PART_MAIN)), LV_PART_MAIN);
+  lv_label_set_long_mode(slot.sensor_lbl, LV_LABEL_LONG_DOT);
+}
+
+inline bool power_set_text(lv_obj_t *label, const std::string &text) {
+  if (!label || text == lv_label_get_text(label)) return false;
+  lv_label_set_display_text(label, text.c_str());
+  return true;
+}
+inline std::string power_reading_text(espcontrol::power::Reading reading,
+                                      bool with_unit = true) {
+  char text[20];
+  const auto *unit = espcontrol::power::format_watts(reading,text,sizeof(text));
+  return with_unit && *unit ? std::string(text) + " " + unit : std::string(text);
+}
+// A native masked arc avoids the separately rounded, quantized segment ends of
+// lv_line polylines. Draw tasks use LVGL's normal layer; no canvas or frame buffer.
+struct PowerFlowStroke {
+  lv_point_precise_t points[espcontrol::power::FLOW_POINT_COUNT]{};
+  espcontrol::power::FlowArc arc{};
+  espcontrol::power::FlowMotion motion{};
+  uint8_t opacity = 0;
+};
+inline void power_flow_draw_stroke(lv_event_t *event) {
+  auto *stroke = static_cast<PowerFlowStroke *>(lv_event_get_user_data(event));
+  auto *object = static_cast<lv_obj_t *>(lv_event_get_target(event));
+  auto *layer = lv_event_get_layer(event);
+  lv_area_t bounds;
+  lv_obj_get_coords(object, &bounds);
+  lv_draw_line_dsc_t line;
+  lv_draw_line_dsc_init(&line);
+  line.base.layer = layer;
+  lv_obj_init_draw_line_dsc(object, LV_PART_MAIN, &line);
+  line.opa = LV_OPA_70;  // Keep the moving dot brighter than the route.
+  auto point = [&](size_t i) {
+    return lv_point_precise_t{stroke->points[i].x + bounds.x1, stroke->points[i].y + bounds.y1};
+  };
+  line.p1 = point(0);
+  const bool bent = stroke->arc.end_angle != stroke->arc.start_angle;
+  line.p2 = point(bent ? 1 : 3);
+  line.round_start = 1;
+  line.round_end = stroke->arc.radius ? 0 : 1;
+  lv_draw_line(layer, &line);
+  if (!bent) {
+    return;
+  }
+  if (stroke->arc.radius) {
+    lv_draw_arc_dsc_t arc;
+    lv_draw_arc_dsc_init(&arc);
+    arc.color = line.color;
+    arc.width = line.width;
+    arc.opa = line.opa;
+    arc.center = {espcontrol::power::flow_coordinate<int32_t>(stroke->arc.center.x) + bounds.x1,
+                  espcontrol::power::flow_coordinate<int32_t>(stroke->arc.center.y) + bounds.y1};
+    // LVGL specifies outer radius. Even stroke widths keep the centerline exactly
+    // aligned with integer tangent coordinates, with no half-pixel join mismatch.
+    arc.radius = stroke->arc.radius + line.width / 2;
+    arc.start_angle = stroke->arc.start_angle;
+    arc.end_angle = stroke->arc.end_angle;
+    arc.rounded = 0;
+    lv_draw_arc(layer, &arc);
+  }
+  line.p1 = point(2);
+  line.p2 = point(3);
+  line.round_start = stroke->arc.radius ? 0 : 1;
+  line.round_end = 1;
+  lv_draw_line(layer, &line);
+}
+
+// A single temporary view borrows the live card model, never its subscriptions.
+// Point buffers live until the overlay is deleted; no canvas/frame buffer/timer.
+struct PowerFlowNodes {
+  lv_obj_t *nodes[4]{};
+  lv_obj_t *icons[4]{};
+  lv_obj_t *values[4]{};
+};
+struct PowerFlowUi : PowerFlowNodes {
+  PowerCardCtx *card = nullptr;
+  ControlModalShell shell{};
+  lv_obj_t *dashboard = nullptr, *diagram = nullptr, *back_area = nullptr;
+  lv_obj_t *area = nullptr, *status = nullptr;
+  lv_point_t status_center{};
+  int status_max_width = 0, status_max_height = 0;
+  PowerSidebarSlot sidebar[4]{};
+  BtnSlot back_slot{};
+  espcontrol::power::FlowDashboardGrid grid{};
+  lv_coord_t columns[6]{}, rows[5]{};
+  lv_obj_t *lines[7]{};
+  PowerFlowStroke paths[7]{};
+  lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[2]{}, *report = nullptr;
+  uint32_t tick = 0;
+  float pixels_per_ms = 0;
+  int16_t battery_sweep = -1; // Degrees of charge, or -1 when displaying power.
+  uint8_t active_sources = 0, zero_nodes = 0;
+  uint8_t tab = 0;
+  bool laying_out = false;
+};
+inline PowerFlowUi &power_flow_ui() { static PowerFlowUi ui; return ui; }
+inline const PowerFlowUi &power_flow_reset_value() {
+  // ESP GCC 14.2 ICEs on an aggregate reset temporary in this translation unit.
+  // The identical immutable defaults need no stack temporary or heap allocation.
+  static constexpr PowerFlowUi empty{};
+  return empty;
+}
+
+inline void power_flow_hide() {
+  auto &ui = power_flow_ui();
+  ui.card = nullptr;
+  control_modal_delete_overlay(ControlModalKind::POWER_FLOW, ui.shell.overlay);
+  ui = power_flow_reset_value();
+}
+inline void power_flow_set_visible(lv_obj_t *obj, bool visible) {
+  if (!obj || (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(obj) != visible)) return;
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(obj, !visible);
+}
+inline int power_flow_text_width(const char *text, const lv_font_t *font) {
+  if (!font) return 0;
+  lv_point_t size;
+  lv_text_get_size(&size, text, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  return size.x;
+}
+// Native modal-chip surface/muted-text roles, on the existing label itself.
+// No button, pressed state, corner mask, child container or extra draw depth.
+inline void power_flow_style_status(lv_obj_t *label, const DisplayProfile &display,
+                                    const ThemePalette &theme) {
+  if (!label) return;
+  lv_obj_set_style_bg_color(label, lv_color_hex(display_correct_color(theme.surface_primary, display)), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(label, LV_OPA_COVER, LV_PART_MAIN);
+  lv_obj_set_style_text_color(label, lv_color_hex(theme.text_muted), LV_PART_MAIN);
+}
+inline void power_flow_layout_status() {
+  auto &ui = power_flow_ui();
+  if (!ui.card || !ui.status || ui.status_max_width <= 0) return;
+  const auto *font = lv_obj_get_style_text_font(ui.status, LV_PART_MAIN);
+  if (!font) return;
+  // The actual path viewport, not the modal/screen, owns the center. Reserve
+  // the fixed side-node envelopes even when an optional component is absent.
+  // These bounds are saved when the production viewport/geometry is assigned.
+  // Reading just-set object coordinates here would use stale LVGL bounds;
+  // forcing synchronous layout would deepen the formerly exhausted draw stack.
+  const int cx = ui.status_center.x, cy = ui.status_center.y;
+  constexpr int pad_y = 6;
+  int pad_x = ui.status_max_width < 150 ? 6 : 12;
+  const int width = ui.status_max_width;
+  lv_point_t text;
+  // Choose the final width before wrapping; shrinking to an already-wrapped
+  // line can wrap it again in LVGL. Keep the native font and reserve both axes.
+  lv_text_get_size(&text, lv_label_get_text(ui.status), font, 0, 0,
+                   LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+  const int natural_width = text.x;
+  int w, h;
+  do {
+    w = std::min(width, natural_width + 2 * pad_x);
+    lv_text_get_size(&text, lv_label_get_text(ui.status), font, 0, 0,
+                     std::max(1, w - 2 * pad_x), LV_TEXT_FLAG_NONE);
+    h = static_cast<int>(text.y) + 2 * pad_y;
+    if (ui.status_max_height <= 0 || h <= ui.status_max_height || pad_x == pad_y) break;
+    --pad_x;
+  } while (true);
+  lv_obj_set_style_pad_all(ui.status, pad_y, LV_PART_MAIN);
+  lv_obj_set_style_pad_left(ui.status, pad_x, LV_PART_MAIN);
+  lv_obj_set_style_pad_right(ui.status, pad_x, LV_PART_MAIN);
+  lv_obj_set_style_radius(ui.status, h / 2, LV_PART_MAIN);
+  lv_label_set_long_mode(ui.status, LV_LABEL_LONG_WRAP);
+  lv_obj_set_size(ui.status, w, h);
+  lv_obj_set_pos(ui.status, cx - w / 2, cy - h / 2);
+}
+inline void power_flow_apply_surfaces(const ThemePalette &theme) {
+  auto &ui = power_flow_ui();
+  if (!ui.card) return;
+  power_flow_style_status(ui.status, ui.card->display, theme);
+  const bool large = ui.grid.large && ui.back_area;
+  // The existing diagram is a background-only native Sensor surface. Keep
+  // foregrounds outside its corner-mask layer: LVGL 9.5's RGB565 compositing
+  // changes masked pixels even when the mask is nominally fully opaque.
+  auto *surface = ui.diagram;
+  BtnSlot surface_slot{};
+  surface_slot.btn = surface;
+  CardPalette palette;
+  palette.has_sensor_color = true;
+  palette.surface_sensor_val = display_correct_color(theme.surface_sensor, ui.card->display);
+  espcontrol::cards::sensor_driver_apply_background(surface_slot, palette);
+  lv_obj_set_style_bg_opa(surface, LV_OPA_COVER, LV_PART_MAIN);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(surface, false);
+  apply_grid_card_corners(surface, ui.card->radius,
+                          ui.card->continuous_corners);
+  // An opaque page backing prevents the native mask's 254-alpha interior
+  // from picking up Home. Reuse the shell, without adding a container.
+  lv_obj_set_style_bg_color(ui.shell.panel,
+    lv_color_hex(display_correct_color(theme.background, ui.card->display)), LV_PART_MAIN);
+  lv_obj_set_style_bg_opa(ui.shell.panel, LV_OPA_COVER, LV_PART_MAIN);
+  apply_grid_card_corners(ui.shell.panel,
+    large ? 0 : ui.card->radius, false);
+  if (large) {
+    lv_obj_set_style_pad_all(ui.diagram, ui.card->card_pad, LV_PART_MAIN);
+  } else {
+    lv_obj_set_style_pad_all(ui.diagram, 0, LV_PART_MAIN);
+  }
+}
+// Source of each route in Edge order. A node supplies power only while at
+// least one of its outgoing routes is visible.
+inline constexpr espcontrol::power::Node power_flow_sources[] = {
+  espcontrol::power::Node::SOLAR, espcontrol::power::Node::SOLAR, espcontrol::power::Node::SOLAR,
+  espcontrol::power::Node::BATTERY, espcontrol::power::Node::BATTERY,
+  espcontrol::power::Node::GRID, espcontrol::power::Node::GRID,
+};
+inline void power_flow_accents(const ThemePalette &theme, uint8_t changed_nodes = 0) {
+  auto &ui = power_flow_ui();
+  if (!ui.card) return;
+  // The global On colour has already been corrected for this display.
+  const auto primary = lv_color_hex(espcontrol::power::accent(ui.card->flow_color,
+      display_correct_color(theme.surface_sensor, ui.card->display), theme.text_primary));
+  lv_color_t flow_colors[4];
+  for (size_t i = 0; i < 4; ++i) {
+    const auto chosen = ui.card->palette.colors[i];
+    const auto bit = espcontrol::power::component_bit(static_cast<espcontrol::power::Node>(i));
+    if (changed_nodes && !(changed_nodes & bit)) continue;
+    const auto color = espcontrol::power::accent(chosen, theme.surface_sensor, theme.text_primary);
+    const auto node = lv_color_hex(display_correct_color(color, ui.card->display));
+    flow_colors[i] = chosen == espcontrol::power::NEUTRAL ? primary : node;
+    const auto icon = (ui.active_sources & bit) ? flow_colors[i] : node;
+    const bool zero = ui.zero_nodes & bit;
+    lv_obj_set_style_text_color(ui.icons[i], zero ? lv_color_hex(theme.text_muted) : icon, LV_PART_MAIN);
+    lv_obj_set_style_text_color(ui.values[i], lv_color_hex(zero ? theme.text_muted : theme.text_primary), LV_PART_MAIN);
+    lv_obj_invalidate(ui.nodes[i]); // The ring draws on the parent using the icon colour.
+    if (!changed_nodes && ui.sidebar[i].unit_lbl)
+      lv_obj_set_style_text_color(ui.sidebar[i].unit_lbl, node, LV_PART_MAIN);
+  }
+  // Route colours are fixed until a theme or layout change, even on reversal.
+  if (changed_nodes) return;
+  for (size_t i = 0; i < 7; ++i) {
+    const auto color = flow_colors[static_cast<size_t>(power_flow_sources[i])];
+    lv_obj_set_style_line_color(ui.lines[i], color, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(ui.dots[i], color, LV_PART_MAIN);
+  }
+}
+
+inline void power_flow_update(PowerCardCtx *ctx);
+inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font);
+#include "power_dashboard_widgets.h"
+
+inline void power_flow_layout() {
+  auto &ui = power_flow_ui();
+  if (!ui.card || !ui.area || ui.laying_out) return;
+  ui.laying_out = true;
+  const auto layout = control_modal_calc_layout(display_main_width_percent(ui.card->display));
+  control_modal_apply_panel_layout(ui.shell.overlay, ui.shell.panel, layout,
+                                   ui.card->radius);
+  control_modal_style_chrome_button(ui.shell.close_btn, layout, false);
+  lv_obj_update_layout(ui.shell.panel);
+  const int panel_w = lv_obj_get_content_width(ui.shell.panel);
+  const int panel_h = lv_obj_get_content_height(ui.shell.panel);
+  ui.grid = espcontrol::power::flow_dashboard_grid(ui.card->display.modal,
+    ui.card->grid_cols, ui.card->grid_rows, panel_w, panel_h);
+  const bool large = ui.grid.large && ui.sidebar[0].btn;
+  power_flow_apply_surfaces(current_theme());
+  power_flow_accents(current_theme());
+  lv_obj_set_size(ui.dashboard, panel_w, panel_h);
+  lv_obj_set_pos(ui.dashboard, 0, 0);
+  auto place = [](lv_obj_t *object, const espcontrol::power::FlowGridCell &cell) {
+    lv_obj_set_grid_cell(object, LV_GRID_ALIGN_STRETCH, cell.col, cell.cols,
+                         LV_GRID_ALIGN_STRETCH, cell.row, cell.rows);
+  };
+  if (large) {
+    const int gap = ui.card->grid_gap;
+    // The shell already follows Home's content bounds, including HUD/margins.
+    // A second modal inset would shrink every grid cell a second time.
+    lv_obj_set_style_pad_all(ui.dashboard, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_column(ui.dashboard, gap, LV_PART_MAIN);
+    lv_obj_set_style_pad_row(ui.dashboard, gap, LV_PART_MAIN);
+    for (int col = 0; col < ui.grid.cols; ++col) ui.columns[col] = LV_GRID_FR(1);
+    ui.columns[ui.grid.cols] = LV_GRID_TEMPLATE_LAST;
+    for (int row = 0; row < ui.grid.rows; ++row) ui.rows[row] = LV_GRID_FR(1);
+    ui.rows[ui.grid.rows] = LV_GRID_TEMPLATE_LAST;
+    lv_obj_set_grid_dsc_array(ui.dashboard, ui.columns, ui.rows);
+    place(ui.diagram, ui.grid.diagram);
+    place(ui.back_area, ui.grid.back);
+    power_flow_set_visible(ui.back_area, true);
+    for (size_t i = 0; i < 4; ++i) {
+      power_flow_set_visible(ui.sidebar[i].btn,
+        ui.card->calculation.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
+      place(ui.sidebar[i].btn, ui.grid.values[i]);
+    }
+  } else {
+    lv_obj_set_layout(ui.dashboard, LV_LAYOUT_NONE);
+    lv_obj_set_style_pad_all(ui.dashboard, 0, LV_PART_MAIN);
+    lv_obj_set_pos(ui.diagram, 0, 0);
+    lv_obj_set_size(ui.diagram, panel_w, panel_h);
+    power_flow_set_visible(ui.back_area, false);
+    for (auto &slot : ui.sidebar) power_flow_set_visible(slot.btn, false);
+  }
+  lv_obj_update_layout(ui.dashboard);
+  const auto *body = display_volume_label_font(ui.card->display, ui.card->label_font);
+  const auto *small = display_small_text_font(ui.card->display, body);
+  const auto *text_font = small ? small : body;
+  const int text_h = text_font->line_height;
+  const int width = lv_obj_get_content_width(ui.diagram);
+  const int top = ui.tab_row ? power_report_layout_tabs(layout, large) : 0;
+  const int height = std::max<int>(1, lv_obj_get_content_height(ui.diagram) - top);
+  const int diameter = std::min({width / 3, height * 34 / 100, text_h * 9});
+  const auto family = espcontrol::power::flow_family(layout.sw, layout.sh);
+  const auto geometry = espcontrol::power::flow_geometry(width, height, family,
+    diameter, diameter, diameter, false, large || (layout.sw == layout.sh && !ui.card->integrated), 0, 0, true);
+  const int icon_size = diameter * 32 / 100;
+  const auto *value_font = body && body->line_height + icon_size + 18 <= diameter &&
+    power_flow_text_width("88.88 kW",body) <= diameter-10 ? body : text_font;
+  const int value_h = value_font->line_height;
+  lv_area_t diagram_content, panel_content;
+  lv_obj_get_content_coords(ui.diagram, &diagram_content);
+  lv_obj_get_content_coords(ui.shell.panel, &panel_content);
+  const int node_x = diagram_content.x1 - panel_content.x1;
+  const int node_y = diagram_content.y1 + top - panel_content.y1;
+  if (ui.card->integrated) {
+    const int inset = large ? 0 : layout.inset;
+    lv_obj_set_pos(ui.report, node_x + inset, node_y);
+    lv_obj_set_size(ui.report, width - 2 * inset, height - inset);
+    if (ui.tab) lv_obj_update_layout(ui.report);
+    power_report_refresh(true);
+  }
+  lv_obj_set_size(ui.area, width, height);
+  lv_obj_set_pos(ui.area, node_x, node_y);
+  ui.status_center = {node_x + width / 2, node_y + height / 2};
+  ui.status_max_width = espcontrol::power::flow_status_width(geometry, width);
+  ui.status_max_height = espcontrol::power::flow_status_height(geometry, height);
+  // Large views use the native Back card; compact views retain the shell arrow.
+  power_flow_set_visible(ui.shell.close_btn, !large);
+  ui.pixels_per_ms = 0.06f * std::max(0.7f, float(geometry.scale));
+  const int stroke = (std::max<int>(2, std::lround(3.2 * geometry.scale)) + 1) & ~1;
+  for (size_t i = 0; i < 7; ++i) {
+    for (size_t j = 0; j < espcontrol::power::FLOW_POINT_COUNT; ++j)
+      ui.paths[i].points[j] = {espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.paths[i][j].x),
+                         espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.paths[i][j].y)};
+    auto &path = ui.paths[i];
+    path.arc = geometry.arcs[i];
+    path.motion.layout(path.points, path.arc, 0.22f + 0.06f * i);
+    lv_obj_set_size(ui.lines[i], width, height);
+    lv_obj_invalidate(ui.lines[i]);
+    lv_obj_set_style_line_width(ui.lines[i], stroke, LV_PART_MAIN);
+  }
+  // LVGL 9.5 retains its recursive draw frames for every ancestor. Keep the
+  // foregrounds shallow (panel children), outside the background-only native
+  // mask. Their screen coordinates still come from the measured diagram.
+  // The grid is already resolved above; avoid another synchronous layout pass.
+  const auto *icon_font = display_icon_font(ui.card->display);
+  // All four circles centre one icon above one reading.
+  const int icon_h = std::max(1, std::min({icon_size, diameter - value_h - 18,
+                                          int(icon_font->line_height)}));
+  for (size_t i = 0; i < 4; ++i) {
+    lv_obj_set_style_text_font(ui.values[i], value_font, LV_PART_MAIN);
+    lv_obj_set_height(ui.values[i], value_h);
+    lv_obj_set_size(lv_obj_get_parent(ui.icons[i]), icon_h, icon_h);
+    if (icon_font->line_height)
+      apply_icon_width_compensation(ui.icons[i], 256 * icon_h / icon_font->line_height);
+    control_modal_center_tab_icon(ui.icons[i]);
+    lv_obj_set_size(ui.nodes[i], diameter, diameter);
+    lv_obj_set_pos(ui.nodes[i], node_x + std::lround(geometry.nodes[i].x - diameter / 2.0),
+                    node_y + std::lround(geometry.nodes[i].y - diameter / 2.0));
+  }
+  lv_obj_set_style_text_font(ui.status, text_font, LV_PART_MAIN);
+  power_flow_layout_status();
+  if (large) {
+    for (auto &slot : ui.sidebar) {
+      apply_standard_sensor_number_style(slot, ui.card->display);
+      power_sidebar_layout(slot, ui.card->display);
+    }
+
+  }
+  lv_obj_move_foreground(ui.shell.close_btn);
+  ui.laying_out = false;
+  power_flow_animate(lv_tick_get(), true);
+}
+inline std::string power_node_detail(const espcontrol::power::Calculation &calc, size_t index) {
+  using espcontrol::power::ReadingValidity;
+  const auto &reading = calc.nodes[index];
+  if (reading.validity == ReadingValidity::EXCLUDED) return {};
+  if (reading.validity == ReadingValidity::UNMEASURED) return espcontrol_i18n("No measurement");
+  if (reading.validity == ReadingValidity::STALE) return espcontrol_i18n("Stale");
+  if (!reading.valid()) return espcontrol_i18n("Unavailable");
+  if (index == 2) return espcontrol::power::status_text(calc.grid_status);
+  if (index == 3) return espcontrol::power::status_text(calc.battery_status);
+  return {};
+}
+inline uint8_t power_flow_update_nodes(PowerFlowUi &ui, PowerCardCtx *ctx) {
+  if (!ui.nodes[0]) return 0;
+  const auto &calc = ctx->calculation;
+  // Repaint the battery ring only when its visible fill changes. The charge
+  // sensor can report finer steps than the whole percentage on the label.
+  const int sweep = ctx->has_soc && ctx->battery_soc.valid()
+      ? std::lround(ctx->battery_soc.value * 3.6) : -1;
+  if (sweep != ui.battery_sweep) {
+    ui.battery_sweep = sweep;
+    lv_obj_invalidate(ui.nodes[3]);
+  }
+  uint8_t zero_nodes = 0;
+  for (size_t i = 0; i < 4; ++i) {
+    const auto node = static_cast<espcontrol::power::Node>(i);
+    const auto &reading = calc.nodes[i];
+    power_flow_set_visible(ui.nodes[i], !ui.tab && calc.capabilities.includes(node));
+    // Match whole-watt rounding in format_watts, including small negative flows.
+    if (reading.valid() && std::abs(reading.value) < 0.5)
+      zero_nodes |= espcontrol::power::component_bit(node);
+    if (node == espcontrol::power::Node::BATTERY && sweep >= 0) {
+      char soc[24];
+      format_fixed_decimal(soc, sizeof(soc), ctx->battery_soc.value, 0);
+      power_set_text(ui.values[i], std::string(soc) + "%");
+    } else {
+      power_set_text(ui.values[i], reading.valid() ? power_reading_text(reading) : "—");
+    }
+  }
+  return zero_nodes;
+}
+inline void power_flow_update(PowerCardCtx *ctx) {
+  auto &ui = power_flow_ui();
+  if (!ctx || ui.card != ctx) return;
+  const auto &calc = ctx->calculation;
+  const uint8_t zero_nodes = power_flow_update_nodes(ui, ctx);
+  for (size_t i = 0; i < 4; ++i) {
+    auto &slot = ui.sidebar[i];
+    if (!slot.btn) continue;
+    power_flow_set_visible(slot.btn, ui.grid.large && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
+    power_set_text(slot.sensor_lbl, power_reading_text(calc.nodes[i], false));
+    const bool unit_changed = power_set_text(slot.unit_lbl, calc.nodes[i].valid() ? (std::abs(calc.nodes[i].value) >= 1000 ? "kW" : "W") : "");
+    std::string detail = power_node_detail(calc, i);
+    if (i == 3 && ui.battery_sweep >= 0)
+      detail = std::string(lv_label_get_text(ui.values[i])) + " · " + detail;
+    power_set_text(slot.secondary_lbl, detail);
+    const bool detail_changed = espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(slot.secondary_lbl) != detail.empty();
+    power_flow_set_visible(slot.secondary_lbl, !detail.empty());
+    // Initial population precedes native grid sizing; layout() applies these
+    // bounds once tracks exist. Live updates then reuse the resolved cells.
+    if (ui.grid.large && (detail_changed || unit_changed)) power_sidebar_layout(slot, ui.card->display);
+  }
+  power_flow_set_visible(ui.area, !ui.tab);
+  if (ctx->report_changed) {
+    power_report_refresh(false);
+    ctx->report_changed = false;
+  }
+  uint8_t active_sources = 0;
+  for (size_t i = 0; i < 7; ++i) {
+    const bool visible = calc.edge_active(static_cast<espcontrol::power::Edge>(i));
+    power_flow_set_visible(ui.lines[i], visible);
+    power_flow_set_visible(ui.dots[i], visible);
+    if (visible) active_sources |= espcontrol::power::component_bit(power_flow_sources[i]);
+  }
+  const uint8_t changed_nodes = (ui.active_sources ^ active_sources) | (ui.zero_nodes ^ zero_nodes);
+  ui.active_sources = active_sources;
+  ui.zero_nodes = zero_nodes;
+  if (changed_nodes) power_flow_accents(current_theme(), changed_nodes);
+  const char *state = calc.validity == espcontrol::power::CalculationValidity::UNAVAILABLE
+    ? "Unavailable" : calc.validity == espcontrol::power::CalculationValidity::INCONSISTENT
+    ? "Inconsistent readings" : calc.validity == espcontrol::power::CalculationValidity::READINGS_ONLY
+    ? "Readings only" : active_sources || !calc.idle() ? "" : "Idle";
+  const bool changed = power_set_text(ui.status, espcontrol_i18n(state));
+  power_flow_set_visible(ui.status, !ui.tab && *state != 0);
+  // Every displayed calculation state suppresses all paths in edge_active().
+  // Active/valid flows have no chip, including during the 200 ms batching window.
+  if (changed && *state) power_flow_layout_status();
+}
+inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font) {
+  auto *label = lv_label_create(parent);
+  if (!label) return nullptr;
+  if (font) lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
+  lv_obj_set_style_text_color(label, lv_color_hex(current_theme().text_primary), LV_PART_MAIN);
+  lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  lv_obj_set_width(label, lv_pct(100));
+  lv_label_set_long_mode(label, LV_LABEL_LONG_CLIP);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(label, false);
+  return label;
+}
+inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
+                                      PowerCardCtx *ctx, const lv_font_t *label_font) {
+  const char *icons[] = {"Sun", "Home", "Transmission Tower", "Battery"};
+  const auto *icon_font = display_icon_font(ctx->display);
+  if (!icon_font) return false;
+  const auto container = [](lv_obj_t *parent) {
+    auto *object = lv_obj_create(parent);
+    if (object) {
+      lv_obj_remove_style_all(object);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(object, false);
+    }
+    return object;
+  };
+  for (size_t i = 0; i < 4; ++i) {
+    auto *node = ui.nodes[i] = container(parent);
+    if (!node) return false;
+    lv_obj_add_event_cb(node, power_ring_draw, LV_EVENT_DRAW_MAIN, nullptr);
+    lv_obj_set_flex_flow(node, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(node, 3, LV_PART_MAIN);
+    lv_obj_set_flex_align(node, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    auto *cell = container(node);
+    if (!cell) return false;
+    auto *icon = ui.icons[i] = power_flow_label(cell, icon_font);
+    if (!icon) return false;
+    lv_obj_set_width(icon, LV_SIZE_CONTENT);
+    power_set_text(icon, find_icon(icons[i]));
+    ui.values[i] = power_flow_label(node, label_font);
+    if (!ui.values[i]) return false;
+  }
+  return true;
+}
+inline void power_flow_open(PowerCardCtx *ctx) {
+  if (!ctx) return;
+  auto &ui = power_flow_ui();
+  ui.shell = control_modal_open_shell(ControlModalKind::POWER_FLOW, nullptr,
+    display_main_width_percent(ctx->display), display_icon_font(ctx->display), power_flow_hide);
+  if (!ui.shell.overlay) return;
+  ui.card = ctx;
+  // The fixed bar clips text at the centred clock. Measure its actual font
+  // once when opening, leaving visibility and restoration to the shared bar.
+  const char *title = espcontrol_i18n("Power Dashboard");
+  const auto &left = clock_bar_temperature_labels();
+  if (!left.empty() && left.front() &&
+      power_flow_text_width(title, lv_obj_get_style_text_font(left.front(), LV_PART_MAIN)) >
+          clock_bar_left_text_state().title_width)
+    title = espcontrol_i18n_key("power_compact_title");
+  set_clock_bar_modal_label(title);
+  ui.dashboard = lv_obj_create(ui.shell.panel);
+  if (!ui.dashboard) { power_flow_hide(); return; }
+  lv_obj_remove_style_all(ui.dashboard);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.dashboard, false);
+  ui.diagram = lv_obj_create(ui.dashboard);
+  if (!ui.diagram) { power_flow_hide(); return; }
+  lv_obj_remove_style_all(ui.diagram);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.diagram, false);
+  ui.area = lv_obj_create(ui.shell.panel);
+  if (!ui.area) { power_flow_hide(); return; }
+  lv_obj_remove_style_all(ui.area);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.area, false);
+  for (size_t i = 0; i < 7; ++i) {
+    ui.lines[i] = lv_obj_create(ui.area);
+    if (!ui.lines[i]) { power_flow_hide(); return; }
+    lv_obj_remove_style_all(ui.lines[i]);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(ui.lines[i], false);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ui.lines[i], true);
+    lv_obj_add_event_cb(ui.lines[i], power_flow_draw_stroke, LV_EVENT_DRAW_MAIN, &ui.paths[i]);
+    ui.dots[i] = lv_obj_create(ui.area);
+    if (!ui.dots[i]) { power_flow_hide(); return; }
+    lv_obj_remove_style_all(ui.dots[i]);
+    lv_obj_set_size(ui.dots[i], 10, 10);
+    lv_obj_set_style_radius(ui.dots[i], 5, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ui.dots[i], LV_OPA_TRANSP, LV_PART_MAIN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(ui.dots[i], false);
+  }
+  const auto *label_font = display_volume_label_font(ctx->display,
+    ctx->label_font);
+  if (!power_flow_create_nodes(ui, ui.shell.panel, ctx, label_font)) { power_flow_hide(); return; }
+  const auto family = ctx->display.modal.layout_family;
+  const bool large_capable = family == DisplayModalLayoutFamily::WIDE_LANDSCAPE ||
+                             family == DisplayModalLayoutFamily::LARGE_LANDSCAPE;
+  if (large_capable && ctx->grid_cols == 5 && ctx->grid_rows >= 3 && ctx->grid_rows <= 4) {
+    const auto *card_font = ctx->label_font;
+    const auto text_color = lv_color_hex(current_theme().text_primary);
+    const int pad = ctx->card_pad;
+    auto create = [&]() {
+      return create_grid_card_button(ui.dashboard, ctx->radius,
+        pad, card_font, text_color, ctx->continuous_corners);
+    };
+    ui.back_area = create();
+    if (!ui.back_area) { power_flow_hide(); return; }
+    ui.back_slot = create_dynamic_card_slot(ui.back_area, display_icon_font(ctx->display),
+      display_sensor_font(ctx->display), card_font, text_color);
+    setup_subpage_back_card(ui.back_slot, ctx->display, espcontrol_i18n("Back"));
+    apply_subpage_back_colors(ui.back_area, "", ctx->display);
+    lv_obj_add_event_cb(ui.back_area, [](lv_event_t *) { power_flow_hide(); }, LV_EVENT_CLICKED, nullptr);
+    const char *names[] = {"Solar", "Home", "Grid", "Battery"};
+    for (size_t i = 0; i < 4; ++i) {
+      auto *button = create();
+      if (!button) { power_flow_hide(); return; }
+      auto &slot = ui.sidebar[i];
+      static_cast<BtnSlot &>(slot) = create_dynamic_card_slot(button, display_icon_font(ctx->display),
+        display_sensor_font(ctx->display), card_font, text_color);
+      slot.secondary_lbl = lv_label_create(button);
+      if (!slot.secondary_lbl) { power_flow_hide(); return; }
+      lv_obj_set_width(slot.secondary_lbl, lv_pct(100));
+      lv_label_set_long_mode(slot.secondary_lbl, LV_LABEL_LONG_DOT);
+      lv_obj_set_style_text_opa(slot.secondary_lbl, LV_OPA_70, LV_PART_MAIN);
+      lv_obj_align(slot.secondary_lbl, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+      display_apply_slot_text_width(slot, ctx->display);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.icon_lbl, true);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(slot.sensor_container, false);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(button, false);
+      power_set_text(slot.text_lbl, espcontrol_i18n(names[i]));
+      CardPalette palette;
+      palette.has_sensor_color = true;
+      palette.surface_sensor_val = display_correct_color(current_theme().surface_sensor, ctx->display);
+      espcontrol::cards::sensor_driver_apply_background(slot, palette);
+    }
+  }
+  if (ctx->integrated && std::none_of(ctx->calculation.nodes.begin(),ctx->calculation.nodes.end(),
+        [](const auto &r) { return r.valid(); }) &&
+      ctx->report.count != 0)
+    ui.tab = 1;
+  if (ctx->integrated && !power_report_create()) { power_flow_hide(); return; }
+  ui.status = power_flow_label(ui.shell.panel, label_font);
+  if (!ui.status) { power_flow_hide(); return; }
+  lv_obj_remove_style_all(ui.status);
+  lv_obj_set_style_text_align(ui.status, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+  // An explicit owner is required even in compact views: generic modal chrome
+  // cannot distinguish passive Sensor surfaces from other neutral roles.
+  if (!register_theme_refresh(ui.diagram, [](void *, const ThemePalette &theme) {
+    auto &live = power_flow_ui();
+    if (!live.card) return;
+    power_flow_apply_surfaces(theme);
+    if (live.card->integrated) power_report_refresh(true);
+    if (!live.back_area) { power_flow_accents(theme); return; }
+    apply_subpage_back_colors(live.back_area, "", live.card->display);
+    theme_apply_grid_button(live.back_area,
+      display_correct_color(theme.surface_card, live.card->display), theme, false, false);
+    for (auto &slot : live.sidebar)
+      theme_apply_grid_button(slot.btn,
+        display_correct_color(theme.surface_sensor, live.card->display), theme, false, true);
+    power_flow_accents(theme);
+  }, nullptr)) ESP_LOGW("power", "Theme refresh registry full; Power surfaces cannot follow theme changes");
+  lv_obj_add_event_cb(ui.diagram, [](lv_event_t *event) {
+    unregister_theme_refresh(static_cast<lv_obj_t *>(lv_event_get_target(event)));
+  }, LV_EVENT_DELETE, nullptr);
+  lv_obj_add_event_cb(ui.shell.panel, [](lv_event_t *) { power_flow_layout(); }, LV_EVENT_SIZE_CHANGED, nullptr);
+  lv_obj_add_event_cb(ui.shell.overlay, [](lv_event_t *) {
+    // Covers externally deleted overlays as well as the ordinary close path.
+    control_modal_clear_active(ControlModalKind::POWER_FLOW);
+    power_flow_ui() = power_flow_reset_value();
+  }, LV_EVENT_DELETE, nullptr);
+  power_flow_update(ctx);
+  power_flow_layout();
+  if (ui.tab) {
+    lv_obj_update_layout(ui.report);
+    power_report_refresh(true);
+  }
+  // Bindings start with compile-time Dark. Record the active palette after all
+  // native slots exist so a view opened in Light also refreshes on Light->Dark.
+  apply_current_theme();
+}

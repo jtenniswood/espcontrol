@@ -1,6 +1,7 @@
 import { clearScreensaverPinForRestore } from "./screensaver_pin";
 import { resetAwareFetch } from "../api/reset_session";
 import type { ClockBarLayout } from "../model/clock_bar";
+import { powerCardConfigError, powerStoredConfigError } from "../model/power_card";
 import type { PanelIdentityBackup } from "../model/panel_identity";
 import type { PanelIdentityFeature } from "./panel_identity";
 import { state } from "../state/app_instance";
@@ -84,7 +85,7 @@ export interface AppBackupControllers {
     readonly gridColsForImportedSettings: (settings: any) => number;
     readonly nativePanelConfig?: NativePanelConfigController;
     readonly codec: ConfigCodecFeature;
-    readonly configPersistence: Pick<ConfigPersistenceFeature, "subpageEntityKeys">;
+    readonly configPersistence: Pick<ConfigPersistenceFeature, "subpageEntityKeys" | "buttonConfigByteLimit">;
     readonly backupContract: Pick<BackupContractFeature, "createBackupConfig" | "normalizeButtonConfig">;
     readonly runtime: UiRuntimeState;
     readonly core: Pick<CoreFeature, "syncPreviewOrientation">;
@@ -461,6 +462,17 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                     nativeDocument.settings.button_order = EspControlModel.serializeGridOrder(
                         parsedButtonOrder.grid,
                         parsedButtonOrder.sizes);
+                }
+                // Validate the authoritative restore payload before any layout writes.
+                for (const value of Object.values(nativeDocument.buttons)) {
+                    const error = powerStoredConfigError(value, false, controllers.configPersistence.buttonConfigByteLimit());
+                    if (error) rejectBackup(error);
+                }
+                for (const value of Object.values(nativeDocument.subpages)) {
+                    for (const card of parseSubpageConfig(value).buttons) {
+                        const error = powerCardConfigError(card);
+                        if (error) rejectBackup(error);
+                    }
                 }
 
                 function readLegacyText(name: string) {

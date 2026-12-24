@@ -43,6 +43,7 @@ interface PickerDetails {
 }
 
 const INFO_ONLY_CARD_TYPES = new Set([
+  "power",
   "sensor",
   "calendar",
   "clock",
@@ -57,6 +58,7 @@ const INFO_ONLY_CARD_TYPES = new Set([
 ]);
 
 const CARD_TYPE_PICKER_DETAILS: Readonly<Record<string, PickerDetails>> = {
+  power: { icon: "transmission-tower", description: "Show Home power and open inferred Solar, Grid and Battery flows." },
   "": { icon: "toggle-switch", description: "Toggle lights, switches, helpers, or fans." },
   action: { icon: "flash", description: "Run a Home Assistant or local action." },
   alarm: { icon: "shield-home", description: "Control or trigger alarm panel actions." },
@@ -104,6 +106,21 @@ function cardRelativeLuminance(background: string): number {
   const red = (rgb >> 16) & 255, green = (rgb >> 8) & 255, blue = rgb & 255;
   const luminance = Math.floor((linear(red) * 2126 + linear(green) * 7152 + linear(blue) * 722) / 10000);
   return luminance;
+}
+
+// Mirror power::accent when the selected colour is too close to the card.
+export function powerPreviewColor(chosen: string, background: string): string {
+  const bg = cardRelativeLuminance(background);
+  const target = bg < 179000 ? 255 : 0;
+  for (let n = 0; n < 10; ++n) {
+    const color = [0, 2, 4].map(offset => {
+      const channel = parseInt(chosen.slice(offset, offset + 2), 16);
+      return Math.round((channel * (10 - n) + target * n) / 10).toString(16).padStart(2, "0");
+    }).join("");
+    const fg = cardRelativeLuminance(color);
+    if ((Math.max(bg, fg) + 50000) * 2 >= (Math.min(bg, fg) + 50000) * 9) return "#" + color;
+  }
+  return target ? "#ffffff" : "#000000";
 }
 
 export function cardPreviewTextColor(background: string): string {

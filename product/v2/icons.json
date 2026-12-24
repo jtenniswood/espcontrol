@@ -54,6 +54,12 @@
       "comment": "Wifi Share credentials tab"
     },
     {
+      "name": "Power Today Tab",
+      "codepoint": "F00F6",
+      "mdi": "calendar-today",
+      "comment": "Power Dashboard Today tab"
+    },
+    {
       "name": "Wifi Setup",
       "codepoint": "F0928",
       "mdi": "wifi-strength-4",

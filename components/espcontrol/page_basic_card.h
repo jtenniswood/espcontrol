@@ -41,6 +41,7 @@ enum class BasicCardKind : uint8_t {
   WEATHER,
   FORECAST,
   FLIGHTS,
+  POWER,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,
@@ -99,6 +100,15 @@ struct BasicCardDefinition {
   union {
     weather::View forecast_view{weather::View::DAILY};
     BasicWeatherOptions weather;
+    // Keep the per-tile colour within the five-byte options union. Only
+    // the open Power view needs all nine colours.
+    struct {
+      uint8_t installed;
+      uint8_t summary : 4;
+      bool invert_grid : 1, invert_battery : 1, compact : 1, colored : 1;
+      uint8_t red, green, blue;
+      uint32_t accent() const { return (red << 16) | (green << 8) | blue; }
+    } power;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;

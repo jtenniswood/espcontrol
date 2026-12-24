@@ -160,6 +160,9 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn-compact>.sp-card-label-stack>.sp-btn-label{white-space:nowrap;text-overflow:ellipsis}" +
         ".sp-flights-sublabel{max-width:100%;flex-shrink:0;white-space:normal;overflow-wrap:anywhere;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}" +
         ".sp-sensor-value{font-size:var(--sensor-value);line-height:1;font-weight:300}" +
+        ".sp-card-color-editor[hidden],.sp-power-colour-editor[hidden]{display:none}" +
+        ".sp-power-colour-editor .sp-secondary-btn{margin-top:12px;width:224px;max-width:100%}" +
+        ".sp-power-colour-editor [aria-pressed=true].sp-secondary-btn{box-shadow:inset 0 0 0 2px var(--accent)}" +
         ".sp-sensor-unit{font-size:var(--btn-label);line-height:1;color:var(--card-text-color,var(--preview-text-primary))}" +
         ".sp-slider-preview{position:absolute;inset:0;border-radius:var(--r);overflow:hidden;pointer-events:none}" +
         ".sp-slider-track{display:block;width:100%;height:100%;position:relative}" +

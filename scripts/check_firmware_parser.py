@@ -251,6 +251,40 @@ inline void lv_obj_move_background(lv_obj_t *) { lv_obj_move_background_calls++;
 #include "button_grid_layout.h"
 
 int main() {
+  auto power_saved = parse_cfg("sensor.home;Power Dashboard;Auto;Auto;;;power;;solar_entity=sensor.solar,grid_entity=sensor.grid,battery_entity=sensor.battery,battery_soc_entity=sensor.soc,invert_grid,invert_battery");
+  const auto power_config = espcontrol::power::decode_config_v1(power_saved);
+  assert(power_config.home_entity == "sensor.home");
+  assert(power_config.solar_entity == "sensor.solar");
+  assert(power_config.grid_entity == "sensor.grid");
+  assert(power_config.battery_entity == "sensor.battery");
+  assert(power_config.battery_soc_entity == "sensor.soc");
+  assert(power_config.invert_grid && power_config.invert_battery);
+  const auto power_defaults = espcontrol::power::decode_config_v1(parse_cfg(";;;;;;power;;"));
+  assert(power_defaults.home_entity.empty() && power_defaults.solar_entity.empty());
+  assert(power_defaults.grid_entity.empty() && power_defaults.battery_entity.empty());
+  assert(power_defaults.battery_soc_entity.empty());
+  assert(!power_defaults.invert_grid && !power_defaults.invert_battery);
+  assert(power_defaults.installed_components == 15);
+  for (auto color : power_defaults.palette.colors) assert(color == espcontrol::power::NEUTRAL);
+  const auto colored = parse_cfg(";;;;;;power;;rgb=ff8c00..1122aa.000000....ff00ff.,invert_grid");
+  assert(colored.options == "invert_grid,rgb=FF8C00..1122AA.000000....FF00FF");
+  const auto palette = espcontrol::power::decode_config_v1(colored).palette;
+  assert(palette.colors[0] == 0xff8c00 && palette.colors[1] == espcontrol::power::NEUTRAL);
+  assert(palette.colors[2] == 0x1122aa && palette.colors[3] == 0 && palette.colors[7] == 0xff00ff);
+  assert(espcontrol::power::normalize_options("rgb=bad.zzzzzz.FF0088") == "rgb=..FF0088");
+  assert(espcontrol::power::normalize_options("rgb=......").empty());
+  const char *excluded[] = {"exclude_solar", "exclude_home", "exclude_grid", "exclude_battery"};
+  for (unsigned mask=0;mask<16;++mask) {
+    std::string options="grid_entity=sensor.grid";
+    for(unsigned i=0;i<4;++i)if(!(mask&(1u<<i)))options+=std::string(",")+excluded[i];
+    const auto saved=parse_cfg(";;;;;;power;2;"+options);
+    const auto partial=espcontrol::power::decode_config_v1(saved);
+    assert(partial.installed_components==(mask|2)&&partial.home_entity.empty());
+    assert(saved.precision=="2");
+    assert(saved.options==espcontrol::power::normalize_options(options));
+    assert(saved.options.find("exclude_home")==std::string::npos);
+  }
+
   int row_span = 0;
   int col_span = 0;
   grid_token_spans('\0', row_span, col_span);
@@ -1082,6 +1116,8 @@ def main() -> int:
         shutil.copy2(PARSER_HEADER.with_name("sensor_colour_casefold_generated.h"), tmp_path / "sensor_colour_casefold_generated.h")
         shutil.copy2(PARSER_HEADER.with_name("i18n_generated.h"), tmp_path / "i18n_generated.h")
         shutil.copy2(DISPLAY_COLOR_HEADER, tmp_path / "display_color.h")
+        for name in ("power_colors.h", "power_card_config.h", "button_grid_saved_config_power_generated.h"):
+            shutil.copy2(ROOT / "components" / "espcontrol" / name, tmp_path / name)
         shutil.copy2(MEDIA_CONFIG_HEADER, tmp_path / "button_grid_media_config.h")
         shutil.copy2(MEDIA_CONFIG_HEADER.with_name("media_card_mode.h"), tmp_path / "media_card_mode.h")
         shutil.copy2(ROOT / "components" / "espcontrol" / "temperature_unit.h", tmp_path / "temperature_unit.h")
@@ -1114,6 +1150,8 @@ def main() -> int:
         shutil.copy2(CLOCK_BAR_HEADER, tmp_path / "clock_bar.h")
         shutil.copy2(CLOCK_BAR_HEADER.with_name("p4_dashboard_wake.h"), tmp_path / "p4_dashboard_wake.h")
         shutil.copy2(BACKLIGHT_HEADER, tmp_path / "backlight.h")
+        # The parser does not use the LVGL display cover pulled in by backlight.h.
+        (tmp_path / "clock_screen_cover.h").write_text("#pragma once\n", encoding="utf-8")
         shutil.copy2(BACKLIGHT_HEADER.with_name("photo_metadata.h"), tmp_path / "photo_metadata.h")
         shutil.copy2(BACKLIGHT_FADE_HEADER, tmp_path / "backlight_fade.h")
         shutil.copy2(DISPLAY_MODE_CONTROLLER_HEADER, tmp_path / "display_mode_controller.h")
