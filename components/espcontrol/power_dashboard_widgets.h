@@ -30,37 +30,7 @@ inline void power_ring_draw(lv_event_t *event) {
   }
 }
 
-// Grid is on the left of Home, so imports point right. Battery is below
-// Home, so charging points down. Draw these even without a charge sensor.
-inline void power_node_direction(lv_event_t *event) {
-  using espcontrol::power::Status;
-  auto &ui = power_flow_ui();
-  if (!ui.card) return;
-  auto *object = static_cast<lv_obj_t *>(lv_event_get_target(event));
-  const bool grid = object == ui.grid_arrow;
-  const auto status = grid ? ui.grid_status : ui.battery_status;
-  if (status == Status::IDLE || status == Status::UNAVAILABLE) return;
-  lv_area_t box;
-  lv_obj_get_coords(object, &box);
-  const int x = (box.x1 + box.x2)/2, y = (box.y1 + box.y2)/2;
-  const int r = (box.y2-box.y1)/3;
-  const int d = status == Status::CHARGING || status == Status::IMPORTING ? r : -r;
-  lv_draw_line_dsc_t arrow;
-  lv_draw_line_dsc_init(&arrow);
-  arrow.color = lv_obj_get_style_text_color(ui.icons[grid ? 2 : 3], LV_PART_MAIN);
-  if (status == Status::CHARGING) arrow.opa = ui.charge_opacity;
-  arrow.round_start = arrow.round_end = 1;
-  arrow.width = std::max(2,r/4);
-  arrow.p1 = {grid ? x+d : x, grid ? y : y+d};
-  for (int side=-1; side<=1; ++side) {
-    const int wing = side*r*3/4, shaft = side ? d/4 : -d;
-    arrow.p2 = {x+(grid ? shaft : wing), y+(grid ? wing : shaft)};
-    lv_draw_line(lv_event_get_layer(event),&arrow);
-  }
-}
-
-// Use the existing modal loop. Only the small moving dots and charging
-// arrow need repainting, with no timers or callbacks surviving dismissal.
+// The modal loop only repaints moving dots. No timer survives dismissal.
 inline void power_flow_animate(uint32_t now, bool layout = false) {
   auto &ui = power_flow_ui();
   if (!ui.card || ui.tab || !ui.flowing) return;
@@ -87,15 +57,6 @@ inline void power_flow_animate(uint32_t now, bool layout = false) {
     if (opacity != path.opacity) {
       path.opacity = opacity;
       lv_obj_set_style_bg_opa(ui.dots[i], opacity, LV_PART_MAIN);
-    }
-  }
-  if (ui.battery_arrow && ui.battery_status == espcontrol::power::Status::CHARGING) {
-    ui.charge_ms = (ui.charge_ms + step) % 2600;
-    const float t = std::abs(int(ui.charge_ms) - 1300) / 1300.f;
-    const auto opacity = uint8_t(160 + 95 * t * t * (3 - 2 * t));
-    if (opacity != ui.charge_opacity) {
-      ui.charge_opacity = opacity;
-      lv_obj_invalidate(ui.battery_arrow);
     }
   }
 }
