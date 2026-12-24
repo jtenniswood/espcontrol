@@ -1227,8 +1227,11 @@ void source_styles() {
   PageControlModalEnvironment control; PageFanControlModalEnvironment fan;
   PageMediaVolumeModalEnvironment volume; PageMediaControlModalEnvironment media;
   PagePowerModalStyle power;
-  assert(styles.resolve(store,1,token,config,power) && power.font==&child_font &&
-         power.columns==3 && power.rows==3 && power.radius==18);
+  // A tile's active colour is independent of the display-wide flow colour.
+  ParsedCfg power_config;
+  power_config.options="card_active_color=custom,card_on_color=123456";
+  assert(styles.resolve(store,1,token,power_config,power) && power.font==&child_font &&
+         power.columns==3 && power.rows==3 && power.radius==18 && power.flow_color==0x444422);
   PageWeatherModalStyle weather; PageAlarmModalEnvironment alarm;
   PageExpandedImageModalEnvironment image; PageWifiQrModalEnvironment wifi;
   assert(styles.resolve(store,1,token,config,control) && styles.resolve(store,1,token,config,fan) &&
@@ -2932,6 +2935,7 @@ int main(int argc,char** argv) {
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(power) {
+    source_styles();
     power_card_modal_routing();
     shared_power_summaries();
   } else if(light_sliders) {

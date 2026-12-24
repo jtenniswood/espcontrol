@@ -33,7 +33,7 @@ inline void power_ring_draw(lv_event_t *event) {
 // The modal loop only repaints moving dots. No timer survives dismissal.
 inline void power_flow_animate(uint32_t now, bool layout = false) {
   auto &ui = power_flow_ui();
-  if (!ui.card || ui.tab || !ui.flowing) return;
+  if (!ui.card || ui.tab || !ui.active_sources) return;
   const uint32_t elapsed = now - ui.tick;
   if (!layout && elapsed < 33) return;
   ui.tick = now;

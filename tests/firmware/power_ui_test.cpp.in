@@ -308,6 +308,7 @@ int main() {
   PowerCardCtx view;
   auto *card = &view;
   card->label_font = &label_font;
+  card->flow_color = 0x55D5EF; // Use a non-default global On colour.
   card->radius = 8;
   card->card_pad = 12;
   card->has_soc = true;
@@ -400,12 +401,17 @@ int main() {
     const int live_objects=objects;
     for(int update=0;update<8;++update)power_flow_update(card);
     assert(objects==live_objects);
+    // Solar supplies Home and Battery. Uncustomised receivers stay neutral.
     for (size_t i=0; i<7; ++i) {
-      const auto source = i < 3 ? 0 : i < 5 ? 3 : 2;
-      assert(ui.lines[i]->line_color == ui.icons[source]->color);
-      assert(ui.lines[i]->line_color == ui.arrows[i]->line_color);
+      assert(ui.lines[i]->line_color==card->flow_color);
+      assert(ui.arrows[i]->line_color==card->flow_color && ui.dots[i]->bg==card->flow_color);
     }
-    for (auto *icon : ui.icons) assert(icon->color==theme.text_primary);
+    for (size_t i=0; i<4; ++i) {
+      const auto expected = i==0 ? card->flow_color : theme.text_primary;
+      assert(ui.icons[i]->color==expected);
+      drawn_arcs.clear(); send(ui.nodes[i],LV_EVENT_DRAW_MAIN);
+      assert(!drawn_arcs.empty() && drawn_arcs[0].color.full==expected);
+    }
     card->palette=espcontrol::power::Palette::decode("FF8C00..54B7C8.64AD54");
     power_flow_accents(theme);
     assert(ui.icons[0]->color==0xFF8C00 && ui.icons[1]->color==theme.text_primary);
@@ -483,7 +489,9 @@ int main() {
     card->palette={};
     assert(ui.area==area && objects==count && ui.paths[0].points[0].x==point.x);
     theme=old_theme;apply_current_theme();
+    assert(ui.icons[0]->color==card->flow_color && ui.dots[0]->bg==card->flow_color);
     data.disconnect();refresh();assert(ui.status->text=="Unavailable");
+    for (auto *icon : ui.icons) assert(icon->color==theme.text_primary);
     for(auto id: {"sensor.s","sensor.h","sensor.g","sensor.b"})publish(id,"W","unit_of_measurement");
     publish("sensor.s","1500");publish("sensor.h","1000");publish("sensor.g","0");publish("sensor.b","-500");
     {
@@ -790,7 +798,9 @@ int main() {
     for (auto *object : {view_ui.lines[i], view_ui.arrows[i], view_ui.dots[i]})
       assert(!(object->flags & LV_OBJ_FLAG_HIDDEN) == active);
   };
-  assert(view_ui.flowing);
+  assert(view_ui.active_sources==component_bit(Node::SOLAR));
+  assert(view_ui.icons[0]->color==owner->flow_color);
+  assert(view_ui.icons[2]->color==theme.text_primary && view_ui.icons[3]->color==theme.text_primary);
   check_route(Edge::SOLAR_GRID, true);
   check_route(Edge::SOLAR_BATTERY, true);
   check_route(Edge::GRID_HOME, false);
@@ -824,8 +834,22 @@ int main() {
   const auto importing_x = view_ui.dots[5]->x;
   power_flow_animate(4180);
   assert(view_ui.dots[5]->x > importing_x); // Right toward the home.
+  assert(view_ui.active_sources==(component_bit(Node::GRID)|component_bit(Node::BATTERY)));
+  assert(view_ui.icons[0]->color==theme.text_primary && view_ui.icons[1]->color==theme.text_primary);
+  assert(view_ui.icons[2]->color==owner->flow_color && view_ui.icons[3]->color==owner->flow_color);
+  // A single Grid override changes only its routes. Battery still follows On.
+  owner->palette=Palette::decode("..FF8C00");
+  power_flow_accents(theme);
+  assert(view_ui.icons[2]->color==0xFF8C00 && view_ui.dots[5]->bg==0xFF8C00);
+  assert(view_ui.icons[3]->color==owner->flow_color && view_ui.dots[3]->bg==owner->flow_color);
+  owner->calculation=decode_live("1,3280,1620,-1160,-500,72,15",owner->battery_soc);
+  power_flow_update(owner);
+  assert(view_ui.icons[2]->color==0xFF8C00 && view_ui.icons[3]->color==theme.text_primary);
+  assert(view_ui.dots[2]->bg==owner->flow_color); // Export to a customised Grid.
   owner->calculation=decode_live("1,0,0,0,0,72,15",owner->battery_soc);
-  power_flow_update(owner);assert(!view_ui.flowing);
+  power_flow_update(owner);assert(!view_ui.active_sources);
+  assert(view_ui.icons[0]->color==theme.text_primary && view_ui.icons[2]->color==0xFF8C00);
+  owner->palette={};
   power_flow_animate(4250);assert(view_ui.tick==4180&&objects==maximum);
   power_flow_hide();assert(objects==0);
   power_flow_animate(4500);

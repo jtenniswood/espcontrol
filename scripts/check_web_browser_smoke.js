@@ -7798,11 +7798,12 @@ async function assertPowerDashboard(browser, testCase) {
       if (!(await target.isVisible())) await colours.locator(".sp-disclosure-button").first().click();
     };
     const swatches = page.getByRole("group", { name: "Power colour presets" });
-    const neutral = colours.getByRole("button", { name: "Neutral", exact: true });
+    const resetPart = colours.getByRole("button", { name: "Default", exact: true });
     await openColours();
     assert(await target.locator("option[value=water]").isDisabled());
     await target.selectOption("solar");
-    assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+    assert(await colours.getByText(/Active Colour while supplying power/).isVisible());
+    assert.equal(await resetPart.getAttribute("aria-pressed"), "true");
     await swatches.locator("[data-color=FF8C00]").click();
     await target.selectOption("home");
     await swatches.locator("input[type=color]").evaluate(input => {
@@ -7838,8 +7839,8 @@ async function assertPowerDashboard(browser, testCase) {
     await openColours();
     await target.selectOption("home");
     assert.equal(await swatches.locator("input[type=color]").inputValue(), "#77ccaa");
-    await neutral.click();
-    assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+    await resetPart.click();
+    assert.equal(await resetPart.getAttribute("aria-pressed"), "true");
     assert(!(await page.locator("#sp-inp-power-include-solar").isChecked()));
     assert(!(await page.locator("#sp-inp-power-include-battery").isChecked()));
     if (!(await cardSettings.evaluate(el => el.classList.contains("sp-open")))) await cardSettings.locator(".sp-disclosure-button").click();
@@ -7871,11 +7872,11 @@ async function assertPowerDashboard(browser, testCase) {
       assert(!(await target.locator("option[value=water]").isDisabled()));
       await target.selectOption("water");
       await swatches.locator("[data-color='54B7C8']").click();
-      assert.equal(await neutral.getAttribute("aria-pressed"), "false");
+      assert.equal(await resetPart.getAttribute("aria-pressed"), "false");
       await colours.getByRole("button", { name: "Reset colours to defaults" }).click();
-      assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+      assert.equal(await resetPart.getAttribute("aria-pressed"), "true");
       await target.selectOption("solar");
-      assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+      assert.equal(await resetPart.getAttribute("aria-pressed"), "true");
       await source.fill("");
     }
     await save.click();

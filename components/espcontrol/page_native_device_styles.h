@@ -141,6 +141,8 @@ public:
     if (!source(store, page, token) || !profile_.grid || profile_.columns < 1) return false;
     e.display = profile_.display;
     e.font = fonts(page).label;
+    // Flow uses the global On colour, independent of the tile's own active state.
+    e.flow_color = base_palette().on_val;
     e.columns = profile_.columns;
     e.rows = (profile_.slots + e.columns - 1) / e.columns;
     e.gap = lv_obj_get_style_pad_column(profile_.grid, LV_PART_MAIN);
@@ -265,7 +267,7 @@ private:
   PageNativeSourceFonts fonts(PageId page) const {
     return page == 0 ? profile_.root : profile_.child;
   }
-  CardPalette palette(const ParsedCfg &config) const {
+  CardPalette base_palette() const {
     const auto &d = profile_.display;
     CardPalette p;
     p.has_off = p.has_sensor_color = true;
@@ -277,7 +279,10 @@ private:
     p.sensor_val = display_correct_color(current_theme().surface_secondary, d);
     p.surface_sensor_val =
         display_correct_color(current_theme().surface_sensor, d);
-    return card_palette_for_config(p, config, d);
+    return p;
+  }
+  CardPalette palette(const ParsedCfg &config) const {
+    return card_palette_for_config(base_palette(), config, profile_.display);
   }
   template <typename Environment>
   void colors(const ParsedCfg &config, Environment &e) const {
