@@ -106,6 +106,9 @@ class CardAssetService {
   }
   esp_err_t erase(const std::string &id) { return store_.erase(id); }
 
+  bool has_rgb565_cache(const std::string &id, uint32_t source_crc32, uint16_t width, uint16_t height) {
+    return store_.has_rgb565_cache(id, source_crc32, width, height);
+  }
   bool read_rgb565_cache(const std::string &id, uint32_t source_crc32,
                          uint16_t width, uint16_t height, uint8_t *buffer,
                          size_t size) {

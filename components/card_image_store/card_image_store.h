@@ -98,6 +98,7 @@ class CardImageStore {
   void cancel_erase(const std::string &id);
   esp_err_t erase(const std::string &id);
 
+  bool has_rgb565_cache(const std::string &id, uint32_t source_crc32, uint16_t width, uint16_t height);
   bool read_rgb565_cache(const std::string &id, uint32_t source_crc32,
                          uint16_t width, uint16_t height, uint8_t *buffer,
                          size_t size);
@@ -199,7 +200,7 @@ class CardImageStore {
                         uint16_t width, uint16_t height) const;
   int find_ram_cache_index_(const std::string &id, uint32_t source_crc32,
                             uint16_t width, uint16_t height) const;
-  void remember_rgb565_cache_(const std::string &id, uint32_t source_crc32,
+  bool remember_rgb565_cache_(const std::string &id, uint32_t source_crc32,
                               uint16_t width, uint16_t height,
                               const uint8_t *buffer, size_t size);
   void erase_ram_caches_for_id_(const std::string &id);

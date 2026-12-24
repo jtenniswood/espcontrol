@@ -78,6 +78,7 @@ FakeAssetPersistence persistence;
 struct FakeFlash {
   esp_partition_t partition{PARTITION_SIZE};
   std::vector<uint8_t> bytes = std::vector<uint8_t>(PARTITION_SIZE, 0xFF);
+  size_t writes{0}, erases{0};
   std::optional<size_t> fail_write_at;
   std::optional<size_t> fail_erase_at;
 
@@ -993,6 +994,35 @@ void test_cache_is_confined_to_disposable_region() {
   expect(offset >= cache_start, "cache record must stay inside the disposable region");
 }
 
+void test_cache_overflow_does_not_churn_flash() {
+  flash.reset();
+  TestCardImageStore store;
+  const auto first = upload(store);
+  const auto other = upload(store);
+  constexpr uint16_t side = 400;
+  std::vector<uint8_t> pixels(side * side * 2, 0x36);
+  expect(!store.has_rgb565_cache(first.id, first.crc32, side, side), "cold cache needs no frame allocation");
+  expect(store.write_rgb565_cache(first.id, first.crc32, side, side, pixels.data(), pixels.size()) == ESP_OK,
+         "first large card should fit in flash");
+  const size_t writes = flash.writes, erases = flash.erases;
+  // Two 320 KB frames cannot fit together. A 720 KB frame cannot fit at all.
+  for (uint16_t width : {400, 900}) {
+    pixels.assign(width * side * 2, 0x45);
+    expect(store.write_rgb565_cache(other.id, other.crc32, width, side, pixels.data(), pixels.size()) == ESP_OK,
+           "overflow frame should be retained in bounded PSRAM");
+    expect(store.has_rgb565_cache(other.id, other.crc32, width, side), "probe finds RAM-only frames");
+    std::vector<uint8_t> readback(pixels.size());
+    expect(store.read_rgb565_cache(other.id, other.crc32, width, side, readback.data(), readback.size()) &&
+           readback == pixels, "overflow frame should be reusable");
+  }
+  expect(flash.writes == writes && flash.erases == erases, "overflow must not erase or rewrite flash");
+  TestCardImageStore rebooted;
+  expect(rebooted.has_rgb565_cache(first.id, first.crc32, side, side), "original cached frame survives reboot");
+  expect(!rebooted.has_rgb565_cache(other.id, other.crc32, side, side), "RAM-only frame is transient");
+  expect(store.erase(other.id) == ESP_OK && !store.has_rgb565_cache(other.id, other.crc32, side, side),
+         "deleting the source must drop RAM-only frames too");
+}
+
 void test_cache_releases_ram_on_store_destruction() {
   flash.reset();
   const auto before = heap_caps_outstanding_allocations;
@@ -1151,6 +1181,7 @@ esp_err_t esp_partition_read(const esp_partition_t *, size_t offset,
 
 esp_err_t esp_partition_write(const esp_partition_t *, size_t offset,
                               const void *source, size_t size) {
+  ++flash.writes;
   if (flash.fail_write_at && offset == *flash.fail_write_at) return ESP_FAIL;
   if (offset > flash.bytes.size() || size > flash.bytes.size() - offset) return ESP_FAIL;
   const auto *input = static_cast<const uint8_t *>(source);
@@ -1163,6 +1194,7 @@ esp_err_t esp_partition_write(const esp_partition_t *, size_t offset,
 
 esp_err_t esp_partition_erase_range(const esp_partition_t *, size_t offset,
                                     size_t size) {
+  ++flash.erases;
   if (flash.fail_erase_at && offset == *flash.fail_erase_at) return ESP_FAIL;
   if (offset % CARD_IMAGE_FLASH_SECTOR_SIZE != 0 ||
       size % CARD_IMAGE_FLASH_SECTOR_SIZE != 0 ||
@@ -1224,6 +1256,7 @@ int main() {
   test_recovered_index_stays_ahead_of_surviving_slot();
   test_corrupt_image_payload_is_rejected();
   test_cache_is_confined_to_disposable_region();
+  test_cache_overflow_does_not_churn_flash();
   test_cache_releases_ram_on_store_destruction();
   test_cache_requires_its_source_image();
   test_upload_evicts_cache_when_index_is_full();

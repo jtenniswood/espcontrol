@@ -228,13 +228,16 @@ void card_background_request_download(CardBackgroundImageCtx *ctx) {
   }
   state.source_crc32 = info.crc32;
   size_t cached_size = static_cast<size_t>(width) * height * 2;
-  bool cache_started = ctx->image->request_update_rgb565_frame(
-      ctx->url, width, height, [assets, ctx, width, height](uint8_t *buffer, size_t size) {
-        const auto &current = card_background_state(ctx);
-        return assets->read_rgb565_cache(current.id, current.source_crc32,
-                                         static_cast<uint16_t>(width), static_cast<uint16_t>(height),
-                                         buffer, size);
-      });
+  // Probe metadata before allocating a full frame on a cold cache. The
+  // loader still validates the data if it changes between probe and read.
+  bool cache_started = assets->has_rgb565_cache(state.id, state.source_crc32, width, height) &&
+      ctx->image->request_update_rgb565_frame(
+          ctx->url, width, height, [assets, ctx, width, height](uint8_t *buffer, size_t size) {
+            const auto &current = card_background_state(ctx);
+            return assets->read_rgb565_cache(current.id, current.source_crc32,
+                                             static_cast<uint16_t>(width), static_cast<uint16_t>(height),
+                                             buffer, size);
+          });
   if (cache_started) {
     ESP_LOGI("card_background", "Loaded device-sized card background cache: %s (%zu bytes)",
              state.id.c_str(), cached_size);
@@ -355,23 +358,15 @@ bool card_background_reveal_ready_widgets() {
   }
 
   bool revealed = false;
-  for (const auto &ref : card_background_widget_refs()) {
-    if (!card_background_widget_on_page(ref.btn, page) || !ref.widget) continue;
-    bool ready = false;
-    for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS && !ready; i++) {
-      CardBackgroundImageCtx *candidate = &card_background_image_contexts()[i];
-      const auto &state = card_background_state(candidate);
-      if (!state.active || !state.ready) continue;
-      for (const auto &binding : candidate->bindings) {
-        if (binding.active && binding.widget == ref.widget) {
-          ready = true;
-          break;
-        }
-      }
-    }
-    if (ready && lv_obj_has_flag(ref.widget, LV_OBJ_FLAG_HIDDEN)) {
-      lv_obj_clear_flag(ref.widget, LV_OBJ_FLAG_HIDDEN);
-      if (ref.btn) lv_obj_invalidate(ref.btn);
+  auto &runtime = card_background_runtime();
+  for (size_t i = 0; i < runtime.controller.capacity(); ++i) {
+    const auto &state = runtime.controller.resource(i);
+    if (!state.active || !state.ready) continue;
+    for (const auto &binding : runtime.contexts[i].bindings) {
+      if (!binding.active || !binding.widget || !lv_obj_has_flag(binding.widget, LV_OBJ_FLAG_HIDDEN) ||
+          !card_background_widget_on_page(binding.btn, page)) continue;
+      lv_obj_clear_flag(binding.widget, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_invalidate(binding.btn);
       revealed = true;
     }
   }
@@ -826,6 +821,34 @@ void apply_image(BtnSlot &s, const ParsedCfg &p,
   move_content_foreground(s);
 }
 
+void card_background_detach_widget(lv_obj_t *widget) {
+  // LVGL retains the image descriptor until explicitly detached. The last
+  // binding can release it immediately, including during native page reuse.
+  image_card_clear_widget_source(widget);
+  auto *contexts = card_background_image_contexts();
+  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; ++i) {
+    auto *ctx = &contexts[i];
+    if (!card_background_state(ctx).active) continue;
+    for (auto &binding : ctx->bindings) {
+      if (!binding.active || binding.widget != widget) continue;
+      binding = {};
+      card_background_controller().remove_binding(static_cast<size_t>(i));
+      card_background_deactivate_if_unused(ctx);
+      break;
+    }
+  }
+}
+
+void card_background_remove_widget(BtnSlot &s, lv_obj_t *existing_widget) {
+  card_background_detach_widget(existing_widget);
+  card_background_unregister_widget(existing_widget);
+  lv_obj_del(existing_widget);
+  image_card_delete_label_shadow(s.icon_lbl, s.btn);
+  image_card_delete_label_shadow(s.text_lbl, s.btn);
+  image_card_delete_label_shadow(s.subpage_lbl, s.btn);
+  card_background_unbind_text_tree(s.btn);
+}
+
 void sync_image(BtnSlot &s, const ParsedCfg &p,
                                        const GridConfig &cfg) {
   if (!s.btn) return;
@@ -848,27 +871,7 @@ void sync_image(BtnSlot &s, const ParsedCfg &p,
     return;
   }
 
-  if (existing_widget) {
-    CardBackgroundImageCtx *contexts = card_background_image_contexts();
-    for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
-      for (auto &binding : contexts[i].bindings) {
-        if (!binding.active || binding.widget != existing_widget) continue;
-        binding.active = false;
-        binding.btn = nullptr;
-        binding.widget = nullptr;
-        card_background_controller().remove_binding(static_cast<size_t>(i));
-      }
-      card_background_deactivate_if_unused(&contexts[i]);
-    }
-    card_background_unregister_widget(existing_widget);
-    image_card_clear_widget_source(existing_widget);
-    lv_obj_del(existing_widget);
-    image_card_delete_label_shadow(s.icon_lbl, s.btn);
-    image_card_delete_label_shadow(s.text_lbl, s.btn);
-    image_card_delete_label_shadow(s.subpage_lbl, s.btn);
-    card_background_unbind_text_tree(s.btn);
-  }
-
+  if (existing_widget) card_background_remove_widget(s, existing_widget);
   if (!desired_id.empty()) apply_image(s, p, cfg);
 }
 
@@ -883,24 +886,7 @@ void clear_image(BtnSlot &s) {
   }
   if (!existing_widget) return;
 
-  CardBackgroundImageCtx *contexts = card_background_image_contexts();
-  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
-    for (auto &binding : contexts[i].bindings) {
-      if (!binding.active || binding.widget != existing_widget) continue;
-      binding.active = false;
-      binding.btn = nullptr;
-      binding.widget = nullptr;
-      card_background_controller().remove_binding(static_cast<size_t>(i));
-    }
-    card_background_deactivate_if_unused(&contexts[i]);
-  }
-  card_background_unregister_widget(existing_widget);
-  image_card_clear_widget_source(existing_widget);
-  lv_obj_del(existing_widget);
-  image_card_delete_label_shadow(s.icon_lbl, s.btn);
-  image_card_delete_label_shadow(s.text_lbl, s.btn);
-  image_card_delete_label_shadow(s.subpage_lbl, s.btn);
-  card_background_unbind_text_tree(s.btn);
+  card_background_remove_widget(s, existing_widget);
 }
 
 }  // namespace espcontrol::card_background

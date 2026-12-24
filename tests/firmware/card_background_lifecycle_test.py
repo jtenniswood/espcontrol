@@ -72,12 +72,23 @@ void card_background_handle_download_error(CardBackgroundImageCtx *){++failed;}
 '''
 text = (root / 'components/espcontrol/card_background_rendering.cpp').read_text()
 text = re.sub(r'^(bool|void) (card_background_|refresh_card_background_image)', r'inline \1 \2', text, flags=re.M)
-for name in ('card_background_runtime_shutdown', 'card_background_bind_callbacks', 'card_background_move_binding_to_size', 'refresh_card_background_image'):
+for name in ('card_background_detach_widget', 'card_background_runtime_shutdown', 'card_background_bind_callbacks', 'card_background_move_binding_to_size', 'refresh_card_background_image'):
     line, code = definition(text, name)
     source += f'\n#line {line} "card_background_rendering.cpp"\n{code}\n'
 source += r'''
 int main(){
  GridConfig config;
+ {
+  runtime=CardBackgroundRuntimeState{};states[0]=State{};states[1].active=false;
+  Image image;lv_obj_t first,second,left,right;
+  widgets={&left,&right};left.source=right.source=&image;
+  auto *ctx=&runtime.contexts[0];ctx->image=&image;
+  ctx->bindings[0]={&first,&left,true};ctx->bindings[1]={&second,&right,true};
+  card_background_detach_widget(&left);
+  assert(!left.source && left.hidden && right.source==&image && image.releases==0);
+  card_background_detach_widget(&right);
+  assert(!right.source && right.hidden && image.releases==1);
+ }
  for(bool ready:{false,true}){
   runtime=CardBackgroundRuntimeState{};states[0]=State{};states[1]=State{};states[1].ready=ready;
   Image old_image,new_image;lv_obj_t button,widget;

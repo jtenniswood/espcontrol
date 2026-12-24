@@ -785,14 +785,14 @@ int CardImageStore::find_ram_cache_index_(const std::string &id, uint32_t source
   return -1;
 }
 
-void CardImageStore::remember_rgb565_cache_(const std::string &id, uint32_t source_crc32,
+bool CardImageStore::remember_rgb565_cache_(const std::string &id, uint32_t source_crc32,
                                              uint16_t width, uint16_t height,
                                              const uint8_t *buffer, size_t size) {
-  if (buffer == nullptr || size == 0 || size > CARD_IMAGE_RAM_CACHE_MAX_BYTES) return;
+  if (buffer == nullptr || size == 0 || size > CARD_IMAGE_RAM_CACHE_MAX_BYTES) return false;
   int existing = this->find_ram_cache_index_(id, source_crc32, width, height);
   if (existing >= 0) {
     this->ram_caches_[existing].last_used = ++this->ram_cache_clock_;
-    return;
+    return true;
   }
   while (!this->ram_caches_.empty() &&
          this->ram_cache_bytes_ + size > CARD_IMAGE_RAM_CACHE_MAX_BYTES) {
@@ -805,11 +805,12 @@ void CardImageStore::remember_rgb565_cache_(const std::string &id, uint32_t sour
     this->ram_caches_.erase(oldest);
   }
   auto *copy = static_cast<uint8_t *>(heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
-  if (copy == nullptr) return;
+  if (copy == nullptr) return false;
   memcpy(copy, buffer, size);
   this->ram_caches_.push_back(
       {id, source_crc32, width, height, copy, size, ++this->ram_cache_clock_});
   this->ram_cache_bytes_ += size;
+  return true;
 }
 
 void CardImageStore::erase_ram_caches_for_id_(const std::string &id) {
@@ -836,6 +837,14 @@ void CardImageStore::erase_caches_for_id_(const std::string &id) {
     esp_partition_erase_range(this->partition_(), it->offset, record_size(it->size));
     it = this->caches_.erase(it);
   }
+}
+
+bool CardImageStore::has_rgb565_cache(const std::string &id, uint32_t source_crc32,
+                                      uint16_t width, uint16_t height) {
+  LockGuard lock(this);
+  this->ensure_index_();
+  return this->find_ram_cache_index_(id, source_crc32, width, height) >= 0 ||
+         this->find_cache_index_(id, source_crc32, width, height) >= 0;
 }
 
 bool CardImageStore::read_rgb565_cache(const std::string &id, uint32_t source_crc32,
@@ -897,18 +906,17 @@ esp_err_t CardImageStore::write_rgb565_cache(const std::string &id, uint32_t sou
   }
   if (removed_stale_cache && !this->persist_index_()) return ESP_FAIL;
 
-  int offset = this->find_empty_offset_(size, true);
-  while (offset < 0 && !this->caches_.empty()) {
-    const auto evicted = this->caches_.front();
-    ESP_LOGI(TAG, "Evicting rebuildable RGB565 cache for %s to free image space", evicted.id.c_str());
-    esp_err_t erase_err = esp_partition_erase_range(
-        this->partition_(), evicted.offset, record_size(evicted.size));
-    if (erase_err != ESP_OK) return erase_err;
-    this->caches_.erase(this->caches_.begin());
-    if (!this->persist_index_()) return ESP_FAIL;
-    offset = this->find_empty_offset_(size, true);
+  // A full page can exceed the flash cache. Cycling through such a page
+  // must not erase other frames and rewrite the journal on every visit.
+  // Only original uploads may evict valid flash entries. Overflow frames
+  // can still use the bounded PSRAM cache until the next reboot.
+  const bool index_full = this->images_.size() + this->caches_.size() +
+                          this->upload_reservations_.size() >= CARD_IMAGE_INDEX_MAX_RECORDS;
+  const int offset = index_full ? -1 : this->find_empty_offset_(size, true);
+  if (offset < 0) {
+    return this->remember_rgb565_cache_(id, source_crc32, width, height, buffer, size)
+               ? ESP_OK : ESP_ERR_NO_MEM;
   }
-  if (offset < 0) return ESP_ERR_NO_MEM;
   size_t stored_size = record_size(size);
   esp_err_t err = esp_partition_erase_range(this->partition_(), offset, stored_size);
   if (err == ESP_OK) {
