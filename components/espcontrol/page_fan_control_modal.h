@@ -80,7 +80,7 @@ struct PageFanControlModalFamily {
     return fan_control_card_title(ctx);
   }
   static void cancel(Context* ctx) {
-    ctx->dragging_speed = ctx->updating_speed = false;
+    ctx->dragging_speed = false;
   }
 };
 using PageFanControlModalPort = PageLegacyModalPort<PageFanControlModalFamily>;

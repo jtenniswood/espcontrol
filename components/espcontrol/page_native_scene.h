@@ -1269,6 +1269,8 @@ private:
     if (kind == PageCardCommandKind::MEDIA_SEEK)
       s.view_.preview_seek(t, {s.connection_generation(), v.write_revision},
                            v.integer, v.number);
+    if (kind == PageCardCommandKind::PERCENT || kind == PageCardCommandKind::TEMPERATURE)
+      s.view_.preview_light_slider(t, v.integer);
     if (kind == PageCardCommandKind::DEVICE_ACTION)
       s.view_.preview_device(t, s.connection_generation(), v.write_revision);
   }

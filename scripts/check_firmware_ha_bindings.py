@@ -5700,7 +5700,7 @@ def run_self_test() -> int:
     expect_media_card_availability_errors(
         "media progress remains guarded",
         "inline void media_control_refresh_progress(MediaControlCtx *ctx) {\n"
-        "  media_control_apply_availability(ui.progress_slider, ui.progress_slider, has_duration);\n"
+        "  media_control_apply_availability(ui.progress_slider.track, ui.progress_slider.track, has_duration);\n"
         "}\n",
         (),
     )
