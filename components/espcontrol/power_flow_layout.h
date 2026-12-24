@@ -97,7 +97,6 @@ struct FlowGeometry {
   std::array<std::array<Point, 3>, 4> ports{};
   std::array<FlowPath, 7> paths{}; // Start, tangent entry, tangent exit, end
   std::array<FlowArc, 7> arcs{}; // Native clockwise sector; reversal shares it
-  std::array<std::array<Point, 3>, 7> heads{};
   double scale = 1;
   double envelope_width = 0, envelope_height = 0, radial_distance = 0, port_spacing = 0;
   double side_envelope_width = 0, side_envelope_height = 0;
@@ -150,7 +149,7 @@ inline FlowGeometry flow_geometry(int width, int height, FlowFamily family,
     if (shared_envelopes) dx = dy = out.radial_distance = std::min(dx, dy);
   } else if (shared_envelopes) {
     // Width follows bounded native text; height follows the three-row stack.
-    // Leave a 32 px elbow and an arrowhead-length tangent on BOTH axes with
+    // Leave a 32 px elbow and a short straight tangent on both axes with
     // one common radial distance. Do not spend caption width on empty height.
     const double reserve = gap + port + 32 + 11 * out.scale;
     const double maximum_width = std::floor(std::min(width / 2.0 - reserve,
@@ -216,14 +215,7 @@ inline FlowGeometry flow_geometry(int width, int height, FlowFamily family,
   bend(4, out.ports[3][0], out.ports[2][2], -1, false);
   out.paths[5] = straight(out.ports[2][1], out.ports[1][1]);
   std::reverse_copy(out.paths[4].begin(), out.paths[4].end(), out.paths[6].begin());
-  out.arcs[6] = out.arcs[4]; // Identical sector, opposite traversal/arrowhead.
-  const std::array<Point, 7> directions = {{{1,0}, {0,1}, {-1,0}, {1,0}, {-1,0}, {1,0}, {0,1}}};
-  for (size_t i = 0; i < 7; ++i) {
-    const Point end = out.paths[i].back(), dir = directions[i];
-    const Point base{end.x - dir.x * 11 * out.scale, end.y - dir.y * 11 * out.scale};
-    out.heads[i] = {{{base.x - dir.y * 5.5 * out.scale, base.y + dir.x * 5.5 * out.scale}, end,
-                     {base.x + dir.y * 5.5 * out.scale, base.y - dir.x * 5.5 * out.scale}}};
-  }
+  out.arcs[6] = out.arcs[4]; // Identical sector, opposite traversal.
   return out;
 }
 } // namespace espcontrol::power

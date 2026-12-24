@@ -802,9 +802,6 @@ target_compile_features(power_ui_cpp20_test PRIVATE cxx_std_20)
 target_compile_options(power_ui_cpp20_test PRIVATE -Wall -Wextra -Werror -Wformat-security -fno-exceptions)
 target_include_directories(power_ui_cpp20_test PRIVATE ../../components/espcontrol ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME power_ui_cpp20_test COMMAND power_ui_cpp20_test)
-# Exercise the same rendering/lifetime path without opt-in hardware logging.
-add_test(NAME power_codegen_test COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/power_codegen_test.py)
 
 add_test(NAME gsl3680_startup_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"

@@ -56,8 +56,6 @@ struct lv_obj_t {
   const lv_coord_t *columns=nullptr,*rows=nullptr;
   int x=0,y=0,w=140,h=16,flags=0,state=0,max_h=32767,max_w=32767,mode=0,flex=0,pad_bottom=0,pad_column=0,cross=0;
   uint32_t color=0xffffff,bg=0x313131,line_color=0,pressed_bg=0xff8c00,checked_bg=0xff8c00,pressed_text=0xffffff,checked_text=0xffffff;
-  const lv_point_precise_t *points=nullptr;
-  size_t point_count=0;
   void *userdata=nullptr;
   lv_obj_t *parent=nullptr;
   std::vector<lv_obj_t*> children;
@@ -78,7 +76,6 @@ void apply_grid_card_corners(lv_obj_t *o,int radius,bool continuous){o->radius=r
 bool card_uses_continuous_corners(lv_obj_t *o){return o->continuous;}
 void lv_obj_set_style_shadow_width(lv_obj_t*,int,int){}
 lv_obj_t *lv_label_create(lv_obj_t *p){return lv_obj_create(p);}
-lv_obj_t *lv_line_create(lv_obj_t *p){return lv_obj_create(p);}
 lv_obj_t *loaded_screen=nullptr;
 void lv_scr_load_anim(lv_obj_t *s,int,int,int,bool){loaded_screen=s;}
 void refresh_visible_image_cards(){}
@@ -188,12 +185,10 @@ void lv_obj_move_foreground(lv_obj_t*){}
 void lv_obj_remove_style_all(lv_obj_t*){}
 void lv_obj_set_style_text_align(lv_obj_t*,int,int){}
 void lv_obj_set_style_line_width(lv_obj_t *o,int width,int){o->line_width=width;}
-void lv_obj_set_style_line_rounded(lv_obj_t*,bool,int){}
 void lv_obj_set_style_line_color(lv_obj_t *o,lv_color_t c,int){o->line_color=c.full;}
 void lv_obj_set_flex_flow(lv_obj_t *o,int f){o->flex=f;}
 void lv_obj_set_flex_grow(lv_obj_t*,int){}
 void lv_obj_set_flex_align(lv_obj_t *o,int,int,int){o->flex_center=true;}
-void lv_line_set_points(lv_obj_t *o,const lv_point_precise_t *p,size_t n){o->points=p;o->point_count=n;}
 struct lv_layer_t {};
 struct lv_area_t {int x1,y1,x2,y2;};
 struct lv_draw_line_dsc_t {struct {lv_layer_t *layer=nullptr;} base;lv_point_precise_t p1{},p2{};lv_color_t color{};int width=2,opa=255;bool round_start=false,round_end=false;};
@@ -332,7 +327,7 @@ int main() {
   label_font.line_height=35;small_font.line_height=30;
   frame.sw=480;frame.sh=800;frame.panel_w=472;frame.panel_h=750;
   power_flow_open(card);
-  assert(power_flow_ui().soc->font==&small_font);
+  assert(power_flow_ui().status->font==&small_font);
 
   control_modal_force_close_active();label_font.line_height=16;small_font.line_height=12;
   // The native mask belongs only to the childless background; foregrounds
@@ -381,7 +376,7 @@ int main() {
         if(radial<0)radial=d;else assert(std::abs(d-radial)<=1);
       }
       for(size_t i=0;i<4;++i){
-        assert(ui.nodes[i]->children.size()==(i==3?3:2));
+        assert(ui.nodes[i]->children.size()==2);
         assert(ui.icons[i]->font==&icon_font&&ui.values[i]->mode==LV_LABEL_LONG_CLIP);
       }
       for(size_t i:{0,2,3,4})assert(ui.paths[i].arc.radius==32);
@@ -398,17 +393,19 @@ int main() {
     }
 
     assert(ui.icons[0]->text==find_icon("Sun"));
+    assert(ui.area->children.size()==14); // One stroke and one moving dot per route.
     const int live_objects=objects;
     for(int update=0;update<8;++update)power_flow_update(card);
     assert(objects==live_objects);
-    // Solar supplies Home and Battery. Uncustomised receivers stay neutral.
+    // Solar supplies Home and Battery. Only Grid reads zero.
     for (size_t i=0; i<7; ++i) {
       assert(ui.lines[i]->line_color==card->flow_color);
-      assert(ui.arrows[i]->line_color==card->flow_color && ui.dots[i]->bg==card->flow_color);
+      assert(ui.dots[i]->bg==card->flow_color);
     }
     for (size_t i=0; i<4; ++i) {
-      const auto expected = i==0 ? card->flow_color : theme.text_primary;
+      const auto expected = i==0 ? card->flow_color : i==2 ? theme.text_muted : theme.text_primary;
       assert(ui.icons[i]->color==expected);
+      assert(ui.values[i]->color==(i==2 ? theme.text_muted : theme.text_primary));
       drawn_arcs.clear(); send(ui.nodes[i],LV_EVENT_DRAW_MAIN);
       assert(!drawn_arcs.empty() && drawn_arcs[0].color.full==expected);
     }
@@ -417,10 +414,17 @@ int main() {
     assert(ui.icons[0]->color==0xFF8C00 && ui.icons[1]->color==theme.text_primary);
     for (size_t i=0;i<7;++i) {
       const auto source = i < 3 ? 0 : i < 5 ? 3 : 2;
-      const auto expected=ui.icons[source]->color;
-      assert(ui.lines[i]->line_color==expected && ui.arrows[i]->line_color==expected);
+      const auto expected=card->palette.colors[source];
+      assert(ui.lines[i]->line_color==expected);
       assert(ui.dots[i]->bg==expected);
     }
+    assert(ui.icons[2]->color==theme.text_muted);
+    publish("sensor.g","-0.49");
+    assert(ui.values[2]->text=="0 W" && ui.icons[2]->color==theme.text_muted);
+    publish("sensor.g","-0.5");
+    assert(ui.values[2]->text=="1 W" && ui.icons[2]->color==0x54B7C8);
+    assert(ui.values[2]->color==theme.text_primary);
+    publish("sensor.g","0");
     drawn_lines.clear();drawn_arcs.clear();send(ui.lines[0],LV_EVENT_DRAW_MAIN);
     assert(drawn_lines.size()==2&&drawn_arcs.size()==1);
     assert(drawn_arcs[0].end_angle-drawn_arcs[0].start_angle==90);
@@ -430,6 +434,7 @@ int main() {
     assert(drawn_lines[0].width%2==0&&drawn_arcs[0].color.full==ui.icons[0]->color);
     drawn_lines.clear();drawn_arcs.clear();send(ui.lines[1],LV_EVENT_DRAW_MAIN);
     assert(drawn_lines.size()==1&&drawn_arcs.empty());
+    assert(drawn_lines[0].round_start&&drawn_lines[0].round_end);
     auto saved=ui.paths[0];ui.paths[0].arc.radius=0;
     ui.paths[0].points[1]=ui.paths[0].points[2]={10,30};
     ui.paths[0].points[0]={10,10};ui.paths[0].points[3]={30,30};
@@ -437,7 +442,6 @@ int main() {
     assert(drawn_lines.size()==2&&drawn_arcs.empty());
     assert(drawn_lines[0].p1.x==drawn_lines[0].p2.x&&drawn_lines[1].p1.y==drawn_lines[1].p2.y);
     ui.paths[0]=saved;
-    assert(ui.soc->color==theme.text_muted&&ui.soc->mode==LV_LABEL_LONG_CLIP);
     assert(ui.values[3]->text=="500 W");
     // Hardware regression: labels must not inherit dashboard/diagram/area draw
     // frames. Assert the actual production parent chain and resolved bounds.
@@ -474,7 +478,7 @@ int main() {
     }
     assert(sizeof(PowerFlowUi)<=2304); // fixed storage, no extra LVGL objects
     auto *area=ui.area;const int count=objects;const auto point=ui.paths[0].points[0];
-    assert(count<=71); // All four nodes share the same shallow icon layout.
+    assert(count<=63); // Four single-value circles, seven strokes and seven dots.
     publish("sensor.s","unknown");assert(ui.lines[0]->flags&LV_OBJ_FLAG_HIDDEN);assert(ui.values[1]->text=="1 kW");
     assert(ui.status->text=="Unavailable");
     publish("sensor.s","900");assert(ui.status->text=="Inconsistent readings");
@@ -483,9 +487,11 @@ int main() {
     theme.background = 0xe3e3e3;
     theme.surface_sensor = 0xf5f5f5;
     theme.text_primary = 0x333333;
+    theme.text_muted = 0x606060;
     apply_current_theme();
     assert(ui.icons[0]->color!=0xFF8C00 && ui.icons[1]->color==theme.text_primary);
-    assert(ui.lines[5]->line_color==ui.icons[2]->color);
+    assert(ui.icons[2]->color==theme.text_muted && ui.values[2]->color==theme.text_muted);
+    assert(ui.lines[5]->line_color==ui.dots[5]->bg && ui.lines[5]->line_color!=theme.text_muted);
     card->palette={};
     assert(ui.area==area && objects==count && ui.paths[0].points[0].x==point.x);
     theme=old_theme;apply_current_theme();
@@ -512,14 +518,14 @@ int main() {
         if(chip){
           assert(std::abs(2*ui.status->x+ui.status->w-(2*ui.area->x+ui.area->w))<=1);
           assert(std::abs(2*ui.status->y+ui.status->h-(2*ui.area->y+ui.area->h))<=1);
-          assert(ui.status->font==ui.soc->font);
+          assert(ui.status->font==&small_font);
           assert(ui.status->color==theme.text_muted&&ui.status->bg==theme.surface_primary);
           assert(ui.status->bg_opacity==LV_OPA_COVER&&ui.status->mode==LV_LABEL_LONG_WRAP);
           assert(!(ui.status->flags&LV_OBJ_FLAG_CLICKABLE)&&ui.status->parent==ui.shell.panel);
           for(size_t edge=0;edge<7;++edge){
             assert(!card->calculation.edge_active(static_cast<Edge>(edge)));
             assert(ui.lines[edge]->flags&LV_OBJ_FLAG_HIDDEN);
-            assert(ui.arrows[edge]->flags&LV_OBJ_FLAG_HIDDEN);
+            assert(ui.dots[edge]->flags&LV_OBJ_FLAG_HIDDEN);
           }
         }else assert(!(ui.lines[5]->flags&LV_OBJ_FLAG_HIDDEN));
       }
@@ -585,7 +591,7 @@ int main() {
       assert(ui.back_slot.text_lbl->text==espcontrol_i18n("Back"));
       publish("sensor.b","-35000");publish("sensor.g","-1042");publish("sensor.soc","78");publish("sensor.soc","%","unit_of_measurement");
       power_flow_layout();lv_obj_update_layout(ui.dashboard);
-      assert(ui.values[3]->text=="35 kW"&&ui.sidebar[3].sensor_lbl->text=="35"&&ui.sidebar[3].unit_lbl->text=="kW");
+      assert(ui.values[3]->text=="78%"&&ui.sidebar[3].sensor_lbl->text=="35"&&ui.sidebar[3].unit_lbl->text=="kW");
       assert(ui.sidebar[2].sensor_lbl->text=="1.04"&&ui.sidebar[2].unit_lbl->text=="kW");
       data.model.set_polarity({true,true});refresh();
       assert(ui.values[2]->text=="1.04 kW"&&ui.sidebar[3].sensor_lbl->text=="35");
@@ -629,8 +635,10 @@ int main() {
         ui.back_area->state=0;send(ui.back_area,LV_EVENT_RELEASED);
       }
       theme=saved_theme;auto binding=refreshes.at(ui.diagram);binding.first(binding.second,theme);
-      const int count=objects;assert(count<=120&&sizeof(PowerFlowUi)<=2304);
-      publish("sensor.soc","unavailable");publish("sensor.b","unavailable");
+      const int count=objects;assert(count<=112&&sizeof(PowerFlowUi)<=2304);
+      publish("sensor.soc","unavailable");
+      assert(ui.values[3]->text=="35 kW");
+      publish("sensor.b","unavailable");
       assert(ui.sidebar[3].secondary_lbl->text==espcontrol_i18n("Unavailable"));
       assert(ui.values[3]->text=="—"&&ui.sidebar[3].sensor_lbl->text=="--"&&ui.sidebar[3].unit_lbl->text.empty());
       power_flow_layout();assert(objects==count);
@@ -670,9 +678,9 @@ int main() {
     for (size_t i=0;i<4;++i)
       assert(bool(ui.nodes[i]->flags&LV_OBJ_FLAG_HIDDEN)==!(mask&(1<<i)));
     publish("sensor.h","0");publish("sensor.h","W","unit_of_measurement");
-    assert(ui.values[1]->text=="0 W");
+    assert(ui.values[1]->text=="0 W" && ui.values[1]->color==theme.text_muted);
     publish("sensor.h","unavailable");
-    assert(ui.values[1]->text=="—");
+    assert(ui.values[1]->text=="—" && ui.values[1]->color==theme.text_primary);
     for(auto *line:ui.lines)assert(line->flags&LV_OBJ_FLAG_HIDDEN);
     power_flow_hide();assert(objects==0);
   }
@@ -700,11 +708,10 @@ int main() {
     owner->battery_soc={78,espcontrol::power::ReadingValidity::VALID};
     power_flow_update(owner);
     for(size_t i=0;i<4;++i){
-      assert(missing_ui.values[i]->text=="—");
+      assert(missing_ui.values[i]->text==(i==3 ? "78%" : "—"));
       assert(owner->calculation.nodes[i].validity==validity);
-
     }
-    assert(missing_ui.soc->text=="78%"&&objects==missing_objects);
+    assert(objects==missing_objects);
   }
   power_flow_hide();
   assert(objects==0);
@@ -795,10 +802,22 @@ int main() {
   power_flow_update(owner);
   const auto check_route = [&](Edge edge, bool active) {
     const auto i = static_cast<size_t>(edge);
-    for (auto *object : {view_ui.lines[i], view_ui.arrows[i], view_ui.dots[i]})
+    for (auto *object : {view_ui.lines[i], view_ui.dots[i]})
       assert(!(object->flags & LV_OBJ_FLAG_HIDDEN) == active);
   };
   assert(view_ui.active_sources==component_bit(Node::SOLAR));
+  assert(view_ui.values[3]->text=="72%" && view_ui.nodes[3]->children.size()==2);
+  assert(view_ui.values[3]->font==view_ui.values[0]->font);
+  // Charge is a separate measurement. Empty and full are valid readings,
+  // and the fill can advance by a degree before the rounded label changes.
+  for (double level : {0.,100.,72.3,72.}) {
+    owner->battery_soc.value=level;
+    power_flow_update(owner);
+    assert(view_ui.values[3]->text==(level==0 ? "0%" : level==100 ? "100%" : "72%"));
+    drawn_arcs.clear();send(view_ui.nodes[3],LV_EVENT_DRAW_MAIN);
+    assert(drawn_arcs.size()==(level==0 ? 1u : 2u));
+    if (level>0) assert(drawn_arcs[1].end_angle==270+std::lround(level*3.6));
+  }
   assert(view_ui.icons[0]->color==owner->flow_color);
   assert(view_ui.icons[2]->color==theme.text_primary && view_ui.icons[3]->color==theme.text_primary);
   check_route(Edge::SOLAR_GRID, true);
@@ -814,8 +833,10 @@ int main() {
   assert(std::abs(vertical.distance-start-40*view_ui.pixels_per_ms)<0.001);
   assert(view_ui.paths[6].motion.distance==stopped);
   assert(view_ui.dots[1]->y > charging_y); // Down toward the battery.
-  vertical.distance=vertical.length-view_ui.arrow_clearance-0.1f;
+  vertical.distance=vertical.length-40*view_ui.pixels_per_ms-0.1f;
   power_flow_animate(1080);
+  assert(vertical.distance>vertical.length-0.2f && view_ui.dots[1]->bg_opacity<5);
+  power_flow_animate(1120);
   assert(vertical.distance<3&&view_ui.dots[1]->bg_opacity<100);
   const auto paused=vertical.distance;
   send(view_ui.tabs[1],LV_EVENT_PRESSED);
@@ -825,7 +846,9 @@ int main() {
   assert(vertical.distance-paused<=100*view_ui.pixels_per_ms+0.001);
   owner->calculation=decode_live("1,0,1860,1100,760,,15",owner->battery_soc);
   power_flow_update(owner);
-  assert(view_ui.soc->flags&LV_OBJ_FLAG_HIDDEN);
+  assert(view_ui.values[3]->text=="760 W" && view_ui.nodes[3]->children.size()==2);
+  drawn_arcs.clear();send(view_ui.nodes[3],LV_EVENT_DRAW_MAIN);
+  assert(drawn_arcs.size()==1 && drawn_arcs[0].opa==LV_OPA_COVER);
   check_route(Edge::SOLAR_GRID, false);
   check_route(Edge::SOLAR_BATTERY, false);
   check_route(Edge::GRID_HOME, true);
@@ -835,7 +858,7 @@ int main() {
   power_flow_animate(4180);
   assert(view_ui.dots[5]->x > importing_x); // Right toward the home.
   assert(view_ui.active_sources==(component_bit(Node::GRID)|component_bit(Node::BATTERY)));
-  assert(view_ui.icons[0]->color==theme.text_primary && view_ui.icons[1]->color==theme.text_primary);
+  assert(view_ui.icons[0]->color==theme.text_muted && view_ui.icons[1]->color==theme.text_primary);
   assert(view_ui.icons[2]->color==owner->flow_color && view_ui.icons[3]->color==owner->flow_color);
   // A single Grid override changes only its routes. Battery still follows On.
   owner->palette=Palette::decode("..FF8C00");
@@ -848,7 +871,10 @@ int main() {
   assert(view_ui.dots[2]->bg==owner->flow_color); // Export to a customised Grid.
   owner->calculation=decode_live("1,0,0,0,0,72,15",owner->battery_soc);
   power_flow_update(owner);assert(!view_ui.active_sources);
-  assert(view_ui.icons[0]->color==theme.text_primary && view_ui.icons[2]->color==0xFF8C00);
+  for (size_t i=0;i<4;++i) {
+    assert(view_ui.icons[i]->color==theme.text_muted && view_ui.values[i]->color==theme.text_muted);
+  }
+  assert(view_ui.values[3]->text=="72%");
   owner->palette={};
   power_flow_animate(4250);assert(view_ui.tick==4180&&objects==maximum);
   power_flow_hide();assert(objects==0);
@@ -878,7 +904,7 @@ int main() {
     power_flow_open(owner);
     // A translation cannot add a caption to the four circles or move a port.
     for(int i=0;i<4;++i){
-      assert(view_ui.nodes[i]->children.size()==(i==3?3:2));
+      assert(view_ui.nodes[i]->children.size()==2);
       assert(view_ui.icons[i]->font==&icon_font);
     }
     send(view_ui.tabs[1],LV_EVENT_PRESSED);check_panels(4);

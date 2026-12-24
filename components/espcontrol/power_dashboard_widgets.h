@@ -18,13 +18,13 @@ inline void power_ring_draw(lv_event_t *event) {
   ring.color = lv_obj_get_style_text_color(ui.icons[i], LV_PART_MAIN);
   ring.start_angle = 0;
   ring.end_angle = 360;
-  const bool level = i == 3 && ui.card->has_soc && ui.card->battery_soc.valid();
+  const bool level = i == 3 && ui.battery_sweep >= 0;
   ring.opa = level || !ui.card->calculation.nodes[i].valid() ? 70 : LV_OPA_COVER;
   lv_draw_arc(lv_event_get_layer(event), &ring);
-  if (level && ui.card->battery_soc.value > 0) {
+  if (level && ui.battery_sweep > 0) {
     ring.opa = LV_OPA_COVER;
     ring.start_angle = 270;
-    ring.end_angle = 270 + std::lround(ui.card->battery_soc.value * 3.6);
+    ring.end_angle = 270 + ui.battery_sweep;
     ring.rounded = 1;
     lv_draw_arc(lv_event_get_layer(event), &ring);
   }
@@ -45,8 +45,7 @@ inline void power_flow_animate(uint32_t now, bool layout = false) {
     auto &path = ui.paths[i];
     auto &motion = path.motion;
     if (motion.length < 1) continue;
-    // Keep the arrowhead readable even when a pulse reaches its destination.
-    const float travel = motion.length - std::min(ui.arrow_clearance, motion.length * .35f);
+    const float travel = motion.length;
     motion.distance += step * ui.pixels_per_ms;
     if (motion.distance >= travel) motion.distance = std::fmod(motion.distance, travel);
     const auto p = motion.position(path.points, path.arc);
