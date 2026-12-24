@@ -731,7 +731,7 @@ int main() {
   assert(std::abs(vertical.distance-start-40*view_ui.pixels_per_ms)<0.001);
   assert(view_ui.paths[6].motion.distance==stopped);
   assert(view_ui.charge_opacity<255&&view_ui.charge_opacity>=160);
-  vertical.distance=vertical.length-0.1f;
+  vertical.distance=vertical.length-view_ui.arrow_clearance-0.1f;
   power_flow_animate(1080);
   assert(vertical.distance<3&&view_ui.dots[1]->bg_opacity<100);
   const auto paused=vertical.distance;

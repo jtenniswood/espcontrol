@@ -68,13 +68,15 @@ inline void power_flow_animate(uint32_t now, bool layout = false) {
     auto &path = ui.paths[i];
     auto &motion = path.motion;
     if (motion.length < 1) continue;
+    // Keep the arrowhead readable even when a pulse reaches its destination.
+    const float travel = motion.length - std::min(ui.arrow_clearance, motion.length * .35f);
     motion.distance += step * ui.pixels_per_ms;
-    if (motion.distance >= motion.length) motion.distance = std::fmod(motion.distance, motion.length);
+    if (motion.distance >= travel) motion.distance = std::fmod(motion.distance, travel);
     const auto p = motion.position(path.points, path.arc);
     lv_obj_set_pos(ui.dots[i], std::lround(p.x) - 5, std::lround(p.y) - 5);
     // Fade into each node instead of jumping visibly from end to start.
-    const float end = std::min(motion.distance, motion.length - motion.distance);
-    const auto opacity = uint8_t(255 * std::min(1.f, end / std::min(14.f, motion.length * .25f)));
+    const float end = std::min(motion.distance, travel - motion.distance);
+    const auto opacity = uint8_t(255 * std::min(1.f, end / std::min(14.f, travel * .25f)));
     if (opacity != path.opacity) {
       path.opacity = opacity;
       lv_obj_set_style_bg_opa(ui.dots[i], opacity, LV_PART_MAIN);

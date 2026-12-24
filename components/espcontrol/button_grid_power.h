@@ -138,7 +138,7 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_point_precise_t heads[7][3]{};
   lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[4]{}, *report = nullptr;
   uint32_t tick = 0;
-  float pixels_per_ms = 0;
+  float pixels_per_ms = 0, arrow_clearance = 0;
   uint16_t charge_ms = 0;
   uint8_t charge_opacity = LV_OPA_COVER;
   bool flowing = false;
@@ -355,6 +355,7 @@ inline void power_flow_layout() {
   // Large views use the native Back card; compact views retain the shell arrow.
   power_flow_set_visible(ui.shell.close_btn, !large);
   ui.pixels_per_ms = 0.06f * std::max(0.7f, float(geometry.scale));
+  ui.arrow_clearance = 5 + 11 * geometry.scale;  // Dot radius plus arrow length.
   for (size_t i = 0; i < 7; ++i) {
     for (size_t j = 0; j < espcontrol::power::FLOW_POINT_COUNT; ++j)
       ui.paths[i].points[j] = {espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.paths[i][j].x),
@@ -364,7 +365,7 @@ inline void power_flow_layout() {
                         espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.heads[i][j].y)};
     auto &path = ui.paths[i];
     path.arc = geometry.arcs[i];
-    path.motion.layout(path.points, path.arc, 0.22f + 0.09f * i);
+    path.motion.layout(path.points, path.arc, 0.22f + 0.06f * i);
     lv_obj_set_size(ui.lines[i], width, height);
     lv_obj_invalidate(ui.lines[i]);
     lv_line_set_points(ui.arrows[i], ui.heads[i], 3);
