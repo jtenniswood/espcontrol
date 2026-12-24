@@ -44,8 +44,19 @@ export function cardBackgroundAssetId(card?: Partial<CardConfig> | null): string
   return optionBackgroundAssetId(card.options);
 }
 
+function optionsWithBackgroundId(options: unknown, id: string): string {
+  // Saved cards put the image before the colours. Moving it to the end when
+  // cloning makes an unchanged card look like it needs a migration write.
+  if (id && typeof options === "string") {
+    const prefix = CARD_BACKGROUND_IMAGE_OPTION + "=";
+    const images = options.split(",").filter(option => option.startsWith(prefix));
+    if (images.length === 1 && images[0] === prefix + id) return options;
+  }
+  return setConfigOptionValue(options, CARD_BACKGROUND_IMAGE_OPTION, id);
+}
+
 export function cardOptionsWithAppearance(options: unknown, card?: Partial<CardConfig> | null): string {
-  return setConfigOptionValue(options, CARD_BACKGROUND_IMAGE_OPTION, cardBackgroundAssetId(card));
+  return optionsWithBackgroundId(options, cardBackgroundAssetId(card));
 }
 
 export function setCardBackgroundAssetId<T extends Partial<CardConfig>>(
@@ -53,7 +64,7 @@ export function setCardBackgroundAssetId<T extends Partial<CardConfig>>(
   value: unknown,
 ): string {
   const id = normalizeCardBackgroundAssetId(value);
-  card.options = setConfigOptionValue(card.options, CARD_BACKGROUND_IMAGE_OPTION, id);
+  card.options = optionsWithBackgroundId(card.options, id);
   if (card.appearance) {
     card.appearance.backgroundAssetId = id;
   } else {
@@ -109,7 +120,7 @@ export function cloneCardConfig(src?: Partial<CardConfig> & Partial<DraftCardCon
     appearance: { backgroundAssetId: "" },
   };
   const appearance = normalizedAppearance(src);
-  button.options = setConfigOptionValue(button.options, CARD_BACKGROUND_IMAGE_OPTION, appearance.backgroundAssetId);
+  button.options = optionsWithBackgroundId(button.options, appearance.backgroundAssetId);
   attachAppearance(button, appearance);
   if (src && Object.prototype.hasOwnProperty.call(src, "_whenOnActive")) {
     button._whenOnActive = src._whenOnActive;

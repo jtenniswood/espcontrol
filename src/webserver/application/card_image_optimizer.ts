@@ -45,9 +45,13 @@ export async function optimizeCardImage(
     URL.revokeObjectURL(objectUrl);
   }
 
-  // Preserve fine artwork and lettering when the first encode fits. Each
-  // retry uses the original canvas so JPEG artefacts never accumulate.
-  for (let quality = 0.88; ; quality = Math.max(minimumQuality, quality - 0.08)) {
+  // Use finer steps near the high end for cover lettering. Skip the
+  // closest retries when a JPEG is far over the panel's limit.
+  // Always encode from the same pixels, never from the previous JPEG.
+  let oversized = false;
+  for (const candidate of [0.92, 0.88, 0.83, 0.8, 0.72, 0.64, 0.56, 0.48, minimumQuality]) {
+    if (oversized && (candidate === 0.88 || candidate === 0.8)) continue;
+    const quality = Math.max(minimumQuality, candidate);
     const blob = await encodeJpeg(canvas, quality);
     if (!blob.size || blob.type !== "image/jpeg") throw new Error("Could not optimize that image.");
     if (blob.size <= maxBytes) {
@@ -57,6 +61,8 @@ export async function optimizeCardImage(
         optimizedQuality: quality,
       });
     }
-    if (quality <= minimumQuality) throw new Error("Image is still too large after browser optimization.");
+    oversized = blob.size > maxBytes * 1.25;
+    if (quality <= minimumQuality) break;
   }
+  throw new Error("Image is still too large after browser optimization.");
 }

@@ -11967,6 +11967,7 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await installRoutes(context, testCase.slug, { nativeState });
       const library = [{ id: "test-image", name: "Living room", size: 4 }];
       let releaseUpload, releaseDelete;
+      let listRequests = 0;
       await context.route("**/api/card-images/test-image", async route => {
         assert.strictEqual(route.request().method(), "DELETE");
         const succeed = await new Promise(resolve => { releaseDelete = resolve; });
@@ -11985,16 +11986,22 @@ async function assertCardBackgroundTabs(browser, testCase) {
           await route.fulfill({ contentType: "application/json", body: JSON.stringify(item) });
           return;
         }
+        listRequests++;
         await route.fulfill({ contentType: "application/json",
           body: JSON.stringify({ available: true, reference_transactions: true, max_active_backgrounds: 9, images: library }) });
       });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      await page.addInitScript(() => { window.__ESPCONTROL_TEST_HOOKS__ = {}; });
       await installFakeEventSource(page);
       await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
       await page.waitForSelector("#sp-app");
       await seedNativeDocument(page, nativeState);
+      assert.strictEqual(await page.evaluate(({ subpage, config }) => {
+        const codec = window.__ESPCONTROL_TEST_HOOKS__.config;
+        return subpage ? codec.subpageConfigNeedsMigration(config) : codec.buttonConfigNeedsMigration(config);
+      }, { subpage, config: saved() }), false, "a saved picture with a fallback colour requires no migration write");
       if (subpage) await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
       const card = page.locator('.sp-main [data-slot="1"]');
       const colourMenu = page.locator('.sp-ctx-menu').getByRole("button", { name: "Change Colour", exact: true });
@@ -12055,7 +12062,11 @@ async function assertCardBackgroundTabs(browser, testCase) {
       assert.strictEqual(await images.getByRole("button", { name: "Delete image", exact: true }).count(), 0,
         "the delete action is hidden when no image is selected");
       assert.deepStrictEqual(await images.getByRole("button").allTextContents(), ["Upload"]);
+      const neighbour = await page.locator(subpage ? '.sp-main [data-slot="-2"]' : '.sp-main [data-slot="2"]').elementHandle();
       await images.getByRole("combobox").selectOption("test-image");
+      assert(await card.evaluate(element => element.classList.contains("sp-btn-has-bg")), "the edited card previews the image immediately");
+      assert(await neighbour.evaluate(element => element.isConnected), "choosing an image keeps other preview cards mounted");
+      await neighbour.dispose();
       if (!subpage && process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR) {
         await page.locator('.sp-settings-modal').screenshot({ animations: "disabled", path: path.join(process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR, "image.png") });
       }
@@ -12081,12 +12092,15 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await save.click();
       assert(await save.isDisabled(), "Save waits for the current upload");
       assert(saved().includes("test-image"), "no early layout write");
+      const beforeUploadResponse = listRequests;
       releaseUpload();
       await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
       await waitForNativeState(nativeState, () => subpage ? !saved().includes("bg_image=") : saved().includes("slow-upload"),
         "slow upload respects the latest background selection");
+      assert.strictEqual(listRequests, beforeUploadResponse, "Save uses the upload response without a library round trip");
       await open();
       await image.click();
+      await images.locator('option[value="slow-upload"]').waitFor({ state: "attached" });
       await images.getByRole("combobox").selectOption("test-image");
       await save.click();
       await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });

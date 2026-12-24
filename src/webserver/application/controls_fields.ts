@@ -6,6 +6,7 @@ import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ControlsShellFeature } from "./controls_shell";
 import type { ApplicationApiFeature } from "./api";
 import type { CardImageService } from "./card_image_service";
+import type { CardImageItem } from "../features/card_images";
 import { createCardImageStorageBanner, syncCardImageStorageBanner } from "./card_image_storage_banner";
 import {
     SENSOR_LARGE_NUMBERS_OPTION,
@@ -617,26 +618,15 @@ export function createControlsFieldsFeature(
             renderUi.renderPreview();
             helpers.onBackgroundChange?.();
         };
-        const fillSelect = (items: readonly any[] = []) => {
+        const addImage = (item: CardImageItem) => select.add(new Option(item.name || item.id, item.id));
+        const fillSelect = (items: readonly CardImageItem[]) => {
             const current = selectedImage();
             const info = cardImages.info();
             syncCardImageStorageBanner(availability, info);
-            select.innerHTML = "";
-            const none = document.createElement("option");
-            none.value = "";
-            none.textContent = "No image";
-            select.appendChild(none);
-            items.forEach((item) => {
-                const option = document.createElement("option");
-                option.value = item.id;
-                option.textContent = item.name || item.id;
-                select.appendChild(option);
-            });
+            select.replaceChildren(new Option("No image", ""));
+            items.forEach(addImage);
             if (current && !items.some((item) => item.id === current)) {
-                const missing = document.createElement("option");
-                missing.value = current;
-                missing.textContent = current + " (missing)";
-                select.appendChild(missing);
+                select.add(new Option(current + " (missing)", current));
             }
             select.value = current;
             refreshPreview();
@@ -651,11 +641,14 @@ export function createControlsFieldsFeature(
             syncActions();
             const revision = selectionRevision;
             const pending = cardImages.upload(file).then((item) => {
-                // The file belongs in the library even if the user changed
-                // their mind or closed the editor while it was uploading.
-                if (field.isConnected && revision === selectionRevision) setBackground(item.id);
-                return cardImages.list(true);
-            }).then(items => { fillSelect(items); return true; }).catch((error) => {
+                // Upload returns the saved item. Reload the invalidated library
+                // on next open so Save never waits for a second request.
+                if (field.isConnected) {
+                    addImage(item);
+                    if (revision === selectionRevision) setBackground(item.id);
+                }
+                return true;
+            }).catch((error) => {
                 showBanner(error?.message || "Could not upload image.", "error");
                 return false;
             }).finally(() => {
@@ -693,8 +686,12 @@ export function createControlsFieldsFeature(
                 error => showBanner(error?.message || "Could not delete image.", "error"),
             );
         });
-        fillSelect(cardImages.feature.cachedImages());
-        void cardImages.list(false).then(fillSelect).catch(() => fillSelect([]));
+        const cached = cardImages.feature.cachedImages();
+        if (cached.length) fillSelect(cached);
+        else {
+            select.disabled = actions.hidden = true;
+            void cardImages.list().then(fillSelect).catch(() => fillSelect([]));
+        }
         panel.appendChild(field);
         return { field, clear: () => {
             if (selectedImage()) setBackground("");

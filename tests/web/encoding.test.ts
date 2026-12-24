@@ -65,6 +65,17 @@ export function runEncodingTests(): void {
   options = setConfigOption(options, "confirm_on", false);
   equal(configOptionEnabled(options, "confirm_on"), false, "flag options can be disabled");
 
+  const savedAppearance = "bg_image=kitchen-scene,card_off_color=3F51B5";
+  const picture = cloneCardConfig({ options: savedAppearance });
+  equal(picture.options, savedAppearance, "cloning preserves the saved order of image and colour options");
+  equal(setCardBackgroundAssetId(picture, "kitchen-scene"), savedAppearance,
+    "receiving the same image again does not reorder the options");
+  equal(cloneCardConfig({ options: savedAppearance + ",bg_image=duplicate" }).options,
+    "card_off_color=3F51B5,bg_image=kitchen-scene", "cloning collapses duplicate image options");
+  for (const value of ["", "../invalid"]) {
+    equal(setCardBackgroundAssetId(cloneCardConfig(picture), value), "card_off_color=3F51B5",
+      "empty or invalid selections remove the image and retain the colour");
+  }
   const appearanceCard = cloneCardConfig({ options: "active_color,bg_image=Kitchen-Scene" });
   equal(cardBackgroundAssetId(appearanceCard), "kitchen-scene", "appearance is normalized from legacy options");
   equal(Object.keys(appearanceCard).includes("appearance"), false,
