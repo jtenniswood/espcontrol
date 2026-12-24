@@ -79,9 +79,11 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
     }
     ~Scratch() { release(); }
   } scratch{allocator_, memory_};
+  size_t arena_hint = size > arena_capacity_ / 2 ? arena_capacity_ : size * 2;
   size_t scratch_bytes = 0;
   if (version == configuration::PANEL_CONFIG_DOCUMENT_VERSION_2) {
-    last_stage_status_ = PageStore::v2_workspace_bytes(document, size, &scratch_bytes);
+    last_stage_status_ = PageStore::v2_storage_plan(document, size, limits_.slot_count,
+                                                    scratch_bytes, arena_hint);
     if (last_stage_status_ != PageStoreStatus::OK || scratch_bytes > arena_capacity_) {
       if (last_stage_status_ == PageStoreStatus::OK)
         last_stage_status_ = write ? PageStoreStatus::CAPACITY_EXCEEDED : PageStoreStatus::BUFFER_TOO_SMALL;
@@ -105,8 +107,7 @@ bool PageStoreRuntime::prepare_impl(uint16_t version, const uint8_t *document, s
   // entire document budget. Grow private parsing storage only when necessary,
   // releasing each unsuccessful attempt before reserving the next one. The
   // final attempt still reaches the same admission ceiling.
-  size_t capacity = std::min(arena_capacity_, std::max(size_t{4096},
-      size > arena_capacity_ / 2 ? arena_capacity_ : size * 2));
+  size_t capacity = std::min(arena_capacity_, std::max(size_t{4096}, arena_hint));
   while (true) {
     staged_arena_ = allocator_.allocate(capacity);
     if (staged_arena_ == nullptr) {

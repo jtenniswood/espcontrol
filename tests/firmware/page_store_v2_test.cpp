@@ -257,6 +257,32 @@ void replacement_and_failures() {
   }
 }
 
+void populated_nested_store() {
+  for (const auto &limits : DEVICE_UI_PROFILES) {
+    const auto document = wire(capacity_nested(limits));
+    Allocator allocator;
+    PageStoreRuntime runtime(limits, allocator, limits.page_store_bytes);
+    for (uint32_t generation = 1; generation <= 2; ++generation) {
+      const auto retained = allocator.live;
+      const auto attempts = allocator.attempts;
+      assert(runtime.prepare_write(2, document.data(), document.size()));
+      const auto &memory = runtime.memory();
+      // One index, one staging arena, and at most one compact copy. A small
+      // normalization default must not force a second parse of every page.
+      assert(allocator.attempts - attempts <= 3);
+      const auto used = memory.staged_reserved_bytes;
+      assert(allocator.peak <= retained + std::max(size_t{4096}, used + 256) +
+          std::max(used, memory.peak_preparation_scratch_bytes));
+      assert(runtime.activate_prepared(generation, 2, document.data(), document.size()));
+      assert(allocator.live == used && allocator.allocations.size() == 1);
+      assert(runtime.active().card_count() == limits.slot_count +
+          (size_t(limits.slot_count) + 2) * limits.cards_per_subpage);
+      assert(runtime.active().page_count() == size_t(limits.slot_count) + 3);
+      ++cases;
+    }
+  }
+}
+
 void compact_nested_store() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     NativeGraphFixture expected(limits, authored_nested(limits));
@@ -518,6 +544,7 @@ void dormant_and_owned_source() {
 }
 } // namespace
 int main() {
+  populated_nested_store();
   compact_nested_store();
   scratch_follows_import_provenance();
   stored_folder_paths_must_round_trip();

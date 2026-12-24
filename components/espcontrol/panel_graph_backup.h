@@ -1,18 +1,15 @@
 #pragma once
 
-#include <algorithm>
 #include <array>
-#include <new>
 #include <string>
 #include <string_view>
-#include <tuple>
 
 #include "panel_backup_stream.h"
 #include "panel_config_document_v2.h"
 #include "panel_config_representation.h"
 
 namespace espcontrol::backup {
-static_assert(sizeof(BACKUP_CARD_FIELDS) / sizeof(*BACKUP_CARD_FIELDS) ==
+static_assert(sizeof(BACKUP_CARD_KEYS) / sizeof(*BACKUP_CARD_KEYS) ==
               configuration::PANEL_CONFIG_V2_FIELD_COUNT);
 
 // The caller owns immutable native bytes and an aligned validation index. Both
@@ -29,7 +26,7 @@ class PanelGraphBackupView {
         panel_config_v2_detail::overlap(this, sizeof(*this), bytes, sizeof(*bytes)))
       return PanelConfigStatus::INVALID_ARGUMENT;
     if (size_ > PANEL_CONFIG_V2_HTTP_MAX_BYTES) return PanelConfigStatus::INVALID_DOCUMENT;
-    *bytes = backup_bytes(reader_.measure());
+    *bytes = reader_.measure().page_index_bytes();
     return *bytes ? PanelConfigStatus::OK : PanelConfigStatus::INVALID_DOCUMENT;
   }
 
@@ -42,17 +39,13 @@ class PanelGraphBackupView {
     if (size_ > PANEL_CONFIG_V2_HTTP_MAX_BYTES) return PanelConfigStatus::INVALID_DOCUMENT;
     const auto layout = reader_.measure();
     if (!layout.index_bytes) return PanelConfigStatus::INVALID_DOCUMENT;
-    const size_t needed = backup_bytes(layout);
+    const size_t needed = layout.page_index_bytes();
     if (!workspace || capacity < needed) return PanelConfigStatus::BUFFER_TOO_SMALL;
     if (panel_config_v2_detail::overlap(document_, size_, workspace, needed) ||
         panel_config_v2_detail::overlap(this, sizeof(*this), workspace, needed))
       return PanelConfigStatus::INVALID_ARGUMENT;
-    const auto valid = reader_.validate(workspace, layout.index_bytes);
+    const auto valid = reader_.validate_pages(workspace, needed);
     if (valid != PanelConfigStatus::OK) return valid;
-    // Index only child records. Ordinals fit in 16 bits by wire format and
-    // remain valid for the lifetime of the caller-owned validation index.
-    children_ = reinterpret_cast<uint16_t*>(static_cast<uint8_t*>(workspace) + layout.index_bytes);
-    child_count_ = 0;
     PanelConfigV2Record profile, root;
     if (!reader_.record(PanelConfigV2Kind::DEVICE_PROFILE, 0, &profile) ||
         profile.text != expected_profile || !reader_.record(PanelConfigV2Kind::PAGE, 0, &root))
@@ -65,30 +58,12 @@ class PanelGraphBackupView {
     for (size_t i = 0; i < reader_.record_count(); ++i) {
       PanelConfigV2Record row;
       if (!reader_.record(i, &row)) return PanelConfigStatus::INVALID_DOCUMENT;
-      if (row.kind == PanelConfigV2Kind::CARD) {
-        if (row.first) new (children_ + child_count_++) uint16_t(static_cast<uint16_t>(i));
-        else if (row.second > PANEL_CONFIG_MAX_SLOT_COUNT) return PanelConfigStatus::INVALID_DOCUMENT;
-        else if (row.second <= slots) root_cards_[row.second - 1] = row.id;
-      }
+      if (row.kind == PanelConfigV2Kind::CARD && !row.first && row.second <= slots)
+        root_cards_[row.second - 1] = row.id;
       if (row.kind == PanelConfigV2Kind::PAGE && row.id && !page_key(row))
         return PanelConfigStatus::INVALID_DOCUMENT;
       if (row.kind == PanelConfigV2Kind::SETTING && reader_.string(row.id) == "button_on_color" && row.first)
         color_ = reader_.string(row.first);
-    }
-    // Pages stream in ascending wire ID. Group children once instead of
-    // rescanning the entire document for every folder, including empty ones.
-    std::sort(children_, children_ + child_count_, [this](uint16_t a, uint16_t b) {
-      PanelConfigV2Record left, right;
-      reader_.record(a, &left);
-      reader_.record(b, &right);
-      return std::tie(left.first, left.second) < std::tie(right.first, right.second);
-    });
-    uint16_t page = 0, slot = 0;
-    for (size_t i = 0; i < child_count_; ++i) {
-      PanelConfigV2Record child;
-      reader_.record(children_[i], &child);
-      if (child.first != page) { page = child.first; slot = 0; }
-      if (child.second != ++slot) return PanelConfigStatus::INVALID_DOCUMENT;
     }
     ready_ = true;
     return PanelConfigStatus::OK;
@@ -122,6 +97,7 @@ class PanelGraphBackupView {
           !write_page(page, child, sink)) return false;
       first = false;
     }
+    if (child != reader_.child_count()) return false;
     if (!sink("},\"subpages\":{},\"settings\":") || !sink(settings) || !sink(",\"screen\":") || !sink(screen) ||
         !sink(",\"native_config\":{\"document_version\":2,\"device_profile\":") ||
         !write_backup_json_string(profile_, sink) || !sink(",\"payload\":\"")) return false;
@@ -129,10 +105,6 @@ class PanelGraphBackupView {
   }
 
  private:
-  static size_t backup_bytes(const configuration::PanelConfigV2Reader::Layout& layout) {
-    return layout.index_bytes + layout.child_cards * sizeof(uint16_t);
-  }
-
   uint16_t page_key(const configuration::PanelConfigV2Record& page) const {
     using namespace configuration;
     PanelConfigV2Record owner, parent, root_owner;
@@ -158,10 +130,8 @@ class PanelGraphBackupView {
     }
     if (!order.empty() && order.back() == ',' && (!sink(",") || !write_backup_json_string("", sink))) return false;
     if (!sink("],\"buttons\":[")) return false;
-    while (child < child_count_) {
-      PanelConfigV2Record card;
-      if (!reader_.record(children_[child], &card)) return false;
-      if (card.first != page.id) break;
+    PanelConfigV2Record card;
+    while (reader_.child(child, page.id, &card)) {
       if ((card.second > 1 && !sink(",")) || !write_card_fields(card, sink)) return false;
       ++child;
     }
@@ -187,7 +157,7 @@ class PanelGraphBackupView {
       auto value = i == size_t(PanelConfigV2Field::ENTITY) || i == size_t(PanelConfigV2Field::SENSOR)
           ? reader_.entity(reference) : reader_.string(reference);
       if (value.empty() && (i == 2 || i == 3)) value = "Auto";
-      if (!sink(std::string(i ? ",\"" : "\"") + BACKUP_CARD_FIELDS[i] + "\":") ||
+      if (!sink(BACKUP_CARD_KEYS[i]) ||
           !write_backup_json_string(value, sink)) return false;
     }
     return sink("}");
@@ -197,8 +167,6 @@ class PanelGraphBackupView {
   size_t size_;
   configuration::PanelConfigV2Reader reader_;
   std::array<uint16_t, configuration::PANEL_CONFIG_MAX_SLOT_COUNT> root_cards_{};
-  uint16_t* children_{nullptr};
-  size_t child_count_{0};
   std::string_view profile_, order_, color_;
   size_t slots_{0};
   bool ready_{false};

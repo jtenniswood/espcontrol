@@ -151,6 +151,9 @@ class PageStore {
  private:
   friend class PageStoreBuilder;
   friend class PageStoreRuntime;
+  // Reuse the wire sizing pass when planning the first private allocation.
+  static PageStoreStatus v2_storage_plan(const uint8_t *document, size_t size,
+      size_t slots, size_t &scratch_bytes, size_t &arena_hint);
   // Only while privately staged, before resources borrow this view.
   PageStoreStatus relocate(void *destination);
   const uint8_t *arena_{nullptr};
