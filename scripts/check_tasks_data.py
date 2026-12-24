@@ -117,6 +117,7 @@ TASKS = (
              "components/espcontrol/page_power*.h",
              "components/espcontrol/power_flow_layout.h",
              "components/espcontrol/power_card_config.h",
+             "components/espcontrol/power_colors.h",
              "components/espcontrol/i18n_generated.h",
              "components/espcontrol/display_mode_controller.h",
              "components/espcontrol/screensaver_pin.*",

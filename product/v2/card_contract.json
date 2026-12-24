@@ -5624,6 +5624,13 @@
           "label": "Exclude Battery component",
           "kind": "flag",
           "omitDefault": true
+        },
+        {
+          "name": "rgb",
+          "label": "Power colours",
+          "kind": "text",
+          "defaultValue": "",
+          "omitDefault": true
         }
       ],
       "normalization": {
@@ -5680,7 +5687,8 @@
           "invert_battery",
           "exclude_solar",
           "exclude_grid",
-          "exclude_battery"
+          "exclude_battery",
+          "rgb"
         ],
         "optionHook": "normalize_power_options"
       },

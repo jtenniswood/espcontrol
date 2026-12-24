@@ -1,6 +1,6 @@
 import { cardContractDefaultConfig, cardContractHidden, cardContractSubpageTypeCode, cardContractSubpageTypeFromCode, cardRuntimeSpec } from "../../src/webserver/generated/card_contract";
 import { normalizeSavedConfigPower } from "../../src/webserver/generated/saved_config_power";
-import { decodePowerCardConfigV1, normalizePowerOptions, validPowerEntity, powerCardConfigError, powerStoredConfigError } from "../../src/webserver/model/power_card";
+import { powerColor, setPowerColor, decodePowerCardConfigV1, normalizePowerOptions, validPowerEntity, powerCardConfigError, powerStoredConfigError } from "../../src/webserver/model/power_card";
 import { parseRawButtonConfig, CARD_CONFIG_FIELDS } from "../../src/webserver/model/card";
 import { createPanelConfigBackupPayload, decodePanelConfigBackupPayload, encodePanelConfig, decodePanelConfig } from "../../src/webserver/model/panel_config";
 import { createCardTransferCode, parseCardTransferCode } from "../../src/webserver/model/card_transfer";
@@ -44,6 +44,17 @@ export function runPowerCardTests(): void {
   }
   equal(validPowerEntity("sensor.home"), true);
   for (const id of ["switch.home", "sensor.", "sensor.bad;injection", "sensor.home,grid", "sensor.UPPER", ""]) equal(validPowerEntity(id), false);
+  equal(normalizePowerOptions("rgb=......"), "");
+  equal(normalizePowerOptions("rgb=bad.zzzzzz.ff0088"), "rgb=..FF0088");
+  let colors = "";
+  for (const [i, id] of ["solar","home","grid","battery","cost","self","carbon","water","gas"].entries()) {
+    equal(powerColor(colors, id), "");
+    colors = setPowerColor(colors, id, "12345" + i);
+    equal(powerColor(normalizePowerOptions(colors), id), "12345" + i);
+  }
+  equal(colors, "rgb=123450.123451.123452.123453.123454.123455.123456.123457.123458");
+  equal(setPowerColor("rgb=..000000", "grid", ""), "");
+  equal(powerColor("rgb=abc123..000000", "grid"), "000000");
   equal(powerCardConfigError(defaults), null); // unmeasured is explicit readings-only, never zero
   // Old saved partial configurations retain unavailable readings on restore.
   equal(powerCardConfigError(defaults), null);
@@ -75,7 +86,7 @@ export function runPowerCardTests(): void {
   }
   equal(!!powerCardConfigError({ ...defaults, options: "summary=water" }), true);
   equal(!!powerCardConfigError({ ...defaults, options: "energy_entity=light.unsafe" }), true);
-  const encoded = "sensor.home;My Power;Auto;Auto;;;power;1;solar_entity=sensor.solar,grid_entity=sensor.grid,battery_entity=sensor.battery,battery_soc_entity=sensor.soc,invert_grid,invert_battery";
+  const encoded = "sensor.home;My Power;Auto;Auto;;;power;1;solar_entity=sensor.solar,grid_entity=sensor.grid,battery_entity=sensor.battery,battery_soc_entity=sensor.soc,invert_grid,invert_battery,rgb=FF8C00..112233";
   const card = parseRawButtonConfig(encoded);
   equal(normalizeSavedConfigPower(card, normalizePowerOptions), true);
   equal(decodePowerCardConfigV1(card), {

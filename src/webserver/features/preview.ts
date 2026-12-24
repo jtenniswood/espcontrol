@@ -108,6 +108,21 @@ function cardRelativeLuminance(background: string): number {
   return luminance;
 }
 
+// Mirror power::accent when the selected colour is too close to the card.
+export function powerPreviewColor(chosen: string, background: string): string {
+  const bg = cardRelativeLuminance(background);
+  const target = bg < 179000 ? 255 : 0;
+  for (let n = 0; n < 10; ++n) {
+    const color = [0, 2, 4].map(offset => {
+      const channel = parseInt(chosen.slice(offset, offset + 2), 16);
+      return Math.round((channel * (10 - n) + target * n) / 10).toString(16).padStart(2, "0");
+    }).join("");
+    const fg = cardRelativeLuminance(color);
+    if ((Math.max(bg, fg) + 50000) * 2 >= (Math.min(bg, fg) + 50000) * 9) return "#" + color;
+  }
+  return target ? "#ffffff" : "#000000";
+}
+
 export function cardPreviewTextColor(background: string): string {
   // Prefer white on mid-tone card colours, matching the firmware's crossover.
   return cardRelativeLuminance(background) < 450000 ? "#FFFFFF" : "#212121";

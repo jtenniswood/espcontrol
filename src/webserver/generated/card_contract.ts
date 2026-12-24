@@ -5119,6 +5119,13 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Exclude Battery component",
         "kind": "flag",
         "omitDefault": true
+      },
+      {
+        "name": "rgb",
+        "label": "Power colours",
+        "kind": "text",
+        "defaultValue": "",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -5175,7 +5182,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "invert_battery",
         "exclude_solar",
         "exclude_grid",
-        "exclude_battery"
+        "exclude_battery",
+        "rgb"
       ],
       "optionHook": "normalize_power_options"
     },
@@ -5993,6 +6001,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
   "rainfall_source": "rainfall_source",
+  "rgb": "rgb",
   "screensaver_on_lock": "screensaver_on_lock",
   "script_fields": "script_fields",
   "security": "security",

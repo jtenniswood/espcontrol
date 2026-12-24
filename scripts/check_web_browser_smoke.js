@@ -7735,7 +7735,7 @@ async function assertPowerDashboard(browser, testCase) {
     for (const name of ["invert_grid", "invert_battery"])
       assert.equal(await page.locator("#sp-inp-power-" + name).count(), 1);
     await save.click();
-    await page.getByText("Power settings exceed the 255-byte main-grid limit. Shorten entity IDs or the label, omit optional SOC, or use a subpage. No settings were saved.", { exact: true }).waitFor();
+    await page.getByText("Power settings exceed the 255-byte main-grid limit. Shorten entity IDs or the label, reset custom colours, or use a subpage. No settings were saved.", { exact: true }).waitFor();
     assert(await page.locator(".sp-settings-overlay.sp-visible").count());
     await home.fill("sensor.home");
     await page.locator("#sp-inp-power-solar_entity").fill("sensor.solar");
@@ -7762,6 +7762,7 @@ async function assertPowerDashboard(browser, testCase) {
       ]), [mode, active]);
       await page.waitForFunction(bg => document.querySelector(".sp-power-card")?.style.backgroundColor === bg, background);
       assert.equal(await power.locator(".sp-sensor-value").evaluate(el => getComputedStyle(el).color), foreground);
+      assert.equal(await power.locator(".sp-sensor-unit").evaluate(el => getComputedStyle(el).color), foreground);
       const bounds = await power.evaluate(card => {
         const value = card.querySelector(".sp-sensor-preview").getBoundingClientRect();
         const primary = card.querySelector(".sp-card-label-stack > .sp-btn-label").getBoundingClientRect();
@@ -7791,6 +7792,28 @@ async function assertPowerDashboard(browser, testCase) {
     assert(await page.locator("#sp-inp-power-invert_battery").isChecked());
     const cardSettings = page.locator(".sp-settings-modal .sp-disclosure").filter({ hasText: "Card Settings" }).first();
     if (!(await cardSettings.evaluate(el => el.classList.contains("sp-open")))) await cardSettings.locator(".sp-disclosure-button").click();
+    const target = page.locator("#sp-inp-power-colour-part");
+    const colours = page.locator(".sp-settings-modal .sp-disclosure").filter({ has: target });
+    const openColours = async () => {
+      if (!(await target.isVisible())) await colours.locator(".sp-disclosure-button").first().click();
+    };
+    const swatches = page.getByRole("group", { name: "Power colour presets" });
+    const neutral = colours.getByRole("button", { name: "Neutral", exact: true });
+    await openColours();
+    assert(await target.locator("option[value=water]").isDisabled());
+    await target.selectOption("solar");
+    assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+    await swatches.locator("[data-color=FF8C00]").click();
+    await target.selectOption("home");
+    await swatches.locator("input[type=color]").evaluate(input => {
+      input.value = "#77ccaa";
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await target.selectOption("solar");
+    assert.equal(await swatches.locator("[data-color=FF8C00]").getAttribute("aria-pressed"), "true");
+    if (process.env.ESPCONTROL_POWER_SCREENSHOTS) {
+      await colours.screenshot({ path: path.join(process.env.ESPCONTROL_POWER_SCREENSHOTS, "colours-" + testCase.slug + ".png") });
+    }
     await page.locator("#sp-inp-power-solar_entity").fill("sensor.s2");
     await page.locator("#sp-inp-power-solar_entity").fill("sensor.s");
     await page.locator("#sp-inp-power-invert_grid + .sp-toggle-track").click();
@@ -7806,10 +7829,17 @@ async function assertPowerDashboard(browser, testCase) {
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     const partialSaved = posts.findLast(post => post.value?.includes("exclude_solar") && post.value?.includes("exclude_battery"));
     assert(partialSaved, "Partial Power settings were saved");
+    assert(partialSaved.value.includes("rgb=FF8C00.77CCAA"), partialSaved.value);
+    assert.equal(await power.locator(".sp-sensor-unit").evaluate(el => getComputedStyle(el).color), "rgb(119, 204, 170)");
     for (const option of ["card_off_color=112233", "card_active_color=custom", "card_on_color=ABCDEF"])
       assert(partialSaved.value.includes(option), "Power entity/polarity/component edits preserve " + option);
     await power.click();await page.getByRole("button", { name: "Edit", exact: true }).click();
     assert.equal(await home.inputValue(), "");
+    await openColours();
+    await target.selectOption("home");
+    assert.equal(await swatches.locator("input[type=color]").inputValue(), "#77ccaa");
+    await neutral.click();
+    assert.equal(await neutral.getAttribute("aria-pressed"), "true");
     assert(!(await page.locator("#sp-inp-power-include-solar").isChecked()));
     assert(!(await page.locator("#sp-inp-power-include-battery").isChecked()));
     if (!(await cardSettings.evaluate(el => el.classList.contains("sp-open")))) await cardSettings.locator(".sp-disclosure-button").click();
@@ -7819,6 +7849,7 @@ async function assertPowerDashboard(browser, testCase) {
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
     const homeOnly=posts.findLast(post=>post.value?.includes("exclude_grid")&&post.value?.includes("exclude_solar")&&post.value?.includes("exclude_battery"));
     assert(homeOnly&&!homeOnly.value.includes("exclude_home"));
+    assert(homeOnly.value.includes("rgb=FF8C00") && !homeOnly.value.includes("77CCAA"));
     await power.click();await page.getByRole("button", { name: "Edit", exact: true }).click();
     if (!(await cardSettings.evaluate(el => el.classList.contains("sp-open")))) await cardSettings.locator(".sp-disclosure-button").click();
     for (const name of ["solar", "grid", "battery"])
@@ -7833,8 +7864,26 @@ async function assertPowerDashboard(browser, testCase) {
       // adjacent track is the visible/tappable control.
       assert(await page.locator("#sp-inp-power-" + name + " + .sp-toggle-track").isVisible());
     }
+    if (testCase.slug === "guition-esp32-s3-4848s040") {
+      const source = page.locator("#sp-inp-power-energy");
+      await source.fill("sensor.energy");
+      await openColours();
+      assert(!(await target.locator("option[value=water]").isDisabled()));
+      await target.selectOption("water");
+      await swatches.locator("[data-color='54B7C8']").click();
+      assert.equal(await neutral.getAttribute("aria-pressed"), "false");
+      await colours.getByRole("button", { name: "Reset colours to defaults" }).click();
+      assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+      await target.selectOption("solar");
+      assert.equal(await neutral.getAttribute("aria-pressed"), "true");
+      await source.fill("");
+    }
     await save.click();
     await page.waitForFunction(() => !document.querySelector(".sp-settings-overlay.sp-visible"));
+    if (testCase.slug === "guition-esp32-s3-4848s040") {
+      const reset = posts.findLast(post => post.value?.includes("solar_entity=sensor.s"));
+      assert(reset && !reset.value.includes("rgb=") && !reset.value.includes("card_off_color"));
+    }
     if (testCase.slug === "esp32-p4-86") {
       // Isolate the legacy device snapshot from the preceding local saves;
       // those still await acknowledgements in this synthetic transport.
@@ -7876,7 +7925,7 @@ async function assertPowerDashboard(browser, testCase) {
       backup.buttons[0] = { entity: longer, label: "Power Dashboard", icon: "Auto", icon_on: "Auto", sensor: "", unit: "", type: "power", precision: "", options: "solar_entity=" + longer + ",grid_entity=" + longer + ",battery_entity=" + longer };
       const before = posts.length;
       await importBackup(page, backup, "power-oversized-main");
-      await page.getByText("Power settings exceed the 255-byte main-grid limit. Shorten entity IDs or the label, omit optional SOC, or use a subpage.", { exact: true }).waitFor();
+      await page.getByText("Power settings exceed the 255-byte main-grid limit. Shorten entity IDs or the label, reset custom colours, or use a subpage.", { exact: true }).waitFor();
       assert.equal(posts.length, before, "Unsupported Power restore is rejected before configuration writes");
     }
     assert.deepEqual(errors, [], `${testCase.name}: Power browser errors`);

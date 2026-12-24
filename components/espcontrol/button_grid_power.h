@@ -21,6 +21,7 @@ struct PowerCardCtx {
   int grid_cols = 1, grid_rows = 1, grid_gap = 0, card_pad = 0, radius = 0;
   bool continuous_corners = false, has_soc = false, integrated = false;
   espcontrol::power::EnergyReport report{};
+  espcontrol::power::Palette palette{};
   bool report_changed = false;
 };
 
@@ -251,16 +252,21 @@ inline void power_flow_apply_surfaces(const ThemePalette &theme) {
 inline void power_flow_accents(const ThemePalette &theme) {
   auto &ui = power_flow_ui();
   if (!ui.card) return;
-  const bool dark = theme.background == 0;
   constexpr size_t sources[] = {0, 0, 0, 3, 3, 2, 2};
-  const auto color = [&](size_t i) {
-    return lv_color_hex(display_correct_color(espcontrol::power::accent(i, dark), ui.card->display));
-  };
-  for (size_t i = 0; i < 4; ++i) lv_obj_set_style_text_color(ui.icons[i], color(i), LV_PART_MAIN);
+  lv_color_t colors[4];
+  for (size_t i = 0; i < 4; ++i) {
+    const auto chosen = ui.card->palette.colors[i];
+    const auto color = espcontrol::power::accent(chosen, theme.surface_sensor, theme.text_primary);
+    colors[i] = lv_color_hex(display_correct_color(color, ui.card->display));
+    lv_obj_set_style_text_color(ui.icons[i], colors[i], LV_PART_MAIN);
+    if (ui.sidebar[i].unit_lbl)
+      lv_obj_set_style_text_color(ui.sidebar[i].unit_lbl, colors[i], LV_PART_MAIN);
+  }
   for (size_t i = 0; i < 7; ++i) {
-    lv_obj_set_style_line_color(ui.lines[i], color(sources[i]), LV_PART_MAIN);
-    lv_obj_set_style_bg_color(ui.dots[i], color(sources[i]), LV_PART_MAIN);
-    lv_obj_set_style_line_color(ui.arrows[i], color(sources[i]), LV_PART_MAIN);
+    const auto color = colors[sources[i]];
+    lv_obj_set_style_line_color(ui.lines[i], color, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(ui.dots[i], color, LV_PART_MAIN);
+    lv_obj_set_style_line_color(ui.arrows[i], color, LV_PART_MAIN);
   }
 }
 
@@ -665,15 +671,15 @@ inline void power_flow_open(PowerCardCtx *ctx) {
     auto &live = power_flow_ui();
     if (!live.card) return;
     power_flow_apply_surfaces(theme);
-    power_flow_accents(theme);
     if (live.card->integrated) power_report_refresh(true);
-    if (!live.back_area) return;
+    if (!live.back_area) { power_flow_accents(theme); return; }
     apply_subpage_back_colors(live.back_area, "", live.card->display);
     theme_apply_grid_button(live.back_area,
       display_correct_color(theme.surface_card, live.card->display), theme, false, false);
     for (auto &slot : live.sidebar)
       theme_apply_grid_button(slot.btn,
         display_correct_color(theme.surface_sensor, live.card->display), theme, false, true);
+    power_flow_accents(theme);
   }, nullptr)) ESP_LOGW("power", "Theme refresh registry full; Power surfaces cannot follow theme changes");
   lv_obj_add_event_cb(ui.diagram, [](lv_event_t *event) {
     unregister_theme_refresh(static_cast<lv_obj_t *>(lv_event_get_target(event)));

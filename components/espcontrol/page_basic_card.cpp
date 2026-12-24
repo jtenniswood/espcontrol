@@ -414,7 +414,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     ParsedCfg saved;
     saved.options = options;
     const auto config = power::decode_config_v1(saved);
-    out.power = {config.installed_components, config.invert_grid, config.invert_battery, power::summary_index(config.summary), false};
+    const auto summary = power::summary_index(config.summary);
+    const auto color = config.palette.colors[summary];
+    out.power = {config.installed_components, summary, config.invert_grid, config.invert_battery, false,
+                 color != power::NEUTRAL, uint8_t(color >> 16), uint8_t(color >> 8), uint8_t(color)};
     // Reuse the numeric card's unused text mapping slots. The page arena
     // owns the decoded strings, so live updates never parse options.
     if (!copy(config.solar_entity, out.text_input) || !copy(config.grid_entity, out.text_output) ||

@@ -1,4 +1,5 @@
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
+import { addPowerColourControls } from "./power_colours";
 import { powerConfigSizeError } from "../model/power_card";
 import { state } from "../state/app_instance";
 import { subpageKind } from "./config_subpage_options";
@@ -242,6 +243,7 @@ export function createButtonSettingsFeature(
         panel.className = "sp-panel";
         var idPrefix: any = c.isSub ? "sp-sp-inp-" : "sp-inp-";
         var requiredFields: any = [];
+        let powerColours: ReturnType<typeof addPowerColourControls> | undefined;
         let syncThresholdVisibility: (() => void) | undefined;
         let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
@@ -256,6 +258,7 @@ export function createButtonSettingsFeature(
         }
         function saveField(this: any, field?: any, val?: any) {
             retainSupportingInformation();
+            if (field === "options") powerColours?.sync();
             markDraftDirty();
             syncSupportingInformation?.();
             if (field === "precision") syncConditionalPrecision?.();
@@ -928,6 +931,7 @@ export function createButtonSettingsFeature(
                 }, () => {
                     b.options = withoutCardColorOptions(b.options);
                     resetConditionalColours?.();
+                    powerColours?.reset();
                     customActiveColor = "";
                     refreshActiveColourControls?.();
                     saveField("options", b.options);
@@ -968,6 +972,12 @@ export function createButtonSettingsFeature(
                 refreshActiveColourControls = syncActiveColorControls;
                 syncActiveColorControls();
                 colourControls.editor.appendChild(activeColorField);
+            }
+            if (b.type === "power") {
+                powerColours = addPowerColourControls(b, colourControls.editor, idPrefix, fields, () => {
+                    saveField("options", b.options);
+                    preview.renderDraft();
+                });
             }
         }
         if (hasConditionalColourSettings && colourControls) {

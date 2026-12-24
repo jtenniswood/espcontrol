@@ -111,7 +111,7 @@ void power_profile(const DeviceUiLimits &limits) {
   TextPool pool;
   BasicCardDefinition card;
   assert(prepare_basic_card(fixture.store, 0, card, &pool));
-  assert(card.kind == BasicCardKind::POWER && card.push_feedback);
+  assert(card.kind == BasicCardKind::POWER && card.push_feedback && !card.power.colored);
   PageCardDependencies dependencies;
   Arena arena;
   Subscriptions subscriptions;
@@ -141,10 +141,15 @@ void profile(const DeviceUiLimits &limits) {
   for (auto example : {Example{"home","1.62","kW"}, {"solar","3.28","kW"}, {"grid","1.16","kW"},
           {"battery","72","%"}, {"cost","1.47","GBP"}, {"self","94","%"}, {"carbon","0.76","kWh"},
           {"water","277","L"}, {"gas","1.80","m³"}}) {
-    Fixture fixture(limits,std::string(";Energy;Auto;Auto;;;power;;energy_entity=sensor.energy,summary=")+example.summary);
+    Fixture fixture(limits,std::string(";Energy;Auto;Auto;;;power;;energy_entity=sensor.energy,summary=")+example.summary+
+                          ",rgb=FF8C00..112233......000000");
     TextPool pool;
     BasicCardDefinition card;
     assert(prepare_basic_card(fixture.store,0,card,&pool));
+    const auto summary = std::string_view(example.summary);
+    assert(card.power.colored == (summary=="solar" || summary=="grid" || summary=="gas"));
+    if (card.power.colored)
+      assert(card.power.accent() == (summary=="solar" ? 0xFF8C00u : summary=="grid" ? 0x112233u : 0u));
     PageCardDependencies dependencies;
     Arena arena;
     Subscriptions subs;

@@ -1,6 +1,8 @@
 #pragma once
 
 #include "power_flow_model.h"
+#include "power_colors.h"
+#include "display_color.h"
 
 namespace espcontrol::power {
 
@@ -11,10 +13,21 @@ inline uint8_t summary_index(std::string_view key) {
   for (uint8_t i = 0; i < 9; ++i) if (key == keys[i]) return i;
   return HOME;
 }
-inline uint32_t accent(uint8_t index, bool dark) {
-  constexpr uint32_t night[] = {0xFFB74D,0xB9AAFF,0x72B9FF,0x5FD4BD,0xFF98B9,0x95DA80,0x95DA80,0x55D5EF,0xFF956E};
-  constexpr uint32_t day[] = {0xAB5900,0x6647BC,0x226DAE,0x007764,0xAE3563,0x397327,0x397327,0x00758A,0xAE4019};
-  return (dark ? night : day)[index < 9 ? index : static_cast<uint8_t>(HOME)];
+// Keep the chosen hue when a theme change puts it too close to the surface.
+// This runs on initial paint and theme changes, never on animation frames.
+inline uint32_t accent(uint32_t chosen, uint32_t surface, uint32_t neutral) {
+  if (chosen == NEUTRAL) return neutral;
+  const auto bg = display_relative_luminance(surface);
+  const auto target = bg < 179000 ? 255u : 0u;
+  for (unsigned amount = 0; amount < 10; ++amount) {
+    const auto blend = [&](unsigned channel) {
+      return ((channel & 255) * (10-amount) + target * amount + 5) / 10;
+    };
+    const uint32_t color = (blend(chosen >> 16) << 16) | (blend(chosen >> 8) << 8) | blend(chosen);
+    const auto fg = display_relative_luminance(color);
+    if ((std::max(bg,fg) + 50000) * 2 >= (std::min(bg,fg) + 50000) * 9) return color;
+  }
+  return target ? 0xFFFFFF : 0;
 }
 
 inline const char *format_watts(Reading r, char *text, size_t size) {

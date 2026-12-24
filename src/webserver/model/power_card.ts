@@ -1,13 +1,17 @@
 import { parseRawButtonConfig } from "./card";
 import { utf8ByteLength } from "./subpage";
 import type { CardConfig } from "../contracts/types";
-import { configOptionEnabled, configOptionValue, encodeConfigField } from "./config_primitives";
+import { configOptionEnabled, configOptionValue, encodeConfigField, setConfigOptionValue } from "./config_primitives";
 
 export const powerSummaries = [
   ["home", "Home", "W"], ["solar", "Solar", "W"], ["grid", "Grid", "W"], ["battery", "Battery", "%"],
   ["cost", "Energy cost", ""], ["self", "Self-sufficiency", "%"], ["carbon", "Low-carbon", "kWh"],
   ["water", "Water", "L"], ["gas", "Gas", "m³"],
 ] as const;
+
+export function requiresEnergyDashboard(part: string): boolean {
+  return powerSummaries.slice(4).some(([id]) => id === part);
+}
 
 // Configuration only. Power calculation and live status remain firmware-owned.
 export interface PowerCardConfigV1 {
@@ -43,6 +47,27 @@ export function decodePowerCardConfigV1(saved: CardConfig): PowerCardConfigV1 {
   };
 }
 
+// Match the firmware Summary order. Empty positions follow the theme. A
+// single compact option leaves room for long entity IDs on older panels.
+const colorSlots = ["solar", "home", "grid", "battery", "cost", "self", "carbon", "water", "gas"];
+const cleanColor = (value = "") => /^[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : "";
+function powerColors(options: string) {
+  const saved = configOptionValue(options, "rgb").split(".");
+  return colorSlots.map((_, i) => cleanColor(saved[i]));
+}
+
+export function powerColor(options: string, part: string): string {
+  return powerColors(options)[colorSlots.indexOf(part)] || "";
+}
+
+export function setPowerColor(options: string, part: string, hex: string): string {
+  const colors = powerColors(options);
+  const index = colorSlots.indexOf(part);
+  if (index < 0) return options;
+  colors[index] = cleanColor(hex);
+  return setConfigOptionValue(options, "rgb", colors.join(".").replace(/\.+$/, ""));
+}
+
 export function normalizePowerOptions(options: string): string {
   const out: string[] = [];
   for (const name of ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "energy_entity", "summary"]) {
@@ -52,6 +77,8 @@ export function normalizePowerOptions(options: string): string {
   for (const name of ["invert_grid", "invert_battery", "exclude_solar", "exclude_grid", "exclude_battery"]) {
     if (configOptionEnabled(options, name)) out.push(name);
   }
+  const colors = powerColors(options).join(".").replace(/\.+$/, "");
+  if (colors) out.push("rgb=" + colors);
   return out.join(",");
 }
 
@@ -61,7 +88,7 @@ export function powerCardConfigError(card: CardConfig): string | null {
   const config = decodePowerCardConfigV1(card);
   if (!powerSummaries.some(([key]) => key === config.summary)) return "Choose a Power summary.";
   if (config.energyEntity && !validPowerEntity(config.energyEntity)) return "Choose an Energy dashboard sensor.";
-  if (!config.energyEntity && !powerSummaries.slice(0,4).some(([key]) => key === config.summary))
+  if (!config.energyEntity && requiresEnergyDashboard(config.summary))
     return "This summary requires the EspControl Energy dashboard sensor.";
   for (const [label, value, component] of [
     ["Home power", config.homeEntity, 2],
@@ -79,7 +106,7 @@ export function powerCardConfigError(card: CardConfig): string | null {
 
 export function powerConfigSizeError(byteLimit: number): string {
   const limit = byteLimit === 255 ? "the 255-byte main-grid limit" : "this panel's " + byteLimit + "-byte card limit";
-  return "Power settings exceed " + limit + ". Shorten entity IDs or the label, omit optional SOC, or use a subpage.";
+  return "Power settings exceed " + limit + ". Shorten entity IDs or the label, reset custom colours, or use a subpage.";
 }
 
 export function powerStoredConfigError(value: string, isSubpage = false, byteLimit = 255): string | null {
