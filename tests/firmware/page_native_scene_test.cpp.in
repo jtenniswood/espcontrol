@@ -379,9 +379,9 @@ constexpr size_t S3_4848 = profile_index("guition-esp32-s3-4848s040");
 
 template<size_t ProfileIndex>
 struct ProfileHarness {
+  static_assert(ProfileIndex < std::size(DEVICE_UI_PROFILES), "Missing native scene device profile");
   static constexpr const auto& limits=DEVICE_UI_PROFILES[ProfileIndex];
   static constexpr size_t slots=limits.slot_count, image_slots=limits.image_slot_count;
-  static_assert(ProfileIndex < std::size(DEVICE_UI_PROFILES), "Missing native scene device profile");
   static constexpr bool constrained=ProfileIndex == S3_4848;
   DeviceUiLimits scene_limits{limits};
   Arena arena; Styles styles; Platform platform; PageNetworkStatusSource network;
@@ -2617,19 +2617,32 @@ void selected_scene_write_admission() {
   assert(h.scene->active().page(1)->card_count==limits.cards_per_subpage+1);
   assert(h.scene->active().source_size()==candidate.size&&std::memcmp(h.scene->active().source_document(),candidate.bytes.data(),candidate.size)==0);
   h.scene->loop();h.scene->loop();
-  // Image and cover-art cards share the declared two-slot pool, including
-  // across page layouts. No extra image definition can become executable.
-  PanelConfigWriter images(candidate.bytes.data(),candidate.bytes.size());assert(images.begin()==PanelConfigStatus::OK);
-  assert(images.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),std::strlen(limits.device_profile))==PanelConfigStatus::OK);
-  for(size_t slot=1;slot<=3;++slot) {
-    const std::string card=slot==2?"media_player.art;Art;Auto;Auto;cover_art;;media;;":"camera.one;Image;Auto;Auto;;;image;;";
-    assert(images.append_button(slot,reinterpret_cast<const uint8_t*>(card.data()),card.size())==PanelConfigStatus::OK);
-  }
-  const std::string image_order="1,2,3";
-  assert(images.append_setting(reinterpret_cast<const uint8_t*>("button_order"),12,reinterpret_cast<const uint8_t*>(image_order.data()),image_order.size())==PanelConfigStatus::OK);
-  assert(images.finish(&candidate.size)==PanelConfigStatus::OK);
+  // Verify both sides of the S3 limit with the same camera and cover art.
+  // A malformed document or a blanket refusal must not pass this test.
+  const auto prepare_images = [&](bool extra_camera) {
+    PanelConfigWriter images(candidate.bytes.data(), candidate.bytes.size());
+    assert(images.begin() == PanelConfigStatus::OK);
+    assert(images.append_device_profile(reinterpret_cast<const uint8_t*>(limits.device_profile),
+                                        std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+    const auto button = [&](uint8_t slot, std::string_view text) {
+      assert(images.append_button(slot, reinterpret_cast<const uint8_t*>(text.data()), text.size()) ==
+             PanelConfigStatus::OK);
+    };
+    button(1, "camera.one;Image;Auto;Auto;;;image;;");
+    button(2, "media_player.art;Art;Auto;Auto;cover_art;;media;;");
+    if (extra_camera) button(3, "camera.two;Other;Auto;Auto;;;image;;");
+    const std::string_view order = extra_camera ? "1,2,3" : "1,2";
+    assert(images.append_setting(reinterpret_cast<const uint8_t*>("button_order"), 12,
+                                 reinterpret_cast<const uint8_t*>(order.data()), order.size()) ==
+           PanelConfigStatus::OK);
+    assert(images.finish(&candidate.size) == PanelConfigStatus::OK);
+    return h.scene->prepare_write(1, candidate.bytes.data(), candidate.size);
+  };
   const auto image_reserved=h.counted.memory().reserved_bytes,image_subscriptions=coordinator.entries.size();
-  assert(!h.scene->prepare_write(1,candidate.bytes.data(),candidate.size)&&h.scene->preparation_capacity_exceeded());
+  assert(prepare_images(false));
+  h.scene->discard_prepared();
+  assert(!prepare_images(true) && h.scene->preparation_capacity_exceeded());
+  assert(!h.scene->preparation_allocation_failed());
   assert(h.scene->active().generation()==18&&h.counted.memory().reserved_bytes==image_reserved&&coordinator.entries.size()==image_subscriptions);
 }
 
@@ -2859,6 +2872,12 @@ int main(int argc,char** argv) {
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
   assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
+#ifdef ESPCONTROL_DEVICE_UI_SLOT_COUNT
+  // CMake selects the renderer and the test scenario independently. A
+  // mismatched pair can silently exercise the wrong limits on a similar grid.
+  const auto expected = six ? P4_4_3_INCH : fifteen ? P4_7_INCH : maximum_p4 ? P4_10_INCH_V3 : S3_4848;
+  assert(std::string_view(DEVICE_UI_LIMITS.device_profile) == DEVICE_UI_PROFILES[expected].device_profile);
+#endif
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
