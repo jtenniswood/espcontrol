@@ -4,6 +4,8 @@
 // Test-only shadow code: production normalization does not call this module.
 // =============================================================================
 import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from "../contracts/types";
+import { preserveAdditionalSupportingInformation } from "../application/card_supporting_information";
+import { preserveCardColorOptions } from "../model/config_primitives";
 import { normalizeMediaControlTabs } from "../model/media_control_tabs";
 import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from "../model/sensor_threshold_colors";
 
@@ -374,15 +376,21 @@ export function normalizeSavedConfigVacuumShadow(input: Partial<CardConfig>): Ca
 export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): CardConfig | null {
   const config = shaped(input);
   if (config.type === "text_sensor") { config.type = "sensor"; config.precision = "text"; config.entity = ""; config.label = ""; config.unit = ""; config.icon_on = "Auto"; }
-  if (config.type === "local_sensor") { config.type = "sensor"; config.sensor = "local"; config.icon_on = "Auto"; config.options = ""; }
+  if (config.type === "local_sensor") { config.type = "sensor"; config.sensor = "local"; }
   if (config.type !== "sensor") return null;
-  if (config.sensor !== "local" && config.precision === "time") { config.unit = ""; config.icon = "Auto"; config.icon_on = "Auto"; }
   if (config.sensor === "local") {
     config.icon_on = "Auto"; config.options = "";
     if (["text", "1", "2"].indexOf(config.precision) < 0) config.precision = "";
-    if (config.precision !== "text" && (!config.icon || config.icon === "Auto")) config.icon = "Auto";
-    return config;
+  } else {
+    if (config.precision === "time") { config.unit = ""; config.icon = "Auto"; config.icon_on = "Auto"; }
+    config.options = sensorShadowOptions(config);
   }
+  const options = preserveAdditionalSupportingInformation(config, input.options);
+  config.options = preserveCardColorOptions(input.options, options);
+  return config;
+}
+
+function sensorShadowOptions(config: CardConfig): string {
   const source = config.options; const out: string[] = [];
   if (config.precision !== "icon" && config.precision !== "text" && config.precision !== "time") {
     if (optionValue(source, "large_numbers") === "off") out.push("large_numbers=off");
@@ -401,8 +409,9 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
       if (trimmed) out.push(name + "=" + encodeOptionValue(trimmed));
     }
   }
+  if (config.precision === "text" && optionPresent(source, "escaped_newlines")) out.push("escaped_newlines");
   if (config.precision === "time") { const timeUnit = optionValue(source, "time_unit"); if (["seconds", "minutes", "hours", "days"].indexOf(timeUnit) >= 0) out.push("time_unit=" + timeUnit); }
-  config.options = out.join(","); return config;
+  return out.join(",");
 }
 
 export function normalizeSavedConfigActionShadow(input: Partial<CardConfig>): CardConfig | null {
