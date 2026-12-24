@@ -10,10 +10,11 @@
 #include "src/draw/lv_draw_private.h"
 #include "src/misc/lv_area_private.h"
 
-inline void slider_text_contrast_event(lv_event_t *event,lv_obj_t *fill) {
+inline void slider_text_contrast_event(lv_event_t *event, lv_obj_t *fill,
+                                       const lv_area_t *preview = nullptr) {
   auto *task = static_cast<lv_draw_task_t *>(lv_event_get_param(event));
   if (!fill || !task || lv_draw_task_get_type(task) != LV_DRAW_TASK_TYPE_LABEL ||
-      lv_obj_get_width(fill) <= 0 || lv_obj_get_height(fill) <= 0) return;
+      (!preview && (lv_obj_get_width(fill) <= 0 || lv_obj_get_height(fill) <= 0))) return;
   auto *descriptor = static_cast<lv_draw_label_dsc_t *>(lv_draw_task_get_draw_dsc(task));
   lv_obj_t *button = lv_obj_get_parent(fill);
   const lv_color_t base_color = lv_obj_get_style_text_color(button, LV_PART_MAIN);
@@ -22,7 +23,9 @@ inline void slider_text_contrast_event(lv_event_t *event,lv_obj_t *fill) {
   descriptor->color = base_color;
   if (lv_color_eq(base_color, fill_color)) return;
   lv_area_t fill_area, covered;
-  lv_obj_get_coords(fill, &fill_area);
+  if (preview) fill_area = *preview;
+  else lv_obj_get_coords(fill, &fill_area);
+  if (fill_area.y2 < fill_area.y1) return;
   if (!lv_area_intersect(&covered, &task->clip_area, &fill_area)) return;
 
   const lv_area_t clip = task->clip_area;

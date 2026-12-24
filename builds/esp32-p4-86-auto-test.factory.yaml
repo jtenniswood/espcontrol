@@ -4,4 +4,5 @@ packages:
 
 substitutions:
   firmware_version: "dev-p4-86-auto"
+  c6_usb_package: esp32_c6_firmware_update_disabled
   disable_updates: "true"

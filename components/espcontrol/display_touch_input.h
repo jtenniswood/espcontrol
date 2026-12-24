@@ -32,6 +32,13 @@ class BufferedTouchInput final : public esphome::touchscreen::TouchListener {
            lv_indev_get_state(pointer_) == LV_INDEV_STATE_RELEASED;
   }
 
+  bool moving() const {
+    if (!pointer_ || lv_indev_get_state(pointer_) != LV_INDEV_STATE_PRESSED) return false;
+    lv_point_t delta;
+    lv_indev_get_vect(pointer_, &delta);
+    return delta.x || delta.y;
+  }
+
   // Coordinates are already expressed in unrotated LVGL input space.
   void replay(int x, int y, bool pressed) { publish({x, y, pressed, true}); }
 

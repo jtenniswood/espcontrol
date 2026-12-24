@@ -6,10 +6,18 @@
 # enabled by default and can be disabled from the setup page or Home Assistant.
 # =============================================================================
 
+external_components:
+  - source:
+      type: git
+      url: ${espcontrol_component_url}
+      ref: ${espcontrol_component_ref}
+      path: components
+    components: [c6_update]
+    refresh: 1s
+
 script:
-  # ESPHome's esp32_hosted updater publishes UPDATE_STATE_AVAILABLE but does not
-  # fire its on_update_available trigger. Own the check/install sequence here so
-  # automatic updates remain reliable without changing the manual controls.
+  # Wait for this check to finish so a previously advertised update cannot
+  # trigger an automatic install when the manifest request fails.
   - id: c6_check_and_install_update
     mode: single
     then:
@@ -17,12 +25,14 @@ script:
           id: esp32_c6_update
       - wait_until:
           condition:
-            update.is_available: esp32_c6_update
-          timeout: 30s
+            lambda: 'return !id(esp32_c6_update).checking();'
       - if:
           condition:
             and:
               - switch.is_on: c6_auto_update_switch
+              - lambda: 'return id(esp32_c6_update).last_check_succeeded();'
+              # An unreadable radio can still be updated manually.
+              - lambda: 'return id(esp32_c6_update).update_info.current_version != "unknown";'
               - update.is_available: esp32_c6_update
           then:
             - logger.log:
@@ -32,12 +42,10 @@ script:
                 id: esp32_c6_update
 
 update:
-  - platform: esp32_hosted
+  - platform: c6_update
     id: esp32_c6_update
-    type: http
     http_request_id: http_req
     source: https://esphome.github.io/esp-hosted-firmware/manifest/esp32c6.json
-    update_interval: never
 
 switch:
   - platform: template

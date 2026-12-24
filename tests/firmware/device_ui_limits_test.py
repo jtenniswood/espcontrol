@@ -24,6 +24,7 @@ EXPECTED = {
     "guition-esp32-p4-jc8012p4a1-v2": (20, 6, 8),
     "guition-esp32-p4-jc8012p4a1-v3": (20, 6, 8),
     "esp32-p4-86": (9, 6, 8),
+    "esp32-p4-86-v3": (9, 6, 8),
     "guition-esp32-s3-4848s040": (9, 2, 4),
 }
 

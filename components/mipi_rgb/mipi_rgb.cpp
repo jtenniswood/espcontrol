@@ -293,8 +293,26 @@ bool IRAM_ATTR MipiRgb::frame_complete_(esp_lcd_panel_handle_t,
   return woken == pdTRUE;
 }
 
+bool MipiRgb::prepare_clock_frame() {
+  if (!this->double_buffered_ || this->is_failed() || this->frame_active_ || this->frame_pending_ ||
+      this->photo_to_ || this->pending_photo_duration_ms_ || this->frames_.dirty() || !this->frames_.available())
+    return false;
+  this->frames_.clear_back();
+  this->clock_frame_ = true;
+  return true;
+}
+
 void MipiRgb::begin_frame() {
-  if (this->double_buffered_ && !this->is_failed()) this->frame_active_ = true;
+  if (!this->double_buffered_ || this->frame_active_ || this->is_failed()) return;
+  // A new drag frame or a wake can arrive before scanout completes.
+  // Never write into the old front buffer until the ISR has released it.
+  if (this->frame_pending_) this->finish_frame_(true);
+  if (this->is_failed()) return;
+  this->frame_active_ = true;
+  if (this->clock_frame_) {
+    this->frames_.overwrite_full_frame();
+    this->frame_phase_started_ = millis();
+  }
 }
 
 void MipiRgb::submit_frame_(void *context) {
@@ -317,8 +335,11 @@ uint32_t MipiRgb::frame_completion_timeout_ms_() const {
   return 2 * frame_ms + 20;
 }
 
-void MipiRgb::end_frame() {
-  if (!this->frame_active_ || this->is_failed()) return;
+void MipiRgb::end_frame(bool defer_wait) {
+  if (!this->frame_active_ || this->is_failed()) {
+    this->clock_frame_ = false;
+    return;
+  }
   this->frame_active_ = false;
   if (this->pending_photo_duration_ms_ && (this->photo_to_ ? this->photo_target_.dirty() : this->frames_.dirty())) {
     this->photo_duration_ms_ = this->pending_photo_duration_ms_;
@@ -329,10 +350,11 @@ void MipiRgb::end_frame() {
     this->photo_target_.reset(this->photo_to_, this->photo_to_, this->width_, this->height_);
     return;
   }
-  if (this->frames_.dirty()) this->present_frame_();
+  if (this->frames_.dirty()) this->present_frame_(defer_wait);
+  this->clock_frame_ = false;
 }
 
-void MipiRgb::present_frame_() {
+void MipiRgb::present_frame_(bool defer_wait) {
   FrameSubmission submission{this, this->frames_.prepare_present()};
 #ifndef CONFIG_FREERTOS_UNICORE
   if (xPortGetCoreID() != this->frame_isr_core_) {
@@ -350,10 +372,29 @@ void MipiRgb::present_frame_() {
     this->mark_failed(LOG_STR("Could not present RGB frame"));
     return;
   }
-  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(this->frame_completion_timeout_ms_())) != pdTRUE) {
+  if (this->clock_frame_)
+    ESP_LOGD("display_mode", "Clock content rendered in %u ms", unsigned(millis() - this->frame_phase_started_));
+  this->frame_phase_started_ = millis();
+  this->frame_pending_ = true;
+  if (!this->clock_frame_ && !defer_wait) this->finish_frame_(true);
+}
+
+bool MipiRgb::frame_ready() {
+  if (this->frame_pending_) this->finish_frame_(false);
+  return !this->frame_pending_;
+}
+
+void MipiRgb::finish_frame_(bool block) {
+  const uint32_t timeout = this->frame_completion_timeout_ms_();
+  const uint32_t elapsed = millis() - this->frame_phase_started_;
+  const uint32_t remaining = block && elapsed < timeout ? timeout - elapsed : 0;
+  if (xSemaphoreTake(this->frame_done_, pdMS_TO_TICKS(remaining)) != pdTRUE) {
+    if (!block && elapsed < timeout) return;
+    this->frame_pending_ = false;
     this->mark_failed(LOG_STR("RGB frame completion timed out"));
     return;
   }
+  this->frame_pending_ = false;
   this->frames_.complete();
 #ifdef ESPCONTROL_S3_SCREEN_CAPTURE
   this->frame_presented_ = true;
@@ -371,27 +412,55 @@ void MipiRgb::screensaver_photo_ready(bool cached, bool animated, bool crossfade
   this->still_photo_visible_ = true;
 }
 
-void MipiRgb::start_photo_fade_() {
-  const size_t bytes = this->width_ * this->height_ * sizeof(uint16_t);
+bool MipiRgb::allocate_photo_snapshots_() {
+  constexpr size_t reserve = 96 * 1024;
+  constexpr auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  const size_t pixels = this->width_ * this->height_;
+  const size_t chunks = this->photo_chunk_count_();
+  const size_t bytes = pixels * sizeof(uint16_t);
+  if (heap_caps_get_free_size(caps) < 2 * bytes + chunks * sizeof(*this->photo_from_) + reserve) {
+    ESP_LOGW(TAG, "Insufficient PSRAM for photo crossfade");
+    return false;
+  }
+  // LVGL writes into the incoming snapshot as a single surface. Allocate it
+  // first, then use smaller blocks for the outgoing pixels, which are read in order.
+  this->photo_to_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
   if (!this->photo_to_) {
-    constexpr size_t reserve = 96 * 1024;
-    constexpr auto caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
-    if (heap_caps_get_free_size(caps) < 2 * bytes + reserve) {
-      ESP_LOGW(TAG, "Insufficient PSRAM for photo crossfade");
-      return;
+    ESP_LOGW(TAG, "Could not allocate incoming photo crossfade snapshot");
+    return false;
+  }
+  this->photo_from_ = static_cast<uint16_t **>(heap_caps_calloc(chunks, sizeof(*this->photo_from_), caps));
+  if (!this->photo_from_) {
+    ESP_LOGW(TAG, "Could not allocate photo crossfade block table");
+    return false;
+  }
+  for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+    const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+    this->photo_from_[chunk] = static_cast<uint16_t *>(heap_caps_malloc(count * sizeof(uint16_t), caps));
+    if (!this->photo_from_[chunk]) {
+      ESP_LOGW(TAG, "Could not allocate outgoing photo crossfade snapshot block");
+      return false;
     }
-    this->photo_from_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
-    this->photo_to_ = static_cast<uint16_t *>(heap_caps_malloc(bytes, caps));
-    if (!this->photo_from_ || !this->photo_to_) {
+  }
+  return true;
+}
+
+void MipiRgb::start_photo_fade_() {
+  const size_t pixels = this->width_ * this->height_;
+  if (!this->photo_to_) {
+    if (!this->allocate_photo_snapshots_()) {
       this->release_photo_fade_();
-      ESP_LOGW(TAG, "Could not allocate photo crossfade snapshots");
       return;
     }
     // Both snapshots already include the panel rotation, dimming and overlays.
-    std::memcpy(this->photo_to_, this->frames_.prepare_present(), bytes);
+    std::memcpy(this->photo_to_, this->frames_.prepare_present(), pixels * sizeof(uint16_t));
   }
   // A newer slide can interrupt a fade. Start from what the LCD is actually scanning.
-  std::memcpy(this->photo_from_, this->frames_.front(), bytes);
+  const uint16_t *front = this->frames_.front();
+  for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+    const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+    std::memcpy(this->photo_from_[chunk], front + offset, count * sizeof(uint16_t));
+  }
   this->photo_started_ = this->photo_last_present_ = millis();
   this->photo_max_gap_ = this->photo_frames_ = 0;
   this->photo_loop_.start();
@@ -406,7 +475,10 @@ void MipiRgb::draw_photo_fade_() {
     std::memcpy(out, this->photo_to_, pixels * sizeof(*out));
   } else {
     const uint32_t weight = std::clamp<uint32_t>((elapsed * 32 + duration / 2) / duration, 1, 31);
-    blend_photo_frame(this->photo_from_, this->photo_to_, out, pixels, weight);
+    for (size_t chunk = 0, offset = 0; offset < pixels; ++chunk, offset += PHOTO_CHUNK_PIXELS) {
+      const size_t count = std::min(pixels - offset, PHOTO_CHUNK_PIXELS);
+      blend_photo_frame(this->photo_from_[chunk], this->photo_to_ + offset, out + offset, count, weight);
+    }
   }
   this->present_frame_();  // Waits for scanout before recycling either LCD buffer.
   if (this->is_failed()) {
@@ -427,9 +499,14 @@ void MipiRgb::draw_photo_fade_() {
 void MipiRgb::release_photo_fade_() {
   this->photo_loop_.stop();
   this->photo_target_.reset(nullptr, nullptr, 0, 0);
-  heap_caps_free(this->photo_from_);
+  if (this->photo_from_) {
+    for (size_t chunk = 0; chunk < this->photo_chunk_count_(); ++chunk)
+      heap_caps_free(this->photo_from_[chunk]);
+    heap_caps_free(this->photo_from_);
+    this->photo_from_ = nullptr;
+  }
   heap_caps_free(this->photo_to_);
-  this->photo_from_ = this->photo_to_ = nullptr;
+  this->photo_to_ = nullptr;
 }
 
 void MipiRgb::reset_screensaver_photo() {
@@ -457,6 +534,9 @@ bool MipiRgb::copy_presented_frame(uint8_t *output, size_t size) const {
 
 void MipiRgb::loop() {
 #ifdef USE_MIPI_RGB_DOUBLE_BUFFER
+  // Poll without blocking touch delivery. begin_frame() still fences buffer
+  // reuse if LVGL starts another refresh before the interrupt arrives.
+  if (this->frame_pending_) this->finish_frame_(false);
   if (this->photo_to_ && !this->frame_active_ && !this->is_failed()) this->draw_photo_fade_();
 #endif
 }
@@ -544,6 +624,7 @@ void MipiRgb::write_to_display_(int x_start, int y_start, int w, int h, const ui
   if (this->double_buffered_) {
     const bool standalone = !this->frame_active_;
     if (standalone) this->begin_frame();
+    if (!this->frame_active_) return;
     const auto rotation = pre_rotated ? FrameRotation::NONE : static_cast<FrameRotation>(this->rotation_);
     auto &destination = this->photo_to_ ? this->photo_target_ : this->frames_;
     if (!destination.write(x_start, y_start, w, h, ptr, x_offset, y_offset, x_pad, rotation))

@@ -187,6 +187,7 @@ void folder_and_hidden_state() {
   alarm.child(1,"~B,1|AA,,Arm,Auto,Auto,away,,,,");
   auto inherited=alarm.finish();Sink a;assert(PageCardDependencies().enumerate(inherited,a));
   const auto alarm_child=inherited.page(inherited.card(0)->target)->first_card;
+  assert(a.pairs(0).count("alarm_control_panel.home/arm_mode") == 1);
   assert(a.pairs(alarm_child).count("alarm_control_panel.home/")==1);
   Document nested(DEVICE_UI_PROFILES[8]);nested.button(1,";Folder;Home;Auto;indicator;;subpage;;");
   nested.child(1,"B,1|:Nested:Home:Auto:indicator::subpage::");

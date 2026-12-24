@@ -107,101 +107,107 @@ globals:
 
 esphome:
   on_boot:
-    priority: -240
-    then:
-      - lambda: |-
-          force_screensaver_action() = []() { id(force_screensaver).execute(); };
-          show_screen_lock_pin() = []() { id(screensaver_pin_refresh_ui).execute(); };
-          return_screen_lock_view() = []() {
-            const auto view = espcontrol::screensaver_pin().return_view();
-            if (view.target_mode != espcontrol::DisplayMode::ACTIVE &&
-                view.target_mode != espcontrol::DisplayMode::SETUP_DIMMED) {
-              id(manual_wake_ms) = 0;
-              id(screen_schedule_wake_timeout_check).stop();
-              id(cover_art_delay_timer).stop();
-              if (view.target_mode == espcontrol::DisplayMode::COVER_ART) {
-                id(cover_art_manual_pause_until_ms) = 0;
+    # Use a list so later ESPHome packages append their startup actions.
+    - priority: -240
+      then:
+        - lambda: |-
+            force_screensaver_action() = []() { id(force_screensaver).execute(); };
+        - lambda: |-
+            show_screen_lock_pin() = []() { id(screensaver_pin_refresh_ui).execute(); };
+            return_screen_lock_view() = []() {
+              const auto view = espcontrol::screensaver_pin().return_view();
+              if (view.target_mode != espcontrol::DisplayMode::ACTIVE &&
+                  view.target_mode != espcontrol::DisplayMode::SETUP_DIMMED) {
+                id(manual_wake_ms) = 0;
+                id(screen_schedule_wake_timeout_check).stop();
+                id(cover_art_delay_timer).stop();
+                if (view.target_mode == espcontrol::DisplayMode::COVER_ART) {
+                  id(cover_art_manual_pause_until_ms) = 0;
+                }
+                screensaver_pin_restore_previous_view(id(espcontrol_app).display(), view);
+                id(display_mode_reconcile).execute();
               }
-              screensaver_pin_restore_previous_view(id(espcontrol_app).display(), view);
-              id(display_mode_reconcile).execute();
+              id(screensaver_pin_refresh_ui).execute();
+            };
+            auto update_screensaver_action_cache = []() {
+              std::string action = id(screensaver_action).current_option();
+              id(screensaver_action_clock) = screensaver_action_clock_mode(action);
+              id(screensaver_action_sensor_value) = screensaver_action_sensor_value_mode(action);
+              id(screensaver_action_dimmed) = screensaver_action_dimmed_mode(action);
+              id(screensaver_action_camera) =
+                  ${screensaver_camera_supported} && screensaver_action_camera_mode(action);
+            };
+            update_screensaver_action_cache();
+
+            if (!id(screensaver_action_migrated)) {
+              if (id(clock_screensaver_enabled).state) {
+                auto action_call = id(screensaver_action).make_call();
+                action_call.set_option("Clock");
+                action_call.perform();
+              }
+              id(screensaver_action_migrated) = true;
+              global_preferences->sync();
             }
-            id(screensaver_pin_refresh_ui).execute();
-          };
-          auto update_screensaver_action_cache = []() {
-            std::string action = id(screensaver_action).current_option();
-            id(screensaver_action_clock) = screensaver_action_clock_mode(action);
-            id(screensaver_action_sensor_value) = screensaver_action_sensor_value_mode(action);
-            id(screensaver_action_dimmed) = screensaver_action_dimmed_mode(action);
-            id(screensaver_action_camera) =
-                ${screensaver_camera_supported} && screensaver_action_camera_mode(action);
-          };
-          update_screensaver_action_cache();
+            update_screensaver_action_cache();
 
-          if (!id(screensaver_action_migrated)) {
-            if (id(clock_screensaver_enabled).state) {
-              auto action_call = id(screensaver_action).make_call();
-              action_call.set_option("Clock");
-              action_call.perform();
-            }
-            id(screensaver_action_migrated) = true;
-            global_preferences->sync();
-          }
-          update_screensaver_action_cache();
+            auto clamp_clock_pct = [](float pct, float fallback) -> float {
+              if (std::isnan(pct) || pct <= 0.0f) pct = fallback;
+              if (pct < ${screen_saver_clock_min_brightness}.0f) {
+                pct = ${screen_saver_clock_min_brightness}.0f;
+              }
+              if (pct > 100.0f) pct = 100.0f;
+              return pct;
+            };
+            float legacy_pct = clamp_clock_pct(
+              id(clock_brightness).state, ${screen_saver_clock_default_brightness}.0f);
+            id(clock_brightness_legacy_last_level) = legacy_pct;
 
-          auto clamp_clock_pct = [](float pct, float fallback) -> float {
-            if (std::isnan(pct) || pct <= 0.0f) pct = fallback;
-            if (pct < ${screen_saver_clock_min_brightness}.0f) {
-              pct = ${screen_saver_clock_min_brightness}.0f;
-            }
-            if (pct > 100.0f) pct = 100.0f;
-            return pct;
-          };
-          float legacy_pct = clamp_clock_pct(
-            id(clock_brightness).state, ${screen_saver_clock_default_brightness}.0f);
-          id(clock_brightness_legacy_last_level) = legacy_pct;
+            if (!id(clock_brightness_migrated)) {
+              float day_pct = clamp_clock_pct(
+                id(clock_brightness_day).state, ${screen_saver_clock_default_brightness}.0f);
+              float night_pct = clamp_clock_pct(
+                id(clock_brightness_night).state, ${screen_saver_clock_default_brightness}.0f);
 
-          if (!id(clock_brightness_migrated)) {
-            float day_pct = clamp_clock_pct(
-              id(clock_brightness_day).state, ${screen_saver_clock_default_brightness}.0f);
-            float night_pct = clamp_clock_pct(
-              id(clock_brightness_night).state, ${screen_saver_clock_default_brightness}.0f);
+              if (day_pct == ${screen_saver_clock_default_brightness}.0f &&
+                  night_pct == ${screen_saver_clock_default_brightness}.0f) {
+                auto day_call = id(clock_brightness_day).make_call();
+                day_call.set_value(legacy_pct);
+                day_call.perform();
 
-            if (day_pct == ${screen_saver_clock_default_brightness}.0f &&
-                night_pct == ${screen_saver_clock_default_brightness}.0f) {
-              auto day_call = id(clock_brightness_day).make_call();
-              day_call.set_value(legacy_pct);
-              day_call.perform();
+                auto night_call = id(clock_brightness_night).make_call();
+                night_call.set_value(legacy_pct);
+                night_call.perform();
+              }
 
-              auto night_call = id(clock_brightness_night).make_call();
-              night_call.set_value(legacy_pct);
-              night_call.perform();
+              id(clock_brightness_migrated) = true;
+              global_preferences->sync();
             }
 
-            id(clock_brightness_migrated) = true;
-            global_preferences->sync();
-          }
+            if (!id(dimmed_brightness_migrated)) {
+              float legacy_dimmed_pct = id(screensaver_dimmed_brightness).state;
+              if (std::isnan(legacy_dimmed_pct) || legacy_dimmed_pct <= 0.0f) {
+                legacy_dimmed_pct = 10.0f;
+              }
+              if (legacy_dimmed_pct < 1.0f) legacy_dimmed_pct = 1.0f;
+              if (legacy_dimmed_pct > 100.0f) legacy_dimmed_pct = 100.0f;
 
-          if (!id(dimmed_brightness_migrated)) {
-            float legacy_dimmed_pct = id(screensaver_dimmed_brightness).state;
-            if (std::isnan(legacy_dimmed_pct) || legacy_dimmed_pct <= 0.0f) {
-              legacy_dimmed_pct = 10.0f;
+              // Panels that missed this boot handler may already have separate levels.
+              if (id(screensaver_dimmed_brightness_day).state == 10.0f &&
+                  id(screensaver_dimmed_brightness_night).state == 10.0f) {
+                auto day_call = id(screensaver_dimmed_brightness_day).make_call();
+                day_call.set_value(legacy_dimmed_pct);
+                day_call.perform();
+
+                auto night_call = id(screensaver_dimmed_brightness_night).make_call();
+                night_call.set_value(legacy_dimmed_pct);
+                night_call.perform();
+              }
+
+              id(dimmed_brightness_migrated) = true;
+              global_preferences->sync();
             }
-            if (legacy_dimmed_pct < 1.0f) legacy_dimmed_pct = 1.0f;
-            if (legacy_dimmed_pct > 100.0f) legacy_dimmed_pct = 100.0f;
-
-            auto day_call = id(screensaver_dimmed_brightness_day).make_call();
-            day_call.set_value(legacy_dimmed_pct);
-            day_call.perform();
-
-            auto night_call = id(screensaver_dimmed_brightness_night).make_call();
-            night_call.set_value(legacy_dimmed_pct);
-            night_call.perform();
-
-            id(dimmed_brightness_migrated) = true;
-            global_preferences->sync();
-          }
-      - delay: 10s
-      - lambda: 'id(clock_brightness_legacy_sync_ready) = true;'
+        - delay: 10s
+        - lambda: 'id(clock_brightness_legacy_sync_ready) = true;'
 
 script:
   - id: screensaver_pin_refresh_ui
@@ -1973,19 +1979,55 @@ script:
                 refresh_screensaver_fullscreen(id(clock_screensaver), id(dim_screensaver_touch_guard));
                 espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(clock_screensaver), false);
                 lv_obj_move_foreground(id(clock_screensaver));
-                // Commit the black clock frame while the current UI brightness
-                // is still active. If PWM is lowered before LVGL refreshes, the
-                // previous screen visibly dims before the clock replaces it.
-                lv_refr_now(nullptr);
-                espcontrol::apply_backlight_fade_level(
-                    id(display_backlight),
-                    id(screensaver_clock_target_level));
+                #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                espcontrol::clock_screen_cover().cover(id(main_page)->obj);
+                if (!id(main_lvgl).is_paused() && espcontrol::clock_screen_cover().covers(id(main_page)->obj) &&
+                    lv_display_is_invalidation_enabled(id(main_lvgl).get_disp()) && id(my_display).prepare_clock_frame()) {
+                  espcontrol::clock_screen_cover().invalidate_content(id(clock_screensaver));
+                }
+                #endif
+            # Yield after clearing the inactive S3 buffer. LVGL may draw the
+            # labels itself before the script resumes. Keep UI brightness until
+            # the new frame is on screen, even if a wake interrupts the script.
+            - if:
+                condition:
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    if (id(my_display).clock_frame_prepared()) {
+                      ESP_LOGD("display_mode", "Clock background prepared at %u ms",
+                               unsigned(id(espcontrol_app).display().transition_elapsed_ms(millis())));
+                      return true;
+                    }
+                    #endif
+                    return false;
+                then:
+                  - delay: 0ms
+                  - lambda: |-
+                      #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                      if (id(my_display).clock_frame_prepared() &&
+                          id(espcontrol_app).display().transition_is_current(
+                              static_cast<uint32_t>(generation), espcontrol::DisplayMode::CLOCK))
+                        lv_refr_now(nullptr);
+                      #endif
+                else:
+                  - lambda: 'lv_refr_now(nullptr);'
+            - wait_until:
+                condition:
+                  lambda: |-
+                    #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+                    return id(my_display).frame_ready();
+                    #else
+                    return true;
+                    #endif
             - lambda: |-
                 if (!id(espcontrol_app).display().transition_is_current(
                       static_cast<uint32_t>(generation), espcontrol::DisplayMode::CLOCK)) {
                   id(show_clock_view).stop();
                   return;
                 }
+                espcontrol::apply_backlight_fade_level(
+                    id(display_backlight),
+                    id(screensaver_clock_target_level));
             - script.execute:
                 id: backlight_note_internal_brightness
                 brightness: !lambda 'return id(screensaver_clock_target_level);'
@@ -2001,6 +2043,11 @@ script:
     mode: single
     then:
       - lvgl.widget.hide: clock_screensaver
+      - lambda: |-
+          #ifdef ESPCONTROL_UI_PROFILE_GUITION_ESP32_S3_4848S040
+          id(my_display).cancel_clock_frame();
+          espcontrol::clock_screen_cover().restore();
+          #endif
       - script.execute: screensaver_sensor_refresh_subscription
       - script.execute: clock_overlay_hide
       - script.execute: clock_bar_apply

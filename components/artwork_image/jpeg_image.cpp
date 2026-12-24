@@ -196,6 +196,11 @@ int HOT JpegDecoder::decode(uint8_t *buffer, size_t size) {
     if (ret < 0) {
       return ret;
     }
+#if defined(CONFIG_IDF_TARGET_ESP32S3)
+    // Sizing and clearing the output surface already use much of a loop
+    // pass. Keep the input alive and start the scanline budget next pass.
+    return 0;
+#endif
   }
   return this->decode_scanlines_();
 }
@@ -422,7 +427,7 @@ void decode_p4_jpeg_in_background(const uint8_t *data, size_t size, const P4Jpeg
 #endif
 
 int JpegDecoder::start_decode_(uint8_t *buffer, size_t size) {
-  ESP_LOGD(TAG, "JPEG decode start: %zu bytes", size);
+  ESP_LOGV(TAG, "JPEG decode start: %zu bytes", size);
 
   std::memset(&this->cinfo_, 0, sizeof(this->cinfo_));
   std::memset(&this->jerr_, 0, sizeof(this->jerr_));
@@ -585,7 +590,7 @@ int JpegDecoder::decode_scanlines_() {
   }
 
   jpeg_finish_decompress(&this->cinfo_);
-  ESP_LOGD(TAG, "JPEG decode finished: output=%dx%d", this->out_w_, this->out_h_);
+  ESP_LOGV(TAG, "JPEG decode finished: output=%dx%d", this->out_w_, this->out_h_);
   size_t decoded = this->source_size_;
   this->decoded_bytes_ = decoded;
   this->cleanup_();

@@ -188,10 +188,8 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             return titleFromEntityId(entityId);
         return names.join(" / ");
     }
-    function entitySuggestions(domains: readonly string[] = [], query = "", catalog?: Set<string>) {
-        if (!catalog) rememberConfiguredEntities();
+    function entitySuggestions(domains: readonly string[], query: string, ids: Set<string>) {
         const records = state.entityCatalogRecords;
-        const ids = catalog ?? new Set([...Object.keys(state.entityNames), ...Object.keys(records)]);
         const suggestions = [];
         for (const id of ids) {
             const parsed = parseHomeAssistantEntity(id);
@@ -235,12 +233,14 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         input._remoteEntityAbort?.abort();
         input._remoteEntityAbort = null;
         input._remoteEntityKey = "";
-        input._remoteEntityError = null;
+        input._entityIds = undefined;
+        input._catalogNeedsUpdate = false;
         input._remoteEntityLoading = false;
     }
     function closeEntityDropdown(input: any) {
         if (!input) return;
         cancelEntitySearch(input);
+        input._entityHint?.remove();
         input.removeAttribute("aria-activedescendant");
         input.setAttribute("aria-expanded", "false");
         const list = input._entityDropdown;
@@ -257,6 +257,17 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (!pickerHasFocus(input) && input._entityValue && input.value === input._entityValue)
             input.value = input._entityDisplayValue;
     }
+    function closeAfterBlur(input: HTMLInputElement) {
+        if (pickerHasFocus(input)) return;
+        // Collapsing the inline list moves nearby controls. Keep the pressed
+        // control in place until the browser has delivered its click.
+        if (document.body.matches(":active")) {
+            requestAnimationFrame(() => closeAfterBlur(input));
+            return;
+        }
+        closeEntityDropdown(input);
+        showSelectedEntityLabel(input);
+    }
     function scheduleEntitySearch(input: any, query: string) {
         if (!entityCatalog) return;
         const domains: string[] = input._entityDomains.slice();
@@ -264,7 +275,6 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         if (input._remoteEntityKey === key) return;
         cancelEntitySearch(input);
         input._remoteEntityKey = key;
-        input._entityIds = undefined;
         input._remoteEntityLoading = true;
         const controller = input._remoteEntityAbort = new AbortController();
         const active = () => !controller.signal.aborted && pickerHasFocus(input);
@@ -291,9 +301,8 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
                 },
             }).then(addRecords).catch(error => {
                 if (!active()) return;
-                input._remoteEntityError = error instanceof UnsupportedEntityCatalogProtocolError
-                    ? "Update the EspControl integration to browse entities, or enter an entity ID."
-                    : "Live list unavailable. Choose a remembered entity or enter an entity ID.";
+                input._entityIds = undefined;
+                input._catalogNeedsUpdate = error instanceof UnsupportedEntityCatalogProtocolError;
             });
             await input._remoteEntityRequest;
             if (!active()) return;
@@ -319,15 +328,39 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         const previousCount = scroll ? dropdown.querySelectorAll(".sp-entity-option").length : 0;
         input.removeAttribute("aria-activedescendant");
         dropdown.replaceChildren();
+        input._entityHint?.remove();
         scheduleEntitySearch(input, remoteQuery);
         const query = typedQuery.toLowerCase();
         const catalogIds = input._entityIds;
-        const suggestions = entitySuggestions(input._entityDomains, query, catalogIds);
-        // Before a scoped catalog responds, only offer remembered IDs with
-        // the expected prefix. The response can also contain renamed helpers.
-        const items = catalogQuery && !catalogIds
-            ? suggestions.filter(item => item.value.startsWith(catalogQuery))
-            : suggestions;
+        // Keep manual entry free of suggestions until this search returns live data.
+        if (!catalogIds) {
+            dropdown.classList.remove("sp-open");
+            dropdown.onscroll = null;
+            input.setAttribute("aria-expanded", "false");
+            if (!input._remoteEntityLoading) {
+                // Keep the setup button outside the listbox so it can receive focus.
+                const hint = document.createElement("div");
+                hint.className = "sp-entity-dropdown sp-open sp-entity-catalog-status sp-entity-catalog-setup";
+                const message = document.createElement("p");
+                message.textContent = input._catalogNeedsUpdate
+                    ? "Update EspControl Companion to see related entities."
+                    : "EspControl Companion suggests related entities.";
+                const button = document.createElement("button");
+                button.type = "button";
+                button.textContent = input._catalogNeedsUpdate ? "Update" : "Install";
+                button.addEventListener("click", () => {
+                    window.open("https://github.com/jtenniswood/espcontrol-assistant", "_blank", "noopener,noreferrer");
+                });
+                hint.append(message, button);
+                // Keep the prompt visible until the click in browsers that don't focus buttons.
+                button.addEventListener("mousedown", event => event.preventDefault());
+                button.addEventListener("blur", () => closeAfterBlur(input));
+                dropdown.after(hint);
+                input._entityHint = hint;
+            }
+            return;
+        }
+        const items = entitySuggestions(input._entityDomains, query, catalogIds);
         const groups = document.createElement("div");
         dropdown.appendChild(groups);
         const activeIndex = activeOptionId
@@ -398,31 +431,17 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             loading.className = "sp-entity-catalog-status";
             loading.textContent = query ? "Searching Home Assistant…" : "Loading entities…";
             dropdown.appendChild(loading);
-        } else if (input._remoteEntityError) {
-            var error: any = document.createElement("div");
-            error.className = "sp-entity-catalog-error";
-            error.textContent = String(input._remoteEntityError);
-            dropdown.appendChild(error);
-            var retry: any = document.createElement("button");
-            retry.type = "button";
-            retry.className = "sp-entity-catalog-retry";
-            retry.textContent = "Retry search";
-            retry.addEventListener("click", () => {
-                input._remoteEntityKey = "";
-                refreshEntityDatalist(input);
-            });
-            dropdown.appendChild(retry);
         } else if (!items.length) {
             var empty: any = document.createElement("div");
             empty.className = "sp-entity-catalog-status";
             empty.textContent = "No matching Home Assistant entities.";
             dropdown.appendChild(empty);
         }
-        const open = !!(items.length || input._remoteEntityKey);
-        dropdown.classList.toggle("sp-open", open);
-        input.setAttribute("aria-expanded", String(open));
+        const wasOpen = dropdown.classList.contains("sp-open");
+        dropdown.classList.add("sp-open");
+        input.setAttribute("aria-expanded", "true");
         dropdown.scrollTop = scroll;
-        if (open && !preserveSelection) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (!wasOpen) input.parentElement.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
     function attachEntitySuggestions(this: any, input?: any, domains?: any, options: EntityPickerOptions = {}) {
         if (!input || input._entitySuggestionsAttached) return input;
@@ -446,7 +465,7 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
         }
         input.addEventListener("focus", openPicker);
         input.addEventListener("click", () => {
-            if (!input._entityDropdown?.classList.contains("sp-open")) openPicker();
+            if (!input._remoteEntityLoading && !input._entityDropdown?.classList.contains("sp-open")) openPicker();
         });
         input.addEventListener("input", () => {
             if (input._entityValue && input.value !== input._entityValue) {
@@ -457,21 +476,14 @@ export function createEntityStateFeature(dependencies: EntityStateDependencies) 
             if (input._entityDropdown) input._entityDropdown.scrollTop = 0;
             refreshEntityDatalist(input);
         });
-        function closeAfterBlur() {
-            if (pickerHasFocus(input)) return;
-            // Collapsing the inline list moves nearby controls. Keep the pressed
-            // control in place until the browser has delivered its click.
-            if (document.body.matches(":active")) {
-                requestAnimationFrame(closeAfterBlur);
-                return;
-            }
-            closeEntityDropdown(input);
-            showSelectedEntityLabel(input);
-        }
-        input.addEventListener("blur", closeAfterBlur);
+        input.addEventListener("blur", (event: FocusEvent) => {
+            if (!input._entityHint?.contains(event.relatedTarget)) closeAfterBlur(input);
+        });
         input.addEventListener("keydown", (event: KeyboardEvent) => {
             const list: HTMLElement = input._entityDropdown;
-            if (!list?.classList.contains("sp-open")) return;
+            if (!list?.classList.contains("sp-open")) {
+                if (event.key !== "Escape" || !(input._remoteEntityLoading || input._entityHint?.isConnected)) return;
+            }
             if (event.key === "Escape") {
                 event.preventDefault();
                 closeEntityDropdown(input);

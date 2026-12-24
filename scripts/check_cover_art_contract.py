@@ -223,7 +223,7 @@ int main() {
   auto square = cover_art_layout("esp32-p4-86", "0", 720, 720, 800, 495);
   assert(!square.split && square.art_size == 720 && square.panel_padding == 36);
   assert(playback_button_layout(square).size == 144);
-  for (const auto &slug : {"guition-esp32-s3-4848s040", "esp32-p4-86"}) {
+  for (const auto &slug : {"guition-esp32-s3-4848s040", "esp32-p4-86", "esp32-p4-86-v3"}) {
     const bool s3 = std::string(slug) == "guition-esp32-s3-4848s040";
     const int side = s3 ? 480 : 720;
     const int title_line = s3 ? 82 : 123;

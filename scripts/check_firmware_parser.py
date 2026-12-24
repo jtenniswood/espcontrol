@@ -940,6 +940,7 @@ def compiler() -> str | None:
 def check_clock_bar_visual_gaps() -> None:
     expected = {
         "esp32-p4-86": '"12"',
+        "esp32-p4-86-v3": '"12"',
         "guition-esp32-p4-jc1060p470": '"10"',
         "guition-esp32-p4-jc4880p443": '"12"',
         "guition-esp32-p4-jc8012p4a1": '"10"',

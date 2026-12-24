@@ -1,5 +1,6 @@
 import { clearScreensaverPinForRestore } from "./screensaver_pin";
 import { resetAwareFetch } from "../api/reset_session";
+import type { ClockBarLayout } from "../model/clock_bar";
 import type { PanelIdentityBackup } from "../model/panel_identity";
 import type { PanelIdentityFeature } from "./panel_identity";
 import { state } from "../state/app_instance";
@@ -411,7 +412,12 @@ export function createAppBackupFeature(controllers: AppBackupControllers): AppBa
                         throw new Error("Invalid " + key.replace(/_/g, " ") + " in backup; use a whole number from -180 to 180 minutes.");
                 }
                 await controllers.clockBar.ensureLayoutLoaded();
-                if (validatedPlan.importedSettings?.clockBarLayout && !state.clockBarLayoutSupported) throw new Error("Update the device firmware before restoring an editable clock bar.");
+                const restoredClockBar: ClockBarLayout | null | undefined = validatedPlan.importedSettings?.clockBarLayout;
+                if (restoredClockBar && !state.clockBarLayoutSupported) throw new Error("Update the device firmware before restoring an editable clock bar.");
+                if (restoredClockBar?.items.some(item => item.type === "date") && !controllers.clockBar.availableTypes().includes("date"))
+                    throw new Error("Update the device firmware before restoring a clock bar with a Date element.");
+                if (restoredClockBar?.items.some(item => item.dateParts !== undefined) && !controllers.clockBar.supportsDateParts())
+                    throw new Error("Update the device firmware before restoring custom Clock Bar date details.");
                 const restoredName = await controllers.identity?.chooseRestoreName(data);
                 if (restoredName === null) return;
                 async function applyBackupRestorePlan(this: any, plannedImport: any) {

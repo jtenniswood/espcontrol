@@ -26,6 +26,7 @@ struct Runtime {
   int height = 40;
   int rendered_width = -1;
   std::string rendered_title;
+  LocalDate date;
   bool night_active = false;
   bool rebuilding = false, raising_settings = false;
   lv_obj_t *settings_layer = nullptr;
@@ -33,6 +34,7 @@ struct Runtime {
   std::vector<std::string> subscribed_entities;
 };
 inline Runtime &runtime() { static Runtime value; return value; }
+inline void set_date(LocalDate date) { runtime().date = date; }
 inline void hide() {
   auto &state = runtime();
   state.rendered_width = -1;
@@ -230,6 +232,7 @@ inline void refresh(bool visible) {
       text = find_icon(weather::CONDITION_ROWS[widget.weather_condition].icon);
       icon = true;
     } else if (item.type == "time") text = lv_label_get_text(state.clock);
+    else if (item.type == "date") text = format_date(state.date, item.date_parts);
     else if (item.type == "network") { prototype = state.network; text = lv_label_get_text(prototype); icon = true; }
     else if (item.type == "night") {
       prototype = state.night; text = lv_label_get_text(prototype); icon = true;

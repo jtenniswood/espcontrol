@@ -9,13 +9,19 @@ namespace espcontrol::pages {
 // Match text_sensor_display_text's title/whitespace rules using caller-owned
 // storage. Each codepoint is appended atomically so the byte cap cannot leave
 // a partial UTF-8 character. Configuration/state identity is untouched.
-inline size_t format_sensor_text(char *output,size_t capacity,std::string_view input,size_t byte_limit=256) {
+inline size_t format_sensor_text(char *output,size_t capacity,std::string_view input,size_t byte_limit=256,
+                                 bool escaped_newlines=false) {
   if(!output||capacity==0)return 0;
   input=input.substr(0,std::min(input.size(),byte_limit));size_t used=0;
   bool cap_next=true,last_space=false;
   auto append=[&](char ch){if(used>=capacity-1)return false;output[used++]=ch;return true;};
   for(size_t offset=0;offset<input.size();) {
-    const char ch=input[offset];const auto c=static_cast<unsigned char>(ch);
+    char ch=input[offset];
+    if (escaped_newlines && ch == '\\' && offset + 1 < input.size() && input[offset + 1] == 'n') {
+      ch = '\n';
+      ++offset;
+    }
+    const auto c=static_cast<unsigned char>(ch);
     if(ch=='\r'||ch=='\n') {
       if(ch=='\r'&&offset+1<input.size()&&input[offset+1]=='\n'){++offset;continue;}
       if(used&&output[used-1]==' ')--used;

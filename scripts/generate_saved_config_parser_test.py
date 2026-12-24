@@ -184,7 +184,7 @@ def generate() -> str:
         for security in ("wpa", "open"):
             options = (
                 "ssid64=R3Vlc3QgV2lmaQ,security=" + security
-                + (",pass64=UGFzczt3b3JkOjEyMw" if security == "wpa" else "")
+                + (",pass64=UGFzczt3b3JkOjEyMw" if security == "wpa" else ",portal_pass64=MTIzNA")
                 + ",hidden,wifi_tabs=credentials%7Cqr"
             )
             encodings = (

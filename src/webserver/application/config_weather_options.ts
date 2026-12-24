@@ -1,29 +1,35 @@
 import { configOptionValue } from "../model/config_primitives";
+import { isWeatherRadarCard } from "./config_image_options";
 import type { DeviceConfig } from "../state/types";
 import {
     cardContractOptionSpec,
 } from "./config_option_core";
 
 export function createConfigWeatherOptionsFeature(
-    deviceProfile: Pick<DeviceConfig, "disabledCardTypes">,
+    deviceProfile: Pick<DeviceConfig, "disabledCardTypes"> & Partial<Pick<DeviceConfig, "imageSlotCapacity">>,
 ) {
     function weatherForecastCardsSupported(this: any) {
         const disabled: readonly string[] = deviceProfile.disabledCardTypes || [];
         return disabled.indexOf("weather_forecast") === -1;
     }
 
-    function weatherModeOptions(this: any) {
+    function weatherModeOptions(button?: { type?: string; options?: string }) {
+        const radarAvailable = deviceProfile.imageSlotCapacity !== 0 &&
+            !deviceProfile.disabledCardTypes?.includes("image");
         const options: [string, string][] = [
             ["pressure", "Air Pressure"],
             ["", "Current Conditions"],
             ["forecast", "Forecast"],
             ["humidity", "Humidity"],
+            ["radar", "Radar"],
             ["rainfall", "Rainfall"],
             ["temperature", "Temperature"],
             ["visibility", "Visibility"],
             ["wind", "Wind"],
         ];
-        return weatherForecastCardsSupported() ? options : options.filter(([value]) => value !== "forecast");
+        return options.filter(([value]) =>
+            (value !== "forecast" || weatherForecastCardsSupported()) &&
+            (value !== "radar" || radarAvailable || isWeatherRadarCard(button)));
     }
 
     function weatherModeOptionValues(this: any) {
@@ -51,6 +57,9 @@ export function createConfigWeatherOptionsFeature(
     function weatherWindUsesSensors(button?: any): boolean {
         return !!button && button.precision === "wind" && configOptionValue(button.options, "wind_source") === "sensors";
     }
+    function weatherWindArrowReversed(button?: any): boolean {
+        return button?.precision === "wind" && configOptionValue(button.options, "wind_arrow") === "towards";
+    }
     function rainfallUsesForecast(button?: any): boolean {
         return weatherForecastCardsSupported() && !!button && button.precision === "rainfall" && configOptionValue(button.options, "rainfall_source") === "forecast";
     }
@@ -64,13 +73,20 @@ export function createConfigWeatherOptionsFeature(
     function normalizeWeatherOptions(options?: any, button?: any): string {
         if (weatherMetricUsesForecast({ ...button, options }) && button.precision !== "visibility")
             return button.precision + "_source=forecast";
-        if (weatherWindUsesSensors({ ...button, options })) return "wind_source=sensors";
+        if (button?.precision === "wind") {
+            const config = { ...button, options };
+            return [
+                weatherWindUsesSensors(config) ? "wind_source=sensors" : "",
+                weatherWindArrowReversed(config) ? "wind_arrow=towards" : "",
+            ].filter(Boolean).join(",");
+        }
         return rainfallUsesForecast({ ...button, options }) ? "rainfall_source=forecast" : "";
     }
     return {
         weatherMetricMode,
         weatherMetricUsesForecast,
         weatherWindUsesSensors,
+        weatherWindArrowReversed,
         rainfallUsesForecast,
         normalizeWeatherOptions,
         weatherCardDefaultForecastLabel,

@@ -233,6 +233,8 @@ source += r'''
 struct Setting { std::string state = "camera.front"; } screensaver_camera_entity;
 struct Script { int calls = 0; void execute() { ++calls; } };
 Script camera_screensaver_show_unavailable, camera_screensaver_request_image, camera_screensaver_reset_photo;
+Script camera_screensaver_render_slideshow_progress;
+std::string camera_screensaver_slide_state, camera_screensaver_visible_slide;
 Image *camera_screensaver_downloaded_image;
 bool camera_screensaver_entity_unavailable = false;
 bool camera_screensaver_request_pending = false, camera_screensaver_image_available = true;

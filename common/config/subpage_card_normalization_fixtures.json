@@ -1,5 +1,20 @@
 [
   {
+    "name": "Climate preset retains target and actual temperature choices",
+    "input": "climate.study;Study;Thermostat;Auto;indicator;;subpage;;subpage_kind=climate,label_display=actual,number_display=target",
+    "expected": { "entity": "climate.study", "label": "Study", "icon": "Thermostat", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "", "options": "subpage_kind=climate,label_display=actual,number_display=target" }
+  },
+  {
+    "name": "Sensor preset retains time display and input unit",
+    "input": ";Runtime;Gauge;Auto;sensor.runtime;;subpage;time;subpage_kind=sensor,time_unit=minutes",
+    "expected": { "entity": "", "label": "Runtime", "icon": "Gauge", "icon_on": "Auto", "sensor": "sensor.runtime", "unit": "", "type": "subpage", "precision": "time", "options": "subpage_kind=sensor,time_unit=minutes" }
+  },
+  {
+    "name": "Sensor preset retains both status icons",
+    "input": ";Door;Door;Door Open;binary_sensor.door;;subpage;icon;subpage_kind=sensor,active_color",
+    "expected": { "entity": "", "label": "Door", "icon": "Door", "icon_on": "Door Open", "sensor": "binary_sensor.door", "unit": "", "type": "subpage", "precision": "icon", "options": "subpage_kind=sensor,active_color" }
+  },
+  {
     "name": "cover preset preserves position display",
     "input": "cover.office;Cover;Blinds;Auto;indicator;;subpage;position;subpage_kind=cover",
     "expected": { "entity": "cover.office", "label": "Cover", "icon": "Blinds", "icon_on": "Auto", "sensor": "indicator", "unit": "", "type": "subpage", "precision": "position", "options": "subpage_kind=cover" }

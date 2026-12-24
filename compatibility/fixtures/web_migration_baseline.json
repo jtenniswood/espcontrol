@@ -8,6 +8,7 @@
     "guition-esp32-p4-jc8012p4a1-v2",
     "guition-esp32-p4-jc8012p4a1-v3",
     "esp32-p4-86",
+    "esp32-p4-86-v3",
     "guition-esp32-s3-4848s040",
     "guition-esp32-p4-jc1060p470-v3"
   ],
@@ -49,7 +50,7 @@
       "alarmDelayEntryAnnouncement": "Please disarm the alarm",
       "alarmDelayExitAnnouncement": "Alarm arming, please leave the house",
       "alarmDelayBeepVolume": 0.45, "alarmDelayFinalCountdown": 10,
-      "temperatureDegreeSymbol": true, "subpageChevron": true,
+      "temperatureDegreeSymbol": true, "subpageChevron": false,
       "timezone": "Europe/London (GMT+0)", "temperatureUnit": "°F", "forecastOrder": "High/Low", "language": "en", "clockFormat": "12h",
       "hasNtpServer1": false, "hasNtpServer2": false, "hasNtpServer3": false,
       "ntpServer1": "pool.ntp.org", "ntpServer2": "time.nist.gov", "ntpServer3": "time.google.com",

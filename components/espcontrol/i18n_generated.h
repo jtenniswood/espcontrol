@@ -329,9 +329,13 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Aktuálně";
   if (std::strcmp(text, "Locked") == 0) return "Zamčeno";
   if (std::strcmp(text, "Unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(text, "Locking") == 0) return "Zamyká se";
+  if (std::strcmp(text, "Unlocking") == 0) return "Odemyká se";
+  if (std::strcmp(text, "Jammed") == 0) return "Zaseknuto";
   if (std::strcmp(text, "Ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
   if (std::strcmp(text, "Clear") == 0) return "Čisto";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuální";
   return text;
 }
 
@@ -640,9 +644,13 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Lige nu";
   if (std::strcmp(text, "Locked") == 0) return "Låst";
   if (std::strcmp(text, "Unlocked") == 0) return "Låst op";
+  if (std::strcmp(text, "Locking") == 0) return "Låser";
+  if (std::strcmp(text, "Unlocking") == 0) return "Låser op";
+  if (std::strcmp(text, "Jammed") == 0) return "Sidder fast";
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuel";
   return text;
 }
 
@@ -946,9 +954,13 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Aktuell";
   if (std::strcmp(text, "Locked") == 0) return "Verriegelt";
   if (std::strcmp(text, "Unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(text, "Locking") == 0) return "Wird verriegelt";
+  if (std::strcmp(text, "Unlocking") == 0) return "Wird entriegelt";
+  if (std::strcmp(text, "Jammed") == 0) return "Klemmt";
   if (std::strcmp(text, "Ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuell";
   return text;
 }
 
@@ -1267,6 +1279,9 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Ahora";
   if (std::strcmp(text, "Locked") == 0) return "Bloqueado";
   if (std::strcmp(text, "Unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(text, "Locking") == 0) return "Bloqueando";
+  if (std::strcmp(text, "Unlocking") == 0) return "Desbloqueando";
+  if (std::strcmp(text, "Jammed") == 0) return "Atascado";
   if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Despejado";
@@ -1590,9 +1605,13 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Nyt";
   if (std::strcmp(text, "Locked") == 0) return "Lukittu";
   if (std::strcmp(text, "Unlocked") == 0) return "Avattu";
+  if (std::strcmp(text, "Locking") == 0) return "Lukittuu";
+  if (std::strcmp(text, "Unlocking") == 0) return "Lukitus avautuu";
+  if (std::strcmp(text, "Jammed") == 0) return "Jumissa";
   if (std::strcmp(text, "Ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
+  if (std::strcmp(text, "Actual") == 0) return "Nykyinen";
   return text;
 }
 
@@ -1902,9 +1921,13 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Actuellement";
   if (std::strcmp(text, "Locked") == 0) return "Verrouillé";
   if (std::strcmp(text, "Unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(text, "Locking") == 0) return "Verrouillage";
+  if (std::strcmp(text, "Unlocking") == 0) return "Déverrouillage";
+  if (std::strcmp(text, "Jammed") == 0) return "Bloqué";
   if (std::strcmp(text, "Ungrouped") == 0) return "Non groupé";
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
+  if (std::strcmp(text, "Actual") == 0) return "Actuel";
   return text;
 }
 
@@ -2229,9 +2252,13 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "כעת";
   if (std::strcmp(text, "Locked") == 0) return "נעול";
   if (std::strcmp(text, "Unlocked") == 0) return "לא נעול";
+  if (std::strcmp(text, "Locking") == 0) return "בנעילה";
+  if (std::strcmp(text, "Unlocking") == 0) return "בשחרור נעילה";
+  if (std::strcmp(text, "Jammed") == 0) return "תקוע";
   if (std::strcmp(text, "Ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(text, "Detected") == 0) return "זוהה";
   if (std::strcmp(text, "Clear") == 0) return "פנוי";
+  if (std::strcmp(text, "Actual") == 0) return "נוכחי";
   return text;
 }
 
@@ -2552,9 +2579,13 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Jelenleg";
   if (std::strcmp(text, "Locked") == 0) return "Zárva";
   if (std::strcmp(text, "Unlocked") == 0) return "Nyitva";
+  if (std::strcmp(text, "Locking") == 0) return "Zárás";
+  if (std::strcmp(text, "Unlocking") == 0) return "Feloldás";
+  if (std::strcmp(text, "Jammed") == 0) return "Elakadt";
   if (std::strcmp(text, "Ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(text, "Detected") == 0) return "Észlelve";
   if (std::strcmp(text, "Clear") == 0) return "Szabad";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuális";
   return text;
 }
 
@@ -2865,9 +2896,13 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Attualmente";
   if (std::strcmp(text, "Locked") == 0) return "Bloccato";
   if (std::strcmp(text, "Unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(text, "Locking") == 0) return "Blocco in corso";
+  if (std::strcmp(text, "Unlocking") == 0) return "Sblocco in corso";
+  if (std::strcmp(text, "Jammed") == 0) return "Inceppato";
   if (std::strcmp(text, "Ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
+  if (std::strcmp(text, "Actual") == 0) return "Attuale";
   return text;
 }
 
@@ -3179,9 +3214,13 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Nå";
   if (std::strcmp(text, "Locked") == 0) return "Låst";
   if (std::strcmp(text, "Unlocked") == 0) return "Låst opp";
+  if (std::strcmp(text, "Locking") == 0) return "Låser";
+  if (std::strcmp(text, "Unlocking") == 0) return "Låser opp";
+  if (std::strcmp(text, "Jammed") == 0) return "Sitter fast";
   if (std::strcmp(text, "Ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(text, "Detected") == 0) return "Registrert";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
+  if (std::strcmp(text, "Actual") == 0) return "Faktisk";
   return text;
 }
 
@@ -3492,9 +3531,13 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Momenteel";
   if (std::strcmp(text, "Locked") == 0) return "Vergrendeld";
   if (std::strcmp(text, "Unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(text, "Locking") == 0) return "Vergrendelt";
+  if (std::strcmp(text, "Unlocking") == 0) return "Ontgrendelt";
+  if (std::strcmp(text, "Jammed") == 0) return "Vastgelopen";
   if (std::strcmp(text, "Ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
+  if (std::strcmp(text, "Actual") == 0) return "Huidig";
   return text;
 }
 
@@ -3810,9 +3853,13 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Obecnie";
   if (std::strcmp(text, "Locked") == 0) return "Zablokowany";
   if (std::strcmp(text, "Unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(text, "Locking") == 0) return "Blokowanie";
+  if (std::strcmp(text, "Unlocking") == 0) return "Odblokowywanie";
+  if (std::strcmp(text, "Jammed") == 0) return "Zacięty";
   if (std::strcmp(text, "Ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
+  if (std::strcmp(text, "Actual") == 0) return "Aktualna";
   return text;
 }
 
@@ -4130,9 +4177,13 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Agora";
   if (std::strcmp(text, "Locked") == 0) return "Trancado";
   if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Locking") == 0) return "Trancando";
+  if (std::strcmp(text, "Unlocking") == 0) return "Destrancando";
+  if (std::strcmp(text, "Jammed") == 0) return "Emperrado";
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Actual") == 0) return "Atual";
   return text;
 }
 
@@ -4451,9 +4502,13 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Atualmente";
   if (std::strcmp(text, "Locked") == 0) return "Trancado";
   if (std::strcmp(text, "Unlocked") == 0) return "Destrancado";
+  if (std::strcmp(text, "Locking") == 0) return "A trancar";
+  if (std::strcmp(text, "Unlocking") == 0) return "A destrancar";
+  if (std::strcmp(text, "Jammed") == 0) return "Encravado";
   if (std::strcmp(text, "Ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
+  if (std::strcmp(text, "Actual") == 0) return "Atual";
   return text;
 }
 
@@ -4771,6 +4826,9 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Acum";
   if (std::strcmp(text, "Locked") == 0) return "Încuiat";
   if (std::strcmp(text, "Unlocked") == 0) return "Descuiat";
+  if (std::strcmp(text, "Locking") == 0) return "Se încuie";
+  if (std::strcmp(text, "Unlocking") == 0) return "Se descuie";
+  if (std::strcmp(text, "Jammed") == 0) return "Blocat";
   if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
   if (std::strcmp(text, "Detected") == 0) return "Detectat";
   if (std::strcmp(text, "Clear") == 0) return "Liber";
@@ -5097,9 +5155,13 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Сейчас";
   if (std::strcmp(text, "Locked") == 0) return "Заперто";
   if (std::strcmp(text, "Unlocked") == 0) return "Отперто";
+  if (std::strcmp(text, "Locking") == 0) return "Запирается";
+  if (std::strcmp(text, "Unlocking") == 0) return "Отпирается";
+  if (std::strcmp(text, "Jammed") == 0) return "Заклинило";
   if (std::strcmp(text, "Ungrouped") == 0) return "Без группы";
   if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
   if (std::strcmp(text, "Clear") == 0) return "Свободно";
+  if (std::strcmp(text, "Actual") == 0) return "Текущая";
   return text;
 }
 
@@ -5418,9 +5480,13 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Aktuálne";
   if (std::strcmp(text, "Locked") == 0) return "Zamknuté";
   if (std::strcmp(text, "Unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(text, "Locking") == 0) return "Zamyká sa";
+  if (std::strcmp(text, "Unlocking") == 0) return "Odomyká sa";
+  if (std::strcmp(text, "Jammed") == 0) return "Zaseknuté";
   if (std::strcmp(text, "Ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(text, "Detected") == 0) return "Zistené";
   if (std::strcmp(text, "Clear") == 0) return "Voľné";
+  if (std::strcmp(text, "Actual") == 0) return "Aktuálna";
   return text;
 }
 
@@ -5736,9 +5802,13 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Trenutno";
   if (std::strcmp(text, "Locked") == 0) return "Zaklenjeno";
   if (std::strcmp(text, "Unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(text, "Locking") == 0) return "Zaklepanje";
+  if (std::strcmp(text, "Unlocking") == 0) return "Odklepanje";
+  if (std::strcmp(text, "Jammed") == 0) return "Zataknjeno";
   if (std::strcmp(text, "Ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(text, "Detected") == 0) return "Zaznano";
   if (std::strcmp(text, "Clear") == 0) return "Prosto";
+  if (std::strcmp(text, "Actual") == 0) return "Dejanska";
   return text;
 }
 
@@ -6051,9 +6121,13 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Just nu";
   if (std::strcmp(text, "Locked") == 0) return "Låst";
   if (std::strcmp(text, "Unlocked") == 0) return "Olåst";
+  if (std::strcmp(text, "Locking") == 0) return "Låser";
+  if (std::strcmp(text, "Unlocking") == 0) return "Låser upp";
+  if (std::strcmp(text, "Jammed") == 0) return "Har fastnat";
   if (std::strcmp(text, "Ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
+  if (std::strcmp(text, "Actual") == 0) return "Faktisk";
   return text;
 }
 
@@ -6374,9 +6448,13 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Şu anda";
   if (std::strcmp(text, "Locked") == 0) return "Kilitli";
   if (std::strcmp(text, "Unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(text, "Locking") == 0) return "Kilitleniyor";
+  if (std::strcmp(text, "Unlocking") == 0) return "Kilidi açılıyor";
+  if (std::strcmp(text, "Jammed") == 0) return "Sıkıştı";
   if (std::strcmp(text, "Ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(text, "Detected") == 0) return "Algılandı";
   if (std::strcmp(text, "Clear") == 0) return "Boş";
+  if (std::strcmp(text, "Actual") == 0) return "Mevcut";
   return text;
 }
 
@@ -6701,9 +6779,13 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Currently") == 0) return "Зараз";
   if (std::strcmp(text, "Locked") == 0) return "Замкнено";
   if (std::strcmp(text, "Unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(text, "Locking") == 0) return "Замикається";
+  if (std::strcmp(text, "Unlocking") == 0) return "Відмикається";
+  if (std::strcmp(text, "Jammed") == 0) return "Заклинило";
   if (std::strcmp(text, "Ungrouped") == 0) return "Без групи";
   if (std::strcmp(text, "Detected") == 0) return "Виявлено";
   if (std::strcmp(text, "Clear") == 0) return "Вільно";
+  if (std::strcmp(text, "Actual") == 0) return "Поточна";
   return text;
 }
 
@@ -7038,9 +7120,13 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Currently";
   if (std::strcmp(key, "lock_locked") == 0) return "Locked";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Unlocked";
+  if (std::strcmp(key, "lock_locking") == 0) return "Locking";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Unlocking";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Jammed";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ungrouped";
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
+  if (std::strcmp(key, "actual") == 0) return "Actual";
   return key;
 }
 
@@ -7366,9 +7452,13 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Aktuálně";
   if (std::strcmp(key, "lock_locked") == 0) return "Zamčeno";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Odemčeno";
+  if (std::strcmp(key, "lock_locking") == 0) return "Zamyká se";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Odemyká se";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Zaseknuto";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Neseskupeno";
   if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
   if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
+  if (std::strcmp(key, "actual") == 0) return "Aktuální";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7683,9 +7773,13 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Lige nu";
   if (std::strcmp(key, "lock_locked") == 0) return "Låst";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Låst op";
+  if (std::strcmp(key, "lock_locking") == 0) return "Låser";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Låser op";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Sidder fast";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke grupperet";
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "actual") == 0) return "Aktuel";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7995,9 +8089,13 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Aktuell";
   if (std::strcmp(key, "lock_locked") == 0) return "Verriegelt";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Entriegelt";
+  if (std::strcmp(key, "lock_locking") == 0) return "Wird verriegelt";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Wird entriegelt";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Klemmt";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nicht gruppiert";
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
+  if (std::strcmp(key, "actual") == 0) return "Aktuell";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8323,6 +8421,9 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Ahora";
   if (std::strcmp(key, "lock_locked") == 0) return "Bloqueado";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Desbloqueado";
+  if (std::strcmp(key, "lock_locking") == 0) return "Bloqueando";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Desbloqueando";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Atascado";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
@@ -8654,9 +8755,13 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Nyt";
   if (std::strcmp(key, "lock_locked") == 0) return "Lukittu";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Avattu";
+  if (std::strcmp(key, "lock_locking") == 0) return "Lukittuu";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Lukitus avautuu";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Jumissa";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ryhmittämätön";
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
+  if (std::strcmp(key, "actual") == 0) return "Nykyinen";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8973,9 +9078,13 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Actuellement";
   if (std::strcmp(key, "lock_locked") == 0) return "Verrouillé";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Déverrouillé";
+  if (std::strcmp(key, "lock_locking") == 0) return "Verrouillage";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Déverrouillage";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Bloqué";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non groupé";
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
+  if (std::strcmp(key, "actual") == 0) return "Actuel";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9308,9 +9417,13 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "כעת";
   if (std::strcmp(key, "lock_locked") == 0) return "נעול";
   if (std::strcmp(key, "lock_unlocked") == 0) return "לא נעול";
+  if (std::strcmp(key, "lock_locking") == 0) return "בנעילה";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "בשחרור נעילה";
+  if (std::strcmp(key, "lock_jammed") == 0) return "תקוע";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "לא מקובץ";
   if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
   if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
+  if (std::strcmp(key, "actual") == 0) return "נוכחי";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9639,9 +9752,13 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Jelenleg";
   if (std::strcmp(key, "lock_locked") == 0) return "Zárva";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Nyitva";
+  if (std::strcmp(key, "lock_locking") == 0) return "Zárás";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Feloldás";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Elakadt";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nincs csoportban";
   if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
   if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
+  if (std::strcmp(key, "actual") == 0) return "Aktuális";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9959,9 +10076,13 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Attualmente";
   if (std::strcmp(key, "lock_locked") == 0) return "Bloccato";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Sbloccato";
+  if (std::strcmp(key, "lock_locking") == 0) return "Blocco in corso";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Sblocco in corso";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Inceppato";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Non raggruppato";
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
+  if (std::strcmp(key, "actual") == 0) return "Attuale";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10280,9 +10401,13 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Nå";
   if (std::strcmp(key, "lock_locked") == 0) return "Låst";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Låst opp";
+  if (std::strcmp(key, "lock_locking") == 0) return "Låser";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Låser opp";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Sitter fast";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ikke gruppert";
   if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
+  if (std::strcmp(key, "actual") == 0) return "Faktisk";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10597,9 +10722,13 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Momenteel";
   if (std::strcmp(key, "lock_locked") == 0) return "Vergrendeld";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Ontgrendeld";
+  if (std::strcmp(key, "lock_locking") == 0) return "Vergrendelt";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Ontgrendelt";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Vastgelopen";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Niet gegroepeerd";
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
+  if (std::strcmp(key, "actual") == 0) return "Huidig";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10923,9 +11052,13 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Obecnie";
   if (std::strcmp(key, "lock_locked") == 0) return "Zablokowany";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Odblokowany";
+  if (std::strcmp(key, "lock_locking") == 0) return "Blokowanie";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Odblokowywanie";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Zacięty";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Bez grupy";
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
+  if (std::strcmp(key, "actual") == 0) return "Aktualna";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11250,9 +11383,13 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Agora";
   if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "lock_locking") == 0) return "Trancando";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Destrancando";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Emperrado";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "actual") == 0) return "Atual";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11578,9 +11715,13 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Atualmente";
   if (std::strcmp(key, "lock_locked") == 0) return "Trancado";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Destrancado";
+  if (std::strcmp(key, "lock_locking") == 0) return "A trancar";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "A destrancar";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Encravado";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sem grupo";
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
+  if (std::strcmp(key, "actual") == 0) return "Atual";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11906,6 +12047,9 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Acum";
   if (std::strcmp(key, "lock_locked") == 0) return "Încuiat";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Descuiat";
+  if (std::strcmp(key, "lock_locking") == 0) return "Se încuie";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Se descuie";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Blocat";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectat";
   if (std::strcmp(key, "presence_clear") == 0) return "Liber";
@@ -12240,9 +12384,13 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Сейчас";
   if (std::strcmp(key, "lock_locked") == 0) return "Заперто";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Отперто";
+  if (std::strcmp(key, "lock_locking") == 0) return "Запирается";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Отпирается";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Заклинило";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без группы";
   if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
   if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
+  if (std::strcmp(key, "actual") == 0) return "Текущая";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12569,9 +12717,13 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Aktuálne";
   if (std::strcmp(key, "lock_locked") == 0) return "Zamknuté";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Odomknuté";
+  if (std::strcmp(key, "lock_locking") == 0) return "Zamyká sa";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Odomyká sa";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Zaseknuté";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Nezoskupené";
   if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
   if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
+  if (std::strcmp(key, "actual") == 0) return "Aktuálna";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12895,9 +13047,13 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Trenutno";
   if (std::strcmp(key, "lock_locked") == 0) return "Zaklenjeno";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Odklenjeno";
+  if (std::strcmp(key, "lock_locking") == 0) return "Zaklepanje";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Odklepanje";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Zataknjeno";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Brez skupine";
   if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
   if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
+  if (std::strcmp(key, "actual") == 0) return "Dejanska";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13216,9 +13372,13 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Just nu";
   if (std::strcmp(key, "lock_locked") == 0) return "Låst";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Olåst";
+  if (std::strcmp(key, "lock_locking") == 0) return "Låser";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Låser upp";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Har fastnat";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Ogrupperad";
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
+  if (std::strcmp(key, "actual") == 0) return "Faktisk";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13547,9 +13707,13 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Şu anda";
   if (std::strcmp(key, "lock_locked") == 0) return "Kilitli";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Kilidi açık";
+  if (std::strcmp(key, "lock_locking") == 0) return "Kilitleniyor";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Kilidi açılıyor";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Sıkıştı";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Gruplanmamış";
   if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
   if (std::strcmp(key, "presence_clear") == 0) return "Boş";
+  if (std::strcmp(key, "actual") == 0) return "Mevcut";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13882,9 +14046,13 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "temperature") == 0) return "Зараз";
   if (std::strcmp(key, "lock_locked") == 0) return "Замкнено";
   if (std::strcmp(key, "lock_unlocked") == 0) return "Відімкнено";
+  if (std::strcmp(key, "lock_locking") == 0) return "Замикається";
+  if (std::strcmp(key, "lock_unlocking") == 0) return "Відмикається";
+  if (std::strcmp(key, "lock_jammed") == 0) return "Заклинило";
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Без групи";
   if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
   if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
+  if (std::strcmp(key, "actual") == 0) return "Поточна";
   return espcontrol_i18n_key_en(key);
 }
 

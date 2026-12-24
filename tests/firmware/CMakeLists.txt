@@ -293,6 +293,11 @@ add_executable(device_action_helpers_test ${CMAKE_CURRENT_BINARY_DIR}/device_act
 target_compile_features(device_action_helpers_test PRIVATE cxx_std_17)
 target_compile_options(device_action_helpers_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_include_directories(device_action_helpers_test PRIVATE stubs ../../components/espcontrol)
+if(ESPCONTROL_HAS_DOCUMENT_SANITIZERS)
+  target_compile_options(device_action_helpers_test PRIVATE
+    -fsanitize=address,undefined -fsanitize-address-use-after-scope -fno-omit-frame-pointer)
+  target_link_options(device_action_helpers_test PRIVATE -fsanitize=address,undefined)
+endif()
 add_test(NAME device_action_helpers_test COMMAND device_action_helpers_test)
 
 add_executable(page_timer_commands_test page_timer_commands_test.cpp
@@ -990,6 +995,12 @@ target_compile_features(media_volume_capability_test PRIVATE cxx_std_17)
 target_compile_options(media_volume_capability_test PRIVATE -Wall -Wextra -Werror)
 target_include_directories(media_volume_capability_test PRIVATE ../../components/espcontrol)
 add_test(NAME media_volume_capability_test COMMAND media_volume_capability_test)
+
+add_executable(media_group_member_readings_test media_group_member_readings_test.cpp)
+target_compile_features(media_group_member_readings_test PRIVATE cxx_std_17)
+target_compile_options(media_group_member_readings_test PRIVATE -Wall -Wextra -Werror)
+target_include_directories(media_group_member_readings_test PRIVATE ../../components/espcontrol)
+add_test(NAME media_group_member_readings_test COMMAND media_group_member_readings_test)
 
 add_test(NAME media_power_override_test COMMAND
   ${CMAKE_COMMAND} -E env "CXX=${CMAKE_CXX_COMPILER}"
@@ -1742,6 +1753,12 @@ add_test(NAME weather_daily_requests_test COMMAND
 add_test(NAME photo_crossfade_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/photo_crossfade_test.py)
 
+add_executable(photo_slideshow_progress_test photo_slideshow_progress_test.cpp)
+target_compile_features(photo_slideshow_progress_test PRIVATE cxx_std_17)
+target_compile_options(photo_slideshow_progress_test PRIVATE -Wall -Wextra -Werror)
+target_include_directories(photo_slideshow_progress_test PRIVATE ../../components/espcontrol)
+add_test(NAME photo_slideshow_progress_test COMMAND photo_slideshow_progress_test)
+
 add_test(NAME camera_screensaver_dimming_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/camera_screensaver_dimming_test.py)
 
@@ -1919,6 +1936,7 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
     stubs/owned_artwork stubs ../../components/espcontrol ../../components/artwork_image)
   target_link_libraries(page_native_scene_test PRIVATE lvgl::lvgl)
   add_test(NAME page_native_scene_test COMMAND page_native_scene_test)
+  add_test(NAME page_native_light_sliders_test COMMAND page_native_scene_test --light-sliders)
   add_test(NAME page_native_nested_navigation_test COMMAND page_native_scene_test --nested)
   add_test(NAME page_native_subpage_card_modes_test COMMAND page_native_scene_test --subpage-card-modes)
   add_test(NAME page_native_scene_p4_capacity_test COMMAND page_native_scene_test --maximum-p4)

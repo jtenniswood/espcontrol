@@ -3671,6 +3671,25 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       {
+        "name": "escaped_newlines",
+        "label": "Interpret Escaped Line Breaks",
+        "kind": "flag",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "text"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "text"
+          ]
+        }
+      },
+      {
         "name": "time_unit",
         "label": "Incoming Value Unit",
         "kind": "choice",
@@ -3903,6 +3922,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "supporting_information",
         "large_numbers",
+        "escaped_newlines",
         "time_unit",
         "active_color",
         "threshold_colors",
@@ -4290,6 +4310,30 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         }
       },
       {
+        "name": "wind_arrow",
+        "label": "Arrow Points",
+        "kind": "choice",
+        "values": [
+          "from",
+          "towards"
+        ],
+        "defaultValue": "from",
+        "omitDefault": true,
+        "applicability": [
+          {
+            "source": "field",
+            "name": "precision",
+            "operator": "equals",
+            "value": "wind"
+          }
+        ],
+        "supportedWhen": {
+          "precision": [
+            "wind"
+          ]
+        }
+      },
+      {
         "name": "rainfall_source",
         "label": "Rainfall Source",
         "kind": "choice",
@@ -4425,6 +4469,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "canonicalOptionOrder": [
         "supporting_information",
         "wind_source",
+        "wind_arrow",
         "rainfall_source",
         "pressure_source",
         "humidity_source",
@@ -4519,6 +4564,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "label": "Trigger entity",
         "kind": "text",
         "omitDefault": true
+      },
+      {
+        "name": "weather_radar",
+        "label": "Weather Radar",
+        "kind": "flag",
+        "omitDefault": true
       }
     ],
     "normalization": {
@@ -4564,7 +4615,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "image_modal_mode",
         "image_modal_refresh_mode",
         "image_modal_refresh_interval",
-        "image_modal_refresh_trigger"
+        "image_modal_refresh_trigger",
+        "weather_radar"
       ],
       "optionHook": "normalize_image_options"
     },
@@ -4607,6 +4659,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "pass64",
         "label": "Password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "portal_pass64",
+        "label": "Portal password",
         "kind": "text",
         "omitDefault": true
       },
@@ -4668,6 +4726,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -4712,6 +4771,12 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       {
         "name": "pass64",
         "label": "Password",
+        "kind": "text",
+        "omitDefault": true
+      },
+      {
+        "name": "portal_pass64",
+        "label": "Portal password",
         "kind": "text",
         "omitDefault": true
       },
@@ -4772,6 +4837,7 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "ssid64",
         "security",
         "pass64",
+        "portal_pass64",
         "hidden",
         "wifi_tabs"
       ]
@@ -5714,6 +5780,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "cover_position": "cover_position",
   "cover_tabs": "cover_tabs",
   "date_time_mode": "date_time_mode",
+  "escaped_newlines": "escaped_newlines",
   "fan_light_entity": "fan_light_entity",
   "fan_tabs": "fan_tabs",
   "garage_mode": "garage_mode",
@@ -5749,6 +5816,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "playlist_content_type": "playlist_content_type",
   "playlist_player_label": "playlist_player_label",
   "playlist_player_source": "playlist_player_source",
+  "portal_pass64": "portal_pass64",
   "power_entity": "power_entity",
   "pressure_source": "pressure_source",
   "rainfall_source": "rainfall_source",
@@ -5778,8 +5846,10 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "vacuum_mode": "vacuum_mode",
   "volume_max": "volume_max",
   "weather_mode": "weather_mode",
+  "weather_radar": "weather_radar",
   "webhook_headers": "webhook_headers",
   "wifi_tabs": "wifi_tabs",
+  "wind_arrow": "wind_arrow",
   "wind_source": "wind_source"
 };
 

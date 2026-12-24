@@ -115,6 +115,9 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        (github.event.workflow_run.name != 'Nightly Firmware' || github.event.workflow_run.head_branch == 'main'))
     runs-on: self-hosted
+    env:
+      # These models first shipped after the legacy compatibility gateway.
+      NATIVE_ONLY_DEVICE_FIRST_RELEASES: '{"esp32-p4-86-v3":"v2.19.2"}'
     steps:
       - name: Prepare self-hosted workspace
         run: rm -rf "${GITHUB_WORKSPACE}/.esphome" || sudo rm -rf "${GITHUB_WORKSPACE}/.esphome"
@@ -318,7 +321,8 @@ jobs:
               jq -s --arg device "${SLUG}" '{device:$device, versions:.}' \
                 "${NATIVE_INDEX_ENTRIES}" > "firmware/${SLUG}/native-versions.json"
             fi
-            if [ "${#NATIVE_ONLY_RELEASES[@]}" -gt 0 ] && [ "${HAVE_CURRENT}" = false ]; then
+            if [ "${#NATIVE_ONLY_RELEASES[@]}" -gt 0 ] && [ "${HAVE_CURRENT}" = false ] &&
+               ! jq -e --arg slug "${SLUG}" 'has($slug)' <<< "${NATIVE_ONLY_DEVICE_FIRST_RELEASES}" >/dev/null; then
               echo "::error::${SLUG} is missing the compatibility gateway firmware"
               exit 1
             fi
@@ -383,6 +387,12 @@ jobs:
           fi
           for slug in $DEVICE_SLUGS; do
             if [[ -f "firmware/$slug/native.json" && ! -f "firmware/$slug/stable/native.json" ]]; then
+              first_release=$(jq -r --arg slug "$slug" '.[$slug] // empty' <<< "$NATIVE_ONLY_DEVICE_FIRST_RELEASES")
+              if [[ -n "$first_release" && "$STABLE_TAG" != "$first_release" ]] &&
+                 [[ "$(printf '%s\n' "$STABLE_TAG" "$first_release" | sort -V | head -n 1)" == "$STABLE_TAG" ]]; then
+                # Publish Latest for the new model while Stable still predates it.
+                continue
+              fi
               echo "::error::Stable release $STABLE_TAG does not cover $slug"
               exit 1
             fi
@@ -391,7 +401,7 @@ jobs:
       - name: Verify firmware assets
         run: |
           MISSING=false
-          OPTIONAL_FIRMWARE_SLUGS="guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86"
+          OPTIONAL_FIRMWARE_SLUGS="guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86 esp32-p4-86-v3"
           for SLUG in $DEVICE_SLUGS; do
             MANIFEST="firmware/${SLUG}/manifest.json"
             if [ ! -f "$MANIFEST" ]; then
@@ -481,7 +491,7 @@ jobs:
           python3 scripts/check_public_firmware.py
           --base-url "${{ steps.deployment.outputs.page_url }}"
           --manifest devices/manifest.json
-          --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86
+          --optional-stable-slugs guition-esp32-p4-jc8012p4a1 guition-esp32-p4-jc8012p4a1-v2 guition-esp32-p4-jc8012p4a1-v3 guition-esp32-p4-jc4880p443-v3 guition-esp32-p4-jc1060p470-v2 guition-esp32-p4-jc1060p470-v3 esp32-p4-86 esp32-p4-86-v3
           --retries 5
           --delay 20
 

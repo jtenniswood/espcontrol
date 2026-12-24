@@ -26,6 +26,10 @@ struct PageLightModalFamily {
     return create_light_control_context(empty,config,environment.accent_color,environment.number_font,
       environment.label_font,environment.icon_font,environment.width_compensation_percent,&ctx)==&ctx;
   }
+  struct State {};
+  static void pull(Context &ctx, PageEntityStateRuntime &, ConfigurationHandle, State &) {
+    light_control_refresh_sliders(&ctx);
+  }
   static void subscribe(Context *ctx){subscribe_light_control_state(ctx);}
   static void open(Context *ctx){light_control_open_modal(ctx);}
   static void hide(){light_control_hide_modal();}
@@ -34,7 +38,7 @@ struct PageLightModalFamily {
   static std::string title(Context *ctx){return light_control_title(ctx);}
   static void cancel(Context *ctx) {
     ctx->dragging_slider=ctx->dragging_temp_slider=false;
-    ctx->updating_slider=ctx->updating_temp_slider=false;
+    ctx->brightness_pending=ctx->temperature_pending=false;
   }
 };
 struct PageCoverModalFamily {
