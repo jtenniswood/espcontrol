@@ -344,6 +344,7 @@ speakers_ungrouped=Niet gegroepeerd
 presence_detected=Gedetecteerd
 presence_clear=Vrij
 actual=Huidig
+power_compact_title=Vermogen
 power_dashboard=Vermogensdashboard
 charging=Laden
 discharging=Ontladen

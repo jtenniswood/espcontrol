@@ -344,6 +344,7 @@ speakers_ungrouped=Ogrupperad
 presence_detected=Upptäckt
 presence_clear=Fritt
 actual=Faktisk
+power_compact_title=Effekt
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

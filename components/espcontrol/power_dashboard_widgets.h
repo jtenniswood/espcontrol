@@ -42,6 +42,7 @@ inline void power_battery_direction(lv_event_t *event) {
   lv_draw_line_dsc_t arrow;
   lv_draw_line_dsc_init(&arrow);
   arrow.color = lv_obj_get_style_text_color(object,LV_PART_MAIN);
+  if (ui.battery_status == espcontrol::power::Status::CHARGING) arrow.opa = ui.charge_opacity;
   arrow.round_start = arrow.round_end = 1;
   arrow.width = std::max(2,r/4);
   arrow.p1 = {x,y+dy};
@@ -51,30 +52,44 @@ inline void power_battery_direction(lv_event_t *event) {
   }
 }
 
-// Only move the ten-pixel objects on active links. Modal teardown stops this
-// without having to cancel a timer or release a pending animation callback.
-inline void power_flow_animate(uint32_t now) {
+// Use the existing modal loop. Only the small moving dots and charging
+// arrow need repainting, with no timers or callbacks surviving dismissal.
+inline void power_flow_animate(uint32_t now, bool layout = false) {
   auto &ui = power_flow_ui();
-  if (!ui.card || ui.tab || now - ui.tick < 80) return;
+  if (!ui.card || ui.tab || !ui.flowing) return;
+  const uint32_t elapsed = now - ui.tick;
+  if (!layout && elapsed < 33) return;
   ui.tick = now;
   if (!lv_obj_is_visible(ui.area)) return;
-  for (size_t i=0; i<7; ++i) {
+  // Never jump across a route after waking or returning from a report.
+  const uint32_t step = layout ? 0 : std::min<uint32_t>(elapsed, 100);
+  for (size_t i = 0; i < 7; ++i) {
     if (!ui.card->calculation.edge_active(static_cast<espcontrol::power::Edge>(i))) continue;
-    const auto &p = ui.paths[i].points;
-    const float phase = (now % 2000)/2000.f;
-    const bool straight = i == 1 || i == 5;
-    // Tangent entry and exit delimit a quarter turn. The intersection of the
-    // two tangents is the control point, including the reversed grid path.
-    const float t = straight ? phase : std::clamp((phase-.34f)/.32f,0.f,1.f);
-    const auto coord = [&](bool y) {
-      const auto axis = [&](int n) { return float(y ? p[n].y : p[n].x); };
-      if (straight) return axis(0)+(axis(3)-axis(0))*t;
-      if (phase < .34f) return axis(0)+(axis(1)-axis(0))*(phase/.34f);
-      if (phase > .66f) return axis(2)+(axis(3)-axis(2))*((phase-.66f)/.34f);
-      const float control = axis((i == 6) == y ? 1 : 2);
-      return (1-t)*(1-t)*axis(1)+2*t*(1-t)*control+t*t*axis(2);
-    };
-    lv_obj_set_pos(ui.dots[i], std::lround(coord(false))-5, std::lround(coord(true))-5);
+    auto &path = ui.paths[i];
+    auto &motion = path.motion;
+    if (motion.length < 1) continue;
+    // Keep the arrowhead readable even when a pulse reaches its destination.
+    const float travel = motion.length - std::min(ui.arrow_clearance, motion.length * .35f);
+    motion.distance += step * ui.pixels_per_ms;
+    if (motion.distance >= travel) motion.distance = std::fmod(motion.distance, travel);
+    const auto p = motion.position(path.points, path.arc);
+    lv_obj_set_pos(ui.dots[i], std::lround(p.x) - 5, std::lround(p.y) - 5);
+    // Fade into each node instead of jumping visibly from end to start.
+    const float end = std::min(motion.distance, travel - motion.distance);
+    const auto opacity = uint8_t(255 * std::min(1.f, end / std::min(14.f, travel * .25f)));
+    if (opacity != path.opacity) {
+      path.opacity = opacity;
+      lv_obj_set_style_bg_opa(ui.dots[i], opacity, LV_PART_MAIN);
+    }
+  }
+  if (ui.battery_arrow && ui.battery_status == espcontrol::power::Status::CHARGING) {
+    ui.charge_ms = (ui.charge_ms + step) % 2600;
+    const float t = std::abs(int(ui.charge_ms) - 1300) / 1300.f;
+    const auto opacity = uint8_t(160 + 95 * t * t * (3 - 2 * t));
+    if (opacity != ui.charge_opacity) {
+      ui.charge_opacity = opacity;
+      lv_obj_invalidate(ui.details[3]);
+    }
   }
 }
 
@@ -125,6 +140,25 @@ inline void power_report_draw(lv_event_t *event) {
   }
 }
 
+inline int power_report_layout_tabs(ControlModalLayout layout, bool large) {
+  auto &ui = power_flow_ui();
+  // On five-column displays only the diagram changes tabs. Keep the native
+  // Back card and the live sidebar outside the tab row.
+  layout.panel_w = lv_obj_get_content_width(ui.diagram);
+  auto tabs = control_modal_calc_tab_layout(layout, 4, true, !large);
+  if (large) {
+    lv_area_t diagram, panel;
+    lv_obj_get_content_coords(ui.diagram, &diagram);
+    lv_obj_get_content_coords(ui.shell.panel, &panel);
+    tabs.row_left += diagram.x1 - panel.x1;
+  }
+  control_modal_apply_tab_row(ui.tab_row, layout, tabs, display_main_width_percent(ui.card->display));
+  for (int i = 0; i < 4; ++i)
+    control_modal_layout_tab_button(ui.tabs[i], layout, tabs, i, ui.tab == i);
+  const int top = control_modal_calc_content_layout(layout, tabs, true).top;
+  return large ? std::max(0, top - ui.card->card_pad) : top;
+}
+
 inline void power_report_refresh(bool restyle) {
   auto &ui = power_flow_ui();
   if (!ui.report || !ui.card) return;
@@ -133,11 +167,10 @@ inline void power_report_refresh(bool restyle) {
   if (!font) font = ui.card->label_font;
   const int h = font->line_height;
   if (restyle) {
-    for (int i=0; i<4; ++i) {
-      auto *tab = ui.tabs[i];
-      lv_obj_set_style_bg_color(tab,lv_color_hex(theme.surface_primary),LV_PART_MAIN);
-      lv_obj_set_style_bg_opa(tab,ui.tab == i ? LV_OPA_COVER : LV_OPA_TRANSP,LV_PART_MAIN);
-      lv_obj_set_style_text_color(tab,lv_color_hex(ui.tab == i ? theme.text_primary : theme.text_muted),LV_PART_MAIN);
+    lv_obj_set_style_bg_color(ui.tab_row, lv_color_hex(theme_display_color(theme.surface_primary)), LV_PART_MAIN);
+    for (int i = 0; i < 4; ++i) {
+      lv_obj_set_style_bg_opa(ui.tabs[i], ui.tab == i ? LV_OPA_COVER : LV_OPA_TRANSP, LV_PART_MAIN);
+      theme_restyle_tab(ui.tabs[i], theme);
     }
     power_flow_set_visible(ui.report,ui.tab != 0);
   }
@@ -208,26 +241,29 @@ inline void power_report_refresh(bool restyle) {
 }
 inline bool power_report_create() {
   auto &ui = power_flow_ui();
-  const char *names[] = {"Live","Today","History","Costs"};
-  const auto *font = display_small_text_font(ui.card->display,ui.card->label_font);
-  if (!font) font = ui.card->label_font;
-  for (int i=0; i<4; ++i) {
-    auto *tab = power_flow_label(ui.shell.panel,font);
-    if (!tab) return false;
+  ui.tab_row = control_modal_create_tab_row(ui.shell.panel);
+  if (!ui.tab_row) return false;
+  const char *icons[] = {"Flash", "Power Today Tab", "Power History Tab", "Power Costs Tab"};
+  const auto *font = display_icon_font(ui.card->display);
+  for (int i = 0; i < 4; ++i) {
+    auto *tab = control_modal_create_flat_icon_button(ui.tab_row, find_icon(icons[i]), font,
+      theme_display_color(current_theme().surface_primary), LV_OPA_TRANSP);
+    if (!tab || !control_modal_icon_label(tab)) return false;
     ui.tabs[i] = tab;
-    power_set_text(tab,espcontrol_i18n(names[i]));
-    lv_obj_set_style_radius(tab,12,LV_PART_MAIN);
-    lv_obj_set_style_pad_top(tab,(std::max<int>(46,font->line_height+24)-10-font->line_height)/2,LV_PART_MAIN);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(tab,true);
-    lv_obj_add_event_cb(tab,[](lv_event_t *event) {
+    lv_obj_add_event_cb(tab, [](lv_event_t *event) {
       auto &live = power_flow_ui();
-      for (int j=0; j<4; ++j) if (live.tabs[j] == lv_event_get_target(event) && live.tab != j) {
+      if (!live.card) return;
+      for (int j = 0; j < 4; ++j) {
+        if (live.tabs[j] != lv_event_get_target(event) || live.tab == j) continue;
         live.tab = j;
+        power_report_layout_tabs(control_modal_calc_layout(display_main_width_percent(live.card->display)),
+                                 live.grid.large && live.back_area);
         lv_obj_update_layout(live.report);
         power_report_refresh(true);
         power_flow_update(live.card);
+        break;
       }
-    },LV_EVENT_CLICKED,nullptr);
+    }, LV_EVENT_PRESSED, nullptr);
   }
   ui.report = lv_obj_create(ui.shell.panel);
   if (!ui.report) return false;

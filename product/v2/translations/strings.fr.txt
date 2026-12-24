@@ -344,6 +344,7 @@ speakers_ungrouped=Non groupé
 presence_detected=Détecté
 presence_clear=Libre
 actual=Actuel
+power_compact_title=Puissance
 power_dashboard=Tableau de puissance
 charging=Charge
 discharging=Décharge

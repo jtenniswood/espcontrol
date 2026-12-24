@@ -783,7 +783,8 @@ add_custom_command(OUTPUT ${POWER_UI_TEST_SOURCE}
     --root ${CMAKE_CURRENT_SOURCE_DIR}/../.. --output ${POWER_UI_TEST_SOURCE}
   DEPENDS generate_power_ui_test.py power_ui_test.cpp.in
     ../../components/espcontrol/button_grid_layout.h ../../components/espcontrol/clock_bar.h
-    ../../components/espcontrol/button_grid_power.h
+    ../../components/espcontrol/button_grid_power.h ../../components/espcontrol/power_dashboard_widgets.h
+    ../../components/espcontrol/theme_runtime_tree.h
     ../../components/espcontrol/button_grid_subpages.h ../../components/espcontrol/theme_runtime_ui.h
     ../../components/espcontrol/button_grid_display.h ../../components/espcontrol/button_grid_grid.h
     ../../components/espcontrol/button_grid_modal.h

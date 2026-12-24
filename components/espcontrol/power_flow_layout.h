@@ -15,6 +15,44 @@ struct Point { double x = 0, y = 0; };
 // Two tangent straights and one native quarter-circle, never a sampled polyline.
 constexpr size_t FLOW_POINT_COUNT = 4;
 struct FlowArc { Point center{}; int radius = 0, start_angle = 0, end_angle = 0; };
+// Precompute the two tangents and quarter turn once per layout. The pulse
+// then travels the same number of pixels per second through every segment.
+struct FlowMotion {
+  float entry = 0, turn = 0, length = 0, distance = 0;
+
+  template<class Points> void layout(const Points &p, const FlowArc &arc, float phase) {
+    auto span = [&](int a, int b) {
+      // Each straight is axis-aligned, including both unbent routes.
+      return std::abs(float(p[a].x - p[b].x)) + std::abs(float(p[a].y - p[b].y));
+    };
+    entry = span(0, 1);
+    turn = arc.radius * 1.57079633f;
+    length = turn + entry + span(2, 3);
+    if (arc.start_angle == arc.end_angle) length = entry = span(0, 3);
+    distance = phase * length;
+  }
+
+  template<class Points> Point position(const Points &p, const FlowArc &arc) const {
+    const auto along = [&](int from, int to, float fraction) -> Point {
+      return {p[from].x + (p[to].x - p[from].x) * fraction,
+              p[from].y + (p[to].y - p[from].y) * fraction};
+    };
+    if (distance < entry)
+      return along(0, arc.start_angle == arc.end_angle ? 3 : 1, distance / entry);
+    const float d = distance - entry;
+    if (d < turn) {
+      // Rotate the entry radius towards the exit radius. Swapping the
+      // tangents traverses the same circle in reverse for grid charging.
+      const float angle = d / arc.radius;
+      const float a = std::cos(angle), b = std::sin(angle);
+      const float x = std::round(float(arc.center.x)), y = std::round(float(arc.center.y));
+      return {x + (p[1].x - x) * a + (p[2].x - x) * b,
+              y + (p[1].y - y) * a + (p[2].y - y) * b};
+    }
+    if (distance >= length) return {double(p[3].x), double(p[3].y)};
+    return along(2, 3, (d - turn) / (length - entry - turn));
+  }
+};
 struct FlowGridCell { int col = 0, row = 0, cols = 1, rows = 1; };
 struct FlowDashboardGrid {
   bool large = false;

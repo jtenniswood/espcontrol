@@ -345,6 +345,7 @@ speakers_ungrouped=לא מקובץ
 presence_detected=זוהה
 presence_clear=פנוי
 actual=נוכחי
+power_compact_title=הספק
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

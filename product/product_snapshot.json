@@ -13,7 +13,7 @@
     "cardTypes": 47,
     "entityNames": 119,
     "icons": 505,
-    "structuralIcons": 28,
+    "structuralIcons": 31,
     "compatibilityFixtureGroups": 2
   },
   "deviceProfiles": {
@@ -9361,6 +9361,24 @@
         "codepoint": "F0306",
         "mdi": "key",
         "comment": "Wifi Share credentials tab"
+      },
+      {
+        "name": "Power Today Tab",
+        "codepoint": "F00F6",
+        "mdi": "calendar-today",
+        "comment": "Power Dashboard Today tab"
+      },
+      {
+        "name": "Power History Tab",
+        "codepoint": "F0128",
+        "mdi": "chart-bar",
+        "comment": "Power Dashboard History tab"
+      },
+      {
+        "name": "Power Costs Tab",
+        "codepoint": "F0114",
+        "mdi": "cash",
+        "comment": "Power Dashboard Costs tab"
       },
       {
         "name": "Wifi Setup",

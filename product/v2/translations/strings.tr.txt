@@ -344,6 +344,7 @@ speakers_ungrouped=Gruplanmamış
 presence_detected=Algılandı
 presence_clear=Boş
 actual=Mevcut
+power_compact_title=Güç
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

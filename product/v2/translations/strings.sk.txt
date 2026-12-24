@@ -344,6 +344,7 @@ speakers_ungrouped=Nezoskupené
 presence_detected=Zistené
 presence_clear=Voľné
 actual=Aktuálna
+power_compact_title=Výkon
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

@@ -344,6 +344,7 @@ speakers_ungrouped=Без группы
 presence_detected=Обнаружено
 presence_clear=Свободно
 actual=Текущая
+power_compact_title=Мощность
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

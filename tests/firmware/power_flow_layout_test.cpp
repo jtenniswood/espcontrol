@@ -72,6 +72,26 @@ int main() {
     assert(std::abs(std::hypot(p[2].x-a.center.x,p[2].y-a.center.y)-a.radius)<1e-8);
     assert(p[1].y==a.center.y&&p[2].x==a.center.x);
   }
+  // Sample the actual integer routes at equal distances. Both straight
+  // paths and all four turn orientations must keep their speed and radius.
+  for (size_t i=0;i<7;++i) {
+    auto path=smooth.paths[i];
+    for (auto &p:path) p={std::round(p.x),std::round(p.y)};
+    const auto &arc=smooth.arcs[i];
+    FlowMotion motion;
+    motion.layout(path,arc,0);
+    assert(motion.length>0 && same(motion.position(path,arc),path.front()));
+    Point last=path.front();
+    for(int j=1;j<=256;++j){
+      motion.distance=motion.length*j/256;
+      auto p=motion.position(path,arc);
+      assert(std::abs(std::hypot(p.x-last.x,p.y-last.y)-motion.length/256)<0.01);
+      if (motion.distance>motion.entry&&motion.distance<motion.entry+motion.turn)
+        assert(std::abs(std::hypot(p.x-std::round(arc.center.x),p.y-std::round(arc.center.y))-arc.radius)<0.001);
+      last=p;
+    }
+    assert(same(last,path.back()));
+  }
   assert(same(smooth.arcs[4].center,smooth.arcs[6].center));
   assert(smooth.arcs[4].radius==smooth.arcs[6].radius);
   assert(smooth.arcs[4].start_angle==smooth.arcs[6].start_angle);
