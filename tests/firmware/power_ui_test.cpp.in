@@ -1,0 +1,659 @@
+#include <algorithm>
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <map>
+#include <string>
+#include <vector>
+#include "power_flow_model.h"
+#include "control_modal_service.h"
+#include "display_color.h"
+#include "button_grid_modal_layout.h"
+
+#include "power_card_data.h"
+#define ESP_LOGW(...) ((void)0)
+using lv_coord_t=int; using lv_value_precise_t=int32_t;
+struct lv_point_precise_t { lv_value_precise_t x,y; };
+// Exercise ESP-IDF targets where LVGL int32_t metrics differ from host int.
+struct lv_font_t { long line_height=16; };
+constexpr int LV_PART_MAIN=0, LV_SIZE_CONTENT=-1;
+using lv_style_selector_t=int;
+constexpr int LV_STATE_DEFAULT=0, LV_STATE_CHECKED=1, LV_STATE_PRESSED=2, LV_STATE_DISABLED=4;
+constexpr int LV_OBJ_FLAG_HIDDEN=1, LV_OBJ_FLAG_USER_1=2, LV_OBJ_FLAG_USER_3=4,
+  LV_OBJ_FLAG_SCROLLABLE=8, LV_OBJ_FLAG_CLICKABLE=16;
+constexpr int LV_LABEL_LONG_WRAP=1, LV_LABEL_LONG_DOT=2, LV_LABEL_LONG_CLIP=3;
+constexpr int LV_OBJ_FLAG_CHECKABLE=32, LV_OBJ_FLAG_USER_2=64;
+constexpr int LV_COORD_MAX=32767, LV_TEXT_FLAG_NONE=0;
+struct lv_point_t {int x=0,y=0;};
+void lv_text_get_size(lv_point_t *p,const char *s,const lv_font_t *f,int,int,int width,int){
+  const int natural=std::string(s).size()*f->line_height/2;
+  p->x=std::min(natural,width);p->y=std::max(1,(natural+width-1)/width)*f->line_height;
+}
+constexpr int LV_ALIGN_TOP_LEFT=0, LV_ALIGN_BOTTOM_LEFT=1, LV_ALIGN_BOTTOM_RIGHT=3, LV_TEXT_ALIGN_CENTER=0;
+constexpr int LV_OPA_TRANSP=0, LV_LAYOUT_NONE=0, LV_LAYOUT_FLEX=1, LV_LAYOUT_GRID=2, LV_FLEX_ALIGN_END=2;
+constexpr int LV_OPA_COVER=255, LV_FLEX_FLOW_COLUMN=1, LV_FLEX_FLOW_ROW=2, LV_FLEX_ALIGN_CENTER=0;
+constexpr int LV_EVENT_ALL=-1, LV_STYLE_BG_COLOR=1, LV_STYLE_RES_FOUND=1;
+constexpr int LV_EVENT_DELETE=1, LV_EVENT_SIZE_CHANGED=2, LV_EVENT_PRESSED=3,
+  LV_EVENT_RELEASED=4, LV_EVENT_PRESS_LOST=5, LV_EVENT_CLICKED=6, LV_EVENT_DRAW_MAIN=7;
+struct lv_color_t { uint32_t full; };
+struct lv_style_value_t { lv_color_t color; };
+struct lv_color32_t { uint8_t blue,green,red,alpha; };
+lv_color_t lv_color_hex(uint32_t c) { return {c}; }
+lv_color32_t lv_color_to_32(lv_color_t c,int a) { return {uint8_t(c.full),uint8_t(c.full>>8),uint8_t(c.full>>16),uint8_t(a)}; }
+constexpr int LV_GRID_ALIGN_STRETCH=0,LV_GRID_TEMPLATE_LAST=32767;
+int LV_GRID_FR(int){return -2;}
+struct lv_obj_t;
+struct lv_event_t { lv_obj_t *target; int code; void *data; };
+using EventCallback=void (*)(lv_event_t*);
+struct lv_obj_t {
+  std::string text;
+  lv_font_t const *font=nullptr;
+  int radius=0,bg_opacity=0,text_opacity=255,line_width=2,layout=0,padding=0,pad_left=0,pad_row=0,gcol=0,grow=0,gcols=1,grows=1;
+  bool flex_center=false,continuous=false;
+  const lv_coord_t *columns=nullptr,*rows=nullptr;
+  int x=0,y=0,w=140,h=16,flags=0,state=0,max_h=32767,max_w=32767,mode=0,flex=0,pad_bottom=0,pad_column=0,cross=0;
+  uint32_t color=0xffffff,bg=0x313131,line_color=0,pressed_bg=0xff8c00,checked_bg=0xff8c00,pressed_text=0xffffff,checked_text=0xffffff;
+  const lv_point_precise_t *points=nullptr;
+  size_t point_count=0;
+  void *userdata=nullptr;
+  lv_obj_t *parent=nullptr;
+  std::vector<lv_obj_t*> children;
+  struct Event { EventCallback cb; int code; void *data; };
+  std::vector<Event> events;
+};
+int objects=0, subscriptions=0, notifications=0, fail_after=-1;
+lv_font_t label_font{16},icon_font{32},sensor_font{24},small_font{12};
+lv_obj_t *lv_obj_create(lv_obj_t *parent) {
+  if(fail_after==0)return nullptr;
+  if(fail_after>0)--fail_after;
+  auto *obj=new lv_obj_t;obj->parent=parent;obj->font=&label_font;
+  if (parent) parent->children.push_back(obj);
+  ++objects;return obj;
+}
+lv_obj_t *lv_btn_create(lv_obj_t *p){return lv_obj_create(p);}
+void apply_grid_card_corners(lv_obj_t *o,int radius,bool continuous){o->radius=radius;o->continuous=continuous;}
+bool card_uses_continuous_corners(lv_obj_t *o){return o->continuous;}
+void lv_obj_set_style_shadow_width(lv_obj_t*,int,int){}
+lv_obj_t *lv_label_create(lv_obj_t *p){return lv_obj_create(p);}
+lv_obj_t *lv_line_create(lv_obj_t *p){return lv_obj_create(p);}
+lv_obj_t *loaded_screen=nullptr;
+void lv_scr_load_anim(lv_obj_t *s,int,int,int,bool){loaded_screen=s;}
+void refresh_visible_image_cards(){}
+void *lv_obj_get_user_data(lv_obj_t *o){return o->userdata;}
+void lv_obj_set_user_data(lv_obj_t *o,void *p){o->userdata=p;}
+void *lv_event_get_target(lv_event_t *e){return e->target;}
+int lv_event_get_code(lv_event_t *e){return e->code;}
+void *lv_event_get_user_data(lv_event_t *e){return e->data;}
+void lv_obj_add_event_cb(lv_obj_t *o,EventCallback cb,int code,void *data){o->events.push_back({cb,code,data});}
+void lv_obj_remove_event_cb(lv_obj_t *o,EventCallback cb){
+  auto &v=o->events;v.erase(std::remove_if(v.begin(),v.end(),[&](auto e){return e.cb==cb;}),v.end());
+}
+void send(lv_obj_t *o,int code){auto events=o->events;for(auto e:events)if(e.code==code||e.code==LV_EVENT_ALL){lv_event_t event{o,code,e.data};e.cb(&event);}}
+void lv_obj_del(lv_obj_t *o){send(o,LV_EVENT_DELETE);while(!o->children.empty())lv_obj_del(o->children.back());
+  if(o->parent){auto &v=o->parent->children;v.erase(std::remove(v.begin(),v.end(),o),v.end());} delete o;--objects;}
+const char *lv_label_get_text(lv_obj_t *o){return o->text.c_str();}
+void lv_label_set_display_text(lv_obj_t *o,const char *s){o->text=s;}
+void lv_obj_set_style_text_font(lv_obj_t *o,const lv_font_t *f,int){o->font=f;}
+const lv_font_t *lv_obj_get_style_text_font(lv_obj_t *o,int){return o->font;}
+void lv_obj_set_style_text_color(lv_obj_t *o,lv_color_t c,int selector){
+  if(selector&LV_STATE_PRESSED)o->pressed_text=c.full;else if(selector&LV_STATE_CHECKED)o->checked_text=c.full;else o->color=c.full;
+}
+lv_color_t lv_obj_get_style_text_color(lv_obj_t *o,int){return {o->state&LV_STATE_PRESSED?o->pressed_text:o->state&LV_STATE_CHECKED?o->checked_text:o->color};}
+int lv_obj_get_local_style_prop(lv_obj_t *o,int,lv_style_value_t *v,int selector){v->color={selector&LV_STATE_PRESSED?o->pressed_bg:selector&LV_STATE_CHECKED?o->checked_bg:o->bg};return LV_STYLE_RES_FOUND;}
+int lv_obj_get_child_cnt(lv_obj_t *o){return o->children.size();}
+lv_obj_t *lv_obj_get_child(lv_obj_t *o,int i){return o->children[i];}
+void lv_obj_remove_event_cb_with_user_data(lv_obj_t *o,EventCallback cb,void*){lv_obj_remove_event_cb(o,cb);}
+lv_color_t lv_obj_get_style_bg_color(lv_obj_t *o,int){return {o->state&LV_STATE_PRESSED?o->pressed_bg:o->bg};}
+void lv_obj_set_style_bg_color(lv_obj_t *o,lv_color_t c,int selector){if(selector&LV_STATE_PRESSED)o->pressed_bg=c.full;else if(selector&LV_STATE_CHECKED)o->checked_bg=c.full;else o->bg=c.full;}
+void lv_obj_clear_state(lv_obj_t *o,int s){o->state&=~s;}
+void lv_obj_set_style_pad_row(lv_obj_t *o,int p,int){o->pad_row=p;}
+void lv_obj_move_to_index(lv_obj_t *o,int i){auto &v=o->parent->children;v.erase(std::remove(v.begin(),v.end(),o),v.end());v.insert(v.begin()+i,o);}
+bool lv_obj_has_state(lv_obj_t *o,int s){return o->state&s;}
+bool lv_obj_has_flag(lv_obj_t *o,int f){return o->flags&f;}
+void lv_obj_add_flag(lv_obj_t *o,int f){o->flags|=f;}
+void lv_obj_clear_flag(lv_obj_t *o,int f){o->flags&=~f;}
+namespace espcontrol::lvgl_flags {
+template<uint32_t Flags> inline void set(lv_obj_t *obj, bool enabled) {
+  if (enabled) lv_obj_add_flag(obj, Flags);
+  else lv_obj_clear_flag(obj, Flags);
+}
+template<uint32_t Flag> inline bool is_set(lv_obj_t *obj) {
+  return lv_obj_has_flag(obj, Flag);
+}
+}
+
+void lv_obj_set_width(lv_obj_t *o,int w){o->w=w;}
+void lv_obj_set_height(lv_obj_t *o,int h){o->h=h;}
+void lv_obj_set_size(lv_obj_t *o,int w,int h){o->w=w;o->h=h;}
+void lv_obj_set_pos(lv_obj_t *o,int x,int y){o->x=x+(o->parent?o->parent->padding:0);o->y=y+(o->parent?o->parent->padding:0);}
+int lv_obj_get_width(lv_obj_t *o){
+  if(o->w!=LV_SIZE_CONTENT)return o->w;
+  int width=static_cast<int>(o->text.size())*static_cast<int>(o->font?o->font->line_height:16)/2;
+  if(!o->children.empty()){width=0;for(auto *c:o->children)width+=lv_obj_get_width(c)+o->pad_column;width-=o->pad_column;}
+  return std::min(width,o->max_w);
+}
+long lv_obj_get_height(lv_obj_t *o){return o->h;}
+int lv_obj_get_x(lv_obj_t *o){return o->x-(o->parent?o->parent->padding:0);}
+int lv_obj_get_y(lv_obj_t *o){return o->y-(o->parent?o->parent->padding:0);}
+lv_obj_t *lv_obj_get_parent(lv_obj_t *o){return o->parent;}
+int lv_obj_get_content_width(lv_obj_t *o){return lv_obj_get_width(o)-o->padding*2;}
+int lv_obj_get_content_height(lv_obj_t *o){return o->h-o->padding*2;}
+int lv_obj_get_style_max_height(lv_obj_t *o,int){return o->max_h;}
+int lv_obj_get_style_pad_column(lv_obj_t *o,int){return o->pad_column;}
+void lv_obj_set_style_max_width(lv_obj_t *o,int w,int){o->max_w=w;}
+void lv_obj_set_align(lv_obj_t*,int){}
+void lv_obj_set_style_bg_opa(lv_obj_t *o,int v,int){o->bg_opacity=v;}
+void lv_obj_set_style_radius(lv_obj_t *o,int r,int){o->radius=r;}
+void lv_obj_set_style_border_width(lv_obj_t*,int,int){}
+void lv_obj_set_style_pad_all(lv_obj_t *o,int p,int){o->padding=p;}
+void lv_obj_set_style_pad_left(lv_obj_t *o,int p,int){o->pad_left=p;}
+void lv_obj_set_style_pad_right(lv_obj_t*,int,int){}
+void lv_obj_set_style_pad_bottom(lv_obj_t *o,int p,int){o->pad_bottom=p;}
+void lv_obj_set_style_pad_column(lv_obj_t *o,int p,int){o->pad_column=p;}
+void lv_obj_set_layout(lv_obj_t *o,int layout){o->layout=layout;}
+void lv_obj_set_style_flex_flow(lv_obj_t *o,int f,int){o->flex=f;}
+void lv_obj_set_style_flex_cross_place(lv_obj_t *o,int c,int){o->cross=c;}
+void lv_obj_set_style_max_height(lv_obj_t *o,int h,int){o->max_h=h;}
+void lv_obj_align(lv_obj_t *o,int a,int x,int y){o->x=x+(o->parent?o->parent->padding:0);o->y=y+(o->parent?o->parent->padding:0);o->mode=a;}
+void lv_label_set_long_mode(lv_obj_t *o,int m){o->mode=m;}
+int lv_pct(int){return 140;}
+void lv_obj_set_grid_cell(lv_obj_t *o,int,int col,int cols,int,int row,int rows){o->gcol=col;o->gcols=cols;o->grow=row;o->grows=rows;}
+void lv_obj_set_grid_dsc_array(lv_obj_t *o,const lv_coord_t *columns,const lv_coord_t *rows){o->layout=LV_LAYOUT_GRID;o->columns=columns;o->rows=rows;}
+void lv_obj_set_parent(lv_obj_t *o,lv_obj_t *parent){auto &v=o->parent->children;v.erase(std::remove(v.begin(),v.end(),o),v.end());o->parent=parent;parent->children.push_back(o);}
+void lv_obj_update_layout(lv_obj_t *o){
+  if(o->layout==LV_LAYOUT_GRID){
+    int cols=0,rows=0;while(o->columns[cols]!=LV_GRID_TEMPLATE_LAST)++cols;while(o->rows[rows]!=LV_GRID_TEMPLATE_LAST)++rows;
+    int w=lv_obj_get_content_width(o)-o->pad_column*(cols-1),h=lv_obj_get_content_height(o)-o->pad_row*(rows-1);
+    for(auto *c:o->children){
+      if(c->flags&LV_OBJ_FLAG_HIDDEN)continue;
+      c->x=o->padding+w*c->gcol/cols+o->pad_column*c->gcol;
+      c->y=o->padding+h*c->grow/rows+o->pad_row*c->grow;
+      c->w=w*(c->gcol+c->gcols)/cols-w*c->gcol/cols+o->pad_column*(c->gcols-1);
+      c->h=h*(c->grow+c->grows)/rows-h*c->grow/rows+o->pad_row*(c->grows-1);
+    }
+  }
+  for(auto *c:o->children)lv_obj_update_layout(c);
+  if(o->flex==LV_FLEX_FLOW_ROW){int total=0;for(auto *c:o->children)if(!(c->flags&LV_OBJ_FLAG_HIDDEN))total+=lv_obj_get_width(c)+o->pad_column;
+    total=std::max(0,total-o->pad_column);int x=o->flex_center?std::max(0,(lv_obj_get_width(o)-total)/2):0;
+    for(auto *c:o->children)if(!(c->flags&LV_OBJ_FLAG_HIDDEN)){c->x=x;x+=lv_obj_get_width(c)+o->pad_column;}}
+  if(o->flex==LV_FLEX_FLOW_COLUMN){int total=0;for(auto *c:o->children)if(!(c->flags&LV_OBJ_FLAG_HIDDEN))total+=c->h+o->pad_row;
+    total=std::max(0,total-o->pad_row);int y=o->flex_center?std::max(0,(o->h-total)/2):0;
+    for(auto *c:o->children)if(!(c->flags&LV_OBJ_FLAG_HIDDEN)){c->x=std::max(0,(lv_obj_get_content_width(o)-lv_obj_get_width(c))/2);c->y=y;y+=c->h+o->pad_row;}}
+  if(o->h==LV_SIZE_CONTENT){o->h=0;for(auto *c:o->children)o->h=std::max(o->h,c->h+c->pad_bottom);}
+}
+void lv_obj_move_foreground(lv_obj_t*){}
+void lv_obj_remove_style_all(lv_obj_t*){}
+void lv_obj_set_style_text_align(lv_obj_t*,int,int){}
+void lv_obj_set_style_line_width(lv_obj_t *o,int width,int){o->line_width=width;}
+void lv_obj_set_style_line_rounded(lv_obj_t*,bool,int){}
+void lv_obj_set_style_line_color(lv_obj_t *o,lv_color_t c,int){o->line_color=c.full;}
+void lv_obj_set_flex_flow(lv_obj_t *o,int f){o->flex=f;}
+void lv_obj_set_flex_grow(lv_obj_t*,int){}
+void lv_obj_set_flex_align(lv_obj_t *o,int,int,int){o->flex_center=true;}
+void lv_line_set_points(lv_obj_t *o,const lv_point_precise_t *p,size_t n){o->points=p;o->point_count=n;}
+struct lv_layer_t {};
+struct lv_area_t {int x1,y1,x2,y2;};
+struct lv_draw_line_dsc_t {struct {lv_layer_t *layer=nullptr;} base;lv_point_precise_t p1{},p2{};lv_color_t color{};int width=2,opa=255;bool round_start=false,round_end=false;};
+struct lv_draw_arc_dsc_t {lv_color_t color{};int width=2,opa=255,radius=0,start_angle=0,end_angle=0;lv_point_t center;bool rounded=false;};
+lv_layer_t test_layer;
+std::vector<lv_draw_line_dsc_t> drawn_lines;
+std::vector<lv_draw_arc_dsc_t> drawn_arcs;
+lv_layer_t *lv_event_get_layer(lv_event_t*){return &test_layer;}
+void lv_obj_get_coords(lv_obj_t *o,lv_area_t *a){int x=0,y=0;for(auto *p=o;p;p=p->parent){x+=p->x;y+=p->y;}*a={x,y,x+o->w-1,y+o->h-1};}
+void lv_obj_get_content_coords(lv_obj_t *o,lv_area_t *a){lv_obj_get_coords(o,a);a->x1+=o->padding;a->y1+=o->padding;a->x2-=o->padding;a->y2-=o->padding;}
+void lv_draw_line_dsc_init(lv_draw_line_dsc_t *d){*d={};}
+void lv_obj_init_draw_line_dsc(lv_obj_t *o,int,lv_draw_line_dsc_t *d){d->width=o->line_width;d->color={o->line_color};}
+void lv_draw_line(lv_layer_t*,const lv_draw_line_dsc_t *d){drawn_lines.push_back(*d);}
+void lv_draw_arc_dsc_init(lv_draw_arc_dsc_t *d){*d={};}
+void lv_draw_arc(lv_layer_t*,const lv_draw_arc_dsc_t *d){drawn_arcs.push_back(*d);}
+void lv_obj_invalidate(lv_obj_t*){}
+void apply_icon_width_compensation(lv_obj_t*,int){}
+void notify_dashboard_content_changed(){++notifications;}
+void apply_push_button_transition(lv_obj_t*){}
+const char *find_icon(const char*){return "icon";}
+struct Theme {uint32_t background=0,surface_secondary=0x212121,text_primary=0xffffff,surface_card=0x313131,text_muted=0xb0b0b0,control_neutral=0x313131,surface_sensor=0x212121,surface_primary=0x414141;};
+Theme theme;
+const Theme &current_theme(){return theme;}
+uint32_t current_button_primary_color(){return 0xff8c00;}
+uint32_t readable_text_color_for_bg(uint32_t c){return display_text_color_for_bg(c);}
+using ThemePalette=Theme;
+uint32_t current_grid_sensor_color(){return theme.surface_card;}
+uint32_t current_grid_sensor_surface_color(){return theme.surface_sensor;}
+void set_card_content_disabled(lv_obj_t*,bool){}
+
+struct BtnSlot {void *config=nullptr;lv_obj_t *btn=nullptr,*icon_lbl=nullptr,*text_lbl=nullptr,
+  *sensor_container=nullptr,*sensor_lbl=nullptr,*unit_lbl=nullptr,*subpage_lbl=nullptr;};
+// @display_font_roles
+using DisplayModalLayoutFamily=espcontrol::modal::LayoutFamily;
+struct DisplayProfile{DisplayFontRoles fonts;espcontrol::modal::DeviceProfile modal;};
+void theme_set_control_neutral_fill(lv_obj_t *o){o->flags|=LV_OBJ_FLAG_USER_1|LV_OBJ_FLAG_USER_3;}
+uint32_t theme_display_color(uint32_t c){return c;}
+uint32_t display_correct_color(uint32_t c,const DisplayProfile&){return c;}
+int display_main_width_percent(const DisplayProfile&){return 100;}
+const lv_font_t *display_sensor_font(const DisplayProfile&){return &sensor_font;}
+const lv_font_t *display_icon_font(const DisplayProfile&){return &icon_font;}
+const lv_font_t *display_volume_label_font(const DisplayProfile&,const lv_font_t *f){return f;}
+// @small_text_helper
+struct ControlModalLayout {long sw=480,sh=480,panel_w=472,panel_h=430,inset=8,back_inset_y=4,back_size=36,title_gap=4;};
+// @control_modal_shell
+ControlModalLayout frame;
+ControlModalCloseCallback active_close=nullptr;
+std::string title,normal_title="18°C";
+void set_clock_bar_modal_label(const std::string &s){title=s.empty()?normal_title:s;}
+void control_modal_force_close_active(){if(active_close){auto cb=active_close;active_close=nullptr;cb();}}
+void control_modal_clear_active(ControlModalKind){active_close=nullptr;set_clock_bar_modal_label("");}
+void control_modal_delete_overlay(ControlModalKind,lv_obj_t *&o){auto *old=o;o=nullptr;if(old)lv_obj_del(old);active_close=nullptr;set_clock_bar_modal_label("");}
+ControlModalShell control_modal_open_shell(ControlModalKind,lv_obj_t*,int,const lv_font_t*,ControlModalCloseCallback close){
+  control_modal_force_close_active();active_close=close;
+  ControlModalShell s;s.overlay=lv_obj_create(nullptr);s.panel=lv_obj_create(s.overlay);s.close_btn=lv_obj_create(s.panel);return s;
+}
+ControlModalLayout control_modal_calc_layout(int){return frame;}
+int control_modal_card_radius(lv_obj_t*){return 8;}
+void control_modal_apply_panel_layout(lv_obj_t*,lv_obj_t *panel,const ControlModalLayout &layout,int){panel->w=layout.panel_w;panel->h=layout.panel_h;}
+void control_modal_style_chrome_button(lv_obj_t *back,const ControlModalLayout &layout,bool){back->w=back->h=layout.back_size;back->y=layout.back_inset_y;}
+void control_modal_center_tab_icon(lv_obj_t*){}
+
+void display_apply_main_width(lv_obj_t*,const DisplayProfile&){}
+void display_apply_slot_text_width(const BtnSlot&,const DisplayProfile&){}
+int lv_obj_get_style_pad_top(lv_obj_t *o,int){return o->padding;}
+void lv_obj_set_style_translate_y(lv_obj_t*,int,int){}
+void lv_obj_set_style_text_opa(lv_obj_t *o,int opacity,int){o->text_opacity=opacity;}
+constexpr int LV_OPA_70=178,LV_OPA_50=127;
+using Refresh=void(*)(void*,const ThemePalette&);
+std::map<lv_obj_t*,std::pair<Refresh,void*>> refreshes;
+bool register_theme_refresh(lv_obj_t *owner,Refresh cb,void *context){refreshes[owner]={cb,context};return true;}
+void unregister_theme_refresh(lv_obj_t *owner){refreshes.erase(owner);}
+int theme_refresh_applies=0;
+void apply_current_theme(){++theme_refresh_applies;for(auto entry:refreshes)entry.second.first(entry.second.second,theme);}
+
+struct CardPalette{bool has_sensor_color=false;uint32_t surface_sensor_val=0;};
+// @production_helpers
+inline bool apply_subpage_back_colors(lv_obj_t *o,const std::string&,const DisplayProfile&){apply_button_colors(o,true,theme.surface_card,true,theme.surface_card);return true;}
+
+#include "button_grid_power.h"
+
+int main() {
+  PowerCardCtx view;
+  auto *card = &view;
+  card->label_font = &label_font;
+  card->radius = 8;
+  card->card_pad = 12;
+  card->has_soc = true;
+  card->display.fonts.small_text = &small_font;
+  espcontrol::power::CardData data;
+  auto refresh = [&]() {
+    card->calculation = data.model.calculation;
+    card->battery_soc = data.model.battery_soc;
+    power_flow_update(card);
+  };
+  auto publish = [&](std::string id, std::string value, std::string attribute = "") {
+    const size_t index = id=="sensor.s" ? 0 : id=="sensor.h" ? 1 : id=="sensor.g" ? 2 : id=="sensor.b" ? 3 : 4;
+    if (attribute.empty()) data.state(index, value);
+    else data.unit(index, value);
+    refresh();
+  };
+  for (auto id : {"sensor.s","sensor.h","sensor.g","sensor.b"}) publish(id, "W", "unit_of_measurement");
+  publish("sensor.s","1500");publish("sensor.h","1000");publish("sensor.g","0");publish("sensor.b","-500");
+  // Compact portrait's compiled body font would enter the fixed ports.
+  // The existing compact font is selected in place; card typography stays body.
+  label_font.line_height=35;small_font.line_height=30;
+  frame.sw=480;frame.sh=800;frame.panel_w=472;frame.panel_h=750;
+  power_flow_open(card);
+  assert(power_flow_ui().names[3]->font==&small_font);
+
+  control_modal_force_close_active();label_font.line_height=16;small_font.line_height=12;
+  // The native mask belongs only to the childless background; foregrounds
+  // remain shallow and the opaque shell prevents Home ghosting.
+  card->continuous_corners=true;
+  for(auto size: {std::array<int,2>{320,480},{480,480},{720,720},{1280,800},{800,480},{720,1280}}){
+    card->display.modal.layout_family=size[0]==720&&size[1]==720
+      ? DisplayModalLayoutFamily::LARGE_SQUARE : DisplayModalLayoutFamily::COMPACT_SQUARE;
+    normal_title="18°C";
+    frame.sw=size[0];frame.sh=size[1];frame.panel_w=size[0]-16;frame.panel_h=size[1]-50;
+    power_flow_open(card);assert(title=="Power Dashboard");
+    auto &ui=power_flow_ui();assert(ui.lines[0]->events[0].data==&ui.paths[0]);
+    assert(refreshes.size()==1&&refreshes.count(ui.diagram));
+    assert(ui.shell.panel->bg==theme.background&&ui.shell.panel->bg_opacity==LV_OPA_COVER);
+    assert(ui.shell.panel->radius==card->radius&&!ui.shell.panel->continuous);
+    assert(!(ui.shell.panel->flags&LV_OBJ_FLAG_CLICKABLE));
+    assert(ui.diagram->bg_opacity==LV_OPA_COVER&&!(ui.diagram->flags&LV_OBJ_FLAG_CLICKABLE));
+    assert(ui.diagram->continuous&&ui.diagram->children.empty());
+    assert(ui.area->parent==ui.shell.panel&&ui.status->parent==ui.shell.panel);
+    // Compare the Flow fill against the production read-only Sensor driver,
+    // not another hardcoded approximation of that role.
+    const auto initial_theme=theme;
+    for(auto surface:{0xf5f5f5u,0x212121u}){
+      theme.surface_sensor=surface;apply_current_theme();
+      lv_obj_t native_entity;
+      BtnSlot entity_slot{};entity_slot.btn=&native_entity;
+      CardPalette palette;palette.has_sensor_color=true;palette.surface_sensor_val=surface;
+      espcontrol::cards::sensor_driver_apply_background(entity_slot,palette);
+      assert(ui.diagram->bg==native_entity.bg);
+      assert(ui.diagram->state==LV_STATE_DEFAULT);
+      assert(!(ui.diagram->flags&(LV_OBJ_FLAG_CLICKABLE|LV_OBJ_FLAG_CHECKABLE)));
+    }
+    theme=initial_theme;apply_current_theme();
+    if(card->display.modal.layout_family==DisplayModalLayoutFamily::LARGE_SQUARE){
+      const int ew=ui.nodes[0]->w,eh=ui.nodes[0]->h;
+      assert(ew!=eh);
+      assert(ui.nodes[1]->w==ui.nodes[2]->w&&ui.nodes[1]->w<ew);
+      assert(ui.area->x==0&&ui.area->y==0);
+      const double cx=ui.area->w/2.0,cy=ui.area->h/2.0;
+      double radial=-1;
+      for(size_t i=0;i<4;++i){
+        auto *node=ui.nodes[i];
+        assert((i==1||i==2?node->w<=ew:node->w==ew)&&node->h==(i==1||i==2?ui.nodes[1]->h:eh)&&node->parent==ui.shell.panel);
+        const double d=std::hypot(node->x+node->w/2.0-cx,node->y+node->h/2.0-cy);
+        if(radial<0)radial=d;else assert(std::abs(d-radial)<=1);
+      }
+      for(size_t i=0;i<4;++i){
+        assert(ui.detail_rows[i]->max_w==ui.nodes[i]->w&&ui.details[i]->max_w<=ui.nodes[i]->w);
+        assert(ui.names[i]->max_w<ui.nodes[i]->w&&ui.details[i]->mode==LV_LABEL_LONG_CLIP);
+      }
+      for(size_t i:{0,2,3,4})assert(ui.paths[i].arc.radius==32);
+    }else{
+      // Each pair has one fixed native-content bound. Numerical before/after
+      // centre invariance is covered with the original inputs in the layout test;
+      // reconstructing that baseline from the NEW paired widths would move it.
+      assert(ui.nodes[0]->w==ui.nodes[3]->w&&ui.nodes[0]->h==ui.nodes[3]->h);
+      assert(ui.nodes[1]->w==ui.nodes[2]->w&&ui.nodes[1]->h==ui.nodes[2]->h);
+      assert(std::abs(ui.nodes[0]->x*2+ui.nodes[0]->w-ui.area->x*2-ui.area->w)<=1);
+      assert(std::abs(ui.nodes[3]->x*2+ui.nodes[3]->w-ui.area->x*2-ui.area->w)<=1);
+      assert(std::abs(ui.nodes[1]->y*2+ui.nodes[1]->h-ui.area->y*2-ui.area->h)<=1);
+      assert(std::abs(ui.nodes[2]->y*2+ui.nodes[2]->h-ui.area->y*2-ui.area->h)<=1);
+    }
+
+    const int live_objects=objects;
+    for(int update=0;update<8;++update)power_flow_update(card);
+    assert(objects==live_objects);
+    for (size_t i=0; i<7; ++i) {
+      const auto source = i < 3 ? 0 : i < 5 ? 3 : 2;
+      assert(ui.lines[i]->line_color == ui.icons[source]->color);
+      assert(ui.lines[i]->line_color == ui.arrows[i]->line_color);
+    }
+    assert(ui.lines[0]->line_color != ui.lines[3]->line_color);
+    assert(ui.lines[0]->line_color != ui.lines[5]->line_color);
+    drawn_lines.clear();drawn_arcs.clear();send(ui.lines[0],LV_EVENT_DRAW_MAIN);
+    assert(drawn_lines.size()==2&&drawn_arcs.size()==1);
+    assert(drawn_arcs[0].end_angle-drawn_arcs[0].start_angle==90);
+    assert(drawn_arcs[0].radius==ui.paths[0].arc.radius+drawn_lines[0].width/2);
+    assert(drawn_lines[0].round_start&&!drawn_lines[0].round_end);
+    assert(!drawn_lines[1].round_start&&drawn_lines[1].round_end);
+    assert(drawn_lines[0].width%2==0&&drawn_arcs[0].color.full==ui.icons[0]->color);
+    drawn_lines.clear();drawn_arcs.clear();send(ui.lines[1],LV_EVENT_DRAW_MAIN);
+    assert(drawn_lines.size()==1&&drawn_arcs.empty());
+    auto saved=ui.paths[0];ui.paths[0].arc.radius=0;
+    ui.paths[0].points[1]=ui.paths[0].points[2]={10,30};
+    ui.paths[0].points[0]={10,10};ui.paths[0].points[3]={30,30};
+    drawn_lines.clear();drawn_arcs.clear();send(ui.lines[0],LV_EVENT_DRAW_MAIN);
+    assert(drawn_lines.size()==2&&drawn_arcs.empty());
+    assert(drawn_lines[0].p1.x==drawn_lines[0].p2.x&&drawn_lines[1].p1.y==drawn_lines[1].p2.y);
+    ui.paths[0]=saved;
+    assert(ui.details[3]->color==theme.text_muted&&ui.soc->color==theme.text_muted);
+    assert(ui.details[3]->mode==LV_LABEL_LONG_CLIP);
+    assert(ui.soc->mode==LV_LABEL_LONG_CLIP);
+    assert(ui.values[3]->text=="-500 W"); // normalized polarity is visible as well as caption
+    assert(ui.details[3]->text=="Charging");
+    // Hardware regression: labels must not inherit dashboard/diagram/area draw
+    // frames. Assert the actual production parent chain and resolved bounds.
+    lv_area_t path_bounds;lv_obj_get_coords(ui.area,&path_bounds);
+    for(auto *node:ui.nodes){
+      assert(node->parent==ui.shell.panel);
+      lv_area_t b;lv_obj_get_coords(node,&b);
+      lv_area_t card_bounds;lv_obj_get_coords(ui.shell.panel,&card_bounds);
+      assert(b.x1>=path_bounds.x1&&b.x2<=path_bounds.x2+1);
+      assert(b.y1>=card_bounds.y1&&b.y2<=card_bounds.y2);
+      assert(b.y1>=path_bounds.y1&&b.y2<=path_bounds.y2+1);
+    }
+    for(auto *icon:ui.icons){
+      int levels=0;for(auto *p=icon;p&&p!=ui.shell.overlay;p=p->parent)++levels;
+      assert(levels==5); // icon, icon cell, heading, node, panel
+    }
+    // Full-panel center remains authoritative with both small and large Back.
+    const auto centered=[&](){
+      auto *a=ui.area;
+      lv_area_t area,solar,battery,home,grid;lv_obj_get_coords(a,&area);
+      lv_obj_get_coords(ui.nodes[0],&solar);lv_obj_get_coords(ui.nodes[3],&battery);
+      lv_obj_get_coords(ui.nodes[1],&home);lv_obj_get_coords(ui.nodes[2],&grid);
+      const double cx=a->x+a->w/2.0, cy=a->y+a->h/2.0;
+      assert(cx==frame.panel_w/2.0&&cy==frame.panel_h/2.0);
+      assert(std::abs((solar.y1+solar.y2+battery.y1+battery.y2)/4.0-(area.y1+area.y2)/2.0)<=.5);
+      assert(std::abs((home.x1+home.x2+grid.x1+grid.x2)/4.0-(area.x1+area.x2)/2.0)<=.5);
+    };
+    centered();frame.back_size=54;power_flow_layout();centered();
+    frame.back_size=36;power_flow_layout();centered();
+    for(size_t j=0;j<espcontrol::power::FLOW_POINT_COUNT;j++){
+      const auto p=ui.paths[4].points[j],r=ui.paths[6].points[espcontrol::power::FLOW_POINT_COUNT-1-j];
+      assert(p.x==r.x&&p.y==r.y); // including actual integer renderer quantization
+    }
+    assert(sizeof(PowerFlowUi)<=2100); // fixed storage, no extra LVGL objects
+    auto *area=ui.area;const int count=objects;const auto point=ui.paths[0].points[0];
+    assert(count<=68); // three-row nodes include bounded horizontal detail containers
+    publish("sensor.s","unknown");assert(ui.lines[0]->flags&LV_OBJ_FLAG_HIDDEN);assert(ui.values[1]->text=="1000 W");
+    assert(ui.status->text=="Unavailable");
+    publish("sensor.s","900");assert(ui.status->text=="Inconsistent readings");
+    publish("sensor.s","1500");assert((ui.status->flags&LV_OBJ_FLAG_HIDDEN));
+    const auto old_theme = theme;
+    theme.background = 0xe3e3e3;
+    apply_current_theme();
+    assert(ui.icons[0]->color==0xAB5900 && ui.lines[5]->line_color==0x226DAE);
+    assert(ui.area==area && objects==count && ui.paths[0].points[0].x==point.x);
+    theme=old_theme;apply_current_theme();
+    data.disconnect();refresh();assert(ui.status->text=="Unavailable");
+    for(auto id: {"sensor.s","sensor.h","sensor.g","sensor.b"})publish(id,"W","unit_of_measurement");
+    publish("sensor.s","1500");publish("sensor.h","1000");publish("sensor.g","0");publish("sensor.b","-500");
+    {
+      using namespace espcontrol::power;
+      const auto saved=card->calculation;
+      for(int state=0;state<5;++state){
+        std::array<Reading,4> readings{{{0,ReadingValidity::VALID},{100,ReadingValidity::VALID},
+                                      {100,ReadingValidity::VALID},{0,ReadingValidity::VALID}}};
+        Capabilities caps;
+        if(state==0)readings[0].validity=ReadingValidity::UNAVAILABLE;
+        if(state==1)readings[1].value=1000;
+        if(state==2)caps.configured&=~component_bit(Node::HOME);
+        if(state==3)for(auto &reading:readings)reading.value=0;
+        card->calculation=calculate(readings,{},caps);
+        power_flow_update(card);
+        const bool chip=!(ui.status->flags&LV_OBJ_FLAG_HIDDEN);
+        assert(chip==(state<4));
+        if(chip){
+          assert(std::abs(2*ui.status->x+ui.status->w-(2*ui.area->x+ui.area->w))<=1);
+          assert(std::abs(2*ui.status->y+ui.status->h-(2*ui.area->y+ui.area->h))<=1);
+          assert(ui.status->font==ui.details[3]->font);
+          assert(ui.status->color==theme.text_muted&&ui.status->bg==theme.surface_primary);
+          assert(ui.status->bg_opacity==LV_OPA_COVER&&ui.status->mode==LV_LABEL_LONG_WRAP);
+          assert(!(ui.status->flags&LV_OBJ_FLAG_CLICKABLE)&&ui.status->parent==ui.shell.panel);
+          for(size_t edge=0;edge<7;++edge){
+            assert(!card->calculation.edge_active(static_cast<Edge>(edge)));
+            assert(ui.lines[edge]->flags&LV_OBJ_FLAG_HIDDEN);
+            assert(ui.arrows[edge]->flags&LV_OBJ_FLAG_HIDDEN);
+          }
+        }else assert(!(ui.lines[5]->flags&LV_OBJ_FLAG_HIDDEN));
+      }
+      card->calculation=saved;power_flow_update(card);
+    }
+    control_modal_force_close_active();assert(title=="18°C");
+    normal_title="Subpage";power_flow_open(card);control_modal_force_close_active();assert(title=="Subpage");
+  }
+  // Native large-display grids: Back + Sensor slots left, diagram right three columns.
+  card->grid_cols=5;card->grid_gap=10;card->continuous_corners=true;
+  for(int rows:{3,4}){
+    card->grid_rows=rows;
+    card->display.modal.layout_family=rows==3?DisplayModalLayoutFamily::WIDE_LANDSCAPE:DisplayModalLayoutFamily::LARGE_LANDSCAPE;
+    frame.sw=rows==3?1024:1280;frame.sh=rows==3?600:800;
+    frame.panel_w=frame.sw-16;frame.panel_h=frame.sh-50;frame.inset=18;
+    for(const char *language:{"en","de","fr","it","cs","pl","fi","ru","uk"}){
+      set_espcontrol_language(language);
+      const int applies_before=theme_refresh_applies;
+      power_flow_open(card);auto &ui=power_flow_ui();
+      assert(theme_refresh_applies==applies_before+1); // prime each new native owner after construction
+      assert(ui.grid.large&&ui.grid.diagram.cols==3&&ui.grid.diagram.rows==rows);
+      assert(ui.dashboard->children.size()==6); // Back + four readings + Flow: no mega-card wrapper
+      assert(ui.shell.panel->bg==theme.background&&ui.shell.panel->radius==0);
+      assert(ui.diagram->bg==theme.surface_sensor&&ui.diagram->bg_opacity==LV_OPA_COVER);
+      assert(ui.diagram->continuous&&ui.diagram->children.empty()&&ui.diagram->padding==card->card_pad);
+      assert(ui.area->parent==ui.shell.panel);
+      for(auto *path:ui.lines){int levels=0;for(auto *p=path;p&&p!=ui.shell.overlay;p=p->parent)++levels;
+        assert(levels==3); // path, unmasked area, opaque panel: two fewer draw ancestors
+      }
+      assert(ui.dashboard->layout==LV_LAYOUT_GRID&&ui.diagram->gcols==3&&ui.diagram->grows==rows);
+      assert(ui.dashboard->padding==0&&ui.dashboard->pad_column==card->grid_gap&&ui.dashboard->pad_row==card->grid_gap);
+      // Home already reserves HUD/outer margins in the modal frame: first/last
+      // native cells must reach those exact bounds, with only native grid gaps.
+      lv_area_t page_bounds,first_bounds,last_bounds;
+      lv_obj_get_content_coords(ui.shell.panel,&page_bounds);
+      lv_obj_get_coords(ui.back_area,&first_bounds);lv_obj_get_coords(ui.diagram,&last_bounds);
+      assert(first_bounds.x1==page_bounds.x1&&first_bounds.y1==page_bounds.y1);
+      assert(last_bounds.x2==page_bounds.x2&&last_bounds.y1==page_bounds.y1&&last_bounds.y2==page_bounds.y2);
+      assert(!(ui.diagram->flags&LV_OBJ_FLAG_CLICKABLE));
+      lv_area_t paths;lv_obj_get_coords(ui.area,&paths);
+      for(auto *node:ui.nodes){
+        assert(node->parent==ui.shell.panel);
+        lv_area_t b;lv_obj_get_coords(node,&b);
+        assert(b.x1>=paths.x1&&b.y1>=paths.y1&&b.x2<=paths.x2+1&&b.y2<=paths.y2+1);
+      }
+      // Preserve the diagram's own center despite shallower draw ownership.
+      lv_area_t solar,battery,home,grid;lv_obj_get_coords(ui.nodes[0],&solar);
+      lv_obj_get_coords(ui.nodes[3],&battery);lv_obj_get_coords(ui.nodes[1],&home);
+      lv_obj_get_coords(ui.nodes[2],&grid);
+      assert(std::abs((solar.y1+solar.y2+battery.y1+battery.y2)/4.0-(paths.y1+paths.y2)/2.0)<=.5);
+      assert(std::abs((home.x1+home.x2+grid.x1+grid.x2)/4.0-(paths.x1+paths.x2)/2.0)<=.5);
+      lv_area_t diagram_content;lv_obj_get_content_coords(ui.diagram,&diagram_content);
+      assert(paths.x1+paths.x2==diagram_content.x1+diagram_content.x2);
+      assert(paths.y1+paths.y2==diagram_content.y1+diagram_content.y2);
+      lv_area_t back_bounds,diagram_bounds;
+      lv_obj_get_coords(ui.back_area,&back_bounds);lv_obj_get_coords(ui.diagram,&diagram_bounds);
+      assert(back_bounds.x2<diagram_bounds.x1);
+      assert(ui.shell.close_btn->flags&LV_OBJ_FLAG_HIDDEN);
+      assert(ui.status->parent==ui.shell.panel&&ui.back_area->gcols==(rows==3?1:2));
+      assert(ui.back_slot.icon_lbl->text=="\U000F0141");
+      assert(ui.back_slot.text_lbl->text==espcontrol_i18n("Back"));
+      publish("sensor.b","-35000");publish("sensor.g","-1042");publish("sensor.soc","78");publish("sensor.soc","%","unit_of_measurement");
+      power_flow_layout();lv_obj_update_layout(ui.dashboard);
+      assert(ui.values[3]->text=="-35000 W"&&ui.sidebar[3].sensor_lbl->text=="-35000"&&ui.sidebar[3].unit_lbl->text=="W");
+      assert(ui.sidebar[2].sensor_lbl->text=="-1042"&&ui.sidebar[2].unit_lbl->text=="W");
+      data.model.set_polarity({true,true});refresh();
+      assert(ui.values[2]->text=="1042 W"&&ui.sidebar[3].sensor_lbl->text=="35000");
+      assert(ui.sidebar[3].secondary_lbl->text==std::string("78% \u00b7 ")+espcontrol_i18n("Discharging"));
+      data.model.set_polarity({false,false});refresh();
+      assert(ui.sidebar[3].secondary_lbl->text==std::string("78% · ")+espcontrol_i18n("Charging"));
+      assert(ui.sidebar[2].secondary_lbl->text==espcontrol_i18n("Exporting"));
+      for(size_t i=0;i<4;++i){
+        auto &side=ui.sidebar[i];auto *n=side.btn;
+        assert(n->continuous&&!(n->flags&LV_OBJ_FLAG_CLICKABLE));
+        assert(n->padding==card->card_pad);
+        assert(n->x+n->w<=ui.diagram->x);
+        assert(n->y>=0&&n->y+n->h<=ui.dashboard->h);
+        assert(side.icon_lbl->flags&LV_OBJ_FLAG_HIDDEN);
+        assert(side.subpage_lbl->flags&LV_OBJ_FLAG_HIDDEN);
+        assert(side.sensor_lbl->font==&sensor_font);
+        assert(side.sensor_lbl->h==sensor_font.line_height); // long decimals remain one native-font row
+        assert(side.text_lbl->max_h>=side.text_lbl->font->line_height); // first update cannot clamp before grid allocation
+        assert(side.unit_lbl->font==card->label_font);
+        assert(side.unit_lbl->pad_bottom==6&&side.sensor_container->cross==LV_FLEX_ALIGN_END);
+        assert(side.sensor_lbl->parent==side.sensor_container);
+        int levels=0;for(auto *p=side.sensor_lbl;p&&p!=ui.shell.overlay;p=p->parent)++levels;
+        assert(levels==5); // no deeper than the corrected diagram text chain
+        assert(side.secondary_lbl->flags&LV_OBJ_FLAG_HIDDEN || side.secondary_lbl->font==&small_font);
+      }
+      assert(ui.sidebar[2].secondary_lbl->text_opacity==LV_OPA_70);
+      assert(ui.sidebar[3].secondary_lbl->text_opacity==LV_OPA_70);
+      assert(ui.sidebar[0].secondary_lbl->flags&LV_OBJ_FLAG_HIDDEN);
+      assert(ui.sidebar[1].secondary_lbl->flags&LV_OBJ_FLAG_HIDDEN);
+      assert(refreshes.size()==1&&refreshes.count(ui.diagram)==1);
+      const auto saved_theme=theme;
+      for(auto sensor_surface:{0xffffffu,0x212121u}){
+        theme.surface_sensor=sensor_surface;theme.surface_card=sensor_surface==0xffffff?0xffffff:0x313131;
+        theme.text_primary=sensor_surface==0xffffff?0x212121:0xffffff;
+        auto binding=refreshes.at(ui.diagram);binding.first(binding.second,theme);
+        for(auto &side:ui.sidebar)assert(side.btn->bg==sensor_surface&&side.sensor_lbl->color==theme.text_primary);
+        assert(ui.diagram->bg==sensor_surface&&ui.shell.panel->bg==theme.background);
+        assert(ui.back_area->bg==theme.surface_card&&ui.back_area->pressed_bg==theme.surface_card);
+        ui.back_area->state=LV_STATE_PRESSED;send(ui.back_area,LV_EVENT_PRESSED);
+        assert(ui.back_slot.text_lbl->color==display_text_color_for_bg(theme.surface_card));
+        ui.back_area->state=0;send(ui.back_area,LV_EVENT_RELEASED);
+      }
+      theme=saved_theme;auto binding=refreshes.at(ui.diagram);binding.first(binding.second,theme);
+      const int count=objects;assert(count<=113&&sizeof(PowerFlowUi)<=2304);
+      publish("sensor.soc","unavailable");publish("sensor.b","unavailable");
+      assert(ui.sidebar[3].secondary_lbl->text==espcontrol_i18n("Unavailable"));
+      assert(ui.values[3]->text=="—"&&ui.sidebar[3].sensor_lbl->text=="--"&&ui.sidebar[3].unit_lbl->text.empty());
+      power_flow_layout();assert(objects==count);
+      // A rotated viewport falls back without deleting/recreating model or view.
+      std::swap(frame.panel_w,frame.panel_h);power_flow_layout();
+      assert(!ui.grid.large&&ui.sidebar[0].btn->flags&LV_OBJ_FLAG_HIDDEN);
+      assert(!(ui.shell.close_btn->flags&LV_OBJ_FLAG_HIDDEN)&&ui.back_area->flags&LV_OBJ_FLAG_HIDDEN);
+      assert(ui.area->x+ui.area->w/2.0==frame.panel_w/2.0);
+      assert(ui.area->y+ui.area->h/2.0==frame.panel_h/2.0);
+      std::swap(frame.panel_w,frame.panel_h);power_flow_layout();assert(ui.grid.large&&objects==count);
+      send(ui.back_area,LV_EVENT_CLICKED);assert(!power_flow_ui().card&&refreshes.empty());
+      publish("sensor.b","-500");publish("sensor.g","0");
+    }
+  }
+  set_espcontrol_language("nl");card->display.modal={};card->grid_cols=3;card->grid_rows=3;
+  frame.sw=480;frame.sh=480;frame.panel_w=464;frame.panel_h=430;frame.inset=18;
+  power_flow_open(card);
+  assert(power_flow_ui().nodes[1]->w<power_flow_ui().nodes[3]->w);
+  auto &small_ui=power_flow_ui();
+  assert(small_ui.nodes[0]->w==small_ui.nodes[3]->w&&small_ui.nodes[0]->h==small_ui.nodes[3]->h);
+  assert(small_ui.nodes[1]->w==small_ui.nodes[2]->w&&small_ui.nodes[1]->h==small_ui.nodes[2]->h);
+  for(size_t i:{0,2,3,4})assert(small_ui.paths[i].arc.radius>0);
+  for(size_t j=0;j<espcontrol::power::FLOW_POINT_COUNT;++j){
+    assert(small_ui.paths[4].points[j].x==small_ui.paths[6].points[espcontrol::power::FLOW_POINT_COUNT-1-j].x);
+    assert(small_ui.paths[4].points[j].y==small_ui.paths[6].points[espcontrol::power::FLOW_POINT_COUNT-1-j].y);
+  }
+  power_flow_hide();
+  set_espcontrol_language("en");frame.inset=8;card->display.modal={};card->grid_cols=1;card->grid_rows=1;
+  fail_after=9;const int base_objects=objects;power_flow_open(card);
+  assert(!power_flow_ui().card&&objects==base_objects);fail_after=-1;
+  power_flow_open(card);lv_obj_del(power_flow_ui().shell.overlay);
+  assert(!power_flow_ui().card&&title=="Subpage");
+  using namespace espcontrol::power;
+  for(uint8_t mask=2;mask<16;++mask)if(mask&2){
+    data.model.set_capabilities({mask,mask});data.disconnect();refresh();
+    power_flow_open(card);auto &ui=power_flow_ui();
+    for (size_t i=0;i<4;++i)
+      assert(bool(ui.nodes[i]->flags&LV_OBJ_FLAG_HIDDEN)==!(mask&(1<<i)));
+    publish("sensor.h","0");publish("sensor.h","W","unit_of_measurement");
+    assert(ui.values[1]->text=="0 W");
+    publish("sensor.h","unavailable");
+    assert(ui.values[1]->text=="—");
+    for(auto *line:ui.lines)assert(line->flags&LV_OBJ_FLAG_HIDDEN);
+    power_flow_hide();assert(objects==0);
+  }
+  // A 44px portrait gap needs wrapping space more than generous chip padding.
+  {
+    power_flow_open(card);auto &ui=power_flow_ui();
+    const auto *font=ui.details[3]->font;lv_font_t portrait_secondary{29};ui.details[3]->font=&portrait_secondary;
+    ui.status_max_width=44;ui.status_max_height=349;
+    power_set_text(ui.status,"Inconsistent readings");power_flow_layout_status();
+    assert(ui.status->h<=349&&ui.status->w<=44&&ui.status->font==&portrait_secondary);
+    assert(ui.status->pad_left>=6&&ui.status->pad_left<12);
+    ui.details[3]->font=font;power_flow_hide();assert(objects==0);
+  }
+  // Diagram presentation does not collapse model validity, alter the sidebar
+  // diagnostics, or shift any reserved row when a measurement is unavailable.
+  auto *owner=card;power_flow_open(owner);auto &missing_ui=power_flow_ui();
+  const int missing_objects=objects;
+  for(auto validity:{espcontrol::power::ReadingValidity::MISSING,
+                     espcontrol::power::ReadingValidity::UNKNOWN,
+                     espcontrol::power::ReadingValidity::UNMEASURED,
+                     espcontrol::power::ReadingValidity::UNAVAILABLE,
+                     espcontrol::power::ReadingValidity::STALE,
+                     espcontrol::power::ReadingValidity::INVALID}){
+    for(auto &reading:owner->calculation.nodes)reading.validity=validity;
+    owner->battery_soc={78,espcontrol::power::ReadingValidity::VALID};
+    power_flow_update(owner);
+    for(size_t i=0;i<4;++i){
+      assert(missing_ui.values[i]->text=="—"&&missing_ui.details[i]->text.empty());
+      assert(owner->calculation.nodes[i].validity==validity);
+      assert(!(missing_ui.detail_rows[i]->flags&LV_OBJ_FLAG_HIDDEN));
+    }
+    assert(missing_ui.soc->text=="78%"&&objects==missing_objects);
+  }
+  power_flow_hide();
+  assert(objects==0);
+}

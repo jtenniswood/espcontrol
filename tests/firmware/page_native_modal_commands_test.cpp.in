@@ -482,6 +482,7 @@ struct TestModalStyle {
   bool resolve{true};
 };
 using PageClimateModalStyle = TestModalStyle;
+using PagePowerModalStyle = TestModalStyle;
 using PageWeatherModalStyle = TestModalStyle;
 using PageConfirmationModalStyle = TestModalStyle;
 using PageAlarmModalStyle = TestModalStyle;
@@ -586,6 +587,7 @@ class TestModalPort : public PageModalPort {
 template <class Family>
 using PageLegacyModalPort = TestModalPort<Family::kind>;
 using PageClimateModalPort = TestModalPort<ControlModalKind::CLIMATE>;
+using PagePowerModalPort = TestModalPort<ControlModalKind::POWER_FLOW>;
 using PageWeatherModalPort = TestModalPort<ControlModalKind::WEATHER_FORECAST>;
 using PageConfirmationModalPort = TestModalPort<ControlModalKind::SWITCH_CONFIRMATION>;
 using PageAlarmModalPort = TestModalPort<ControlModalKind::ALARM_CONTROL>;
@@ -621,10 +623,10 @@ void bank_composition() {
   busy = false;
   fail_install = ControlModalKind::MEDIA_CONTROL;
   assert(!bank.initialize(true) && !bank.ready() && !bank.prepare(f.store));
-  assert(installed_families > 0 && installed_families < 14);
+  assert(installed_families > 0 && installed_families < 15);
   fail_install = ControlModalKind::NONE;
   assert(bank.initialize(true) && bank.ready() && bank.maintenance_ready());
-  assert(installed_families == 14 && bank.initialize(true) && installed_families == 14);
+  assert(installed_families == 15 && bank.initialize(true) && installed_families == 15);
   const auto unit_refreshes = TestModalPort<ControlModalKind::WEATHER_FORECAST>::temperature_refreshes;
   bank.refresh_temperature_unit();
   assert(TestModalPort<ControlModalKind::WEATHER_FORECAST>::temperature_refreshes == unit_refreshes + 1);
@@ -688,7 +690,7 @@ void bank_composition() {
       assert(!live_contexts && !bank.runtime().memory().retired_contexts);
     }
   }
-  assert(peak_contexts == 1 && installed_families == 14);
+  assert(peak_contexts == 1 && installed_families == 15);
   // Offline local settings shares the owner without adopting the HA epoch.
   online = false;
   assert(bank.runtime().request_local({f.store.generation(), 1, 0}, ControlModalKind::NETWORK_STATUS));

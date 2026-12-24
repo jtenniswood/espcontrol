@@ -1,4 +1,5 @@
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
+import { powerConfigSizeError } from "../model/power_card";
 import { state } from "../state/app_instance";
 import { subpageKind } from "./config_subpage_options";
 import { actionCardSupportsConditionalColours } from "./config_action_contract";
@@ -430,7 +431,8 @@ export function createButtonSettingsFeature(
                 imageCardCount: 0, imageCardCapacity: imageSlotCapacity(),
             });
             if (validation.reason === "config-size") {
-                showBanner("Card settings are too large to save. Shorten confirmation text, labels, or entity IDs.", "error");
+                showBanner(b.type === "power" ? powerConfigSizeError(configPersistence.buttonConfigByteLimit()) + " No settings were saved."
+                    : "Card settings are too large to save. Shorten confirmation text, labels, or entity IDs.", "error");
             }
             return validation;
         }

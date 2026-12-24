@@ -344,3 +344,18 @@ speakers_ungrouped=Sem grupo
 presence_detected=Detetado
 presence_clear=Livre
 actual=Atual
+power_dashboard=Painel de potência
+charging=A carregar
+discharging=A descarregar
+importing=A importar
+exporting=A exportar
+
+solar=Solar
+grid=Grid
+battery=Battery
+inferred_flows=Inferred flows
+inconsistent_readings=Inconsistent readings
+
+power_no_measurement=Sem medição
+power_readings_only=Apenas leituras
+power_stale=Desatualizado

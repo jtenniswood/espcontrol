@@ -41,6 +41,7 @@ enum class BasicCardKind : uint8_t {
   WEATHER,
   FORECAST,
   FLIGHTS,
+  POWER,
   MEDIA_ACTION,
   MEDIA_POSITION,
   MEDIA_NOW_PLAYING,
@@ -99,6 +100,7 @@ struct BasicCardDefinition {
   union {
     weather::View forecast_view{weather::View::DAILY};
     BasicWeatherOptions weather;
+    struct { uint8_t installed; bool invert_grid, invert_battery; } power;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;

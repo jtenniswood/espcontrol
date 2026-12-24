@@ -1192,6 +1192,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     using Detail = BasicSupportingInformation;
     const auto detail = card.supporting_information;
     switch (card.kind) {
+      case BasicCardKind::POWER:
+        return true;
       case BasicCardKind::CLIMATE:
         return card.climate.number != ClimateCardNumber::ICON &&
                (card.climate.label != ClimateCardLabel::OFF || detail == Detail::FAN_MODE || detail == Detail::PRESET);
@@ -1245,7 +1247,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
       checked = definition.color_rules.empty() && value.on &&
                 (definition.kind == BasicCardKind::TOGGLE || definition.active_color);
-      number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
+      number = definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
                definition.kind == BasicCardKind::TIMER ||
                (definition.kind == BasicCardKind::CLIMATE &&
                 definition.climate.number != ClimateCardNumber::ICON) ||
@@ -3339,6 +3341,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       case BasicCardKind::OPTION_SELECT:
       case BasicCardKind::MEDIA_CONTROL:
       case BasicCardKind::MEDIA_COVER_ART:
+      case BasicCardKind::POWER:
       case BasicCardKind::FORECAST:
       case BasicCardKind::WIFI_QR:
       case BasicCardKind::IMAGE:
@@ -3536,7 +3539,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     else if ((definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY) &&
              port->actions_.toggle)
       port->actions_.toggle(port->actions_.owner,origin,definition.entity);
-    else if ((definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::COVER ||
+    else if ((definition.kind == BasicCardKind::POWER || definition.kind == BasicCardKind::LIGHT || definition.kind == BasicCardKind::COVER ||
               definition.kind == BasicCardKind::FAN_CONTROL) &&
              port->actions_.control)
       port->actions_.control(port->actions_.owner, origin);

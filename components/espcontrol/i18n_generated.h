@@ -651,6 +651,9 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
   if (std::strcmp(text, "Actual") == 0) return "Aktuel";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen måling";
+  if (std::strcmp(text, "Readings only") == 0) return "Kun målinger";
+  if (std::strcmp(text, "Stale") == 0) return "Forældet";
   return text;
 }
 
@@ -961,6 +964,18 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
   if (std::strcmp(text, "Actual") == 0) return "Aktuell";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Leistungsübersicht";
+  if (std::strcmp(text, "Charging") == 0) return "Lädt";
+  if (std::strcmp(text, "Discharging") == 0) return "Entlädt";
+  if (std::strcmp(text, "Importing") == 0) return "Importiert";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportiert";
+  if (std::strcmp(text, "Grid") == 0) return "Netz";
+  if (std::strcmp(text, "Battery") == 0) return "Batterie";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Geschätzte Flüsse";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(text, "No measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(text, "Readings only") == 0) return "Nur Messwerte";
+  if (std::strcmp(text, "Stale") == 0) return "Veraltet";
   return text;
 }
 
@@ -1285,6 +1300,18 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Despejado";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Panel de potencia";
+  if (std::strcmp(text, "Charging") == 0) return "Cargando";
+  if (std::strcmp(text, "Discharging") == 0) return "Descargando";
+  if (std::strcmp(text, "Importing") == 0) return "Importando";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportando";
+  if (std::strcmp(text, "Grid") == 0) return "Red";
+  if (std::strcmp(text, "Battery") == 0) return "Batería";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flujos estimados";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(text, "No measurement") == 0) return "Sin medición";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo lecturas";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -1612,6 +1639,9 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
   if (std::strcmp(text, "Actual") == 0) return "Nykyinen";
+  if (std::strcmp(text, "No measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(text, "Readings only") == 0) return "Vain lukemat";
+  if (std::strcmp(text, "Stale") == 0) return "Vanhentunut";
   return text;
 }
 
@@ -1928,6 +1958,19 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
   if (std::strcmp(text, "Actual") == 0) return "Actuel";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Tableau de puissance";
+  if (std::strcmp(text, "Charging") == 0) return "Charge";
+  if (std::strcmp(text, "Discharging") == 0) return "Décharge";
+  if (std::strcmp(text, "Importing") == 0) return "Importation";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportation";
+  if (std::strcmp(text, "Solar") == 0) return "Solaire";
+  if (std::strcmp(text, "Grid") == 0) return "Réseau";
+  if (std::strcmp(text, "Battery") == 0) return "Batterie";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flux estimés";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(text, "No measurement") == 0) return "Sans mesure";
+  if (std::strcmp(text, "Readings only") == 0) return "Mesures seules";
+  if (std::strcmp(text, "Stale") == 0) return "Périmé";
   return text;
 }
 
@@ -2903,6 +2946,19 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
   if (std::strcmp(text, "Actual") == 0) return "Attuale";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Dashboard potenza";
+  if (std::strcmp(text, "Charging") == 0) return "In carica";
+  if (std::strcmp(text, "Discharging") == 0) return "In scarica";
+  if (std::strcmp(text, "Importing") == 0) return "Importazione";
+  if (std::strcmp(text, "Exporting") == 0) return "Esportazione";
+  if (std::strcmp(text, "Solar") == 0) return "Solare";
+  if (std::strcmp(text, "Grid") == 0) return "Rete";
+  if (std::strcmp(text, "Battery") == 0) return "Batteria";
+  if (std::strcmp(text, "Inferred flows") == 0) return "Flussi stimati";
+  if (std::strcmp(text, "Inconsistent readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(text, "No measurement") == 0) return "Non misurato";
+  if (std::strcmp(text, "Readings only") == 0) return "Solo letture";
+  if (std::strcmp(text, "Stale") == 0) return "Obsoleto";
   return text;
 }
 
@@ -3538,6 +3594,14 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
   if (std::strcmp(text, "Actual") == 0) return "Huidig";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Vermogensdashboard";
+  if (std::strcmp(text, "Charging") == 0) return "Laden";
+  if (std::strcmp(text, "Discharging") == 0) return "Ontladen";
+  if (std::strcmp(text, "Importing") == 0) return "Importeren";
+  if (std::strcmp(text, "Exporting") == 0) return "Exporteren";
+  if (std::strcmp(text, "No measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(text, "Readings only") == 0) return "Alleen waarden";
+  if (std::strcmp(text, "Stale") == 0) return "Verouderd";
   return text;
 }
 
@@ -3860,6 +3924,9 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
   if (std::strcmp(text, "Actual") == 0) return "Aktualna";
+  if (std::strcmp(text, "No measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(text, "Readings only") == 0) return "Tylko odczyty";
+  if (std::strcmp(text, "Stale") == 0) return "Nieaktualne";
   return text;
 }
 
@@ -4184,6 +4251,11 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(text, "Charging") == 0) return "Carregando";
+  if (std::strcmp(text, "Discharging") == 0) return "Descarregando";
+  if (std::strcmp(text, "Importing") == 0) return "Importando";
+  if (std::strcmp(text, "Exporting") == 0) return "Exportando";
   return text;
 }
 
@@ -4509,6 +4581,14 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(text, "Charging") == 0) return "A carregar";
+  if (std::strcmp(text, "Discharging") == 0) return "A descarregar";
+  if (std::strcmp(text, "Importing") == 0) return "A importar";
+  if (std::strcmp(text, "Exporting") == 0) return "A exportar";
+  if (std::strcmp(text, "No measurement") == 0) return "Sem medição";
+  if (std::strcmp(text, "Readings only") == 0) return "Apenas leituras";
+  if (std::strcmp(text, "Stale") == 0) return "Desatualizado";
   return text;
 }
 
@@ -6128,6 +6208,9 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
   if (std::strcmp(text, "Actual") == 0) return "Faktisk";
+  if (std::strcmp(text, "No measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(text, "Readings only") == 0) return "Endast värden";
+  if (std::strcmp(text, "Stale") == 0) return "Inaktuellt";
   return text;
 }
 
@@ -7127,6 +7210,19 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
   if (std::strcmp(key, "actual") == 0) return "Actual";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Power Dashboard";
+  if (std::strcmp(key, "charging") == 0) return "Charging";
+  if (std::strcmp(key, "discharging") == 0) return "Discharging";
+  if (std::strcmp(key, "importing") == 0) return "Importing";
+  if (std::strcmp(key, "exporting") == 0) return "Exporting";
+  if (std::strcmp(key, "solar") == 0) return "Solar";
+  if (std::strcmp(key, "grid") == 0) return "Grid";
+  if (std::strcmp(key, "battery") == 0) return "Battery";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Inferred flows";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Inconsistent readings";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "No measurement";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Readings only";
+  if (std::strcmp(key, "power_stale") == 0) return "Stale";
   return key;
 }
 
@@ -7780,6 +7876,9 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   if (std::strcmp(key, "actual") == 0) return "Aktuel";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen måling";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Kun målinger";
+  if (std::strcmp(key, "power_stale") == 0) return "Forældet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8096,6 +8195,18 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
   if (std::strcmp(key, "actual") == 0) return "Aktuell";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Leistungsübersicht";
+  if (std::strcmp(key, "charging") == 0) return "Lädt";
+  if (std::strcmp(key, "discharging") == 0) return "Entlädt";
+  if (std::strcmp(key, "importing") == 0) return "Importiert";
+  if (std::strcmp(key, "exporting") == 0) return "Exportiert";
+  if (std::strcmp(key, "grid") == 0) return "Netz";
+  if (std::strcmp(key, "battery") == 0) return "Batterie";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Geschätzte Flüsse";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Inkonsistente Messwerte";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Nicht gemessen";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Nur Messwerte";
+  if (std::strcmp(key, "power_stale") == 0) return "Veraltet";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8427,6 +8538,18 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Panel de potencia";
+  if (std::strcmp(key, "charging") == 0) return "Cargando";
+  if (std::strcmp(key, "discharging") == 0) return "Descargando";
+  if (std::strcmp(key, "importing") == 0) return "Importando";
+  if (std::strcmp(key, "exporting") == 0) return "Exportando";
+  if (std::strcmp(key, "grid") == 0) return "Red";
+  if (std::strcmp(key, "battery") == 0) return "Batería";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flujos estimados";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Lecturas incoherentes";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sin medición";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo lecturas";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -8762,6 +8885,9 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
   if (std::strcmp(key, "actual") == 0) return "Nykyinen";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ei mittausta";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Vain lukemat";
+  if (std::strcmp(key, "power_stale") == 0) return "Vanhentunut";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9085,6 +9211,19 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
   if (std::strcmp(key, "actual") == 0) return "Actuel";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Tableau de puissance";
+  if (std::strcmp(key, "charging") == 0) return "Charge";
+  if (std::strcmp(key, "discharging") == 0) return "Décharge";
+  if (std::strcmp(key, "importing") == 0) return "Importation";
+  if (std::strcmp(key, "exporting") == 0) return "Exportation";
+  if (std::strcmp(key, "solar") == 0) return "Solaire";
+  if (std::strcmp(key, "grid") == 0) return "Réseau";
+  if (std::strcmp(key, "battery") == 0) return "Batterie";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flux estimés";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Mesures incohérentes";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sans mesure";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Mesures seules";
+  if (std::strcmp(key, "power_stale") == 0) return "Périmé";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10083,6 +10222,19 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
   if (std::strcmp(key, "actual") == 0) return "Attuale";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Dashboard potenza";
+  if (std::strcmp(key, "charging") == 0) return "In carica";
+  if (std::strcmp(key, "discharging") == 0) return "In scarica";
+  if (std::strcmp(key, "importing") == 0) return "Importazione";
+  if (std::strcmp(key, "exporting") == 0) return "Esportazione";
+  if (std::strcmp(key, "solar") == 0) return "Solare";
+  if (std::strcmp(key, "grid") == 0) return "Rete";
+  if (std::strcmp(key, "battery") == 0) return "Batteria";
+  if (std::strcmp(key, "inferred_flows") == 0) return "Flussi stimati";
+  if (std::strcmp(key, "inconsistent_readings") == 0) return "Letture incoerenti";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Non misurato";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Solo letture";
+  if (std::strcmp(key, "power_stale") == 0) return "Obsoleto";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10729,6 +10881,14 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
   if (std::strcmp(key, "actual") == 0) return "Huidig";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Vermogensdashboard";
+  if (std::strcmp(key, "charging") == 0) return "Laden";
+  if (std::strcmp(key, "discharging") == 0) return "Ontladen";
+  if (std::strcmp(key, "importing") == 0) return "Importeren";
+  if (std::strcmp(key, "exporting") == 0) return "Exporteren";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Niet gemeten";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Alleen waarden";
+  if (std::strcmp(key, "power_stale") == 0) return "Verouderd";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11059,6 +11219,9 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
   if (std::strcmp(key, "actual") == 0) return "Aktualna";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Brak pomiaru";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Tylko odczyty";
+  if (std::strcmp(key, "power_stale") == 0) return "Nieaktualne";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11390,6 +11553,11 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(key, "charging") == 0) return "Carregando";
+  if (std::strcmp(key, "discharging") == 0) return "Descarregando";
+  if (std::strcmp(key, "importing") == 0) return "Importando";
+  if (std::strcmp(key, "exporting") == 0) return "Exportando";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -11722,6 +11890,14 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
+  if (std::strcmp(key, "charging") == 0) return "A carregar";
+  if (std::strcmp(key, "discharging") == 0) return "A descarregar";
+  if (std::strcmp(key, "importing") == 0) return "A importar";
+  if (std::strcmp(key, "exporting") == 0) return "A exportar";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Sem medição";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Apenas leituras";
+  if (std::strcmp(key, "power_stale") == 0) return "Desatualizado";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13379,6 +13555,9 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
   if (std::strcmp(key, "actual") == 0) return "Faktisk";
+  if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen mätning";
+  if (std::strcmp(key, "power_readings_only") == 0) return "Endast värden";
+  if (std::strcmp(key, "power_stale") == 0) return "Inaktuellt";
   return espcontrol_i18n_key_en(key);
 }
 

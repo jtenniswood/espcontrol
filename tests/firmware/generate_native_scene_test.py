@@ -32,6 +32,7 @@ for family, name in (
         ('media_volume', 'PageMediaVolumeModalEnvironment'),
         ('media_control', 'PageMediaControlModalEnvironment'),
         ('weather', 'PageWeatherModalStyle'),
+        ('power', 'PagePowerModalStyle'),
         ('confirmation', 'PageConfirmationModalEnvironment'),
         ('alarm', 'PageAlarmModalEnvironment'),
         ('expanded_image', 'PageExpandedImageModalEnvironment'),

@@ -105,7 +105,38 @@ void display_text() {
   assert(copy_display_text(nullptr,0,"a").truncated);assert(!copy_display_text(nullptr,0,{}).truncated);
   assert(allocations==before);
 }
+void power_profile(const DeviceUiLimits &limits) {
+  Fixture fixture(limits, "sensor.home;House;Auto;Auto;;;power;;solar_entity=sensor.pv,"
+                         "grid_entity=sensor.grid,battery_entity=sensor.bat,invert_grid,exclude_battery");
+  TextPool pool;
+  BasicCardDefinition card;
+  assert(prepare_basic_card(fixture.store, 0, card, &pool));
+  assert(card.kind == BasicCardKind::POWER && card.push_feedback);
+  PageCardDependencies dependencies;
+  Arena arena;
+  Subscriptions subscriptions;
+  PageEntityStateRuntime state(dependencies, arena, subscriptions, {16,16,1024});
+  assert(state.prepare(fixture.store));
+  state.activate_prepared(fixture.store);
+  assert(subscriptions.bindings.size() == 6);
+  for (auto *id : {"sensor.home", "sensor.pv", "sensor.grid"})
+    subscriptions.send(id, "unit_of_measurement", "kW");
+  subscriptions.send("sensor.home", "", "1.75");
+  subscriptions.send("sensor.pv", "", "2");
+  subscriptions.send("sensor.grid", "", "0.25");
+  const auto before = allocations;
+  auto view = read_basic_card(card, {17,0}, state);
+  assert(allocations == before && view.label == "House" && view.numeric);
+  assert(std::string_view(view.number) == "1750" && view.unit == "W");
+  assert(view.supporting_text() == espcontrol_i18n("Exporting"));
+  subscriptions.send("sensor.home", "unit_of_measurement", "kWh");
+  view = read_basic_card(card, {17,0}, state);
+  assert(std::string_view(view.number) == "--" && view.unit.empty());
+  ++subscriptions.generation;
+  assert(read_basic_card(card, {17,0}, state).supporting_text() == espcontrol_i18n("Unavailable"));
+}
 void profile(const DeviceUiLimits &limits) {
+  power_profile(limits);
   static_assert(sizeof(BasicCardDefinition) <= 280);
   for (const auto& spec : std::array<std::pair<const char*, bool>, 17>{
            {{"switch.test;;;;;;;;", true},

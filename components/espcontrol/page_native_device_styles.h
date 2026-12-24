@@ -137,6 +137,19 @@ public:
     return true;
   }
   bool resolve(const PageStore &store, PageId page, PageModalToken token,
+               const ParsedCfg &, PagePowerModalStyle &e) const override {
+    if (!source(store, page, token) || !profile_.grid || profile_.columns < 1) return false;
+    e.display = profile_.display;
+    e.font = fonts(page).label;
+    e.columns = profile_.columns;
+    e.rows = (profile_.slots + e.columns - 1) / e.columns;
+    e.gap = lv_obj_get_style_pad_column(profile_.grid, LV_PART_MAIN);
+    e.pad = profile_.card_pad;
+    e.radius = profile_.radius;
+    e.continuous = profile_.continuous_corners;
+    return true;
+  }
+  bool resolve(const PageStore &store, PageId page, PageModalToken token,
                const ParsedCfg &, PageWeatherModalStyle &e) const override {
     if (!source(store, page, token))
       return false;

@@ -22,6 +22,7 @@
 #include "page_media_group.h"
 #include "page_image_tile_policy.h"
 #include "page_modal_admission.h"
+#include "page_power_readings.h"
 #include "page_toggle_state.h"
 #include "timer_state_policy.h"
 #include "trigger_card_id.h"
@@ -404,6 +405,20 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if (supporting == "source" && !copy(cfg_option_value(options, MEDIA_PLAYLIST_PLAYER_SOURCE_OPTION), out.time_unit))
         return false;
     }
+  } else if (type == "power") {
+    out.kind = BasicCardKind::POWER;
+    out.push_feedback = true;
+    out.default_label = "Power Dashboard";
+    if (out.label == out.default_label) out.label = {};
+    out.unit = "W";
+    ParsedCfg saved;
+    saved.options = options;
+    const auto config = power::decode_config_v1(saved);
+    out.power = {config.installed_components, config.invert_grid, config.invert_battery};
+    // Reuse the numeric card's unused text mapping slots. The page arena
+    // owns the decoded strings, so live updates never parse options.
+    if (!copy(config.solar_entity, out.text_input) || !copy(config.grid_entity, out.text_output) ||
+        !copy(config.battery_entity, out.text_input_2)) return false;
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;
     out.unit = {};
@@ -1458,6 +1473,23 @@ static BasicCardState read_basic_card_base(
         result.formatted_label = !playback_sublabel;
       }
     }
+    return result;
+  }
+  if (card.kind == BasicCardKind::POWER) {
+    const auto flow = read_power_flow(state, handle,
+        {{card.text_input, card.entity, card.text_output, card.text_input_2},
+         {card.power.invert_grid, card.power.invert_battery}, card.power.installed});
+    result.label = card.label.empty() ? basic_card_default_label(card, translate) : card.label;
+    result.numeric = true;
+    const auto home = flow.nodes[1];
+    if (home.valid()) {
+      std::snprintf(result.number, sizeof(result.number), "%ld", std::lround(home.value));
+      result.unit = card.unit;
+    } else {
+      std::strcpy(result.number, "--");
+    }
+    flow.format_secondary(result.text, sizeof(result.text));
+    result.formatted_sublabel = result.text[0] != 0;
     return result;
   }
   if (card.kind == BasicCardKind::FLIGHTS) {

@@ -43,6 +43,7 @@ public:
   PAGE_NATIVE_STYLE(PageMediaVolumeModalEnvironment);
   PAGE_NATIVE_STYLE(PageMediaControlModalEnvironment);
   PAGE_NATIVE_STYLE(PageWeatherModalStyle);
+  PAGE_NATIVE_STYLE(PagePowerModalStyle);
   PAGE_NATIVE_STYLE(PageConfirmationModalEnvironment);
   PAGE_NATIVE_STYLE(PageAlarmModalEnvironment);
   PAGE_NATIVE_STYLE(PageExpandedImageModalEnvironment);
@@ -1394,6 +1395,7 @@ private:
     PAGE_NATIVE_RESOLVER(options, PageOptionSelectModalEnvironment);
     PAGE_NATIVE_RESOLVER(volume, PageMediaVolumeModalEnvironment);
     PAGE_NATIVE_RESOLVER(weather, PageWeatherModalStyle);
+    PAGE_NATIVE_RESOLVER(power, PagePowerModalStyle);
     PAGE_NATIVE_RESOLVER(confirmation, PageConfirmationModalEnvironment);
     PAGE_NATIVE_RESOLVER(alarm, PageAlarmModalEnvironment);
     PAGE_NATIVE_RESOLVER(image, PageExpandedImageModalEnvironment);

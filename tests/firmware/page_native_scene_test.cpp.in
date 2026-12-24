@@ -109,6 +109,7 @@ struct PageNativeModalStyles {
   TestStyle<PageOptionSelectModalEnvironment> options;
   TestStyle<PageMediaVolumeModalEnvironment> volume;
   TestStyle<PageMediaControlModalEnvironment> media;
+  PagePowerModalStyle power;
   PageWeatherModalStyle weather;
   TestStyle<PageConfirmationModalEnvironment> confirmation;
   TestStyle<PageAlarmModalEnvironment> alarm;
@@ -146,6 +147,7 @@ class PageNativeModalBank : public PageRuntimeResources {
         return ControlModalKind::COVER_CONTROL;
       if (type=="image") return ControlModalKind::IMAGE_CARD;
       if (type=="wifi_qr_card") return ControlModalKind::WIFI_QR;
+      if (type=="power") return ControlModalKind::POWER_FLOW;
       if (type=="media") return ControlModalKind::MEDIA_CONTROL;
       if (basic_card_is_forecast(store, card.index)) {
         PageForecastSnapshot snapshot;
@@ -185,6 +187,7 @@ class PageNativeModalBank : public PageRuntimeResources {
       if (t.kind==ControlModalKind::MEDIA_CONTROL) { PageMediaControlModalEnvironment e; return s.media.resolve(s.media.owner,t,c,e) && e.media; }
       if (t.kind==ControlModalKind::IMAGE_CARD) { PageExpandedImageModalEnvironment e; if (s.image.covered) s.image.covered(s.image.owner,true); return s.image.resolve(s.image.owner,t,c,e); }
       if (t.kind==ControlModalKind::WIFI_QR) { PageWifiQrModalEnvironment e; return s.wifi.resolve(s.wifi.owner,t,c,e); }
+      if (t.kind==ControlModalKind::POWER_FLOW) { PagePowerModalStyle e; return s.power.resolve(s.power.owner,t,c,e); }
       if (t.kind==ControlModalKind::WEATHER_FORECAST) { PageWeatherModalStyle e; return s.weather.resolve(s.weather.owner,t,c,e); }
       if (t.kind==ControlModalKind::SWITCH_CONFIRMATION) { PageConfirmationModalEnvironment e; return s.confirmation.resolve(s.confirmation.owner,t,c,e) && owner.confirm.bind(t,c); }
       if (t.kind==ControlModalKind::NETWORK_STATUS) { PageNetworkStatusEnvironment e; s.network.settings(s.network.owner,true); return s.network.resolve(s.network.owner,local,t,e); }
@@ -289,6 +292,7 @@ struct Styles : PageNativeSceneStyles {
   TEST_STYLE(PageOptionSelectModalEnvironment)
   TEST_STYLE(PageMediaVolumeModalEnvironment)
   TEST_STYLE(PageMediaControlModalEnvironment)
+  TEST_STYLE(PagePowerModalStyle)
   TEST_STYLE(PageWeatherModalStyle)
   TEST_STYLE(PageConfirmationModalEnvironment)
   TEST_STYLE(PageAlarmModalEnvironment)
@@ -1222,6 +1226,9 @@ void source_styles() {
   // All other family resolvers use the same immutable source identity.
   PageControlModalEnvironment control; PageFanControlModalEnvironment fan;
   PageMediaVolumeModalEnvironment volume; PageMediaControlModalEnvironment media;
+  PagePowerModalStyle power;
+  assert(styles.resolve(store,1,token,config,power) && power.font==&child_font &&
+         power.columns==3 && power.rows==3 && power.radius==18);
   PageWeatherModalStyle weather; PageAlarmModalEnvironment alarm;
   PageExpandedImageModalEnvironment image; PageWifiQrModalEnvironment wifi;
   assert(styles.resolve(store,1,token,config,control) && styles.resolve(store,1,token,config,fan) &&
