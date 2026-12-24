@@ -972,7 +972,11 @@ std::string ArtworkImage::request_update_url(const std::string& url, int max_sou
   this->result_channel_.clear();
   const int target_side = std::max(this->fixed_width_, this->fixed_height_);
   const int max_dim = max_source_dim > 0 ? max_source_dim : (target_side > 0 ? target_side : 600);
-  std::string effective_url = cap_artwork_url(url, max_dim);
+  auto sizing = ArtworkSizePolicy::CAP;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  if (this == prefetch_worker_owner) sizing = ArtworkSizePolicy::MATCH_VIEW;
+#endif
+  std::string effective_url = cap_artwork_url(url, max_dim, sizing);
   if (effective_url != url) {
     ESP_LOGI(TAG, "Requested sized artwork for a %dpx target", max_dim);
   }
@@ -1023,7 +1027,7 @@ struct CoverPrediction {
     uint64_t current{0}, track{0};
     std::string url;
     uint32_t received_at{0};
-    bool retried{false};
+    bool retried{false}, started{false};
 
     bool valid(uint32_t now) const {
       return track && now - received_at < 15 * 60 * 1000;
@@ -1104,9 +1108,15 @@ void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, u
   // B -> C may arrive before the display consumes B. A correction to A -> B
   // must revoke the old pixels immediately, even when only the URL changed.
   if (p.staged.valid(now) && p.staged.player == player && p.staged.track != current) {
+    // Ignore a late A -> B once B -> C is underway.
+    if (valid && p.staged.current == track && p.visible_player == player && p.visible_track == track) return;
+    // A failing server or unsupported image must not make a repeating HA
+    // trigger start another transfer every loop. Corrections still win.
+    const bool recent_attempt = p.staged.started && now - this->request_started_ms_ < 30000;
     if (valid && p.staged.current == current && p.staged.track == track &&
-        (this->is_busy_() || this->decode_buffer_) &&
-        (p.staged.url == url || cap_artwork_url(url, std::max(fixed_width_, fixed_height_)) == this->get_url())) {
+        (this->is_busy_() || this->decode_buffer_ || recent_attempt) &&
+        (p.staged.url == url ||
+         cap_artwork_url(url, std::max(fixed_width_, fixed_height_), ArtworkSizePolicy::MATCH_VIEW) == this->get_url())) {
       // A duplicate A -> B must not erase an early B -> C.
       return;
     }
@@ -1117,9 +1127,12 @@ void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, u
     if (p.pending.player == player) p.pending = {};
     return;
   }
-  // Keep the original grace deadline even if HA repeats the same hint.
-  if (p.pending.valid(now) && p.pending.player == player && p.pending.current == current &&
-      p.pending.track == track && p.pending.url == url) return;
+  if (p.pending.valid(now) && p.pending.player == player) {
+    // Keep the original grace deadline even if HA repeats the same hint.
+    if (p.pending.current == current && p.pending.track == track && p.pending.url == url) return;
+    // The previous prediction can also arrive again just after the handoff.
+    if (p.visible_player == player && p.visible_track == track && p.pending.current == track) return;
+  }
   p.pending = {player, current, track, url, now};
   // Coalesce bursts and leave the API callback before starting work. The
   // periodic service still handles expiry, changed views and interruptions.
@@ -1147,6 +1160,7 @@ void ArtworkImage::service_cover_hint() {
   prefetch_worker_owner = this;
   if (!++p.generation) ++p.generation;
   p.staged = std::exchange(p.pending, {});
+  p.staged.started = false;
   this->set_target_size(p.width, p.height);
   this->set_resize_mode(p.cover ? ImageResizeMode::COVER : ImageResizeMode::FIT);
   this->request_update_url(p.staged.url);
@@ -1224,7 +1238,7 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
   if (!this->service_pending_ || generation != this->service_generation_) return false;
 #ifdef USE_ESPCONTROL_NEXT_COVER
   if (this == prefetch_worker_owner) {
-    const auto &p = next_cover;
+    auto &p = next_cover;
     this->service_pending_ = false;
     if (!p.staged.valid(millis()) || p.visible_player != p.staged.player || p.visible_track != p.staged.current)
       return false;
@@ -1235,6 +1249,7 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
     if (psram.largest_free_block < bytes ||
         psram.total_free_bytes < 3 * bytes + IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES)
       return false;
+    p.staged.started = true;
   }
 #endif
   this->service_pending_ = false;

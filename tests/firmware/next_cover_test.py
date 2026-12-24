@@ -34,7 +34,7 @@ static ArtworkImage *prefetch_worker_owner;
 class ArtworkImage { public:
  uint32_t cover_ticket_=0, cover_request_generation_=0, service_generation_=0;
  uint64_t applied_cover_track_=0;
- uint32_t applied_cover_at_=0;
+ uint32_t applied_cover_at_=0, request_started_ms_=0;
  std::function<void()> deferred;
  void defer(const char *, std::function<void()> task) { deferred=std::move(task); }
  void run_deferred() { assert(deferred); std::exchange(deferred,{})(); }
@@ -69,6 +69,7 @@ class ArtworkImage { public:
    complete_service_request_();
  }
  void start_update_() {
+   request_started_ms_=now;
    applied_cover_track_=0;
    if (take_prefetched_cover_()) return;
    ++requests;
@@ -160,7 +161,11 @@ int main() {
  assert(display.publications==1 && display.fills==1 && !donor.fills && !ticket(2));
  assert(display.just_applied_cover(2) && !display.just_applied_cover(3));
  assert(!display.prepared_cover_matches(player,2));
+ donor.prefetch_cover(player,1,2,url);
+ assert(next_cover.pending.track==3);
  donor.run_deferred();dispatch();assert(donor.requests==3);ready(&pixels);
+ donor.prefetch_cover(player,1,2,url);
+ assert(next_cover.staged.track==3 && donor.decode_buffer_==&pixels);
  now+=2000;assert(!display.just_applied_cover(2));
 
  // Same ID with a new URL immediately revokes the old pixels, even if a
@@ -181,7 +186,9 @@ int main() {
  // A change of view while the old item still plays should resize from
  // the original URL. No second hint is needed.
  assert(!ticket(5));
- donor.prefetch_cover(player,5,6,"http://local/rest/getCoverArt?id=six");tick();ready(&pixels);
+ donor.prefetch_cover(player,5,6,"http://local/rest/getCoverArt?id=six&size=96");tick();ready(&pixels);
+ donor.prefetch_cover(player,5,6,"http://local/rest/getCoverArt?id=six&size=160");
+ assert(donor.decode_buffer_==&pixels);  // Both thumbnail hints resolve to the same view.
  assert(donor.get_url()=="http://local/rest/getCoverArt?id=six&size=320");
  assert(!display.cover_ticket(player,5,800,800,true));tick();
  assert(donor.get_url()=="http://local/rest/getCoverArt?id=six&size=800");
@@ -203,8 +210,12 @@ int main() {
  donor.prefetch_cover(player,6,7,url);
  for(int i=0;i<2;++i) {tick();other.update();dispatch();other.cancel_update();}
  tick();tick();assert(donor.requests==before+2 && !donor.is_busy_());
+ // Repeating the hint should not defeat the interruption limit.
+ donor.prefetch_cover(player,6,7,url);tick();assert(donor.requests==before+2);
  // Skip before dispatch. A stale job must never touch the network.
+ now+=30000;
  donor.prefetch_cover(player,6,7,url);donor.service_cover_hint();
+ assert(donor.service_pending_);
  display.observe_cover_track(player,8);dispatch();
  assert(!donor.is_busy_() && donor.requests==before+2);
 
@@ -218,6 +229,21 @@ int main() {
  available={1024,1024};donor.prefetch_cover(player,8,9,url);donor.run_deferred();
  available={16<<20,16<<20};dispatch();ready(&pixels);
  donor.prefetch_cover(player,8,0,"");assert(!donor.decode_buffer_ && !ticket(9));
+
+ // A failed JPEG is rate limited across clock wrap. A corrected URL
+ // remains eligible immediately, and low-memory rejections above do not count.
+ now=UINT32_MAX-100;
+ donor.prefetch_cover(player,9,10,url);tick();
+ donor.end_connection_();donor.complete_service_request_();
+ const int failed=donor.requests;
+ now+=29999;donor.prefetch_cover(player,9,10,url);tick();
+ assert(donor.requests==failed);
+ now++;donor.prefetch_cover(player,9,10,url);tick();
+ assert(donor.requests==failed+1);
+ donor.end_connection_();donor.complete_service_request_();
+ donor.prefetch_cover(player,9,10,"http://local/new.jpg");tick();
+ assert(donor.requests==failed+2);
+ donor.prefetch_cover(player,9,0,"");
 
  // Check expiry both at dispatch and during periodic cleanup, across wrap.
  now=UINT32_MAX-100;
