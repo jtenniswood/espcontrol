@@ -100,7 +100,7 @@ class PagePowerModalPort final : public PageModalPort {
     power::ConfigV1 config;
     ConfigurationHandle handle;
     uint64_t seen{};
-    uint32_t connection{}, updated{}, stamps[3]{};
+    uint32_t connection{}, updated{}, stamps[2]{};
   };
   void refresh(Record &record) {
     const auto &c = record.config;
@@ -113,18 +113,18 @@ class PagePowerModalPort final : public PageModalPort {
       const auto frame = [&](const char *name) { return energy_frame(graph_, record.handle, c.energy_entity, name); };
       view.calculation = power::decode_live(frame("energy_live"), view.battery_soc);
       view.has_soc = view.battery_soc.valid();
-      // Live power can change every second. Leave the daily report and chart
+      // Live power can change every second. Leave the daily totals
       // untouched until a statistics channel or the connection changes.
-      const char *keys[] = {"energy_today","energy_week","energy_cost"};
-      std::string_view frames[3];
+      const char *keys[] = {"energy_today","energy_cost"};
+      std::string_view frames[2];
       view.report_changed = reset;
-      for (size_t i=0; i<3; ++i) {
+      for (size_t i=0; i<2; ++i) {
         const auto field = graph_.read_attribute(record.handle, c.energy_entity, keys[i]);
         if (field.status == PageEntityStatus::AVAILABLE) frames[i] = field.value;
         view.report_changed |= field.revision != record.stamps[i];
         record.stamps[i] = field.revision;
       }
-      if (view.report_changed) power::decode_report(view.report,frames[0],frames[1],frames[2]);
+      if (view.report_changed) power::decode_report(view.report,frames[0],frames[1]);
       return;
     }
     view.calculation = read_power_flow(graph_, record.handle,

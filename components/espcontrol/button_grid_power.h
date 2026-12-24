@@ -133,14 +133,13 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_obj_t *arrows[7]{};
   PowerFlowStroke paths[7]{};
   lv_point_precise_t heads[7][3]{};
-  lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[4]{}, *report = nullptr;
+  lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[2]{}, *report = nullptr;
   uint32_t tick = 0;
   float pixels_per_ms = 0, arrow_clearance = 0;
   uint16_t charge_ms = 0;
   uint8_t charge_opacity = LV_OPA_COVER;
   bool flowing = false;
   uint8_t tab = 0;
-  int history_left = 0;
   bool laying_out = false;
   espcontrol::power::Status grid_status = espcontrol::power::Status::UNAVAILABLE;
   espcontrol::power::Status battery_status = espcontrol::power::Status::UNAVAILABLE;
@@ -653,7 +652,7 @@ inline void power_flow_open(PowerCardCtx *ctx) {
   }
   if (ctx->integrated && std::none_of(ctx->calculation.nodes.begin(),ctx->calculation.nodes.end(),
         [](const auto &r) { return r.valid(); }) &&
-      std::any_of(ctx->report.today.begin(),ctx->report.today.end(),[](const auto &r) { return r.valid(); }))
+      ctx->report.count != 0)
     ui.tab = 1;
   if (ctx->integrated && !power_report_create()) { power_flow_hide(); return; }
   ui.status = power_flow_label(ui.shell.panel, label_font);

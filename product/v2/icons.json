@@ -60,18 +60,6 @@
       "comment": "Power Dashboard Today tab"
     },
     {
-      "name": "Power History Tab",
-      "codepoint": "F0128",
-      "mdi": "chart-bar",
-      "comment": "Power Dashboard History tab"
-    },
-    {
-      "name": "Power Costs Tab",
-      "codepoint": "F0114",
-      "mdi": "cash",
-      "comment": "Power Dashboard Costs tab"
-    },
-    {
       "name": "Wifi Setup",
       "codepoint": "F0928",
       "mdi": "wifi-strength-4",

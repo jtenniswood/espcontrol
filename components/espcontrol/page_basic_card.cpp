@@ -1530,9 +1530,9 @@ static BasicCardState read_basic_card_base(
       }
     } else if (summary == COST) {
       const auto money = fields<5>(frame("energy_cost"));
-      const auto buy = metric(money[1],true), sell = metric(money[2],true), previous = metric(money[4],true);
-      if (currency_code(money[0]) && buy.valid() && sell.valid()) {
-        std::snprintf(result.number, sizeof(result.number), "%.2f", buy.value - sell.value);
+      const auto net = net_cost(money), previous = metric(money[4],true);
+      if (net.valid()) {
+        std::snprintf(result.number, sizeof(result.number), "%.2f", net.value);
         result.unit = money[0];
         if (previous.valid()) std::snprintf(result.text, sizeof(result.text), compact ? "%s %.2f" : "%s · %.2f",
             espcontrol_i18n("Yesterday"), previous.value);

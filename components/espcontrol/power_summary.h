@@ -53,26 +53,50 @@ inline Reading metric(std::string_view field, bool signed_value = false) {
 inline bool currency_code(std::string_view code) {
   return code.size() == 3 && std::all_of(code.begin(),code.end(),[](char c){return c >= 'A' && c <= 'Z';});
 }
+// Keep the dashboard tile and Today view on the same pricing rules.
+inline Reading net_cost(const std::array<std::string_view,5> &cost) {
+  const auto buy = metric(cost[1], true), sell = metric(cost[2], true);
+  if (!currency_code(cost[0]) || !buy.valid() || !sell.valid()) return {};
+  return {buy.value - sell.value, ReadingValidity::VALID};
+}
 struct EnergyReport {
-  // Home, solar, import, export, charge, discharge, self, low carbon, water, gas.
-  std::array<Reading,10> today{};
-  std::array<Reading,14> week{}; // Home and solar pairs, oldest first.
-  std::array<Reading,4> cost{};  // Import, export credit, avoided spend, yesterday net.
+  struct Item {
+    const char *name;
+    Summary summary;
+    double value;
+  };
+  std::array<Item,4> items{};
+  size_t count = 0;
   char currency[4]{};
 };
 inline Reading daily_metric(size_t i, std::string_view field) {
   return i == 6 ? parse_soc(field,"%") : metric(field);
 }
-inline void decode_report(EnergyReport &report, std::string_view day, std::string_view week, std::string_view cost) {
+inline void decode_report(EnergyReport &report, std::string_view day, std::string_view cost) {
   const auto d = fields<10>(day);
-  const auto w = fields<14>(week);
   const auto c = fields<5>(cost);
-  for (size_t i=0; i<d.size(); ++i) report.today[i] = daily_metric(i,d[i]);
-  for (size_t i=0; i<w.size(); ++i) report.week[i] = metric(w[i]);
-  const bool priced = currency_code(c[0]);
-  if (priced) std::memcpy(report.currency,c[0].data(),3);
-  else report.currency[0] = 0;
-  for (size_t i=0; i<4; ++i) report.cost[i] = priced ? metric(c[i+1],true) : Reading{};
+  report.count = 0;
+  const auto add = [&](const char *name, Summary summary, Reading value) {
+    if (value.valid() && report.count < report.items.size())
+      report.items[report.count++] = {name, summary, value.value};
+  };
+  add("Home", HOME, daily_metric(0,d[0]));
+  add("Solar", SOLAR, daily_metric(1,d[1]));
+  add("Self-supply", SELF, daily_metric(6,d[6]));
+  const auto net = net_cost(c);
+  if (net.valid()) {
+    std::memcpy(report.currency,c[0].data(),3);
+    add("Net cost", COST, net);
+  }
+  // Fill gaps only with measured totals. Never turn missing data into zero.
+  if (report.count == report.items.size()) return;
+  add("Imported", GRID, daily_metric(2,d[2]));
+  add("Exported", GRID, daily_metric(3,d[3]));
+  add("Charged", BATTERY, daily_metric(4,d[4]));
+  add("Discharged", BATTERY, daily_metric(5,d[5]));
+  add("Low-carbon", CARBON, daily_metric(7,d[7]));
+  add("Water", WATER, daily_metric(8,d[8]));
+  add("Gas", GAS, daily_metric(9,d[9]));
 }
 inline Calculation decode_live(std::string_view frame, Reading &soc) {
   const auto f = fields<6>(frame);

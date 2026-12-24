@@ -28,7 +28,7 @@ export function registerPowerCardTypes(registry: CardRegistry, fields: Pick<Cont
         config.energyEntity, "sensor.panel_energy_dashboard", ["sensor"], null, false);
       const note = document.createElement("div");
       note.className = "sp-apply-note";
-      note.textContent = "Choose the EspControl Energy dashboard sensor for automatic readings, history and costs. Leave blank to use individual live meters.";
+      note.textContent = "Choose the EspControl Energy dashboard sensor for live power and today’s totals. Leave blank to use individual live meters.";
       energy.field.appendChild(note);
       const primary = document.createElement("div");
       helpers.markCardPrimaryField(primary, "entity");
