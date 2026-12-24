@@ -20,7 +20,7 @@ struct SurfaceUi {
   struct { bool large = false; } grid;
   struct { lv_obj_t *panel = nullptr; } shell;
   lv_obj_t *diagram = nullptr, *back_area = nullptr, *area = nullptr, *status = nullptr;
-  lv_obj_t *nodes[4]{}, *details[4]{};
+  lv_obj_t *nodes[4]{};
   lv_point_t status_center{};
   int status_max_width=0,status_max_height=0;
 };
@@ -92,10 +92,9 @@ int main() {
       ui.status_center={left+width/2,area_height/2};
       ui.status_max_width=espcontrol::power::flow_status_width(geometry,width);
       ui.status_max_height=espcontrol::power::flow_status_height(geometry,area_height);
-      ui.details[3]=lv_label_create(ui.nodes[3]);
-      lv_obj_set_style_text_font(ui.details[3],LV_FONT_DEFAULT,LV_PART_MAIN);
       ui.status=lv_label_create(ui.shell.panel);
       lv_obj_remove_style_all(ui.status);
+      lv_obj_set_style_text_font(ui.status,LV_FONT_DEFAULT,LV_PART_MAIN);
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.status, false);
       lv_obj_set_style_text_align(ui.status,LV_TEXT_ALIGN_CENTER,LV_PART_MAIN);
       // A foreground sibling must never enter the native background mask.
@@ -190,8 +189,8 @@ int main() {
     ui.nodes[i]=plain(ui.shell.panel,std::lround(german.nodes[i].x-w/2.0),std::lround(german.nodes[i].y-h/2.0),w,h);
   }
   lv_font_t secondary=*LV_FONT_DEFAULT;secondary.line_height=29;
-  ui.details[3]=lv_label_create(ui.nodes[3]);lv_obj_set_style_text_font(ui.details[3],&secondary,LV_PART_MAIN);
   ui.status=lv_label_create(ui.shell.panel);lv_obj_remove_style_all(ui.status);
+  lv_obj_set_style_text_font(ui.status,&secondary,LV_PART_MAIN);
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(ui.status, false);lv_obj_set_style_text_align(ui.status,LV_TEXT_ALIGN_CENTER,LV_PART_MAIN);
   ui.status_center={217,286};ui.status_max_width=espcontrol::power::flow_status_width(german,434);
   ui.status_max_height=espcontrol::power::flow_status_height(german,573);
