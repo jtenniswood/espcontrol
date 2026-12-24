@@ -147,6 +147,9 @@ class PageStore {
  private:
   friend class PageStoreBuilder;
   friend class PageStoreRuntime;
+  // Relocate a validated, still-private store before any resources borrow it.
+  PageStoreStatus compact_into(void *destination);
+
   const uint8_t *arena_{nullptr};
   size_t arena_capacity_{0};
   const PageDefinition *pages_{nullptr};

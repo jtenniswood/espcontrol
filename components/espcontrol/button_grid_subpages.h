@@ -275,6 +275,7 @@ inline std::vector<SubpageBtn> parse_subpage_config(const std::string &sp_cfg) {
   bool compact = sp_cfg[0] == '~';
   std::vector<std::string> pipes = split_subpage_fields(compact ? sp_cfg.substr(1) : sp_cfg, '|');
   if (pipes.size() < 2) return btns;
+  btns.reserve(pipes.size() - 1);
 
   for (size_t pi = 1; pi < pipes.size(); pi++) {
     if (compact) {
