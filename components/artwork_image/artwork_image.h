@@ -121,6 +121,7 @@ class ArtworkImage : public PollingComponent,
 #ifdef USE_ESPCONTROL_NEXT_COVER
   void service_cover_hint();
   void prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url);
+  static void observe_cover_track(std::string_view player, uint64_t track);
   static uint32_t cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover);
   void arm_cover_ticket(uint32_t ticket);
 #endif
@@ -411,6 +412,7 @@ class ArtworkImage : public PollingComponent,
   uint32_t p4_pipeline_generation_{0};
 #ifdef USE_ESPCONTROL_NEXT_COVER
   uint32_t cover_ticket_{0}, cover_request_generation_{0};
+  void yield_cover_prefetch_();
   bool take_prefetched_cover_();
 #endif
   size_t completed_transfer_bytes_{0};

@@ -108,6 +108,11 @@ class PageCoverArtRuntime final : public PageEntityObserver {
   void observed_update(uint32_t configuration, std::string_view entity, std::string_view attribute,
                        std::string_view value, bool copied, std::string_view previous) override {
     if (copied) return;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    if (attribute == "media_content_id" && !value.empty() && value != "unknown" && value != "unavailable")
+      esphome::artwork_image::ArtworkImage::observe_cover_track(
+          entity, media::media_content_identity_fingerprint(value.data(), value.size()));
+#endif
     if (!attribute.empty() && attribute != "source" && attribute != "media_content_id" &&
         attribute != "media_content_type" && attribute != "media_title" && attribute != "media_artist" &&
         attribute != "entity_picture" && attribute != "entity_picture_local" && attribute != "access_token")

@@ -2243,6 +2243,9 @@ inline void media_playback_subscribe_content(MediaPlaybackState *state) {
               next_content_id)) {
           state->current_content_id = next_content_id;
           state->current_content_fingerprint = next_content_fingerprint;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+          esphome::artwork_image::ArtworkImage::observe_cover_track(state->entity_id, next_content_fingerprint);
+#endif
           state->current_content_kind = next_kind;
         }
         if (decision.clear_title) {

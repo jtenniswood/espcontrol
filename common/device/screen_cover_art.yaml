@@ -2753,6 +2753,9 @@ script:
                 next_fingerprint, next_kind);
               if (espcontrol::media::should_replace_media_metadata_identity(next)) {
                 id(cover_art_content_fingerprint) = next_fingerprint;
+                #ifdef USE_ESPCONTROL_NEXT_COVER
+                esphome::artwork_image::ArtworkImage::observe_cover_track(cover_entity, next_fingerprint);
+                #endif
                 id(cover_art_content_kind) = static_cast<uint8_t>(next_kind);
               }
               if (!decision.item_changed) return;

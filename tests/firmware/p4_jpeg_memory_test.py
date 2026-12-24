@@ -29,6 +29,7 @@ source = r'''
 #include <cstdlib>
 #include <cstring>
 #include <unordered_map>
+#include <utility>
 #include "image_pipeline_policy.h"
 #include "scanline_resampler.h"
 #define USE_ESPCONTROL_NEXT_COVER
@@ -68,11 +69,18 @@ struct jpeg_decode_picture_info_t { uint32_t width, height; int sample_method; }
 struct jpeg_decode_cfg_t { int output_format, rgb_order, conv_std; };
 static uint32_t source_size = 64;
 static bool driver_available = true, valid_header = true, scaling_succeeds = true;
+static bool patterned_rows = false;
+static uint8_t *driver_pixels = nullptr, *scaled_pixels = nullptr;
 static int driver_error = ESP_OK;
 static std::atomic<bool> *cancel_after_hardware = nullptr;
 static constexpr size_t MAX_JPEG_DOWNLOAD_SIZE = 2 * 1024 * 1024;
 template<typename T> struct RAMAllocator {
-  T *allocate(size_t size) { return static_cast<T *>(tracked_alloc(size)); }
+  enum { ALLOC_EXTERNAL = 1 };
+  int flags = 0;
+  T *allocate(size_t size) {
+    assert(flags == ALLOC_EXTERNAL);
+    return static_cast<T *>(tracked_alloc(size));
+  }
   void deallocate(T *data, size_t) { tracked_free(data); }
 };
 struct Color { uint8_t r, g, b, alpha; };
@@ -109,9 +117,11 @@ static int jpeg_decoder_get_info(const uint8_t *, size_t, jpeg_decode_picture_in
 }
 static int jpeg_decoder_process(jpeg_decoder_handle_t, jpeg_decode_cfg_t *, uint8_t *,
                                 size_t, uint8_t *pixels, size_t capacity, uint32_t *written) {
+  driver_pixels = pixels;
+  const auto stride = p4::jpeg_layout({source_size, source_height, sampling}).stride;
   for (size_t i = 0; i < capacity; i += 2) {
-    pixels[i] = 0xE0;
-    pixels[i + 1] = 0x07;
+    pixels[i] = patterned_rows ? (i / 2) % stride : 0xE0;
+    pixels[i + 1] = patterned_rows ? (i / 2) / stride : 0x07;
   }
   if (cancel_after_hardware) cancel_after_hardware->store(true);
   *written = driver_bytes ? driver_bytes : capacity;
@@ -154,6 +164,8 @@ static bool p4_scale_rgb565(const uint8_t *source, uint32_t, uint32_t, uint32_t,
   assert(live.count(const_cast<uint8_t *>(source)) == 1);
   capacity = w * h * 2;
   scaled = static_cast<uint8_t *>(tracked_alloc(capacity));
+  scaled_pixels = scaled;
+  if (scaled) std::memset(scaled, 0x42, capacity);
   return scaled && scaling_succeeds;
 }
 '''
@@ -255,6 +267,7 @@ int main() {
   image.rgb565 = true;
   image.target_side = 800;
   source_size = 1600;
+  source_height = 0;
   const size_t source_bytes = source_size * source_size * 2;
   const size_t target_bytes = image.target_side * image.target_side * 2;
   auto check_peak = [&](ImageResizeMode mode, bool scale_ok, const char *label) {
@@ -273,10 +286,68 @@ int main() {
   check_peak(ImageResizeMode::FIT, true, "P4 fit");
   compressed[0] = 0xFF;
   compressed[1] = 0xD8;
-  source_size = 128;
-  source_height = 0;
-  const P4JpegTarget target{32, 32, false, false, true};
   std::atomic<bool> cancelled{false};
+  // Native-size frames, including MCU-padded rows, must retain decoder
+  // ownership and present tightly packed RGB565 pixels to the display.
+  patterned_rows = true;
+  for (unsigned width : {32u, 31u}) {
+    source_size = width;
+    source_height = 29;
+    const size_t padded = p4::jpeg_layout({width, source_height, sampling}).bytes;
+    const P4JpegTarget exact{int(width), 29, true, false, true};
+    P4DecodedJpeg frame;
+    const int before = allocation_count;
+    available = {IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + padded + sizeof(compressed), padded};
+    peak_bytes = 0;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), exact, cancelled, frame);
+    assert(frame.data && frame.data == driver_pixels && frame.size == width * 29 * 2);
+    assert(allocation_count == before + 2 && live.size() == 1 && live_bytes == padded);
+    assert(peak_bytes == padded + sizeof(compressed));
+    for (unsigned y = 0; y < 29; ++y) {
+      for (unsigned x = 0; x < width; ++x) {
+        const auto *pixel = frame.data + (y * width + x) * 2;
+        assert(pixel[0] == x && pixel[1] == y);
+      }
+    }
+  }
+  assert(live.empty());
+  patterned_rows = false;
+  // A 1600px source and 800px cover can share the same memory budget
+  // whether PPA succeeds or the CPU must resample after a scale failure.
+  source_size = 1600;
+  source_height = 0;
+  large_jpeg[0] = 0xff;
+  large_jpeg[1] = 0xd8;
+  const P4JpegTarget cover{800, 800, true, false, true};
+  const size_t fallback_peak = source_bytes + target_bytes + ScanlineResampler::workspace_size(800);
+  const size_t required = IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + fallback_peak;
+  for (auto memory : {multi_heap_info_t{required - 1, source_bytes}, multi_heap_info_t{required, source_bytes - 1}}) {
+    available = memory;
+    P4DecodedJpeg frame;
+    const int before = allocation_count;
+    decode_p4_jpeg_in_background(large_jpeg, sizeof(large_jpeg), cover, cancelled, frame);
+    assert(!frame.data && allocation_count == before);
+  }
+  available = {required, source_bytes};
+  for (bool scale : {true, false}) {
+    scaling_succeeds = scale;
+    P4DecodedJpeg frame;
+    const int before = allocation_count;
+    peak_bytes = 0;
+    decode_p4_jpeg_in_background(large_jpeg, sizeof(large_jpeg), cover, cancelled, frame);
+    assert(frame.data && frame.size == target_bytes && live.size() == 1 && live_bytes == target_bytes);
+    if (scale) {
+      assert(frame.data == scaled_pixels && allocation_count == before + 3);
+      assert(frame.data[0] == 0x42 && frame.data[target_bytes - 1] == 0x42);
+      assert(peak_bytes == source_bytes + target_bytes);
+    } else {
+      assert(frame.data[0] == 0xe0 && frame.data[target_bytes - 1] == 0x07);
+      assert(peak_bytes == fallback_peak);
+    }
+  }
+  assert(live.empty());
+  source_size = 128;
+  const P4JpegTarget target{32, 32, false, false, true};
   {
     P4DecodedJpeg frame;
     available = {1024 * 1024, 1024 * 1024};
@@ -305,8 +376,9 @@ int main() {
   {
     cancel_after_hardware = &cancelled;
     P4DecodedJpeg frame;
-    decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
-    assert(!frame.data && live.empty());
+    const int before = allocation_count;
+    decode_p4_jpeg_in_background(compressed, sizeof(compressed), cover, cancelled, frame);
+    assert(!frame.data && live.empty() && allocation_count == before + 2);  // Skip the PPA allocation.
   }
 }
 '''
