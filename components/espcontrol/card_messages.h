@@ -30,10 +30,20 @@ class CardMessages {
     return {};
   }
 
-  bool expire(uint32_t now) {
+  template<class Changed>
+  bool expire(uint32_t now, Changed changed_card) {
+    // No slot scan on idle frames. A replacement can leave an early check
+    // scheduled, but never a late one. Unsigned elapsed time handles wrap.
+    if (!delay_ || now - scheduled_ < delay_) return false;
+    delay_ = 0;
     bool changed = false;
     for (auto &entry : entries_) {
-      if (entry.card != NO_CARD && entry.duration && now - entry.start >= entry.duration) {
+      if (!entry.duration) continue;
+      const auto elapsed = now - entry.start;
+      if (elapsed < entry.duration) {
+        schedule(now, entry.duration - elapsed);
+      } else {
+        changed_card(entry.card);
         entry = {};
         changed = true;
       }
@@ -54,9 +64,9 @@ class CardMessages {
   }
 
   // Resolve returns nullptr on success or a static error string.
-  template<class Resolve>
+  template<class Resolve, class Changed>
   const char *set(std::string_view id, std::string_view text, int seconds, uint32_t now, Resolve resolve,
-                  bool preview = false) {
+                  Changed changed_card, bool preview = false) {
     if (seconds < 0 || seconds > 86400) return "invalid_duration";
     if (text.size() > max_bytes) return "text_too_long";
     for (size_t offset = 0; offset < text.size();) {
@@ -66,32 +76,54 @@ class CardMessages {
           point < 32 || point == 127) return "invalid_text";
       offset += length;
     }
-    CardId card = NO_CARD;
     if (id.size() != 21 || id.substr(0, 5) != "card_") return "unknown_card";
-    if (const auto *error = resolve(id.substr(5), card)) return error;
-    expire(now);
+    const auto key = id.substr(5);
+    expire(now, changed_card);
     Entry *slot = nullptr;
+    const auto duration = uint32_t(seconds) * 1000;
     for (auto &entry : entries_) {
-      if (entry.card == card) {
-        if (preview) return "message_active";
+      if (entry.card == NO_CARD) {
         slot = &entry;
-        break;
+        continue;
       }
-      if (entry.card == NO_CARD) slot = &entry;
+      // reload() revalidates every cached target on configuration activation.
+      if (key != entry.id) continue;
+      if (preview) return "message_active";
+      if (text.empty()) {
+        changed_card(entry.card);
+        entry = {};
+        return "ok";
+      }
+      slot = &entry;
+      break;
     }
-    if (!slot) return text.empty() ? "ok" : "storage_full";
-    *slot = {};
-    if (!text.empty()) {
-      std::memcpy(slot->id, id.data() + 5, 16);
-      std::memcpy(slot->text, text.data(), text.size());
+    if (!slot || slot->card == NO_CARD) {
+      CardId card = NO_CARD;
+      if (const auto *error = resolve(key, card)) return error;
+      if (text.empty()) return "ok";
+      if (!slot) return "storage_full";
       slot->card = card;
-      slot->start = now;
-      slot->duration = uint32_t(seconds) * 1000;
+      std::memcpy(slot->id, key.data(), key.size());
     }
+    if (text != slot->text) {
+      std::memcpy(slot->text, text.data(), text.size());
+      slot->text[text.size()] = '\0';
+      changed_card(slot->card);
+    }
+    slot->start = now;
+    slot->duration = duration;
+    if (duration) schedule(now, duration);
     return "ok";
   }
 
  private:
+  void schedule(uint32_t now, uint32_t remaining) {
+    if (!delay_ || remaining < delay_ - (now - scheduled_)) {
+      scheduled_ = now;
+      delay_ = remaining;
+    }
+  }
+  uint32_t scheduled_{}, delay_{};
   struct Entry {
     uint32_t start{}, duration{};
     CardId card{NO_CARD};

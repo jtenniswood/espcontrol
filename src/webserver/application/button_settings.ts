@@ -1215,13 +1215,26 @@ export function createButtonSettingsFeature(
                 test.addEventListener("click", async () => {
                     test.disabled = true;
                     status.textContent = "Sending…";
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 8000);
                     try {
                         const response = await panelFetch("/api/v1/card-message/test", {
-                            method: "POST", credentials: "include", headers: { "X-EspControl-Card": input.value },
+                            method: "POST", credentials: "include", signal: controller.signal,
+                            headers: { "X-EspControl-Card": input.value },
                         });
+                        if (response.status === 401 || response.status === 403) {
+                            status.textContent = "Sign in to the display and try again.";
+                            return;
+                        }
+                        if (response.status === 503) {
+                            status.textContent = "Display starting up. Try again shortly.";
+                            return;
+                        }
                         if (!response.ok) throw new Error();
                         const messages: Record<string, string> = {
                             ok: "Sent “Test message” for 10 seconds. View the card on the display.",
+                            screen_hidden: "Wake or unlock the display and close any open controls, then try again.",
+                            card_hidden: "Open the page containing this card on the display, then try again.",
                             message_active: "This card already has a message. Wait for it to end or clear it first.",
                             storage_full: "All eight messages are in use. Clear one or wait for it to end.",
                             unknown_card: "Card not found. Save the card and reopen it.",
@@ -1230,8 +1243,11 @@ export function createButtonSettingsFeature(
                         };
                         status.textContent = messages[await response.text()] || "Display busy. Try again shortly.";
                     } catch {
-                        status.textContent = "Could not reach the display. Check the connection and retry.";
+                        status.textContent = controller.signal.aborted
+                            ? "No reply from the display. Check the card before trying again."
+                            : "Could not reach the display. Check the connection and retry.";
                     } finally {
+                        clearTimeout(timeout);
                         test.disabled = false;
                     }
                 });

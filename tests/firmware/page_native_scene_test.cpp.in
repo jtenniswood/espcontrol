@@ -712,6 +712,24 @@ void card_message_lifecycle() {
   assert(choices.pages[1].path.find("Child") != std::string::npos);
   assert(send("card_cccccccccccccccc", "No", 0) == "unsupported_layout");
   assert(send("card_dddddddddddddddd", "No", 0) == "unknown_card");
+  const auto preview = [&](const char *key) -> std::string_view {
+    return h.scene->set_card_sublabel(key, "Test message", 10, true);
+  };
+  assert(preview("card_bbbbbbbbbbbbbbbb") == "card_hidden");
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "ok");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "Test message");
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "message_active");
+  h.platform.screen_off = true;
+  h.platform.shown = false;
+  h.scene->loop();
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "screen_hidden");
+  tick += 10001;
+  h.scene->loop();
+  h.platform.screen_off = false;
+  h.platform.shown = true;
+  h.scene->loop();
+  assert(lv_obj_has_flag(h.widgets[0].sensor_container, LV_OBJ_FLAG_HIDDEN));
   assert(send("card_aaaaaaaaaaaaaaaa", "Hold", 0) == "ok");
   h.scene->loop();
   assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "Hold");

@@ -513,7 +513,9 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (!prepare_basic_card(store, card, view, &strings, relay_)) return false;
         if (!CardMessages::identity(store.field(*store.card(card), CardField::OPTIONS)).empty()) {
           number_capacity = std::max(number_capacity, CardMessages::max_bytes + 1);
-          numeric_sublabel_capacity = std::max(numeric_sublabel_capacity, CardMessages::max_bytes + 1);
+          // The on state also covers switches with an optional numeric sensor.
+          if (shows_number(view, true))
+            numeric_sublabel_capacity = std::max(numeric_sublabel_capacity, CardMessages::max_bytes + 1);
         }
         if (view.confirmation && !actions_.confirmation) return false;
         if (view.kind == BasicCardKind::WIFI_QR) {
@@ -910,6 +912,28 @@ class PageBasicLvglPort final:public PageRendererPort {
   }
   void discard_prepared()override{release(staged_);}
   CardMessages messages;
+  // Off-page cards read the current message when they bind. Visible cards
+  // share the normal state update pass, including simultaneous HA reports.
+  void message_changed(CardId card) {
+    for (const auto &shell : shells_)
+      if (shell.token.binding && !shell.token.back && shell.token.card == card)
+        dirty_[shell.index] = true;
+  }
+  bool expire_messages(uint32_t now) {
+    return messages.expire(now, [this](CardId card) { message_changed(card); });
+  }
+  const char *set_message(std::string_view id, std::string_view text, int seconds, uint32_t now,
+                          bool preview = false) {
+    return messages.set(id, text, seconds, now,
+        [this, preview](auto key, auto &card) -> const char * {
+          if (const auto *error = resolve_message(key, card)) return error;
+          if (!preview) return nullptr;
+          for (const auto &shell : shells_)
+            if (shell.token.binding && !shell.token.back && shell.token.card == card) return nullptr;
+          return "card_hidden";
+        },
+        [this](CardId card) { message_changed(card); }, preview);
+  }
   const char *resolve_message(std::string_view key, CardId &result) {
     CardId match = NO_CARD;
     for (PageId page = 0; page < store_.page_count(); ++page) {
@@ -1193,6 +1217,22 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(label) != LV_LABEL_LONG_DOT)
       lv_label_set_long_mode(label, LV_LABEL_LONG_DOT);
   }
+  static bool shows_number(const BasicCardDefinition &definition, bool on) {
+    if (definition.supporting_information == BasicSupportingInformation::READING) return false;
+    return definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
+               definition.kind == BasicCardKind::TIMER ||
+               (definition.kind == BasicCardKind::CLIMATE &&
+                definition.climate.number != ClimateCardNumber::ICON) ||
+               definition.kind == BasicCardKind::LOCAL_NUMBER ||
+               definition.kind == BasicCardKind::NUMBER ||
+               definition.kind == BasicCardKind::DURATION ||
+               definition.kind == BasicCardKind::MEDIA_POSITION ||
+               (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) ||
+               definition.folder_mode == BasicFolderMode::NUMBER || definition.folder_mode == BasicFolderMode::POSITION ||
+               definition.action_display == BasicActionDisplay::NUMBER ||
+               (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
+                !definition.sensor.empty() && on);
+  }
   // Only a large number and a supporting line shown together need two text buffers.
   // Keep reservation and rendering in sync across all pages sharing these slots.
   static bool uses_numeric_sublabel(const BasicCardDefinition& card) {
@@ -1252,20 +1292,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
       checked = definition.color_rules.empty() && value.on &&
                 (definition.kind == BasicCardKind::TOGGLE || definition.active_color);
-      number = definition.kind == BasicCardKind::CLOCK || definition.kind == BasicCardKind::CALENDAR ||
-               definition.kind == BasicCardKind::TIMER ||
-               (definition.kind == BasicCardKind::CLIMATE &&
-                definition.climate.number != ClimateCardNumber::ICON) ||
-               definition.kind == BasicCardKind::LOCAL_NUMBER ||
-               definition.kind == BasicCardKind::NUMBER ||
-               definition.kind == BasicCardKind::DURATION ||
-               definition.kind == BasicCardKind::MEDIA_POSITION ||
-               (definition.kind == BasicCardKind::MEDIA_CONTROL && definition.media.volume_number) ||
-               definition.folder_mode == BasicFolderMode::NUMBER || definition.folder_mode == BasicFolderMode::POSITION ||
-               definition.action_display == BasicActionDisplay::NUMBER ||
-               (definition.kind == BasicCardKind::TOGGLE && !definition.text_overlay &&
-                !definition.sensor.empty() && value.on);
-      if (definition.supporting_information == BasicSupportingInformation::READING) number = false;
+      number = shows_number(definition, value.on);
       const bool state_icon =
           definition.kind == BasicCardKind::TOGGLE || definition.kind == BasicCardKind::LOCAL_RELAY ||
           definition.kind == BasicCardKind::SCREEN_LOCK || definition.kind == BasicCardKind::FAN_SWITCH ||

@@ -11700,6 +11700,13 @@ async function assertCardMessages(browser, testCase) {
     result = "message_active";
     await test.click();
     await page.getByText(/already has a message/).waitFor();
+    result = "screen_hidden";
+    await test.click();
+    await page.getByText(/Wake or unlock the display/).waitFor();
+    result = "card_hidden";
+    await test.click();
+    await page.getByText(/Open the page containing this card/).waitFor();
+    assert(await test.isEnabled());
   } finally { await context.close(); }
 }
 

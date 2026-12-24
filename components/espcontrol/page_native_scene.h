@@ -452,7 +452,7 @@ public:
     if (!maintenance_ready())
       return;
     Flag guard(running_);
-    if (view_.messages.expire(PageNativeSceneState::now())) refresh_content();
+    view_.expire_messages(PageNativeSceneState::now());
     refresh_palette();
     if (forecast_refresh_requested_) {
       forecast_refresh_requested_ = false;
@@ -809,10 +809,12 @@ public:
   void refresh_chrome() override { chrome_dirty_ = true; }
   const char *set_card_sublabel(std::string_view id, std::string_view text, int seconds, bool preview = false) override {
     if (!ready() || changing_) return "not_ready";
-    const auto *result = view_.messages.set(id, text, seconds, PageNativeSceneState::now(),
-        [this](auto key, auto &card) { return view_.resolve_message(key, card); }, preview);
-    if (std::string_view(result) == "ok") refresh_content();
-    return result;
+    // Editor previews only make sense when the user can see the result.
+    // Automations still work across pages, lock and sleep.
+    if (preview && (!platform_.grid_active() || espcontrol::screensaver_pin().locked() ||
+                    renderer_.suspended() || critical_active() || modals_.runtime().has_context()))
+      return "screen_hidden";
+    return view_.set_message(id, text, seconds, PageNativeSceneState::now(), preview);
   }
   void refresh_content() override {
     if (!stopped_) layout_dirty_ = true;
