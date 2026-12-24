@@ -11,13 +11,13 @@ const options = { targetSize: 256, maxBytes: 45 * 1024, minimumQuality: 0.42 };
 function canvasFixture(t, width, height, fullSize = 48000) {
   const draws = [], qualities = [], revoked = [];
   const context = { drawImage: (_image, ...rect) => draws.push(rect) };
-  const canvas = {
+  const createElement = () => ({
     getContext: () => context,
     toBlob(callback, type, quality) {
       qualities.push(quality);
       callback(new Blob([new Uint8Array(Math.round(quality * fullSize))], { type }));
     },
-  };
+  });
   t.mock.method(URL, "revokeObjectURL", url => revoked.push(url));
   t.mock.method(URL, "createObjectURL", () => "blob:input");
   global.Image = class {
@@ -25,8 +25,8 @@ function canvasFixture(t, width, height, fullSize = 48000) {
     naturalHeight = height;
     set src(_url) { queueMicrotask(() => this.onload()); }
   };
-  global.document = { createElement: () => canvas };
-  t.after(() => { delete global.Image; delete global.document; });
+  global.document = { createElement };
+  t.after(() => { delete global.Image; delete global.document; delete global.createImageBitmap; });
   return { draws, qualities, revoked, context };
 }
 
@@ -64,5 +64,34 @@ test("a draw error rejects the upload and releases the original file", async t =
   const { context, revoked } = canvasFixture(t, 800, 800);
   context.drawImage = () => { throw new Error("draw failed"); };
   await assert.rejects(optimizeCardImage(file, options), /draw failed/);
+  assert.deepEqual(revoked, ["blob:input"]);
+});
+
+test("a large portrait is decoded once, cropped at twice the target size and released before encoding", async t => {
+  const { draws, qualities, revoked } = canvasFixture(t, 0, 0);
+  const close = t.mock.fn(() => assert.deepEqual(qualities, []));
+  global.createImageBitmap = t.mock.fn(async () => ({ width: 2304, height: 3072, close }));
+  const result = await optimizeCardImage(file, { ...options, targetSize: 200 });
+  assert.equal(global.createImageBitmap.mock.callCount(), 1);
+  assert.equal(close.mock.callCount(), 1);
+  assert.deepEqual(revoked, []);
+  assert.deepEqual(draws, [[0, 384, 2304, 2304, 0, 0, 400, 400], [0, 0, 400, 400, 0, 0, 200, 200]]);
+  assert.equal(result.optimizedWidth, 200);
+  assert.deepEqual(qualities, [0.92]);
+});
+
+test("bitmap draw failures release the source and unsupported formats use the image fallback", async t => {
+  const { context, revoked } = canvasFixture(t, 320, 240);
+  const close = t.mock.fn();
+  global.createImageBitmap = async () => ({ width: 320, height: 240, close });
+  const draw = context.drawImage;
+  context.drawImage = () => { throw new Error("draw failed"); };
+  await assert.rejects(optimizeCardImage(file, options), /draw failed/);
+  assert.equal(close.mock.callCount(), 1);
+  assert.deepEqual(revoked, []);
+  context.drawImage = draw;
+  global.createImageBitmap = async () => { throw new Error("unsupported"); };
+  const result = await optimizeCardImage(file, options);
+  assert.equal(result.optimizedHeight, 200);
   assert.deepEqual(revoked, ["blob:input"]);
 });

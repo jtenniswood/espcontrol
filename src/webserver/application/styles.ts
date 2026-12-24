@@ -122,9 +122,12 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-wifi-qr-card.sp-btn-big .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-extra-large .sp-wifi-qr-preview," +
         ".sp-wifi-qr-card.sp-btn-max-tall .sp-wifi-qr-preview,.sp-wifi-qr-card.sp-btn-portrait-large .sp-wifi-qr-preview{width:97%;height:97%}" +
         ".sp-btn-has-bg{background-repeat:no-repeat;opacity:1}" +
+        // Media previews set a solid inline track colour. Leave the photo
+        // visible behind the progress indicator and play/pause control.
+        ".sp-btn-has-bg>.sp-slider-preview{background-color:transparent!important}" +
         ".sp-btn-has-bg .sp-btn-icon,.sp-btn-has-bg .sp-btn-label,.sp-btn-has-bg .sp-sensor-badge,.sp-btn-has-bg .sp-subpage-badge," +
         ".sp-btn-has-bg .sp-sensor-preview,.sp-btn-has-bg .sp-sensor-unit,.sp-btn-has-bg .sp-media-now-title,.sp-btn-has-bg .sp-media-now-artist," +
-        ".sp-btn-has-bg .sp-weather-days,.sp-btn-has-bg .sp-weather-temperature-high,.sp-btn-has-bg .sp-weather-wind-speed,.sp-btn-has-bg .sp-rainfall-value{" +
+        ".sp-btn-has-bg .sp-weather-days,.sp-btn-has-bg .sp-card-sublabel{" +
         "color:#fff;opacity:1;" + imageTextShadow + "}" +
         ".mdi.mdi-none{display:none!important}" +
         ".sp-btn:has(>.sp-btn-icon.mdi-none) .sp-btn-label{max-height:100%}" +

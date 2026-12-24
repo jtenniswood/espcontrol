@@ -336,7 +336,11 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             appendResizeHandle(btn);
             mount(btn);
             if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
-                applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
+                // Only the filled portion uses the slider colour. The rest
+                // sits on the picture regardless of the saved solid colour.
+                const baseText = backgroundImage ? "#FFFFFF" :
+                    cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary;
+                applySliderPreviewTextContrast(btn, baseText, sliderFillColor);
             }
             if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
         }

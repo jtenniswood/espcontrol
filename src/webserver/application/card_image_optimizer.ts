@@ -16,33 +16,61 @@ async function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<B
   return new Blob([bytes], { type: "image/jpeg" });
 }
 
-export async function optimizeCardImage(
-  file: Blob, { targetSize, maxBytes, minimumQuality }: CardImageOptimizationOptions,
-): Promise<OptimizedCardImage> {
-  if (!file?.type?.startsWith("image/")) throw new Error("Choose an image file.");
+async function decodeImage(file: Blob) {
+  // Let the browser decode large photos before the first canvas draw.
+  if (typeof createImageBitmap === "function") {
+    try {
+      const bitmap = await createImageBitmap(file);
+      return { image: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() };
+    } catch {
+      // Some browsers only support a subset of image formats as bitmaps.
+    }
+  }
   const source = new Image();
   const objectUrl = URL.createObjectURL(file);
-  const canvas = document.createElement("canvas");
   try {
     await new Promise<void>((resolve, reject) => {
       source.onload = () => resolve();
       source.onerror = () => reject(new Error("Could not read that image."));
       source.src = objectUrl;
     });
-    const side = Math.min(source.naturalWidth, source.naturalHeight);
-    if (!side) throw new Error("Could not read that image.");
-    // Crop the source before scaling. Keep the smaller decode size for
-    // low-resolution originals where upscaling would add no detail.
-    const size = side < targetSize ? Math.min(200, targetSize) : targetSize;
-    canvas.width = canvas.height = size;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Could not optimize that image.");
-    context.imageSmoothingEnabled = true;
-    context.imageSmoothingQuality = "high";
-    context.drawImage(source, (source.naturalWidth - side) / 2, (source.naturalHeight - side) / 2,
-      side, side, 0, 0, size, size);
-  } finally {
+    return { image: source, width: source.naturalWidth, height: source.naturalHeight,
+      release: () => URL.revokeObjectURL(objectUrl) };
+  } catch (error) {
     URL.revokeObjectURL(objectUrl);
+    throw error;
+  }
+}
+
+function resizeSquare(image: CanvasImageSource, width: number, height: number, size: number) {
+  const side = Math.min(width, height);
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not optimize that image.");
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
+  return canvas;
+}
+
+export async function optimizeCardImage(
+  file: Blob, { targetSize, maxBytes, minimumQuality }: CardImageOptimizationOptions,
+): Promise<OptimizedCardImage> {
+  if (!file?.type?.startsWith("image/")) throw new Error("Choose an image file.");
+  const { image, width, height, release } = await decodeImage(file);
+  let canvas: HTMLCanvasElement;
+  try {
+    const side = Math.min(width, height);
+    if (!side) throw new Error("Could not read that image.");
+    const size = side < targetSize ? Math.min(200, targetSize) : targetSize;
+    // Finish large reductions with an exact 2:1 pass to smooth fine lines
+    // and lettering. The intermediate canvas never exceeds 512 x 512.
+    const first = side > size * 2 ? size * 2 : size;
+    canvas = resizeSquare(image, width, height, first);
+    if (first > size) canvas = resizeSquare(canvas, first, first, size);
+  } finally {
+    release();
   }
 
   // Use finer steps near the high end for cover lettering. Skip the

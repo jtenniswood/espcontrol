@@ -1224,8 +1224,13 @@ export function createButtonSettingsFeature(
                 }
                 backgroundColour.section.insertBefore(colourPanel, imageControls.field);
                 backgroundColour.button.querySelector("span").textContent = "Background";
+                backgroundColour.button.addEventListener("click", () => {
+                    if (backgroundColour.panel.classList.contains("sp-open") && !imageControls.field.hidden)
+                        void imageControls.load();
+                });
                 backgroundTabs = segmentControl([["colour", "Colour"], ["image", "Image"]], "colour", (mode: string) => {
                     if (mode === "colour") imageControls.clear();
+                    else void imageControls.load();
                     showBackgroundMode(mode);
                 });
                 backgroundTabs.segment.setAttribute("role", "tablist");

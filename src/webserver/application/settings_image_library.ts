@@ -42,89 +42,124 @@ export function createSettingsImageLibraryFeature(
       let busy = false;
       let loading = false;
       let loadFailed = false;
-      let imageActions: HTMLButtonElement[] = [];
+      const rows = new Map<string, ReturnType<typeof createRow>>();
       let renameDialog: HTMLDialogElement | null = null;
 
-      const canEdit = () => images.info().available && !shell.isConfigLocked();
+      const canEdit = () => !loadFailed && images.info().available && !shell.isConfigLocked();
       function syncActions() {
-        const hidden = !canEdit() || busy || loading || loadFailed;
-        upload.hidden = hidden;
-        file.disabled = hidden;
-        for (const action of imageActions) action.hidden = hidden;
+        const hidden = !canEdit();
+        upload.hidden = file.disabled = hidden || busy || loading;
+        // Keep the rows in place while the panel is responding.
+        list.inert = busy || loading;
+        for (const { actions } of rows.values()) {
+          if (actions.hidden !== hidden) actions.hidden = hidden;
+        }
         retry.hidden = !loadFailed || busy || loading;
         toolbar.hidden = upload.hidden && retry.hidden;
         body.setAttribute("aria-busy", String(busy || loading));
       }
 
-      function render(items: readonly CardImageItem[]) {
-        // Picture IDs are immutable. Keep decoded thumbnails when names or
-        // usage counts change, but allow a failed image to load again.
-        const thumbnails = new Map<string, HTMLImageElement>();
-        for (const row of Array.from(list.children)) {
-          const thumbnail = row.querySelector("img");
-          if (thumbnail && (!thumbnail.complete || thumbnail.naturalWidth)) {
-            thumbnails.set((row as HTMLElement).dataset.imageId!, thumbnail);
-          }
-        }
-        const counts = images.usageCounts();
-        list.replaceChildren();
-        imageActions = [];
+      function syncStatus() {
         const info = images.info();
         syncCardImageStorageBanner(storage, info);
         status.hidden = info.requiresUsbFlash;
         status.textContent = !info.available ? "Image storage is unavailable."
-          : items.length ? `${items.length} image${items.length === 1 ? "" : "s"}` : "No images uploaded yet.";
-        for (const image of items) {
-          const row = document.createElement("div");
-          row.className = "sp-image-library-item";
-          row.setAttribute("role", "group");
-          row.setAttribute("aria-label", image.name || image.id);
-          row.dataset.imageId = image.id;
-          const info = document.createElement("div");
-          info.className = "sp-image-library-info";
-          let thumbnail = thumbnails.get(image.id);
-          if (!thumbnail) {
-            thumbnail = document.createElement("img");
-            thumbnail.alt = "";
-            thumbnail.loading = "lazy";
-            thumbnail.decoding = "async";
-            thumbnail.src = cardImageUrl(image.id);
-          }
-          const details = document.createElement("div");
-          details.className = "sp-image-library-details";
-          const name = document.createElement("div");
-          name.className = "sp-image-library-name";
-          name.textContent = image.name || image.id;
-          name.title = name.textContent;
-          const usage = document.createElement("div");
-          usage.className = "sp-image-library-usage";
-          const count = counts.get(image.id) || 0;
-          usage.textContent = count ? `Used by ${count} card${count === 1 ? "" : "s"}` : "Not used by any cards";
-          details.append(name, usage);
-          const actions = document.createElement("div");
-          actions.className = "sp-image-library-actions";
-          const rename = shell.createActionButton("sp-action-btn sp-secondary-btn", "", "pencil", "Rename");
-          rename.title = "Rename";
-          rename.addEventListener("click", () => {
-            if (!canEdit() || busy || loading) return;
-            openRename(image, rename);
+          : rows.size ? `${rows.size} image${rows.size === 1 ? "" : "s"}` : "No images uploaded yet.";
+      }
+
+      function createRow(image: CardImageItem) {
+        const row = document.createElement("div");
+        row.className = "sp-image-library-item";
+        row.setAttribute("role", "group");
+        row.dataset.imageId = image.id;
+        const info = document.createElement("div");
+        info.className = "sp-image-library-info";
+        const thumbnail = document.createElement("img");
+        thumbnail.alt = "";
+        thumbnail.loading = "lazy";
+        thumbnail.decoding = "async";
+        const details = document.createElement("div");
+        details.className = "sp-image-library-details";
+        const name = document.createElement("div");
+        name.className = "sp-image-library-name";
+        const usage = document.createElement("div");
+        usage.className = "sp-image-library-usage";
+        details.append(name, usage);
+        const actions = document.createElement("div");
+        actions.className = "sp-image-library-actions";
+        const rename = shell.createActionButton("sp-action-btn sp-secondary-btn", "", "pencil", "Rename");
+        rename.title = "Rename";
+        rename.addEventListener("click", () => {
+          if (!canEdit() || busy || loading) return;
+          openRename(image, rename);
+        });
+        const remove = shell.createActionButton("sp-action-btn sp-secondary-btn", "", "trash-can-outline", "Delete image");
+        remove.addEventListener("click", () => {
+          if (!canEdit() || busy || loading) return;
+          const used = images.countUsage(image.id);
+          const message = used
+            ? `This image is used by ${used} card${used === 1 ? "" : "s"}. Delete it and clear those card backgrounds?`
+            : `Delete ${image.name || "this image"}?`;
+          if (!window.confirm(message)) return;
+          void change("Deleting image…", "Image deleted.", async () => {
+            await images.deleteSafely(image.id);
+            await refresh();
           });
-          const remove = shell.createActionButton("sp-action-btn sp-secondary-btn", "", "trash-can-outline", "Delete image");
-          remove.addEventListener("click", () => {
-            if (!canEdit() || busy || loading) return;
-            const used = images.countUsage(image.id);
-            const message = used
-              ? `This image is used by ${used} card${used === 1 ? "" : "s"}. Delete it and clear those card backgrounds?`
-              : `Delete ${image.name || "this image"}?`;
-            if (!window.confirm(message)) return;
-            void change("Deleting image…", "Image deleted.", () => images.deleteSafely(image.id));
-          });
-          imageActions.push(rename, remove);
-          actions.append(rename, remove);
-          info.append(thumbnail, details);
-          row.append(info, actions);
-          list.appendChild(row);
+        });
+        actions.append(rename, remove);
+        info.append(thumbnail, details);
+        row.append(info, actions);
+        return {
+          row, actions,
+          update(next: CardImageItem, count: number) {
+            // Both actions must use the latest name returned by the panel.
+            image = next;
+            const title = image.name || image.id;
+            if (name.textContent !== title) {
+              name.textContent = name.title = title;
+              row.setAttribute("aria-label", title);
+            }
+            const text = count ? `Used by ${count} card${count === 1 ? "" : "s"}` : "Not used by any cards";
+            if (usage.textContent !== text) usage.textContent = text;
+            if (!thumbnail.src || (thumbnail.complete && !thumbnail.naturalWidth)) {
+              thumbnail.src = cardImageUrl(image.id);
+            }
+          },
+        };
+      }
+
+      function updateRow(image: CardImageItem, count: number, index?: number) {
+        let entry = rows.get(image.id);
+        if (!entry) {
+          entry = createRow(image);
+          rows.set(image.id, entry);
         }
+        entry.update(image, count);
+        if (index === undefined) {
+          if (!entry.row.parentNode) list.appendChild(entry.row);
+        } else if (list.children[index] !== entry.row) {
+          list.insertBefore(entry.row, list.children.item(index));
+        }
+      }
+
+      function render(items: readonly CardImageItem[]) {
+        const ids = new Set(items.map(image => image.id));
+        for (const [id, entry] of rows) {
+          if (!ids.has(id)) {
+            entry.row.remove();
+            rows.delete(id);
+          }
+        }
+        const counts = images.usageCounts();
+        items.forEach((image, index) => updateRow(image, counts.get(image.id) || 0, index));
+        syncStatus();
+      }
+
+      // Upload and rename return authoritative metadata. The next open still
+      // fetches the full list to pick up changes made in another editor.
+      function showSavedImage(image: CardImageItem) {
+        updateRow(image, images.countUsage(image.id));
+        syncStatus();
       }
 
       function openRename(image: CardImageItem, trigger: HTMLButtonElement) {
@@ -181,7 +216,11 @@ export function createSettingsImageLibraryFeature(
           save.textContent = "Saving…";
           syncSave();
           dialog.setAttribute("aria-busy", "true");
-          const message = await change("Renaming image…", "Image renamed.", () => images.rename(image.id, input.value.trim()));
+          const message = await change("Renaming image…", "Image renamed.", async () => {
+            const saved = await images.rename(image.id, input.value.trim());
+            if (saved.id !== image.id) throw new Error("Could not verify the renamed image.");
+            showSavedImage(saved);
+          });
           saving = false;
           if (message === null) { dialog.close("saved"); return; }
           input.disabled = cancel.disabled = false;
@@ -195,9 +234,7 @@ export function createSettingsImageLibraryFeature(
         dialog.addEventListener("close", () => {
           dialog.remove();
           renameDialog = null;
-          const row = Array.from(list.children).find(row => (row as HTMLElement).dataset.imageId === image.id);
-          const replacement = row?.querySelector<HTMLButtonElement>('button[aria-label="Rename"]');
-          (loadFailed ? retry : trigger.isConnected ? trigger : replacement || upload).focus();
+          (loadFailed ? retry : trigger.isConnected ? trigger : upload).focus();
         }, { once: true });
         actions.append(cancel, save);
         form.append(field, actions);
@@ -228,7 +265,7 @@ export function createSettingsImageLibraryFeature(
         }
       }
 
-      async function change(progress: string, success: string, operation: () => Promise<unknown>): Promise<string | null> {
+      async function change(progress: string, success: string, operation: () => Promise<void>): Promise<string | null> {
         if (!canEdit() || busy || loading) return "The image library is unavailable. Try again when it is ready.";
         busy = true;
         status.hidden = false;
@@ -237,7 +274,6 @@ export function createSettingsImageLibraryFeature(
         try {
           await operation();
           shell.showBanner(success, "success");
-          await refresh();
           return null;
         } catch (error) {
           const message = error instanceof Error && error.message ? error.message : "Could not update the image library.";
@@ -254,7 +290,9 @@ export function createSettingsImageLibraryFeature(
       upload.addEventListener("click", () => file.click());
       file.addEventListener("change", () => {
         const selected = file.files?.[0];
-        if (selected) void change("Uploading image…", "Image uploaded.", () => images.upload(selected));
+        if (selected) void change("Uploading image…", "Image uploaded.", async () => {
+          showSavedImage(await images.upload(selected));
+        });
       });
       retry.addEventListener("click", () => { void refresh(); });
       card.querySelector(".card-header")!.addEventListener("click", () => {

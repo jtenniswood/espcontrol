@@ -11741,9 +11741,11 @@ async function assertImageLibrarySettings(browser, testCase) {
   let uploadedJpeg;
   let mode = "ready";
   let renameFails = false;
+  let uploadFails = false;
   let holdRename = false;
   let releaseRename;
   const requests = [];
+  const listRequests = () => requests.filter(request => request === "GET /api/card-images").length;
   try {
     await installRoutes(context, testCase.slug, { nativeState });
     await context.route("**/api/card-images**", async route => {
@@ -11762,12 +11764,13 @@ async function assertImageLibrarySettings(browser, testCase) {
         if (holdRename) await new Promise(resolve => { releaseRename = resolve; });
         if (renameFails) { await route.fulfill({ status: 503, body: 'Rename failed' }); return; }
         const image = images.find(image => url.pathname.includes('/' + image.id + '/'));
-        image.name = new URLSearchParams(request.postData()).get("name");
+        image.name = new URLSearchParams(request.postData()).get("name").replace(/ +/g, ' ');
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
       } else if (method === "POST") {
         assert.strictEqual(request.headers()['content-type'], 'image/jpeg');
         uploadedJpeg = request.postDataBuffer();
         assert(uploadedJpeg.length > 0 && uploadedJpeg.length <= 45 * 1024);
+        if (uploadFails) { await route.fulfill({ status: 503, body: 'Upload failed' }); return; }
         const image = { id: "uploaded-image", name: "uploaded-image", size: request.postDataBuffer().length };
         images.push(image);
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
@@ -11802,6 +11805,8 @@ async function assertImageLibrarySettings(browser, testCase) {
     await library.getByRole('button', { name: 'Upload', exact: true }).waitFor({ state: 'visible' });
     let row = library.getByRole('group', { name: 'Living room', exact: true });
     const renameButton = row.getByRole('button', { name: 'Rename', exact: true });
+    const originalRow = await row.elementHandle();
+    const originalRename = await renameButton.elementHandle();
     assert.strictEqual((await renameButton.textContent()).trim(), '', 'Rename is icon-only');
     assert.strictEqual(await renameButton.getAttribute('title'), 'Rename');
     assert.strictEqual(await renameButton.locator('.mdi-pencil').count(), 1);
@@ -11814,9 +11819,11 @@ async function assertImageLibrarySettings(browser, testCase) {
     images = images.filter(image => image.id !== 'external-image');
     await page.getByRole('tab', { name: 'Layout', exact: true }).click();
     await page.getByRole('tab', { name: 'Screen', exact: true }).click();
-    await library.getByRole('group', { name: 'Added in Layout', exact: true }).waitFor({ state: 'hidden' });
+    await library.locator('[data-image-id="external-image"]').waitFor({ state: 'detached' });
 
     await row.scrollIntoViewIfNeeded();
+    assert(await row.evaluate((element, original) => element === original, originalRow),
+      'refreshing other pictures leaves the original row in place');
     await row.locator('img').evaluate(image => image.decode());
     const decodedThumbnail = await row.locator('img').elementHandle();
     const originalName = await row.locator('.sp-image-library-name').textContent();
@@ -11888,11 +11895,12 @@ async function assertImageLibrarySettings(browser, testCase) {
       }
     }
     await page.setViewportSize(testCase.viewport);
-    await nameInput.fill('Kitchen picture');
+    const beforeChanges = listRequests();
+    await nameInput.fill('Kitchen   picture');
     renameFails = true;
     await saveName.click();
     await renameDialog.getByRole('alert').waitFor({ state: 'visible' });
-    assert.strictEqual(await nameInput.inputValue(), 'Kitchen picture', 'failed rename keeps the entered name');
+    assert.strictEqual(await nameInput.inputValue(), 'Kitchen   picture', 'failed rename keeps the entered name');
     assert(await saveName.isEnabled(), 'failed rename can be retried');
     renameFails = false;
     holdRename = true;
@@ -11910,14 +11918,28 @@ async function assertImageLibrarySettings(browser, testCase) {
     await renameDialog.waitFor({ state: 'detached' });
     row = library.getByRole('group', { name: 'Kitchen picture', exact: true });
     await row.waitFor({ state: 'visible' });
-    assert(await row.getByRole('button', { name: 'Rename', exact: true }).evaluate(el => document.activeElement === el), 'save restores focus to the refreshed row');
+    assert.strictEqual(listRequests(), beforeChanges, 'rename uses the returned metadata without reloading the library');
+    assert.strictEqual(await row.locator('.sp-image-library-name').getAttribute('title'), 'Kitchen picture',
+      'the label and tooltip use the name normalized by the panel');
+    assert(await originalRename.evaluate(el => document.activeElement === el), 'save returns focus to the same Rename button');
     assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'renaming keeps the card reference stable');
     assert(await row.locator('img').evaluate((image, original) => image === original && image.complete, decodedThumbnail),
       'renaming preserves the decoded thumbnail');
-    await library.locator('input[type="file"]').setInputFiles({
-      name: 'test.png', mimeType: 'image/png', buffer: await page.screenshot(),
-    });
+    await originalRename.click();
+    assert.strictEqual(await nameInput.inputValue(), 'Kitchen picture', 'reused controls open the current name');
+    await page.keyboard.press('Escape');
+    await renameDialog.waitFor({ state: 'detached' });
+    const upload = library.locator('input[type="file"]');
+    const file = { name: 'test.png', mimeType: 'image/png', buffer: await page.screenshot() };
+    uploadFails = true;
+    await upload.setInputFiles(file);
+    await library.getByText('Upload failed', { exact: true }).waitFor();
+    assert.strictEqual(await library.getByRole('group').count(), 1, 'failed uploads leave existing rows intact');
+    uploadFails = false;
+    await upload.setInputFiles(file);
     await library.getByRole('group', { name: 'uploaded-image', exact: true }).waitFor({ state: 'visible' });
+    assert.strictEqual(listRequests(), beforeChanges, 'upload and retry avoid a second list request');
+    assert.strictEqual(await library.locator('.sp-image-library-status').textContent(), '2 images');
     const size = Math.max(...readManifest().devices[testCase.slug].public.resolution.split(' x ').map(Number)) > 480 ? 256 : 200;
     const dimensions = await page.evaluate(async url => {
       const image = new Image();
@@ -11928,6 +11950,21 @@ async function assertImageLibrarySettings(browser, testCase) {
     assert.deepStrictEqual(dimensions, [size, size], 'uploaded JPEG matches the display profile');
     assert(await row.locator('img').evaluate((image, original) => image === original, decodedThumbnail),
       'upload keeps existing decoded thumbnails');
+    assert(await originalRow.evaluate(el => el.isConnected) && await originalRename.evaluate(el => el.isConnected),
+      'upload keeps existing rows and actions');
+    const uploaded = library.locator('[data-image-id="uploaded-image"]');
+    const uploadedDelete = await uploaded.getByRole('button', { name: 'Delete image' }).elementHandle();
+    images[1].name = 'Changed elsewhere';
+    images.reverse();
+    await library.locator('.card-header').click();
+    await library.locator('.card-header').click();
+    await library.getByRole('group', { name: 'Changed elsewhere', exact: true }).waitFor();
+    assert.strictEqual(listRequests(), beforeChanges + 1, 'reopening fetches changes from other editors');
+    assert.deepStrictEqual(await library.locator('.sp-image-library-name').allTextContents(),
+      ['Changed elsewhere', 'Kitchen picture'], 'refreshed rows follow the panel order');
+    assert(await uploadedDelete.evaluate(el => el.isConnected), 'reordering keeps the same delete action');
+    await originalRow.dispose();
+    await originalRename.dispose();
     await decodedThumbnail.dispose();
     assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'library uploads do not reassign existing cards');
     await row.getByRole('button', { name: 'Delete image', exact: true }).waitFor({ state: 'visible' });
@@ -11939,12 +11976,15 @@ async function assertImageLibrarySettings(browser, testCase) {
       return dialog.accept();
     });
     await row.getByRole('button', { name: 'Delete image', exact: true }).click();
-    await row.waitFor({ state: 'detached' });
+    await library.locator('[data-image-id="library-image"]').waitFor({ state: 'detached' });
     assert(!nativeState.document.buttons[1].includes('bg_image='), 'safe deletion clears saved card references');
-    const uploaded = library.getByRole('group', { name: 'uploaded-image', exact: true });
     await uploaded.getByRole('button', { name: 'Delete image', exact: true }).waitFor({ state: 'visible' });
-    page.once('dialog', dialog => dialog.accept());
-    await uploaded.getByRole('button', { name: 'Delete image', exact: true }).click();
+    page.once('dialog', dialog => {
+      assert.strictEqual(dialog.message(), 'Delete Changed elsewhere?', 'reused actions confirm the current name');
+      return dialog.accept();
+    });
+    await uploadedDelete.click();
+    await uploadedDelete.dispose();
     await library.getByText('No images uploaded yet.', { exact: true }).waitFor({ state: 'visible' });
     await library.getByRole('button', { name: 'Upload', exact: true }).waitFor({ state: 'visible' });
     mode = 'error';
@@ -12014,13 +12054,15 @@ async function assertCardBackgroundTabs(browser, testCase) {
         const codec = window.__ESPCONTROL_TEST_HOOKS__.config;
         return subpage ? codec.subpageConfigNeedsMigration(config) : codec.buttonConfigNeedsMigration(config);
       }, { subpage, config: saved() }), false, "a saved picture with a fallback colour requires no migration write");
+      assert.strictEqual(listRequests, 0, "editor startup leaves the image library closed");
       if (subpage) await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
       const card = page.locator('.sp-main [data-slot="1"]');
       const colourMenu = page.locator('.sp-ctx-menu').getByRole("button", { name: "Change Colour", exact: true });
-      const open = async () => {
-        await card.click({ button: "right" });
+      const background = page.getByRole("button", { name: "Background", exact: true });
+      const open = async (target = card) => {
+        await target.click({ button: "right" });
         await page.locator(".sp-ctx-menu").getByText("Edit Card", { exact: true }).click();
-        await page.getByRole("button", { name: "Background", exact: true }).click();
+        await background.click();
       };
       const tabs = page.getByRole("tablist", { name: "Card background", exact: true });
       const colour = tabs.getByRole("tab", { name: "Colour", exact: true });
@@ -12028,6 +12070,24 @@ async function assertCardBackgroundTabs(browser, testCase) {
       const palette = page.locator('.sp-card-color-editor');
       const images = page.locator('.sp-card-bg-field');
       const reset = page.getByRole("button", { name: "Reset colours to defaults", exact: true });
+      if (!subpage) {
+        await open(page.locator('.sp-main [data-slot="2"]'));
+        assert.strictEqual(await colour.getAttribute("aria-selected"), "true");
+        assert.strictEqual(listRequests, 0, "editing a plain card leaves the image library unloaded");
+        assert.strictEqual(await images.locator("option").count(), 0);
+        await colour.press("End");
+        await images.locator('option[value="test-image"]').waitFor({ state: "attached" });
+        assert.strictEqual(listRequests, 1, "keyboard selection loads the library once");
+        await background.click();
+        const label = page.locator("#sp-inp-label");
+        if (!(await label.isVisible()))
+          await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await label.fill("Updated caption");
+        await background.click();
+        assert.strictEqual(await images.locator(".sp-card-bg-preview-title").textContent(), "Updated caption");
+        assert.strictEqual(listRequests, 1, "reopening uses the loaded options");
+        await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      }
       await card.click({ button: "right" });
       assert.strictEqual(await colourMenu.count(), 0, "image-backed cards hide the right-click colour picker");
       await page.keyboard.press("Escape");
@@ -12038,6 +12098,7 @@ async function assertCardBackgroundTabs(browser, testCase) {
       assert(await images.isVisible());
       assert.strictEqual(await images.getByRole("button", { name: "Rename", exact: true }).count(), 0);
       await images.getByRole("button", { name: "Upload", exact: true }).waitFor({ state: "visible" });
+      assert.strictEqual(listRequests, 1, "opening a saved background directly loads or reuses the library");
       assert(await images.getByRole("button", { name: "Delete image", exact: true }).isVisible());
       const colourOf = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
       assert.strictEqual(await colourOf(images.getByRole("button", { name: "Upload", exact: true })),
@@ -12134,6 +12195,18 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await save.click();
       await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
       assert(!saved().includes("test-image"), "Save cannot restore the deleted background");
+      if (!subpage) {
+        await page.route("**/api/card-images", route => {
+          listRequests++;
+          return route.fulfill({ status: 404, body: "Not found" });
+        });
+        const beforeBackup = listRequests;
+        await page.reload();
+        await page.waitForSelector("#sp-app");
+        await openBackupControls(page);
+        await page.locator("#sp-device").getByRole("link", { name: "Image setup guide", exact: true }).waitFor();
+        assert.strictEqual(listRequests, beforeBackup + 1, "opening Backup checks image storage on older panels");
+      }
       assert.deepStrictEqual(errors, [], "background tabs have no browser errors");
     } finally { await context.close(); }
   }
@@ -12146,6 +12219,10 @@ async function assertAllImageCardText(browser, testCase) {
   const cases = Object.entries(inventory.types).flatMap(([type, spec]) => spec.modes.map(mode =>
     ({ name: `${type || 'toggle'}/${mode.name}`, config: { type, ...mode.config } })))
     .filter(item => cardBackgroundSupported(item.config));
+  for (const precision of ['progress', 'play_pause']) {
+    cases.push({ name: 'media/now_playing/' + precision,
+      config: { type: 'media', entity: 'media_player.example', sensor: 'now_playing', precision } });
+  }
   const context = await browser.newContext({ viewport: testCase.viewport });
   const nativeState = nativeConfigState(testCase.slug);
   const fields = ['entity', 'label', 'icon', 'icon_on', 'sensor', 'unit', 'type', 'precision', 'options'];
@@ -12156,6 +12233,7 @@ async function assertAllImageCardText(browser, testCase) {
     page.on('pageerror', error => errors.push(error.message));
     await installFakeEventSource(page);
     const batchSize = Math.min(4, Math.floor(testCase.slots / 2));
+    const sliderTypes = new Set(['light_brightness', 'fan_speed', 'cover', 'slider', 'light_temperature']);
     for (let start = 0; start < cases.length; start += batchSize) {
       const batch = cases.slice(start, start + batchSize);
       nativeState.document.buttons = {};
@@ -12163,7 +12241,10 @@ async function assertAllImageCardText(browser, testCase) {
       batch.forEach((item, index) => {
         for (const image of [true, false]) {
           const config = { label: 'Example', icon: 'Auto', icon_on: 'Auto', ...item.config };
-          config.options = [config.options, 'card_off_color=FFFFFF', image ? 'bg_image=test-image' : ''].filter(Boolean).join(',');
+          // White on both sides needs no contrast split on a solid card. With
+          // a picture, the unfilled part must still have a white foreground.
+          const fill = sliderTypes.has(config.type) ? 'card_active_color=custom,card_on_color=FFFFFF' : '';
+          config.options = [config.options, 'card_off_color=FFFFFF', fill, image ? 'bg_image=test-image' : ''].filter(Boolean).join(',');
           nativeState.document.buttons[index * 2 + (image ? 1 : 2)] = fields.map(key => config[key] || '').join(';');
         }
       });
@@ -12177,12 +12258,17 @@ async function assertAllImageCardText(browser, testCase) {
         for (let slot = 1; slot <= count; slot++) {
           const card = document.querySelector(`.sp-main [data-slot="${slot}"]`);
           if (!card?.getClientRects().length) return false;
-          const nodes = card.querySelectorAll('.sp-btn-icon,.sp-btn-label,.sp-sensor-badge,.sp-subpage-badge,.sp-sensor-value,.sp-sensor-unit,.sp-weather-day>span,.sp-weather-wind-speed,.sp-rainfall-value,.sp-media-now-title,.sp-media-now-artist');
+          const nodes = card.querySelectorAll('.sp-btn-icon,.sp-btn-label,.sp-card-sublabel,.sp-sensor-badge,.sp-subpage-badge,.sp-sensor-value,.sp-sensor-unit,.sp-weather-day>span,.sp-media-now-title,.sp-media-now-artist');
           const styles = Array.from(nodes).filter(el => el.getClientRects().length).map(el => {
             const css = getComputedStyle(el);
-            return { className: el.className, color: css.color, opacity: css.opacity, shadow: css.textShadow };
+            return { className: el.className, color: css.color, opacity: css.opacity, shadow: css.textShadow,
+              gradient: css.backgroundImage, clip: css.backgroundClip };
           });
-          result.push({ hasImage: card.classList.contains('sp-btn-has-bg'), styles });
+          const track = card.querySelector('.sp-slider-preview');
+          const slider = card.querySelector('.sp-slider-fill');
+          result.push({ hasImage: card.classList.contains('sp-btn-has-bg'), styles,
+            track: track && getComputedStyle(track).backgroundColor,
+            fill: slider && getComputedStyle(slider).backgroundColor });
         }
         return result;
       }, batch.length * 2);
@@ -12190,22 +12276,40 @@ async function assertAllImageCardText(browser, testCase) {
       await snapshot.dispose();
       for (const [index, item] of batch.entries()) {
         for (const image of [true, false]) {
-          const { hasImage, styles } = cards[index * 2 + (image ? 0 : 1)];
+          const { hasImage, styles, fill, track } = cards[index * 2 + (image ? 0 : 1)];
+          const splitText = fill && sliderTypes.has(item.config.type);
           assert.strictEqual(hasImage, image, item.name);
           assert(styles.length, item.name + ' renders card text');
+          if (item.name === 'vacuum/status' || item.name === 'slider/numeric')
+            assert(styles.some(style => style.className.includes('sp-card-sublabel')), item.name + ' shows supporting text');
+          if (item.name === 'slider/numeric' || item.name === 'cover/position')
+            assert.strictEqual(fill, 'rgb(255, 255, 255)', item.name + ' shows a white slider fill');
+          if (item.name === 'media/position' || item.name.startsWith('media/now_playing/')) {
+            assert.strictEqual(track, image ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)', item.name + ' preserves the card background');
+            assert.strictEqual(fill, item.config.precision === 'play_pause' ? null : 'rgb(179, 179, 179)', item.name + ' preserves progress');
+          }
           for (const style of styles) {
             if (image) {
-              assert.strictEqual(style.color, 'rgb(255, 255, 255)', item.name + ' ' + style.className);
+              if (splitText) {
+                const colours = ['rgb(255, 255, 255)', 'rgb(33, 33, 33)'];
+                if (item.config.type === 'cover') colours.reverse();
+                assert.strictEqual(style.clip, 'text', item.name + ' ' + style.className);
+                assert.strictEqual(style.color, 'rgba(0, 0, 0, 0)', item.name + ' reveals the gradient');
+                assert.deepStrictEqual(style.gradient.match(/rgb\([^)]+\)/g), colours, item.name + ' contrasts on both sides of the fill');
+              } else assert.strictEqual(style.color, 'rgb(255, 255, 255)', item.name + ' ' + style.className);
               assert.strictEqual(style.opacity, '1', item.name + ' ' + style.className);
               const shadowLayers = style.shadow.match(/rgba?\(/g) || [];
               assert.strictEqual(shadowLayers.length, 3, item.name + ' ' + style.className);
-            } else assert.strictEqual(style.shadow, 'none', item.name + ' preserves solid-card styling');
+            } else {
+              assert.strictEqual(style.shadow, 'none', item.name + ' preserves solid-card styling');
+              if (splitText) assert.strictEqual(style.gradient, 'none', item.name + ' needs no contrast split on a white card');
+            }
           }
         }
       }
     }
     assert.deepStrictEqual(errors, []);
-    console.log(`All image card text passed: ${cases.length} inventory modes, including paired solid-background controls.`);
+    console.log(`All image card text passed: ${cases.length} cases, including media controls and paired solid backgrounds.`);
   } finally { await context.close(); }
 }
 

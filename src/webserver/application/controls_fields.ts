@@ -588,11 +588,13 @@ export function createControlsFieldsFeature(
         var availability: any = createCardImageStorageBanner();
         field.appendChild(availability);
         const selectedImage = () => cardBackgroundImage(b);
+        let loading = false;
+        let loaded = false;
         let uploading = false;
         let selectionRevision = 0;
         let deleting = false;
         const syncActions = () => {
-            const available = cardImages.info().available;
+            const available = loaded && cardImages.info().available;
             select.disabled = !available || deleting;
             uploadBtn.hidden = !available || uploading || deleting;
             deleteBtn.hidden = !available || !selectedImage() || uploading || deleting;
@@ -686,14 +688,26 @@ export function createControlsFieldsFeature(
                 error => showBanner(error?.message || "Could not delete image.", "error"),
             );
         });
-        const cached = cardImages.feature.cachedImages();
-        if (cached.length) fillSelect(cached);
-        else {
-            select.disabled = actions.hidden = true;
-            void cardImages.list().then(fillSelect).catch(() => fillSelect([]));
-        }
+        // Ordinary edits never need the library. Populate it on first use,
+        // then refresh just the draft label and icon when reopening the tab.
+        const load = async () => {
+            if (loading) return;
+            if (loaded) return refreshPreview();
+            loading = true;
+            let items: readonly CardImageItem[];
+            try {
+                items = await cardImages.list();
+                loaded = true;
+            } catch {
+                items = [];
+            } finally {
+                loading = false;
+            }
+            if (field.isConnected) fillSelect(items);
+        };
+        syncActions();
         panel.appendChild(field);
-        return { field, clear: () => {
+        return { field, load, clear: () => {
             if (selectedImage()) setBackground("");
             else selectionRevision++;
         } };

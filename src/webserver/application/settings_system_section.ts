@@ -231,8 +231,6 @@ export function createSettingsSystemSectionFeature(
         const imageStorageBanner = createCardImageStorageBanner();
         backupBody.appendChild(imageStorageBanner);
         const syncImageStorage = () => syncCardImageStorageBanner(imageStorageBanner, actions.cardImages.info());
-        syncImageStorage();
-        void actions.cardImages.list().then(syncImageStorage).catch(syncImageStorage);
         var backupRow: any = document.createElement("div");
         backupRow.className = "sp-backup-btns";
         var exportBtn: any = createActionButton("sp-backup-btn", "Export", "download");
@@ -242,7 +240,12 @@ export function createSettingsSystemSectionFeature(
         importBtn.addEventListener("click", actions.importBackup);
         backupRow.appendChild(importBtn);
         backupBody.appendChild(backupRow);
-        var backupCard: any = makeCollapsibleCard("Backup", backupBody, true);
+        const backupCard: HTMLElement = makeCollapsibleCard("Backup", backupBody, true);
+        backupCard.querySelector(".card-header")?.addEventListener("click", () => {
+            if (backupCard.classList.contains("collapsed")) return;
+            syncImageStorage();
+            void actions.cardImages.list().then(syncImageStorage, syncImageStorage);
+        });
         var fwBody: any = document.createElement("div");
         var fwOverview: any = document.createElement("div");
         fwOverview.className = "sp-fw-overview";
