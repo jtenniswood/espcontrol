@@ -24,6 +24,7 @@ ota:
 wifi:
   ssid: compiled-test-network
   password: test-password
+http_request:
 espcontrol:
 external_components:
   - source:
