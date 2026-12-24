@@ -3861,23 +3861,35 @@ void deferred_device_profile(const DeviceUiLimits& limits) {
     assert(commands.loop() == PageCardCommandResult::CANCELLED);
     assert(renderer.back());
     renderer.update_visible();
+    // Fan switches queue on touch-down. A reconnect before CLICKED must
+    // cancel that request without admitting another one on release.
+    const auto requested = actions.commands;
+    const auto sent = sender.sends;
     lv_obj_send_event(widgets[0].button, LV_EVENT_PRESSED, nullptr);
+    assert(actions.commands == requested + 1 && actions.admitted && commands.memory().pending == 1);
     ++subscriptions.generation;
     renderer.update_visible();
     report();
     renderer.update_visible();
-    const auto requested = actions.commands;
     lv_obj_send_event(widgets[0].button, LV_EVENT_CLICKED, nullptr);
-    assert(actions.commands == requested);
+    assert(actions.commands == requested + 1);
+    assert(commands.loop() == PageCardCommandResult::CANCELLED);
+    assert(commands.memory().pending == 0 && sender.sends == sent);
     press(0);
+    assert(commands.memory().pending == 1);
     ++subscriptions.generation;
     assert(commands.loop() == PageCardCommandResult::CANCELLED);
+    assert(commands.memory().pending == 0 && sender.sends == sent);
     report();
     renderer.update_visible();
     press(4);
-    sender.on_send = [&](const PageCardCommandSnapshot&) { assert(renderer.open_page(child)); };
+    sender.on_send = [&](const PageCardCommandSnapshot& command) {
+      assert(command.origin.card == origin.card && command.config.entity == "cover.room");
+      assert(renderer.open_page(child));
+    };
     const auto previews = sender.previews;
     assert(commands.loop() == PageCardCommandResult::DISPATCHED && sender.previews == previews);
+    assert(sender.sends == sent + 1 && commands.memory().pending == 0);
     sender.on_send = {};
     assert(renderer.back());
     renderer.update_visible();
