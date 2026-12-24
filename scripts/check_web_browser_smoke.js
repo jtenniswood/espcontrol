@@ -9796,7 +9796,7 @@ async function assertSensorThresholdColours(browser) {
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await coloursPanel.click();
     };
-    const coloursPanel = page.getByRole("button", { name: "Colours", exact: true });
+    const coloursPanel = page.getByRole("button", { name: "Background", exact: true });
     const staticTab = page.getByRole("tab", { name: "Static", exact: true });
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     const staticPicker = page.getByRole("group", { name: "Card colour presets", exact: true });
@@ -9947,7 +9947,7 @@ async function assertAdvancedSensorColours(browser) {
     const open = async slot => {
       await page.locator(`.sp-main [data-slot="${slot}"]`).click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Colours", exact: true }).click();
+      await page.getByRole("button", { name: "Background", exact: true }).click();
     };
     const conditionRow = i => page.getByRole("group", { name: "Rule " + i, exact: true });
     const sample = page.getByLabel("Preview a value or state");
@@ -10031,7 +10031,7 @@ async function assertExtendedSensorColours(browser) {
     const tile = page.locator('.sp-main [data-slot="1"]');
     await tile.click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    await page.getByRole("button", { name: "Background", exact: true }).click();
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     const fallback = page.getByLabel("Default colour", { exact: true });
     const sample = page.getByLabel("Preview a value or state");
@@ -10059,7 +10059,7 @@ async function assertExtendedSensorColours(browser) {
     assert.strictEqual(await tile.evaluate(card => card.style.backgroundColor), "rgb(255, 255, 255)");
     await tile.click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    await page.getByRole("button", { name: "Background", exact: true }).click();
     await page.getByRole("button", { name: "Reset colours to defaults", exact: true }).click();
     await save.click();
     await waitForNativeState(nativeState, () => !/color_rules|card_off_color/.test(nativeState.document.buttons[1]),
@@ -10086,7 +10086,7 @@ async function assertActionConditionalColours(browser) {
       await seedNativeDocument(page, nativeState);
       await page.locator('.sp-main [data-slot="1"]').click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Colours", exact: true }).click();
+      await page.getByRole("button", { name: "Background", exact: true }).click();
     }
     await openCard();
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
@@ -10553,7 +10553,7 @@ async function assertNestedWriterLimits(browser,testCase) {
         await openBackupControls(page);
         const downloadPromise=page.waitForEvent("download");
         await page.getByRole("button",{name:"Export",exact:true}).click();
-        const exported=JSON.parse(fs.readFileSync(await(await downloadPromise).path(),"utf8"));
+        const exported=readDownloadedBackup(await (await downloadPromise).path());
         assert.strictEqual(exported.version,3,"reader-only nested backups use the complete graph format");
         assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(nativeState.document)),"reader-only export retains exact graph bytes and inactive pages after the firmware's v1 HTTP422");
         assert.strictEqual(nativeState.puts.length,0,"reader-only backup performs no writes");
@@ -10959,7 +10959,7 @@ async function assertClockBarBackupDiscovery(browser) {
         assert.equal(downloads.length, 0, 'export waits while clock bar discovery is pending');
         const downloadReady = page.waitForEvent('download');
         mode = 'ok'; release();
-        const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+        const exported = readDownloadedBackup(await (await downloadReady).path());
         assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export includes the discovered saved layout');
       } else {
         await importBackup(page, backup, 'clock-bar-' + scenario);
@@ -10969,7 +10969,7 @@ async function assertClockBarBackupDiscovery(browser) {
           assert.equal(nativeState.puts.length, beforeWrites, 'restore waits before changing native configuration');
           assert.equal(clockBar.posts.length, 0);
           mode = 'ok'; release();
-          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          await page.getByText('Configuration imported successfully', { exact: true }).waitFor({ timeout: 15000 });
           assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout);
         } else if (scenario === 'failed-discovery') {
           await page.getByText('Could not read the clock bar configuration. Please try the backup again.', { exact: true }).waitFor();
@@ -10981,10 +10981,10 @@ async function assertClockBarBackupDiscovery(browser) {
           mode = 'ok';
           const downloadReady = page.waitForEvent('download');
           await page.getByRole('button', { name: 'Export', exact: true }).click();
-          const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+          const exported = readDownloadedBackup(await (await downloadReady).path());
           assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export retries a failed discovery');
           await importBackup(page, backup, 'clock-bar-discovery-recovered');
-          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          await page.getByText('Configuration imported successfully', { exact: true }).waitFor({ timeout: 15000 });
           assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout, 'restore succeeds after discovery recovers');
         } else {
           await page.getByText('Update the device firmware before restoring an editable clock bar.', { exact: true }).waitFor();
@@ -11931,7 +11931,8 @@ async function assertImageLibrarySettings(browser, testCase) {
     await library.locator('.card-header').click();
     await library.locator('.card-header').click();
     await library.getByRole('link', { name: 'Image setup guide', exact: true }).waitFor({ state: 'visible' });
-    assert.strictEqual(await library.getByRole('button').count(), 0, 'unavailable storage hides management actions');
+    assert.strictEqual(await library.locator('.sp-image-library').getByRole('button').count(), 0,
+      'unavailable storage hides management actions but keeps the section toggle');
     assert.deepStrictEqual(errors, []);
     console.log('Image Library passed: Screen/Appearance placement, upload, rename, safe delete/cancel, empty state, retry and unavailable storage.');
   } finally { await context.close(); }
@@ -11948,9 +11949,19 @@ async function assertCardBackgroundTabs(browser, testCase) {
     const saved = () => subpage ? nativeState.document.subpages[3] : nativeState.document.buttons[1];
     try {
       await installRoutes(context, testCase.slug, { nativeState });
-      await context.route("**/api/card-images", route => route.fulfill({ contentType: "application/json",
-        body: JSON.stringify({ available: true, max_active_backgrounds: 9,
-          images: [{ id: "test-image", name: "Living room", size: 4 }] }) }));
+      const library = [{ id: "test-image", name: "Living room", size: 4 }];
+      let releaseUpload;
+      await context.route("**/api/card-images", async route => {
+        if (route.request().method() === "POST") {
+          await new Promise(resolve => { releaseUpload = resolve; });
+          const item = { id: "slow-upload", name: "New background", size: route.request().postDataBuffer().length };
+          library.push(item);
+          await route.fulfill({ contentType: "application/json", body: JSON.stringify(item) });
+          return;
+        }
+        await route.fulfill({ contentType: "application/json",
+          body: JSON.stringify({ available: true, max_active_backgrounds: 9, images: library }) });
+      });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -11978,6 +11989,7 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await open();
       assert.deepStrictEqual(await tabs.getByRole("tab").allTextContents(), ["Colour", "Image"]);
       assert.strictEqual(await image.getAttribute("aria-selected"), "true", "saved image opens its own tab");
+      assert.strictEqual(await images.count(), 1, "the editor has only one background picker");
       assert(await images.isVisible());
       assert.strictEqual(await images.getByRole("button", { name: "Rename", exact: true }).count(), 0);
       await images.getByRole("button", { name: "Upload", exact: true }).waitFor({ state: "visible" });
@@ -12033,6 +12045,20 @@ async function assertCardBackgroundTabs(browser, testCase) {
       assert.strictEqual(await colour.getAttribute("aria-selected"), "true", "tabs support keyboard selection");
       assert(await palette.isVisible());
       await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      await open();
+      await images.locator('input[type="file"]').setInputFiles({
+        name: "slow.png", mimeType: "image/png", buffer: await page.screenshot(),
+      });
+      await waitForNativeState(nativeState, () => !!releaseUpload, "upload started");
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      if (subpage) await colour.click();
+      await save.click();
+      assert(await save.isDisabled(), "Save waits for the current upload");
+      assert(saved().includes("test-image"), "no early layout write");
+      releaseUpload();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => subpage ? !saved().includes("bg_image=") : saved().includes("slow-upload"),
+        "slow upload respects the latest background selection");
       assert.deepStrictEqual(errors, [], "background tabs have no browser errors");
     } finally { await context.close(); }
   }
@@ -12054,10 +12080,11 @@ async function assertAllImageCardText(browser, testCase) {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await installFakeEventSource(page);
-    for (let start = 0; start < cases.length; start += 4) {
-      const batch = cases.slice(start, start + 4);
+    const batchSize = Math.min(4, Math.floor(testCase.slots / 2));
+    for (let start = 0; start < cases.length; start += batchSize) {
+      const batch = cases.slice(start, start + batchSize);
       nativeState.document.buttons = {};
-      nativeState.document.settings.button_order = '1,2,3,4,5,6,7,8';
+      nativeState.document.settings.button_order = Array.from({ length: batchSize * 2 }, (_, i) => i + 1).join(',');
       batch.forEach((item, index) => {
         for (const image of [true, false]) {
           const config = { label: 'Example', icon: 'Auto', icon_on: 'Auto', ...item.config };
@@ -12068,15 +12095,28 @@ async function assertAllImageCardText(browser, testCase) {
       await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
       await page.waitForFunction(() => window.__eventSources?.length > 0);
       await seedNativeDocument(page, nativeState);
+      // Native state can replace the preview during layout. Take a single
+      // snapshot of all pairs once the requested batch is visible.
+      const snapshot = await page.waitForFunction(count => {
+        const result = [];
+        for (let slot = 1; slot <= count; slot++) {
+          const card = document.querySelector(`.sp-main [data-slot="${slot}"]`);
+          if (!card?.getClientRects().length) return false;
+          const nodes = card.querySelectorAll('.sp-btn-icon,.sp-btn-label,.sp-sensor-badge,.sp-subpage-badge,.sp-sensor-value,.sp-sensor-unit,.sp-weather-day>span,.sp-weather-wind-speed,.sp-rainfall-value,.sp-media-now-title,.sp-media-now-artist');
+          const styles = Array.from(nodes).filter(el => el.getClientRects().length).map(el => {
+            const css = getComputedStyle(el);
+            return { className: el.className, color: css.color, opacity: css.opacity, shadow: css.textShadow };
+          });
+          result.push({ hasImage: card.classList.contains('sp-btn-has-bg'), styles });
+        }
+        return result;
+      }, batch.length * 2);
+      const cards = await snapshot.jsonValue();
+      await snapshot.dispose();
       for (const [index, item] of batch.entries()) {
         for (const image of [true, false]) {
-          const card = page.locator(`.sp-main [data-slot="${index * 2 + (image ? 1 : 2)}"]`);
-          assert.strictEqual(await card.evaluate(el => el.classList.contains('sp-btn-has-bg')), image, item.name);
-          const styles = await card.locator('.sp-btn-icon,.sp-btn-label,.sp-sensor-badge,.sp-subpage-badge,.sp-sensor-value,.sp-sensor-unit,.sp-weather-day>span,.sp-weather-wind-speed,.sp-rainfall-value,.sp-media-now-title,.sp-media-now-artist').evaluateAll(nodes =>
-            nodes.filter(el => el.getClientRects().length).map(el => {
-              const css = getComputedStyle(el);
-              return { className: el.className, color: css.color, opacity: css.opacity, shadow: css.textShadow };
-            }));
+          const { hasImage, styles } = cards[index * 2 + (image ? 0 : 1)];
+          assert.strictEqual(hasImage, image, item.name);
           assert(styles.length, item.name + ' renders card text');
           for (const style of styles) {
             if (image) {

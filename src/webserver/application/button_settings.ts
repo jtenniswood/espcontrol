@@ -1221,7 +1221,7 @@ export function createButtonSettingsFeature(
                 backgroundColour.section.insertBefore(colourPanel, imageControls.field);
                 backgroundColour.button.querySelector("span").textContent = "Background";
                 backgroundTabs = segmentControl([["colour", "Colour"], ["image", "Image"]], "colour", (mode: string) => {
-                    if (mode === "colour" && cardBackgroundImage(b)) imageControls.clear();
+                    if (mode === "colour") imageControls.clear();
                     showBackgroundMode(mode);
                 });
                 backgroundTabs.segment.setAttribute("role", "tablist");

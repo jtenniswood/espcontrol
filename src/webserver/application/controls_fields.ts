@@ -588,12 +588,13 @@ export function createControlsFieldsFeature(
         field.appendChild(availability);
         const selectedImage = () => cardBackgroundImage(b);
         let uploading = false;
+        let selectionRevision = 0;
         let deleting = false;
         const syncActions = () => {
             const available = cardImages.info().available;
-            uploadBtn.hidden = !available || uploading;
-            deleteBtn.hidden = !available || !selectedImage() || deleting;
-            upload.disabled = !available || uploading;
+            uploadBtn.hidden = !available || uploading || deleting;
+            deleteBtn.hidden = !available || !selectedImage() || uploading || deleting;
+            upload.disabled = !available || uploading || deleting;
             actions.hidden = uploadBtn.hidden && deleteBtn.hidden;
         };
         const refreshPreview = () => {
@@ -607,6 +608,7 @@ export function createControlsFieldsFeature(
         };
         const setBackground = (value: unknown) => {
             if (!cardImages.info().available && normalizeCardBackgroundImageId(value)) return;
+            selectionRevision++;
             setCardBackgroundImage(b, normalizeCardBackgroundImageId(value));
             helpers.saveField("options", b.options);
             select.value = selectedImage();
@@ -642,13 +644,16 @@ export function createControlsFieldsFeature(
         select.addEventListener("change", function (this: HTMLSelectElement) { setBackground(this.value); });
         uploadBtn.addEventListener("click", () => upload.click());
         upload.addEventListener("change", () => {
-            if (!cardImages.info().available || uploading) return;
+            if (!cardImages.info().available || uploading || deleting) return;
             const file = upload.files && upload.files[0];
             if (!file) return;
             uploading = true;
             syncActions();
+            const revision = selectionRevision;
             const pending = cardImages.upload(file).then((item) => {
-                setBackground(item.id);
+                // The file belongs in the library even if the user changed
+                // their mind or closed the editor while it was uploading.
+                if (field.isConnected && revision === selectionRevision) setBackground(item.id);
                 return cardImages.list(true);
             }).then(items => { fillSelect(items); return true; }).catch((error) => {
                 showBanner(error?.message || "Could not upload image.", "error");
@@ -661,7 +666,7 @@ export function createControlsFieldsFeature(
             helpers.trackUpload?.(pending);
         });
         deleteBtn.addEventListener("click", () => {
-            if (!cardImages.info().available || deleting) return;
+            if (!cardImages.info().available || uploading || deleting) return;
             const id = selectedImage();
             if (!id) return;
             const used = cardImages.countUsage(id);
@@ -684,7 +689,10 @@ export function createControlsFieldsFeature(
         fillSelect(cardImages.feature.cachedImages());
         void cardImages.list(false).then(fillSelect).catch(() => fillSelect([]));
         panel.appendChild(field);
-        return { field, clear: () => setBackground("") };
+        return { field, clear: () => {
+            if (selectedImage()) setBackground("");
+            else selectionRevision++;
+        } };
     }
     function cardSensorPreviewHtml(this: any, b?: any, helpers?: any, value?: any, unit?: any, extraClass?: any, valueClass?: any) {
         var className: any = "sp-sensor-preview" + (extraClass ? " " + extraClass : "") +

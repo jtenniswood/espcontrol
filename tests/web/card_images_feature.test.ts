@@ -83,6 +83,18 @@ function providerFor(
 }
 
 export async function runCardImagesFeatureTests(): Promise<void> {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+  let received = jpeg.subarray(0, 2);
+  const { provider: exporter } = providerFor(async url => url === "/api/card-images"
+    ? response({ json: { available: true, images: [{ id: "picture", name: "Kitchen", size: jpeg.length }] } })
+    : response({ bytes: received }));
+  const failure = await exporter.createArchiveEntries().then(() => "", error => error.message);
+  equal(failure, "Could not read image Kitchen", "a short HTTP 200 must not become a successful backup");
+  received = jpeg;
+  const archive = await exporter.createArchiveEntries();
+  deepEqual(archive.map(entry => entry.name), ["images.json", "images/picture.jpg"], "retry includes the file");
+  deepEqual(archive[1]?.bytes, jpeg, "export preserves the full image");
+
   let listRequests = 0;
   const listed = featureFor(async (url) => {
     equal(url, "/api/card-images", "library uses the card-image API");

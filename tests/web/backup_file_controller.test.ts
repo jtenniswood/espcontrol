@@ -48,6 +48,20 @@ export function runBackupFileControllerTests(): void {
   equal((restored as { version: number }).version, 3, "reads configuration from ZIP backups");
   equal(archivedImage, 3, "passes archived assets to the restore journey");
 
+  const config = new TextEncoder().encode('{"version":4}');
+  const complete = createStoredZip([
+    { name: "backup.json", bytes: config },
+    { name: "images.json", bytes: new TextEncoder().encode('{"images":[]}') },
+  ]);
+  controller.import(() => { throw new Error("must not import an incomplete archive"); });
+  for (const length of [30 + "backup.json".length + config.length, complete.length - 22, complete.length - 1]) {
+    selected?.("backup.zip", complete.subarray(0, length));
+    equal(events.at(-1), "error:Incomplete or invalid ZIP backup.", "rejects interrupted downloads");
+  }
+  complete[complete.length - 12] = 1;
+  selected?.("backup.zip", complete);
+  equal(events.at(-1), "error:Incomplete or invalid ZIP backup.", "requires the correct entry count");
+
   const corrupted = createStoredZip([
     { name: "backup.json", bytes: new TextEncoder().encode('{"version":4}') },
   ]);

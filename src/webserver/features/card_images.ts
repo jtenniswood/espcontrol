@@ -366,7 +366,10 @@ export function createCardImageBackupAssetProvider(
       const file = `images/${image.id}.jpg`;
       manifest.images.push({ id: image.id, name: image.name || image.id, file });
       try {
-        entries.push({ name: file, bytes: await cardImages.readBytes(image.id) });
+        const bytes = await cardImages.readBytes(image.id);
+        // A chunked image response can end early even with HTTP 200.
+        if (!bytes.length || bytes.length !== image.size) throw new Error("Incomplete image.");
+        entries.push({ name: file, bytes });
       } catch {
         throw new Error(`Could not read image ${image.name || image.id}`);
       }
