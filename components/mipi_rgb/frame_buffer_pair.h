@@ -115,6 +115,15 @@ class FrameBufferPair {
     return true;
   }
 
+  // Stage a black background between loop passes. Until the clock claims
+  // it, a cancelled transition must restore the dashboard on a partial draw.
+  void clear_back() {
+    std::memset(this->back_, 0, this->width_ * this->height_ * sizeof(uint16_t));
+    this->stale_top_ = this->stale_left_ = 0;
+    this->stale_bottom_ = this->height_;
+    this->stale_right_ = this->width_;
+  }
+
   // The caller will replace every physical pixel before submitting the buffer.
   uint16_t *overwrite_full_frame() {
     this->stale_top_ = this->stale_bottom_ = 0;

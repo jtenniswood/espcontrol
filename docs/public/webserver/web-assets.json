@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "bundles": [
     {
-      "id": "52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6",
-      "sha256": "52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6",
-      "path": "bundles/52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6/www.js",
+      "id": "ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c",
+      "sha256": "ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c",
+      "path": "bundles/ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -14,6 +14,7 @@
         "guition-esp32-p4-jc8012p4a1-v2",
         "guition-esp32-p4-jc8012p4a1-v3",
         "esp32-p4-86",
+        "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
         "guition-esp32-p4-jc1060p470-v3"
       ],
@@ -23,9 +24,9 @@
       "webAssetVersion": 2
     },
     {
-      "id": "52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6",
-      "sha256": "52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6",
-      "path": "bundles/52eb7f1a04aea3679e195c19d16ab8bfc5d835d679d4b49c0f20c5d8e8befcd6/www.js",
+      "id": "ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c",
+      "sha256": "ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c",
+      "path": "bundles/ff5ca40fb001aabfd955f8ccc917f196b39f3e52cb44c4187db6789c4dcf476c/www.js",
       "deviceProfiles": [
         "guition-esp32-p4-jc1060p470",
         "guition-esp32-p4-jc1060p470-v2",
@@ -35,6 +36,7 @@
         "guition-esp32-p4-jc8012p4a1-v2",
         "guition-esp32-p4-jc8012p4a1-v3",
         "esp32-p4-86",
+        "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
         "guition-esp32-p4-jc1060p470-v3"
       ],
@@ -56,6 +58,7 @@
         "guition-esp32-p4-jc8012p4a1-v2",
         "guition-esp32-p4-jc8012p4a1-v3",
         "esp32-p4-86",
+        "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
         "guition-esp32-p4-jc1060p470-v3"
       ],
@@ -81,6 +84,7 @@
         "guition-esp32-p4-jc8012p4a1-v2",
         "guition-esp32-p4-jc8012p4a1-v3",
         "esp32-p4-86",
+        "esp32-p4-86-v3",
         "guition-esp32-s3-4848s040",
         "guition-esp32-p4-jc1060p470-v3"
       ],

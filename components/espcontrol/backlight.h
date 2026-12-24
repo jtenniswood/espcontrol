@@ -17,6 +17,7 @@
 #include <algorithm>
 #include "esphome/components/lvgl/lvgl_esphome.h"
 #include "clock_bar.h"
+#include "clock_screen_cover.h"
 #include "backlight_fade.h"
 #include "photo_metadata.h"
 #include "display_mode_controller.h"

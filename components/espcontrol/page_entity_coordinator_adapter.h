@@ -84,14 +84,14 @@ public:
         channel >= batch->channels)
       return false;
     if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value) {
-      return coordinator_.subscribe_unique(
-          std::string(entity), std::string(attribute),
-          CallbackToken{batch->first_token + channel}, scope_, owner);
-    } else {
-      return coordinator_.subscribe(std::string(entity), std::string(attribute),
-                                    CallbackToken{batch->first_token + channel},
-                                    scope_, owner, false, false, false);
+      if (unique_registration_)
+        return coordinator_.subscribe_unique(
+            std::string(entity), std::string(attribute),
+            CallbackToken{batch->first_token + channel}, scope_, owner);
     }
+    return coordinator_.subscribe(std::string(entity), std::string(attribute),
+                                  CallbackToken{batch->first_token + channel},
+                                  scope_, owner, false, false, false);
   }
   size_t registration_scratch_bytes() const override {
     if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value)
@@ -99,13 +99,17 @@ public:
     return 0;
   }
   bool begin_registration_batch(void *scratch, size_t bytes) override {
-    if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value)
-      return coordinator_.begin_unique_subscription_batch(scratch, bytes);
+    if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value) {
+      if (!coordinator_.begin_unique_subscription_batch(scratch, bytes)) return false;
+      unique_registration_ = true;
+    }
     return true;
   }
   void end_registration_batch() override {
-    if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value)
+    if constexpr (HasUniqueSubscriptionBatch<Coordinator>::value) {
       coordinator_.end_unique_subscription_batch();
+      unique_registration_ = false;
+    }
   }
   void release(void *owner) override {
     auto **link = &batches_;
@@ -153,5 +157,6 @@ private:
   inline static uint32_t next_token_{1};
   Coordinator &coordinator_;
   uint32_t scope_;
+  bool unique_registration_{false};
 };
 } // namespace espcontrol::pages

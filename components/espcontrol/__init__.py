@@ -37,6 +37,7 @@ _GPIO_RELAY_PINS_BY_PROFILE = {
     "guition-esp32-p4-jc8012p4a1-v2": (2, 3, 4),
     "guition-esp32-p4-jc8012p4a1-v3": (2, 3, 4),
     "esp32-p4-86": (2, 3, 4),
+    "esp32-p4-86-v3": (2, 3, 4),
 }
 CONF_PANEL_CONFIG = "panel_config"
 CONF_DEVICE_PROFILE = "device_profile"
@@ -146,7 +147,7 @@ async def to_code(config):
     else:
         cg.add_define("USE_OTA_STATE_LISTENER")
     if (get_esp32_variant() == VARIANT_ESP32P4 and
-            config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) == "esp32-p4-86"):
+            config.get(CONF_PANEL_CONFIG, {}).get(CONF_DEVICE_PROFILE) in ("esp32-p4-86", "esp32-p4-86-v3")):
         cg.add_define("ESPCONTROL_RESTART_ON_PRIMARY_CORE")
         cg.add_build_flag("-Wl,--wrap=esp_restart")
     if get_esp32_variant() == VARIANT_ESP32P4:
@@ -274,6 +275,10 @@ async def to_code(config):
     )
     cg.add_global(cg.RawStatement(f'#include "{comp_include_dir}/clock_bar.h"'), prepend=True)
     cg.add_global(cg.RawStatement(f'#include "{comp_include_dir}/backlight.h"'), prepend=True)
+    cg.add_global(
+        cg.RawStatement('#include "esphome/components/espcontrol/photo_slideshow_progress.h"'),
+        prepend=True,
+    )
     cg.add_global(
         cg.RawStatement('#include "esphome/components/espcontrol/theme_settings.h"'),
         prepend=True,

@@ -12,6 +12,7 @@
 #include "esphome/components/json/json_util.h"
 #include "esphome/core/application.h"
 #include "esphome/components/web_server_idf/web_server_idf.h"
+#include "clock_bar_configuration.h"
 #include "configuration_service.h"
 #include "configuration_main_loop.h"
 #include "panel_backup_document.h"
@@ -48,6 +49,12 @@ inline bool capture_settings_snapshot(SettingsSnapshot &snapshot) {
   JsonObject settings_object = metadata["settings"].to<JsonObject>();
   JsonObject screen_object = metadata["screen"].to<JsonObject>();
   backup.settings_writer(settings_object, screen_object);
+  // The editable layout lives outside the legacy entity settings. An empty
+  // record uses those settings, while a layout with zero items is intentional.
+  const auto layout = clockbar::configuration().value();
+  if (!layout.empty() && !esphome::json::parse_json(layout, [&](JsonObject root) {
+        return settings_object["clock_bar_layout"].set(root);
+      })) return false;
   JsonObject identity_object = metadata["identity"].to<JsonObject>();
   identity_object["version"] = 1;
   identity_object["name"] = panel_identity->saved_name();
@@ -90,7 +97,8 @@ class PanelBackupHandler final : public esphome::web_server_idf::AsyncWebHandler
     }
 #endif
     auto &backup = context();
-    if (!panel_config_http_context_ready() || backup.profile == nullptr || !backup.settings_writer) {
+    if (!panel_config_http_context_ready() || !clockbar::configuration().ready() ||
+        backup.profile == nullptr || !backup.settings_writer) {
       send_backup_error(request, "503 Service Unavailable", "Backup is unavailable");
       return;
     }

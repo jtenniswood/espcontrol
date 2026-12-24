@@ -292,6 +292,7 @@ jobs:
           compile_config() {
             config_file="$1"
             build_cache="$2"
+            shift 2
             # Keep the toolchain and build directory inside the container during compilation.
             container=$(${DOCKER} create \
               -e HOME=/config \
@@ -300,7 +301,7 @@ jobs:
               -e PLATFORMIO_SETTING_ENABLE_TELEMETRY=false \
               "${ESPHOME_IMAGE}" \
               -s firmware_version "${VERSION}" \
-              compile "/config/${BUILD_INPUT_DIR}/${config_file}")
+              "$@" compile "/config/${BUILD_INPUT_DIR}/${config_file}")
             cleanup_container() {
               ${DOCKER} rm -f "${container}" >/dev/null 2>&1 || true
             }
@@ -324,9 +325,13 @@ jobs:
             trap - EXIT
             return "${status}"
           }
-          compile_config "${{ matrix.slug }}.factory.yaml" "${NORMAL_BUILD_CACHE}"
           if [ "${{ matrix.recovery }}" = "true" ]; then
+            # Both USB downloads use the same image. Keep the radio out of OTA.
+            compile_config "${{ matrix.slug }}.factory.yaml" "${NORMAL_BUILD_CACHE}" \
+              -s c6_usb_package esp32_c6_firmware_update_disabled
             compile_config "${{ matrix.slug }}.recovery.yaml" "${RECOVERY_BUILD_CACHE}"
+          else
+            compile_config "${{ matrix.slug }}.factory.yaml" "${NORMAL_BUILD_CACHE}"
           fi
 
       - name: Collect firmware files and generate manifest
@@ -341,7 +346,14 @@ jobs:
           fi
 
           BUILD_DIR=$(dirname "${FIRMWARE_FACTORY}")
-          cp "${BUILD_DIR}/firmware.factory.bin" dist/firmware/${{ matrix.slug }}.factory.bin
+          if [ "${{ matrix.recovery }}" = "true" ]; then
+            FIRMWARE_FACTORY=$(find "${RECOVERY_BUILD_CACHE}/build" -name firmware.factory.bin -print -quit)
+            if [ ! -f "${FIRMWARE_FACTORY}" ]; then
+              echo "::error::USB firmware with C6 recovery not found"
+              exit 1
+            fi
+          fi
+          cp "${FIRMWARE_FACTORY}" dist/firmware/${{ matrix.slug }}.factory.bin
           cp "${BUILD_DIR}/firmware.ota.bin" dist/firmware/${{ matrix.slug }}.ota.bin
 
           VERSION="${{ inputs.release_tag }}"
@@ -360,12 +372,7 @@ jobs:
             --ota "dist/firmware/${{ matrix.slug }}.ota.bin"
 
           if [ "${{ matrix.recovery }}" = "true" ]; then
-            RECOVERY_FACTORY=$(find "${RECOVERY_BUILD_CACHE}/build" -name firmware.factory.bin -print -quit 2>/dev/null || true)
-            if [ -z "${RECOVERY_FACTORY}" ] || [ ! -f "${RECOVERY_FACTORY}" ]; then
-              echo "::error::C6 recovery compilation failed — factory binary not found"
-              exit 1
-            fi
-            cp "${RECOVERY_FACTORY}" "dist/firmware/${{ matrix.slug }}.recovery.bin"
+            cp "${FIRMWARE_FACTORY}" "dist/firmware/${{ matrix.slug }}.recovery.bin"
             python3 espcontrol-${{ matrix.slug }}/scripts/firmware_release.py recovery-manifest \
               --slug "${{ matrix.slug }}" \
               --version "${VERSION}" \
@@ -376,7 +383,7 @@ jobs:
               --version "${VERSION}" \
               --manifest "dist/firmware/${{ matrix.slug }}.recovery.manifest.json" \
               --recovery "dist/firmware/${{ matrix.slug }}.recovery.bin" \
-              --c6-firmware "espcontrol-${{ matrix.slug }}/.firmware-deps/esp32-c6/2.12.12/network_adapter_esp32c6.bin" \
+              --c6-firmware "espcontrol-${{ matrix.slug }}/.firmware-deps/esp32-c6/3.1.0/network_adapter_esp32c6.bin" \
               --normal-factory "dist/firmware/${{ matrix.slug }}.factory.bin" \
               --normal-ota "dist/firmware/${{ matrix.slug }}.ota.bin"
           fi

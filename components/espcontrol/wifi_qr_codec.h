@@ -62,6 +62,12 @@ inline bool wifi_qr_decode_base64url(const std::string &encoded, std::string *de
   return wifi_qr_valid_utf8_bytes(*decoded);
 }
 
+inline std::string wifi_qr_portal_password(const std::string &encoded) {
+  std::string password;
+  if (wifi_qr_decode_base64url(encoded, &password)) return password;
+  return {};
+}
+
 inline bool wifi_qr_hex_key(const std::string &password) {
   if (password.size() != 64) return false;
   for (unsigned char ch : password) if (!std::isxdigit(ch)) return false;

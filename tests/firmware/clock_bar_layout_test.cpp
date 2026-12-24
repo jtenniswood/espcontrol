@@ -29,4 +29,14 @@ int main() {
   }
   assert(sensor_type("temperature") && sensor_type("humidity") && sensor_type("co2"));
   assert(!sensor_type("network") && !valid_type("arbitrary"));
+  assert(valid_type("date") && !sensor_type("date"));
+  assert(format_date({18, 12, 2026}, DEFAULT_DATE_PARTS) == "18 Dec");
+  assert(format_date({1, 1, 2027}, DEFAULT_DATE_PARTS) == "1 Jan");
+  assert(format_date({30, 9, 2026}, DEFAULT_DATE_PARTS) == "30 Sep");
+  assert(format_date({18, 12, 2026}, {DatePart::Month, DatePart::Day, DatePart::Year}) == "Dec 18 2026");
+  assert(format_date({1, 1, 2027}, {DatePart::Year, DatePart::Day}) == "2027 1");
+  assert(format_date({18, 12, 2026}, {DatePart::Month}) == "Dec");
+  assert(format_date({}, DEFAULT_DATE_PARTS) == "--");
+  assert(date_part_from_name("day") == DatePart::Day && date_part_from_name("month") == DatePart::Month);
+  assert(date_part_from_name("year") == DatePart::Year && date_part_from_name("weekday") == DatePart::None);
 }

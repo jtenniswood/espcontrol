@@ -460,7 +460,8 @@ lvgl:
   on_draw_start:
     - lambda: id(my_display).begin_frame();
   on_draw_end:
-    - lambda: id(my_display).end_frame();
+    # Keep sampling the GT911 while the panel scans out a drag frame.
+    - lambda: id(my_display).end_frame(espcontrol::display_touch_input().moving());
   displays: my_display
   rotation: 180
 

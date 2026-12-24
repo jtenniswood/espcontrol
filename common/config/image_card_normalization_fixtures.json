@@ -1,5 +1,35 @@
 [
   {
+    "name": "weather radar preserves image fit and editor subtype for cameras",
+    "input": "camera.generic_radar;;Auto;Auto;;;image;;weather_radar,image_modal_mode=fit",
+    "expected": {
+      "entity": "camera.generic_radar",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "image",
+      "precision": "",
+      "options": "image_modal_mode=fit,weather_radar"
+    }
+  },
+  {
+    "name": "weather radar preserves editor subtype for image entities",
+    "input": "image.rain_incoming_radar_64km;;Auto;Auto;;;image;;weather_radar,image_modal_refresh_mode=periodic",
+    "expected": {
+      "entity": "image.rain_incoming_radar_64km",
+      "label": "",
+      "icon": "Auto",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "image",
+      "precision": "",
+      "options": "weather_radar"
+    }
+  },
+  {
     "name": "default image options are omitted",
     "input": "camera.front_door;;Auto;Auto;;;image;;image_modal_mode=fill,image_refresh=30,image_refresh_mode=timer",
     "expected": {

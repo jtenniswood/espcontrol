@@ -4181,6 +4181,25 @@
           }
         },
         {
+          "name": "escaped_newlines",
+          "label": "Interpret Escaped Line Breaks",
+          "kind": "flag",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "precision",
+              "operator": "equals",
+              "value": "text"
+            }
+          ],
+          "supportedWhen": {
+            "precision": [
+              "text"
+            ]
+          }
+        },
+        {
           "name": "time_unit",
           "label": "Incoming Value Unit",
           "kind": "choice",
@@ -4413,6 +4432,7 @@
         "canonicalOptionOrder": [
           "supporting_information",
           "large_numbers",
+          "escaped_newlines",
           "time_unit",
           "active_color",
           "threshold_colors",
@@ -4798,6 +4818,30 @@
           }
         },
         {
+          "name": "wind_arrow",
+          "label": "Arrow Points",
+          "kind": "choice",
+          "values": [
+            "from",
+            "towards"
+          ],
+          "defaultValue": "from",
+          "omitDefault": true,
+          "applicability": [
+            {
+              "source": "field",
+              "name": "precision",
+              "operator": "equals",
+              "value": "wind"
+            }
+          ],
+          "supportedWhen": {
+            "precision": [
+              "wind"
+            ]
+          }
+        },
+        {
           "name": "rainfall_source",
           "label": "Rainfall Source",
           "kind": "choice",
@@ -4933,6 +4977,7 @@
         "canonicalOptionOrder": [
           "supporting_information",
           "wind_source",
+          "wind_arrow",
           "rainfall_source",
           "pressure_source",
           "humidity_source",
@@ -5027,6 +5072,12 @@
           "label": "Trigger entity",
           "kind": "text",
           "omitDefault": true
+        },
+        {
+          "name": "weather_radar",
+          "label": "Weather Radar",
+          "kind": "flag",
+          "omitDefault": true
         }
       ],
       "normalization": {
@@ -5072,7 +5123,8 @@
           "image_modal_mode",
           "image_modal_refresh_mode",
           "image_modal_refresh_interval",
-          "image_modal_refresh_trigger"
+          "image_modal_refresh_trigger",
+          "weather_radar"
         ],
         "optionHook": "normalize_image_options"
       },
@@ -5115,6 +5167,12 @@
         {
           "name": "pass64",
           "label": "Password",
+          "kind": "text",
+          "omitDefault": true
+        },
+        {
+          "name": "portal_pass64",
+          "label": "Portal password",
           "kind": "text",
           "omitDefault": true
         },
@@ -5176,6 +5234,7 @@
           "ssid64",
           "security",
           "pass64",
+          "portal_pass64",
           "hidden",
           "wifi_tabs"
         ]
@@ -5220,6 +5279,12 @@
         {
           "name": "pass64",
           "label": "Password",
+          "kind": "text",
+          "omitDefault": true
+        },
+        {
+          "name": "portal_pass64",
+          "label": "Portal password",
           "kind": "text",
           "omitDefault": true
         },
@@ -5280,6 +5345,7 @@
           "ssid64",
           "security",
           "pass64",
+          "portal_pass64",
           "hidden",
           "wifi_tabs"
         ]

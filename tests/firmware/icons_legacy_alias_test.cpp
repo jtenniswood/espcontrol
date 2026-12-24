@@ -5,6 +5,8 @@
 #include "icons.h"
 
 int main() {
+  assert(std::strcmp(find_icon("Water Pump"), "\U000F058F") == 0);
+  assert(std::strcmp(find_icon("Water Pump Off"), "\U000F0F93") == 0);
   assert(std::strcmp(find_icon("Wi-Fi Startup"), find_icon("Wifi")) == 0);
   assert(std::strcmp(find_icon("Wi-Fi"), find_icon("Wifi Setup")) == 0);
   assert(std::strcmp(find_icon("Wi-Fi Strength Outline"),

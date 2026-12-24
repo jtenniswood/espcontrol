@@ -36,6 +36,18 @@ globals:
     type: bool
     initial_value: 'false'
 
+  - id: camera_screensaver_slideshow_timing
+    type: espcontrol::PhotoSlideshowProgress
+  - id: camera_screensaver_slideshow_enabled
+    type: bool
+    initial_value: 'false'
+  - id: camera_screensaver_slide_state
+    type: std::string
+  - id: camera_screensaver_requested_slide
+    type: std::string
+  - id: camera_screensaver_visible_slide
+    type: std::string
+
 artwork_image:
   - url: "https://placehold.co/1x1/000000/000000.jpg"
     id: camera_screensaver_downloaded_image
@@ -102,6 +114,8 @@ artwork_image:
             - lvgl.widget.hide: camera_screensaver_unavailable
             - lvgl.widget.hide: camera_screensaver_loading
             - lvgl.widget.show: camera_screensaver_image
+            - lambda: 'id(camera_screensaver_visible_slide) = id(camera_screensaver_requested_slide);'
+            - script.execute: camera_screensaver_render_slideshow_progress
     on_error:
       - lambda: |-
           if (!id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::CAMERA)) return;
@@ -129,6 +143,7 @@ artwork_image:
 interval:
   - interval: 1s
     then:
+      - script.execute: camera_screensaver_render_slideshow_progress
       - if:
           condition:
             lambda: |-
@@ -177,8 +192,68 @@ lvgl:
                 text_color: 0xFFFFFF
                 text_font: ${label_font}
                 hidden: true
+            - arc:
+                id: camera_screensaver_slideshow_ring
+                align: TOP_RIGHT
+                x: -24
+                y: 24
+                width: 28
+                height: 28
+                start_angle: 0
+                end_angle: 360
+                rotation: 270
+                min_value: 0
+                max_value: 360
+                value: 0
+                adjustable: false
+                clickable: false
+                hidden: true
+                arc_width: 3
+                arc_color: 0x000000
+                arc_opa: 65%
+                indicator:
+                  arc_width: 3
+                  arc_color: 0xFFFFFF
 
 script:
+  - id: camera_screensaver_render_slideshow_progress
+    mode: restart
+    then:
+      - lambda: |-
+          auto *ring = id(camera_screensaver_slideshow_ring);
+          if (!ring) return;
+          int progress = -1;
+          if (id(camera_screensaver_slideshow_enabled) &&
+              id(espcontrol_app).display().target_mode_is(espcontrol::DisplayMode::CAMERA) &&
+              id(camera_screensaver_image_available) && !id(camera_screensaver_entity_unavailable) &&
+              ha_api_state_connected() &&
+              id(camera_screensaver_subscribed_generation) == ha_subscription_generation() &&
+              id(camera_screensaver_subscribed_entity) == id(screensaver_camera_entity).state) {
+            progress = id(camera_screensaver_slideshow_timing).progress_now(
+                id(camera_screensaver_visible_slide));
+          }
+          const bool hidden = progress < 0;
+          if (espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ring) != hidden)
+            espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(ring, hidden);
+          if (!hidden && lv_arc_get_value(ring) != progress)
+            lv_arc_set_value(ring, progress);
+
+          // Only animate a visible ring while there is still time to fill.
+          static lv_timer_t *animation = nullptr;
+          static bool animation_running = false;
+          const bool animate = !hidden && progress < espcontrol::PHOTO_SLIDESHOW_RING_STEPS;
+          if (animate == animation_running) return;
+          if (!animate) {
+            lv_timer_pause(animation);
+          } else if (animation) {
+            lv_timer_resume(animation);
+          } else {
+            animation = lv_timer_create([](lv_timer_t *) {
+              id(camera_screensaver_render_slideshow_progress).execute();
+            }, 50, nullptr);
+          }
+          animation_running = animate && animation != nullptr;
+
   - id: camera_screensaver_reset_photo
     then:
       - lambda: |-
@@ -219,7 +294,11 @@ script:
       - lambda: |-
           id(camera_screensaver_reset_photo).execute();
           ha_release_callbacks_for_owner(&id(camera_screensaver_subscribed_entity));
+          id(camera_screensaver_slideshow_enabled) = false;
+          id(camera_screensaver_slideshow_timing) = {};
+          id(camera_screensaver_visible_slide).clear();
           id(camera_screensaver_downloaded_image)->cancel_update();
+          id(camera_screensaver_render_slideshow_progress).execute();
       - globals.set: { id: camera_screensaver_subscribed_entity, value: '""' }
       - globals.set: { id: camera_screensaver_subscribed_generation, value: '0' }
       - globals.set: { id: camera_screensaver_image_available, value: 'false' }
@@ -296,6 +375,10 @@ script:
                   ha_release_callbacks_for_owner(camera_owner);
                   id(camera_screensaver_subscribed_entity) = entity;
                   id(camera_screensaver_subscribed_generation) = subscription_generation;
+                  id(camera_screensaver_slideshow_enabled) = false;
+                  id(camera_screensaver_slideshow_timing) = {};
+                  id(camera_screensaver_render_slideshow_progress).execute();
+                  id(camera_screensaver_slide_state).clear();
                   id(camera_screensaver_access_token).clear();
                   id(camera_screensaver_request_pending) = false;
                   id(camera_screensaver_entity_unavailable) = false;
@@ -320,11 +403,31 @@ script:
                           id(camera_screensaver_crossfade_duration_ms) = duration_ms;
                         }), HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
                     }
+                    if (entity.rfind("image.", 0) == 0) {
+                      const auto slideshow_is_current = [entity, subscription_generation]() {
+                        return subscription_generation == ha_subscription_generation() &&
+                            entity == id(screensaver_camera_entity).state;
+                      };
+                      ha_subscribe_attribute(entity, "espcontrol_slideshow_progress_ring",
+                        [slideshow_is_current](esphome::StringRef value) {
+                          if (!slideshow_is_current()) return;
+                          id(camera_screensaver_slideshow_enabled) = value == "on";
+                          id(camera_screensaver_render_slideshow_progress).execute();
+                        }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                      ha_subscribe_attribute(entity, "espcontrol_slideshow_timing",
+                        [slideshow_is_current](esphome::StringRef value) {
+                          if (!slideshow_is_current()) return;
+                          id(camera_screensaver_slideshow_timing) = espcontrol::PhotoSlideshowProgress::parse(
+                              string_ref_limited(value, 96));
+                          id(camera_screensaver_render_slideshow_progress).execute();
+                        }, HA_SUBSCRIPTION_SCOPE_DEFAULT, true);
+                    }
                     ha_subscribe_state(entity,
                       std::function<void(esphome::StringRef)>([entity, subscription_generation](esphome::StringRef state) {
                         if (subscription_generation != ha_subscription_generation() ||
                             entity != id(screensaver_camera_entity).state) return;
                         const std::string value = string_ref_limited(state, 64);
+                        id(camera_screensaver_slide_state) = value;
                         id(camera_screensaver_entity_unavailable) =
                             value == "unavailable" || value == "unknown";
                         if (id(camera_screensaver_entity_unavailable)) {
@@ -332,6 +435,8 @@ script:
                           id(camera_screensaver_request_pending) = false;
                           id(camera_screensaver_reset_photo).execute();
                           id(camera_screensaver_image_available) = false;
+                          id(camera_screensaver_visible_slide).clear();
+                          id(camera_screensaver_render_slideshow_progress).execute();
                           id(camera_screensaver_show_unavailable).execute();
                           return;
                         }
@@ -369,7 +474,10 @@ script:
                   }
                   url = image_card_append_query_param(url, "time", static_cast<int>(millis()));
                   id(camera_screensaver_request_pending) = false;
-                  if (!url.empty()) id(camera_screensaver_downloaded_image)->request_update_url(url);
+                  if (!url.empty()) {
+                    id(camera_screensaver_requested_slide) = id(camera_screensaver_slide_state);
+                    id(camera_screensaver_downloaded_image)->request_update_url(url);
+                  }
                   return;
                 }
                 if (id(camera_screensaver_request_pending)) return;
@@ -483,4 +591,6 @@ script:
           id(camera_screensaver_image_available) = false;
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_image), true);
           espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(id(camera_screensaver_unavailable), false);
+      - lambda: 'id(camera_screensaver_visible_slide).clear();'
+      - script.execute: camera_screensaver_render_slideshow_progress
       - lvgl.widget.hide: camera_screensaver

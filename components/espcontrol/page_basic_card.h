@@ -77,6 +77,7 @@ enum class BasicWeatherMode : uint8_t { CURRENT, WIND, RAINFALL, PRESSURE, HUMID
 struct BasicWeatherOptions {
   BasicWeatherMode mode;
   bool provider;
+  bool reverse_arrow{false};
 };
 struct BasicAccessOptions {
   BasicAccessKind kind;
@@ -90,6 +91,9 @@ struct BasicCardDefinition {
   BasicCardKind kind{BasicCardKind::EMPTY};
   BasicFolderMode folder_mode{BasicFolderMode::NONE};
   bool opens_subpage() const { return kind == BasicCardKind::FOLDER || folder_mode == BasicFolderMode::PREVIEW; }
+  bool shows_alarm_subpage_icon() const {
+    return folder_mode == BasicFolderMode::ALARM && entity.rfind("alarm_control_panel.", 0) == 0;
+  }
   ClimateCardOptions climate;
   MediaActionOptions media;
   union {
@@ -105,6 +109,7 @@ struct BasicCardDefinition {
     bool qr_tile;
     bool show_status;
     bool screensaver_on_lock;
+    bool escaped_newlines;
   };
   BasicActionDisplay action_display{BasicActionDisplay::NONE};
   std::string_view entity,sensor,label,unit,icon,icon_on;
