@@ -5,7 +5,7 @@ import type { EntityCatalogClient } from "./entity_catalog";
 import { mdiIcon, textSpan } from "./ui_primitives";
 
 const icons: Record<EnergySource, string> = {
-    Home: "home", Solar: "solar-power", Grid: "transmission-tower", Battery: "battery",
+    Home: "home", Solar: "white-balance-sunny", Grid: "transmission-tower", Battery: "battery",
     Carbon: "leaf", Electricity: "flash", Water: "water", Gas: "fire",
 };
 

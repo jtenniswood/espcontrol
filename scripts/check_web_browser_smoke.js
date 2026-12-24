@@ -7738,6 +7738,7 @@ async function assertEnergyDiscovery(browser, testCase) {
         .every(button => button.scrollWidth <= button.clientWidth + 1)));
     await page.setViewportSize(testCase.viewport);
     assert.equal(await page.locator(".sp-energy-tiles").getByText("Grid exchange").count(), 1);
+    assert.equal(await page.locator(".sp-energy-tiles .mdi-white-balance-sunny").count(), 1);
     if (process.env.ESPCONTROL_POWER_SCREENSHOTS) {
       fs.mkdirSync(process.env.ESPCONTROL_POWER_SCREENSHOTS, { recursive: true });
       await page.locator(".sp-settings-modal").screenshot({ path: path.join(process.env.ESPCONTROL_POWER_SCREENSHOTS, "energy-" + testCase.slug + ".png") });
