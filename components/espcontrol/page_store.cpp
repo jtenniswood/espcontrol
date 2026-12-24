@@ -95,10 +95,15 @@ class PageStoreBuilder {
     size_t page_count = 1;
     size_t card_count = root_count;
     for (size_t i = 0; i < root_count; ++i) {
-      const bool folder = parse_cfg(buttons[i].text()).type == "subpage";
-      if (!folder && subpages[i].data == nullptr) continue;
+      const auto &subpage = subpages[i];
+      if (subpage.data == nullptr) {
+        if (buttons[i].data == nullptr || parse_cfg(buttons[i].text()).type != "subpage") continue;
+      } else {
+        // Both encodings split before decoding fields. Each literal pipe
+        // starts a child, including empty rows and a final trailing row.
+        card_count += std::count(subpage.data, subpage.data + subpage.size, uint8_t{'|'});
+      }
       ++page_count;
-      card_count += parse_subpage_config(subpages[i].text()).size();
     }
     if (card_count >= NO_CARD) return PageStoreStatus::INVALID_DOCUMENT;
 
@@ -137,6 +142,7 @@ class PageStoreBuilder {
       const std::string raw = subpages[i].text();
       page.order = intern(subpage_order(raw));
       const auto children = parse_subpage_config(raw);
+      if (children.size() > card_count - next_card) return PageStoreStatus::INVALID_DOCUMENT;
       page.card_count = children.size();
       set_runtime_cards(page, limits);
       for (size_t child = 0; child < children.size(); ++child) {
@@ -146,6 +152,7 @@ class PageStoreBuilder {
       }
       ++next_page;
     }
+    if (next_card != card_count) return PageStoreStatus::INVALID_DOCUMENT;
     if (failed_) return PageStoreStatus::BUFFER_TOO_SMALL;
     store_.memory_.arena_bytes = offset_;
     store_.memory_.string_bytes = offset_ - store_.strings_begin_;
