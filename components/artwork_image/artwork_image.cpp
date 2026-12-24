@@ -1115,7 +1115,8 @@ void ArtworkImage::service_cover_hint() {
   }
   if (p.visible_player != p.pending.player || p.visible_track != p.pending.current || p.width <= 0 || p.height <= 0 ||
       p.width > 1280 || p.height > 1280) return;
-  if (this->decode_buffer_ && p.staged.player == p.pending.player &&
+  // A finished JPEG may still be waiting in the worker's result queue.
+  if ((this->decode_buffer_ || this->p4_pipeline_pending_) && p.staged.player == p.pending.player &&
       p.staged.track == p.pending.current && now - p.pending.received_at < 4000) return;
   this->release();
   p.staged = {};
