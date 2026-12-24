@@ -130,7 +130,9 @@ int slider_clamp_pct(int value){return std::max(0,std::min(100,value));}
 // @production-function light_control_set_temp_modal_value
 // @production-function light_control_refresh_sliders
 int sent_temperature = -1;
+bool accept_slider = true;
 bool send_light_temp_action(const std::string &, int percent, int, int) {
+  if (!accept_slider) return false;
   sent_temperature = percent;
   return true;
 }
@@ -148,7 +150,6 @@ void cover_control_apply_supported_features(CoverControlCtx *ctx,bool known,int 
 size_t sends=0;std::function<void()> during_send;
 int sent_percent = -1;
 bool sent_tilt = false;
-bool accept_slider = true;
 bool send_slider_action(const std::string &entity, int percent, bool tilt = false) {
   assert(entity == "cover.room" || entity == "light.room");
   if (!accept_slider) return false;
@@ -483,14 +484,45 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     };
     const auto report = [&](int pct) {
       if (temperature) {
-        light.current_kelvin = light_control_pct_to_kelvin(&light, pct);
-        light_control_set_temp_modal_value(&light, light.current_kelvin);
+        coordinator.transport().send("light.room", "color_temp_kelvin",
+                                     std::to_string(light_control_pct_to_kelvin(&light, pct)));
       } else {
         light.current_pct = pct;
         light_control_set_modal_value(&light, pct);
       }
     };
     const auto before = sends;
+    if (temperature) {
+      HaCallbackOwnerScope owner(&light);
+      subscribe_light_control_state(&light);
+      // RGB lights can accept a temperature command without reporting Kelvin.
+      coordinator.transport().send("light.room", "supported_color_modes", "['rgb']");
+      light_control_set_temp_modal_value(&light, light.current_kelvin);
+      for (int pct : {20, 80}) {
+        touch(pct, true);
+        touch(pct, false);
+        assert(sent_temperature == 100 - pct && slider.percent() == pct);
+        if (pct == 80) coordinator.transport().send("light.room", "color_temp_kelvin", "None");
+        lv_tick_inc(1600);
+        light_control_refresh_sliders(&light);
+        assert(!light.temperature_pending && slider.percent() == pct);
+      }
+      accept_slider = false;
+      touch(25, true);
+      touch(25, false);
+      assert(slider.percent() == 80 && !light.temperature_pending);
+      accept_slider = true;
+
+      // A first Kelvin reading can arrive while the requested level is still held.
+      coordinator.transport().send("light.room", "supported_color_modes", "['color_temp']");
+      touch(25, true);
+      touch(25, false);
+      report(70);
+      assert(slider.percent() == 25);
+      lv_tick_inc(1600);
+      light_control_refresh_sliders(&light);
+      assert(slider.percent() == 70);
+    }
     sent_temperature = -1;
     touch(42, true);
     assert(slider.percent() == 42);
@@ -511,7 +543,16 @@ void test_cover_sliders(lv_display_t *display, int width, int height, modal::Lay
     lv_obj_send_event(slider.track, LV_EVENT_PRESS_LOST, nullptr);
     touch(85, false);
     assert(slider.percent() == 30 && sends == before + (temperature ? 0 : 1));
-    if (!temperature) {
+    if (temperature) {
+      // Once the light reports Kelvin, keep its latest reading authoritative.
+      touch(75, true);
+      touch(75, false);
+      lv_tick_inc(1600);
+      light_control_refresh_sliders(&light);
+      assert(slider.percent() == 30);
+      ha_release_callbacks_for_owner(&light);
+      coordinator.reclaim_unused_channels();
+    } else {
       accept_slider = false;
       touch(75, true);
       touch(75, false);
