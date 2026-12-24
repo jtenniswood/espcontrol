@@ -30,6 +30,7 @@ source = r'''
 #include <cstring>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 #include "image_pipeline_policy.h"
 #include "scanline_resampler.h"
 #define USE_ESPCONTROL_NEXT_COVER
@@ -174,6 +175,53 @@ source += "struct P4JpegFrame {" + decode
 source += "struct P4JpegTarget {" + worker_types
 source += "P4DecodedJpeg::~P4DecodedJpeg()" + worker
 source += r'''
+// Compare the worker to the wide scanline filter on nonuniform RGB565 input.
+// The sentinel also checks that FIT margins are left for the active palette.
+static void check_resize(int width, int height, int side, bool cover, bool direct) {
+  const auto geometry = image_resize_geometry(width, height, side, side, cover);
+  P4JpegFrame frame;
+  frame.width = width;
+  frame.height = height;
+  frame.stride = ((width + 15) & ~15) * 2;
+  std::vector<uint8_t> source(frame.stride * height);
+  uint32_t state = 123456;
+  for (auto &byte : source) {
+    state = state * 1664525u + 1013904223u;
+    byte = state >> 24;
+  }
+  frame.data = source.data();
+  for (bool big_endian : {false, true}) {
+    std::vector<uint8_t> expected(side * side * 2, 0xa5), actual = expected;
+    ScanlineResampler reference;
+    std::vector<uint8_t> scratch(ScanlineResampler::workspace_size(side));
+    assert(reference.configure(width, height, geometry.content_width, geometry.content_height,
+                               side, side, geometry.offset_x, geometry.offset_y,
+                               scratch.data(), scratch.size()));
+    for (int y = 0; y < height; ++y) {
+      const auto *row = source.data() + y * frame.stride;
+      assert(reference.push_row(y, [&](int x) {
+        const auto *src = row + x * 2;
+        const uint16_t pixel = src[big_endian] | (src[!big_endian] << 8);
+        const int r = pixel >> 11, g = (pixel >> 5) & 63, b = pixel & 31;
+        return ResampleColor{uint8_t(r * 33 / 4), uint8_t(g * 65 / 16), uint8_t(b * 33 / 4)};
+      }, [&](int x, int y, ResampleColor color) {
+        const uint16_t pixel = display::ColorUtil::color_to_565({color.r, color.g, color.b, 255});
+        auto *dst = expected.data() + (y * side + x) * 2;
+        dst[big_endian] = pixel;
+        dst[!big_endian] = pixel >> 8;
+      }));
+    }
+    std::atomic<bool> cancelled{false};
+    const int before = allocation_count;
+    assert(resize_p4_frame(frame, geometry, big_endian, cancelled, actual.data()));
+    assert(actual == expected && live.empty());
+    assert(allocation_count - before == (direct ? 0 : 1));
+    cancelled = true;
+    assert(!resize_p4_frame(frame, geometry, big_endian, cancelled, actual.data()));
+    assert(live.empty());
+  }
+}
+
 int main() {
   uint8_t compressed[128]{};
   Image image;
@@ -319,7 +367,7 @@ int main() {
   large_jpeg[0] = 0xff;
   large_jpeg[1] = 0xd8;
   const P4JpegTarget cover{800, 800, true, false, true};
-  const size_t fallback_peak = source_bytes + target_bytes + ScanlineResampler::workspace_size(800);
+  const size_t fallback_peak = source_bytes + target_bytes;
   const size_t required = IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + fallback_peak;
   for (auto memory : {multi_heap_info_t{required - 1, source_bytes}, multi_heap_info_t{required, source_bytes - 1}}) {
     available = memory;
@@ -341,24 +389,38 @@ int main() {
       assert(frame.data[0] == 0x42 && frame.data[target_bytes - 1] == 0x42);
       assert(peak_bytes == source_bytes + target_bytes);
     } else {
+      assert(allocation_count == before + 4);  // Input, source, failed PPA, target. No filter scratch.
       assert(frame.data[0] == 0xe0 && frame.data[target_bytes - 1] == 0x07);
       assert(peak_bytes == fallback_peak);
     }
   }
   assert(live.empty());
+  check_resize(1600, 1600, 800, false, true);
+  for (bool crop : {false, true}) {
+    const int side = crop ? 44 : 60;
+    check_resize(60, 44, side, crop, true);
+    check_resize(44, 60, side, crop, true);
+    check_resize(120, 88, side, crop, true);
+    check_resize(88, 120, side, crop, true);
+    check_resize(119, 88, side, crop, false);  // Near 2:1 must retain the full filter.
+  }
   source_size = 128;
   const P4JpegTarget target{32, 32, false, false, true};
+  // The 4:1 path still needs the general filter and must budget its scratch.
+  const size_t filtered_peak = 128 * 128 * 2 + 32 * 32 * 2 + ScanlineResampler::workspace_size(32);
   {
     P4DecodedJpeg frame;
-    available = {1024 * 1024, 1024 * 1024};
+    available = {IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES + filtered_peak - 1, 128 * 128 * 2};
     const int before = allocation_count;
     decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
     assert(!frame.data && allocation_count == before);
-    available = {16 << 20, 16 << 20};
+    ++available.total_free_bytes;
   }
   {
     P4DecodedJpeg frame;
+    peak_bytes = 0;
     decode_p4_jpeg_in_background(compressed, sizeof(compressed), target, cancelled, frame);
+    assert(peak_bytes == filtered_peak);
     assert(frame.data && frame.size == 32 * 32 * 2);
     assert(frame.geometry.width == 32 && frame.geometry.height == 32);
     assert(live.size() == 1 && live.count(frame.data) == 1);
@@ -366,6 +428,7 @@ int main() {
       assert(frame.data[offset] == 0xE0 && frame.data[offset + 1] == 0x07);
   }
   assert(live.empty());
+  available = {16 << 20, 16 << 20};
   for (int nth = 1; nth <= 4; ++nth) {
     fail_allocation = allocation_count + nth;
     P4DecodedJpeg frame;

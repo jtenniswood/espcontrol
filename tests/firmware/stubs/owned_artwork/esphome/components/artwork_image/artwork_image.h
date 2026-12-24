@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <string_view>
 
 #include "image_result.h"
 #ifdef ESPCONTROL_REAL_LVGL_TEST
@@ -21,6 +22,16 @@ enum class ImageRequestPriority { BACKGROUND, TILE, COVER_ART, MODAL };
 // run unchanged, with a retained result available for late-delivery tests.
 class ArtworkImage {
  public:
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  static inline uint64_t prepared_track{0};
+  static void observe_cover_track(std::string_view, uint64_t) {}
+  static bool prepared_cover_matches(std::string_view player, uint64_t track, int w, int h, bool cover) {
+    return track && track == prepared_track && player == "media_player.primary" && w == 200 && h == 100 && cover;
+  }
+  static uint32_t cover_ticket(std::string_view player, uint64_t track, int w, int h, bool cover) {
+    return prepared_cover_matches(player, track, w, h, cover) ? 42 : 0;
+  }
+#endif
   ImageResultChannel channel;
   std::string url;
   uint64_t request{0};

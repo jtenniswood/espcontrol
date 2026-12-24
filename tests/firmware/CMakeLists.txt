@@ -1385,13 +1385,17 @@ target_include_directories(page_artwork_requests_test PRIVATE stubs/owned_artwor
   ../../components/espcontrol ../../components/artwork_image)
 add_test(NAME page_artwork_requests_test COMMAND page_artwork_requests_test)
 
-add_executable(page_cover_art_runtime_test page_cover_art_runtime_test.cpp
-  ../../components/espcontrol/page_entity_state_runtime.cpp ../../components/espcontrol/page_card_dependencies.cpp
-  ../../components/espcontrol/page_media_state_runtime.cpp ../../components/espcontrol/page_store.cpp)
-target_compile_features(page_cover_art_runtime_test PRIVATE cxx_std_17)
-target_compile_options(page_cover_art_runtime_test PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
-target_include_directories(page_cover_art_runtime_test PRIVATE stubs ../../components/espcontrol)
-add_test(NAME page_cover_art_runtime_test COMMAND page_cover_art_runtime_test)
+foreach(target page_cover_art_runtime_test page_next_cover_runtime_test)
+  add_executable(${target} page_cover_art_runtime_test.cpp
+    ../../components/espcontrol/page_entity_state_runtime.cpp ../../components/espcontrol/page_card_dependencies.cpp
+    ../../components/espcontrol/page_media_state_runtime.cpp ../../components/espcontrol/page_store.cpp)
+  target_compile_features(${target} PRIVATE cxx_std_17)
+  target_compile_options(${target} PRIVATE -Wall -Wextra -Werror -fno-rtti -UNDEBUG)
+  target_include_directories(${target} PRIVATE stubs ../../components/espcontrol)
+  add_test(NAME ${target} COMMAND ${target})
+endforeach()
+target_compile_definitions(page_next_cover_runtime_test PRIVATE USE_ESPCONTROL_NEXT_COVER)
+target_include_directories(page_next_cover_runtime_test PRIVATE stubs/owned_artwork ../../components/artwork_image)
 
 add_executable(page_modal_image_runtime_test page_modal_image_runtime_test.cpp
   ../../components/espcontrol/page_modal_runtime.cpp ../../components/espcontrol/page_store.cpp)

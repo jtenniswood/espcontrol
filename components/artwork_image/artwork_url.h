@@ -101,20 +101,16 @@ inline std::string cap_apple_artwork_url(const std::string &url, int max_dim) {
   if (slash_pos == std::string::npos)
     return url;
 
-  std::string w_str = url.substr(slash_pos + 1, x_pos - slash_pos - 1);
-  std::string h_str = url.substr(x_pos + 1, bb_pos - x_pos - 1);
-
-  if (w_str.empty() || h_str.empty())
+  // Queue hints can contain arbitrary dimensions. Parse both in place so
+  // an out-of-range number leaves the URL unchanged without throwing.
+  const auto parse_dimension = [&url](size_t first, size_t last, int &value) {
+    if (first == last || url[first] == '-') return false;
+    const auto parsed = std::from_chars(url.data() + first, url.data() + last, value);
+    return parsed.ec == std::errc{} && parsed.ptr == url.data() + last;
+  };
+  int w = 0, h = 0;
+  if (!parse_dimension(slash_pos + 1, x_pos, w) || !parse_dimension(x_pos + 1, bb_pos, h))
     return url;
-  for (char c : w_str) {
-    if (c < '0' || c > '9') return url;
-  }
-  for (char c : h_str) {
-    if (c < '0' || c > '9') return url;
-  }
-
-  int w = std::stoi(w_str);
-  int h = std::stoi(h_str);
 
   std::string ext = url.substr(bb_pos + 3);
   for (char &c : ext) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);

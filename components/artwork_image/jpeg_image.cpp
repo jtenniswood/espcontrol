@@ -218,6 +218,13 @@ struct P4JpegFrame {
   bool ppa_scaled{false};
 };
 
+// Match the fitted content, including any rounding, rather than the canvas.
+static int p4_direct_resize_step(int width, int height, const ImageResizeGeometry &geometry) {
+  if (width == geometry.content_width && height == geometry.content_height) return 1;
+  if (width == 2 * geometry.content_width && height == 2 * geometry.content_height) return 2;
+  return 0;
+}
+
 static bool decode_p4_frame(const uint8_t *buffer, size_t size, int target_width, int target_height,
                             bool cover, bool big_endian, int pixel_bytes, size_t reserve_bytes,
                             P4JpegWorkspace &workspace, P4JpegFrame &frame,
@@ -260,8 +267,10 @@ static bool decode_p4_frame(const uint8_t *buffer, size_t size, int target_width
   if (prefetch_cancelled) {
     // The worker hands off the decoder or scaler surface directly. The DMA
     // input, PPA output and CPU fallback never overlap with each other.
-    const uint64_t fallback_bytes = needs_resize
-        ? display_bytes + ScanlineResampler::workspace_size(target_width) : 0;
+    const auto geometry = image_resize_geometry(info.width, info.height, target_width, target_height, cover);
+    const size_t scratch = p4_direct_resize_step(info.width, info.height, geometry)
+        ? 0 : ScanlineResampler::workspace_size(std::min(target_width, geometry.content_width));
+    const uint64_t fallback_bytes = needs_resize ? display_bytes + scratch : 0;
     required = requested_output_size + std::max({uint64_t{size}, scaled_bytes, fallback_bytes}) + reserve_bytes;
   }
   multi_heap_info_t psram{};
@@ -363,9 +372,48 @@ __attribute__((optimize("O3")))
 static bool resize_p4_frame(const P4JpegFrame &frame, const ImageResizeGeometry &geometry, bool big_endian,
                             const std::atomic<bool> &cancelled, uint8_t *pixels) {
   const size_t row_bytes = static_cast<size_t>(geometry.width) * 2;
-  ScanlineResampler resampler;
   const int left = std::max(0, geometry.offset_x);
   const int right = std::min(geometry.width, geometry.offset_x + geometry.content_width);
+  const auto read = [big_endian](const uint8_t *src) {
+    const uint16_t pixel = big_endian ? (src[0] << 8) | src[1] : src[0] | (src[1] << 8);
+    const uint8_t r = (pixel >> 11) & 31, g = (pixel >> 5) & 63, b = pixel & 31;
+    return ResampleColor{static_cast<uint8_t>((r << 3) | (r >> 2)),
+                         static_cast<uint8_t>((g << 2) | (g >> 4)),
+                         static_cast<uint8_t>((b << 3) | (b >> 2))};
+  };
+  const auto write = [big_endian](uint8_t *dst, ResampleColor color) {
+    const uint16_t pixel = display::ColorUtil::color_to_565(Color(color.r, color.g, color.b, 0xFF));
+    dst[0] = big_endian ? pixel >> 8 : pixel;
+    dst[1] = big_endian ? pixel : pixel >> 8;
+  };
+
+  const int step = p4_direct_resize_step(frame.width, frame.height, geometry);
+  if (step) {
+    const int top = std::max(0, geometry.offset_y);
+    const int bottom = std::min(geometry.height, geometry.offset_y + geometry.content_height);
+    for (int y = top; y < bottom; ++y) {
+      if (cancelled.load(std::memory_order_relaxed)) return false;
+      const auto *src = frame.data + (y - geometry.offset_y) * step * frame.stride +
+                        (left - geometry.offset_x) * step * 2;
+      auto *dst = pixels + y * row_bytes + left * 2;
+      if (step == 1) {
+        memcpy(dst, src, (right - left) * 2);
+        continue;
+      }
+      // At 2:1 each horizontal pair is exact in the scanline filter's
+      // 8.8 format. Average the four expanded channels with one final round.
+      for (int x = left; x < right; ++x, src += 4, dst += 2) {
+        const auto a = read(src), b = read(src + 2);
+        const auto c = read(src + frame.stride), d = read(src + frame.stride + 2);
+        write(dst, {static_cast<uint8_t>((a.r + b.r + c.r + d.r + 2) / 4),
+                    static_cast<uint8_t>((a.g + b.g + c.g + d.g + 2) / 4),
+                    static_cast<uint8_t>((a.b + b.b + c.b + d.b + 2) / 4)});
+      }
+    }
+    return true;
+  }
+
+  ScanlineResampler resampler;
   const size_t workspace_size = ScanlineResampler::workspace_size(right - left);
   RAMAllocator<uint8_t> allocator{RAMAllocator<uint8_t>::ALLOC_EXTERNAL};
   uint8_t *workspace = allocator.allocate(workspace_size);
@@ -379,18 +427,9 @@ static bool resize_p4_frame(const P4JpegFrame &frame, const ImageResizeGeometry 
       break;
     }
     const uint8_t *row = frame.data + y * frame.stride;
-    success = resampler.push_row_fast(y, [row, big_endian](int x) {
-      const uint16_t pixel = big_endian ? (row[x * 2] << 8) | row[x * 2 + 1]
-                                        : row[x * 2] | (row[x * 2 + 1] << 8);
-      const uint8_t r = (pixel >> 11) & 31, g = (pixel >> 5) & 63, b = pixel & 31;
-      return ResampleColor{static_cast<uint8_t>((r << 3) | (r >> 2)),
-                           static_cast<uint8_t>((g << 2) | (g >> 4)),
-                           static_cast<uint8_t>((b << 3) | (b >> 2))};
-    }, [pixels, row_bytes, big_endian](int x, int y, ResampleColor color) {
-      const uint16_t pixel = display::ColorUtil::color_to_565(Color(color.r, color.g, color.b, 0xFF));
-      uint8_t *destination = pixels + y * row_bytes + x * 2;
-      destination[0] = big_endian ? pixel >> 8 : pixel;
-      destination[1] = big_endian ? pixel : pixel >> 8;
+    success = resampler.push_row_fast(y, [&](int x) { return read(row + x * 2); },
+                                     [&](int x, int y, ResampleColor color) {
+      write(pixels + y * row_bytes + x * 2, color);
     });
   }
   allocator.deallocate(workspace, workspace_size);

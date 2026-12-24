@@ -269,10 +269,25 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       record.deadline = now;
     }
     if (!record.dirty) return;
+    bool prepared = false;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    using esphome::artwork_image::ArtworkImage;
+    const auto track_id = [&]() {
+      const auto track = attribute(card, route.entity, "media_content_id", true);
+      return media::media_content_identity_fingerprint(track.data(), track.size());
+    };
+#endif
     if (!record.waiting) {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+      // A ready frame needs neither the metadata debounce nor the optional
+      // local URL. Still validate the source, token and request budget below.
+      prepared = images_.image_screen_active(slot) &&
+                 ArtworkImage::prepared_cover_matches(route.entity, track_id(), record.options.width,
+                                                      record.options.height, record.options.cover);
+#endif
       record.waiting = true;
-      record.deadline = now + 75;
-      return;
+      record.deadline = now + (prepared ? 0 : 75);
+      if (!prepared) return;
     }
     if (!due(now, record.deadline)) return;
     const auto remote_raw = state_.read_attribute(card, route.entity, "entity_picture");
@@ -289,7 +304,7 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       return;
     }
     const auto local_raw = state_.read_attribute(card, route.entity, "entity_picture_local");
-    if (!record.retry_selected && local_raw.status != PageEntityStatus::AVAILABLE &&
+    if (!prepared && !record.retry_selected && local_raw.status != PageEntityStatus::AVAILABLE &&
         !due(now, record.deadline + 300))
       return;
     const auto signature =
@@ -335,10 +350,10 @@ class PageCoverArtRuntime final : public PageEntityObserver {
         record.failure_seen = false;
     record.remote_changed[record.secondary] = false;
 #ifdef USE_ESPCONTROL_NEXT_COVER
-    const auto track = attribute(card, route.entity, "media_content_id", true);
-    record.options.cover_ticket = esphome::artwork_image::ArtworkImage::cover_ticket(route.entity,
-        media::media_content_identity_fingerprint(track.data(), track.size()),
-        record.options.width, record.options.height, record.options.cover);
+    record.options.cover_ticket = images_.image_screen_active(slot)
+        ? ArtworkImage::cover_ticket(route.entity, track_id(), record.options.width, record.options.height,
+                                     record.options.cover)
+        : 0;
 #endif
     images_.request(slot, token, url, record.options);
     // start/cancel may deliver synchronously or replace the entire scene. Do

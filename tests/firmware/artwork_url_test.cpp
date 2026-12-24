@@ -26,6 +26,13 @@ int main() {
            std::string("https://library/rest/getCoverArt?size=0"), std::string("https://example/cover.jpg")}) {
     assert(cap_artwork_url(url, 320) == url);
   }
-  assert(cap_artwork_url("https://example.mzstatic.com/art/2000x2000bb.jpg", 600) ==
-         "https://example.mzstatic.com/art/600x600bb.jpg");
+  const std::string apple = "https://example.mzstatic.com/art/";
+  assert(cap_artwork_url(apple + "2000x2000bb.jpg", 600) == apple + "600x600bb.jpg");
+  assert(cap_artwork_url(apple + "320x480bb.JPEG", 600) == apple + "320x480bb.JPEG");
+  assert(cap_artwork_url(apple + "320x480bb.heic", 600) == apple + "600x600bb.jpg");
+  for (const char *dimensions : {"2147483648x800", "800x99999999999999999999999",
+                                 "x800", "800x", "-1x800", "800x12a"}) {
+    const auto malformed = apple + dimensions + "bb.jpg";
+    assert(cap_artwork_url(malformed, 600) == malformed);
+  }
 }

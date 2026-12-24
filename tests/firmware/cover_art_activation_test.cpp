@@ -144,10 +144,28 @@ bool cover_art_attribute_conditions_match = true, cover_art_external_input_activ
 std::string cover_art_active_media_player_entity = "media_player.issue1854",
     cover_art_pending_remote_url, cover_art_pending_local_url;
 bool image_source_detached = false;
+#ifdef USE_ESPCONTROL_NEXT_COVER
+namespace esphome::artwork_image {
+enum class ImageResizeMode { COVER, FIT };
+}
+uint64_t cover_art_content_fingerprint = 42;
+#endif
 struct Image {
   int releases = 0;
   void cancel_update() {}
   void release() { assert(image_source_detached); ++releases; }
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  int retargets = 0;
+  bool prepared_cover_matches(std::string_view, uint64_t) const { return false; }
+  int get_fixed_width() const { return 800; }
+  int get_fixed_height() const { return 800; }
+  auto get_resize_mode() const { return esphome::artwork_image::ImageResizeMode::FIT; }
+  void cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover) {
+    assert(player == cover_art_active_media_player_entity && track == cover_art_content_fingerprint);
+    assert(width == 800 && height == 800 && !cover);
+    ++retargets;
+  }
+#endif
 } image;
 Image *cover_art_downloaded_image = &image;
 espcontrol::cover_art::PlaybackControl cover_art_playback_control;
@@ -202,7 +220,7 @@ void reset() {
   cover_art_playback_control.reset();
   cover_art_media_playing = true;
   cover_art_last_playback_state = "playing";
-  image.releases = 0;
+  image = {};
   image_source_detached = false;
   coordinator.invalidate_retained_state();
   cover_art_runtime = {};
@@ -299,6 +317,11 @@ int main(int argc, char **argv) {
     cover_art_prepare_activation.execute(cover_art_transition_generation, 1, cover_art_active_media_player_entity);
     drain();
     assert(cover_art_download.calls == (changed ? 1 : 0));
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    // A cached return needs to re-register the screensaver size even though
+    // only the changed-source case enters the regular download action.
+    assert(image.retargets == (changed ? 0 : 1));
+#endif
   }
   // Missing companion/remote metadata must settle without fake downloads.
   reset();

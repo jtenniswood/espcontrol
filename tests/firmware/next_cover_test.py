@@ -12,6 +12,7 @@ service = (component / "image_service.cpp").read_text().replace('#include "artwo
 source = r'''
 #include <cassert>
 #include <ctime>
+#include <functional>
 #include <string_view>
 #include <utility>
 #include "artwork_url.h"
@@ -32,6 +33,12 @@ void heap_caps_get_info(multi_heap_info_t *info,int) { *info=available; }
 static ArtworkImage *prefetch_worker_owner;
 class ArtworkImage { public:
  uint32_t cover_ticket_=0, cover_request_generation_=0, service_generation_=0;
+ uint64_t applied_cover_track_=0;
+ uint32_t applied_cover_at_=0;
+ std::function<void()> deferred;
+ void defer(const char *, std::function<void()> task) { deferred=std::move(task); }
+ void run_deferred() { assert(deferred); std::exchange(deferred,{})(); }
+ bool has_image() const {return published!=nullptr;}
  int fixed_width_=0, fixed_height_=0, type_=0, transparency_=0;
  int decode_offset_x_=0, decode_offset_y_=0;
  int decode_buffer_width_=0, decode_buffer_height_=0, decode_content_width_=0, decode_content_height_=0;
@@ -62,6 +69,7 @@ class ArtworkImage { public:
    complete_service_request_();
  }
  void start_update_() {
+   applied_cover_track_=0;
    if (take_prefetched_cover_()) return;
    ++requests;
    p4_pipeline_pending_=true;
@@ -87,6 +95,9 @@ class ArtworkImage { public:
  void yield_cover_prefetch_();
  void prefetch_cover(const std::string &,uint64_t,uint64_t,const std::string &);
  static void observe_cover_track(std::string_view,uint64_t);
+ static bool prepared_cover_matches(std::string_view,uint64_t,int,int,bool);
+ bool prepared_cover_matches(std::string_view,uint64_t) const;
+ bool just_applied_cover(uint64_t) const;
  static uint32_t cover_ticket(std::string_view,uint64_t,int,int,bool);
  void arm_cover_ticket(uint32_t);
  bool take_prefetched_cover_();
@@ -115,7 +126,7 @@ int main() {
 
  // A hint can precede its first view. Foreground work wins the queue,
  // but must not discard a background job that has not started yet.
- donor.prefetch_cover(player,1,2,url);tick();assert(!donor.requests);
+ donor.prefetch_cover(player,1,2,url);donor.run_deferred();dispatch();assert(!donor.requests);
  assert(!ticket(1));donor.service_cover_hint();
  other.update();dispatch();
  assert(other.requests==1 && donor.service_pending_ && !donor.requests);
@@ -127,24 +138,36 @@ int main() {
  ready(&pixels);
  donor.prefetch_cover(player,1,2,url);tick();
  assert(donor.requests==2 && donor.decode_buffer_==&pixels);
+ assert(display.prepared_cover_matches(player,2) && !display.just_applied_cover(2));
+ assert(!display.prepared_cover_matches(player,1) && !display.prepared_cover_matches("media_player.other",2));
+ assert(!display.prepared_cover_matches(player,2,321,320,false));
+ assert(!display.prepared_cover_matches(player,2,320,320,true));
+ assert(next_cover.visible_track==1 && next_cover.visible_player==player);
  assert(!display.cover_ticket("media_player.other",2,320,320,false));
  assert(!display.cover_ticket(player,2,800,800,false));
  assert(!display.cover_ticket(player,2,320,320,true));
  const auto token=ticket(2);assert(token);
- donor.prefetch_cover(player,2,3,"http://local/track3.jpg");tick();
+ donor.prefetch_cover(player,2,3,"http://local/track3.jpg");donor.run_deferred();dispatch();
+ now+=200;
+ donor.prefetch_cover(player,2,3,"http://local/track3.jpg");
+ donor.prefetch_cover(player,1,2,url);
+ assert(next_cover.pending.track==3 && next_cover.pending.received_at==0 && !donor.deferred);
  assert(ticket(2)==token && donor.requests==2);
  request(token);display.update();dispatch(); // Superseded request generation.
  assert(!display.publications && display.requests==1);display.cancel_update();
  request(token);dispatch();
  assert(!donor.decode_buffer_ && display.published==&pixels);
  assert(display.publications==1 && display.fills==1 && !donor.fills && !ticket(2));
- tick();assert(donor.requests==3);ready(&pixels);
+ assert(display.just_applied_cover(2) && !display.just_applied_cover(3));
+ assert(!display.prepared_cover_matches(player,2));
+ donor.run_deferred();dispatch();assert(donor.requests==3);ready(&pixels);
+ now+=2000;assert(!display.just_applied_cover(2));
 
  // Same ID with a new URL immediately revokes the old pixels, even if a
  // request still holds the first ticket. Do not apply the 4 s grace here.
  donor.prefetch_cover(player,2,3,"https://cdn.example/corrected.jpg");
  assert(!donor.decode_buffer_);
- tick();assert(donor.requests==4);ready(&replacement);
+ donor.run_deferred();dispatch();assert(donor.requests==4);ready(&replacement);
  request(ticket(3));dispatch();assert(display.published==&replacement && display.publications==2);
 
  // A newer metadata event can arrive while the same proxy URL is queued.
@@ -152,6 +175,7 @@ int main() {
  request(ticket(4));
  display.observe_cover_track(player,5);
  dispatch();assert(display.publications==2 && display.requests==2 && !ticket(4));
+ assert(!display.just_applied_cover(3));
  display.cancel_update();tick();assert(!donor.decode_buffer_);
 
  // A change of view while the old item still plays should resize from
@@ -185,11 +209,14 @@ int main() {
  assert(!donor.is_busy_() && donor.requests==before+2);
 
  // Low or fragmented PSRAM, invalid URLs and a cleared queue fall back.
- available={1024,1024};donor.prefetch_cover(player,8,9,url);tick();
+ donor.prefetch_cover(player,8,9,url);donor.run_deferred();
+ assert(donor.service_pending_);
+ available={1024,1024};dispatch();assert(!donor.is_busy_() && donor.requests==before+2);
  available={16<<20,1024};donor.prefetch_cover(player,8,9,url);tick();
  available={16<<20,16<<20};donor.prefetch_cover(player,8,9,"http://remote/image");tick();
  assert(donor.requests==before+2);
- donor.prefetch_cover(player,8,9,url);tick();ready(&pixels);
+ available={1024,1024};donor.prefetch_cover(player,8,9,url);donor.run_deferred();
+ available={16<<20,16<<20};dispatch();ready(&pixels);
  donor.prefetch_cover(player,8,0,"");assert(!donor.decode_buffer_ && !ticket(9));
 
  // Check expiry both at dispatch and during periodic cleanup, across wrap.
@@ -198,6 +225,7 @@ int main() {
  now+=200;const auto last=ticket(10);assert(last);
  request(last);now+=15*60*1000;dispatch();
  assert(display.publications==3 && display.requests==3 && !ticket(10));
+ assert(!display.just_applied_cover(3));
  display.cancel_update();tick();assert(!donor.decode_buffer_);
 }
 '''

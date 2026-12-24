@@ -1053,6 +1053,24 @@ void ArtworkImage::observe_cover_track(std::string_view player, uint64_t track) 
   }
 }
 
+// Only bypass metadata settling for pixels already available to this view.
+// Probing must not change the active view or invalidate another request.
+bool ArtworkImage::prepared_cover_matches(std::string_view player, uint64_t track, int width, int height, bool cover) {
+  const auto *src = prefetch_worker_owner;
+  const auto &hint = next_cover.staged;
+  return src && src->decode_buffer_ && hint.track == track && hint.player == player && hint.valid(millis()) &&
+         src->decode_buffer_width_ == width && src->decode_buffer_height_ == height &&
+         (src->resize_mode_ == ImageResizeMode::COVER) == cover;
+}
+
+bool ArtworkImage::prepared_cover_matches(std::string_view player, uint64_t track) const {
+  return prepared_cover_matches(player, track, fixed_width_, fixed_height_, resize_mode_ == ImageResizeMode::COVER);
+}
+
+bool ArtworkImage::just_applied_cover(uint64_t track) const {
+  return track && applied_cover_track_ == track && this->has_image() && millis() - applied_cover_at_ < 2000;
+}
+
 uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover) {
   auto &p = next_cover;
   observe_cover_track(player, track);
@@ -1074,7 +1092,7 @@ uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int
   }
   if (!same_view || track != p.staged.track) return 0;
   if (src->p4_pipeline_pending_) src->consume_p4_pipeline_result_();
-  return src->decode_buffer_ ? p.generation : 0;
+  return prepared_cover_matches(player, track, width, height, cover) ? p.generation : 0;
 }
 
 void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url) {
@@ -1089,7 +1107,7 @@ void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, u
     if (valid && p.staged.current == current && p.staged.track == track &&
         (this->is_busy_() || this->decode_buffer_) &&
         (p.staged.url == url || cap_artwork_url(url, std::max(fixed_width_, fixed_height_)) == this->get_url())) {
-      p.pending = {};
+      // A duplicate A -> B must not erase an early B -> C.
       return;
     }
     this->release();
@@ -1099,7 +1117,13 @@ void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, u
     if (p.pending.player == player) p.pending = {};
     return;
   }
+  // Keep the original grace deadline even if HA repeats the same hint.
+  if (p.pending.valid(now) && p.pending.player == player && p.pending.current == current &&
+      p.pending.track == track && p.pending.url == url) return;
   p.pending = {player, current, track, url, now};
+  // Coalesce bursts and leave the API callback before starting work. The
+  // periodic service still handles expiry, changed views and interruptions.
+  this->defer("next_cover", [this]() { this->service_cover_hint(); });
 }
 
 void ArtworkImage::service_cover_hint() {
@@ -1120,14 +1144,6 @@ void ArtworkImage::service_cover_hint() {
       p.staged.track == p.pending.current && now - p.pending.received_at < 4000) return;
   this->release();
   p.staged = {};
-  const size_t bytes = size_t(p.width) * p.height * 2;
-  multi_heap_info_t psram{};
-  heap_caps_get_info(&psram, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (psram.largest_free_block < bytes ||
-      psram.total_free_bytes < 3 * bytes + IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES) {
-    p.pending = {};
-    return;
-  }
   prefetch_worker_owner = this;
   if (!++p.generation) ++p.generation;
   p.staged = std::exchange(p.pending, {});
@@ -1171,7 +1187,10 @@ bool ArtworkImage::take_prefetched_cover_() {
   decode_content_height_ = src->decode_content_height_;
   decode_offset_x_ = src->decode_offset_x_;
   decode_offset_y_ = src->decode_offset_y_;
+  applied_cover_track_ = p.staged.track;
+  applied_cover_at_ = millis();
   p.staged = {};
+  if (p.pending.track) src->defer("next_cover", [src]() { src->service_cover_hint(); });
   cover_ticket_ = 0;
   this->fill_fit_background_();
   this->last_http_status_ = HTTP_CODE_OK;
@@ -1206,10 +1225,16 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
 #ifdef USE_ESPCONTROL_NEXT_COVER
   if (this == prefetch_worker_owner) {
     const auto &p = next_cover;
-    if (!p.staged.valid(millis()) || p.visible_player != p.staged.player || p.visible_track != p.staged.current) {
-      this->service_pending_ = false;
+    this->service_pending_ = false;
+    if (!p.staged.valid(millis()) || p.visible_player != p.staged.player || p.visible_track != p.staged.current)
       return false;
-    }
+    // A visible image may have consumed RAM while this job was queued.
+    const size_t bytes = size_t(fixed_width_) * fixed_height_ * 2;
+    multi_heap_info_t psram{};
+    heap_caps_get_info(&psram, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (psram.largest_free_block < bytes ||
+        psram.total_free_bytes < 3 * bytes + IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES)
+      return false;
   }
 #endif
   this->service_pending_ = false;
@@ -1234,6 +1259,7 @@ void ArtworkImage::start_update_() {
 #ifdef USE_ESPCONTROL_NEXT_COVER
   // Neither a speculative fetch nor a cache hit probes the HA endpoint.
   this->transfer_stamp_ = {};
+  applied_cover_track_ = 0;
   if (this->take_prefetched_cover_()) return;
   if (this != prefetch_worker_owner)
 #endif
