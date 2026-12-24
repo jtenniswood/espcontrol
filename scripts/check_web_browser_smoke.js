@@ -12361,15 +12361,22 @@ async function assertForecastImageText(browser, testCase) {
     await page.waitForFunction(() => window.__eventSources?.length > 0);
     await seedNativeDocument(page, nativeState);
     for (let slot = 1; slot <= 4; slot++) {
-      const card = page.locator(`.sp-main [data-slot="${slot}"].sp-weather-daily-card`);
+      const selector = `.sp-main [data-slot="${slot}"].sp-weather-daily-card`;
       const image = slot % 2 === 1;
-      assert.strictEqual(await card.evaluate(el => el.classList.contains('sp-btn-has-bg')), image);
-      const style = await card.locator('.sp-weather-day').first().evaluate(day => {
+      // The first live update can replace a forecast between locating it and
+      // reading its styles. Sample the attached card and both labels together.
+      const result = await page.waitForFunction(selector => {
+        const card = document.querySelector(selector);
+        const day = card?.querySelector('.sp-weather-day');
+        if (!day?.children[1] || !day.querySelector('.sp-weather-temperature-high')) return false;
         const temperature = getComputedStyle(day.querySelector('.sp-weather-temperature-high'));
         const date = getComputedStyle(day.children[1]);
-        return { opacity: temperature.opacity, color: temperature.color,
+        return { image: card.classList.contains('sp-btn-has-bg'), opacity: temperature.opacity, color: temperature.color,
           dateColor: date.color, shadow: date.textShadow, temperatureShadow: temperature.textShadow };
-      });
+      }, selector);
+      const style = await result.jsonValue();
+      await result.dispose();
+      assert.strictEqual(style.image, image);
       assert.strictEqual(style.opacity, image ? '1' : '0.7');
       if (image) {
         assert.strictEqual(style.color, 'rgb(255, 255, 255)');
