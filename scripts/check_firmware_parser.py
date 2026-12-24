@@ -14,50 +14,15 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent.parent
 CONFIG_DIR = ROOT / "common" / "config"
-PARSER_HEADER = ROOT / "components" / "espcontrol" / "button_grid_config_parser.h"
-MEDIA_CONFIG_HEADER = ROOT / "components" / "espcontrol" / "button_grid_media_config.h"
-DISPLAY_COLOR_HEADER = ROOT / "components" / "espcontrol" / "display_color.h"
-SCREEN_LOCK_STATE_HEADER = ROOT / "components" / "espcontrol" / "screen_lock_state.h"
-CONTRACT_HEADER = ROOT / "components" / "espcontrol" / "button_grid_contract_generated.h"
-CARD_RUNTIME_HEADER = ROOT / "components" / "espcontrol" / "button_grid_card_runtime.h"
-CARD_REGISTRY_HEADER = ROOT / "components" / "espcontrol" / "button_grid_card_registry.h"
-SAVED_CONFIG_VACUUM_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_vacuum_generated.h"
-SAVED_CONFIG_SENSOR_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_sensor_generated.h"
-SAVED_CONFIG_ACTION_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_action_generated.h"
-SAVED_CONFIG_MEDIA_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_media_generated.h"
-SAVED_CONFIG_STATIC_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_static_generated.h"
-SAVED_CONFIG_FAN_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_fan_generated.h"
-SAVED_CONFIG_DATE_TIME_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_date_time_generated.h"
-SAVED_CONFIG_MOWER_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_mower_generated.h"
-SAVED_CONFIG_OCCUPANCY_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_occupancy_generated.h"
-SAVED_CONFIG_ACCESS_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_access_generated.h"
-SAVED_CONFIG_SECURITY_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_security_generated.h"
-SAVED_CONFIG_WEATHER_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_weather_generated.h"
-SAVED_CONFIG_IMAGE_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_image_generated.h"
-SAVED_CONFIG_CLIMATE_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_climate_generated.h"
-SAVED_CONFIG_LIGHT_CONTROL_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_light_control_generated.h"
-SAVED_CONFIG_WEBHOOK_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_webhook_generated.h"
-SAVED_CONFIG_SUBPAGE_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_subpage_generated.h"
-SAVED_CONFIG_SWITCH_HEADER = ROOT / "components" / "espcontrol" / "button_grid_saved_config_switch_generated.h"
-BACKLIGHT_HEADER = ROOT / "components" / "espcontrol" / "backlight.h"
-BACKLIGHT_FADE_HEADER = ROOT / "components" / "espcontrol" / "backlight_fade.h"
-DISPLAY_MODE_CONTROLLER_HEADER = ROOT / "components" / "espcontrol" / "display_mode_controller.h"
-CLOCK_BAR_HEADER = ROOT / "components" / "espcontrol" / "clock_bar.h"
-LAYOUT_HEADER = ROOT / "components" / "espcontrol" / "button_grid_layout.h"
-LIMITS_HEADER = ROOT / "components" / "espcontrol" / "button_grid_limits.h"
-STRING_HEADER = ROOT / "components" / "espcontrol" / "button_grid_string.h"
-DISPLAY_TEXT_HEADER = ROOT / "components" / "espcontrol" / "display_text.h"
-DISPLAY_COLOR_HEADER = ROOT / "components" / "espcontrol" / "display_color.h"
-BUTTON_GRID_FACADE = ROOT / "components" / "espcontrol" / "button_grid.h"
-CARD_NORMALIZATION_FIXTURES = ROOT / "common" / "config" / "card_normalization_fixtures.json"
+FIRMWARE_DIR = ROOT / "components" / "espcontrol"
+BUTTON_GRID_FACADE = FIRMWARE_DIR / "button_grid.h"
+CARD_NORMALIZATION_FIXTURES = CONFIG_DIR / "card_normalization_fixtures.json"
 DEVICES_DIR = ROOT / "devices"
-IMAGE_CARD_NORMALIZATION_FIXTURES = ROOT / "common" / "config" / "image_card_normalization_fixtures.json"
 
 
 CPP_SOURCE = r'''
 #include <algorithm>
 #include <cassert>
-#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -126,7 +91,6 @@ constexpr int LV_PART_MAIN = 0;
 constexpr int LV_STATE_CHECKED = 1;
 constexpr int LV_STATE_PRESSED = 2;
 constexpr int LV_STATE_DEFAULT = 0;
-constexpr int LV_STATE_DISABLED = 4;
 constexpr int LV_LABEL_LONG_WRAP = 0;
 constexpr int LV_LABEL_LONG_CLIP = 1;
 constexpr int LV_TEXT_ALIGN_LEFT = 0;
@@ -140,15 +104,21 @@ constexpr int LV_ALIGN_BOTTOM_LEFT = 0;
 [[maybe_unused]] constexpr int LV_ALIGN_BOTTOM_RIGHT = 1;
 constexpr int LV_GRID_ALIGN_START = 0;
 constexpr int LV_GRID_ALIGN_STRETCH = 1;
-constexpr int LV_OPA_COVER = 255;
-constexpr int LV_OPA_50 = 128;
-constexpr int LV_OBJ_FLAG_CLICKABLE = 1;
 constexpr int LV_OBJ_FLAG_HIDDEN = 2;
 constexpr int LV_OBJ_FLAG_USER_2 = 4;
 constexpr int LV_GRAD_DIR_HOR = 1;
 inline int lv_color_hex(uint32_t value) { return static_cast<int>(value); }
 inline int lv_pct(int value) { return value; }
 inline lv_obj_t *lv_scr_act() { return lv_active_screen; }
+// backlight.h includes the clock overlay helper. Only the native LVGL
+// tests draw it, so the standalone parser needs declarations only.
+struct lv_area_t;
+enum class lv_result_t : uint8_t;
+lv_obj_t *lv_screen_active();
+lv_disp_t *lv_obj_get_display(const lv_obj_t *);
+uint32_t lv_obj_get_child_count(const lv_obj_t *);
+lv_result_t lv_obj_invalidate(const lv_obj_t *);
+lv_result_t lv_inv_area(lv_disp_t *, const lv_area_t *);
 inline void lv_obj_set_style_transform_scale_x(lv_obj_t *obj, int scale, int) {
   if (obj) obj->transform_scale_x = scale;
 }
@@ -924,6 +894,7 @@ int main() {
   assert(subpage_row_span == 1);
   assert(subpage_col_span == 2);
 
+#include "generated_card_assertions.inc"
   return 0;
 }
 '''
@@ -1067,6 +1038,29 @@ def check_button_grid_facade() -> None:
         )
 
 
+def write_sdk_stubs(directory: Path) -> None:
+    stubs = {
+        "lvgl.h": "#define LVGL_VERSION_MINOR 5\n",
+        "src/core/lv_refr_private.h": "",
+        "esphome/components/lvgl/lvgl_esphome.h": "",
+        "esphome/core/defines.h": "",
+        "esphome/core/string_ref.h": "",
+        "esphome/core/log.h": "",
+        "esphome/core/application.h": (
+            "namespace esphome { struct AppClass { bool is_setup_complete() const { return true; } }; "
+            "inline AppClass App; }\n"
+        ),
+        "esphome/components/network/util.h": (
+            "#include <vector>\n"
+            "namespace esphome::network { inline std::vector<int> get_ip_addresses() { return {1}; } }\n"
+        ),
+    }
+    for name, contents in stubs.items():
+        path = directory / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("#pragma once\n" + contents, encoding="utf-8")
+
+
 def main() -> int:
     check_button_grid_facade()
     check_clock_bar_visual_gaps()
@@ -1076,90 +1070,21 @@ def main() -> int:
         return 1
     with TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
-        shutil.copy2(PARSER_HEADER, tmp_path / "button_grid_config_parser.h")
-        shutil.copy2(PARSER_HEADER.with_name("button_grid_config_options.h"), tmp_path / "button_grid_config_options.h")
-        shutil.copy2(PARSER_HEADER.parent / "config_field_decode.h", tmp_path / "config_field_decode.h")
-        shutil.copy2(PARSER_HEADER.with_name("sensor_colour_casefold_generated.h"), tmp_path / "sensor_colour_casefold_generated.h")
-        shutil.copy2(PARSER_HEADER.with_name("i18n_generated.h"), tmp_path / "i18n_generated.h")
-        shutil.copy2(DISPLAY_COLOR_HEADER, tmp_path / "display_color.h")
-        shutil.copy2(MEDIA_CONFIG_HEADER, tmp_path / "button_grid_media_config.h")
-        shutil.copy2(MEDIA_CONFIG_HEADER.with_name("media_card_mode.h"), tmp_path / "media_card_mode.h")
-        shutil.copy2(ROOT / "components" / "espcontrol" / "temperature_unit.h", tmp_path / "temperature_unit.h")
-        shutil.copy2(ROOT / "components" / "espcontrol" / "sun_calc.h", tmp_path / "sun_calc.h")
-        shutil.copy2(ROOT / "components" / "espcontrol" / "timezone_offset.h", tmp_path / "timezone_offset.h")
-        shutil.copy2(DISPLAY_COLOR_HEADER, tmp_path / "display_color.h")
-        shutil.copy2(SCREEN_LOCK_STATE_HEADER, tmp_path / "screen_lock_state.h")
-        shutil.copy2(SCREEN_LOCK_STATE_HEADER.with_name("screensaver_pin.h"), tmp_path / "screensaver_pin.h")
-        shutil.copy2(CONTRACT_HEADER, tmp_path / "button_grid_contract_generated.h")
-        shutil.copy2(CARD_RUNTIME_HEADER, tmp_path / "button_grid_card_runtime.h")
-        shutil.copy2(CARD_REGISTRY_HEADER, tmp_path / "button_grid_card_registry.h")
-        shutil.copy2(SAVED_CONFIG_VACUUM_HEADER, tmp_path / "button_grid_saved_config_vacuum_generated.h")
-        shutil.copy2(SAVED_CONFIG_SENSOR_HEADER, tmp_path / "button_grid_saved_config_sensor_generated.h")
-        shutil.copy2(SAVED_CONFIG_ACTION_HEADER, tmp_path / "button_grid_saved_config_action_generated.h")
-        shutil.copy2(SAVED_CONFIG_MEDIA_HEADER, tmp_path / "button_grid_saved_config_media_generated.h")
-        shutil.copy2(SAVED_CONFIG_STATIC_HEADER, tmp_path / "button_grid_saved_config_static_generated.h")
-        shutil.copy2(SAVED_CONFIG_FAN_HEADER, tmp_path / "button_grid_saved_config_fan_generated.h")
-        shutil.copy2(SAVED_CONFIG_DATE_TIME_HEADER, tmp_path / "button_grid_saved_config_date_time_generated.h")
-        shutil.copy2(SAVED_CONFIG_MOWER_HEADER, tmp_path / "button_grid_saved_config_mower_generated.h")
-        shutil.copy2(SAVED_CONFIG_OCCUPANCY_HEADER, tmp_path / "button_grid_saved_config_occupancy_generated.h")
-        shutil.copy2(SAVED_CONFIG_ACCESS_HEADER, tmp_path / "button_grid_saved_config_access_generated.h")
-        shutil.copy2(SAVED_CONFIG_SECURITY_HEADER, tmp_path / "button_grid_saved_config_security_generated.h")
-        shutil.copy2(SAVED_CONFIG_WEATHER_HEADER, tmp_path / "button_grid_saved_config_weather_generated.h")
-        shutil.copy2(SAVED_CONFIG_IMAGE_HEADER, tmp_path / "button_grid_saved_config_image_generated.h")
-        shutil.copy2(SAVED_CONFIG_CLIMATE_HEADER, tmp_path / "button_grid_saved_config_climate_generated.h")
-        shutil.copy2(SAVED_CONFIG_LIGHT_CONTROL_HEADER, tmp_path / "button_grid_saved_config_light_control_generated.h")
-        shutil.copy2(SAVED_CONFIG_WEBHOOK_HEADER, tmp_path / "button_grid_saved_config_webhook_generated.h")
-        shutil.copy2(SAVED_CONFIG_SUBPAGE_HEADER, tmp_path / "button_grid_saved_config_subpage_generated.h")
-        shutil.copy2(SAVED_CONFIG_SWITCH_HEADER, tmp_path / "button_grid_saved_config_switch_generated.h")
-        shutil.copy2(CLOCK_BAR_HEADER, tmp_path / "clock_bar.h")
-        shutil.copy2(CLOCK_BAR_HEADER.with_name("p4_dashboard_wake.h"), tmp_path / "p4_dashboard_wake.h")
-        shutil.copy2(BACKLIGHT_HEADER, tmp_path / "backlight.h")
-        shutil.copy2(BACKLIGHT_HEADER.with_name("photo_metadata.h"), tmp_path / "photo_metadata.h")
-        shutil.copy2(BACKLIGHT_FADE_HEADER, tmp_path / "backlight_fade.h")
-        shutil.copy2(DISPLAY_MODE_CONTROLLER_HEADER, tmp_path / "display_mode_controller.h")
-        shutil.copy2(LAYOUT_HEADER, tmp_path / "button_grid_layout.h")
-        shutil.copy2(LIMITS_HEADER, tmp_path / "button_grid_limits.h")
-        for name in ("button_grid_order_parser.h", "device_ui_limits.h", "device_ui_limits_generated.h", "display_utf8_case.h", "ha_state_limits.h"):
-            shutil.copy2(LIMITS_HEADER.parent / name, tmp_path / name)
-        shutil.copy2(STRING_HEADER, tmp_path / "button_grid_string.h")
-        shutil.copy2(STRING_HEADER.parent / "camera_refresh_policy.h", tmp_path / "camera_refresh_policy.h")
-        shutil.copy2(STRING_HEADER.parent / "media_control_tabs.h", tmp_path / "media_control_tabs.h")
-        shutil.copy2(DISPLAY_TEXT_HEADER, tmp_path / "display_text.h")
-        shutil.copy2(CLOCK_BAR_HEADER.with_name("lvgl_object_flags.h"), tmp_path / "lvgl_object_flags.h")
-        (tmp_path / "lvgl.h").write_text("#define LVGL_VERSION_MINOR 5\n", encoding="utf-8")
-        lvgl_stub = tmp_path / "esphome" / "components" / "lvgl" / "lvgl_esphome.h"
-        lvgl_stub.parent.mkdir(parents=True, exist_ok=True)
-        lvgl_stub.write_text("", encoding="utf-8")
-        app_stub = tmp_path / "esphome" / "core" / "application.h"
-        app_stub.parent.mkdir(parents=True, exist_ok=True)
-        app_stub.write_text(
-            "namespace esphome { struct AppClass { bool is_setup_complete() const { return true; } }; inline AppClass App; }\n",
-            encoding="utf-8",
-        )
-        defines_stub = tmp_path / "esphome" / "core" / "defines.h"
-        defines_stub.write_text("", encoding="utf-8")
-        string_ref_stub = tmp_path / "esphome" / "core" / "string_ref.h"
-        string_ref_stub.write_text("", encoding="utf-8")
-        log_stub = tmp_path / "esphome" / "core" / "log.h"
-        log_stub.write_text("", encoding="utf-8")
-        network_stub = tmp_path / "esphome" / "components" / "network" / "util.h"
-        network_stub.parent.mkdir(parents=True, exist_ok=True)
-        network_stub.write_text(
-            "#include <vector>\nnamespace esphome { namespace network { inline std::vector<int> get_ip_addresses() { return {1}; } } }\n",
-            encoding="utf-8",
-        )
+        write_sdk_stubs(tmp_path)
         source = tmp_path / "check_firmware_parser.cpp"
         binary = tmp_path / "check_firmware_parser"
-        source.write_text(
-            CPP_SOURCE.replace(
-                "  return 0;\n}",
-                generated_card_normalization_assertions()
-                + generated_card_runtime_assertions()
-                + "\n  return 0;\n}",
-            ),
+        source.write_text(CPP_SOURCE, encoding="utf-8")
+        (tmp_path / "generated_card_assertions.inc").write_text(
+            generated_card_normalization_assertions() + generated_card_runtime_assertions(),
             encoding="utf-8",
         )
-        subprocess.run([cxx, "-std=c++17", "-Wall", "-Wextra", str(source), "-o", str(binary)], check=True)
+        # Resolve transitive firmware includes in place. Only the SDK needs
+        # temporary headers, so new local dependencies require no copy list.
+        subprocess.run(
+            [cxx, "-std=c++17", "-Wall", "-Wextra", "-I", str(tmp_path),
+             "-iquote", str(FIRMWARE_DIR), str(source), "-o", str(binary)],
+            check=True,
+        )
         subprocess.run([str(binary)], check=True)
     print("Firmware parser checks passed.")
     subprocess.run([sys.executable, str(ROOT / "scripts" / "check_firmware_media_group.py")], check=True)
