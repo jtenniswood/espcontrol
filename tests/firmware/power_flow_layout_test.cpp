@@ -7,7 +7,7 @@ using namespace espcontrol::power;
 bool same(Point a, Point b) { return std::abs(a.x-b.x)<1e-8 && std::abs(a.y-b.y)<1e-8; }
 int main() {
   static_assert(FLOW_POINT_COUNT==4);
-  static_assert(sizeof(FlowGeometry)<=1536);
+  static_assert(sizeof(FlowGeometry)<=1200);
   assert(flow_coordinate<int32_t>(1.49)==1&&flow_coordinate<int32_t>(1.51)==2);
   assert(flow_coordinate<float>(1.25)==1.25f);
   for(auto size:{std::array<int,2>{304,430},{464,430},{704,670},{1264,750}}){
@@ -51,13 +51,8 @@ int main() {
       for (size_t j=0;j<FLOW_POINT_COUNT;++j)
         assert(same(g.paths[4][j],g.paths[6][FLOW_POINT_COUNT-1-j]));
       for (size_t i=0;i<7;++i) {
-        assert(same(g.heads[i][1],g.paths[i].back()));
-        const auto head=g.heads[i][0], tip=g.heads[i][1];
-        assert(std::abs(std::hypot(head.x-tip.x,head.y-tip.y)/g.scale - std::hypot(11,5.5))<1e-7);
         for (auto p:g.paths[i]) assert(p.x>=0 && p.x<=size[0] && p.y>=0 && p.y<=size[1]);
       }
-      assert(g.heads[6][0].y < g.heads[6][1].y); // arrow into Battery points down
-      assert(g.heads[4][0].x > g.heads[4][1].x); // arrow into Grid points left
       assert(std::abs((g.nodes[0].y+g.nodes[3].y)/2-size[1]/2.0)<1e-8);
       assert(std::abs((g.nodes[1].x+g.nodes[2].x)/2-size[0]/2.0)<1e-8);
     }
@@ -167,32 +162,10 @@ int main() {
       const double offset=n==0||n==3?p.x-node.x:p.y-node.y;
       assert(std::abs(offset-(static_cast<int>(port)-1)*rectangle.port_spacing)<1e-8);
     }
-    // Test painted straights, complete circular elbows and arrowhead strokes
-    // against EVERY envelope, not merely endpoint centreline distances.
+    // Test painted straights and complete circular elbows against every envelope.
     const int stroke=(std::max<int>(2,std::lround(3.2*rectangle.scale))+1)&~1;
-    // Neighbouring incoming arrowheads at Home/Battery cannot overlap even
-    // with the full painted stroke/cap footprint included.
-    assert(rectangle.port_spacing>11*rectangle.scale+stroke);
-    auto point_segment=[](Point p,Point a,Point b){
-      const double dx=b.x-a.x,dy=b.y-a.y;
-      const double t=std::clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy),0.0,1.0);
-      return std::hypot(p.x-a.x-t*dx,p.y-a.y-t*dy);
-    };
-    // All seven heads, including opposing Grid/Battery directions, stay
-    // distinct even when rounded caps and the full painted stroke are counted.
-    for(size_t i=0;i<7;++i)for(size_t j=i+1;j<7;++j)
-      for(size_t a=0;a<2;++a)for(size_t b=0;b<2;++b){
-        const auto p=rectangle.heads[i][a],q=rectangle.heads[i][a+1];
-        const auto r=rectangle.heads[j][b],s=rectangle.heads[j][b+1];
-        const double cross=(q.x-p.x)*(s.y-r.y)-(q.y-p.y)*(s.x-r.x);
-        if(std::abs(cross)>1e-8){
-          const double t=((r.x-p.x)*(s.y-r.y)-(r.y-p.y)*(s.x-r.x))/cross;
-          const double u=((r.x-p.x)*(q.y-p.y)-(r.y-p.y)*(q.x-p.x))/cross;
-          assert(!(t>=0&&t<=1&&u>=0&&u<=1));
-        }
-        assert(std::min({point_segment(p,r,s),point_segment(q,r,s),
-          point_segment(r,p,q),point_segment(s,p,q)})>stroke);
-      }
+    // Adjacent routes leave room for two passing 10 px dots.
+    assert(rectangle.port_spacing > 10);
 
     auto clearance=[&](Point p){
       for(auto node:rectangle.nodes){
@@ -210,7 +183,6 @@ int main() {
         for(int a=arc.start_angle;a<=arc.end_angle;++a){const double angle=a*std::acos(-1)/180;
           clearance({arc.center.x+arc.radius*std::cos(angle),arc.center.y+arc.radius*std::sin(angle)});}
       }
-      segment(rectangle.heads[i][0],rectangle.heads[i][1]);segment(rectangle.heads[i][1],rectangle.heads[i][2]);
       for(size_t j=0;j<FLOW_POINT_COUNT;++j)assert(same(rectangle.paths[4][j],rectangle.paths[6][FLOW_POINT_COUNT-1-j]));
     }
   }
@@ -269,7 +241,6 @@ int main() {
       if(arc.radius){segment(path[2],path[3]);
         for(int angle=arc.start_angle;angle<=arc.end_angle;++angle){const double radians=angle*std::acos(-1)/180;
           clear({arc.center.x+arc.radius*std::cos(radians),arc.center.y+arc.radius*std::sin(radians)});}}
-      segment(pair.heads[edge][0],pair.heads[edge][1]);segment(pair.heads[edge][1],pair.heads[edge][2]);
       for(auto point:pair.paths[edge])assert(point.x>=0&&point.x<=p[0]&&point.y>=0&&point.y<=p[1]);
       for(size_t k=0;k<FLOW_POINT_COUNT;++k)assert(same(pair.paths[4][k],pair.paths[6][FLOW_POINT_COUNT-1-k]));
     }
