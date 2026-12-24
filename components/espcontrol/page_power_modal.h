@@ -9,6 +9,7 @@ struct PagePowerModalStyle {
   void *owner{nullptr};
   bool (*resolve)(void *, PageModalToken, const ParsedCfg &, PagePowerModalStyle &){nullptr};
   DisplayProfile display{};
+  uint32_t flow_color{DEFAULT_ACCENT_COLOR};
   const lv_font_t *font{nullptr};
   int columns{1}, rows{1}, gap{0}, pad{0}, radius{0};
   bool continuous{false};
@@ -50,6 +51,7 @@ class PagePowerModalPort final : public PageModalPort {
     auto &view = record->view;
     view.display = env.display;
     view.palette = record->config.palette;
+    view.flow_color = env.flow_color;
     view.label_font = env.font;
     view.grid_cols = env.columns;
     view.grid_rows = env.rows;

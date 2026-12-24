@@ -22,6 +22,7 @@ struct PowerCardCtx {
   bool continuous_corners = false, has_soc = false, integrated = false;
   espcontrol::power::EnergyReport report{};
   espcontrol::power::Palette palette{};
+  uint32_t flow_color = current_button_primary_color();
   bool report_changed = false;
 };
 
@@ -136,7 +137,7 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[2]{}, *report = nullptr;
   uint32_t tick = 0;
   float pixels_per_ms = 0, arrow_clearance = 0;
-  bool flowing = false;
+  uint8_t active_sources = 0;
   uint8_t tab = 0;
   bool laying_out = false;
 };
@@ -242,22 +243,38 @@ inline void power_flow_apply_surfaces(const ThemePalette &theme) {
     lv_obj_set_style_pad_all(ui.diagram, 0, LV_PART_MAIN);
   }
 }
-// Lines, arrowheads and moving dots follow the supplying node's colour.
-inline void power_flow_accents(const ThemePalette &theme) {
+// Source of each route in Edge order. A node supplies power only while at
+// least one of its outgoing routes is visible.
+inline constexpr espcontrol::power::Node power_flow_sources[] = {
+  espcontrol::power::Node::SOLAR, espcontrol::power::Node::SOLAR, espcontrol::power::Node::SOLAR,
+  espcontrol::power::Node::BATTERY, espcontrol::power::Node::BATTERY,
+  espcontrol::power::Node::GRID, espcontrol::power::Node::GRID,
+};
+inline void power_flow_accents(const ThemePalette &theme, uint8_t changed_sources = 0) {
   auto &ui = power_flow_ui();
   if (!ui.card) return;
-  constexpr size_t sources[] = {0, 0, 0, 3, 3, 2, 2};
-  lv_color_t colors[4];
+  // The global On colour has already been corrected for this display.
+  const auto primary = lv_color_hex(espcontrol::power::accent(ui.card->flow_color,
+      display_correct_color(theme.surface_sensor, ui.card->display), theme.text_primary));
+  lv_color_t flow_colors[4];
   for (size_t i = 0; i < 4; ++i) {
     const auto chosen = ui.card->palette.colors[i];
+    const auto bit = espcontrol::power::component_bit(static_cast<espcontrol::power::Node>(i));
+    const bool custom = chosen != espcontrol::power::NEUTRAL;
+    if (changed_sources && (custom || !(changed_sources & bit))) continue;
     const auto color = espcontrol::power::accent(chosen, theme.surface_sensor, theme.text_primary);
-    colors[i] = lv_color_hex(display_correct_color(color, ui.card->display));
-    lv_obj_set_style_text_color(ui.icons[i], colors[i], LV_PART_MAIN);
-    if (ui.sidebar[i].unit_lbl)
-      lv_obj_set_style_text_color(ui.sidebar[i].unit_lbl, colors[i], LV_PART_MAIN);
+    const auto node = lv_color_hex(display_correct_color(color, ui.card->display));
+    flow_colors[i] = custom ? node : primary;
+    const auto icon = (ui.active_sources & bit) ? flow_colors[i] : node;
+    lv_obj_set_style_text_color(ui.icons[i], icon, LV_PART_MAIN);
+    lv_obj_invalidate(ui.nodes[i]); // The ring draws on the parent using the icon colour.
+    if (!changed_sources && ui.sidebar[i].unit_lbl)
+      lv_obj_set_style_text_color(ui.sidebar[i].unit_lbl, node, LV_PART_MAIN);
   }
+  // Route colours are fixed until a theme or layout change, even on reversal.
+  if (changed_sources) return;
   for (size_t i = 0; i < 7; ++i) {
-    const auto color = colors[sources[i]];
+    const auto color = flow_colors[static_cast<size_t>(power_flow_sources[i])];
     lv_obj_set_style_line_color(ui.lines[i], color, LV_PART_MAIN);
     lv_obj_set_style_bg_color(ui.dots[i], color, LV_PART_MAIN);
     lv_obj_set_style_line_color(ui.arrows[i], color, LV_PART_MAIN);
@@ -463,19 +480,21 @@ inline void power_flow_update(PowerCardCtx *ctx) {
     power_report_refresh(false);
     ctx->report_changed = false;
   }
-  bool active = false;
+  uint8_t active_sources = 0;
   for (size_t i = 0; i < 7; ++i) {
     const bool visible = calc.edge_active(static_cast<espcontrol::power::Edge>(i));
     power_flow_set_visible(ui.lines[i], visible);
     power_flow_set_visible(ui.arrows[i], visible);
     power_flow_set_visible(ui.dots[i], visible);
-    active |= visible;
+    if (visible) active_sources |= espcontrol::power::component_bit(power_flow_sources[i]);
   }
-  ui.flowing = active;
+  const uint8_t changed_sources = ui.active_sources ^ active_sources;
+  ui.active_sources = active_sources;
+  if (changed_sources) power_flow_accents(current_theme(), changed_sources);
   const char *state = calc.validity == espcontrol::power::CalculationValidity::UNAVAILABLE
     ? "Unavailable" : calc.validity == espcontrol::power::CalculationValidity::INCONSISTENT
     ? "Inconsistent readings" : calc.validity == espcontrol::power::CalculationValidity::READINGS_ONLY
-    ? "Readings only" : active || !calc.idle() ? "" : "Idle";
+    ? "Readings only" : active_sources || !calc.idle() ? "" : "Idle";
   const bool changed = power_set_text(ui.status, espcontrol_i18n(state));
   power_flow_set_visible(ui.status, !ui.tab && *state != 0);
   // Every displayed calculation state suppresses all paths in edge_active().

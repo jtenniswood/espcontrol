@@ -32,26 +32,28 @@ export function addPowerColourControls(card: CardConfig, editor: HTMLElement, pr
     normal.hidden = key !== "card";
     part.hidden = !normal.hidden;
     if (part.hidden) return;
-    const neutral = document.createElement("button");
-    neutral.type = "button";
-    neutral.className = "sp-secondary-btn";
-    neutral.textContent = "Neutral";
-    neutral.setAttribute("aria-pressed", String(!hex));
+    const resetPart = document.createElement("button");
+    resetPart.type = "button";
+    resetPart.className = "sp-secondary-btn";
+    resetPart.textContent = "Default";
+    resetPart.setAttribute("aria-pressed", String(!hex));
     const update = (value: string) => {
       card.options = setPowerColor(card.options, key, value);
-      neutral.setAttribute("aria-pressed", String(!value));
+      resetPart.setAttribute("aria-pressed", String(!value));
       last = key + value;
       save();
     };
     const presets = createColorSwatches(hex, update, "Power colour presets");
-    neutral.addEventListener("click", () => {
+    resetPart.addEventListener("click", () => {
       update("");
       presets._syncColor("");
     });
     const hint = document.createElement("div");
     hint.className = "sp-apply-note";
-    hint.textContent = "Applies to this card and the Power dashboard it opens. Neutral follows the display theme.";
-    part.replaceChildren(presets, neutral, hint);
+    hint.textContent = ["solar", "grid", "battery"].includes(key)
+      ? "By default, the circle and its outgoing flow use the screen’s Active Colour while supplying power. The circle is neutral otherwise."
+      : "Applies to this card and the Power dashboard it opens. The default colour follows the display theme.";
+    part.replaceChildren(presets, resetPart, hint);
   }
   select.addEventListener("change", sync);
   sync();
