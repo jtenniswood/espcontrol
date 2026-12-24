@@ -1,10 +1,16 @@
 #pragma once
 
 #include "page_entity_state_runtime.h"
-#include "power_flow_model.h"
+#include "power_summary.h"
 
 namespace espcontrol::pages {
 // A view into the prepared page arena or the open modal's owned configuration.
+inline std::string_view energy_frame(PageEntityStateRuntime &graph, ConfigurationHandle handle,
+                                     std::string_view entity, const char *key) {
+  const auto frame = graph.read_attribute(handle, entity, key);
+  return frame.status == PageEntityStatus::AVAILABLE ? frame.value : std::string_view{};
+}
+
 struct PowerSources {
   std::array<std::string_view, 4> meters; // Solar, Home, Grid, Battery
   power::Polarity polarity;

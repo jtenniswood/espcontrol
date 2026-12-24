@@ -7614,6 +7614,20 @@
             "omitDefault": true
           },
           {
+            "name": "energy_entity",
+            "label": "Energy dashboard",
+            "kind": "text",
+            "defaultValue": "",
+            "omitDefault": true
+          },
+          {
+            "name": "summary",
+            "label": "Summary",
+            "kind": "text",
+            "defaultValue": "",
+            "omitDefault": true
+          },
+          {
             "name": "invert_grid",
             "label": "Invert Grid power sign",
             "kind": "flag",
@@ -7692,6 +7706,8 @@
             "grid_entity",
             "battery_entity",
             "battery_soc_entity",
+            "energy_entity",
+            "summary",
             "invert_grid",
             "invert_battery",
             "exclude_solar",

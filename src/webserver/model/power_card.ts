@@ -3,8 +3,16 @@ import { utf8ByteLength } from "./subpage";
 import type { CardConfig } from "../contracts/types";
 import { configOptionEnabled, configOptionValue, encodeConfigField } from "./config_primitives";
 
+export const powerSummaries = [
+  ["home", "Home", "W"], ["solar", "Solar", "W"], ["grid", "Grid", "W"], ["battery", "Battery", "%"],
+  ["cost", "Energy cost", ""], ["self", "Self-sufficiency", "%"], ["carbon", "Low-carbon", "kWh"],
+  ["water", "Water", "L"], ["gas", "Gas", "m³"],
+] as const;
+
 // Configuration only. Power calculation and live status remain firmware-owned.
 export interface PowerCardConfigV1 {
+  summary: string;
+  energyEntity: string;
   homeEntity: string;
   solarEntity: string;
   gridEntity: string;
@@ -21,6 +29,8 @@ export function validPowerEntity(value: string): boolean {
 
 export function decodePowerCardConfigV1(saved: CardConfig): PowerCardConfigV1 {
   return {
+    energyEntity: configOptionValue(saved.options, "energy_entity").trim(),
+    summary: configOptionValue(saved.options, "summary").trim() || "home",
     homeEntity: saved.entity.trim(),
     solarEntity: configOptionValue(saved.options, "solar_entity").trim(),
     gridEntity: configOptionValue(saved.options, "grid_entity").trim(),
@@ -35,7 +45,7 @@ export function decodePowerCardConfigV1(saved: CardConfig): PowerCardConfigV1 {
 
 export function normalizePowerOptions(options: string): string {
   const out: string[] = [];
-  for (const name of ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity"]) {
+  for (const name of ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "energy_entity", "summary"]) {
     const value = configOptionValue(options, name).trim();
     if (value) out.push(name + "=" + encodeConfigField(value));
   }
@@ -49,6 +59,10 @@ export function normalizePowerOptions(options: string): string {
 export function powerCardConfigError(card: CardConfig): string | null {
   if (card.type !== "power") return null;
   const config = decodePowerCardConfigV1(card);
+  if (!powerSummaries.some(([key]) => key === config.summary)) return "Choose a Power summary.";
+  if (config.energyEntity && !validPowerEntity(config.energyEntity)) return "Choose an Energy dashboard sensor.";
+  if (!config.energyEntity && !powerSummaries.slice(0,4).some(([key]) => key === config.summary))
+    return "This summary requires the EspControl Energy dashboard sensor.";
   for (const [label, value, component] of [
     ["Home power", config.homeEntity, 2],
     ["Solar power", config.solarEntity, 1],

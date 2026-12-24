@@ -162,6 +162,8 @@ class CardEmitter {
                (card_supporting_information(config.type, config.options) != "temperature" || pair(config.entity, "color_mode"));
       case Driver::POWER: {
         const auto power = espcontrol::power::decode_config_v1(config);
+        if (!power.energy_entity.empty())
+          return attributes(power.energy_entity, {"energy_live", "energy_today", "energy_week", "energy_cost"});
         const std::string *entities[] = {
             &power.solar_entity, &power.home_entity, &power.grid_entity,
             &power.battery_entity, &power.battery_soc_entity};

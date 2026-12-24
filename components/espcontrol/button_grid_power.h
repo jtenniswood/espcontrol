@@ -2,7 +2,7 @@
 
 #include <cstring>
 
-#include "power_flow_model.h"
+#include "power_summary.h"
 #include "power_flow_layout.h"
 
 // Implemented by the existing grid/theme adapters later in button_grid.h.
@@ -19,7 +19,9 @@ struct PowerCardCtx {
   espcontrol::power::Calculation calculation{};
   espcontrol::power::Reading battery_soc{};
   int grid_cols = 1, grid_rows = 1, grid_gap = 0, card_pad = 0, radius = 0;
-  bool continuous_corners = false, has_soc = false;
+  bool continuous_corners = false, has_soc = false, integrated = false;
+  espcontrol::power::EnergyReport report{};
+  bool report_changed = false;
 };
 
 struct PowerSidebarSlot : BtnSlot {
@@ -49,8 +51,9 @@ inline bool power_set_text(lv_obj_t *label, const std::string &text) {
 }
 inline std::string power_reading_text(espcontrol::power::Reading reading,
                                       bool with_unit = true) {
-  const auto text = espcontrol::power::integer_watts(reading);
-  return text + (with_unit && text != "--" ? " W" : "");
+  char text[20];
+  const auto *unit = espcontrol::power::format_watts(reading,text,sizeof(text));
+  return with_unit && *unit ? std::string(text) + " " + unit : std::string(text);
 }
 // A native masked arc avoids the separately rounded, quantized segment ends of
 // lv_line polylines. Draw tasks use LVGL's normal layer; no canvas or frame buffer.
@@ -130,6 +133,9 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_obj_t *arrows[7]{};
   PowerFlowStroke paths[7]{};
   lv_point_precise_t heads[7][3]{};
+  lv_obj_t *dots[7]{}, *tabs[4]{}, *report = nullptr;
+  uint32_t tick = 0;
+  uint8_t tab = 0;
   bool laying_out = false;
 };
 inline PowerFlowUi &power_flow_ui() { static PowerFlowUi ui; return ui; }
@@ -241,18 +247,21 @@ inline void power_flow_accents(const ThemePalette &theme) {
   auto &ui = power_flow_ui();
   if (!ui.card) return;
   const bool dark = theme.background == 0;
-  const uint32_t accents[] = {dark ? 0xFFB74Du : 0xAB5900u, theme.text_primary,
-                              dark ? 0x72B9FFu : 0x226DAEu, dark ? 0x5FD4BDu : 0x007764u};
   constexpr size_t sources[] = {0, 0, 0, 3, 3, 2, 2};
   const auto color = [&](size_t i) {
-    return lv_color_hex(display_correct_color(accents[i], ui.card->display));
+    return lv_color_hex(display_correct_color(espcontrol::power::accent(i, dark), ui.card->display));
   };
   for (size_t i = 0; i < 4; ++i) lv_obj_set_style_text_color(ui.icons[i], color(i), LV_PART_MAIN);
   for (size_t i = 0; i < 7; ++i) {
     lv_obj_set_style_line_color(ui.lines[i], color(sources[i]), LV_PART_MAIN);
+    lv_obj_set_style_bg_color(ui.dots[i], color(sources[i]), LV_PART_MAIN);
     lv_obj_set_style_line_color(ui.arrows[i], color(sources[i]), LV_PART_MAIN);
   }
 }
+
+inline void power_flow_update(PowerCardCtx *ctx);
+inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font);
+#include "power_dashboard_widgets.h"
 
 inline void power_flow_layout() {
   auto &ui = power_flow_ui();
@@ -305,73 +314,36 @@ inline void power_flow_layout() {
     for (auto &slot : ui.sidebar) power_flow_set_visible(slot.btn, false);
   }
   lv_obj_update_layout(ui.dashboard);
-  // Retain the prior native inset/navigation viewport as the typography and
-  // stroke-scale reference; envelope placement uses the actual card content.
-  const int diagram_inset = large ? std::max<int>(0, layout.inset -
-    ui.card->card_pad) : layout.inset;
-  const auto reference_viewport = espcontrol::power::flow_viewport(
-    lv_obj_get_content_width(ui.diagram), lv_obj_get_content_height(ui.diagram), diagram_inset,
-    large ? diagram_inset : lv_obj_get_y(ui.shell.close_btn) + lv_obj_get_height(ui.shell.close_btn) + layout.title_gap);
-  // Keep native font selection and approved stroke/head scale independent of
-  // the larger placement region. Portrait/constrained compact retain their
-  // established navigation reserve and node centres.
-  const bool shared_envelopes = large || (layout.sw == layout.sh &&
-    ui.card->display.modal.layout_family == DisplayModalLayoutFamily::LARGE_SQUARE);
-  const espcontrol::power::FlowViewport viewport = shared_envelopes
-    ? espcontrol::power::FlowViewport{0, 0, lv_obj_get_content_width(ui.diagram), lv_obj_get_content_height(ui.diagram)}
-    : reference_viewport;
-  const int width = viewport.width, height = viewport.height;
-  const auto *body = display_volume_label_font(ui.card->display,
-    ui.card->label_font);
-  const auto *compact = display_small_text_font(ui.card->display, body);
-  const auto *card_font = ui.card->label_font;
-  if (card_font && (!compact || card_font->line_height < compact->line_height)) compact = card_font;
-  auto *text_font = body;
-  auto *value_font = body;
-  auto measure = [&](const lv_font_t *text, const lv_font_t *value, bool with_soc = true, bool valid_content_only = false) {
-    int w = 0;
-    for (size_t i = 0; i < 4; ++i)
-      if ((i == 0 || i == 3) == with_soc)
-        w = std::max<int>(w, power_flow_text_width(lv_label_get_text(ui.names[i]), text) + text->line_height + 4);
-    const char *states[] = {with_soc ? "Charging" : "Importing",
-      with_soc ? "Discharging" : "Exporting", "Idle", "Unavailable"};
-    for (const char *state : states) {
-      if (valid_content_only && std::strcmp(state, "Unavailable") == 0) continue;
-      w = std::max(w, power_flow_text_width((std::string(with_soc ? "100% · " : "") + espcontrol_i18n(state)).c_str(), text));
-    }
-    // Integer-W presentation owns this bound. The legacy saved precision field
-    // remains compatible but must not change typography, positions or clearance.
-    w = std::max(w, power_flow_text_width("-8888888 W", value));
-    return w + 8;
-  };
-  if (body && compact && (measure(body, body) > reference_viewport.width * .42 || body->line_height * 3 + 6 > reference_viewport.height * .42)) {
-    text_font = compact;
-    // On square panels retain the body font for watts when three rows fit
-    // and the side meters leave room for the central status.
-    value_font = layout.sw == layout.sh && compact->line_height * 2 + body->line_height + 6 <= reference_viewport.height * .42 &&
-                 measure(compact, body, false) <= reference_viewport.width * .39
-      ? body : compact;
-  } else if (compact) text_font = compact;
-  const int text_h = text_font ? text_font->line_height : 20;
-  const int value_h = value_font ? value_font->line_height : text_h;
-  const int node_w = std::min<int>(std::lround(width * .48), measure(text_font, value_font));
-  // Keep measured legacy compact widths; common-envelope sizing takes the
-  // maximum across all four names, numeric bounds and SOC/activity captions.
-  const int side_node_w = std::min<int>(std::lround(width * .48), measure(text_font, value_font, false));
-  // Missing-data captions belong to the central chip, not node sizing.
-  // Only native headings, bounded watts and valid activity constrain the pair.
-  const int minimum_side_width = measure(text_font, value_font, false, true);
-  const int node_h = text_h * 2 + value_h + 6;
+  const auto *body = display_volume_label_font(ui.card->display, ui.card->label_font);
+  const auto *small = display_small_text_font(ui.card->display, body);
+  const auto *text_font = small ? small : body;
+  const int text_h = text_font->line_height;
+  const int width = lv_obj_get_content_width(ui.diagram);
+  const int top = ui.card->integrated ? std::max(46, text_h + 24) : 0;
+  const int height = std::max<int>(1, lv_obj_get_content_height(ui.diagram) - top);
+  const int diameter = std::min({width / 3, height * 34 / 100, text_h * 9});
   const auto family = espcontrol::power::flow_family(layout.sw, layout.sh);
   const auto geometry = espcontrol::power::flow_geometry(width, height, family,
-    node_w, node_h, side_node_w, shared_envelopes, shared_envelopes,
-    espcontrol::power::flow_render_scale(reference_viewport.width, reference_viewport.height, family),
-    minimum_side_width);
+    diameter, diameter, diameter, false, large || (layout.sw == layout.sh && !ui.card->integrated), 0, 0, true);
+  const auto *value_font = body && body->line_height + 2*text_h + 20 <= diameter &&
+    power_flow_text_width("88.88 kW",body) <= diameter-10 ? body : text_font;
+  const int value_h = value_font->line_height;
   lv_area_t diagram_content, panel_content;
   lv_obj_get_content_coords(ui.diagram, &diagram_content);
   lv_obj_get_content_coords(ui.shell.panel, &panel_content);
-  const int node_x = diagram_content.x1 + viewport.x - panel_content.x1;
-  const int node_y = diagram_content.y1 + viewport.y - panel_content.y1;
+  const int node_x = diagram_content.x1 - panel_content.x1;
+  const int node_y = diagram_content.y1 + top - panel_content.y1;
+  if (ui.card->integrated) {
+    const int inset = large ? 8 : lv_obj_get_width(ui.shell.close_btn) + 16;
+    const int segment = (width - inset - 8) / 4;
+    for (int i=0; i<4; ++i) {
+      lv_obj_set_pos(ui.tabs[i], node_x + inset + i*segment, node_y - top + 5);
+      lv_obj_set_size(ui.tabs[i], segment - 3, top - 10);
+    }
+    lv_obj_set_pos(ui.report, node_x, node_y);
+    lv_obj_set_size(ui.report, width, height);
+    power_report_refresh(true);
+  }
   lv_obj_set_size(ui.area, width, height);
   lv_obj_set_pos(ui.area, node_x, node_y);
   ui.status_center = {node_x + width / 2, node_y + height / 2};
@@ -405,6 +377,8 @@ inline void power_flow_layout() {
     lv_obj_set_height(ui.names[i], text_h);
     lv_obj_set_height(ui.values[i], value_h);
     lv_obj_set_height(ui.details[i], text_h);
+    if (i == 3 && ui.card->has_soc && ui.card->battery_soc.valid())
+      lv_obj_set_style_text_font(ui.details[i], display_icon_font(ui.card->display), LV_PART_MAIN);
     lv_obj_set_height(ui.detail_rows[i], text_h);
     lv_obj_set_style_text_color(ui.details[i], lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
     lv_obj_set_height(ui.headings[i], text_h);
@@ -413,26 +387,13 @@ inline void power_flow_layout() {
     if (icon_font && icon_font->line_height)
       apply_icon_width_compensation(ui.icons[i], 256 * text_h / icon_font->line_height);
     control_modal_center_tab_icon(ui.icons[i]);
-    const int this_width = geometry.envelope_width > 0
-      ? static_cast<int>(i == 1 || i == 2 ? geometry.side_envelope_width : geometry.envelope_width)
-      : i == 1 || i == 2 ? side_node_w : node_w;
-    const int this_height = geometry.envelope_height > 0
-      ? static_cast<int>(i == 1 || i == 2 ? geometry.side_envelope_height : geometry.envelope_height) : node_h;
-    // Centre the two visible Solar and Home rows within the reserved area.
-    power_flow_set_visible(ui.detail_rows[i], i >= 2 ||
-      !ui.card->calculation.nodes[i].valid());
-    lv_obj_set_size(ui.nodes[i], this_width, this_height);
-    // A bounded envelope cannot grow for an unusually wide translation. Keep
-    // the existing native CLIP mode and constrain the combined row too;
-    // otherwise its content width pushes the whole flex column off centre.
-    const bool bounded = geometry.radial_distance > 0;
-    const int soc_width = i == 3 && ui.card->has_soc
-      ? power_flow_text_width("100% · ", text_font) : 0;
-    lv_obj_set_style_max_width(ui.names[i], bounded
-      ? std::max(1, this_width - text_h - 4) : LV_COORD_MAX, LV_PART_MAIN);
-    lv_obj_set_style_max_width(ui.detail_rows[i], bounded ? this_width : LV_COORD_MAX, LV_PART_MAIN);
-    lv_obj_set_style_max_width(ui.details[i], bounded
-      ? std::max(1, this_width - soc_width) : LV_COORD_MAX, LV_PART_MAIN);
+    const int this_width = diameter, this_height = diameter;
+    lv_obj_set_size(ui.nodes[i], diameter, diameter);
+    const int title_width = std::max(1, diameter - text_h - 22);
+    lv_obj_set_style_max_width(ui.names[i], title_width, LV_PART_MAIN);
+    power_flow_set_visible(ui.names[i], power_flow_text_width(lv_label_get_text(ui.names[i]), text_font) <= title_width);
+    lv_obj_set_style_max_width(ui.detail_rows[i], diameter, LV_PART_MAIN);
+    lv_obj_set_style_max_width(ui.details[i], std::max(1,diameter-14), LV_PART_MAIN);
     lv_obj_set_pos(ui.nodes[i], node_x + std::lround(geometry.nodes[i].x - this_width / 2.0),
                     node_y + std::lround(geometry.nodes[i].y - this_height / 2.0));
   }
@@ -449,6 +410,7 @@ inline void power_flow_layout() {
   }
   lv_obj_move_foreground(ui.shell.close_btn);
   ui.laying_out = false;
+  power_flow_animate(ui.tick + 100);
 }
 inline std::string power_node_detail(const espcontrol::power::Calculation &calc, size_t index) {
   using espcontrol::power::ReadingValidity;
@@ -465,7 +427,7 @@ inline void power_flow_update_nodes(PowerFlowNodes &ui, PowerCardCtx *ctx) {
   if (!ui.nodes[0]) return;
   const auto &calc = ctx->calculation;
   for (size_t i = 0; i < 4; ++i) {
-    power_flow_set_visible(ui.nodes[i], calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
+    power_flow_set_visible(ui.nodes[i], !power_flow_ui().tab && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
     power_set_text(ui.values[i], calc.nodes[i].valid()
       ? power_reading_text(calc.nodes[i]) : "—");
     // Keep sidebar diagnostics intact; diagram invalid values use only a dash.
@@ -476,7 +438,17 @@ inline void power_flow_update_nodes(PowerFlowNodes &ui, PowerCardCtx *ctx) {
       char soc[24] = "";
       if (available_soc)
         format_fixed_decimal(soc, sizeof(soc), ctx->battery_soc.value, 0);
-      power_set_text(ui.soc, available_soc ? std::string(soc) + (detail.empty() ? "%" : "% ·") : "");
+      if (power_set_text(ui.soc, available_soc ? std::string(soc) + "%" : "")) lv_obj_invalidate(ui.nodes[3]);
+      const auto *font = available_soc ? display_icon_font(ctx->display) :
+          lv_obj_get_style_text_font(ui.names[i],LV_PART_MAIN);
+      if (font && font != lv_obj_get_style_text_font(ui.details[i],LV_PART_MAIN))
+        lv_obj_set_style_text_font(ui.details[i],font,LV_PART_MAIN);
+      if (available_soc && !detail.empty()) {
+        // Keep the percentage legible. An arrow conveys the battery direction
+        // in the circle while the sidebar spells it out.
+        detail = calc.battery_status == espcontrol::power::Status::CHARGING ? find_icon("Arrow Down") :
+                 calc.battery_status == espcontrol::power::Status::DISCHARGING ? find_icon("Arrow Up") : "";
+      }
       power_flow_set_visible(ui.soc, available_soc);
     }
     power_set_text(ui.details[i], detail);
@@ -492,7 +464,7 @@ inline void power_flow_update(PowerCardCtx *ctx) {
     if (!slot.btn) continue;
     power_flow_set_visible(slot.btn, ui.grid.large && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
     power_set_text(slot.sensor_lbl, power_reading_text(calc.nodes[i], false));
-    const bool unit_changed = power_set_text(slot.unit_lbl, calc.nodes[i].valid() ? "W" : "");
+    const bool unit_changed = power_set_text(slot.unit_lbl, calc.nodes[i].valid() ? (std::abs(calc.nodes[i].value) >= 1000 ? "kW" : "W") : "");
     std::string detail = power_node_detail(calc, i);
     if (i == 3) {
       if (ctx->has_soc && ctx->battery_soc.valid()) {
@@ -508,11 +480,17 @@ inline void power_flow_update(PowerCardCtx *ctx) {
     // bounds once tracks exist. Live updates then reuse the resolved cells.
     if (ui.grid.large && (detail_changed || unit_changed)) power_sidebar_layout(slot, ui.card->display);
   }
+  power_flow_set_visible(ui.area, !ui.tab);
+  if (ctx->report_changed) {
+    power_report_refresh(false);
+    ctx->report_changed = false;
+  }
   bool active = false;
   for (size_t i = 0; i < 7; ++i) {
     const bool visible = calc.edge_active(static_cast<espcontrol::power::Edge>(i));
     power_flow_set_visible(ui.lines[i], visible);
     power_flow_set_visible(ui.arrows[i], visible);
+    power_flow_set_visible(ui.dots[i], visible);
     active |= visible;
   }
   const char *state = calc.validity == espcontrol::power::CalculationValidity::UNAVAILABLE
@@ -520,7 +498,7 @@ inline void power_flow_update(PowerCardCtx *ctx) {
     ? "Inconsistent readings" : calc.validity == espcontrol::power::CalculationValidity::READINGS_ONLY
     ? "Readings only" : active || !calc.idle() ? "" : "Idle";
   const bool changed = power_set_text(ui.status, espcontrol_i18n(state));
-  power_flow_set_visible(ui.status, *state != 0);
+  power_flow_set_visible(ui.status, !ui.tab && *state != 0);
   // Every displayed calculation state suppresses all paths in edge_active().
   // Active/valid flows have no chip, including during the 200 ms batching window.
   if (changed && *state) power_flow_layout_status();
@@ -544,6 +522,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     ui.nodes[i] = lv_obj_create(parent);
     if (!ui.nodes[i]) return false;
     lv_obj_remove_style_all(ui.nodes[i]);
+    lv_obj_add_event_cb(ui.nodes[i], power_ring_draw, LV_EVENT_DRAW_MAIN, nullptr);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.nodes[i], false);
     lv_obj_set_height(ui.nodes[i], LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(ui.nodes[i], LV_FLEX_FLOW_COLUMN);
@@ -580,7 +559,7 @@ inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
     lv_obj_set_width(name, LV_SIZE_CONTENT);
     power_set_text(name, espcontrol_i18n(names[i]));
     ui.values[i] = power_flow_label(ui.nodes[i], label_font);
-    // Exactly three rows: heading, signed watts, combined SOC/activity.
+    // Heading, power magnitude and activity.
     ui.detail_rows[i] = lv_obj_create(ui.nodes[i]);
     if (!ui.detail_rows[i]) return false;
     lv_obj_remove_style_all(ui.detail_rows[i]);
@@ -629,6 +608,13 @@ inline void power_flow_open(PowerCardCtx *ctx) {
       espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE>(ui.lines[i], false);
       lv_obj_add_event_cb(ui.lines[i], power_flow_draw_stroke, LV_EVENT_DRAW_MAIN, &ui.paths[i]);
     }
+    ui.dots[i] = lv_obj_create(ui.area);
+    if (!ui.dots[i]) { power_flow_hide(); return; }
+    lv_obj_remove_style_all(ui.dots[i]);
+    lv_obj_set_size(ui.dots[i], 10, 10);
+    lv_obj_set_style_radius(ui.dots[i], 5, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ui.dots[i], LV_OPA_COVER, LV_PART_MAIN);
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(ui.dots[i], false);
     ui.arrows[i] = lv_line_create(ui.area);
     if (!ui.lines[i] || !ui.arrows[i]) { power_flow_hide(); return; }
     for (auto *line : {ui.lines[i], ui.arrows[i]}) {
@@ -683,6 +669,7 @@ inline void power_flow_open(PowerCardCtx *ctx) {
       espcontrol::cards::sensor_driver_apply_background(slot, palette);
     }
   }
+  if (ctx->integrated && !power_report_create()) { power_flow_hide(); return; }
   ui.status = power_flow_label(ui.shell.panel, label_font);
   if (!ui.status) { power_flow_hide(); return; }
   lv_obj_remove_style_all(ui.status);
@@ -694,6 +681,7 @@ inline void power_flow_open(PowerCardCtx *ctx) {
     if (!live.card) return;
     power_flow_apply_surfaces(theme);
     power_flow_accents(theme);
+    if (live.card->integrated) power_report_refresh(true);
     if (!live.back_area) return;
     apply_subpage_back_colors(live.back_area, "", live.card->display);
     theme_apply_grid_button(live.back_area,

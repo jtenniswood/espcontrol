@@ -414,11 +414,12 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
     ParsedCfg saved;
     saved.options = options;
     const auto config = power::decode_config_v1(saved);
-    out.power = {config.installed_components, config.invert_grid, config.invert_battery};
+    out.power = {config.installed_components, config.invert_grid, config.invert_battery, power::summary_index(config.summary)};
     // Reuse the numeric card's unused text mapping slots. The page arena
     // owns the decoded strings, so live updates never parse options.
     if (!copy(config.solar_entity, out.text_input) || !copy(config.grid_entity, out.text_output) ||
-        !copy(config.battery_entity, out.text_input_2)) return false;
+        !copy(config.battery_entity, out.text_input_2) ||
+        !copy(config.battery_soc_entity, out.text_output_2) || !copy(config.energy_entity, out.sensor)) return false;
   } else if (type == "flights") {
     out.kind = BasicCardKind::FLIGHTS;
     out.unit = {};
@@ -1476,19 +1477,56 @@ static BasicCardState read_basic_card_base(
     return result;
   }
   if (card.kind == BasicCardKind::POWER) {
-    const auto flow = read_power_flow(state, handle,
-        {{card.text_input, card.entity, card.text_output, card.text_input_2},
-         {card.power.invert_grid, card.power.invert_battery}, card.power.installed});
+    using namespace power;
+    const auto summary = card.power.summary;
+    const auto frame = [&](const char *name) { return energy_frame(state, handle, card.sensor, name); };
     result.label = card.label.empty() ? basic_card_default_label(card, translate) : card.label;
     result.numeric = true;
-    const auto home = flow.nodes[1];
-    if (home.valid()) {
-      std::snprintf(result.number, sizeof(result.number), "%ld", std::lround(home.value));
-      result.unit = card.unit;
+    std::strcpy(result.number, "--");
+    if (summary <= BATTERY) {
+      Reading soc;
+      const auto flow = !card.sensor.empty() ? decode_live(frame("energy_live"), soc) :
+          read_power_flow(state, handle, {{card.text_input, card.entity, card.text_output, card.text_input_2},
+              {card.power.invert_grid, card.power.invert_battery}, card.power.installed});
+      const auto reading = flow.nodes[summary];
+      result.unit = format_watts(reading, result.number, sizeof(result.number));
+      if (summary == HOME) flow.format_secondary(result.text, sizeof(result.text));
+      if (summary == GRID || summary == BATTERY) {
+        const char *status = status_text(summary == GRID ? flow.grid_status : flow.battery_status);
+        std::snprintf(result.text, sizeof(result.text), "%s", status);
+        if (summary == BATTERY) {
+          if (card.sensor.empty()) soc = read_power_measurement(state, handle, card.text_output_2, Node::BATTERY, true);
+          if (soc.valid()) {
+            if (reading.valid()) std::snprintf(result.text, sizeof(result.text), "%s · %s %s",
+                status, result.number, result.unit.data());
+            std::snprintf(result.number, sizeof(result.number), "%.0f", soc.value);
+            result.unit = "%";
+          }
+        }
+      }
+      if (summary == SOLAR && !card.sensor.empty()) {
+        const auto today = metric(fields<10>(frame("energy_today"))[1]);
+        if (today.valid()) std::snprintf(result.text, sizeof(result.text), "%.1f kWh · %s",
+            today.value, espcontrol_i18n("Today"));
+      }
+    } else if (summary == COST) {
+      const auto money = fields<5>(frame("energy_cost"));
+      const auto buy = metric(money[1],true), sell = metric(money[2],true), previous = metric(money[4],true);
+      if (currency_code(money[0]) && buy.valid() && sell.valid()) {
+        std::snprintf(result.number, sizeof(result.number), "%.2f", buy.value - sell.value);
+        result.unit = money[0];
+        if (previous.valid()) std::snprintf(result.text, sizeof(result.text), "%s · %.2f",
+            espcontrol_i18n("Yesterday"), previous.value);
+      }
     } else {
-      std::strcpy(result.number, "--");
+      const size_t i = summary - SELF + 6;
+      const auto reading = daily_metric(i, fields<10>(frame("energy_today"))[i]);
+      if (reading.valid()) {
+        std::snprintf(result.number, sizeof(result.number), summary == SELF || summary == WATER ? "%.0f" : "%.2f", reading.value);
+        result.unit = summary == SELF ? "%" : summary == WATER ? "L" : summary == GAS ? "m³" : "kWh";
+        std::snprintf(result.text, sizeof(result.text), "%s", espcontrol_i18n("Today"));
+      }
     }
-    flow.format_secondary(result.text, sizeof(result.text));
     result.formatted_sublabel = result.text[0] != 0;
     return result;
   }

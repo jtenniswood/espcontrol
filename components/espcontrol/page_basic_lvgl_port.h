@@ -1,4 +1,5 @@
 #pragma once
+#include "power_summary.h"
 
 #include "lvgl.h"
 #include "lvgl_object_flags.h"
@@ -725,7 +726,7 @@ class PageBasicLvglPort final:public PageRendererPort {
         if (view.default_label)
           caption_capacity = std::max(caption_capacity, std::strlen(basic_card_default_label(view, theme_.translate)) + 1);
         caption_capacity = std::max(caption_capacity, view.label.size() + 1);
-        unit_capacity = std::max(unit_capacity, view.unit.size() + 1);
+        unit_capacity = std::max(unit_capacity, view.kind == BasicCardKind::POWER ? size_t{5} : view.unit.size() + 1);
       }
     }
     if(has_forecast)for(PageId page=0;page<store.page_count();++page) {
@@ -1543,6 +1544,9 @@ class PageBasicLvglPort final:public PageRendererPort {
       for (auto* label : {w.icon, w.label, w.value, w.unit, w.subpage_chevron}) {
         if (label) lv_obj_set_style_text_color(label, lv_color_hex(paint_foreground), LV_PART_MAIN);
       }
+      if (definition.kind == BasicCardKind::POWER && w.unit && !definition.custom_off)
+        lv_obj_set_style_text_color(w.unit, lv_color_hex(power::accent(definition.power.summary,
+            paint_foreground > 0x808080)), LV_PART_MAIN);
       s.painted = true;
       s.background = background;
       s.foreground = paint_foreground;

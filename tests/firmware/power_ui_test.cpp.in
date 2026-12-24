@@ -272,6 +272,8 @@ struct CardPalette{bool has_sensor_color=false;uint32_t surface_sensor_val=0;};
 // @production_helpers
 inline bool apply_subpage_back_colors(lv_obj_t *o,const std::string&,const DisplayProfile&){apply_button_colors(o,true,theme.surface_card,true,theme.surface_card);return true;}
 
+int lv_obj_get_child_count(lv_obj_t *obj) {return lv_obj_get_child_cnt(obj);}
+void lv_obj_set_style_pad_top(lv_obj_t *,int,int){}
 #include "button_grid_power.h"
 
 int main() {
@@ -337,8 +339,8 @@ int main() {
     theme=initial_theme;apply_current_theme();
     if(card->display.modal.layout_family==DisplayModalLayoutFamily::LARGE_SQUARE){
       const int ew=ui.nodes[0]->w,eh=ui.nodes[0]->h;
-      assert(ew!=eh);
-      assert(ui.nodes[1]->w==ui.nodes[2]->w&&ui.nodes[1]->w<ew);
+      assert(ew==eh);
+      assert(ui.nodes[1]->w==ui.nodes[2]->w&&ui.nodes[1]->w==ew);
       assert(ui.area->x==0&&ui.area->y==0);
       const double cx=ui.area->w/2.0,cy=ui.area->h/2.0;
       double radial=-1;
@@ -394,7 +396,7 @@ int main() {
     assert(ui.details[3]->color==theme.text_muted&&ui.soc->color==theme.text_muted);
     assert(ui.details[3]->mode==LV_LABEL_LONG_CLIP);
     assert(ui.soc->mode==LV_LABEL_LONG_CLIP);
-    assert(ui.values[3]->text=="-500 W"); // normalized polarity is visible as well as caption
+    assert(ui.values[3]->text=="500 W"); // normalized polarity is visible as well as caption
     assert(ui.details[3]->text=="Charging");
     assert(ui.detail_rows[0]->flags & LV_OBJ_FLAG_HIDDEN);
     assert(ui.detail_rows[1]->flags & LV_OBJ_FLAG_HIDDEN);
@@ -430,10 +432,10 @@ int main() {
       const auto p=ui.paths[4].points[j],r=ui.paths[6].points[espcontrol::power::FLOW_POINT_COUNT-1-j];
       assert(p.x==r.x&&p.y==r.y); // including actual integer renderer quantization
     }
-    assert(sizeof(PowerFlowUi)<=2100); // fixed storage, no extra LVGL objects
+    assert(sizeof(PowerFlowUi)<=2304); // fixed storage, no extra LVGL objects
     auto *area=ui.area;const int count=objects;const auto point=ui.paths[0].points[0];
-    assert(count<=68); // three-row nodes include bounded horizontal detail containers
-    publish("sensor.s","unknown");assert(ui.lines[0]->flags&LV_OBJ_FLAG_HIDDEN);assert(ui.values[1]->text=="1000 W");
+    assert(count<=75); // three-row nodes include bounded horizontal detail containers
+    publish("sensor.s","unknown");assert(ui.lines[0]->flags&LV_OBJ_FLAG_HIDDEN);assert(ui.values[1]->text=="1 kW");
     assert(ui.status->text=="Unavailable");
     publish("sensor.s","900");assert(ui.status->text=="Inconsistent readings");
     publish("sensor.s","1500");assert((ui.status->flags&LV_OBJ_FLAG_HIDDEN));
@@ -535,10 +537,10 @@ int main() {
       assert(ui.back_slot.text_lbl->text==espcontrol_i18n("Back"));
       publish("sensor.b","-35000");publish("sensor.g","-1042");publish("sensor.soc","78");publish("sensor.soc","%","unit_of_measurement");
       power_flow_layout();lv_obj_update_layout(ui.dashboard);
-      assert(ui.values[3]->text=="-35000 W"&&ui.sidebar[3].sensor_lbl->text=="-35000"&&ui.sidebar[3].unit_lbl->text=="W");
-      assert(ui.sidebar[2].sensor_lbl->text=="-1042"&&ui.sidebar[2].unit_lbl->text=="W");
+      assert(ui.values[3]->text=="35 kW"&&ui.sidebar[3].sensor_lbl->text=="35"&&ui.sidebar[3].unit_lbl->text=="kW");
+      assert(ui.sidebar[2].sensor_lbl->text=="1.04"&&ui.sidebar[2].unit_lbl->text=="kW");
       data.model.set_polarity({true,true});refresh();
-      assert(ui.values[2]->text=="1042 W"&&ui.sidebar[3].sensor_lbl->text=="35000");
+      assert(ui.values[2]->text=="1.04 kW"&&ui.sidebar[3].sensor_lbl->text=="35");
       assert(ui.sidebar[3].secondary_lbl->text==std::string("78% \u00b7 ")+espcontrol_i18n("Discharging"));
       data.model.set_polarity({false,false});refresh();
       assert(ui.sidebar[3].secondary_lbl->text==std::string("78% · ")+espcontrol_i18n("Charging"));
@@ -579,7 +581,7 @@ int main() {
         ui.back_area->state=0;send(ui.back_area,LV_EVENT_RELEASED);
       }
       theme=saved_theme;auto binding=refreshes.at(ui.diagram);binding.first(binding.second,theme);
-      const int count=objects;assert(count<=113&&sizeof(PowerFlowUi)<=2304);
+      const int count=objects;assert(count<=120&&sizeof(PowerFlowUi)<=2304);
       publish("sensor.soc","unavailable");publish("sensor.b","unavailable");
       assert(ui.sidebar[3].secondary_lbl->text==espcontrol_i18n("Unavailable"));
       assert(ui.values[3]->text=="—"&&ui.sidebar[3].sensor_lbl->text=="--"&&ui.sidebar[3].unit_lbl->text.empty());
@@ -598,7 +600,7 @@ int main() {
   set_espcontrol_language("nl");card->display.modal={};card->grid_cols=3;card->grid_rows=3;
   frame.sw=480;frame.sh=480;frame.panel_w=464;frame.panel_h=430;frame.inset=18;
   power_flow_open(card);
-  assert(power_flow_ui().nodes[1]->w<power_flow_ui().nodes[3]->w);
+  assert(power_flow_ui().nodes[1]->w==power_flow_ui().nodes[3]->w);
   auto &small_ui=power_flow_ui();
   assert(small_ui.nodes[0]->w==small_ui.nodes[3]->w&&small_ui.nodes[0]->h==small_ui.nodes[3]->h);
   assert(small_ui.nodes[1]->w==small_ui.nodes[2]->w&&small_ui.nodes[1]->h==small_ui.nodes[2]->h);
@@ -658,4 +660,21 @@ int main() {
   }
   power_flow_hide();
   assert(objects==0);
+  owner->integrated=true;
+  decode_report(owner->report,"1,13,34.7,0.7,15.1,10.5,3.2,94,0.76,277,1.8",
+    "1,1,2,3,4,5,6,7,8,9,10,11,12,13,34.7","1,GBP,2.40,0.93,1.80,1.96");
+  power_flow_open(owner);
+  auto &view_ui=power_flow_ui();
+  send(view_ui.tabs[1],LV_EVENT_CLICKED);
+  assert(view_ui.tab==1&&view_ui.area->flags&LV_OBJ_FLAG_HIDDEN);
+  assert(view_ui.report->children[1]->text=="13.00 kWh");
+  send(view_ui.tabs[2],LV_EVENT_CLICKED);
+  drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
+  assert(drawn_lines.size()==14);
+  const int maximum=objects;
+  send(view_ui.tabs[3],LV_EVENT_CLICKED);
+  assert(view_ui.report->children[9]->text=="1.47 GBP");
+  send(view_ui.tabs[0],LV_EVENT_CLICKED);
+  assert(objects==maximum&&!(view_ui.area->flags&LV_OBJ_FLAG_HIDDEN));
+  power_flow_hide();assert(objects==0);
 }

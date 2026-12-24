@@ -23,7 +23,7 @@ export function runPowerCardTests(): void {
   const defaults = cardContractDefaultConfig("power");
   equal(defaults.label, "Power Dashboard");
   equal(decodePowerCardConfigV1(defaults), {
-    homeEntity: "", solarEntity: "", gridEntity: "", batteryEntity: "", batterySocEntity: "",
+    energyEntity: "", summary: "home", homeEntity: "", solarEntity: "", gridEntity: "", batteryEntity: "", batterySocEntity: "",
     invertGrid: false, invertBattery: false, installedComponents: 15,
   });
   equal(cardRuntimeSpec("power")?.driver, "power");
@@ -67,11 +67,19 @@ export function runPowerCardTests(): void {
   // Existing compact codes must not move when a new card is registered.
   equal(cardContractSubpageTypeFromCode("H"), "climate");
 
+  for (const id of ["home","solar","grid","battery","cost","self","carbon","water","gas"]) {
+    const options = normalizePowerOptions("summary=" + id + ",energy_entity=sensor.panel_energy");
+    equal(options, "energy_entity=sensor.panel_energy,summary=" + id);
+    equal(powerCardConfigError({ ...defaults, options }), null);
+    equal(decodePowerCardConfigV1({ ...defaults, options }).summary, id);
+  }
+  equal(!!powerCardConfigError({ ...defaults, options: "summary=water" }), true);
+  equal(!!powerCardConfigError({ ...defaults, options: "energy_entity=light.unsafe" }), true);
   const encoded = "sensor.home;My Power;Auto;Auto;;;power;1;solar_entity=sensor.solar,grid_entity=sensor.grid,battery_entity=sensor.battery,battery_soc_entity=sensor.soc,invert_grid,invert_battery";
   const card = parseRawButtonConfig(encoded);
   equal(normalizeSavedConfigPower(card, normalizePowerOptions), true);
   equal(decodePowerCardConfigV1(card), {
-    homeEntity: "sensor.home", solarEntity: "sensor.solar", gridEntity: "sensor.grid",
+    energyEntity: "", summary: "home", homeEntity: "sensor.home", solarEntity: "sensor.solar", gridEntity: "sensor.grid",
     batteryEntity: "sensor.battery", batterySocEntity: "sensor.soc", invertGrid: true, invertBattery: true, installedComponents: 15,
   });
   equal(powerCardConfigError(card), null);
