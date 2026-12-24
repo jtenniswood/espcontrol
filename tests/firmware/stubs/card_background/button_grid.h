@@ -72,11 +72,12 @@ template<int> bool is_set(lv_obj_t *obj) { return obj->hidden; }
 struct lv_timer_t {
   void (*tick)(lv_timer_t *);
   void *data;
+  uint32_t period;
 };
 int timers = 0;
-lv_timer_t *lv_timer_create(void (*tick)(lv_timer_t *), int, void *data) {
+lv_timer_t *lv_timer_create(void (*tick)(lv_timer_t *), uint32_t period, void *data) {
   ++timers;
-  return new lv_timer_t{tick, data};
+  return new lv_timer_t{tick, data, period};
 }
 void lv_timer_del(lv_timer_t *timer) { --timers; delete timer; }
 void *lv_timer_get_user_data(lv_timer_t *timer) { return timer->data; }
@@ -132,7 +133,7 @@ struct ArtworkImage {
 using Image = esphome::artwork_image::ArtworkImage;
 namespace espcontrol {
 struct Assets {
-  uint32_t crc = 1;
+  uint32_t crc = 1, read_ms = 0;
   bool present = true, cached = true;
   template<typename T> T &ensure_card_background_runtime(void (*)(T &)) {
     static T state;
@@ -147,6 +148,7 @@ struct Assets {
   }
   bool has_rgb565_cache(const std::string &, uint32_t, int, int) { return cached; }
   bool read_rgb565_cache(const std::string &, uint32_t, int, int, uint8_t *, size_t size) {
+    esphome::now += read_ms;
     ++reads;
     bytes_read += size;
     return true;

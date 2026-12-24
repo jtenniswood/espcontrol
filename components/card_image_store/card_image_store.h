@@ -43,7 +43,7 @@ struct CardImageUpload {
   size_t size{0};
   size_t written{0};
   size_t record_size{0};
-  uint32_t crc32{0xFFFFFFFFu};
+  uint32_t crc32{0};
   uint8_t first_bytes[2]{0, 0};
   uint8_t last_bytes[2]{0, 0};
 };
@@ -208,7 +208,6 @@ class CardImageStore {
   bool upload_reserved_(const CardImageUpload &upload) const;
   void release_upload_(const CardImageUpload &upload);
   int find_index_(const std::string &id) const;
-  static uint32_t crc32_update_(uint32_t crc, const uint8_t *data, size_t size);
 
   const esp_partition_t *partition_cache_{nullptr};
   bool partition_attempted_{false};

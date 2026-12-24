@@ -7,6 +7,10 @@ namespace espcontrol::card_background {
 
 constexpr int CARD_BACKGROUND_IMAGE_MAX_CONTEXTS = MAX_GRID_SLOTS;
 constexpr int CARD_BACKGROUND_IMAGE_MAX_BINDINGS = MAX_GRID_SLOTS;
+// A cache read completes inline. Bound each burst even on a fast panel,
+// and yield sooner if one large flash read already used the time budget.
+constexpr size_t CARD_BACKGROUND_BATCH_FRAMES = 4;
+constexpr uint32_t CARD_BACKGROUND_BATCH_MS = 6;
 constexpr uint8_t CARD_BACKGROUND_IMAGE_MAX_RETRIES = 3;
 constexpr uint32_t CARD_BACKGROUND_IMAGE_RETRY_DELAY_MS = 750;
 
@@ -43,6 +47,7 @@ struct CardBackgroundRuntimeState {
   lv_timer_t *final_refresh_timer = nullptr;
   lv_timer_t *cache_write_timer = nullptr;
   lv_timer_t *next_download_timer = nullptr;
+  bool processing_queue = false;
 };
 
 void card_background_detach_grid(CardBackgroundRuntimeState &runtime) {
@@ -197,13 +202,13 @@ void card_background_release_download_slot(CardBackgroundImageCtx *ctx);
 bool card_background_reveal_ready_widgets(CardBackgroundImageCtx *changed = nullptr);
 void card_background_handle_download_error(CardBackgroundImageCtx *ctx);
 void card_background_schedule_cache_writes();
-void card_background_schedule_next_download(CardBackgroundImageCtx *finished_ctx);
+void card_background_process_queue();
 
-void card_background_request_download(CardBackgroundImageCtx *ctx) {
+void card_background_request_download(CardBackgroundImageCtx *ctx, bool defer = false) {
   if (!ctx || !ctx->image || ctx->url.empty()) return;
   auto &state = card_background_state(ctx);
   auto action = card_background_controller().request(
-    static_cast<size_t>(card_background_context_index(ctx)));
+    static_cast<size_t>(card_background_context_index(ctx)), defer);
   if (action != espcontrol::card_background::RequestAction::START) return;
   int width = ctx->image->get_fixed_width();
   int height = ctx->image->get_fixed_height();
@@ -212,7 +217,6 @@ void card_background_request_download(CardBackgroundImageCtx *ctx) {
     ESP_LOGD("card_background", "Waiting for card size before downloading background image: %s", state.id.c_str());
     return;
   }
-  ESP_LOGI("card_background", "Decoding card background image: %s (%dx%d)", state.id.c_str(), width, height);
   auto *assets = espcontrol::card_asset_service();
   if (assets == nullptr) {
     card_background_handle_download_error(ctx);
@@ -224,7 +228,6 @@ void card_background_request_download(CardBackgroundImageCtx *ctx) {
     return;
   }
   state.source_crc32 = info.crc32;
-  size_t cached_size = static_cast<size_t>(width) * height * 2;
   // Probe metadata before allocating a full frame on a cold cache. The
   // loader still validates the data if it changes between probe and read.
   bool cache_started = assets->has_rgb565_cache(state.id, state.source_crc32, width, height) &&
@@ -235,11 +238,8 @@ void card_background_request_download(CardBackgroundImageCtx *ctx) {
                                              static_cast<uint16_t>(width), static_cast<uint16_t>(height),
                                              buffer, size);
           });
-  if (cache_started) {
-    ESP_LOGI("card_background", "Loaded device-sized card background cache: %s (%zu bytes)",
-             state.id.c_str(), cached_size);
-    return;
-  }
+  if (cache_started) return;
+  ESP_LOGD("card_background", "Decoding card background image: %s (%dx%d)", state.id.c_str(), width, height);
   auto reader = assets->open(state.id);
   if (!reader || !ctx->image->request_update_container(reader, ctx->url)) {
     card_background_handle_download_error(ctx);
@@ -247,32 +247,43 @@ void card_background_request_download(CardBackgroundImageCtx *ctx) {
   }
 }
 
-bool card_background_start_next_queued_download(CardBackgroundImageCtx *finished_ctx) {
-  int next = card_background_controller().next_queued(
-    card_background_context_index(finished_ctx));
-  if (next == CardBackgroundController::NO_RESOURCE) return false;
-  card_background_request_download(card_background_context_at(next));
-  return true;
+void card_background_schedule_next_download(uint32_t delay_ms) {
+  auto &runtime = card_background_runtime();
+  if (runtime.next_download_timer) return;
+  if (runtime.controller.next_queued() == CardBackgroundController::NO_RESOURCE) {
+    card_background_schedule_cache_writes();
+    return;
+  }
+  runtime.next_download_timer = lv_timer_create([](lv_timer_t *timer) {
+    lv_timer_del(timer);
+    card_background_next_download_timer() = nullptr;
+    card_background_process_queue();
+  }, delay_ms, nullptr);
 }
 
-void card_background_schedule_next_download(CardBackgroundImageCtx *finished_ctx) {
-  lv_timer_t *&timer = card_background_next_download_timer();
-  if (timer) return;
-  timer = lv_timer_create([](lv_timer_t *next_timer) {
-    auto *finished = static_cast<CardBackgroundImageCtx *>(lv_timer_get_user_data(next_timer));
-    lv_timer_del(next_timer);
-    card_background_next_download_timer() = nullptr;
-    if (card_background_active_download_context() != nullptr) return;
-    if (!card_background_start_next_queued_download(finished)) card_background_schedule_cache_writes();
-  }, 40, finished_ctx);
+void card_background_process_queue() {
+  auto &runtime = card_background_runtime();
+  if (runtime.processing_queue || runtime.next_download_timer || card_background_active_download_context()) return;
+  const uint32_t start = esphome::millis();
+  runtime.processing_queue = true;
+  for (size_t n = 0; n < CARD_BACKGROUND_BATCH_FRAMES; ++n) {
+    const int next = runtime.controller.next_queued();
+    if (next == CardBackgroundController::NO_RESOURCE) break;
+    card_background_request_download(&runtime.contexts[next]);
+    if (card_background_active_download_context() || esphome::millis() - start >= CARD_BACKGROUND_BATCH_MS) break;
+  }
+  runtime.processing_queue = false;
+  if (!card_background_active_download_context()) card_background_schedule_next_download(5);
 }
 
 void card_background_release_download_slot(CardBackgroundImageCtx *ctx) {
   if (!ctx) return;
-  bool was_active = card_background_active_download_context() == ctx;
-  card_background_controller().release_download(
-    static_cast<size_t>(card_background_context_index(ctx)));
-  if (was_active) card_background_schedule_next_download(ctx);
+  auto &runtime = card_background_runtime();
+  const bool was_active = card_background_active_download_context() == ctx;
+  runtime.controller.release_download(static_cast<size_t>(card_background_context_index(ctx)));
+  // Inline completions return directly to the loop above. After a JPEG
+  // decode give LVGL a frame to paint before starting the next batch.
+  if (was_active && !runtime.processing_queue) card_background_schedule_next_download(40);
 }
 
 void card_background_apply_downloaded(CardBackgroundImageCtx *ctx, bool cached) {
@@ -285,7 +296,6 @@ void card_background_apply_downloaded(CardBackgroundImageCtx *ctx, bool cached) 
   }
   card_background_controller().mark_ready(
     static_cast<size_t>(card_background_context_index(ctx)), cached);
-  ESP_LOGI("card_background", "Applied card background image: %s", state.id.c_str());
   for (auto &binding : card_background_runtime().bindings) {
     if (binding.ctx != ctx || !binding.widget) continue;
     image_card_set_widget_source(binding.widget, ctx->image, false);
@@ -293,15 +303,15 @@ void card_background_apply_downloaded(CardBackgroundImageCtx *ctx, bool cached) 
   }
   card_background_reveal_ready_widgets(ctx);
   notify_dashboard_content_changed();
-  // Release the decoder through a short asynchronous handoff. This gives LVGL
-  // a frame to paint the completed card without blocking on a forced refresh.
   card_background_release_download_slot(ctx);
 }
 
 void card_background_schedule_cache_writes() {
   lv_timer_t *&timer = card_background_cache_write_timer();
-  if (timer) return;
+  if (timer || !card_background_controller().has_pending_cache_write()) return;
   timer = lv_timer_create([](lv_timer_t *cache_timer) {
+    // A retained frame can still be waiting to persist when a new page starts.
+    if (card_background_active_download_context() || card_background_next_download_timer()) return;
     CardBackgroundImageCtx *contexts = card_background_image_contexts();
     for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
       CardBackgroundImageCtx *ctx = &contexts[i];
@@ -426,7 +436,6 @@ void card_background_release_contexts(const GridConfig &cfg, const bool *keep = 
   card_background_detach_grid(runtime);
 
   const size_t count = bounded_grid_slots(cfg.card_background_image_count);
-  bool pending_write = false;
   for (size_t i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; ++i) {
     auto &ctx = runtime.contexts[i];
     auto &state = runtime.controller.resource(i);
@@ -434,7 +443,6 @@ void card_background_release_contexts(const GridConfig &cfg, const bool *keep = 
     if (keep && keep[i] && runtime.controller.capacity() == count && image == ctx.image &&
         card_background_frame_current(ctx, state)) {
       state.binding_count = 0;
-      pending_write |= state.cache_write_pending;
       continue;
     }
     if (state.active && ctx.image) ctx.image->release();
@@ -443,7 +451,7 @@ void card_background_release_contexts(const GridConfig &cfg, const bool *keep = 
     ctx.image = image;
   }
   if (runtime.controller.capacity() != count) runtime.controller.reset(count);
-  if (pending_write) card_background_schedule_cache_writes();
+  card_background_schedule_cache_writes();
 }
 
 void reset_image_pool(const GridConfig &cfg) {
@@ -536,7 +544,7 @@ bool card_background_bind_widget(lv_obj_t *btn, lv_obj_t *widget, const std::str
       auto &state = card_background_state(previous);
       state.ready = state.cache_write_pending = false;
       previous->image->set_target_size(width, height);
-      card_background_request_download(previous);
+      card_background_request_download(previous, page_layout_ready);
     }
     return true;
   }
@@ -564,7 +572,7 @@ bool card_background_bind_widget(lv_obj_t *btn, lv_obj_t *widget, const std::str
     if (!page_layout_ready) card_background_reveal_ready_widgets(ctx);
   } else if (!state.download_active && !state.download_queued && !state.failed &&
              state.retry_deadline_ms == 0) {
-    card_background_request_download(ctx);
+    card_background_request_download(ctx, page_layout_ready);
   }
   return true;
 }
@@ -648,7 +656,10 @@ void activate_page(const GridConfig &cfg, lv_obj_t *page) {
     const auto &ref = *visible[i];
     card_background_bind_widget(ref.btn, ref.widget, ref.id, true);
   }
-  if (count) card_background_reveal_ready_widgets();
+  if (count) {
+    card_background_process_queue();
+    card_background_reveal_ready_widgets();
+  }
 }
 
 void prepare_native_page() {

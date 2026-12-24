@@ -104,7 +104,10 @@ class ArtworkImage : public PollingComponent,
   /** Decode an already-open local stream without routing it through HTTP. */
   bool request_update_container(std::shared_ptr<http_request::HttpContainer> container,
                                 const std::string &source_key);
-  /** Load a device-native RGB565 frame directly into the display buffer. */
+  /** Load a complete device-native RGB565 frame into uninitialized staging storage.
+   * The loader must return true only after writing every byte. Failed or partial
+   * reads must return false and leave the previous frame on display.
+   */
   bool request_update_rgb565_frame(const std::string &source_key, int width, int height,
                                    const std::function<bool(uint8_t *, size_t)> &loader);
   /** Stop any in-flight download/decode while keeping the last completed image buffer available. */
@@ -250,9 +253,10 @@ class ArtworkImage : public PollingComponent,
    *
    * @param width
    * @param height
+   * @param initialize Clear the staging area and fill margins unless a full-frame load will overwrite it.
    * @return 0 if no memory could be allocated, the size of the new buffer otherwise.
    */
-  size_t resize_(int width, int height);
+  size_t resize_(int width, int height, bool initialize = true);
   size_t get_decode_buffer_size_() const { return get_buffer_size_(this->decode_buffer_width_, this->decode_buffer_height_); }
   void initialize_decode_buffer_();
   void fill_fit_background_();

@@ -3,6 +3,21 @@
 using namespace espcontrol::card_background;
 using espcontrol::assets;
 
+uint32_t drain_background_queue() {
+  auto &runtime = card_background_runtime();
+  uint32_t delay = 0;
+  for (int n = 0; runtime.next_download_timer; ++n) {
+    assert(n < MAX_GRID_SLOTS);
+    auto *timer = runtime.next_download_timer;
+    const int before = reads;
+    delay += timer->period;
+    timer->tick(timer);
+    assert(reads - before <= static_cast<int>(CARD_BACKGROUND_BATCH_FRAMES));
+  }
+  assert(runtime.controller.next_queued() == CardBackgroundController::NO_RESOURCE);
+  return delay;
+}
+
 void switch_pages(const GridConfig &grid) {
   lv_obj_t first, second, buttons[2][MAX_GRID_SLOTS];
   reset_image_pool(grid);
@@ -16,7 +31,10 @@ void switch_pages(const GridConfig &grid) {
     }
   }
   activate_page(grid, visible = &first);
-  assert(reads == MAX_GRID_SLOTS);
+  assert(reads == 4 && bytes_read == 4 * 160 * 160 * 2);
+  assert(!widgets[0]->hidden && widgets[4]->hidden);
+  const auto delay = drain_background_queue();
+  assert(delay == 20 && reads == MAX_GRID_SLOTS && timers == 0);
   bytes_read = reads = layouts = releases = clears = 0;
   activate_page(grid, visible = &second);
   for (int i = 0; i < MAX_GRID_SLOTS; ++i) {
@@ -44,7 +62,11 @@ void switch_pages(const GridConfig &grid) {
   assert(reads == 2 && releases == 2);
   // Identical IDs and geometry never justify using replaced or deleted data.
   ++assets.crc;
+  assets.read_ms = CARD_BACKGROUND_BATCH_MS;
   activate_page(grid, visible = &second);
+  assert(reads == 3);  // Slow flash read consumes the entire first batch.
+  assets.read_ms = 0;
+  drain_background_queue();
   assert(reads == 2 + MAX_GRID_SLOTS);
   assets.present = false;
   activate_page(grid, visible = &first);
@@ -134,6 +156,56 @@ void deferred_loads(const GridConfig &grid) {
   while (!widgets.empty()) lv_obj_del(widgets.back());
 }
 
+void mixed_loads_and_navigation(const GridConfig &grid) {
+  lv_obj_t page, empty, buttons[MAX_GRID_SLOTS];
+  reset_image_pool(grid);
+  reads = loads = writes = 0;
+  for (int i = 0; i < MAX_GRID_SLOTS; ++i) {
+    buttons[i].parent = &page;
+    BtnSlot slot{&buttons[i]};
+    apply_image(slot, {std::to_string(i)});
+  }
+  assets.cached = false;
+  activate_page(grid, visible = &page);
+  assert(loads == 1 && reads == 0);
+  assets.cached = true;
+  grid.card_background_images[0]->complete();
+  auto &runtime = card_background_runtime();
+  assert(!runtime.cache_write_timer);
+  const auto delay = drain_background_queue();
+  std::printf("1 JPEG followed by 19 cached frames: %u ms scheduled delay\n", delay);
+  assert(delay == 60 && loads == 1 && reads == 19);
+  for (auto *widget : widgets) assert(widget->source && !widget->hidden);
+
+  // Carry the fresh JPEG into a new grid. Its delayed cache write must
+  // yield to active decoding, even if a timer from the old page was due.
+  prepare_native_page();
+  buttons[1].width = 320;
+  assets.cached = false;
+  activate_page(grid, &page);
+  assert(loads == 2 && runtime.cache_write_timer);
+  runtime.cache_write_timer->tick(runtime.cache_write_timer);
+  assert(writes == 0);
+  grid.card_background_images[1]->complete();
+  runtime.cache_write_timer->tick(runtime.cache_write_timer);
+  assert(writes == 1);
+
+  // Navigating during a burst cancels the remaining reads and any writes.
+  assets.cached = true;
+  ++assets.crc;
+  prepare_native_page();
+  activate_page(grid, &page);
+  assert(runtime.next_download_timer);
+  const int partial = reads;
+  activate_page(grid, visible = &empty);
+  assert(!runtime.next_download_timer && !runtime.cache_write_timer && timers == 0);
+  assert(drain_background_queue() == 0 && reads == partial);
+  for (auto *widget : widgets) assert(!widget->source && widget->hidden);
+  reset_image_pool(grid);
+  while (!widgets.empty()) lv_obj_del(widgets.back());
+  assets.cached = false;
+}
+
 void retry_and_shutdown(const GridConfig &grid) {
   lv_obj_t page, first{&page}, second{&page};
   BtnSlot a{&first}, b{&second};
@@ -179,5 +251,6 @@ int main() {
   switch_pages(grid);
   native_rebind(grid);
   deferred_loads(grid);
+  mixed_loads_and_navigation(grid);
   retry_and_shutdown(grid);
 }

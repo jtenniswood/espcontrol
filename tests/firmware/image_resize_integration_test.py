@@ -12,7 +12,7 @@ implementation = (component / "image_decoder.cpp").read_text().split("DownloadBu
 implementation = re.sub(r"^#include.*\n", "", implementation, flags=re.M)
 artwork_implementation = (component / "artwork_image.cpp").read_text()
 resize_geometry = artwork_implementation.split(
-    "size_t ArtworkImage::resize_(int width_in, int height_in) {", 1)[1].split("  size_t new_size", 1)[0]
+    "size_t ArtworkImage::resize_(int width_in, int height_in, bool initialize) {", 1)[1].split("  size_t new_size", 1)[0]
 fit_background = "\n".join(re.findall(
     r"^(?:void|bool) ArtworkImage::(?:initialize_decode_buffer_|set_fit_background_color|fill_fit_background_)\([^)]*\) \{\n.*?^\}",
     artwork_implementation, re.M | re.S))

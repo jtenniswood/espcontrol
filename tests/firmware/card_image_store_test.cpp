@@ -589,6 +589,24 @@ CardImageInfo upload(TestCardImageStore &store, size_t size = 1024) {
   return info;
 }
 
+void test_split_jpeg_markers_and_checksum() {
+  flash.reset();
+  TestCardImageStore store;
+  const auto bytes = jpeg_bytes(45061);
+  CardImageUpload upload;
+  expect(store.begin_upload(bytes.size(), upload) == ESP_OK, "reserve a multi-chunk upload");
+  for (size_t length : {1, 4095, 40964, 1}) {
+    expect(store.write_upload(upload, bytes.data() + upload.written, length) == ESP_OK, "write a JPEG chunk");
+  }
+  CardImageInfo image;
+  expect(store.commit_upload(upload, image) == ESP_OK, "split JPEG markers should be recognized");
+  // Standard CRC-32 of this fixture, computed independently of the ROM stub.
+  expect(image.crc32 == 0x5686FA3Cu, "the stored checksum must remain compatible with earlier firmware");
+  TestCardImageStore rebooted;
+  CardImageInfo found;
+  expect(rebooted.find(image.id, found) && found.crc32 == image.crc32, "verify in different-sized chunks at boot");
+}
+
 void test_overlapping_uploads_reserve_distinct_flash_spans() {
   flash.reset();
   TestCardImageStore store;
@@ -1037,6 +1055,38 @@ void test_cache_releases_ram_on_store_destruction() {
   expect(heap_caps_outstanding_allocations == before, "store destruction must release decoded RAM caches");
 }
 
+void test_full_grid_reuses_flash_and_ram_together() {
+  flash.reset();
+  TestCardImageStore store;
+  // Five frames fit in the flash region, sixteen in PSRAM. The grid fits
+  // across both tiers, but not if PSRAM retains every flash-backed copy.
+  constexpr uint16_t side = 220;
+  std::vector<CardImageInfo> images;
+  std::vector<uint8_t> pixels(side * side * 2);
+  for (int i = 0; i < 20; ++i) {
+    const auto image = upload(store);
+    images.push_back(image);
+    std::fill(pixels.begin(), pixels.end(), i);
+    expect(store.write_rgb565_cache(image.id, image.crc32, side, side, pixels.data(), pixels.size()) == ESP_OK,
+           "full grid fits across flash and RAM");
+  }
+  const size_t writes = flash.writes, erases = flash.erases;
+  for (int pass = 0; pass < 3; ++pass) {
+    size_t hits = 0;
+    for (size_t position = 0; position < images.size(); ++position) {
+      const size_t i = pass == 1 ? images.size() - 1 - position : position;
+      const auto &image = images[i];
+      if (!store.read_rgb565_cache(image.id, image.crc32, side, side, pixels.data(), pixels.size())) continue;
+      expect(std::all_of(pixels.begin(), pixels.end(), [i](uint8_t byte) { return byte == i; }),
+             "cache hit must return the correct frame");
+      ++hits;
+    }
+    std::cout << "Full grid cache hits: " << hits << "/" << images.size() << '\n';
+    expect(hits == images.size(), "loading a flash-backed frame must not displace a RAM-only frame");
+  }
+  expect(flash.writes == writes && flash.erases == erases, "warm grid navigation should not touch flash contents");
+}
+
 void test_cache_requires_its_source_image() {
   flash.reset();
   TestCardImageStore store;
@@ -1239,6 +1289,7 @@ int main() {
   test_card_asset_service_stages_every_indexed_image();
   test_card_asset_service_retries_restore_recovery_without_pending_delete();
   test_card_asset_service_rolls_back_abandoned_restore();
+  test_split_jpeg_markers_and_checksum();
   test_overlapping_uploads_reserve_distinct_flash_spans();
   test_upload_survives_reboot_and_rename();
   test_interrupted_upload_is_reclaimed();
@@ -1257,6 +1308,7 @@ int main() {
   test_corrupt_image_payload_is_rejected();
   test_cache_is_confined_to_disposable_region();
   test_cache_overflow_does_not_churn_flash();
+  test_full_grid_reuses_flash_and_ram_together();
   test_cache_releases_ram_on_store_destruction();
   test_cache_requires_its_source_image();
   test_upload_evicts_cache_when_index_is_full();

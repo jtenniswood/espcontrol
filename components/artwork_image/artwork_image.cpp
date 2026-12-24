@@ -713,7 +713,7 @@ void ArtworkImage::release() {
   this->cleanup_retired_buffers_(true);
 }
 
-size_t ArtworkImage::resize_(int width_in, int height_in) {
+size_t ArtworkImage::resize_(int width_in, int height_in, bool initialize) {
   int width = this->fixed_width_;
   int height = this->fixed_height_;
   int content_width = width;
@@ -759,7 +759,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
       this->decode_content_height_ = content_height;
       this->decode_offset_x_ = offset_x;
       this->decode_offset_y_ = offset_y;
-      this->initialize_decode_buffer_();
+      if (initialize) this->initialize_decode_buffer_();
       if (geometry_changed) ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
                width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
       return new_size;
@@ -788,7 +788,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
   this->decode_content_height_ = content_height;
   this->decode_offset_x_ = offset_x;
   this->decode_offset_y_ = offset_y;
-  this->initialize_decode_buffer_();
+  if (initialize) this->initialize_decode_buffer_();
   ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
            width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
   return new_size;
@@ -963,13 +963,15 @@ bool ArtworkImage::request_update_rgb565_frame(
     const std::string &source_key, int width, int height,
     const std::function<bool(uint8_t *, size_t)> &loader) {
   if (source_key.empty() || width <= 0 || height <= 0 || !loader || this->is_busy_() ||
-      this->type_ != ImageType::IMAGE_TYPE_RGB565) {
+      this->type_ != ImageType::IMAGE_TYPE_RGB565 || this->get_bpp() != 16 ||
+      (!this->is_auto_resize_() && (width != this->fixed_width_ || height != this->fixed_height_))) {
     return false;
   }
   this->last_http_status_ = 0;
   this->last_error_was_ha_media_proxy_ = false;
-  this->url_ = source_key;
-  size_t size = this->resize_(width, height);
+  // The cache loader fills the entire frame. Avoid clearing the same PSRAM
+  // bytes first, and publish neither the pixels nor their key on a failed read.
+  const size_t size = this->resize_(width, height, false);
   if (size == 0 || this->decode_buffer_ == nullptr || !loader(this->decode_buffer_, size)) {
     this->discard_decode_buffer_();
     return false;
@@ -978,7 +980,7 @@ bool ArtworkImage::request_update_rgb565_frame(
     this->discard_decode_buffer_();
     return false;
   }
-  ESP_LOGI(TAG, "Loaded cached RGB565 frame: %dx%d (%zu bytes)", width, height, size);
+  this->url_ = source_key;
   this->download_finished_callback_.call(true);
   return true;
 }

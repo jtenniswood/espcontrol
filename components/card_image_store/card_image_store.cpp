@@ -170,14 +170,6 @@ std::string CardImageStore::normalize_name(const std::string &value) {
   return out;
 }
 
-uint32_t CardImageStore::crc32_update_(uint32_t crc, const uint8_t *data, size_t size) {
-  for (size_t i = 0; i < size; i++) {
-    crc ^= data[i];
-    for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ ((crc & 1) ? 0xEDB88320u : 0u);
-  }
-  return crc;
-}
-
 bool CardImageStore::read_header_(size_t offset, CardImageHeader &header) {
   const esp_partition_t *partition = this->partition_();
   if (partition == nullptr || offset + sizeof(header) > partition->size) return false;
@@ -210,18 +202,18 @@ bool CardImageStore::cache_header_valid_(const CardImageCacheHeader &header, siz
 
 bool CardImageStore::verify_record_(const CardImageHeader &header, size_t offset) {
   uint8_t buffer[1024];
-  uint32_t crc = 0xFFFFFFFFu;
+  uint32_t crc = 0;
   size_t remaining = header.size;
   size_t position = 0;
   while (remaining > 0) {
     size_t count = std::min(remaining, sizeof(buffer));
     if (esp_partition_read(this->partition_(), offset + sizeof(CardImageHeader) + position,
                            buffer, count) != ESP_OK) return false;
-    crc = crc32_update_(crc, buffer, count);
+    crc = esp_rom_crc32_le(crc, buffer, count);
     position += count;
     remaining -= count;
   }
-  return (crc ^ 0xFFFFFFFFu) == header.crc32;
+  return crc == header.crc32;
 }
 
 CardImageInfo CardImageStore::info_from_header_(const CardImageHeader &header, size_t offset) const {
@@ -292,11 +284,10 @@ bool CardImageStore::read_index_slot_(size_t slot, CardImageIndexHeader &header,
     }
     payload = reinterpret_cast<const uint8_t *>(offsets.data());
   }
-  uint32_t crc = 0xFFFFFFFFu;
-  crc = crc32_update_(crc, reinterpret_cast<const uint8_t *>(&header.generation), sizeof(header.generation));
-  crc = crc32_update_(crc, reinterpret_cast<const uint8_t *>(&header.count), sizeof(header.count));
-  if (payload_size > 0) crc = crc32_update_(crc, payload, payload_size);
-  return (crc ^ 0xFFFFFFFFu) == header.crc32;
+  uint32_t crc = esp_rom_crc32_le(0, reinterpret_cast<const uint8_t *>(&header.generation), sizeof(header.generation));
+  crc = esp_rom_crc32_le(crc, reinterpret_cast<const uint8_t *>(&header.count), sizeof(header.count));
+  if (payload_size > 0) crc = esp_rom_crc32_le(crc, payload, payload_size);
+  return crc == header.crc32;
 }
 
 bool CardImageStore::load_index_() {
@@ -438,14 +429,13 @@ bool CardImageStore::persist_index_(int name_override_index,
     memset(entries[stored].name, 0, sizeof(entries[stored].name));
     stored++;
   }
-  uint32_t crc = 0xFFFFFFFFu;
-  crc = crc32_update_(crc, reinterpret_cast<const uint8_t *>(&header->generation), sizeof(header->generation));
-  crc = crc32_update_(crc, reinterpret_cast<const uint8_t *>(&header->count), sizeof(header->count));
+  uint32_t crc = esp_rom_crc32_le(0, reinterpret_cast<const uint8_t *>(&header->generation), sizeof(header->generation));
+  crc = esp_rom_crc32_le(crc, reinterpret_cast<const uint8_t *>(&header->count), sizeof(header->count));
   if (entry_count > 0) {
-    crc = crc32_update_(crc, reinterpret_cast<const uint8_t *>(entries),
-                        entry_count * sizeof(CardImageIndexEntry));
+    crc = esp_rom_crc32_le(crc, reinterpret_cast<const uint8_t *>(entries),
+                           entry_count * sizeof(CardImageIndexEntry));
   }
-  header->crc32 = crc ^ 0xFFFFFFFFu;
+  header->crc32 = crc;
 
   size_t offset = this->index_slot_offset_(slot);
   esp_err_t err = esp_partition_erase_range(partition, offset, CARD_IMAGE_FLASH_SECTOR_SIZE);
@@ -675,15 +665,15 @@ esp_err_t CardImageStore::write_upload(CardImageUpload &upload, const uint8_t *d
   LockGuard lock(this);
   if (!this->upload_reserved_(upload)) return ESP_ERR_INVALID_STATE;
   if (data == nullptr || size == 0 || upload.written + size > upload.size) return ESP_ERR_INVALID_ARG;
-  for (size_t i = 0; i < size; i++) {
-    if (upload.written + i < 2) upload.first_bytes[upload.written + i] = data[i];
-    upload.last_bytes[0] = upload.last_bytes[1];
-    upload.last_bytes[1] = data[i];
-  }
   esp_err_t err = esp_partition_write(this->partition_(),
       upload.offset + sizeof(CardImageHeader) + upload.written, data, size);
   if (err != ESP_OK) return err;
-  upload.crc32 = crc32_update_(upload.crc32, data, size);
+  // The JPEG markers can straddle chunks, including single-byte writes.
+  for (size_t i = 0; i < size && upload.written + i < 2; ++i)
+    upload.first_bytes[upload.written + i] = data[i];
+  upload.last_bytes[0] = size > 1 ? data[size - 2] : upload.last_bytes[1];
+  upload.last_bytes[1] = data[size - 1];
+  upload.crc32 = esp_rom_crc32_le(upload.crc32, data, size);
   upload.written += size;
   return ESP_OK;
 }
@@ -718,7 +708,7 @@ esp_err_t CardImageStore::commit_upload(CardImageUpload &upload, CardImageInfo &
   header.magic = CARD_IMAGE_MAGIC;
   header.version = CARD_IMAGE_FORMAT_VERSION;
   header.size = upload.size;
-  header.crc32 = upload.crc32 ^ 0xFFFFFFFFu;
+  header.crc32 = upload.crc32;
   strlcpy(header.id, upload.id.c_str(), sizeof(header.id));
   strlcpy(header.name, upload.id.c_str(), sizeof(header.name));
   esp_err_t err = esp_partition_write(this->partition_(), upload.offset, &header, sizeof(header));
@@ -796,10 +786,18 @@ bool CardImageStore::remember_rgb565_cache_(const std::string &id, uint32_t sour
   }
   while (!this->ram_caches_.empty() &&
          this->ram_cache_bytes_ + size > CARD_IMAGE_RAM_CACHE_MAX_BYTES) {
-    auto oldest = std::min_element(this->ram_caches_.begin(), this->ram_caches_.end(),
-                                   [](const auto &a, const auto &b) {
-                                     return a.last_used < b.last_used;
-                                   });
+    // A second copy of a flash frame is optional. Never evict the only
+    // decoded copy of another picture for it, or scan through a full grid
+    // swapping duplicate frames into and out of PSRAM on every visit.
+    if (this->find_cache_index_(id, source_crc32, width, height) >= 0) return false;
+    auto oldest = this->ram_caches_.begin();
+    for (auto it = this->ram_caches_.begin(); it != this->ram_caches_.end(); ++it) {
+      if (this->find_cache_index_(it->id, it->source_crc32, it->width, it->height) >= 0) {
+        oldest = it;
+        break;
+      }
+      if (it->last_used < oldest->last_used) oldest = it;
+    }
     this->ram_cache_bytes_ -= oldest->size;
     heap_caps_free(oldest->data);
     this->ram_caches_.erase(oldest);

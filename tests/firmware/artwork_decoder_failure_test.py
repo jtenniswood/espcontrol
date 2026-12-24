@@ -9,8 +9,9 @@ root = Path(__file__).resolve().parents[2]
 component = root / "components/artwork_image"
 implementation = (component / "artwork_image.cpp").read_text()
 methods = []
-for name in ("create_decoder_", "decode_buffered_data_", "resize_"):
-    match = re.search(rf"^(?:bool|size_t) ArtworkImage::{name}\(.*?^\}}", implementation, re.M | re.S)
+for name in ("create_decoder_", "decode_buffered_data_", "resize_", "discard_decode_buffer_",
+             "request_update_rgb565_frame"):
+    match = re.search(rf"^(?:bool|size_t|void) ArtworkImage::{name}\(.*?^\}}", implementation, re.M | re.S)
     assert match, name
     methods.append(match[0])
 errors = re.search(r"enum DecodeError : int \{.*?\};",
@@ -27,7 +28,9 @@ source = r'''
 #include <cstdlib>
 #include <cstring>
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <string>
 #include <vector>
 #include "image_pipeline_policy.h"
 #include "transfer_observer.h"
@@ -65,9 +68,16 @@ struct DownloadBuffer {
   void read(size_t count) { assert(count <= unread()); offset += count; }
 };
 enum class ImageResizeMode { FIT, COVER };
+enum class ImageType { IMAGE_TYPE_RGB565 };
 struct Allocator {
   bool fail = true;
-  uint8_t* allocate(size_t size) { return fail ? nullptr : static_cast<uint8_t*>(calloc(size, 1)); }
+  uint8_t* allocate(size_t size) {
+    if (fail) return nullptr;
+    auto* data = static_cast<uint8_t*>(malloc(size));
+    assert(data);
+    memset(data, 0xa5, size);
+    return data;
+  }
   void deallocate(uint8_t* data, size_t) { free(data); }
   size_t get_max_free_block_size() { return 0; }
 };
@@ -91,9 +101,32 @@ struct ArtworkImage {
   size_t get_decode_buffer_size_() const { return get_buffer_size_(decode_buffer_width_, decode_buffer_height_); }
   size_t retired_buffer_bytes_() const { return 0; }
   void cleanup_retired_buffers_(bool) { retired_buffers_.clear(); }
-  void initialize_decode_buffer_() {}
+  size_t cleared = 0;
+  void initialize_decode_buffer_() {
+    cleared += get_decode_buffer_size_();
+    memset(decode_buffer_, 0, get_decode_buffer_size_());
+  }
+  ImageType type_ = ImageType::IMAGE_TYPE_RGB565;
+  int get_bpp() const { return 16; }
+  int last_http_status_ = 0;
+  bool last_error_was_ha_media_proxy_ = false;
+  std::string url_;
+  std::vector<uint8_t> displayed;
+  struct Finished {
+    int calls = 0;
+    void call(bool cached) { assert(cached); ++calls; }
+  } download_finished_callback_;
+  bool is_busy_() const { return decoder_ != nullptr; }
+  void discard_decode_buffer_();
+  bool promote_decode_buffer_() {
+    displayed.assign(decode_buffer_, decode_buffer_ + get_decode_buffer_size_());
+    discard_decode_buffer_();
+    return true;
+  }
+  bool request_update_rgb565_frame(const std::string &, int, int,
+                                   const std::function<bool(uint8_t *, size_t)> &);
   void suspend_hidden_animations_() {}
-  size_t resize_(int, int);
+  size_t resize_(int, int, bool initialize = true);
   bool create_decoder_(ImageFormat, size_t);
   bool decode_buffered_data_();
 };
@@ -112,6 +145,34 @@ struct JpegDecoder {
 ''' + jpeg[0] + r'''
 }
 int main() {
+  {
+    ArtworkImage image;
+    image.allocator_.fail = false;
+    auto complete = [](uint8_t* data, size_t size) {
+      assert(size == 2048 && data[0] == 0xa5 && data[size - 1] == 0xa5);
+      memset(data, 0x2a, size);
+      return true;
+    };
+    assert(image.request_update_rgb565_frame("first", 32, 32, complete));
+    assert(image.cleared == 0 && image.displayed == std::vector<uint8_t>(2048, 0x2a));
+    // Ordinary decoders must still get a cleared buffer. Reusing that
+    // allocation for a cache read must skip a second clear.
+    assert(image.resize_(32, 32) == 2048 && image.cleared == 2048);
+    assert(image.decode_buffer_[0] == 0 && image.decode_buffer_[2047] == 0);
+    memset(image.decode_buffer_, 0xc7, 2048);
+    auto partial = [](uint8_t* data, size_t size) {
+      assert(data[0] == 0xc7 && data[size - 1] == 0xc7);
+      memset(data, 0xff, size / 2);
+      return false;
+    };
+    assert(!image.request_update_rgb565_frame("partial", 32, 32, partial));
+    assert(image.cleared == 2048 && !image.decode_buffer_);
+    assert(!image.request_update_rgb565_frame("wrong size", 32, 31, complete));
+    image.allocator_.fail = true;
+    assert(!image.request_update_rgb565_frame("allocation failure", 32, 32, complete));
+    assert(image.url_ == "first" && image.download_finished_callback_.calls == 1);
+    assert(image.displayed == std::vector<uint8_t>(2048, 0x2a));
+  }
   {
     uint8_t data[8]{};
     s3::JpegDecoder jpeg;

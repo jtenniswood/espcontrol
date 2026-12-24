@@ -88,15 +88,14 @@ class Controller {
     return valid(index) && resources_[index].binding_count > 0;
   }
 
-  RequestAction request(size_t index) {
+  RequestAction request(size_t index, bool defer = false) {
     if (!valid(index)) return RequestAction::NONE;
     ResourceState &candidate = resources_[index];
     if (!candidate.active || candidate.width <= 0 || candidate.height <= 0 ||
         candidate.download_active) {
       return RequestAction::NONE;
     }
-    if (active_download_ != NO_RESOURCE &&
-        active_download_ != static_cast<int>(index)) {
+    if (defer || active_download_ != NO_RESOURCE) {
       candidate.download_queued = true;
       return RequestAction::QUEUE;
     }
@@ -114,7 +113,7 @@ class Controller {
     finished.download_active = false;
     finished.download_queued = false;
     if (active_download_ == static_cast<int>(index)) active_download_ = NO_RESOURCE;
-    return next_queued(static_cast<int>(index));
+    return next_queued();
   }
 
   void mark_ready(size_t index, bool cached) {
@@ -155,15 +154,20 @@ class Controller {
     if (valid(index)) resources_[index].retry_deadline_ms = 0;
   }
 
-  int next_queued(int excluded = NO_RESOURCE) const {
+  int next_queued() const {
     for (size_t index = 0; index < capacity_; index++) {
       const ResourceState &candidate = resources_[index];
-      if (candidate.active && candidate.download_queued &&
-          static_cast<int>(index) != excluded) {
+      if (candidate.active && candidate.download_queued) {
         return static_cast<int>(index);
       }
     }
     return NO_RESOURCE;
+  }
+
+  bool has_pending_cache_write() const {
+    for (size_t index = 0; index < capacity_; ++index)
+      if (resources_[index].cache_write_pending) return true;
+    return false;
   }
 
   void mark_cache_written(size_t index) {
