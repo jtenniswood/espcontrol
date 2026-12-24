@@ -177,7 +177,7 @@ inline void power_flow_layout_status() {
   // forcing synchronous layout would deepen the formerly exhausted draw stack.
   const int cx = ui.status_center.x, cy = ui.status_center.y;
   constexpr int pad_y = 6;
-  int pad_x = ui.status_max_width < 150 ? 8 : 12;
+  int pad_x = ui.status_max_width < 150 ? 6 : 12;
   const int width = ui.status_max_width;
   lv_point_t text;
   // Choose the final width before wrapping; shrinking to an already-wrapped
