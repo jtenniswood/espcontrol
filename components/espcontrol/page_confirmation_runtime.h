@@ -171,10 +171,11 @@ class PageConfirmationRuntime final : public PageRuntimeResources {
     record_.sent = true;
     dispatching_ = true;
     PageCardTap event{plan.source};
-    if (tap && active_.card_tap_events()) event.direction(graph_, config.entity, plan.action);
+    const bool report = tap && active_.card_tap_events() && !plan.source.remote;
+    if (report) event.direction(graph_, config.entity, plan.action);
     const bool sent = port_.send(plan.action, config);
     dispatching_ = false;
-    if (sent && tap) *tap = event;
+    if (sent && report && plan.connection == graph_.connection_generation()) *tap = event;
     if (sent)
       ++sent_;
     else

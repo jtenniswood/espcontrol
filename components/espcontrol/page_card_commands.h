@@ -146,7 +146,8 @@ class PageCardCommands final : public PageRuntimeResources {
         }
       }
     }
-    Pending next{origin, kind, local(kind) ? 0 : pressed_connection, true, {}, activation_};
+    // Local commands still run offline. Only their optional event is session-bound.
+    Pending next{origin, kind, pressed_connection, true, {}, activation_};
     return enqueue(next);
   }
   bool request_percent(PageBindingToken origin, uint32_t connection, int percent) {
@@ -262,9 +263,13 @@ class PageCardCommands final : public PageRuntimeResources {
     config.type = active_.field(*card, CardField::TYPE);
     config.precision = active_.field(*card, CardField::PRECISION);
     config.options = active_.field(*card, CardField::OPTIONS);
+    // Drop continuous writes and remote activations before consulting entity state.
+    using K = PageCardCommandKind;
+    const bool report = tap && active_.card_tap_events() && !pending.origin.remote &&
+        pending.kind != K::MEDIA_SEEK && pending.kind != K::PERCENT &&
+        pending.kind != K::NUMBER && pending.kind != K::TEMPERATURE;
     PageCardTap event{pending.origin};
-    if (tap && active_.card_tap_events()) {
-      using K = PageCardCommandKind;
+    if (report) {
       switch (pending.kind) {
         case K::TOGGLE:
         case K::SLIDER_TOGGLE:
@@ -297,10 +302,8 @@ class PageCardCommands final : public PageRuntimeResources {
       ++failed_;
       return PageCardCommandResult::FAILED;
     }
-    // Only discrete commands count. Slider writes and seeks are continuous.
-    if (tap && pending.kind != PageCardCommandKind::MEDIA_SEEK &&
-        pending.kind != PageCardCommandKind::PERCENT && pending.kind != PageCardCommandKind::NUMBER &&
-        pending.kind != PageCardCommandKind::TEMPERATURE)
+    // Dispatch may synchronously rebind the scene or reconnect Home Assistant.
+    if (report && pending.activation == activation_ && pending.connection == graph_.connection_generation())
       *tap = event;
     ++dispatched_;
     return PageCardCommandResult::DISPATCHED;

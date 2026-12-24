@@ -40,7 +40,7 @@ void* lv_realloc_core(void* p,size_t n) { return std::realloc(p,n); }
 void lv_mem_monitor_core(lv_mem_monitor_t* p) { *p={}; }
 lv_result_t lv_mem_test_core() { return LV_RESULT_OK; }
 }
-static bool locked=false, api=true;
+static bool locked=false, api=true, reconnect_on_send=false;
 static size_t sends=0;
 static std::string sent_service,sent_entity;
 bool ha_api_available() { return api; }
@@ -52,6 +52,7 @@ namespace esphome::api {
 struct HomeassistantActionRequest { std::string service; std::map<std::string,std::string> fields; };
 }
 bool ha_send_entity_action(const std::string& entity,const char* service) {
+  if (reconnect_on_send) ++connection;
   ++sends; sent_entity=entity; sent_service=service; return online && api;
 }
 bool ha_send_entity_action(const std::string& entity,const char* service,const char*,const char*) {
@@ -319,7 +320,7 @@ struct Platform : PageNativeScenePlatform {
   }
   bool shown{true},input{true},critical_active{false},settings{false}; size_t chrome_updates{0}; PageId page{NO_PAGE};
   bool dimmed{false}, screen_off{false};
-  void send_card_tap(const PageStore& store, PageCardTap t) override { ha_send_card_tap(store,t,"hall"); }
+  void send_card_tap(const PageStore& store, const PageCardTap& t) override { ha_send_card_tap(store,t,"hall"); }
   bool grid_active() const override { return shown; }
   bool grid_dimmed() const override { return dimmed; }
   bool grid_screen_off() const override { return screen_off; }
@@ -725,6 +726,11 @@ void buffered_grid_taps() {
 }
 
 template<size_t Profile> void card_tap_events() {
+  PageCardTapId id;
+  assert(id.parse("a=1,tid=%33123456789abcde%66,b=2") && id.view()=="card_3123456789abcdef");
+  for (const auto bad : {"tid=123", "tid=3123456789abcdeF", "tid=3123456789abcde%6",
+                         "tid=3123456789abcdef0", "xtid=3123456789abcdef", "tid=3123456789abcde%00"})
+    assert(!id.parse(bad));
   using Panel = ProfileHarness<Profile>;
   const auto& profile=Panel::limits;
   const auto make=[&](bool enabled) {
@@ -771,6 +777,11 @@ template<size_t Profile> void card_tap_events() {
     click(h.widgets[0].button);h.scene->loop();h.scene->loop();
     assert(taps.size()==1 && taps.back().at("interaction")=="toggle");
     assert(!taps.back().count("previous_state") && !taps.back().count("requested_state"));
+    const auto before = sends;
+    reconnect_on_send=true;
+    click(h.widgets[0].button);h.scene->loop();h.scene->loop();
+    reconnect_on_send=false;
+    assert(sends==before+1 && taps.size()==1);
   }
   taps.clear();
   {
@@ -799,6 +810,18 @@ template<size_t Profile> void card_tap_events() {
     click(h.widgets[0].button);h.scene->loop();h.scene->loop();
     assert(sends==before+1 && sent_service=="esphome.push_button_pressed");
     assert(taps.size()==1 && taps.back().at("card_type")=="push" && taps.back().at("interaction")=="press" && !taps.back().count("requested_state") && !taps.back().count("entity_id"));
+  }
+  taps.clear();
+  {
+    Panel h;
+    Document doc(profile,"number.room;Level;Auto;Auto;;;slider;;","1,2,3,4,5,6,7,8,9",
+      "internal.scene;Local;Auto;Auto;local;;action;;tid=5123456789abcdef",nullptr,"Rooms",true);
+    h.apply(doc);h.scene->loop();
+    const auto before=sends;
+    click(h.widgets[0].button);h.scene->loop();
+    assert(sends==before+1 && taps.size()==1 && !taps.back().count("entity_id"));
+    click(h.widgets[0].button);++connection;h.scene->loop();
+    assert(sends==before+2 && taps.size()==1);
   }
   taps.clear();
 }
