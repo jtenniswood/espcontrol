@@ -64,9 +64,12 @@ void check_runtime_pages(const PageStore &store) {
     }
     assert(store.runtime_page(card) == expected);
     assert(store.runtime_card(card) == (expected == NO_PAGE ? nullptr : store.card(card)));
+    assert(store.runtime_card({store.generation(), card}) == store.runtime_card(card));
+    assert(!store.runtime_card({store.generation() + 1, card}));
   }
   assert(store.runtime_page(store.card_count()) == NO_PAGE);
   assert(store.runtime_page(NO_CARD) == NO_PAGE);
+  assert(!store.runtime_card(store.card_count()) && !store.runtime_card(NO_CARD));
 }
 void equal_store(const PageStore &left, const PageStore &right) {
   check_runtime_pages(left);
@@ -290,6 +293,7 @@ void retained_off_grid_subpage_cards() {
     const auto document = wire(records);
     Arena arena(16384), scratch; PageStore store;
     assert(stage(document, limits, arena, scratch, store) == PageStoreStatus::OK);
+    check_runtime_pages(store);
     assert(store.page(1)->navigable && !store.page(2)->navigable);
     const CardId hidden_folder = store.page(1)->first_card + limits.slot_count - 1;
     assert(!store.runtime_card(hidden_folder) && store.card(hidden_folder)->target == NO_PAGE);
@@ -304,6 +308,7 @@ void retained_off_grid_subpage_cards() {
     const auto reordered = wire(records);
     Arena reordered_arena(arena.size()); PageStore visible_store;
     assert(stage(reordered, limits, reordered_arena, scratch, visible_store) == PageStoreStatus::OK);
+    check_runtime_pages(visible_store);
     assert(visible_store.page(1)->runtime_card_count == 1 && visible_store.page(2)->navigable);
     assert(visible_store.runtime_card(hidden_folder) && visible_store.card(hidden_folder)->target == 2);
     assert(visible_store.runtime_card(visible_store.page(2)->first_card));
@@ -383,30 +388,36 @@ void hostile_and_bounds() {
 void empty_pages_share_the_next_card_offset() {
   const auto &limits = DEVICE_UI_PROFILES[0];
   const std::string folder = ";Room;Auto;Auto;;;subpage;;";
+  const std::string light = "light.room;Room;Auto;Auto;;;light_switch;;";
   const std::string child = "B,1|light.room:Room:Auto:Auto:::light_switch";
-  Bytes source(8192);
-  PanelConfigWriter writer(source.data(), source.size());
-  assert(writer.begin() == PanelConfigStatus::OK);
-  assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),
-      std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
-  for (uint8_t slot = 1; slot <= 5; ++slot) {
-    assert(writer.append_button(slot, reinterpret_cast<const uint8_t *>(folder.data()), folder.size()) ==
-           PanelConfigStatus::OK);
-    if (slot == 3 || slot == 5)
-      assert(writer.append_subpage(slot, reinterpret_cast<const uint8_t *>(child.data()), child.size()) ==
+  // A stored page behind a non-folder creates a gap. The next visible
+  // page must not extend the direct lookup range through the hidden card.
+  for (bool dormant : {false, true}) {
+    Bytes source(8192);
+    PanelConfigWriter writer(source.data(), source.size());
+    assert(writer.begin() == PanelConfigStatus::OK);
+    assert(writer.append_device_profile(reinterpret_cast<const uint8_t *>(limits.device_profile),
+        std::strlen(limits.device_profile)) == PanelConfigStatus::OK);
+    for (uint8_t slot = 1; slot <= 5; ++slot) {
+      const auto &button = dormant && slot == 3 ? light : folder;
+      assert(writer.append_button(slot, reinterpret_cast<const uint8_t *>(button.data()), button.size()) ==
              PanelConfigStatus::OK);
+      if (slot == 3 || slot == 5)
+        assert(writer.append_subpage(slot, reinterpret_cast<const uint8_t *>(child.data()), child.size()) ==
+               PanelConfigStatus::OK);
+    }
+    size_t size = 0;
+    assert(writer.finish(&size) == PanelConfigStatus::OK);
+    source.resize(size);
+    parity(source, limits);
+    Arena arena(16384), scratch;
+    PageStore store;
+    check_runtime_pages(store);
+    const auto v2 = imported(source);
+    assert(stage(v2, limits, arena, scratch, store) == PageStoreStatus::OK);
+    assert(store.runtime_page(limits.slot_count) == (dormant ? NO_PAGE : 3));
+    assert(store.runtime_page(limits.slot_count + 1) == 5);
   }
-  size_t size = 0;
-  assert(writer.finish(&size) == PanelConfigStatus::OK);
-  source.resize(size);
-  parity(source, limits);
-  Arena arena(16384), scratch;
-  PageStore store;
-  check_runtime_pages(store);
-  const auto v2 = imported(source);
-  assert(stage(v2, limits, arena, scratch, store) == PageStoreStatus::OK);
-  assert(store.runtime_page(limits.slot_count) == 3);
-  assert(store.runtime_page(limits.slot_count + 1) == 5);
 }
 
 void dormant_and_owned_source() {
