@@ -9,6 +9,20 @@
 
 namespace espcontrol::pages {
 namespace {
+constexpr size_t MAX_LINEAR_CARD_LINKS = 32;
+
+// Skip the short per-card scan when the channel is definitely new. A set
+// bit can also mean a collision, so it never proves a duplicate on its own.
+struct CardChannelMask {
+  uint32_t mask{0};
+  bool mark_and_check(uint32_t channel) {
+    const uint32_t bit = uint32_t{1} << (channel % 32);
+    const bool seen = (mask & bit) != 0;
+    mask |= bit;
+    return seen;
+  }
+};
+
 struct PreparationIndex {
   PageArenaAllocator &allocator;
   size_t &bytes;
@@ -55,11 +69,20 @@ class PageEntityStateRuntime::Counter final : public PageDependencySink {
     if (!valid || card >= store.card_count() || entity.empty() ||
         !valid_name(entity) || !valid_name(attribute)) return valid = false;
     if (card != previous_card) {
-      if (previous_card != NO_CARD && card < previous_card) ordered = false;
-      previous_card = card; card_links = 0;
+      if (previous_card != NO_CARD && card < previous_card) {
+        ordered = false;
+        // A returning card can repeat any earlier link, including the first
+        // one after the order changes. Index the prefix before testing it.
+        if (!link_index && !grow_index(link_index, link_slots, count, false)) return valid = false;
+      }
+      previous_card = card;
+      card_links = 0;
+      card_channels = {};
     }
     uint32_t channel = find_pair(entity, attribute);
-    if (channel != UINT32_MAX && has_link(card, channel)) return true;
+    const auto index = channel == UINT32_MAX ? static_cast<uint32_t>(channels) : channel;
+    if ((link_index || card_channels.mark_and_check(index)) &&
+        channel != UINT32_MAX && has_link(card, channel)) return true;
     if (count >= budget.dependencies) return valid = false;
     if (channel == UINT32_MAX) {
       size_t total = names;
@@ -79,10 +102,12 @@ class PageEntityStateRuntime::Counter final : public PageDependencySink {
       ++channels; names = total;
       insert(pair_index, pair_slots, channel_hash(entity, attribute), channel);
     }
-    if (!grow(links, link_capacity, count, count + 1, budget.dependencies) ||
-        !grow_index(link_index, link_slots, count + 1, false)) return valid = false;
+    if (!grow(links, link_capacity, count, count + 1, budget.dependencies)) return valid = false;
+    if (link_index || card_links >= MAX_LINEAR_CARD_LINKS) {
+      if (!grow_index(link_index, link_slots, count + 1, false)) return valid = false;
+      insert(link_index, link_slots, dependency_link_hash(card, channel), static_cast<uint32_t>(count));
+    }
     new (links + count) Link{card, channel};
-    insert(link_index, link_slots, dependency_link_hash(card, channel), static_cast<uint32_t>(count));
     ++count;
     max_card_links = std::max(max_card_links, ++card_links);
     return true;
@@ -198,7 +223,12 @@ class PageEntityStateRuntime::Counter final : public PageDependencySink {
     return UINT32_MAX;
   }
   bool has_link(CardId card, uint32_t channel) const {
-    if (link_slots == 0) return false;
+    if (!link_index) {
+      // Ordered declarations can only repeat a link in the current card.
+      for (size_t i = count - card_links; i < count; ++i)
+        if (links[i].channel == channel) return true;
+      return false;
+    }
     size_t bucket = dependency_link_hash(card, channel) & (link_slots - 1);
     while (link_index[bucket] != UINT32_MAX) {
       const auto &link = links[link_index[bucket]];
@@ -213,6 +243,7 @@ class PageEntityStateRuntime::Counter final : public PageDependencySink {
   Pair *pairs{nullptr}; Link *links{nullptr}; NameBlock *names_head{nullptr};
   uint32_t *pair_index{nullptr}, *link_index{nullptr};
   size_t pair_capacity{0}, link_capacity{0}, pair_slots{0}, link_slots{0}, card_links{0};
+  CardChannelMask card_channels;
   CardId previous_card{NO_CARD};
 };
 
@@ -293,10 +324,14 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
      } else {
        if (card != previous_card) {
          if (previous_card != NO_CARD && card < previous_card) ordered = false;
-         previous_card = card; card_edge_begin = slot.edge_count;
+         previous_card = card;
+         card_edge_begin = slot.edge_count;
+         card_channels = {};
        }
-       for (size_t i = ordered ? card_edge_begin : 0; i < slot.edge_count; ++i)
-         if (slot.edges[i].card == card && slot.edges[i].channel == channel) return true;
+       if (!ordered || card_channels.mark_and_check(static_cast<uint32_t>(channel))) {
+         for (size_t i = ordered ? card_edge_begin : 0; i < slot.edge_count; ++i)
+           if (slot.edges[i].card == card && slot.edges[i].channel == channel) return true;
+       }
      }
      if (count >= count_limit) return valid = false;
      if (edge_lookup != nullptr) edge_lookup[edge_bucket] = static_cast<uint32_t>(slot.edge_count);
@@ -312,6 +347,7 @@ class PageEntityStateRuntime::Builder final : public PageDependencySink {
   size_t lookup_size;
   uint32_t *edge_lookup;
   size_t edge_lookup_size, card_edge_begin{0};
+  CardChannelMask card_channels;
   CardId previous_card{NO_CARD};
   bool valid{true}, ordered{true};
 };
@@ -395,7 +431,7 @@ bool PageEntityStateRuntime::prepare(const PageStore &store) {
     if (channels > 16 && !table_size(channels, lookup_size)) return fail();
     // Normal ordered card declarations need only short per-card scans. Large
     // fan-out or interleaved sources use a link index instead of quadratic work.
-    if (counter.count > 16 && (!counter.ordered || counter.max_card_links > 32) &&
+    if (counter.count > 16 && (!counter.ordered || counter.max_card_links > MAX_LINEAR_CARD_LINKS) &&
         !table_size(counter.count, edge_lookup_size)) return fail();
     size_t lookup_slots = lookup_size;
     if (!add_size(lookup_slots, edge_lookup_size)) return fail();
