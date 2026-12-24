@@ -222,9 +222,13 @@ public:
                                effective_timezone_option(config.timezone)));
     theme.temperature_unit = fahrenheit ? "°F" : "°C";
     styles_.profile(next);
-    if (!scene_.reconfigure({static_cast<uint16_t>(config.num_slots),
-                             static_cast<uint16_t>(config.cols)},
-                            theme)) {
+    // Reconfiguration can bind the new cells while LVGL still has the old
+    // column tracks. Wait for the final geometry before sizing any frames.
+    refreshing_grid_ = true;
+    const bool applied = scene_.reconfigure({static_cast<uint16_t>(config.num_slots),
+                                            static_cast<uint16_t>(config.cols)}, theme);
+    if (!applied) {
+      refreshing_grid_ = false;
       styles_.profile(previous);
       return false;
     }
@@ -240,6 +244,8 @@ public:
     for (const auto &w : bank_.widgets)
       apply_grid_card_corners(w.button, config.card_corner_radius,
                               config.continuous_card_corners);
+    refreshing_grid_ = false;
+    finish_card_backgrounds();
     return true;
   }
 
@@ -273,7 +279,7 @@ private:
     clear_card_background_image(slot);
   }
   void finish_card_backgrounds() override {
-    if (!backgrounds_pending_) return;
+    if (!backgrounds_pending_ || refreshing_grid_) return;
     backgrounds_pending_ = false;
     if (!card_asset_service()) return;
     GridConfig config{};
@@ -282,6 +288,7 @@ private:
     card_background::activate_page(config, styles_.profile().grid);
   }
   bool backgrounds_pending_{false};
+  bool refreshing_grid_{false};
   esphome::artwork_image::ArtworkImage **background_images_{nullptr};
   int background_count_{0};
   static bool valid_source(const std::array<BtnSlot, Slots> &source) {

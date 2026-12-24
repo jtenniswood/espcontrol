@@ -116,6 +116,32 @@ void native_rebind(const GridConfig &grid) {
   assert(releases == 3 && widgets.empty() && timers == 0);
 }
 
+void rotate_grid(const GridConfig &grid) {
+  lv_obj_t page, button{&page};
+  BtnSlot slot{&button};
+  visible = &page;
+  reset_image_pool(grid);
+  reads = releases = 0;
+  for (int columns : {2, 3, 2}) {
+    const int previous_reads = reads;
+    prepare_native_page();
+    clear_image(slot);
+    apply_image(slot, {"cover"});
+    // Native refresh binds shells before it swaps the LVGL grid tracks.
+    // No image should start loading against the previous orientation.
+    assert(!widgets.front()->source && reads == previous_reads);
+    button.width = (columns == 2 ? 480 : 800) / columns;
+    button.height = (columns == 2 ? 800 : 480) / (6 / columns);
+    activate_page(grid, &page);
+    const auto *image = static_cast<const Image *>(widgets.front()->source);
+    assert(image && image->width == button.width && image->height == button.height);
+    assert(image->frame.size() == static_cast<size_t>(button.width * button.height * 2));
+  }
+  assert(reads == 3 && releases == 2);
+  clear_image(slot);
+  reset_image_pool(grid);
+}
+
 void deferred_loads(const GridConfig &grid) {
   lv_obj_t page, other, first{&page}, second{&page}, third{&page}, next{&other};
   BtnSlot a{&first}, b{&second}, c{&third}, d{&next};
@@ -250,6 +276,7 @@ int main() {
   const GridConfig grid{pool, MAX_GRID_SLOTS};
   switch_pages(grid);
   native_rebind(grid);
+  rotate_grid(grid);
   deferred_loads(grid);
   mixed_loads_and_navigation(grid);
   retry_and_shutdown(grid);
