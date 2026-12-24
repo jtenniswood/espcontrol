@@ -113,12 +113,9 @@ inline void power_flow_draw_stroke(lv_event_t *event) {
 // Point buffers live until the overlay is deleted; no canvas/frame buffer/timer.
 struct PowerFlowNodes {
   lv_obj_t *nodes[4]{};
-  lv_obj_t *headings[4]{};
-  lv_obj_t *names[4]{};
   lv_obj_t *icons[4]{};
   lv_obj_t *values[4]{};
-  lv_obj_t *details[4]{};
-  lv_obj_t *detail_rows[4]{};
+  lv_obj_t *grid_arrow = nullptr, *battery_arrow = nullptr;
   lv_obj_t *soc = nullptr;
 };
 struct PowerFlowUi : PowerFlowNodes {
@@ -143,7 +140,9 @@ struct PowerFlowUi : PowerFlowNodes {
   uint8_t charge_opacity = LV_OPA_COVER;
   bool flowing = false;
   uint8_t tab = 0;
-  bool laying_out = false, battery_arrow = false;
+  int history_left = 0;
+  bool laying_out = false;
+  espcontrol::power::Status grid_status = espcontrol::power::Status::UNAVAILABLE;
   espcontrol::power::Status battery_status = espcontrol::power::Status::UNAVAILABLE;
 };
 inline PowerFlowUi &power_flow_ui() { static PowerFlowUi ui; return ui; }
@@ -181,8 +180,8 @@ inline void power_flow_style_status(lv_obj_t *label, const DisplayProfile &displ
 }
 inline void power_flow_layout_status() {
   auto &ui = power_flow_ui();
-  if (!ui.card || !ui.status || !ui.details[3] || ui.status_max_width <= 0) return;
-  const auto *font = lv_obj_get_style_text_font(ui.details[3], LV_PART_MAIN);
+  if (!ui.card || !ui.status || ui.status_max_width <= 0) return;
+  const auto *font = lv_obj_get_style_text_font(ui.status, LV_PART_MAIN);
   if (!font) return;
   // The actual path viewport, not the modal/screen, owns the center. Reserve
   // the fixed side-node envelopes even when an optional component is absent.
@@ -208,7 +207,6 @@ inline void power_flow_layout_status() {
     if (ui.status_max_height <= 0 || h <= ui.status_max_height || pad_x == pad_y) break;
     --pad_x;
   } while (true);
-  lv_obj_set_style_text_font(ui.status, font, LV_PART_MAIN);
   lv_obj_set_style_pad_all(ui.status, pad_y, LV_PART_MAIN);
   lv_obj_set_style_pad_left(ui.status, pad_x, LV_PART_MAIN);
   lv_obj_set_style_pad_right(ui.status, pad_x, LV_PART_MAIN);
@@ -342,8 +340,9 @@ inline void power_flow_layout() {
   const int node_x = diagram_content.x1 - panel_content.x1;
   const int node_y = diagram_content.y1 + top - panel_content.y1;
   if (ui.card->integrated) {
-    lv_obj_set_pos(ui.report, node_x, node_y);
-    lv_obj_set_size(ui.report, width, height);
+    const int inset = large ? 0 : layout.inset;
+    lv_obj_set_pos(ui.report, node_x + inset, node_y);
+    lv_obj_set_size(ui.report, width - 2 * inset, height - inset);
     if (ui.tab) lv_obj_update_layout(ui.report);
     power_report_refresh(true);
   }
@@ -377,32 +376,29 @@ inline void power_flow_layout() {
   // foregrounds shallow (panel children), outside the background-only native
   // mask. Their screen coordinates still come from the measured diagram.
   // The grid is already resolved above; avoid another synchronous layout pass.
+  const auto *icon_font = display_icon_font(ui.card->display);
+  // A single pictogram replaces the translated heading. Leave enough room
+  // for charge level even if the battery arrives after the first reading.
+  const int icon_h = std::max(1, std::min({diameter * 32 / 100, diameter - value_h - text_h - 18,
+                                          int(icon_font->line_height)}));
+  const int arrow_size = std::min(text_h, icon_h * 2 / 3);
   for (size_t i = 0; i < 4; ++i) {
-    for (auto *label : {ui.names[i], ui.details[i]})
-      if (text_font) lv_obj_set_style_text_font(label, text_font, LV_PART_MAIN);
-    if (value_font) lv_obj_set_style_text_font(ui.values[i], value_font, LV_PART_MAIN);
-    lv_obj_set_height(ui.names[i], text_h);
+    lv_obj_set_style_text_font(ui.values[i], value_font, LV_PART_MAIN);
     lv_obj_set_height(ui.values[i], value_h);
-    lv_obj_set_height(ui.details[i], text_h);
-    if (i == 3 && ui.battery_arrow) lv_obj_set_width(ui.details[i],text_h);
-    lv_obj_set_height(ui.detail_rows[i], text_h);
-    lv_obj_set_style_text_color(ui.details[i], lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
-    lv_obj_set_height(ui.headings[i], text_h);
-    lv_obj_set_size(lv_obj_get_parent(ui.icons[i]), text_h, text_h);
-    const auto *icon_font = display_icon_font(ui.card->display);
-    if (icon_font && icon_font->line_height)
-      apply_icon_width_compensation(ui.icons[i], 256 * text_h / icon_font->line_height);
+    auto *cell = lv_obj_get_parent(ui.icons[i]);
+    lv_obj_set_size(cell, icon_h, icon_h);
+    if (i >= 2) {
+      lv_obj_set_height(lv_obj_get_parent(cell), icon_h);
+      lv_obj_set_size(i == 2 ? ui.grid_arrow : ui.battery_arrow, arrow_size, arrow_size);
+    }
+    if (icon_font->line_height)
+      apply_icon_width_compensation(ui.icons[i], 256 * icon_h / icon_font->line_height);
     control_modal_center_tab_icon(ui.icons[i]);
-    const int this_width = diameter, this_height = diameter;
     lv_obj_set_size(ui.nodes[i], diameter, diameter);
-    const int title_width = std::max(1, diameter - text_h - 22);
-    lv_obj_set_style_max_width(ui.names[i], title_width, LV_PART_MAIN);
-    power_flow_set_visible(ui.names[i], power_flow_text_width(lv_label_get_text(ui.names[i]), text_font) <= title_width);
-    lv_obj_set_style_max_width(ui.detail_rows[i], diameter, LV_PART_MAIN);
-    lv_obj_set_style_max_width(ui.details[i], std::max(1,diameter-14), LV_PART_MAIN);
-    lv_obj_set_pos(ui.nodes[i], node_x + std::lround(geometry.nodes[i].x - this_width / 2.0),
-                    node_y + std::lround(geometry.nodes[i].y - this_height / 2.0));
+    lv_obj_set_pos(ui.nodes[i], node_x + std::lround(geometry.nodes[i].x - diameter / 2.0),
+                    node_y + std::lround(geometry.nodes[i].y - diameter / 2.0));
   }
+  lv_obj_set_style_text_font(ui.status, text_font, LV_PART_MAIN);
   if (text_font) lv_obj_set_style_text_font(ui.soc, text_font, LV_PART_MAIN);
   lv_obj_set_height(ui.soc, text_h);
   lv_obj_set_style_text_color(ui.soc, lv_color_hex(current_theme().text_muted), LV_PART_MAIN);
@@ -436,30 +432,21 @@ inline void power_flow_update_nodes(PowerFlowUi &ui, PowerCardCtx *ctx) {
     power_flow_set_visible(ui.nodes[i], !ui.tab && calc.capabilities.includes(static_cast<espcontrol::power::Node>(i)));
     power_set_text(ui.values[i], calc.nodes[i].valid()
       ? power_reading_text(calc.nodes[i]) : "—");
-    // Keep sidebar diagnostics intact; diagram invalid values use only a dash.
-    std::string detail = calc.nodes[i].valid() ? power_node_detail(calc, i) : "";
-    power_flow_set_visible(ui.detail_rows[i], i >= 2 || !calc.nodes[i].valid());
-    if (i == 3) {
-      const bool available_soc = ctx->has_soc && ctx->battery_soc.valid();
-      char soc[24] = "";
-      if (available_soc)
-        format_fixed_decimal(soc, sizeof(soc), ctx->battery_soc.value, 0);
-      if (power_set_text(ui.soc, available_soc ? std::string(soc) + "%" : "")) lv_obj_invalidate(ui.nodes[3]);
-      power_flow_set_visible(ui.soc, available_soc);
-      // Reserve a small arrow cell independent of each device's icon font.
-      const auto status = calc.battery_status;
-      const bool arrow = available_soc && calc.nodes[i].valid() &&
-          (status == espcontrol::power::Status::CHARGING || status == espcontrol::power::Status::DISCHARGING);
-      if (available_soc) detail.clear();
-      if (arrow != ui.battery_arrow || status != ui.battery_status) {
-        ui.battery_arrow = arrow;
-        ui.battery_status = status;
-        lv_obj_set_width(ui.details[i], arrow ? lv_obj_get_height(ui.details[i]) : LV_SIZE_CONTENT);
-        lv_obj_invalidate(ui.details[i]);
-      }
-    }
-    power_set_text(ui.details[i], detail);
   }
+  const bool available_soc = ctx->has_soc && ctx->battery_soc.valid();
+  char soc[24] = "";
+  if (available_soc) format_fixed_decimal(soc, sizeof(soc), ctx->battery_soc.value, 0);
+  if (power_set_text(ui.soc, available_soc ? std::string(soc) + "%" : "")) lv_obj_invalidate(ui.nodes[3]);
+  power_flow_set_visible(ui.soc, available_soc);
+
+  using espcontrol::power::Status;
+  const auto direction = [](lv_obj_t *arrow, Status &previous, Status status) {
+    if (previous != status) lv_obj_invalidate(arrow);
+    previous = status;
+    power_flow_set_visible(arrow, status != Status::IDLE && status != Status::UNAVAILABLE);
+  };
+  direction(ui.grid_arrow, ui.grid_status, calc.nodes[2].valid() ? calc.grid_status : Status::UNAVAILABLE);
+  direction(ui.battery_arrow, ui.battery_status, calc.nodes[3].valid() ? calc.battery_status : Status::UNAVAILABLE);
 }
 inline void power_flow_update(PowerCardCtx *ctx) {
   auto &ui = power_flow_ui();
@@ -524,71 +511,49 @@ inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font) {
 }
 inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
                                       PowerCardCtx *ctx, const lv_font_t *label_font) {
-  const char *names[4] = {"Solar", "Home", "Grid", "Battery"};
-  const char *icons[4] = {"Solar Power", "Home", "Transmission Tower", "Battery"};
-  for (size_t i = 0; i < 4; ++i) {
-    ui.nodes[i] = lv_obj_create(parent);
-    if (!ui.nodes[i]) return false;
-    lv_obj_remove_style_all(ui.nodes[i]);
-    lv_obj_add_event_cb(ui.nodes[i], power_ring_draw, LV_EVENT_DRAW_MAIN, nullptr);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.nodes[i], false);
-    lv_obj_set_height(ui.nodes[i], LV_SIZE_CONTENT);
-    lv_obj_set_flex_flow(ui.nodes[i], LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(ui.nodes[i], 3, LV_PART_MAIN);
-    lv_obj_set_flex_align(ui.nodes[i], LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    auto *heading = lv_obj_create(ui.nodes[i]);
-    if (!heading) return false;
-    ui.headings[i] = heading;
-    lv_obj_remove_style_all(heading);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(heading, false);
-    lv_obj_set_width(heading, lv_pct(100));
-    lv_obj_set_style_pad_column(heading, 4, LV_PART_MAIN);
-    const int line_height = label_font ? label_font->line_height : 20;
-    lv_obj_set_height(heading, line_height);
-    lv_obj_set_flex_flow(heading, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(heading, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    auto *icon_cell = lv_obj_create(heading);
-    if (!icon_cell) return false;
-    lv_obj_remove_style_all(icon_cell);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(icon_cell, false);
-    lv_obj_set_size(icon_cell, line_height, line_height);
-    const auto *icon_font = display_icon_font(ctx->display);
-    auto *icon = power_flow_label(icon_cell, icon_font);
-    if (!icon) return false;
-    ui.icons[i] = icon;
-    lv_obj_set_width(icon, LV_SIZE_CONTENT);
-    if (icon_font && icon_font->line_height)
-      apply_icon_width_compensation(icon, 256 * line_height / icon_font->line_height);
-    power_set_text(icon, find_icon(icons[i]));
-    control_modal_center_tab_icon(icon);
-    auto *name = power_flow_label(heading, label_font);
-    if (!name) return false;
-    ui.names[i] = name;
-    lv_obj_set_width(name, LV_SIZE_CONTENT);
-    power_set_text(name, espcontrol_i18n(names[i]));
-    ui.values[i] = power_flow_label(ui.nodes[i], label_font);
-    // Heading, power magnitude and activity.
-    ui.detail_rows[i] = lv_obj_create(ui.nodes[i]);
-    if (!ui.detail_rows[i]) return false;
-    lv_obj_remove_style_all(ui.detail_rows[i]);
-    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(ui.detail_rows[i], false);
-    lv_obj_set_size(ui.detail_rows[i], LV_SIZE_CONTENT, line_height);
-    lv_obj_set_flex_flow(ui.detail_rows[i], LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(ui.detail_rows[i], LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_set_style_pad_column(ui.detail_rows[i], i == 3 ? 4 : 0, LV_PART_MAIN);
-    ui.details[i] = power_flow_label(ui.detail_rows[i], label_font);
-    if (ui.details[i]) lv_obj_set_width(ui.details[i], LV_SIZE_CONTENT);
-    if (!ui.values[i] || !ui.details[i]) return false;
-    if (i == 3) {
-      lv_obj_add_event_cb(ui.details[i],power_battery_direction,LV_EVENT_DRAW_MAIN,nullptr);
-      // The whole combined third row shares the native muted text role.
-      ui.soc = power_flow_label(ui.detail_rows[i], label_font);
-      if (!ui.soc) return false;
-      lv_obj_set_width(ui.soc, LV_SIZE_CONTENT);
-      lv_obj_move_to_index(ui.soc, 0);
+  const char *icons[] = {"Solar Power", "Home", "Transmission Tower", "Battery"};
+  const auto *icon_font = display_icon_font(ctx->display);
+  if (!icon_font) return false;
+  const auto container = [](lv_obj_t *parent) {
+    auto *object = lv_obj_create(parent);
+    if (object) {
+      lv_obj_remove_style_all(object);
+      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE>(object, false);
     }
+    return object;
+  };
+  for (size_t i = 0; i < 4; ++i) {
+    auto *node = ui.nodes[i] = container(parent);
+    if (!node) return false;
+    lv_obj_add_event_cb(node, power_ring_draw, LV_EVENT_DRAW_MAIN, nullptr);
+    lv_obj_set_flex_flow(node, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(node, 3, LV_PART_MAIN);
+    lv_obj_set_flex_align(node, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    auto *row = node;
+    if (i >= 2) {
+      row = container(node);
+      if (!row) return false;
+      lv_obj_set_width(row, lv_pct(100));
+      lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+      lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    }
+    auto *cell = container(row);
+    if (!cell) return false;
+    auto *icon = ui.icons[i] = power_flow_label(cell, icon_font);
+    if (!icon) return false;
+    lv_obj_set_width(icon, LV_SIZE_CONTENT);
+    power_set_text(icon, find_icon(icons[i]));
+    if (i >= 2) {
+      auto &arrow = i == 2 ? ui.grid_arrow : ui.battery_arrow;
+      arrow = container(row);
+      if (!arrow) return false;
+      lv_obj_add_event_cb(arrow, power_node_direction, LV_EVENT_DRAW_MAIN, nullptr);
+    }
+    ui.values[i] = power_flow_label(node, label_font);
+    if (!ui.values[i]) return false;
   }
-  return true;
+  ui.soc = power_flow_label(ui.nodes[3], label_font);
+  return ui.soc != nullptr;
 }
 inline void power_flow_open(PowerCardCtx *ctx) {
   if (!ctx) return;

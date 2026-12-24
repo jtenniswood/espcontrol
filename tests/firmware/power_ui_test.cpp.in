@@ -31,6 +31,8 @@ void lv_text_get_size(lv_point_t *p,const char *s,const lv_font_t *f,int,int,int
   const int natural=std::string(s).size()*f->line_height/2;
   p->x=std::min(natural,width);p->y=std::max(1,(natural+width-1)/width)*f->line_height;
 }
+using lv_text_align_t=int;
+constexpr int LV_TEXT_ALIGN_LEFT=1,LV_TEXT_ALIGN_RIGHT=2;
 constexpr int LV_ALIGN_TOP_LEFT=0, LV_ALIGN_BOTTOM_LEFT=1, LV_ALIGN_BOTTOM_RIGHT=3, LV_TEXT_ALIGN_CENTER=0;
 constexpr int LV_OPA_TRANSP=0, LV_LAYOUT_NONE=0, LV_LAYOUT_FLEX=1, LV_LAYOUT_GRID=2, LV_FLEX_ALIGN_END=2;
 constexpr int LV_OPA_COVER=255, LV_FLEX_FLOW_COLUMN=1, LV_FLEX_FLOW_ROW=2, LV_FLEX_ALIGN_CENTER=0;
@@ -196,6 +198,13 @@ void lv_line_set_points(lv_obj_t *o,const lv_point_precise_t *p,size_t n){o->poi
 struct lv_layer_t {};
 struct lv_area_t {int x1,y1,x2,y2;};
 struct lv_draw_line_dsc_t {struct {lv_layer_t *layer=nullptr;} base;lv_point_precise_t p1{},p2{};lv_color_t color{};int width=2,opa=255;bool round_start=false,round_end=false;};
+struct lv_draw_rect_dsc_t {lv_color_t bg_color{};int bg_opa=0,radius=0;};
+std::vector<lv_area_t> panels;
+void lv_draw_rect_dsc_init(lv_draw_rect_dsc_t *d){*d={};}
+void lv_draw_rect(lv_layer_t*,const lv_draw_rect_dsc_t *d,const lv_area_t *a){
+  assert(d->radius>0&&d->bg_opa==LV_OPA_COVER);
+  panels.push_back(*a);
+}
 struct lv_draw_arc_dsc_t {lv_color_t color{};int width=2,opa=255,radius=0,start_angle=0,end_angle=0;lv_point_t center;bool rounded=false;};
 lv_layer_t test_layer;
 std::vector<lv_draw_line_dsc_t> drawn_lines;
@@ -234,6 +243,7 @@ uint32_t display_correct_color(uint32_t c,const DisplayProfile&){return c;}
 int display_main_width_percent(const DisplayProfile&){return 100;}
 const lv_font_t *display_sensor_font(const DisplayProfile&){return &sensor_font;}
 const lv_font_t *display_icon_font(const DisplayProfile&){return &icon_font;}
+const lv_font_t *display_media_title_font_or(const DisplayProfile&,const lv_font_t *f){return f;}
 const lv_font_t *display_volume_label_font(const DisplayProfile&,const lv_font_t *f){return f;}
 // @small_text_helper
 using DisplayModalProfile = espcontrol::modal::DeviceProfile;
@@ -322,7 +332,7 @@ int main() {
   label_font.line_height=35;small_font.line_height=30;
   frame.sw=480;frame.sh=800;frame.panel_w=472;frame.panel_h=750;
   power_flow_open(card);
-  assert(power_flow_ui().names[3]->font==&small_font);
+  assert(power_flow_ui().soc->font==&small_font);
 
   control_modal_force_close_active();label_font.line_height=16;small_font.line_height=12;
   // The native mask belongs only to the childless background; foregrounds
@@ -371,8 +381,8 @@ int main() {
         if(radial<0)radial=d;else assert(std::abs(d-radial)<=1);
       }
       for(size_t i=0;i<4;++i){
-        assert(ui.detail_rows[i]->max_w==ui.nodes[i]->w&&ui.details[i]->max_w<=ui.nodes[i]->w);
-        assert(ui.names[i]->max_w<ui.nodes[i]->w&&ui.details[i]->mode==LV_LABEL_LONG_CLIP);
+        assert(ui.nodes[i]->children.size()==(i==3?3:2));
+        assert(ui.icons[i]->font==&icon_font&&ui.values[i]->mode==LV_LABEL_LONG_CLIP);
       }
       for(size_t i:{0,2,3,4})assert(ui.paths[i].arc.radius==32);
     }else{
@@ -413,13 +423,12 @@ int main() {
     assert(drawn_lines.size()==2&&drawn_arcs.empty());
     assert(drawn_lines[0].p1.x==drawn_lines[0].p2.x&&drawn_lines[1].p1.y==drawn_lines[1].p2.y);
     ui.paths[0]=saved;
-    assert(ui.details[3]->color==theme.text_muted&&ui.soc->color==theme.text_muted);
-    assert(ui.details[3]->mode==LV_LABEL_LONG_CLIP);
-    assert(ui.soc->mode==LV_LABEL_LONG_CLIP);
-    assert(ui.values[3]->text=="500 W"); // normalized polarity is visible as well as caption
-    assert(ui.details[3]->text=="Charging");
-    assert(ui.detail_rows[0]->flags & LV_OBJ_FLAG_HIDDEN);
-    assert(ui.detail_rows[1]->flags & LV_OBJ_FLAG_HIDDEN);
+    assert(ui.soc->color==theme.text_muted&&ui.soc->mode==LV_LABEL_LONG_CLIP);
+    assert(ui.values[3]->text=="500 W");
+    assert(!(ui.battery_arrow->flags&LV_OBJ_FLAG_HIDDEN));
+    assert(ui.grid_arrow->flags&LV_OBJ_FLAG_HIDDEN);
+    drawn_lines.clear();send(ui.battery_arrow,LV_EVENT_DRAW_MAIN);
+    assert(drawn_lines.size()==3&&drawn_lines[1].p1.y>drawn_lines[1].p2.y);
     // Hardware regression: labels must not inherit dashboard/diagram/area draw
     // frames. Assert the actual production parent chain and resolved bounds.
     lv_area_t path_bounds;lv_obj_get_coords(ui.area,&path_bounds);
@@ -433,7 +442,7 @@ int main() {
     }
     for(auto *icon:ui.icons){
       int levels=0;for(auto *p=icon;p&&p!=ui.shell.overlay;p=p->parent)++levels;
-      assert(levels==5); // icon, icon cell, heading, node, panel
+      assert(levels==4||levels==5); // Only grid and battery need a direction row.
     }
     // Full-panel center remains authoritative with both small and large Back.
     const auto centered=[&](){
@@ -486,7 +495,7 @@ int main() {
         if(chip){
           assert(std::abs(2*ui.status->x+ui.status->w-(2*ui.area->x+ui.area->w))<=1);
           assert(std::abs(2*ui.status->y+ui.status->h-(2*ui.area->y+ui.area->h))<=1);
-          assert(ui.status->font==ui.details[3]->font);
+          assert(ui.status->font==ui.soc->font);
           assert(ui.status->color==theme.text_muted&&ui.status->bg==theme.surface_primary);
           assert(ui.status->bg_opacity==LV_OPA_COVER&&ui.status->mode==LV_LABEL_LONG_WRAP);
           assert(!(ui.status->flags&LV_OBJ_FLAG_CLICKABLE)&&ui.status->parent==ui.shell.panel);
@@ -653,12 +662,12 @@ int main() {
   // A 44px portrait gap needs wrapping space more than generous chip padding.
   {
     power_flow_open(card);auto &ui=power_flow_ui();
-    const auto *font=ui.details[3]->font;lv_font_t portrait_secondary{29};ui.details[3]->font=&portrait_secondary;
+    const auto *font=ui.status->font;lv_font_t portrait_secondary{29};ui.status->font=&portrait_secondary;
     ui.status_max_width=44;ui.status_max_height=349;
     power_set_text(ui.status,"Inconsistent readings");power_flow_layout_status();
     assert(ui.status->h<=349&&ui.status->w<=44&&ui.status->font==&portrait_secondary);
     assert(ui.status->pad_left>=6&&ui.status->pad_left<12);
-    ui.details[3]->font=font;power_flow_hide();assert(objects==0);
+    ui.status->font=font;power_flow_hide();assert(objects==0);
   }
   // Diagram presentation does not collapse model validity, alter the sidebar
   // diagnostics, or shift any reserved row when a measurement is unavailable.
@@ -674,11 +683,13 @@ int main() {
     owner->battery_soc={78,espcontrol::power::ReadingValidity::VALID};
     power_flow_update(owner);
     for(size_t i=0;i<4;++i){
-      assert(missing_ui.values[i]->text=="—"&&missing_ui.details[i]->text.empty());
+      assert(missing_ui.values[i]->text=="—");
       assert(owner->calculation.nodes[i].validity==validity);
-      assert(!(missing_ui.detail_rows[i]->flags&LV_OBJ_FLAG_HIDDEN));
+
     }
     assert(missing_ui.soc->text=="78%"&&objects==missing_objects);
+    assert(missing_ui.grid_arrow->flags&LV_OBJ_FLAG_HIDDEN);
+    assert(missing_ui.battery_arrow->flags&LV_OBJ_FLAG_HIDDEN);
   }
   power_flow_hide();
   assert(objects==0);
@@ -707,14 +718,36 @@ int main() {
   check_tabs();
   assert(view_ui.tab==1&&view_ui.area->flags&LV_OBJ_FLAG_HIDDEN);
   assert(view_ui.report->children[1]->text=="13.00 kWh");
-  drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
-  assert(drawn_lines.size()==2);
-  send(view_ui.tabs[2],LV_EVENT_PRESSED);check_tabs();
-  drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
-  assert(drawn_lines.size()==14);
+  const auto check_panels=[&](size_t expected){
+    panels.clear();drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
+    assert(panels.size()==expected);
+    lv_area_t b;lv_obj_get_coords(view_ui.report,&b);
+    for(size_t i=0;i<panels.size();++i){
+      const auto &r=panels[i];
+      assert(r.x1>=b.x1&&r.y1>=b.y1&&r.x2<=b.x2&&r.y2<=b.y2);
+      for(size_t j=0;j<i;++j){
+        const auto &s=panels[j];
+        assert(r.x1>s.x2||s.x1>r.x2||r.y1>s.y2||s.y1>r.y2);
+      }
+    }
+    for(auto *label:view_ui.report->children){
+      if(label->flags&LV_OBJ_FLAG_HIDDEN)continue;
+      lv_area_t a;lv_obj_get_coords(label,&a);
+      assert(std::any_of(panels.begin(),panels.end(),[&](const lv_area_t &r){
+        return a.x1>=r.x1&&a.x2<=r.x2&&a.y1>=r.y1&&a.y2<=r.y2;
+      }));
+    }
+  };
+  check_panels(6);assert(drawn_lines.size()==6);
+  send(view_ui.tabs[2],LV_EVENT_PRESSED);check_tabs();check_panels(3);
+  assert(drawn_lines.size()==14&&view_ui.report->children[1]->text=="49.0 kWh");
+  const auto original=owner->report.week[0];owner->report.week[0]={};
+  power_report_refresh(false);check_panels(3);
+  assert(view_ui.report->children[1]->text=="—"&&drawn_lines.size()==13);
+  owner->report.week[0]=original;
   const int maximum=objects;
-  send(view_ui.tabs[3],LV_EVENT_PRESSED);check_tabs();
-  assert(view_ui.report->children[9]->text=="1.47 GBP");
+  send(view_ui.tabs[3],LV_EVENT_PRESSED);check_tabs();check_panels(3);
+  assert(view_ui.report->children[1]->text=="1.47 GBP");
   send(view_ui.tabs[0],LV_EVENT_PRESSED);check_tabs();
   assert(objects==maximum&&!(view_ui.area->flags&LV_OBJ_FLAG_HIDDEN));
   const auto saved_theme=theme;
@@ -725,6 +758,8 @@ int main() {
   assert(view_ui.flowing&&view_ui.battery_arrow&&view_ui.battery_status==Status::CHARGING);
   power_flow_animate(1000);
   auto &vertical=view_ui.paths[1].motion;
+  drawn_lines.clear();send(view_ui.grid_arrow,LV_EVENT_DRAW_MAIN);
+  assert(drawn_lines.size()==3&&drawn_lines[1].p1.x<drawn_lines[1].p2.x);
   const float start=vertical.distance, stopped=view_ui.paths[6].motion.distance;
   power_flow_animate(1032);assert(vertical.distance==start);
   power_flow_animate(1040);
@@ -740,6 +775,13 @@ int main() {
   send(view_ui.tabs[0],LV_EVENT_PRESSED);
   power_flow_animate(4100);
   assert(vertical.distance-paused<=100*view_ui.pixels_per_ms+0.001);
+  owner->calculation=decode_live("1,0,1860,1100,760,,15",owner->battery_soc);
+  power_flow_update(owner);
+  assert(view_ui.soc->flags&LV_OBJ_FLAG_HIDDEN);
+  drawn_lines.clear();send(view_ui.grid_arrow,LV_EVENT_DRAW_MAIN);
+  assert(drawn_lines.size()==3&&drawn_lines[1].p1.x>drawn_lines[1].p2.x);
+  drawn_lines.clear();send(view_ui.battery_arrow,LV_EVENT_DRAW_MAIN);
+  assert(drawn_lines.size()==3&&drawn_lines[1].p1.y<drawn_lines[1].p2.y);
   owner->calculation=decode_live("1,0,0,0,0,72,15",owner->battery_soc);
   power_flow_update(owner);assert(!view_ui.flowing);
   power_flow_animate(4200);assert(view_ui.tick==4100&&objects==maximum);
@@ -751,13 +793,30 @@ int main() {
     frame.profile.layout_family=rows==3?DisplayModalLayoutFamily::WIDE_LANDSCAPE:DisplayModalLayoutFamily::LARGE_LANDSCAPE;
     owner->display.modal=frame.profile;owner->grid_cols=5;owner->grid_rows=rows;
     power_flow_open(owner);check_tabs();
+    for(int tab=1;tab<4;++tab){
+      send(view_ui.tabs[tab],LV_EVENT_PRESSED);check_panels(tab==1?6:3);
+    }
     assert(view_ui.grid.large&&std::abs(view_ui.tab_row->x*2+view_ui.tab_row->w-
            (view_ui.area->x*2+view_ui.area->w))<=1);
     power_flow_hide();assert(objects==0);
   }
   frame={};owner->display.modal=frame.profile;owner->grid_cols=owner->grid_rows=1;
-  power_flow_open(owner);
-  power_flow_hide();assert(objects==0);
+  for (const char *language:{"en","cs","da","de","es","fi","fr","he","hu","it","nb","nl",
+                              "pl","pt-br","pt","ro","ru","sk","sl","sv","tr","uk"}) {
+    set_espcontrol_language(language);
+    power_flow_open(owner);
+    // A translation cannot add a caption to the four circles or move a port.
+    for(int i=0;i<4;++i){
+      assert(view_ui.nodes[i]->children.size()==(i==3?3:2));
+      assert(view_ui.icons[i]->font==&icon_font);
+    }
+    for(int tab=1;tab<4;++tab){
+      send(view_ui.tabs[tab],LV_EVENT_PRESSED);check_panels(tab==1?6:3);
+    }
+    assert(view_ui.report->children[0]->text==espcontrol_i18n("Net today"));
+    power_flow_hide();assert(objects==0);
+  }
+  set_espcontrol_language("en");
   bar.title_width=85;
   power_flow_open(owner);
   assert(title=="Power"&&clock_left.w==85);
