@@ -387,6 +387,43 @@ void nested_write_admission() {
   }
 }
 
+void stored_folder_paths_must_round_trip() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  auto rows = authored_nested(limits);
+  auto child = rows[4];
+  child.fields[6] = 75;  // Ordinary retained sensor.
+  for (uint16_t slot = 1; slot < PANEL_CONFIG_MAX_SLOT_COUNT; ++slot) {
+    child.id = 50000 + slot;
+    child.second = slot;
+    rows.push_back(child);
+  }
+  rows[4].second = PANEL_CONFIG_MAX_SLOT_COUNT;
+  const auto valid = wire(rows);
+  Allocator allocator;
+  PageStoreRuntime runtime(limits, allocator, 128 * 1024);
+  assert(runtime.prepare_write(2, valid.data(), valid.size()));
+  assert(runtime.activate_prepared(1, 2, valid.data(), valid.size()));
+  const auto retained = allocator.live;
+  // A non-folder at slot 33 is fine, but it cannot own a nested page.
+  child.id = 51000;
+  child.second = PANEL_CONFIG_MAX_SLOT_COUNT + 1;
+  rows.push_back(child);
+  const auto extra = wire(rows);
+  assert(runtime.prepare_write(2, extra.data(), extra.size()));
+  runtime.discard_prepared();
+  std::swap(rows[4].second, rows.back().second);
+  const auto unaddressable = wire(rows);
+  assert(!runtime.prepare_write(2, unaddressable.data(), unaddressable.size()));
+  assert(runtime.last_stage_status() == PageStoreStatus::CAPACITY_EXCEEDED);
+  std::swap(rows[4].second, rows.back().second);
+  for (auto &row : rows)
+    if (row.kind == K::STRING && row.id == 78) row.text = "B|1";
+  const auto invalid_order = wire(rows);
+  assert(!runtime.prepare_write(2, invalid_order.data(), invalid_order.size()));
+  assert(runtime.active().generation() == 1 && allocator.live == retained);
+  ++cases;
+}
+
 void scratch_follows_import_provenance() {
   const auto &limits = DEVICE_UI_PROFILES[8];
   auto records = authored_nested(limits);
@@ -483,6 +520,7 @@ void dormant_and_owned_source() {
 int main() {
   compact_nested_store();
   scratch_follows_import_provenance();
+  stored_folder_paths_must_round_trip();
   nested_siblings_follow_owner_slots();
   nested_depth_two(); nested_write_admission(); legacy_child_folders_need_explicit_targets();
   retained_off_grid_subpage_cards();

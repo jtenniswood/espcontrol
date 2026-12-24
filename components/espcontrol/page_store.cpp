@@ -226,8 +226,9 @@ class PageStoreBuilder {
       std::string(fields[3]),std::string(fields[4]),std::string(fields[5]),
       std::string(fields[6]),std::string(fields[7]),std::string(fields[8])};
     if(child) {
-      SubpageBtn button{saved.entity,saved.label,saved.icon,saved.icon_on,saved.sensor,
-        saved.unit,saved.type,saved.precision,saved.options};
+      SubpageBtn button{std::move(saved.entity), std::move(saved.label), std::move(saved.icon),
+        std::move(saved.icon_on), std::move(saved.sensor), std::move(saved.unit),
+        std::move(saved.type), std::move(saved.precision), std::move(saved.options)};
       *parsed=parsed_cfg_from_subpage_btn(normalize_subpage_btn(std::move(button)));
     } else *parsed=normalize_parsed_cfg(std::move(saved));
     return true;
@@ -288,23 +289,25 @@ class PageStoreBuilder {
     // Root card slots were checked above before indexing this lookup.
     for (size_t i = 1; i < page_count && !page_positions[i].parent_slot; ++i)
       state.first_level_pages[page_positions[i].owner_slot - 1] = static_cast<PageId>(i);
-    std::sort(positions,positions+position_count,[](const V2Position &a,const V2Position &b){
-      return a.page!=b.page?a.page<b.page:a.slot<b.slot;
+    const size_t card_count = root_count + position_count;
+    if (card_count >= NO_CARD) return PageStoreStatus::INVALID_DOCUMENT;
+    std::sort(positions, positions + position_count, [](const auto &a, const auto &b) {
+      return std::tie(a.page, a.slot) < std::tie(b.page, b.slot);
     });
-    auto range=[&](uint16_t page) {
-      auto *begin=std::lower_bound(positions,positions+position_count,page,
-        [](const V2Position &position,uint16_t id){return position.page<id;});
-      auto *end=begin;while(end!=positions+position_count && end->page==page)++end;
-      return std::make_pair(begin,end);
-    };
-    size_t card_count=root_count;
-    for(size_t i=1;i<page_count;++i) {
-      const auto children=range(page_positions[i].page);size_t slot=1;
-      for(auto *position=children.first;position!=children.second;++position,++slot)
-        if(position->slot!=slot)return PageStoreStatus::INVALID_DOCUMENT;
-      card_count+=slot-1;
+    // All child references have validated parents. Check the sorted runs once,
+    // including stored children outside the visible grid, before using slot offsets.
+    for (size_t i = 0; i < position_count; ++i) {
+      const auto &child = positions[i];
+      const auto expected = i && positions[i - 1].page == child.page ? positions[i - 1].slot + 1 : 1;
+      if (child.slot != expected) return PageStoreStatus::INVALID_DOCUMENT;
     }
-    if(card_count>=NO_CARD)return PageStoreStatus::INVALID_DOCUMENT;
+    auto range = [&](uint16_t page) {
+      auto *begin = std::lower_bound(positions, positions + position_count, page,
+          [](const V2Position &position, uint16_t id) { return position.page < id; });
+      auto *end = begin;
+      while (end != positions + position_count && end->page == page) ++end;
+      return std::make_pair(begin, end);
+    };
     auto *pages=take<PageDefinition>(page_count);auto *cards=take<CardDefinition>(card_count);
     auto *source=take<uint8_t>(size);
     if(!pages || !cards || !source)return PageStoreStatus::BUFFER_TOO_SMALL;

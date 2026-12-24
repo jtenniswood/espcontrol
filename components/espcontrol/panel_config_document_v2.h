@@ -115,6 +115,7 @@ class PanelConfigV2Reader {
     size_t pages{0};
     size_t child_cards{0};
     bool has_raw_cards{false};
+    bool has_nested_pages{false};
   };
 
   // Count records during the existing sizing pass. A zero index size signals
@@ -126,7 +127,10 @@ class PanelConfigV2Reader {
     for (size_t n = 0; n < count(); ++n) {
       PanelConfigV2Record record;
       if (!decode(offset, &record, &offset)) return {};
-      if (record.kind == Kind::PAGE) ++layout.pages;
+      if (record.kind == Kind::PAGE) {
+        ++layout.pages;
+        if (record.id && record.first) layout.has_nested_pages = true;
+      }
       if (record.kind == Kind::CARD) {
         if (record.first) ++layout.child_cards;
         if (record.flags == PANEL_CONFIG_V2_RAW_SOURCE) layout.has_raw_cards = true;

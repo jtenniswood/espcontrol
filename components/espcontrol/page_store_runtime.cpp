@@ -21,6 +21,11 @@ bool PageStoreRuntime::prepared_within_limits() const {
   size_t first_level_pages = 0;
   for (PageId id = 1; id < staged_.page_count(); ++id) {
     const auto *page = staged_.page(id);
+    // Both the editor and the backup format address a folder by its owner's
+    // slot. Preserve extra inactive cards, but never commit an unreachable path.
+    const auto *owner = staged_.card(page->owner);
+    if (!owner || owner->slot > configuration::PANEL_CONFIG_MAX_SLOT_COUNT ||
+        staged_.string(page->order).find('|') != std::string_view::npos) return false;
     if (!page->navigable) continue;
     const auto depth = staged_.page_depth(id);
     const auto *parent = staged_.page(page->parent);

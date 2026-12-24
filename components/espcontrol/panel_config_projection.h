@@ -190,10 +190,14 @@ inline PanelConfigProjectionStatus panel_config_v2_to_v1_workspace_bytes(
   using namespace panel_config_projection_detail;
   if (!bytes || panel_config_v2_detail::overlap(document, size, bytes, sizeof(*bytes))) return Status::INVALID_ARGUMENT;
   *bytes = 0;
-  PanelConfigV2Reader reader(document, size);
-  size_t index_bytes = 0;
-  if (reader.workspace_bytes(&index_bytes) != PanelConfigStatus::OK) return Status::INVALID_DOCUMENT;
-  *bytes = FIXED + index_bytes * 2; return Status::OK;
+  const auto layout = PanelConfigV2Reader(document, size).measure();
+  if (!layout.index_bytes) return Status::INVALID_DOCUMENT;
+  // A nested page has no lossless v1 spelling. Detect it before allocating
+  // the two text buffers, grouping index and output for a flat projection.
+  // The native publication path still validates the graph before use.
+  if (layout.has_nested_pages) return Status::NOT_REPRESENTABLE;
+  *bytes = FIXED + layout.index_bytes * 2;
+  return Status::OK;
 }
 
 // Caller owns disjoint immutable input, private output and aligned scratch.

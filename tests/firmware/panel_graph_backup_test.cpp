@@ -60,7 +60,39 @@ Bytes flat_backup_fixture(const DeviceUiLimits& limits) {
   return result;
 }
 
+// Stored child records may extend past the last addressable folder slot.
+// A backup must preserve them, even when wire IDs sort in reverse slot order.
+void retained_children() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  auto rows = authored_nested(limits);
+  Row child = *std::find_if(rows.begin(), rows.end(), [](const Row& row) {
+    return row.kind == K::CARD && row.id == 60010;
+  });
+  for (uint16_t slot = 2; slot <= PANEL_CONFIG_MAX_SLOT_COUNT + 1; ++slot) {
+    child.id = 50000 - slot;
+    child.second = slot;
+    child.fields[1] = 74;
+    rows.push_back(child);
+  }
+  const auto document = wire(rows);
+  espcontrol::backup::PanelGraphBackupView view(document.data(), document.size());
+  size_t needed = 0;
+  assert(view.workspace_bytes(&needed) == PanelConfigStatus::OK);
+  Arena scratch((needed + 7) / 8);
+  assert(view.prepare(scratch.data(), needed, limits.slot_count, limits.device_profile) == PanelConfigStatus::OK);
+  std::string result;
+  auto sink = [&](const std::string& part) { result += part; return true; };
+  assert(view.write("{}", "{}", "", "", sink));
+  const auto first = result.find("Nested Leaf");
+  assert(first != std::string::npos && first < result.find("温度"));
+  size_t retained = 0;
+  for (auto pos = first; (pos = result.find("温度", pos)) != std::string::npos; ++pos) ++retained;
+  // One additional label is on the owning first-level card.
+  assert(retained == PANEL_CONFIG_MAX_SLOT_COUNT + 1);
+}
+
 int main(int argc, char** argv) {
+  retained_children();
   const auto& selected = DEVICE_UI_PROFILES[8];
   const std::string argument = argc == 2 ? argv[1] : "";
   const bool flat = argument == "--flat-native" || argument == "--flat-fixture";

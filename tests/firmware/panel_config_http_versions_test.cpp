@@ -663,6 +663,23 @@ void original_format_survives_durable_conversion() {
     assert(fixture.legacy.preference_writes()==preferences);
   }
 }
+void nested_publication_skips_flat_projection() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  const auto source = nested_document(limits);
+  Legacy legacy(limits);
+  size_t needed = 0;
+  assert(PanelConfigV2Reader(source.data(), source.size()).workspace_bytes(&needed) == PanelConfigStatus::OK);
+  assert(allocations.empty());
+  const auto before = allocation_calls;
+  peak_bytes = 0;
+  assert(legacy.publish_status(2, source.data(), source.size()) == CompatibilityStatus::NATIVE_ONLY);
+  assert(allocation_calls == before + 1 && peak_bytes == needed && allocations.empty());
+  fail_at = allocation_calls + 1;
+  assert(legacy.publish_status(2, source.data(), source.size()) == CompatibilityStatus::RETRYABLE_FAILURE);
+  fail_at = 0;
+  assert(allocations.empty());
+}
+
 void native_graph_publication_returns_success(LegacyConfigurationMode mode) {
   PanelConfigDocumentValidator policy{allocate,release};
   Fixture fixture(DEVICE_UI_PROFILES[8], &policy, mode);
@@ -790,6 +807,7 @@ void advertised_durable_bytes_follow_the_selected_backend() {
 }
 }
 int main() {
+  nested_publication_skips_flat_projection();
   durable_byte_boundary();
   for (auto mode : {LegacyConfigurationMode::READ_IMPORT_ONLY, PANEL_CONFIG_LEGACY_MODE}) {
     oversized_flat_v2_uses_lossless_durable_v1(mode);

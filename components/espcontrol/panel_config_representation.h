@@ -56,8 +56,9 @@ class PanelConfigRepresentation {
       workspace_bytes = std::min(bounds.workspace_bytes, PANEL_CONFIG_CONVERSION_MAX_WORKSPACE);
     } else {
       if (size > PANEL_CONFIG_V2_HTTP_MAX_BYTES) return S::TOO_LARGE;
-      if (panel_config_v2_to_v1_workspace_bytes(document, size, &workspace_bytes) != PanelConfigProjectionStatus::OK)
-        return S::INVALID_DOCUMENT;
+      const auto sizing = panel_config_v2_to_v1_workspace_bytes(document, size, &workspace_bytes);
+      if (sizing == PanelConfigProjectionStatus::NOT_REPRESENTABLE) return S::NOT_REPRESENTABLE;
+      if (sizing != PanelConfigProjectionStatus::OK) return S::INVALID_DOCUMENT;
       if (workspace_bytes > PANEL_CONFIG_CONVERSION_MAX_WORKSPACE) return S::TOO_LARGE;
     }
     ConfigurationBuffer scratch(allocate_, release_);
