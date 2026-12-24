@@ -344,6 +344,7 @@ speakers_ungrouped=Nincs csoportban
 presence_detected=Észlelve
 presence_clear=Szabad
 actual=Aktuális
+power_compact_title=Teljesítmény
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

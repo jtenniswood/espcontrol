@@ -60,6 +60,8 @@ inline std::string power_reading_text(espcontrol::power::Reading reading,
 struct PowerFlowStroke {
   lv_point_precise_t points[espcontrol::power::FLOW_POINT_COUNT]{};
   espcontrol::power::FlowArc arc{};
+  espcontrol::power::FlowMotion motion{};
+  uint8_t opacity = 0;
 };
 inline void power_flow_draw_stroke(lv_event_t *event) {
   auto *stroke = static_cast<PowerFlowStroke *>(lv_event_get_user_data(event));
@@ -71,6 +73,7 @@ inline void power_flow_draw_stroke(lv_event_t *event) {
   lv_draw_line_dsc_init(&line);
   line.base.layer = layer;
   lv_obj_init_draw_line_dsc(object, LV_PART_MAIN, &line);
+  line.opa = LV_OPA_70;  // Keep the direction marker brighter than the route.
   auto point = [&](size_t i) {
     return lv_point_precise_t{stroke->points[i].x + bounds.x1, stroke->points[i].y + bounds.y1};
   };
@@ -133,8 +136,12 @@ struct PowerFlowUi : PowerFlowNodes {
   lv_obj_t *arrows[7]{};
   PowerFlowStroke paths[7]{};
   lv_point_precise_t heads[7][3]{};
-  lv_obj_t *dots[7]{}, *tabs[4]{}, *report = nullptr;
+  lv_obj_t *dots[7]{}, *tab_row = nullptr, *tabs[4]{}, *report = nullptr;
   uint32_t tick = 0;
+  float pixels_per_ms = 0;
+  uint16_t charge_ms = 0;
+  uint8_t charge_opacity = LV_OPA_COVER;
+  bool flowing = false;
   uint8_t tab = 0;
   bool laying_out = false, battery_arrow = false;
   espcontrol::power::Status battery_status = espcontrol::power::Status::UNAVAILABLE;
@@ -320,7 +327,7 @@ inline void power_flow_layout() {
   const auto *text_font = small ? small : body;
   const int text_h = text_font->line_height;
   const int width = lv_obj_get_content_width(ui.diagram);
-  const int top = ui.card->integrated ? std::max(46, text_h + 24) : 0;
+  const int top = ui.tab_row ? power_report_layout_tabs(layout, large) : 0;
   const int height = std::max<int>(1, lv_obj_get_content_height(ui.diagram) - top);
   const int diameter = std::min({width / 3, height * 34 / 100, text_h * 9});
   const auto family = espcontrol::power::flow_family(layout.sw, layout.sh);
@@ -335,12 +342,6 @@ inline void power_flow_layout() {
   const int node_x = diagram_content.x1 - panel_content.x1;
   const int node_y = diagram_content.y1 + top - panel_content.y1;
   if (ui.card->integrated) {
-    const int inset = large ? 8 : lv_obj_get_width(ui.shell.close_btn) + 16;
-    const int segment = (width - inset - 8) / 4;
-    for (int i=0; i<4; ++i) {
-      lv_obj_set_pos(ui.tabs[i], node_x + inset + i*segment, node_y - top + 5);
-      lv_obj_set_size(ui.tabs[i], segment - 3, top - 10);
-    }
     lv_obj_set_pos(ui.report, node_x, node_y);
     lv_obj_set_size(ui.report, width, height);
     if (ui.tab) lv_obj_update_layout(ui.report);
@@ -353,6 +354,7 @@ inline void power_flow_layout() {
   ui.status_max_height = espcontrol::power::flow_status_height(geometry, height);
   // Large views use the native Back card; compact views retain the shell arrow.
   power_flow_set_visible(ui.shell.close_btn, !large);
+  ui.pixels_per_ms = 0.06f * std::max(0.7f, float(geometry.scale));
   for (size_t i = 0; i < 7; ++i) {
     for (size_t j = 0; j < espcontrol::power::FLOW_POINT_COUNT; ++j)
       ui.paths[i].points[j] = {espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.paths[i][j].x),
@@ -360,7 +362,9 @@ inline void power_flow_layout() {
     for (size_t j = 0; j < 3; ++j)
       ui.heads[i][j] = {espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.heads[i][j].x),
                         espcontrol::power::flow_coordinate<lv_value_precise_t>(geometry.heads[i][j].y)};
-    ui.paths[i].arc = geometry.arcs[i];
+    auto &path = ui.paths[i];
+    path.arc = geometry.arcs[i];
+    path.motion.layout(path.points, path.arc, 0.22f + 0.09f * i);
     lv_obj_set_size(ui.lines[i], width, height);
     lv_obj_invalidate(ui.lines[i]);
     lv_line_set_points(ui.arrows[i], ui.heads[i], 3);
@@ -411,7 +415,7 @@ inline void power_flow_layout() {
   }
   lv_obj_move_foreground(ui.shell.close_btn);
   ui.laying_out = false;
-  power_flow_animate(ui.tick + 100);
+  power_flow_animate(lv_tick_get(), true);
 }
 inline std::string power_node_detail(const espcontrol::power::Calculation &calc, size_t index) {
   using espcontrol::power::ReadingValidity;
@@ -495,6 +499,7 @@ inline void power_flow_update(PowerCardCtx *ctx) {
     power_flow_set_visible(ui.dots[i], visible);
     active |= visible;
   }
+  ui.flowing = active;
   const char *state = calc.validity == espcontrol::power::CalculationValidity::UNAVAILABLE
     ? "Unavailable" : calc.validity == espcontrol::power::CalculationValidity::INCONSISTENT
     ? "Inconsistent readings" : calc.validity == espcontrol::power::CalculationValidity::READINGS_ONLY
@@ -591,7 +596,15 @@ inline void power_flow_open(PowerCardCtx *ctx) {
     display_main_width_percent(ctx->display), display_icon_font(ctx->display), power_flow_hide);
   if (!ui.shell.overlay) return;
   ui.card = ctx;
-  set_clock_bar_modal_label(espcontrol_i18n("Power Dashboard"));
+  // The fixed bar clips text at the centred clock. Measure its actual font
+  // once when opening, leaving visibility and restoration to the shared bar.
+  const char *title = espcontrol_i18n("Power Dashboard");
+  const auto &left = clock_bar_temperature_labels();
+  if (!left.empty() && left.front() &&
+      power_flow_text_width(title, lv_obj_get_style_text_font(left.front(), LV_PART_MAIN)) >
+          clock_bar_left_text_state().title_width)
+    title = espcontrol_i18n_key("power_compact_title");
+  set_clock_bar_modal_label(title);
   ui.dashboard = lv_obj_create(ui.shell.panel);
   if (!ui.dashboard) { power_flow_hide(); return; }
   lv_obj_remove_style_all(ui.dashboard);
@@ -616,7 +629,7 @@ inline void power_flow_open(PowerCardCtx *ctx) {
     lv_obj_remove_style_all(ui.dots[i]);
     lv_obj_set_size(ui.dots[i], 10, 10);
     lv_obj_set_style_radius(ui.dots[i], 5, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(ui.dots[i], LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(ui.dots[i], LV_OPA_TRANSP, LV_PART_MAIN);
     espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE>(ui.dots[i], false);
     ui.arrows[i] = lv_line_create(ui.area);
     if (!ui.lines[i] || !ui.arrows[i]) { power_flow_hide(); return; }

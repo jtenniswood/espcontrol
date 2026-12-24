@@ -344,6 +344,7 @@ speakers_ungrouped=Brez skupine
 presence_detected=Zaznano
 presence_clear=Prosto
 actual=Dejanska
+power_compact_title=Moč
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging

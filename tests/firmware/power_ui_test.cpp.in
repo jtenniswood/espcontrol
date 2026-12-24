@@ -212,7 +212,7 @@ void lv_obj_invalidate(lv_obj_t*){}
 void apply_icon_width_compensation(lv_obj_t*,int){}
 void notify_dashboard_content_changed(){++notifications;}
 void apply_push_button_transition(lv_obj_t*){}
-const char *find_icon(const char*){return "icon";}
+#include "icons.h"
 struct Theme {uint32_t background=0,surface_secondary=0x212121,text_primary=0xffffff,surface_card=0x313131,text_muted=0xb0b0b0,control_neutral=0x313131,surface_sensor=0x212121,surface_primary=0x414141;};
 Theme theme;
 const Theme &current_theme(){return theme;}
@@ -236,12 +236,14 @@ const lv_font_t *display_sensor_font(const DisplayProfile&){return &sensor_font;
 const lv_font_t *display_icon_font(const DisplayProfile&){return &icon_font;}
 const lv_font_t *display_volume_label_font(const DisplayProfile&,const lv_font_t *f){return f;}
 // @small_text_helper
-struct ControlModalLayout {long sw=480,sh=480,panel_w=472,panel_h=430,inset=8,back_inset_y=4,back_size=36,title_gap=4;};
+using DisplayModalProfile = espcontrol::modal::DeviceProfile;
+constexpr int CONTROL_MODAL_INSET_REF_PX = 18, CONTROL_MODAL_BACK_BUTTON_REF_PX = 46,
+              CONTROL_MODAL_BUTTON_REF_PX = 80, CONTROL_MODAL_ARC_STROKE_REF_PX = 17,
+              CONTROL_MODAL_CONTROLS_GAP_REF_PX = 24, CONTROL_MODAL_TITLE_GAP_REF_PX = 10;
 // @control_modal_shell
 ControlModalLayout frame;
 ControlModalCloseCallback active_close=nullptr;
-std::string title,normal_title="18°C";
-void set_clock_bar_modal_label(const std::string &s){title=s.empty()?normal_title:s;}
+// @titles
 void control_modal_force_close_active(){if(active_close){auto cb=active_close;active_close=nullptr;cb();}}
 void control_modal_clear_active(ControlModalKind){active_close=nullptr;set_clock_bar_modal_label("");}
 void control_modal_delete_overlay(ControlModalKind,lv_obj_t *&o){auto *old=o;o=nullptr;if(old)lv_obj_del(old);active_close=nullptr;set_clock_bar_modal_label("");}
@@ -253,7 +255,17 @@ ControlModalLayout control_modal_calc_layout(int){return frame;}
 int control_modal_card_radius(lv_obj_t*){return 8;}
 void control_modal_apply_panel_layout(lv_obj_t*,lv_obj_t *panel,const ControlModalLayout &layout,int){panel->w=layout.panel_w;panel->h=layout.panel_h;}
 void control_modal_style_chrome_button(lv_obj_t *back,const ControlModalLayout &layout,bool){back->w=back->h=layout.back_size;back->y=layout.back_inset_y;}
-void control_modal_center_tab_icon(lv_obj_t*){}
+using lv_opa_t = uint8_t;
+constexpr int LV_ALIGN_CENTER=4, LV_ALIGN_LEFT_MID=5;
+void apply_width_compensation(lv_obj_t*,int){}
+void control_modal_apply_pressed_fill(lv_obj_t*){}
+void lv_obj_center(lv_obj_t *o){lv_obj_align(o,LV_ALIGN_CENTER,0,0);}
+void lv_obj_set_style_transform_pivot_x(lv_obj_t*,int,int){}
+void lv_obj_set_style_transform_pivot_y(lv_obj_t*,int,int){}
+void lv_obj_set_style_transform_zoom(lv_obj_t*,int,int){}
+int lv_obj_get_style_bg_opa(lv_obj_t *o,int){return o->bg_opacity;}
+uint32_t lv_tick_get(){return 100;}
+// @tabs
 
 void display_apply_main_width(lv_obj_t*,const DisplayProfile&){}
 void display_apply_slot_text_width(const BtnSlot&,const DisplayProfile&){}
@@ -278,6 +290,12 @@ void lv_obj_set_style_pad_top(lv_obj_t *,int,int){}
 #include "button_grid_power.h"
 
 int main() {
+  lv_obj_t clock_left;
+  clock_left.text="18°C";clock_left.font=&label_font;
+  clock_bar_temperature_labels()={&clock_left};
+  auto &bar=clock_bar_left_text_state();
+  bar.bar_visible=true;
+  auto &title=clock_left.text;
   PowerCardCtx view;
   auto *card = &view;
   card->label_font = &label_font;
@@ -313,9 +331,10 @@ int main() {
   for(auto size: {std::array<int,2>{320,480},{480,480},{720,720},{1280,800},{800,480},{720,1280}}){
     card->display.modal.layout_family=size[0]==720&&size[1]==720
       ? DisplayModalLayoutFamily::LARGE_SQUARE : DisplayModalLayoutFamily::COMPACT_SQUARE;
-    normal_title="18°C";
+    set_clock_bar_subpage_label("");
     frame.sw=size[0];frame.sh=size[1];frame.panel_w=size[0]-16;frame.panel_h=size[1]-50;
     power_flow_open(card);assert(title=="Power Dashboard");
+    assert(clock_left.w==bar.title_width && !(clock_left.flags&LV_OBJ_FLAG_HIDDEN));
     auto &ui=power_flow_ui();assert(ui.lines[0]->events[0].data==&ui.paths[0]);
     assert(refreshes.size()==1&&refreshes.count(ui.diagram));
     assert(ui.shell.panel->bg==theme.background&&ui.shell.panel->bg_opacity==LV_OPA_COVER);
@@ -481,7 +500,9 @@ int main() {
       card->calculation=saved;power_flow_update(card);
     }
     control_modal_force_close_active();assert(title=="18°C");
-    normal_title="Subpage";power_flow_open(card);control_modal_force_close_active();assert(title=="Subpage");
+    set_clock_bar_subpage_label("Subpage");
+    power_flow_open(card);assert(title=="Power Dashboard");
+    control_modal_force_close_active();assert(title=="Subpage");
   }
   // Native large-display grids: Back + Sensor slots left, diagram right three columns.
   card->grid_cols=5;card->grid_gap=10;card->continuous_corners=true;
@@ -666,18 +687,84 @@ int main() {
     "1,1,2,3,4,5,6,7,8,9,10,11,12,13,34.7","1,GBP,2.40,0.93,1.80,1.96");
   power_flow_open(owner);
   auto &view_ui=power_flow_ui();
-  send(view_ui.tabs[1],LV_EVENT_CLICKED);
+  assert(view_ui.tab==1);
+  const char *glyphs[]={"Flash","Power Today Tab","Power History Tab","Power Costs Tab"};
+  auto check_tabs=[&](){
+    assert(view_ui.tab_row->children.size()==4);
+    assert(view_ui.tab_row->y+view_ui.tab_row->h<=view_ui.area->y);
+    assert(view_ui.tab_row->x>=frame.back_inset_x+frame.back_size);
+    assert(view_ui.tab_row->x+view_ui.tab_row->w<=frame.panel_w);
+    for(int i=0;i<4;++i){
+      const auto *button=view_ui.tabs[i];
+      const auto *label=button->children.at(0);
+      assert(label->font==&icon_font&&label->text==find_icon(glyphs[i]));
+      assert(label->text!=find_icon("unrecognised"));
+      assert(!label->text.empty()&&button->w==button->h&&button->radius==button->w/2);
+      assert(button->bg_opacity==(i==view_ui.tab?LV_OPA_COVER:LV_OPA_TRANSP));
+      assert(label->color==(i==view_ui.tab?theme.surface_secondary:theme.text_primary));
+    }
+  };
+  check_tabs();
   assert(view_ui.tab==1&&view_ui.area->flags&LV_OBJ_FLAG_HIDDEN);
   assert(view_ui.report->children[1]->text=="13.00 kWh");
   drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
   assert(drawn_lines.size()==2);
-  send(view_ui.tabs[2],LV_EVENT_CLICKED);
+  send(view_ui.tabs[2],LV_EVENT_PRESSED);check_tabs();
   drawn_lines.clear();send(view_ui.report,LV_EVENT_DRAW_MAIN);
   assert(drawn_lines.size()==14);
   const int maximum=objects;
-  send(view_ui.tabs[3],LV_EVENT_CLICKED);
+  send(view_ui.tabs[3],LV_EVENT_PRESSED);check_tabs();
   assert(view_ui.report->children[9]->text=="1.47 GBP");
-  send(view_ui.tabs[0],LV_EVENT_CLICKED);
+  send(view_ui.tabs[0],LV_EVENT_PRESSED);check_tabs();
   assert(objects==maximum&&!(view_ui.area->flags&LV_OBJ_FLAG_HIDDEN));
+  const auto saved_theme=theme;
+  theme.text_primary=0x313131;theme.surface_secondary=0xf5f5f5;
+  apply_current_theme();check_tabs();theme=saved_theme;apply_current_theme();
+  owner->calculation=decode_live("1,3280,1620,-1160,-500,72,15",owner->battery_soc);
+  power_flow_update(owner);
+  assert(view_ui.flowing&&view_ui.battery_arrow&&view_ui.battery_status==Status::CHARGING);
+  power_flow_animate(1000);
+  auto &vertical=view_ui.paths[1].motion;
+  const float start=vertical.distance, stopped=view_ui.paths[6].motion.distance;
+  power_flow_animate(1032);assert(vertical.distance==start);
+  power_flow_animate(1040);
+  assert(std::abs(vertical.distance-start-40*view_ui.pixels_per_ms)<0.001);
+  assert(view_ui.paths[6].motion.distance==stopped);
+  assert(view_ui.charge_opacity<255&&view_ui.charge_opacity>=160);
+  vertical.distance=vertical.length-0.1f;
+  power_flow_animate(1080);
+  assert(vertical.distance<3&&view_ui.dots[1]->bg_opacity<100);
+  const auto paused=vertical.distance;
+  send(view_ui.tabs[2],LV_EVENT_PRESSED);
+  power_flow_animate(4000);assert(vertical.distance==paused);
+  send(view_ui.tabs[0],LV_EVENT_PRESSED);
+  power_flow_animate(4100);
+  assert(vertical.distance-paused<=100*view_ui.pixels_per_ms+0.001);
+  owner->calculation=decode_live("1,0,0,0,0,72,15",owner->battery_soc);
+  power_flow_update(owner);assert(!view_ui.flowing);
+  power_flow_animate(4200);assert(view_ui.tick==4100&&objects==maximum);
   power_flow_hide();assert(objects==0);
+  power_flow_animate(4500);
+  for(int rows:{3,4}){
+    frame.sw=rows==3?1024:1280;frame.sh=rows==3?600:800;
+    frame.panel_w=frame.sw-16;frame.panel_h=frame.sh-50;frame.short_side=frame.sh;
+    frame.profile.layout_family=rows==3?DisplayModalLayoutFamily::WIDE_LANDSCAPE:DisplayModalLayoutFamily::LARGE_LANDSCAPE;
+    owner->display.modal=frame.profile;owner->grid_cols=5;owner->grid_rows=rows;
+    power_flow_open(owner);check_tabs();
+    assert(view_ui.grid.large&&std::abs(view_ui.tab_row->x*2+view_ui.tab_row->w-
+           (view_ui.area->x*2+view_ui.area->w))<=1);
+    power_flow_hide();assert(objects==0);
+  }
+  frame={};owner->display.modal=frame.profile;owner->grid_cols=owner->grid_rows=1;
+  power_flow_open(owner);
+  power_flow_hide();assert(objects==0);
+  bar.title_width=85;
+  power_flow_open(owner);
+  assert(title=="Power"&&clock_left.w==85);
+  power_flow_hide();assert(title=="Subpage");
+  bar.bar_visible=false;
+  power_flow_open(owner);
+  assert(clock_left.flags&LV_OBJ_FLAG_HIDDEN);
+  for(auto *child:view_ui.shell.panel->children)assert(child->text!="Power Dashboard"&&child->text!="Power");
+  power_flow_hide();assert(objects==0&&title=="Subpage");
 }

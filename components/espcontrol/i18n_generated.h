@@ -336,6 +336,7 @@ inline const char *espcontrol_i18n_cs(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zjištěno";
   if (std::strcmp(text, "Clear") == 0) return "Čisto";
   if (std::strcmp(text, "Actual") == 0) return "Aktuální";
+  if (std::strcmp(text, "Power") == 0) return "Výkon";
   return text;
 }
 
@@ -651,6 +652,7 @@ inline const char *espcontrol_i18n_da(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Registreret";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
   if (std::strcmp(text, "Actual") == 0) return "Aktuel";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
   if (std::strcmp(text, "No measurement") == 0) return "Ingen måling";
   if (std::strcmp(text, "Readings only") == 0) return "Kun målinger";
   if (std::strcmp(text, "Stale") == 0) return "Forældet";
@@ -964,6 +966,7 @@ inline const char *espcontrol_i18n_de(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Erkannt";
   if (std::strcmp(text, "Clear") == 0) return "Frei";
   if (std::strcmp(text, "Actual") == 0) return "Aktuell";
+  if (std::strcmp(text, "Power") == 0) return "Leistung";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Leistungsübersicht";
   if (std::strcmp(text, "Charging") == 0) return "Lädt";
   if (std::strcmp(text, "Discharging") == 0) return "Entlädt";
@@ -1300,6 +1303,7 @@ inline const char *espcontrol_i18n_es(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Despejado";
+  if (std::strcmp(text, "Power") == 0) return "Potencia";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Panel de potencia";
   if (std::strcmp(text, "Charging") == 0) return "Cargando";
   if (std::strcmp(text, "Discharging") == 0) return "Descargando";
@@ -1639,6 +1643,7 @@ inline const char *espcontrol_i18n_fi(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Havaittu";
   if (std::strcmp(text, "Clear") == 0) return "Vapaa";
   if (std::strcmp(text, "Actual") == 0) return "Nykyinen";
+  if (std::strcmp(text, "Power") == 0) return "Teho";
   if (std::strcmp(text, "No measurement") == 0) return "Ei mittausta";
   if (std::strcmp(text, "Readings only") == 0) return "Vain lukemat";
   if (std::strcmp(text, "Stale") == 0) return "Vanhentunut";
@@ -1958,6 +1963,7 @@ inline const char *espcontrol_i18n_fr(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Détecté";
   if (std::strcmp(text, "Clear") == 0) return "Libre";
   if (std::strcmp(text, "Actual") == 0) return "Actuel";
+  if (std::strcmp(text, "Power") == 0) return "Puissance";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Tableau de puissance";
   if (std::strcmp(text, "Charging") == 0) return "Charge";
   if (std::strcmp(text, "Discharging") == 0) return "Décharge";
@@ -2302,6 +2308,7 @@ inline const char *espcontrol_i18n_he(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "זוהה";
   if (std::strcmp(text, "Clear") == 0) return "פנוי";
   if (std::strcmp(text, "Actual") == 0) return "נוכחי";
+  if (std::strcmp(text, "Power") == 0) return "הספק";
   return text;
 }
 
@@ -2629,6 +2636,7 @@ inline const char *espcontrol_i18n_hu(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Észlelve";
   if (std::strcmp(text, "Clear") == 0) return "Szabad";
   if (std::strcmp(text, "Actual") == 0) return "Aktuális";
+  if (std::strcmp(text, "Power") == 0) return "Teljesítmény";
   return text;
 }
 
@@ -2946,6 +2954,7 @@ inline const char *espcontrol_i18n_it(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Rilevato";
   if (std::strcmp(text, "Clear") == 0) return "Libero";
   if (std::strcmp(text, "Actual") == 0) return "Attuale";
+  if (std::strcmp(text, "Power") == 0) return "Potenza";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Dashboard potenza";
   if (std::strcmp(text, "Charging") == 0) return "In carica";
   if (std::strcmp(text, "Discharging") == 0) return "In scarica";
@@ -3277,6 +3286,7 @@ inline const char *espcontrol_i18n_nb(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Registrert";
   if (std::strcmp(text, "Clear") == 0) return "Klart";
   if (std::strcmp(text, "Actual") == 0) return "Faktisk";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
   return text;
 }
 
@@ -3594,6 +3604,7 @@ inline const char *espcontrol_i18n_nl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Gedetecteerd";
   if (std::strcmp(text, "Clear") == 0) return "Vrij";
   if (std::strcmp(text, "Actual") == 0) return "Huidig";
+  if (std::strcmp(text, "Power") == 0) return "Vermogen";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Vermogensdashboard";
   if (std::strcmp(text, "Charging") == 0) return "Laden";
   if (std::strcmp(text, "Discharging") == 0) return "Ontladen";
@@ -3924,6 +3935,7 @@ inline const char *espcontrol_i18n_pl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Wykryto";
   if (std::strcmp(text, "Clear") == 0) return "Brak obecności";
   if (std::strcmp(text, "Actual") == 0) return "Aktualna";
+  if (std::strcmp(text, "Power") == 0) return "Moc";
   if (std::strcmp(text, "No measurement") == 0) return "Brak pomiaru";
   if (std::strcmp(text, "Readings only") == 0) return "Tylko odczyty";
   if (std::strcmp(text, "Stale") == 0) return "Nieaktualne";
@@ -4251,6 +4263,7 @@ inline const char *espcontrol_i18n_pt_br(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detectado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power") == 0) return "Potência";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
   if (std::strcmp(text, "Charging") == 0) return "Carregando";
   if (std::strcmp(text, "Discharging") == 0) return "Descarregando";
@@ -4581,6 +4594,7 @@ inline const char *espcontrol_i18n_pt(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Detetado";
   if (std::strcmp(text, "Clear") == 0) return "Livre";
   if (std::strcmp(text, "Actual") == 0) return "Atual";
+  if (std::strcmp(text, "Power") == 0) return "Potência";
   if (std::strcmp(text, "Power Dashboard") == 0) return "Painel de potência";
   if (std::strcmp(text, "Charging") == 0) return "A carregar";
   if (std::strcmp(text, "Discharging") == 0) return "A descarregar";
@@ -4912,6 +4926,7 @@ inline const char *espcontrol_i18n_ro(const char *text) {
   if (std::strcmp(text, "Ungrouped") == 0) return "Negrupat";
   if (std::strcmp(text, "Detected") == 0) return "Detectat";
   if (std::strcmp(text, "Clear") == 0) return "Liber";
+  if (std::strcmp(text, "Power") == 0) return "Putere";
   return text;
 }
 
@@ -5242,6 +5257,7 @@ inline const char *espcontrol_i18n_ru(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Обнаружено";
   if (std::strcmp(text, "Clear") == 0) return "Свободно";
   if (std::strcmp(text, "Actual") == 0) return "Текущая";
+  if (std::strcmp(text, "Power") == 0) return "Мощность";
   return text;
 }
 
@@ -5567,6 +5583,7 @@ inline const char *espcontrol_i18n_sk(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zistené";
   if (std::strcmp(text, "Clear") == 0) return "Voľné";
   if (std::strcmp(text, "Actual") == 0) return "Aktuálna";
+  if (std::strcmp(text, "Power") == 0) return "Výkon";
   return text;
 }
 
@@ -5889,6 +5906,7 @@ inline const char *espcontrol_i18n_sl(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Zaznano";
   if (std::strcmp(text, "Clear") == 0) return "Prosto";
   if (std::strcmp(text, "Actual") == 0) return "Dejanska";
+  if (std::strcmp(text, "Power") == 0) return "Moč";
   return text;
 }
 
@@ -6208,6 +6226,7 @@ inline const char *espcontrol_i18n_sv(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Upptäckt";
   if (std::strcmp(text, "Clear") == 0) return "Fritt";
   if (std::strcmp(text, "Actual") == 0) return "Faktisk";
+  if (std::strcmp(text, "Power") == 0) return "Effekt";
   if (std::strcmp(text, "No measurement") == 0) return "Ingen mätning";
   if (std::strcmp(text, "Readings only") == 0) return "Endast värden";
   if (std::strcmp(text, "Stale") == 0) return "Inaktuellt";
@@ -6538,6 +6557,7 @@ inline const char *espcontrol_i18n_tr(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Algılandı";
   if (std::strcmp(text, "Clear") == 0) return "Boş";
   if (std::strcmp(text, "Actual") == 0) return "Mevcut";
+  if (std::strcmp(text, "Power") == 0) return "Güç";
   return text;
 }
 
@@ -6869,6 +6889,7 @@ inline const char *espcontrol_i18n_uk(const char *text) {
   if (std::strcmp(text, "Detected") == 0) return "Виявлено";
   if (std::strcmp(text, "Clear") == 0) return "Вільно";
   if (std::strcmp(text, "Actual") == 0) return "Поточна";
+  if (std::strcmp(text, "Power") == 0) return "Потужність";
   return text;
 }
 
@@ -7210,6 +7231,7 @@ inline const char *espcontrol_i18n_key_en(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detected";
   if (std::strcmp(key, "presence_clear") == 0) return "Clear";
   if (std::strcmp(key, "actual") == 0) return "Actual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Power";
   if (std::strcmp(key, "power_dashboard") == 0) return "Power Dashboard";
   if (std::strcmp(key, "charging") == 0) return "Charging";
   if (std::strcmp(key, "discharging") == 0) return "Discharging";
@@ -7555,6 +7577,7 @@ inline const char *espcontrol_i18n_key_cs(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zjištěno";
   if (std::strcmp(key, "presence_clear") == 0) return "Čisto";
   if (std::strcmp(key, "actual") == 0) return "Aktuální";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Výkon";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -7876,6 +7899,7 @@ inline const char *espcontrol_i18n_key_da(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Registreret";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   if (std::strcmp(key, "actual") == 0) return "Aktuel";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen måling";
   if (std::strcmp(key, "power_readings_only") == 0) return "Kun målinger";
   if (std::strcmp(key, "power_stale") == 0) return "Forældet";
@@ -8195,6 +8219,7 @@ inline const char *espcontrol_i18n_key_de(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Erkannt";
   if (std::strcmp(key, "presence_clear") == 0) return "Frei";
   if (std::strcmp(key, "actual") == 0) return "Aktuell";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Leistung";
   if (std::strcmp(key, "power_dashboard") == 0) return "Leistungsübersicht";
   if (std::strcmp(key, "charging") == 0) return "Lädt";
   if (std::strcmp(key, "discharging") == 0) return "Entlädt";
@@ -8538,6 +8563,7 @@ inline const char *espcontrol_i18n_key_es(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Sin agrupar";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Despejado";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potencia";
   if (std::strcmp(key, "power_dashboard") == 0) return "Panel de potencia";
   if (std::strcmp(key, "charging") == 0) return "Cargando";
   if (std::strcmp(key, "discharging") == 0) return "Descargando";
@@ -8885,6 +8911,7 @@ inline const char *espcontrol_i18n_key_fi(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Havaittu";
   if (std::strcmp(key, "presence_clear") == 0) return "Vapaa";
   if (std::strcmp(key, "actual") == 0) return "Nykyinen";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Teho";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ei mittausta";
   if (std::strcmp(key, "power_readings_only") == 0) return "Vain lukemat";
   if (std::strcmp(key, "power_stale") == 0) return "Vanhentunut";
@@ -9211,6 +9238,7 @@ inline const char *espcontrol_i18n_key_fr(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Détecté";
   if (std::strcmp(key, "presence_clear") == 0) return "Libre";
   if (std::strcmp(key, "actual") == 0) return "Actuel";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Puissance";
   if (std::strcmp(key, "power_dashboard") == 0) return "Tableau de puissance";
   if (std::strcmp(key, "charging") == 0) return "Charge";
   if (std::strcmp(key, "discharging") == 0) return "Décharge";
@@ -9563,6 +9591,7 @@ inline const char *espcontrol_i18n_key_he(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "זוהה";
   if (std::strcmp(key, "presence_clear") == 0) return "פנוי";
   if (std::strcmp(key, "actual") == 0) return "נוכחי";
+  if (std::strcmp(key, "power_compact_title") == 0) return "הספק";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -9898,6 +9927,7 @@ inline const char *espcontrol_i18n_key_hu(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Észlelve";
   if (std::strcmp(key, "presence_clear") == 0) return "Szabad";
   if (std::strcmp(key, "actual") == 0) return "Aktuális";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Teljesítmény";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10222,6 +10252,7 @@ inline const char *espcontrol_i18n_key_it(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Rilevato";
   if (std::strcmp(key, "presence_clear") == 0) return "Libero";
   if (std::strcmp(key, "actual") == 0) return "Attuale";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potenza";
   if (std::strcmp(key, "power_dashboard") == 0) return "Dashboard potenza";
   if (std::strcmp(key, "charging") == 0) return "In carica";
   if (std::strcmp(key, "discharging") == 0) return "In scarica";
@@ -10560,6 +10591,7 @@ inline const char *espcontrol_i18n_key_nb(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Registrert";
   if (std::strcmp(key, "presence_clear") == 0) return "Klart";
   if (std::strcmp(key, "actual") == 0) return "Faktisk";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -10881,6 +10913,7 @@ inline const char *espcontrol_i18n_key_nl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Gedetecteerd";
   if (std::strcmp(key, "presence_clear") == 0) return "Vrij";
   if (std::strcmp(key, "actual") == 0) return "Huidig";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Vermogen";
   if (std::strcmp(key, "power_dashboard") == 0) return "Vermogensdashboard";
   if (std::strcmp(key, "charging") == 0) return "Laden";
   if (std::strcmp(key, "discharging") == 0) return "Ontladen";
@@ -11219,6 +11252,7 @@ inline const char *espcontrol_i18n_key_pl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Wykryto";
   if (std::strcmp(key, "presence_clear") == 0) return "Brak obecności";
   if (std::strcmp(key, "actual") == 0) return "Aktualna";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Moc";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Brak pomiaru";
   if (std::strcmp(key, "power_readings_only") == 0) return "Tylko odczyty";
   if (std::strcmp(key, "power_stale") == 0) return "Nieaktualne";
@@ -11553,6 +11587,7 @@ inline const char *espcontrol_i18n_key_pt_br(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detectado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potência";
   if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
   if (std::strcmp(key, "charging") == 0) return "Carregando";
   if (std::strcmp(key, "discharging") == 0) return "Descarregando";
@@ -11890,6 +11925,7 @@ inline const char *espcontrol_i18n_key_pt(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Detetado";
   if (std::strcmp(key, "presence_clear") == 0) return "Livre";
   if (std::strcmp(key, "actual") == 0) return "Atual";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Potência";
   if (std::strcmp(key, "power_dashboard") == 0) return "Painel de potência";
   if (std::strcmp(key, "charging") == 0) return "A carregar";
   if (std::strcmp(key, "discharging") == 0) return "A descarregar";
@@ -12229,6 +12265,7 @@ inline const char *espcontrol_i18n_key_ro(const char *key) {
   if (std::strcmp(key, "speakers_ungrouped") == 0) return "Negrupat";
   if (std::strcmp(key, "presence_detected") == 0) return "Detectat";
   if (std::strcmp(key, "presence_clear") == 0) return "Liber";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Putere";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12567,6 +12604,7 @@ inline const char *espcontrol_i18n_key_ru(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Обнаружено";
   if (std::strcmp(key, "presence_clear") == 0) return "Свободно";
   if (std::strcmp(key, "actual") == 0) return "Текущая";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Мощность";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -12900,6 +12938,7 @@ inline const char *espcontrol_i18n_key_sk(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zistené";
   if (std::strcmp(key, "presence_clear") == 0) return "Voľné";
   if (std::strcmp(key, "actual") == 0) return "Aktuálna";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Výkon";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13230,6 +13269,7 @@ inline const char *espcontrol_i18n_key_sl(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Zaznano";
   if (std::strcmp(key, "presence_clear") == 0) return "Prosto";
   if (std::strcmp(key, "actual") == 0) return "Dejanska";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Moč";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -13555,6 +13595,7 @@ inline const char *espcontrol_i18n_key_sv(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Upptäckt";
   if (std::strcmp(key, "presence_clear") == 0) return "Fritt";
   if (std::strcmp(key, "actual") == 0) return "Faktisk";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Effekt";
   if (std::strcmp(key, "power_no_measurement") == 0) return "Ingen mätning";
   if (std::strcmp(key, "power_readings_only") == 0) return "Endast värden";
   if (std::strcmp(key, "power_stale") == 0) return "Inaktuellt";
@@ -13893,6 +13934,7 @@ inline const char *espcontrol_i18n_key_tr(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Algılandı";
   if (std::strcmp(key, "presence_clear") == 0) return "Boş";
   if (std::strcmp(key, "actual") == 0) return "Mevcut";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Güç";
   return espcontrol_i18n_key_en(key);
 }
 
@@ -14232,6 +14274,7 @@ inline const char *espcontrol_i18n_key_uk(const char *key) {
   if (std::strcmp(key, "presence_detected") == 0) return "Виявлено";
   if (std::strcmp(key, "presence_clear") == 0) return "Вільно";
   if (std::strcmp(key, "actual") == 0) return "Поточна";
+  if (std::strcmp(key, "power_compact_title") == 0) return "Потужність";
   return espcontrol_i18n_key_en(key);
 }
 

@@ -344,6 +344,7 @@ speakers_ungrouped=Sem grupo
 presence_detected=Detectado
 presence_clear=Livre
 actual=Atual
+power_compact_title=Potência
 power_dashboard=Painel de potência
 charging=Carregando
 discharging=Descarregando

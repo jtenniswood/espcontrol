@@ -346,6 +346,7 @@ speakers_ungrouped=Ungrouped
 presence_detected=Detected
 presence_clear=Clear
 actual=Actual
+power_compact_title=Power
 power_dashboard=Power Dashboard
 charging=Charging
 discharging=Discharging
