@@ -5,6 +5,31 @@
     "expected": { "entity": "", "label": "Warnings", "icon": "Auto", "icon_on": "Auto", "sensor": "input_text.warnings", "unit": "", "type": "sensor", "precision": "text", "options": "escaped_newlines" }
   },
   {
+    "name": "compact text sensor keeps one escaped line break flag after state translations",
+    "input": "~,Warnings,Auto,Auto,input_text.warnings,,sensor,text,escaped_newlines%2Cstate_labels%2Cstate_input=on%2Cstate_output=Check%2Cactive_color%2Cescaped_newlines%2Ccard_off_color=aa00aa%2Csupporting_information=reading",
+    "expected": { "entity": "", "label": "Warnings", "icon": "Auto", "icon_on": "Auto", "sensor": "input_text.warnings", "unit": "", "type": "sensor", "precision": "text", "options": "supporting_information=reading,active_color,state_labels,state_input=on,state_output=Check,escaped_newlines,card_off_color=AA00AA" }
+  },
+  {
+    "name": "legacy text sensor preserves escaped line breaks alongside live reading and custom colours",
+    "input": ";Warnings;Auto;Auto;input_text.warnings;;text_sensor;;card_on_color=ab12ef,escaped_newlines,card_active_color=custom,supporting_information=reading",
+    "expected": { "entity": "", "label": "", "icon": "Auto", "icon_on": "Auto", "sensor": "input_text.warnings", "unit": "", "type": "sensor", "precision": "text", "options": "supporting_information=reading,escaped_newlines,card_active_color=custom,card_on_color=AB12EF" }
+  },
+  {
+    "name": "local text sensor drops escaped line breaks but keeps live reading and card colour",
+    "input": ";Warnings;Auto;Bell;local;;sensor;text;card_on_color=ab12ef,escaped_newlines,supporting_information=reading",
+    "expected": { "entity": "", "label": "Warnings", "icon": "Auto", "icon_on": "Auto", "sensor": "local", "unit": "", "type": "sensor", "precision": "text", "options": "supporting_information=reading,card_off_color=AB12EF" }
+  },
+  {
+    "name": "text sensor only enables escaped line breaks for a standalone flag",
+    "input": ";Warnings;Auto;Auto;input_text.warnings;;sensor;text;escaped_newlines=off,state_labels,state_input=on,state_output=escaped_newlines",
+    "expected": { "entity": "", "label": "Warnings", "icon": "Auto", "icon_on": "Auto", "sensor": "input_text.warnings", "unit": "", "type": "sensor", "precision": "text", "options": "state_labels,state_input=on,state_output=escaped_newlines" }
+  },
+  {
+    "name": "numeric sensor drops escaped line breaks",
+    "input": ";Battery;Auto;Auto;sensor.battery;%;sensor;1;escaped_newlines,large_numbers",
+    "expected": { "entity": "", "label": "Battery", "icon": "Auto", "icon_on": "Auto", "sensor": "sensor.battery", "unit": "%", "type": "sensor", "precision": "1", "options": "large_numbers" }
+  },
+  {
     "name": "time sensor upgrades an existing rule when switching display modes",
     "input": ";Runtime;Auto;Auto;sensor.runtime;;sensor;time;color_rules=1//lt/0/EA3323",
     "expected": {
@@ -231,7 +256,7 @@
   },
   {
     "name": "legacy local sensor subtype normalizes to sensor",
-    "input": "room_text;Room Text;Auto;Auto;;ignored;local_sensor;text;large_numbers,state_labels,state_input=on,state_output=On",
+    "input": "room_text;Room Text;Auto;Auto;;ignored;local_sensor;text;large_numbers,state_labels,state_input=on,state_output=On,supporting_information=reading,card_on_color=ab12ef,escaped_newlines",
     "expected": {
       "entity": "room_text",
       "label": "Room Text",
@@ -241,7 +266,7 @@
       "unit": "ignored",
       "type": "sensor",
       "precision": "text",
-      "options": ""
+      "options": "supporting_information=reading,card_off_color=AB12EF"
     }
   },
   {
