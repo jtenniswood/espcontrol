@@ -122,7 +122,9 @@ int main() {
             assert(lv_obj_get_style_bg_opa(ui.status,LV_PART_MAIN)==LV_OPA_COVER);
             assert(lv_obj_get_style_text_align(ui.status,LV_PART_MAIN)==LV_TEXT_ALIGN_CENTER);
             assert(!espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_CLICKABLE>(ui.status));
-            assert(pixels[((chip.y1+chip.y2)/2)*screen_width+chip.x1+6]==lv_color_to_u16(lv_color_hex(display_correct_color(theme->surface_primary,card.display))));
+            // Sample inside the padding. The first glyph can start at x + 6 on compact panels.
+            const int sample_x = chip.x1 + lv_obj_get_style_pad_left(ui.status,LV_PART_MAIN) / 2;
+            assert(pixels[((chip.y1+chip.y2)/2)*screen_width+sample_x]==lv_color_to_u16(lv_color_hex(display_correct_color(theme->surface_primary,card.display))));
             const auto *font=lv_obj_get_style_text_font(ui.status,LV_PART_MAIN);lv_point_t text;
             lv_text_get_size(&text,lv_label_get_text(ui.status),font,0,0,lv_obj_get_content_width(ui.status),LV_TEXT_FLAG_NONE);
             assert(text.x<=lv_obj_get_content_width(ui.status));
