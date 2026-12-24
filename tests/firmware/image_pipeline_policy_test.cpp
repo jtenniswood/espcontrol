@@ -308,6 +308,25 @@ int main() {
   assert(portrait_plan.crop_height * portrait_plan.scale_units / 16 == 504);
   assert(!p4_cover_scale_plan(0, 768, 688, 504, 16, 4095).valid);
 
+  // Local covers keep the largest possible centred crop. The scaler can
+  // produce a slightly larger surface for the final RGB565 copy to trim.
+  for (uint32_t side : {200u, 256u}) {
+    for (uint32_t w = 40; w <= 1280; w += 7) {
+      for (uint32_t h = 40; h <= 1280; h += 11) {
+        const auto plan = p4_cover_scale_plan(side, side, w, h, 16, 4095, true);
+        assert(plan.valid);
+        assert(plan.scale_units == (std::max(w, h) * 16 + side - 1) / side);
+        assert(plan.crop_width <= side && plan.crop_x == (side - plan.crop_width) / 2);
+        assert(plan.crop_height <= side && plan.crop_y == (side - plan.crop_height) / 2);
+        assert(plan.output_width == plan.crop_width * plan.scale_units / 16);
+        assert(plan.output_height == plan.crop_height * plan.scale_units / 16);
+        assert(plan.output_width >= w && (plan.output_width - w) * 16 < plan.scale_units);
+        assert(plan.output_height >= h && (plan.output_height - h) * 16 < plan.scale_units);
+      }
+    }
+  }
+  assert(!p4_cover_scale_plan(200, 200, 800, 480, 16, 63, true).valid);
+
   // Packed RGB565 output is safe only for RGB565 image targets. Every other
   // configured type must fall back to the format-aware software decoder.
   assert(p4_jpeg_hardware_target_supported(true));

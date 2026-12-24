@@ -39,6 +39,7 @@ static const char *const CONTENT_TYPE_HEADER_NAME = "content-type";
 static constexpr uint32_t RETIRED_BUFFER_GRACE_MS = 300;
 static constexpr size_t MAX_RETIRED_IMAGE_BUFFERS = 1;
 static constexpr size_t ABSOLUTE_MAX_DOWNLOAD_BUFFER_SIZE = 2 * 1024 * 1024;
+static constexpr size_t DIRECT_CONTAINER_READ_CHUNK_SIZE = 64 * 1024;
 static constexpr int LOCAL_ARTWORK_HTTP_TIMEOUT_MS = 6500;
 
 #include "image_decoder.h"
@@ -712,7 +713,7 @@ void ArtworkImage::release() {
   this->cleanup_retired_buffers_(true);
 }
 
-size_t ArtworkImage::resize_(int width_in, int height_in) {
+size_t ArtworkImage::resize_(int width_in, int height_in, bool initialize) {
   int width = this->fixed_width_;
   int height = this->fixed_height_;
   int content_width = width;
@@ -758,7 +759,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
       this->decode_content_height_ = content_height;
       this->decode_offset_x_ = offset_x;
       this->decode_offset_y_ = offset_y;
-      this->initialize_decode_buffer_();
+      if (initialize) this->initialize_decode_buffer_();
       if (geometry_changed) ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
                width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
       return new_size;
@@ -787,7 +788,7 @@ size_t ArtworkImage::resize_(int width_in, int height_in) {
   this->decode_content_height_ = content_height;
   this->decode_offset_x_ = offset_x;
   this->decode_offset_y_ = offset_y;
-  this->initialize_decode_buffer_();
+  if (initialize) this->initialize_decode_buffer_();
   ESP_LOGI(TAG, "Artwork fit: source=%dx%d target=%dx%d content=%dx%d offset=%d,%d",
            width_in, height_in, width, height, content_width, content_height, offset_x, offset_y);
   return new_size;
@@ -940,6 +941,50 @@ std::string ArtworkImage::request_update_url(const std::string& url, int max_sou
   return effective_url;
 }
 
+bool ArtworkImage::request_update_container(std::shared_ptr<http_request::HttpContainer> container,
+                                            const std::string &source_key) {
+  if (container == nullptr || source_key.empty() || this->is_busy_() || this->result_channel_.claimed())
+    return false;
+  // Local streams bypass the HTTP queue but use the same completion and
+  // cancellation guards. Arm them before start_download_ can fail inline.
+  ++this->service_generation_;
+  this->service_active_ = true;
+  this->url_ = source_key;
+  this->direct_container_stream_ = true;
+  this->prepare_transfer_();
+  this->response_ready_ms_ = this->request_started_ms_;
+  this->downloader_ = std::move(container);
+  this->log_state_("local-stream-start");
+  this->start_download_();
+  return true;
+}
+
+bool ArtworkImage::request_update_rgb565_frame(
+    const std::string &source_key, int width, int height,
+    const std::function<bool(uint8_t *, size_t)> &loader) {
+  if (source_key.empty() || width <= 0 || height <= 0 || !loader || this->is_busy_() ||
+      this->type_ != ImageType::IMAGE_TYPE_RGB565 || this->get_bpp() != 16 ||
+      (!this->is_auto_resize_() && (width != this->fixed_width_ || height != this->fixed_height_))) {
+    return false;
+  }
+  this->last_http_status_ = 0;
+  this->last_error_was_ha_media_proxy_ = false;
+  // The cache loader fills the entire frame. Avoid clearing the same PSRAM
+  // bytes first, and publish neither the pixels nor their key on a failed read.
+  const size_t size = this->resize_(width, height, false);
+  if (size == 0 || this->decode_buffer_ == nullptr || !loader(this->decode_buffer_, size)) {
+    this->discard_decode_buffer_();
+    return false;
+  }
+  if (!this->promote_decode_buffer_()) {
+    this->discard_decode_buffer_();
+    return false;
+  }
+  this->url_ = source_key;
+  this->download_finished_callback_.call(true);
+  return true;
+}
+
 void ArtworkImage::cancel_update() {
   this->result_channel_.clear();
   this->update_pending_ = false;
@@ -975,10 +1020,11 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
   return true;
 }
 
-void ArtworkImage::start_update_() {
+void ArtworkImage::prepare_transfer_() {
   this->pause_animation_for_refresh_();
   this->max_download_buffer_size_ = ABSOLUTE_MAX_DOWNLOAD_BUFFER_SIZE;
-  this->transfer_stamp_ = TransferObserver::instance().begin(this->url_, this->service_generation_);
+  this->transfer_stamp_ = this->direct_container_stream_ ? TransferStamp{} :
+      TransferObserver::instance().begin(this->url_, this->service_generation_);
   this->transfer_failure_ = TransferFailure::CONTENT;
   this->last_http_status_ = 0;
   this->last_error_was_ha_media_proxy_ = false;
@@ -989,6 +1035,10 @@ void ArtworkImage::start_update_() {
   this->first_byte_ms_ = 0;
   this->transfer_complete_ms_ = 0;
   this->decode_started_ms_ = 0;
+}
+
+void ArtworkImage::start_update_() {
+  this->prepare_transfer_();
   ESP_LOGI(TAG, "Updating image %s", sanitize_artwork_url_for_log(this->url_).c_str());
   ESP_LOGD(TAG, "Artwork URL source: %s", classify_artwork_url_for_log(this->url_));
   this->log_state_("request-start");
@@ -1071,6 +1121,10 @@ void ArtworkImage::start_update_() {
   }
   this->response_ready_ms_ = millis();
 
+  this->start_download_();
+}
+
+void ArtworkImage::start_download_() {
   int http_code = this->downloader_->status_code;
   this->last_http_status_ = http_code;
   this->log_state_("response-ready");
@@ -1297,7 +1351,10 @@ void ArtworkImage::loop() {
       return;
     }
 
-    size_t available = std::min(this->download_buffer_.free_capacity(), this->download_buffer_initial_size_);
+    const size_t read_chunk_size = this->direct_container_stream_
+                                       ? DIRECT_CONTAINER_READ_CHUNK_SIZE
+                                       : this->download_buffer_initial_size_;
+    size_t available = std::min(this->download_buffer_.free_capacity(), read_chunk_size);
     uint8_t *target = this->download_buffer_.append();
     if (target == nullptr || available == 0) {
       ESP_LOGE(TAG, "Artwork download buffer became unavailable before format detection");
@@ -1389,7 +1446,10 @@ void ArtworkImage::loop() {
     return;
   }
 
-  size_t available = std::min(this->download_buffer_.free_capacity(), this->download_buffer_initial_size_);
+  const size_t read_chunk_size = this->direct_container_stream_
+                                     ? DIRECT_CONTAINER_READ_CHUNK_SIZE
+                                     : this->download_buffer_initial_size_;
+  size_t available = std::min(this->download_buffer_.free_capacity(), read_chunk_size);
   uint8_t *target = this->download_buffer_.append();
   if (target == nullptr || available == 0) {
     ESP_LOGE(TAG, "Artwork download buffer became unavailable before reading image data");
@@ -2304,19 +2364,25 @@ void ArtworkImage::notify_result_(bool success, bool cached) {
 
 void ArtworkImage::complete_service_request_() {
   if (!this->service_active_) return;
+  const bool local = this->direct_container_stream_;
+  this->direct_container_stream_ = false;
+  this->service_active_ = false;
   if (this->update_pending_ && !this->pending_url_.empty()) {
     this->url_ = this->pending_url_;
     this->pending_url_.clear();
     this->update_pending_ = false;
     this->service_generation_++;
     this->service_pending_ = true;
-    this->service_active_ = false;
     ESP_LOGI(TAG, "Re-queued latest artwork update");
-    ImageService::instance().complete_and_request(this, this->service_generation_, this->request_priority_);
+    if (local) {
+      // The local decoder never owned the shared HTTP slot.
+      ImageService::instance().request(this, this->service_generation_, this->request_priority_);
+    } else {
+      ImageService::instance().complete_and_request(this, this->service_generation_, this->request_priority_);
+    }
     return;
   }
-  this->service_active_ = false;
-  ImageService::instance().complete(this);
+  if (!local) ImageService::instance().complete(this);
 }
 
 void ArtworkImage::cancel_service_request_() {
@@ -2325,7 +2391,8 @@ void ArtworkImage::cancel_service_request_() {
   ++this->service_generation_;
   this->service_pending_ = false;
   this->service_active_ = false;
-  ImageService::instance().cancel(this);
+  if (!this->direct_container_stream_) ImageService::instance().cancel(this);
+  this->direct_container_stream_ = false;
 }
 
 void ArtworkImage::queue_pending_update_(const std::string& url) {

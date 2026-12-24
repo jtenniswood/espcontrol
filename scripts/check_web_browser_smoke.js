@@ -24,9 +24,17 @@ const { convertNativeV1ToV2, convertNativeV2ToV1, encodePanelPageDocument, decod
 const { createNativeConfigBackupPayload, decodeNativeConfigBackupPayload } = loadTypeScriptModule(
   path.join(ROOT,"src/webserver/model/native_config_backup.ts"),
 );
+const { readStoredZip } = loadTypeScriptModule(
+  path.join(ROOT, "src", "webserver", "features", "backup_file_controller.ts"),
+);
 const MANIFEST_PATH = path.join(ROOT, "devices", "manifest.json");
 const WEB_OUTPUT_DIR = freshWebOutputDir();
 const FAILURE_DIR = path.join(ROOT, ".cache", "web-browser-smoke");
+
+function readDownloadedBackup(filePath) {
+  const entries = readStoredZip(new Uint8Array(fs.readFileSync(filePath)));
+  return JSON.parse(Buffer.from(entries["backup.json"]).toString("utf8"));
+}
 
 function readManifest() {
   return JSON.parse(fs.readFileSync(MANIFEST_PATH, "utf8"));
@@ -336,6 +344,11 @@ async function installRoutes(context, slug, options = {}) {
     }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/local_sensors" && options.clockBarState) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([{ key: "room_temp", name: "Room temperature", unit: "°C", type: "numeric" }]) }); return;
+    }
+    if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/card-images") {
+      await route.fulfill({ status: 200, contentType: "application/json",
+        body: JSON.stringify({ available: true, images: [] }) });
+      return;
     }
     if (requestUrl.hostname === "espcontrol.test" && requestUrl.pathname === "/api/v1/identity") {
       const identity = options.identityState;
@@ -1739,6 +1752,8 @@ async function assertSettingsPage(page, label, options = {}, posts = []) {
     settingsPlacement.Idle?.index + 1,
     `${label}: Clock Bar should appear immediately below Idle`,
   );
+  assert.strictEqual(settingsPlacement["Image Library"]?.section, "Appearance");
+  assert.strictEqual(settingsPlacement["Image Library"]?.index, settingsPlacement.Subpages?.index + 1);
   assert.deepStrictEqual(await page.locator(".sp-nav [role='tab']").allTextContents(),
     ["Layout", "Screen", "System"], `${label}: System follows Screen in primary navigation`);
   await page.getByRole("tab", { name: "System", exact: true }).click();
@@ -3790,7 +3805,7 @@ async function assertCardActiveColourControls(page, posts, label) {
   const card = page.locator('.sp-main [data-slot="1"]');
   await card.click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Custom Colours", exact: true }).click();
+  await page.getByRole("button", { name: "Background", exact: true }).click();
   const controls = page.locator(".sp-card-color-editor");
   const tabs = controls.getByRole("group", { name: "Active state colour", exact: true });
   const background = controls.getByRole("group", { name: "Card colour presets", exact: true });
@@ -3817,7 +3832,7 @@ async function assertCardActiveColourControls(page, posts, label) {
   await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
   await card.click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Custom Colours", exact: true }).click();
+  await page.getByRole("button", { name: "Background", exact: true }).click();
   await background.locator('[data-color="6036B2"]').click();
   assert.strictEqual(await active.locator('[data-color="A086D1"]').getAttribute("aria-pressed"), "true",
     `${label}: automatic matching survives saving and reopening Custom`);
@@ -3861,7 +3876,7 @@ async function assertCardActiveColourControls(page, posts, label) {
   await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
   await card.click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
-  await page.getByRole("button", { name: "Custom Colours", exact: true }).click();
+  await page.getByRole("button", { name: "Background", exact: true }).click();
   assert.strictEqual(await tabs.getByRole("button", { name: "Custom", exact: true }).getAttribute("aria-pressed"), "true");
   assert.strictEqual(await active.locator('input[type="color"]').inputValue(), "#ffffff");
   if (process.env.ESPCONTROL_ACTIVE_COLOUR_SCREENSHOT) {
@@ -4226,7 +4241,7 @@ async function assertInternalControlsPanel(page, posts, label) {
         .locator(".sp-settings-modal .sp-panel > .sp-disclosure > .sp-disclosure-button > span:first-child")
         .evaluateAll((headings) => headings.map((heading) => heading.textContent)),
       ["Controls", "Card Settings"],
-      `${label}: Internal groups should show Controls before Card Settings`,
+      `${label}: Internal groups should preserve Controls and Card Settings order`,
     );
     assert.strictEqual(
       await page.locator("#sp-inp-internal-relay").evaluate((element) => {
@@ -4300,7 +4315,7 @@ async function assertWebhookSettingsPanel(page, posts, label) {
       .locator(".sp-settings-modal .sp-panel > .sp-disclosure > .sp-disclosure-button > span:first-child")
       .evaluateAll((headings) => headings.map((heading) => heading.textContent)),
     ["Webhook Settings", "Card Settings"],
-    `${label}: Webhook groups should show Webhook Settings before Card Settings`,
+    `${label}: Webhook groups should preserve Webhook Settings and Card Settings order`,
   );
   for (const fieldId of ["#sp-inp-webhook-method", "#sp-inp-webhook-url"]) {
     assert.strictEqual(
@@ -7292,7 +7307,8 @@ async function assertNativeProfileJourney(browser, testCase, documentVersions = 
     const download = await downloadPromise;
     const downloadPath = await download.path();
     assert(downloadPath, `${testCase.name}: backup export creates a file`);
-    const backup = JSON.parse(fs.readFileSync(downloadPath, "utf8"));
+    const archive = readStoredZip(new Uint8Array(fs.readFileSync(downloadPath)));
+    const backup = JSON.parse(Buffer.from(archive["backup.json"]).toString("utf8"));
     assert.strictEqual(backup.version, 2, `${testCase.name}: backup export uses v2`);
     assert.strictEqual(
       backup.native_config.device_profile,
@@ -7375,7 +7391,7 @@ async function assertNativeBackupPreservation(browser, testCase, documentVersion
     await openBackupControls(page);
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const backup = JSON.parse(fs.readFileSync(await (await downloadPromise).path(), "utf8"));
+    const backup = readDownloadedBackup(await (await downloadPromise).path());
     assert.deepStrictEqual(Array.from(decodePanelConfigBackupPayload(backup.native_config)), Array.from(expectedBytes),
       `${testCase.name}: exported native bytes include unknown settings and inactive records`);
     assert.strictEqual(backup.buttons[0].label, "Saved elsewhere", "portable cards project the same saved document");
@@ -8225,7 +8241,8 @@ async function assertNamingOfflineBackups(browser) {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const download = await downloadPromise;
-    const exported = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    const archive = readStoredZip(new Uint8Array(fs.readFileSync(await download.path())));
+    const exported = JSON.parse(Buffer.from(archive["backup.json"]).toString("utf8"));
     assert(!Object.hasOwn(exported, "identity"), "naming outage omits optional metadata");
     assert(exported.native_config, "naming outage still exports configuration");
     await page.getByText("Backup exported without the panel name because naming is unavailable.").waitFor();
@@ -8629,7 +8646,7 @@ async function assertCardCurveSettings(browser, testCase) {
       const displayStart = headings.indexOf("Display");
       const sleepStart = headings.indexOf("Sleep & Schedule");
       assert.deepStrictEqual(headings.slice(0, displayStart),
-        ["Appearance", "Active Colour", "Card Style", "Theme", "Subpages"], "Appearance contains the appearance cards");
+        ["Appearance", "Active Colour", "Card Style", "Theme", "Subpages", "Image Library"], "Appearance contains the appearance cards");
       assert.deepStrictEqual(headings.slice(displayStart + 1, sleepStart).slice(-2),
         ["Idle", "Clock Bar"], "Idle and Clock Bar are grouped under Display");
       assert.strictEqual(await page.locator("#sp-set-wallpaper, #sp-set-card-transparency, #sp-set-active-card-transparency").count(), 0,
@@ -8680,7 +8697,8 @@ async function assertCardCurveSettings(browser, testCase) {
     const downloadPromise = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
     const download = await downloadPromise;
-    const backup = JSON.parse(fs.readFileSync(await download.path(), "utf8"));
+    const archive = readStoredZip(new Uint8Array(fs.readFileSync(await download.path())));
+    const backup = JSON.parse(Buffer.from(archive["backup.json"]).toString("utf8"));
     assert.strictEqual(backup.screen.card_curve, "Medium", "export includes the saved curve");
   } finally { await context.close(); }
 }
@@ -8909,6 +8927,8 @@ async function assertWeatherWidthScaling(browser) {
     for (const height of [120, 144]) {
       await page.locator('#weather').evaluate((card, value) => { card.style.height = value + 'px'; }, height);
       await page.waitForFunction(value => Math.abs(document.querySelector('#weather').getBoundingClientRect().height - value) < 1, height);
+      // Let ResizeObserver apply the forecast row layout before measuring it.
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const columns = await page.locator('.sp-weather-day').evaluateAll(days => days
         .filter(day => getComputedStyle(day).display !== 'none').map(day => {
           const column = day.getBoundingClientRect();
@@ -9298,7 +9318,7 @@ async function assertSensorValueScreensaver(browser, testCase) {
     await openBackupControls(page);
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: "Export", exact: true }).click();
-    const backup = JSON.parse(fs.readFileSync(await (await download).path(), "utf8"));
+    const backup = readDownloadedBackup(await (await download).path());
     assert.strictEqual(backup.settings.screensaver_action, "sensor_value");
     assert.strictEqual(backup.settings.screensaver_sensor_entity, "sensor.ev_battery");
     assert.strictEqual(backup.settings.screensaver_sensor_label, "Car charge");
@@ -9345,7 +9365,7 @@ async function assertCameraScreensaverDimming(browser, testCase) {
       await openBackupControls(page);
       const downloadPromise = page.waitForEvent("download");
       await page.getByRole("button", { name: "Export", exact: true }).click();
-      return JSON.parse(fs.readFileSync(await (await downloadPromise).path(), "utf8"));
+      return readDownloadedBackup(await (await downloadPromise).path());
     };
     if (!await action.locator('option[value="camera"]').count()) {
       assert.strictEqual(await timer.isVisible(), false, "unsupported displays hide camera dimming");
@@ -9788,7 +9808,7 @@ async function assertSensorThresholdColours(browser) {
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await coloursPanel.click();
     };
-    const coloursPanel = page.getByRole("button", { name: "Colours", exact: true });
+    const coloursPanel = page.getByRole("button", { name: "Background", exact: true });
     const staticTab = page.getByRole("tab", { name: "Static", exact: true });
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     const staticPicker = page.getByRole("group", { name: "Card colour presets", exact: true });
@@ -9939,7 +9959,7 @@ async function assertAdvancedSensorColours(browser) {
     const open = async slot => {
       await page.locator(`.sp-main [data-slot="${slot}"]`).click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Colours", exact: true }).click();
+      await page.getByRole("button", { name: "Background", exact: true }).click();
     };
     const conditionRow = i => page.getByRole("group", { name: "Rule " + i, exact: true });
     const sample = page.getByLabel("Preview a value or state");
@@ -10023,7 +10043,7 @@ async function assertExtendedSensorColours(browser) {
     const tile = page.locator('.sp-main [data-slot="1"]');
     await tile.click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    await page.getByRole("button", { name: "Background", exact: true }).click();
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
     const fallback = page.getByLabel("Default colour", { exact: true });
     const sample = page.getByLabel("Preview a value or state");
@@ -10051,7 +10071,7 @@ async function assertExtendedSensorColours(browser) {
     assert.strictEqual(await tile.evaluate(card => card.style.backgroundColor), "rgb(255, 255, 255)");
     await tile.click();
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    await page.getByRole("button", { name: "Colours", exact: true }).click();
+    await page.getByRole("button", { name: "Background", exact: true }).click();
     await page.getByRole("button", { name: "Reset colours to defaults", exact: true }).click();
     await save.click();
     await waitForNativeState(nativeState, () => !/color_rules|card_off_color/.test(nativeState.document.buttons[1]),
@@ -10078,7 +10098,7 @@ async function assertActionConditionalColours(browser) {
       await seedNativeDocument(page, nativeState);
       await page.locator('.sp-main [data-slot="1"]').click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
-      await page.getByRole("button", { name: "Colours", exact: true }).click();
+      await page.getByRole("button", { name: "Background", exact: true }).click();
     }
     await openCard();
     const conditional = page.getByRole("tab", { name: "Conditional", exact: true });
@@ -10545,7 +10565,7 @@ async function assertNestedWriterLimits(browser,testCase) {
         await openBackupControls(page);
         const downloadPromise=page.waitForEvent("download");
         await page.getByRole("button",{name:"Export",exact:true}).click();
-        const exported=JSON.parse(fs.readFileSync(await(await downloadPromise).path(),"utf8"));
+        const exported=readDownloadedBackup(await (await downloadPromise).path());
         assert.strictEqual(exported.version,3,"reader-only nested backups use the complete graph format");
         assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(nativeState.document)),"reader-only export retains exact graph bytes and inactive pages after the firmware's v1 HTTP422");
         assert.strictEqual(nativeState.puts.length,0,"reader-only backup performs no writes");
@@ -10634,7 +10654,7 @@ async function assertNestedBackup(browser,testCase) {
     await page.evaluate(events=>window.__seedEspState(events),seededEvents());
     await openBackupControls(page);
     const downloadPromise=page.waitForEvent("download");await page.getByRole("button",{name:"Export",exact:true}).click();
-    exported=JSON.parse(fs.readFileSync(await (await downloadPromise).path(),"utf8"));
+    exported=readDownloadedBackup(await (await downloadPromise).path());
     assert.strictEqual(exported.version,3,"graph exports use an outer version older editors reject");
     assert.strictEqual(exported.native_config.document_version,2);
     assert.deepStrictEqual(Array.from(decodeNativeConfigBackupPayload(exported.native_config)),Array.from(encodePanelPageDocument(original)),"backup retains exact graph bytes and inactive descendants");
@@ -10670,7 +10690,7 @@ async function assertNestedBackup(browser,testCase) {
     nativeState.document.subpages[33]="~B,1|,light.changed,Changed";
     nativeState.document.settings.future="changed";
     await importBackup(page,exported,`graph-restore-${slug}`);
-    await page.waitForSelector(".sp-banner.sp-success",{timeout:15000});
+    await page.locator(".sp-banner.sp-success").getByText("Configuration imported successfully", { exact: true }).waitFor({timeout:15000});
     assert.strictEqual(nativeState.puts.length,pendingMove?2:1,"pending edits finish first, then restore commits the full graph once");
     if(pendingMove)assert.strictEqual(nativeState.releasedGridTimers,0,"a delayed old grid save cannot run while restore publishes");
     assert.deepStrictEqual(JSON.parse(JSON.stringify(nativeState.document)),original,"restore preserves every saved page, raw Back value and unknown setting without adding defaults");
@@ -10723,7 +10743,7 @@ async function assertNestedBackup(browser,testCase) {
         await restrictedPage.waitForFunction(()=>document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Backup Root"));
         await openBackupControls(restrictedPage);
         const download=restrictedPage.waitForEvent("download");await restrictedPage.getByRole("button",{name:"Export",exact:true}).click();
-        const readonlyBackup=JSON.parse(fs.readFileSync(await (await download).path(),"utf8"));
+        const readonlyBackup=readDownloadedBackup(await (await download).path());
         assert.deepStrictEqual(readonlyBackup.native_config,exported.native_config,"reader-only firmware exports the complete graph after explicit v1 projection rejection");
       }
       if (target === "older-editor") {
@@ -10951,7 +10971,7 @@ async function assertClockBarBackupDiscovery(browser) {
         assert.equal(downloads.length, 0, 'export waits while clock bar discovery is pending');
         const downloadReady = page.waitForEvent('download');
         mode = 'ok'; release();
-        const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+        const exported = readDownloadedBackup(await (await downloadReady).path());
         assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export includes the discovered saved layout');
       } else {
         await importBackup(page, backup, 'clock-bar-' + scenario);
@@ -10961,7 +10981,7 @@ async function assertClockBarBackupDiscovery(browser) {
           assert.equal(nativeState.puts.length, beforeWrites, 'restore waits before changing native configuration');
           assert.equal(clockBar.posts.length, 0);
           mode = 'ok'; release();
-          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          await page.getByText('Configuration imported successfully', { exact: true }).waitFor({ timeout: 15000 });
           assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout);
         } else if (scenario === 'failed-discovery') {
           await page.getByText('Could not read the clock bar configuration. Please try the backup again.', { exact: true }).waitFor();
@@ -10973,10 +10993,10 @@ async function assertClockBarBackupDiscovery(browser) {
           mode = 'ok';
           const downloadReady = page.waitForEvent('download');
           await page.getByRole('button', { name: 'Export', exact: true }).click();
-          const exported = JSON.parse(fs.readFileSync(await (await downloadReady).path(), 'utf8'));
+          const exported = readDownloadedBackup(await (await downloadReady).path());
           assert.deepEqual(exported.settings.clock_bar_layout, layout, 'export retries a failed discovery');
           await importBackup(page, backup, 'clock-bar-discovery-recovered');
-          await page.waitForSelector('.sp-banner.sp-success', { timeout: 15000 });
+          await page.getByText('Configuration imported successfully', { exact: true }).waitFor({ timeout: 15000 });
           assert.deepEqual(clockBar.posts.at(-1), backup.settings.clock_bar_layout, 'restore succeeds after discovery recovers');
         } else {
           await page.getByText('Update the device firmware before restoring an editable clock bar.', { exact: true }).waitFor();
@@ -11713,6 +11733,662 @@ async function assertEditableClockBar(browser, testCase) {
   } finally { await context.close(); }
 }
 
+async function assertImageLibrarySettings(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  const nativeState = nativeConfigState(testCase.slug);
+  nativeState.document.buttons[1] = "light.kitchen;Kitchen;Auto;Auto;;;;;bg_image=library-image";
+  let images = [{ id: "library-image", name: "Living room", size: 1024 }];
+  let uploadedJpeg;
+  let mode = "ready";
+  let renameFails = false;
+  let uploadFails = false;
+  let holdRename = false;
+  let releaseRename;
+  const requests = [];
+  const listRequests = () => requests.filter(request => request === "GET /api/card-images").length;
+  try {
+    await installRoutes(context, testCase.slug, { nativeState });
+    await context.route("**/api/card-images**", async route => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const method = request.method();
+      requests.push(`${method} ${url.pathname}`);
+      if (method === "GET") {
+        if (mode === "error") { await route.fulfill({ status: 503, body: "offline" }); return; }
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify({
+          available: mode !== "unavailable", requires_usb_flash: mode === "unavailable",
+          reference_transactions: true, max_active_backgrounds: 9,
+          images: mode === "unavailable" ? [] : images,
+        }) });
+      } else if (method === "POST" && url.pathname.endsWith("/rename")) {
+        if (holdRename) await new Promise(resolve => { releaseRename = resolve; });
+        if (renameFails) { await route.fulfill({ status: 503, body: 'Rename failed' }); return; }
+        const image = images.find(image => url.pathname.includes('/' + image.id + '/'));
+        image.name = new URLSearchParams(request.postData()).get("name").replace(/ +/g, ' ');
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
+      } else if (method === "POST") {
+        assert.strictEqual(request.headers()['content-type'], 'image/jpeg');
+        uploadedJpeg = request.postDataBuffer();
+        assert(uploadedJpeg.length > 0 && uploadedJpeg.length <= 45 * 1024);
+        if (uploadFails) { await route.fulfill({ status: 503, body: 'Upload failed' }); return; }
+        const image = { id: "uploaded-image", name: "uploaded-image", size: request.postDataBuffer().length };
+        images.push(image);
+        await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
+      } else if (method === "DELETE") {
+        const id = url.pathname.split('/').pop();
+        images = images.filter(image => image.id !== id);
+        nativeState.document.buttons[1] = nativeState.document.buttons[1].replace(`bg_image=${id}`, '');
+        await route.fulfill({ contentType: "application/json", body: '{}' });
+      } else throw new Error(`Unexpected image request: ${method} ${url.pathname}`);
+    });
+    await context.route("**/card-images/*.jpg", route => route.fulfill({
+      contentType: "image/svg+xml", body: fs.readFileSync(path.join(ROOT, "common/assets/cover_art_placeholder.svg")),
+    }));
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await page.getByRole('tab', { name: 'Screen', exact: true }).click();
+    const library = page.locator('#sp-image-library');
+    const placement = await library.evaluate(card => {
+      let section = card.previousElementSibling;
+      while (section && !section.classList.contains('sp-settings-status-header')) section = section.previousElementSibling;
+      return { previous: card.previousElementSibling.querySelector('h3')?.textContent,
+        section: section?.querySelector('.sp-settings-status-title')?.textContent };
+    });
+    assert.deepStrictEqual(placement, { previous: 'Subpages', section: 'Appearance' });
+    assert.strictEqual(await page.locator('#sp-device #sp-image-library').count(), 0);
+    await library.locator('.card-header').click();
+    await library.getByRole('button', { name: 'Upload', exact: true }).waitFor({ state: 'visible' });
+    let row = library.getByRole('group', { name: 'Living room', exact: true });
+    const renameButton = row.getByRole('button', { name: 'Rename', exact: true });
+    const originalRow = await row.elementHandle();
+    const originalRename = await renameButton.elementHandle();
+    assert.strictEqual((await renameButton.textContent()).trim(), '', 'Rename is icon-only');
+    assert.strictEqual(await renameButton.getAttribute('title'), 'Rename');
+    assert.strictEqual(await renameButton.locator('.mdi-pencil').count(), 1);
+    assert(await row.getByText('Used by 1 card', { exact: true }).isVisible());
+    // Returning from Layout refreshes an already expanded library.
+    await page.getByRole('tab', { name: 'Layout', exact: true }).click();
+    images.push({ id: 'external-image', name: 'Added in Layout', size: 64 });
+    await page.getByRole('tab', { name: 'Screen', exact: true }).click();
+    await library.getByRole('group', { name: 'Added in Layout', exact: true }).waitFor();
+    images = images.filter(image => image.id !== 'external-image');
+    await page.getByRole('tab', { name: 'Layout', exact: true }).click();
+    await page.getByRole('tab', { name: 'Screen', exact: true }).click();
+    await library.locator('[data-image-id="external-image"]').waitFor({ state: 'detached' });
+
+    await row.scrollIntoViewIfNeeded();
+    assert(await row.evaluate((element, original) => element === original, originalRow),
+      'refreshing other pictures leaves the original row in place');
+    await row.locator('img').evaluate(image => image.decode());
+    const decodedThumbnail = await row.locator('img').elementHandle();
+    const originalName = await row.locator('.sp-image-library-name').textContent();
+    await row.locator('.sp-image-library-name').evaluate(el => { el.textContent = '00000000-1111-4222-8333-444444444444'; });
+    const bounds = () => row.evaluate(el => {
+      const rect = selector => {
+        const { left, right, top, bottom } = el.querySelector(selector).getBoundingClientRect();
+        return { left, right, top, bottom };
+      };
+      const { left, right } = el.getBoundingClientRect();
+      return { left, right, info: rect('.sp-image-library-info'), actions: rect('.sp-image-library-actions'),
+        overflow: document.documentElement.scrollWidth > window.innerWidth };
+    });
+    let layout = await bounds();
+    assert(layout.actions.left >= layout.info.right, 'wide image rows place controls to the right of the details');
+    assert(Math.abs((layout.info.top + layout.info.bottom) - (layout.actions.top + layout.actions.bottom)) < 2,
+      'wide image rows vertically centre the controls');
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await row.scrollIntoViewIfNeeded();
+      layout = await bounds();
+      assert(layout.actions.top >= layout.info.bottom, 'narrow image rows wrap controls below the details');
+      assert(layout.actions.left >= layout.left && layout.actions.right <= layout.right, 'wrapped controls remain inside the row');
+      assert.strictEqual(layout.overflow, false, 'long image names do not cause horizontal page overflow');
+    }
+    await page.setViewportSize(testCase.viewport);
+    await row.locator('.sp-image-library-name').evaluate((el, name) => { el.textContent = name; }, originalName);
+    if (process.env.ESPCONTROL_IMAGE_LIBRARY_SCREENSHOT) {
+      await library.screenshot({ path: process.env.ESPCONTROL_IMAGE_LIBRARY_SCREENSHOT, animations: 'disabled', style: '.sp-support-btn{visibility:hidden!important}' });
+    }
+    await row.getByRole('button', { name: 'Rename', exact: true }).click();
+    const renameDialog = page.getByRole('dialog', { name: 'Rename image', exact: true });
+    const nameInput = renameDialog.getByRole('textbox', { name: 'Image name', exact: true });
+    const saveName = renameDialog.getByRole('button', { name: 'Save', exact: true });
+    assert.strictEqual(await nameInput.inputValue(), 'Living room');
+    assert(await nameInput.evaluate(el => document.activeElement === el && el.selectionStart === 0 && el.selectionEnd === el.value.length));
+    assert(await saveName.isDisabled(), 'unchanged names cannot be saved');
+    if (process.env.ESPCONTROL_RENAME_MODAL_SCREENSHOT_DIR) {
+      fs.mkdirSync(process.env.ESPCONTROL_RENAME_MODAL_SCREENSHOT_DIR, { recursive: true });
+      await page.screenshot({ path: path.join(process.env.ESPCONTROL_RENAME_MODAL_SCREENSHOT_DIR, 'wide.png'), animations: 'disabled' });
+    }
+    await nameInput.fill('   ');
+    assert(await saveName.isDisabled(), 'blank names cannot be saved');
+    await nameInput.fill('Cancelled name');
+    await nameInput.press('Tab');
+    assert(await renameDialog.getByRole('button', { name: 'Cancel', exact: true }).evaluate(el => document.activeElement === el));
+    await page.keyboard.press('Shift+Tab');
+    assert(await nameInput.evaluate(el => document.activeElement === el));
+    await library.getByRole('button', { name: 'Upload', exact: true }).evaluate(el => el.focus());
+    assert(await renameDialog.evaluate(el => el.matches(':modal') && el.contains(document.activeElement)), 'background controls are inert while the dialog is open');
+    await renameDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await renameDialog.waitFor({ state: 'detached' });
+    assert.strictEqual(requests.filter(request => request.endsWith('/rename')).length, 0, 'Cancel sends no rename');
+    assert(await row.getByRole('button', { name: 'Rename', exact: true }).evaluate(el => document.activeElement === el));
+    await row.getByRole('button', { name: 'Rename', exact: true }).click();
+    await nameInput.fill('Escape name');
+    await page.keyboard.press('Escape');
+    await renameDialog.waitFor({ state: 'detached' });
+    assert.strictEqual(requests.filter(request => request.endsWith('/rename')).length, 0, 'Escape sends no rename');
+    await row.getByRole('button', { name: 'Rename', exact: true }).click();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      assert(await renameDialog.evaluate(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.left >= 0 && rect.right <= innerWidth && rect.top >= 0 && rect.bottom <= innerHeight && el.scrollWidth <= el.clientWidth;
+      }), 'rename modal fits narrow windows');
+      if (process.env.ESPCONTROL_RENAME_MODAL_SCREENSHOT_DIR) {
+        await page.screenshot({ path: path.join(process.env.ESPCONTROL_RENAME_MODAL_SCREENSHOT_DIR, `${width}.png`), animations: 'disabled' });
+      }
+    }
+    await page.setViewportSize(testCase.viewport);
+    const beforeChanges = listRequests();
+    await nameInput.fill('Kitchen   picture');
+    renameFails = true;
+    await saveName.click();
+    await renameDialog.getByRole('alert').waitFor({ state: 'visible' });
+    assert.strictEqual(await nameInput.inputValue(), 'Kitchen   picture', 'failed rename keeps the entered name');
+    assert(await saveName.isEnabled(), 'failed rename can be retried');
+    renameFails = false;
+    holdRename = true;
+    await nameInput.press('Enter');
+    await page.waitForFunction(() => document.querySelector('dialog[aria-busy="true"]'));
+    assert(await renameDialog.getByRole('button', { name: 'Cancel', exact: true }).isDisabled());
+    await page.keyboard.press('Escape');
+    assert(await renameDialog.isVisible(), 'in-flight rename stays open');
+    const renameRequestCount = requests.filter(request => request.endsWith('/rename')).length;
+    await nameInput.press('Enter');
+    assert.strictEqual(requests.filter(request => request.endsWith('/rename')).length, renameRequestCount, 'duplicate submits do not send a second rename');
+    await waitForNativeState(nativeState, () => typeof releaseRename === 'function', 'rename request started');
+    releaseRename();
+    holdRename = false;
+    await renameDialog.waitFor({ state: 'detached' });
+    row = library.getByRole('group', { name: 'Kitchen picture', exact: true });
+    await row.waitFor({ state: 'visible' });
+    assert.strictEqual(listRequests(), beforeChanges, 'rename uses the returned metadata without reloading the library');
+    assert.strictEqual(await row.locator('.sp-image-library-name').getAttribute('title'), 'Kitchen picture',
+      'the label and tooltip use the name normalized by the panel');
+    assert(await originalRename.evaluate(el => document.activeElement === el), 'save returns focus to the same Rename button');
+    assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'renaming keeps the card reference stable');
+    assert(await row.locator('img').evaluate((image, original) => image === original && image.complete, decodedThumbnail),
+      'renaming preserves the decoded thumbnail');
+    await originalRename.click();
+    assert.strictEqual(await nameInput.inputValue(), 'Kitchen picture', 'reused controls open the current name');
+    await page.keyboard.press('Escape');
+    await renameDialog.waitFor({ state: 'detached' });
+    const upload = library.locator('input[type="file"]');
+    const file = { name: 'test.png', mimeType: 'image/png', buffer: await page.screenshot() };
+    uploadFails = true;
+    await upload.setInputFiles(file);
+    await library.getByText('Upload failed', { exact: true }).waitFor();
+    assert.strictEqual(await library.getByRole('group').count(), 1, 'failed uploads leave existing rows intact');
+    uploadFails = false;
+    await upload.setInputFiles(file);
+    await library.getByRole('group', { name: 'uploaded-image', exact: true }).waitFor({ state: 'visible' });
+    assert.strictEqual(listRequests(), beforeChanges, 'upload and retry avoid a second list request');
+    assert.strictEqual(await library.locator('.sp-image-library-status').textContent(), '2 images');
+    const size = Math.max(...readManifest().devices[testCase.slug].public.resolution.split(' x ').map(Number)) > 480 ? 256 : 200;
+    const dimensions = await page.evaluate(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, 'data:image/jpeg;base64,' + uploadedJpeg.toString('base64'));
+    assert.deepStrictEqual(dimensions, [size, size], 'uploaded JPEG matches the display profile');
+    assert(await row.locator('img').evaluate((image, original) => image === original, decodedThumbnail),
+      'upload keeps existing decoded thumbnails');
+    assert(await originalRow.evaluate(el => el.isConnected) && await originalRename.evaluate(el => el.isConnected),
+      'upload keeps existing rows and actions');
+    const uploaded = library.locator('[data-image-id="uploaded-image"]');
+    const uploadedDelete = await uploaded.getByRole('button', { name: 'Delete image' }).elementHandle();
+    images[1].name = 'Changed elsewhere';
+    images.reverse();
+    await library.locator('.card-header').click();
+    await library.locator('.card-header').click();
+    await library.getByRole('group', { name: 'Changed elsewhere', exact: true }).waitFor();
+    assert.strictEqual(listRequests(), beforeChanges + 1, 'reopening fetches changes from other editors');
+    assert.deepStrictEqual(await library.locator('.sp-image-library-name').allTextContents(),
+      ['Changed elsewhere', 'Kitchen picture'], 'refreshed rows follow the panel order');
+    assert(await uploadedDelete.evaluate(el => el.isConnected), 'reordering keeps the same delete action');
+    await originalRow.dispose();
+    await originalRename.dispose();
+    await decodedThumbnail.dispose();
+    assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'library uploads do not reassign existing cards');
+    await row.getByRole('button', { name: 'Delete image', exact: true }).waitFor({ state: 'visible' });
+    page.once('dialog', dialog => dialog.dismiss());
+    await row.getByRole('button', { name: 'Delete image', exact: true }).click();
+    assert.strictEqual(requests.filter(request => request.startsWith('DELETE')).length, 0, 'cancel preserves the image');
+    page.once('dialog', dialog => {
+      assert(dialog.message().includes('1 card'));
+      return dialog.accept();
+    });
+    await row.getByRole('button', { name: 'Delete image', exact: true }).click();
+    await library.locator('[data-image-id="library-image"]').waitFor({ state: 'detached' });
+    assert(!nativeState.document.buttons[1].includes('bg_image='), 'safe deletion clears saved card references');
+    await uploaded.getByRole('button', { name: 'Delete image', exact: true }).waitFor({ state: 'visible' });
+    page.once('dialog', dialog => {
+      assert.strictEqual(dialog.message(), 'Delete Changed elsewhere?', 'reused actions confirm the current name');
+      return dialog.accept();
+    });
+    await uploadedDelete.click();
+    await uploadedDelete.dispose();
+    await library.getByText('No images uploaded yet.', { exact: true }).waitFor({ state: 'visible' });
+    await library.getByRole('button', { name: 'Upload', exact: true }).waitFor({ state: 'visible' });
+    mode = 'error';
+    await library.locator('.card-header').click();
+    await library.locator('.card-header').click();
+    await library.getByRole('button', { name: 'Retry', exact: true }).waitFor({ state: 'visible' });
+    assert.strictEqual(await library.getByRole('button', { name: 'Upload', exact: true }).count(), 0);
+    mode = 'ready';
+    await library.getByRole('button', { name: 'Retry', exact: true }).click();
+    await library.getByRole('button', { name: 'Upload', exact: true }).waitFor({ state: 'visible' });
+    mode = 'unavailable';
+    await library.locator('.card-header').click();
+    await library.locator('.card-header').click();
+    await library.getByRole('link', { name: 'Image setup guide', exact: true }).waitFor({ state: 'visible' });
+    assert.strictEqual(await library.locator('.sp-image-library').getByRole('button').count(), 0,
+      'unavailable storage hides management actions but keeps the section toggle');
+    assert.deepStrictEqual(errors, []);
+    console.log('Image Library passed: Screen/Appearance placement, upload, rename, safe delete/cancel, empty state, retry and unavailable storage.');
+  } finally { await context.close(); }
+}
+
+async function assertCardBackgroundTabs(browser, testCase) {
+  for (const subpage of [false, true]) {
+    const context = await browser.newContext({ viewport: testCase.viewport });
+    const nativeState = nativeConfigState(testCase.slug);
+    const fields = ["light.kitchen", "Kitchen", "Lightbulb", "Lightbulb", "", "", "", "",
+      "bg_image=test-image,card_off_color=3F51B5"];
+    if (subpage) nativeState.document.subpages[3] = "B,1|" + fields.join(":");
+    else {
+      nativeState.document.buttons[1] = fields.join(";");
+      nativeState.document.buttons[2] = "sensor.room;Room;Auto;Auto;sensor.room;;sensor;0";
+    }
+    const saved = () => subpage ? nativeState.document.subpages[3] : nativeState.document.buttons[1];
+    try {
+      await installRoutes(context, testCase.slug, { nativeState });
+      const library = [{ id: "test-image", name: "Living room", size: 4 }];
+      let releaseUpload, releaseDelete;
+      let listRequests = 0;
+      await context.route("**/api/card-images/test-image", async route => {
+        assert.strictEqual(route.request().method(), "DELETE");
+        const succeed = await new Promise(resolve => { releaseDelete = resolve; });
+        if (!succeed) return route.fulfill({ status: 503, body: "Delete failed" });
+        library.shift();
+        const cleared = saved().replace(/bg_image=test-image,?/, "");
+        if (subpage) nativeState.document.subpages[3] = cleared;
+        else nativeState.document.buttons[1] = cleared;
+        await route.fulfill({ contentType: "application/json", body: "{}" });
+      });
+      await context.route("**/api/card-images", async route => {
+        if (route.request().method() === "POST") {
+          await new Promise(resolve => { releaseUpload = resolve; });
+          const id = library.some(item => item.id === "slow-upload") ? "rebuilt-upload" : "slow-upload";
+          const item = { id, name: "New background", size: route.request().postDataBuffer().length };
+          library.push(item);
+          await route.fulfill({ contentType: "application/json", body: JSON.stringify(item) });
+          return;
+        }
+        listRequests++;
+        await route.fulfill({ contentType: "application/json",
+          body: JSON.stringify({ available: true, reference_transactions: true, max_active_backgrounds: 9, images: library }) });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.addInitScript(() => { window.__ESPCONTROL_TEST_HOOKS__ = {}; });
+      await installFakeEventSource(page);
+      await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+      await page.waitForSelector("#sp-app");
+      await seedNativeDocument(page, nativeState);
+      assert.strictEqual(await page.evaluate(({ subpage, config }) => {
+        const codec = window.__ESPCONTROL_TEST_HOOKS__.config;
+        return subpage ? codec.subpageConfigNeedsMigration(config) : codec.buttonConfigNeedsMigration(config);
+      }, { subpage, config: saved() }), false, "a saved picture with a fallback colour requires no migration write");
+      assert.strictEqual(listRequests, 0, "editor startup leaves the image library closed");
+      if (subpage) await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+      const card = page.locator('.sp-main [data-slot="1"]');
+      const colourMenu = page.locator('.sp-ctx-menu').getByRole("button", { name: "Change Colour", exact: true });
+      const background = page.getByRole("button", { name: "Background", exact: true });
+      const open = async (target = card) => {
+        await target.click({ button: "right" });
+        await page.locator(".sp-ctx-menu").getByText("Edit Card", { exact: true }).click();
+        await background.click();
+      };
+      const tabs = page.getByRole("tablist", { name: "Card background", exact: true });
+      const colour = tabs.getByRole("tab", { name: "Colour", exact: true });
+      const image = tabs.getByRole("tab", { name: "Image", exact: true });
+      const palette = page.locator('.sp-card-color-editor');
+      const images = page.locator('.sp-card-bg-field');
+      const reset = page.getByRole("button", { name: "Reset colours to defaults", exact: true });
+      if (!subpage) {
+        await open(page.locator('.sp-main [data-slot="2"]'));
+        assert.strictEqual(await colour.getAttribute("aria-selected"), "true");
+        assert.strictEqual(listRequests, 0, "editing a plain card leaves the image library unloaded");
+        assert.strictEqual(await images.locator("option").count(), 0);
+        await colour.press("End");
+        await images.locator('option[value="test-image"]').waitFor({ state: "attached" });
+        assert.strictEqual(listRequests, 1, "keyboard selection loads the library once");
+        await background.click();
+        const label = page.locator("#sp-inp-label");
+        if (!(await label.isVisible()))
+          await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await label.fill("Updated caption");
+        await background.click();
+        assert.strictEqual(await images.locator(".sp-card-bg-preview-title").textContent(), "Updated caption");
+        assert.strictEqual(listRequests, 1, "reopening uses the loaded options");
+        await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      }
+      await card.click({ button: "right" });
+      assert.strictEqual(await colourMenu.count(), 0, "image-backed cards hide the right-click colour picker");
+      await page.keyboard.press("Escape");
+      await open();
+      assert.deepStrictEqual(await tabs.getByRole("tab").allTextContents(), ["Colour", "Image"]);
+      assert.strictEqual(await image.getAttribute("aria-selected"), "true", "saved image opens its own tab");
+      assert.strictEqual(await images.count(), 1, "the editor has only one background picker");
+      assert(await images.isVisible());
+      assert.strictEqual(await images.getByRole("button", { name: "Rename", exact: true }).count(), 0);
+      await images.getByRole("button", { name: "Upload", exact: true }).waitFor({ state: "visible" });
+      assert.strictEqual(listRequests, 1, "opening a saved background directly loads or reuses the library");
+      assert(await images.getByRole("button", { name: "Delete image", exact: true }).isVisible());
+      const colourOf = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
+      assert.strictEqual(await colourOf(images.getByRole("button", { name: "Upload", exact: true })),
+        await colourOf(page.getByRole("button", { name: "Save", exact: true })), "Upload uses the primary button colour");
+      assert.strictEqual(await colourOf(images.getByRole("button", { name: "Delete image", exact: true })),
+        await colourOf(page.locator('.sp-btn-row--save .sp-delete-btn')), "image deletion uses the secondary button colour");
+      assert.strictEqual(await palette.isVisible(), false);
+      assert.strictEqual(await reset.isVisible(), false);
+      await colour.click();
+      assert(await palette.isVisible());
+      assert(await reset.isVisible());
+      assert.strictEqual(await images.isVisible(), false);
+      assert(saved().includes("test-image"), "switching tabs only changes the editor draft");
+      await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      await open();
+      assert.strictEqual(await image.getAttribute("aria-selected"), "true", "cancel preserves the image assignment");
+      await colour.click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => !saved().includes("test-image"), "Colour removes only the saved image assignment");
+      assert(saved().includes("3F51B5"), "the existing colour survives switching modes");
+      await card.click({ button: "right" });
+      assert(await colourMenu.isVisible(), "solid backgrounds retain the right-click colour picker");
+      await page.keyboard.press("Escape");
+      await open();
+      assert.strictEqual(await colour.getAttribute("aria-selected"), "true");
+      if (!subpage && process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR) {
+        fs.mkdirSync(process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR, { recursive: true });
+        await page.locator('.sp-settings-modal').screenshot({ animations: "disabled", path: path.join(process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR, "colour.png") });
+      }
+      await image.click();
+      assert.strictEqual(await palette.isVisible(), false);
+      assert.strictEqual(await reset.isVisible(), false);
+      assert.strictEqual(await images.getByRole("button", { name: "Delete image", exact: true }).count(), 0,
+        "the delete action is hidden when no image is selected");
+      assert.deepStrictEqual(await images.getByRole("button").allTextContents(), ["Upload"]);
+      const neighbour = await page.locator(subpage ? '.sp-main [data-slot="-2"]' : '.sp-main [data-slot="2"]').elementHandle();
+      await images.getByRole("combobox").selectOption("test-image");
+      assert(await card.evaluate(element => element.classList.contains("sp-btn-has-bg")), "the edited card previews the image immediately");
+      assert(await neighbour.evaluate(element => element.isConnected), "choosing an image keeps other preview cards mounted");
+      await neighbour.dispose();
+      if (!subpage && process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR) {
+        await page.locator('.sp-settings-modal').screenshot({ animations: "disabled", path: path.join(process.env.ESPCONTROL_BACKGROUND_SCREENSHOT_DIR, "image.png") });
+      }
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => saved().includes("test-image"), "image selection survives saving");
+      await card.click({ button: "right" });
+      assert.strictEqual(await colourMenu.count(), 0);
+      await page.keyboard.press("Escape");
+      await open();
+      await image.focus();
+      await page.keyboard.press("Home");
+      assert.strictEqual(await colour.getAttribute("aria-selected"), "true", "tabs support keyboard selection");
+      assert(await palette.isVisible());
+      await page.getByRole("button", { name: "Close settings", exact: true }).click();
+      await open();
+      await images.locator('input[type="file"]').setInputFiles({
+        name: "slow.png", mimeType: "image/png", buffer: await page.screenshot(),
+      });
+      await waitForNativeState(nativeState, () => !!releaseUpload, "upload started");
+      const save = page.getByRole("button", { name: "Save", exact: true });
+      if (subpage) await colour.click();
+      await save.click();
+      assert(await save.isDisabled(), "Save waits for the current upload");
+      assert(saved().includes("test-image"), "no early layout write");
+      const beforeUploadResponse = listRequests;
+      releaseUpload();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => subpage ? !saved().includes("bg_image=") : saved().includes("slow-upload"),
+        "slow upload respects the latest background selection");
+      assert.strictEqual(listRequests, beforeUploadResponse, "Save uses the upload response without a library round trip");
+      await open();
+      await image.click();
+      await images.locator('option[value="slow-upload"]').waitFor({ state: "attached" });
+      await images.getByRole("combobox").selectOption("test-image");
+      await save.click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      await waitForNativeState(nativeState, () => saved().includes("test-image"), "picture ready for deletion");
+      await open();
+      for (const succeed of [false, true]) {
+        releaseDelete = undefined;
+        const before = nativeState.puts.length;
+        page.once("dialog", dialog => dialog.accept());
+        await images.getByRole("button", { name: "Delete image", exact: true }).click();
+        await waitForNativeState(nativeState, () => !!releaseDelete, "delete started");
+        const blocked = await save.isDisabled();
+        releaseDelete(succeed);
+        assert(blocked, "Save must be unavailable during a pending deletion");
+        await page.waitForFunction(() => document.querySelector(".sp-save-btn:enabled"));
+        assert.strictEqual(nativeState.puts.length, before, "no early layout write during deletion");
+        assert.strictEqual(saved().includes("test-image"), !succeed, "the transaction owns the saved reference");
+      }
+      await save.click();
+      await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
+      assert(!saved().includes("test-image"), "Save cannot restore the deleted background");
+      if (!subpage) {
+        // Changing Source recreates the controls while keeping this sensor draft.
+        await page.locator('.sp-main [data-slot="2"]').click({ button: "right" });
+        await page.locator(".sp-ctx-menu").getByText("Edit Card", { exact: true }).click();
+        await page.getByRole("button", { name: "Background", exact: true }).click();
+        await image.click();
+        const originalField = await images.elementHandle();
+        releaseUpload = undefined;
+        await images.getByRole("button", { name: "Upload", exact: true }).waitFor();
+        await images.locator('input[type="file"]').setInputFiles({
+          name: "sensor.png", mimeType: "image/png", buffer: await page.screenshot(),
+        });
+        await waitForNativeState(nativeState, () => !!releaseUpload, "sensor upload started");
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Local Sensor", exact: true }).click();
+        assert(!await originalField.evaluate(field => field.isConnected));
+        await originalField.dispose();
+        await page.getByRole("button", { name: "Background", exact: true }).click();
+        await image.click();
+        releaseUpload();
+        await images.locator('option[value="rebuilt-upload"]').waitFor({ state: "attached", timeout: 5000 });
+        assert.strictEqual(await images.getByRole("combobox").inputValue(), "rebuilt-upload");
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Home Assistant", exact: true }).click();
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.locator("#sp-inp-sensor").fill("sensor.room");
+        await save.click();
+        await waitForNativeState(nativeState, () => nativeState.document.buttons[2].includes("rebuilt-upload"),
+          "the saved sensor uses the upload that finished after an editor rebuild");
+
+        await page.route("**/api/card-images", route => {
+          listRequests++;
+          return route.fulfill({ status: 404, body: "Not found" });
+        });
+        const beforeBackup = listRequests;
+        await page.reload();
+        await page.waitForSelector("#sp-app");
+        await openBackupControls(page);
+        await page.locator("#sp-device").getByRole("link", { name: "Image setup guide", exact: true }).waitFor();
+        assert.strictEqual(listRequests, beforeBackup + 1, "opening Backup checks image storage on older panels");
+      }
+      assert.deepStrictEqual(errors, [], "background tabs have no browser errors");
+    } finally { await context.close(); }
+  }
+  console.log("Background tabs passed: Colour/Image visibility, draft cancellation, persistence, keyboard navigation and context menus on home and subpages.");
+}
+
+async function assertAllImageCardText(browser, testCase) {
+  const inventory = JSON.parse(fs.readFileSync(path.join(ROOT, 'common/config/card_runtime_inventory.json'), 'utf8'));
+  const { cardBackgroundSupported } = loadTypeScriptModule(path.join(ROOT, 'src/webserver/application/config_option_core.ts'));
+  const cases = Object.entries(inventory.types).flatMap(([type, spec]) => spec.modes.map(mode =>
+    ({ name: `${type || 'toggle'}/${mode.name}`, config: { type, ...mode.config } })))
+    .filter(item => cardBackgroundSupported(item.config));
+  for (const precision of ['progress', 'play_pause']) {
+    cases.push({ name: 'media/now_playing/' + precision,
+      config: { type: 'media', entity: 'media_player.example', sensor: 'now_playing', precision } });
+  }
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  const nativeState = nativeConfigState(testCase.slug);
+  const fields = ['entity', 'label', 'icon', 'icon_on', 'sensor', 'unit', 'type', 'precision', 'options'];
+  try {
+    await installRoutes(context, testCase.slug, { nativeState });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await installFakeEventSource(page);
+    const batchSize = Math.min(4, Math.floor(testCase.slots / 2));
+    const sliderTypes = new Set(['light_brightness', 'fan_speed', 'cover', 'slider', 'light_temperature']);
+    for (let start = 0; start < cases.length; start += batchSize) {
+      const batch = cases.slice(start, start + batchSize);
+      nativeState.document.buttons = {};
+      nativeState.document.settings.button_order = Array.from({ length: batchSize * 2 }, (_, i) => i + 1).join(',');
+      batch.forEach((item, index) => {
+        for (const image of [true, false]) {
+          const config = { label: 'Example', icon: 'Auto', icon_on: 'Auto', ...item.config };
+          // White on both sides needs no contrast split on a solid card. With
+          // a picture, the unfilled part must still have a white foreground.
+          const fill = sliderTypes.has(config.type) ? 'card_active_color=custom,card_on_color=FFFFFF' : '';
+          config.options = [config.options, 'card_off_color=FFFFFF', fill, image ? 'bg_image=test-image' : ''].filter(Boolean).join(',');
+          nativeState.document.buttons[index * 2 + (image ? 1 : 2)] = fields.map(key => config[key] || '').join(';');
+        }
+      });
+      await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+      await page.waitForFunction(() => window.__eventSources?.length > 0);
+      await seedNativeDocument(page, nativeState);
+      // Native state can replace the preview during layout. Take a single
+      // snapshot of all pairs once the requested batch is visible.
+      const snapshot = await page.waitForFunction(count => {
+        const result = [];
+        for (let slot = 1; slot <= count; slot++) {
+          const card = document.querySelector(`.sp-main [data-slot="${slot}"]`);
+          if (!card?.getClientRects().length) return false;
+          const nodes = card.querySelectorAll('.sp-btn-icon,.sp-btn-label,.sp-card-sublabel,.sp-sensor-badge,.sp-subpage-badge,.sp-sensor-value,.sp-sensor-unit,.sp-weather-day>span,.sp-media-now-title,.sp-media-now-artist');
+          const styles = Array.from(nodes).filter(el => el.getClientRects().length).map(el => {
+            const css = getComputedStyle(el);
+            return { className: el.className, color: css.color, opacity: css.opacity, shadow: css.textShadow,
+              gradient: css.backgroundImage, clip: css.backgroundClip };
+          });
+          const track = card.querySelector('.sp-slider-preview');
+          const slider = card.querySelector('.sp-slider-fill');
+          result.push({ hasImage: card.classList.contains('sp-btn-has-bg'), styles,
+            track: track && getComputedStyle(track).backgroundColor,
+            fill: slider && getComputedStyle(slider).backgroundColor });
+        }
+        return result;
+      }, batch.length * 2);
+      const cards = await snapshot.jsonValue();
+      await snapshot.dispose();
+      for (const [index, item] of batch.entries()) {
+        for (const image of [true, false]) {
+          const { hasImage, styles, fill, track } = cards[index * 2 + (image ? 0 : 1)];
+          const splitText = fill && sliderTypes.has(item.config.type);
+          assert.strictEqual(hasImage, image, item.name);
+          assert(styles.length, item.name + ' renders card text');
+          if (item.name === 'vacuum/status' || item.name === 'slider/numeric')
+            assert(styles.some(style => style.className.includes('sp-card-sublabel')), item.name + ' shows supporting text');
+          if (item.name === 'slider/numeric' || item.name === 'cover/position')
+            assert.strictEqual(fill, 'rgb(255, 255, 255)', item.name + ' shows a white slider fill');
+          if (item.name === 'media/position' || item.name.startsWith('media/now_playing/')) {
+            assert.strictEqual(track, image ? 'rgba(0, 0, 0, 0)' : 'rgb(255, 255, 255)', item.name + ' preserves the card background');
+            assert.strictEqual(fill, item.config.precision === 'play_pause' ? null : 'rgb(179, 179, 179)', item.name + ' preserves progress');
+          }
+          for (const style of styles) {
+            if (image) {
+              if (splitText) {
+                const colours = ['rgb(255, 255, 255)', 'rgb(33, 33, 33)'];
+                if (item.config.type === 'cover') colours.reverse();
+                assert.strictEqual(style.clip, 'text', item.name + ' ' + style.className);
+                assert.strictEqual(style.color, 'rgba(0, 0, 0, 0)', item.name + ' reveals the gradient');
+                assert.deepStrictEqual(style.gradient.match(/rgb\([^)]+\)/g), colours, item.name + ' contrasts on both sides of the fill');
+              } else assert.strictEqual(style.color, 'rgb(255, 255, 255)', item.name + ' ' + style.className);
+              assert.strictEqual(style.opacity, '1', item.name + ' ' + style.className);
+              const shadowLayers = style.shadow.match(/rgba?\(/g) || [];
+              assert.strictEqual(shadowLayers.length, 3, item.name + ' ' + style.className);
+            } else {
+              assert.strictEqual(style.shadow, 'none', item.name + ' preserves solid-card styling');
+              if (splitText) assert.strictEqual(style.gradient, 'none', item.name + ' needs no contrast split on a white card');
+            }
+          }
+        }
+      }
+    }
+    assert.deepStrictEqual(errors, []);
+    console.log(`All image card text passed: ${cases.length} cases, including media controls and paired solid backgrounds.`);
+  } finally { await context.close(); }
+}
+
+async function assertForecastImageText(browser, testCase) {
+  const context = await browser.newContext({ viewport: testCase.viewport });
+  const nativeState = nativeConfigState(testCase.slug);
+  for (let slot = 1; slot <= 4; slot++) {
+    nativeState.document.buttons[slot] = 'weather.home;;Auto;Auto;;;weather;' +
+      (slot <= 2 ? 'today' : 'daily') + ';' + (slot % 2 ? 'bg_image=test-image' : '');
+  }
+  try {
+    await installRoutes(context, testCase.slug, { nativeState });
+    const page = await context.newPage();
+    await installFakeEventSource(page);
+    await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    for (let slot = 1; slot <= 4; slot++) {
+      const selector = `.sp-main [data-slot="${slot}"].sp-weather-daily-card`;
+      const image = slot % 2 === 1;
+      // The first live update can replace a forecast between locating it and
+      // reading its styles. Sample the attached card and both labels together.
+      const result = await page.waitForFunction(selector => {
+        const card = document.querySelector(selector);
+        const day = card?.querySelector('.sp-weather-day');
+        if (!day?.children[1] || !day.querySelector('.sp-weather-temperature-high')) return false;
+        const temperature = getComputedStyle(day.querySelector('.sp-weather-temperature-high'));
+        const date = getComputedStyle(day.children[1]);
+        return { image: card.classList.contains('sp-btn-has-bg'), opacity: temperature.opacity, color: temperature.color,
+          dateColor: date.color, shadow: date.textShadow, temperatureShadow: temperature.textShadow };
+      }, selector);
+      const style = await result.jsonValue();
+      await result.dispose();
+      assert.strictEqual(style.image, image);
+      assert.strictEqual(style.opacity, image ? '1' : '0.7');
+      if (image) {
+        assert.strictEqual(style.color, 'rgb(255, 255, 255)');
+        assert.strictEqual(style.dateColor, style.color);
+        assert.notStrictEqual(style.shadow, 'none');
+        assert.strictEqual(style.temperatureShadow, style.shadow);
+      } else assert.strictEqual(style.shadow, 'none');
+    }
+    console.log('Forecast image text passed: solid temperature opacity and shadows on both lines, with muted solid-card text preserved.');
+  } finally { await context.close(); }
+}
+
 (async function main() {
   const browser = await (process.env.ESPCONTROL_BROWSER_ENGINE === "webkit" ? webkit : chromium).launch();
   const acceptanceOnly = process.env.ESPCONTROL_BROWSER_ACCEPTANCE_ONLY === "1";
@@ -11799,6 +12475,10 @@ async function assertEditableClockBar(browser, testCase) {
       console.log(`Sensor value screensaver browser checks passed for ${ACTIVE_CASES.length} layouts.`);
       return;
     }
+    await assertAllImageCardText(browser, ACTIVE_CASES[0]);
+    if (process.env.ESPCONTROL_IMAGE_TEXT_ONLY === "1") return;
+    await assertForecastImageText(browser, ACTIVE_CASES[0]);
+    if (process.env.ESPCONTROL_FORECAST_IMAGE_ONLY === "1") return;
     if (process.env.ESPCONTROL_PIN_ONLY === "1") {
       await assertScreensaverPinSettings(browser);
       console.log("PIN settings browser checks passed.");
@@ -11819,6 +12499,10 @@ async function assertEditableClockBar(browser, testCase) {
     await assertSubpageChevronSetting(browser);
     await assertSensorSubpageEditor(browser);
     if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
+    await assertImageLibrarySettings(browser, ACTIVE_CASES[0]);
+    if (process.env.ESPCONTROL_IMAGE_LIBRARY_ONLY === "1") return;
+    await assertCardBackgroundTabs(browser, ACTIVE_CASES[0]);
+    if (process.env.ESPCONTROL_BACKGROUND_ONLY === "1") return;
     await assertWindSensorEditor(browser);
     if (process.env.ESPCONTROL_WIND_ONLY === "1") return;
     if (process.env.ESPCONTROL_RAINFALL_ONLY === "1") { await assertRainfallEditor(browser); return; }

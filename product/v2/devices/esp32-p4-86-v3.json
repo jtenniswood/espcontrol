@@ -1,6 +1,7 @@
 {
   "profiles": {
-    "platform": "esp32-p4",
+    "platform": "esp32-p4-32mb",
+    "assets": "card-backgrounds-9",
     "modal": "large-square",
     "fonts": "compact-panel",
     "network": [

@@ -129,7 +129,7 @@ page_device_theme(const PageNativeDeviceStyleProfile &profile,
   return t;
 }
 
-template <size_t Slots, size_t ImageSlots> class PageNativeDevice {
+template <size_t Slots, size_t ImageSlots> class PageNativeDevice : public PageCardBackgroundPort {
 public:
   using Scene = PageNativeScene<Slots, ImageSlots>;
   // The application keeps the returned owner for its whole lifetime. Failed
@@ -170,6 +170,11 @@ public:
             config.image_card_modal_image, legacy_renderer_retired)) {
       destroy(result);
       return nullptr;
+    }
+    if (config.card_background_images && config.card_background_image_count > 0) {
+      result->background_images_ = config.card_background_images;
+      result->background_count_ = config.card_background_image_count;
+      result->scene_.set_card_background_port(result);
     }
     return result;
   }
@@ -217,9 +222,13 @@ public:
                                effective_timezone_option(config.timezone)));
     theme.temperature_unit = fahrenheit ? "°F" : "°C";
     styles_.profile(next);
-    if (!scene_.reconfigure({static_cast<uint16_t>(config.num_slots),
-                             static_cast<uint16_t>(config.cols)},
-                            theme)) {
+    // Reconfiguration can bind the new cells while LVGL still has the old
+    // column tracks. Wait for the final geometry before sizing any frames.
+    refreshing_grid_ = true;
+    const bool applied = scene_.reconfigure({static_cast<uint16_t>(config.num_slots),
+                                            static_cast<uint16_t>(config.cols)}, theme);
+    if (!applied) {
+      refreshing_grid_ = false;
       styles_.profile(previous);
       return false;
     }
@@ -235,10 +244,53 @@ public:
     for (const auto &w : bank_.widgets)
       apply_grid_card_corners(w.button, config.card_corner_radius,
                               config.continuous_card_corners);
+    refreshing_grid_ = false;
+    finish_card_backgrounds();
     return true;
   }
 
 private:
+  static BtnSlot background_slot(const PageBasicWidgets &w) {
+    return {nullptr, w.button, w.icon, w.label, w.sensor_container, w.value, w.unit};
+  }
+  bool bind_card_background(const PageBasicWidgets &widgets, const PageStore &store,
+                            const CardDefinition &definition) override {
+    const auto options = store.field(definition, CardField::OPTIONS);
+    if (options.find(CARD_BACKGROUND_IMAGE_OPTION) == std::string_view::npos) return false;
+    ParsedCfg card{};
+    card.type = store.field(definition, CardField::TYPE);
+    card.sensor = store.field(definition, CardField::SENSOR);
+    card.options = options;
+    if (!card_background_configured_for_card(card) || !card_asset_service()) return false;
+    prepare_card_backgrounds();
+    auto slot = background_slot(widgets);
+    card_background::apply_image(slot, card);
+    return true;
+  }
+  void prepare_card_backgrounds() {
+    if (backgrounds_pending_) return;
+    card_background::prepare_native_page();
+    backgrounds_pending_ = true;
+  }
+  void clear_card_background(const PageBasicWidgets &widgets) override {
+    if (!card_asset_service()) return;
+    prepare_card_backgrounds();
+    auto slot = background_slot(widgets);
+    clear_card_background_image(slot);
+  }
+  void finish_card_backgrounds() override {
+    if (!backgrounds_pending_ || refreshing_grid_) return;
+    backgrounds_pending_ = false;
+    if (!card_asset_service()) return;
+    GridConfig config{};
+    config.card_background_images = background_images_;
+    config.card_background_image_count = background_count_;
+    card_background::activate_page(config, styles_.profile().grid);
+  }
+  bool backgrounds_pending_{false};
+  bool refreshing_grid_{false};
+  esphome::artwork_image::ArtworkImage **background_images_{nullptr};
+  int background_count_{0};
   static bool valid_source(const std::array<BtnSlot, Slots> &source) {
     for (const auto &s : source)
       if (!s.btn || !s.icon_lbl || !s.text_lbl || !s.sensor_container ||

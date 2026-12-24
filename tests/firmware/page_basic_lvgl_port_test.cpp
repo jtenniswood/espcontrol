@@ -4438,6 +4438,39 @@ void timer_profile(const DeviceUiLimits& limits) {
   assert(arena.live == 0);
   lv_obj_delete(page);
 }
+// Mirror the image renderer's generic label binding without loading a JPEG.
+struct ImageBackgrounds : PageCardBackgroundPort {
+  bool bind_card_background(const PageBasicWidgets& w, const PageStore&, const CardDefinition&) override {
+    for (auto* label : {w.icon, w.label, w.value, w.unit}) card_background_bind_text_label(label);
+    return true;
+  }
+  void clear_card_background(const PageBasicWidgets& w) override {
+    for (auto* label : {w.icon, w.label, w.value, w.unit})
+      lv_obj_remove_event_cb(label, card_background_text_event_cb);
+  }
+  void finish_card_backgrounds() override {}
+};
+
+void assert_single_background_text_pass(const PageBasicWidgets& w) {
+  // Count entries to the shadow renderer without dispatching extra draw tasks.
+  static unsigned queries;
+  const auto saved = card_background_text_query();
+  card_background_text_query() = [](lv_obj_t*) { ++queries; return false; };
+  for (auto* label : {w.icon, w.label, w.value, w.unit}) {
+    lv_layer_t layer{};
+    lv_draw_label_dsc_t descriptor;
+    lv_draw_label_dsc_init(&descriptor);
+    descriptor.base.layer = &layer;
+    descriptor.base.obj = label;
+    lv_draw_task_t task{};
+    task.type = LV_DRAW_TASK_TYPE_LABEL;
+    task.draw_dsc = &descriptor;
+    queries = 0;
+    lv_obj_send_event(label, LV_EVENT_DRAW_TASK_ADDED, &task);
+    assert(queries == 1);
+  }
+  card_background_text_query() = saved;
+}
 template <size_t Slots>
 void light_temperature_profile(const DeviceUiLimits& limits) {
   Fixture fixture(limits, Fixture::LightTemperatures{});
@@ -4516,9 +4549,11 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
   lv_indev_set_read_cb(device, PointerInput::read);
   {
     PageLabelRefresh cache(arena);
+    ImageBackgrounds backgrounds;
     PageBasicLvglPort<Slots> port(arena, state, widgets, {limits.slot_count, limits.grid_columns}, theme,
                                   callbacks, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
                                   &percentages, nullptr, &temperature);
+    port.set_card_background_port(&backgrounds);
     assert(port.initialize());
     std::array<lv_obj_t*, Slots * 4> labels{};
     size_t used = 0;
@@ -4545,6 +4580,8 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
     lv_obj_update_layout(page);
     assert(lv_obj_has_state(widgets[0].button,LV_STATE_CHECKED));
     assert(lv_slider_get_value(widgets[1].slider) == 50 && lv_slider_get_value(widgets[2].slider) == 77);
+    assert_single_background_text_pass(widgets[1]);  // Temperature slider.
+    assert_single_background_text_pass(widgets[4]);  // Fan speed slider.
     assert(std::strcmp(lv_label_get_text(widgets[1].label), "Temperature room") == 0);
     assert(std::strcmp(lv_label_get_text(widgets[2].label), "Fixed") == 0);
     assert(lv_color_eq(lv_obj_get_style_bg_color(widgets[1].fill, LV_PART_MAIN), lv_color_hex(0xC8BBCA)));
@@ -4595,10 +4632,12 @@ void light_temperature_profile(const DeviceUiLimits& limits) {
     assert(lv_label_get_long_mode(widgets[1].icon) ==
            LV_LABEL_LONG_WRAP);
     assert(lv_slider_get_value(widgets[2].slider) == 62);
+    assert_single_background_text_pass(widgets[1]);  // Same slot, ordinary light card.
     assert(renderer.back());
     renderer.update_visible();
     lv_obj_update_layout(page);
     assert(lv_slider_get_value(widgets[1].slider) == 100);
+    assert_single_background_text_pass(widgets[1]);  // Slider again.
     subscriptions.send("light.room", "", "off");
     subscriptions.send("light.room", "color_temp_kelvin", "5500");
     renderer.update_visible();

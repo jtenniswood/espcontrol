@@ -9,7 +9,7 @@ import tempfile
 root = Path(__file__).resolve().parents[2]
 implementation = (root / "components/artwork_image/artwork_image.cpp").read_text()
 names = ("claim_owner", "request_owned_update", "release_owner", "request_update_url",
-         "cancel_update", "update", "notify_result_", "complete_service_request_",
+         "request_update_container", "cancel_update", "update", "notify_result_", "complete_service_request_",
          "cancel_service_request_")
 methods = []
 for name in names:
@@ -22,6 +22,7 @@ source = r'''
 #include <cassert>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <string>
 #include "artwork_url.h"
 #include "image_result.h"
@@ -32,6 +33,7 @@ constexpr uint32_t SCHEDULER_DONT_RUN = UINT32_MAX;
 #define ESP_LOGD(...) ((void)0)
 #define ESP_LOGW(...) ((void)0)
 struct ArtworkImage;
+namespace http_request { struct HttpContainer {}; }
 struct ImageService {
   size_t cancels=0, completes=0, queued=0;
   static ImageService& instance() { static ImageService s; return s; }
@@ -47,7 +49,12 @@ template<typename... Args> struct Callback {
 struct ArtworkImage {
   bool service_pending_=false, service_active_=false, update_pending_=false;
   bool animation_visible_=false, animation_redraw_=false, animation_screen_active_=false;
-  void* downloader_=nullptr;
+  std::shared_ptr<http_request::HttpContainer> downloader_;
+  bool direct_container_stream_=false, last_error_was_ha_media_proxy_=false;
+  uint32_t response_ready_ms_=0, request_started_ms_=0;
+  void prepare_transfer_() { request_started_ms_=42; }
+  std::function<void()> start;
+  void start_download_() { if (start) start(); }
   void* decoder_=nullptr;
   uint32_t service_generation_=0;
   uint32_t interval=SCHEDULER_DONT_RUN;
@@ -63,8 +70,8 @@ struct ArtworkImage {
   bool has_on_finished_callbacks() const { return bool(download_finished_callback_.callback); }
   bool has_on_error_callbacks() const { return bool(download_error_callback_.callback); }
   bool validate_url_(const std::string& url) const { return url.rfind("https://",0)==0; }
-  bool is_busy_() const { return service_pending_||service_active_; }
-  void end_connection_() { ++connections_ended; }
+  bool is_busy_() const { return service_pending_||service_active_||downloader_; }
+  void end_connection_() { downloader_.reset(); ++connections_ended; }
   void queue_pending_update_(const std::string& url) { pending_url_=url; update_pending_=true; }
   void log_state_(const char*) {}
   void begin() { assert(service_pending_);service_pending_=false;service_active_=true; }
@@ -72,6 +79,7 @@ struct ArtworkImage {
   bool request_owned_update(ImageResultObserver&,uint64_t,const std::string&,int=0);
   void release_owner(ImageResultObserver&);
   std::string request_update_url(const std::string&,int=0);
+  bool request_update_container(std::shared_ptr<http_request::HttpContainer>,const std::string&);
   void cancel_update();
   void update();
   void notify_result_(bool,bool);
@@ -218,6 +226,36 @@ int main() {
   legacy.notify_result_(true,false);
   assert(owner.calls==count);
   legacy.release_owner(owner);
+
+  // A cold card background opens a local stream without a queued HTTP request.
+  // The first completion must release the slot even if decoding fails inline.
+  ArtworkImage local;
+  size_t loaded=0, failed=0;
+  local.download_finished_callback_.callback=[&](bool cached){assert(!cached);++loaded;};
+  local.download_error_callback_.callback=[&]{++failed;};
+  auto stream=std::make_shared<http_request::HttpContainer>();
+  const auto before=ImageService::instance().completes;
+  assert(local.request_update_container(stream,"card-image:first"));
+  assert(!local.request_update_container(stream,"card-image:busy"));
+  local.end_connection_();
+  local.notify_result_(true,false);
+  assert(loaded==1 && failed==0 && !local.is_busy_());
+  local.start=[&]{local.end_connection_();local.notify_result_(false,false);};
+  assert(local.request_update_container(stream,"card-image:bad"));
+  assert(loaded==1 && failed==1 && !local.is_busy_());
+  local.start={};
+  assert(local.request_update_container(stream,"card-image:cancelled"));
+  const auto generation=local.service_generation_;
+  local.cancel_update();
+  local.notify_result_(false,false);
+  assert(failed==1 && !local.is_busy_() && generation!=local.service_generation_);
+  assert(local.request_update_container(stream,"card-image:retry"));
+  const auto queued=ImageService::instance().queued;
+  local.request_update_url("https://next");
+  local.end_connection_();
+  local.complete_service_request_();
+  assert(!local.direct_container_stream_ && local.service_pending_);
+  assert(ImageService::instance().queued==queued+1 && ImageService::instance().completes==before);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="artwork-owned-") as temp:

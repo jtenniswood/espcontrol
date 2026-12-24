@@ -10,6 +10,8 @@ workspace = production.split("struct P4JpegWorkspace {", 1)[1].split(
     "static ppa_client_handle_t p4_ppa_scaler()", 1
 )[0]
 decode = production.split("int JpegDecoder::decode_hardware_", 1)[1].split("\n#endif", 1)[0]
+scale = production[production.index("static constexpr uint32_t PPA_SCALE_FRACTIONAL_STEPS"):
+                   production.index("\n#endif", production.index("static bool p4_scale_rgb565"))]
 
 source = r'''
 #include <algorithm>
@@ -96,9 +98,12 @@ struct Image {
   }
   bool is_big_endian() const { return false; }
   int target_side = 32;
+  int target_height = 0;
+  bool local = false;
+  bool is_direct_container_stream() const { return local; }
   int get_bpp() const { return 16; }
   int get_fixed_width() const { return target_side; }
-  int get_fixed_height() const { return target_side; }
+  int get_fixed_height() const { return target_height ? target_height : target_side; }
   ImageResizeMode get_resize_mode() const { return mode; }
 };
 struct JpegDecoder {
@@ -108,25 +113,59 @@ struct JpegDecoder {
   void *destination = nullptr;
   bool set_size(int, int) {
     if (!size_succeeds) return false;
-    destination = tracked_alloc(image_->target_side * image_->target_side * 2);
+    destination = tracked_alloc(image_->get_fixed_width() * image_->get_fixed_height() * 2);
     return destination != nullptr;
   }
   bool has_failed() const { return draw_fails; }
-  void draw_rgb565_frame(int, int, size_t, const uint8_t *data) {
-    assert(live.count(const_cast<uint8_t *>(data)) == 1);
+  void draw_rgb565_frame(int width, int height, size_t stride, const uint8_t *data) {
+    if (image_->local && scaling_succeeds) {
+      assert(width == image_->get_fixed_width() && height == image_->get_fixed_height());
+      const bool wide = width > height;
+      assert(stride == (wide ? 603 : 368) * 2);
+      auto *base = const_cast<uint8_t *>(data) - (wide ? stride : 2);
+      assert(live.at(base) >= size_t(data - base) + (height - 1) * stride + width * 2);
+    } else {
+      assert(live.count(const_cast<uint8_t *>(data)) == 1);
+    }
     drew_frame = true;  // The scratch must still be alive during the copy.
   }
   int decode_hardware_(uint8_t *, size_t);
 };
-static bool p4_scale_rgb565(const uint8_t *source, uint32_t, uint32_t, uint32_t,
-                           uint32_t w, uint32_t h, uint8_t *&scaled, size_t &capacity) {
-  assert(live.count(const_cast<uint8_t *>(source)) == 1);
-  capacity = w * h * 2;
-  scaled = static_cast<uint8_t *>(tracked_alloc(capacity));
-  return scaled && scaling_succeeds;
+using ppa_client_handle_t = void *;
+static ppa_client_handle_t p4_ppa_scaler() { return &driver_available; }
+constexpr int MALLOC_CAP_DMA = 4, PPA_SRM_COLOR_MODE_RGB565 = 0;
+constexpr int PPA_SRM_ROTATION_ANGLE_0 = 0, PPA_TRANS_MODE_BLOCKING = 0;
+struct ppa_srm_oper_config_t {
+  struct Surface {
+    const uint8_t *buffer;
+    size_t buffer_size;
+    uint32_t pic_w, pic_h, block_w, block_h, block_offset_x, block_offset_y;
+    int srm_cm;
+  } in, out;
+  float scale_x, scale_y;
+  int mode, rotation_angle;
+};
+static void *heap_caps_aligned_alloc(size_t alignment, size_t size, int) {
+  assert(size % alignment == 0);
+  return tracked_alloc(size);
+}
+static int ppa_do_scale_rotate_mirror(ppa_client_handle_t, ppa_srm_oper_config_t *config) {
+  const auto &in = config->in, &out = config->out;
+  assert(live.count(const_cast<uint8_t *>(in.buffer)) == 1);
+  assert(live.at(const_cast<uint8_t *>(out.buffer)) >= out.pic_w * out.pic_h * 2);
+  assert(config->scale_x == config->scale_y);
+  assert(uint32_t(in.block_w * config->scale_x) == out.pic_w);
+  assert(uint32_t(in.block_h * config->scale_y) == out.pic_h);
+  if (source_size == 256) {
+    assert(config->scale_x == 38.0f / 16);
+    assert(in.block_w == (out.pic_w == 603 ? 254 : 155));
+    assert(in.block_h == (out.pic_h == 603 ? 254 : 155));
+  }
+  return scaling_succeeds ? ESP_OK : ESP_ERR_NOT_SUPPORTED;
 }
 '''
 source += "struct P4JpegWorkspace {" + workspace
+source += scale + "\n"
 source += "int JpegDecoder::decode_hardware_" + decode
 source += r'''
 int main() {
@@ -139,6 +178,21 @@ int main() {
     decoder.destination = nullptr;
     assert(live.empty());  // Success, fallback and error must all return scratch.
   };
+  // A 603 x 366 card used to zoom into just 201 x 122 source pixels.
+  // Check the PPA operation, centred trimming and software fallback both ways.
+  image.local = true;
+  image.mode = ImageResizeMode::COVER;
+  source_size = 256;
+  for (int width : {603, 366}) {
+    image.target_side = width;
+    image.target_height = width == 603 ? 366 : 603;
+    run(sizeof(compressed));
+    scaling_succeeds = false;
+    run(sizeof(compressed));
+    scaling_succeeds = true;
+  }
+  image.local = false;
+  image.target_height = 0;
   // With the same original and free heap, a tile can fit the hardware
   // workspace while a full-screen cover needs the scanline decoder.
   source_size = 1600;

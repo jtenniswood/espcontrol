@@ -64,6 +64,8 @@ struct Port final:PageRendererPort {
     bound[shell]=token;cells[shell]=cell;styles[shell]=back;++binds;
     if (on_bind) on_bind(token);
   }
+  void finish_bind() override { ++finishes; last_finished_binds = binds; }
+  size_t finishes{0}, last_finished_binds{0};
   void update(size_t shell,PageBindingToken token)override{
     ++updates;
     if(state!=nullptr) {
@@ -153,6 +155,7 @@ void profile_navigation(const DeviceUiLimits &limits) {
       assert(renderer.back());assert(!renderer.valid(sensor));assert(!renderer.valid(back));
       renderer.update_visible();
     }
+    assert(port.finishes == 2001 && port.last_finished_binds == port.binds);
     assert(allocations==navigation_allocations);assert(port.preparations==pools);assert(arena.live.size()==arena_count);
     assert(port.shells==Slots);assert(!renderer.back());
     auto token=renderer.binding(1);assert(renderer.suspend());assert(!renderer.valid(token));
@@ -163,6 +166,7 @@ void profile_navigation(const DeviceUiLimits &limits) {
     const auto prior_binds=port.binds;
     assert(renderer.prepare(fixture.store));renderer.activate_prepared(fixture.store);
     assert(renderer.suspended() && port.binds==prior_binds && renderer.active_page()==0);
+    assert(port.finishes == 2003 && port.last_finished_binds == prior_binds);
     for(size_t shell=0;shell<Slots;++shell) assert(!renderer.binding(shell).binding);
     assert(renderer.resume() && !renderer.suspended() && renderer.valid(renderer.binding(1)));
     token = renderer.binding(1);

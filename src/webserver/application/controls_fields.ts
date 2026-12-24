@@ -5,9 +5,17 @@ import type { CardRegistry } from "./card_registry";
 import type { ConfigSensorOptionsFeature } from "./config_sensor_options";
 import type { ControlsShellFeature } from "./controls_shell";
 import type { ApplicationApiFeature } from "./api";
+import type { CardImageService } from "./card_image_service";
+import type { CardImageItem } from "../features/card_images";
+import { createCardImageStorageBanner, syncCardImageStorageBanner } from "./card_image_storage_banner";
 import {
     SENSOR_LARGE_NUMBERS_OPTION,
+    cardBackgroundImage,
+    cardBackgroundSupported,
+    cardImageUrl,
     largeNumbersExplicitlyDisabled,
+    normalizeCardBackgroundImageId,
+    setCardBackgroundImage,
 } from "./config_option_core";
 export interface ControlsFieldsFeature {
     makeCollapsibleCard(...args: any[]): any;
@@ -42,6 +50,7 @@ export interface ControlsFieldsFeature {
     renderCardActiveColorToggle(...args: any[]): any;
     renderBasicCardFields(...args: any[]): any;
     renderCardSegmentControl(...args: any[]): any;
+    renderCardBackgroundControl(...args: any[]): any;
     cardSensorPreviewHtml(...args: any[]): any;
     cardBadgeLabelHtml(...args: any[]): any;
     cardIconHtml(...args: any[]): any;
@@ -54,10 +63,13 @@ export interface ControlsFieldsFeature {
 export function createControlsFieldsFeature(
     cardRegistry: CardRegistry,
     sensorOptions: ConfigSensorOptionsFeature,
-    shell: Pick<ControlsShellFeature, "createDisclosureChevron">,
+    shell: Pick<ControlsShellFeature, "createDisclosureChevron" | "showBanner">,
     requestApi: Pick<ApplicationApiFeature, "postNumber">,
+    cardImages: CardImageService,
+    renderUi: { renderPreview(): void },
 ): ControlsFieldsFeature {
     const { createDisclosureChevron } = shell;
+    const { showBanner } = shell;
     const {
         cardLargeNumbersSupported,
         cardLargeNumbersEnabled,
@@ -542,6 +554,174 @@ export function createControlsFieldsFeature(
             markCardPrimaryField(control.segment.parentNode, segment.primary === true ? "type" : segment.primary);
         return control;
     }
+    // Source changes rebuild the editor but keep the same draft button. Route
+    // completion to its latest picker and keep later colour/image choices.
+    interface BackgroundDraft {
+        revision: number;
+        pending?: Promise<boolean>;
+        receive?: (item: CardImageItem, revision: number) => void;
+        syncActions?: () => void;
+    }
+    const backgroundDrafts = new WeakMap<object, BackgroundDraft>();
+    function renderCardBackgroundControl(this: any, panel?: any, b?: any, helpers?: any) {
+        if (!cardBackgroundSupported(b))
+            return null;
+        var field: any = document.createElement("div");
+        field.className = "sp-field sp-card-bg-field";
+        var preview: any = document.createElement("div");
+        preview.className = "sp-card-bg-preview";
+        field.appendChild(preview);
+        var select: any = document.createElement("select");
+        select.className = "sp-select";
+        select.id = helpers.idPrefix + "bg-image";
+        select.setAttribute("aria-label", "Card image");
+        field.appendChild(select);
+        var actions: any = document.createElement("div");
+        actions.className = "sp-card-bg-actions";
+        var upload: any = document.createElement("input");
+        upload.type = "file";
+        upload.accept = "image/*";
+        upload.className = "sp-card-bg-file";
+        var uploadBtn: any = document.createElement("button");
+        uploadBtn.type = "button";
+        uploadBtn.className = "sp-action-btn sp-primary-btn";
+        uploadBtn.innerHTML = '<span class="mdi mdi-plus" aria-hidden="true"></span>Upload';
+        var deleteBtn: any = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "sp-action-btn sp-secondary-btn sp-card-bg-delete-btn";
+        deleteBtn.innerHTML = '<span class="mdi mdi-trash-can-outline" aria-hidden="true"></span>';
+        deleteBtn.setAttribute("aria-label", "Delete image");
+        deleteBtn.title = "Delete image";
+        actions.append(upload, uploadBtn, deleteBtn);
+        field.appendChild(actions);
+        var availability: any = createCardImageStorageBanner();
+        field.appendChild(availability);
+        const selectedImage = () => cardBackgroundImage(b);
+        let loading = false;
+        let loaded = false;
+        const draft: BackgroundDraft = backgroundDrafts.get(b) ?? { revision: 0 };
+        backgroundDrafts.set(b, draft);
+        let deleting = false;
+        const syncActions = () => {
+            const uploading = !!draft.pending;
+            const available = loaded && cardImages.info().available;
+            select.disabled = !available || deleting;
+            uploadBtn.hidden = !available || uploading || deleting;
+            deleteBtn.hidden = !available || !selectedImage() || uploading || deleting;
+            upload.disabled = !available || uploading || deleting;
+            actions.hidden = uploadBtn.hidden && deleteBtn.hidden;
+        };
+        const refreshPreview = () => {
+            const id = selectedImage();
+            preview.style.backgroundImage = id ? "url('" + cardImageUrl(id) + "')" : "";
+            preview.classList.toggle("sp-card-bg-preview-empty", !id);
+            const iconName = iconSlug(b.icon && b.icon !== "Auto" ? b.icon : "gesture-tap-button");
+            preview.innerHTML = '<span class="sp-card-bg-preview-icon mdi mdi-' + iconName + '"></span>' +
+                '<span class="sp-card-bg-preview-title">' + escHtml(b.label || b.entity || "Configure") + '</span>';
+            syncActions();
+        };
+        const setBackground = (value: unknown) => {
+            if (!cardImages.info().available && normalizeCardBackgroundImageId(value)) return;
+            draft.revision++;
+            setCardBackgroundImage(b, normalizeCardBackgroundImageId(value));
+            helpers.saveField("options", b.options);
+            select.value = selectedImage();
+            refreshPreview();
+            renderUi.renderPreview();
+            helpers.onBackgroundChange?.();
+        };
+        const addImage = (item: CardImageItem) => select.add(new Option(item.name || item.id, item.id));
+        const fillSelect = (items: readonly CardImageItem[]) => {
+            const current = selectedImage();
+            const info = cardImages.info();
+            syncCardImageStorageBanner(availability, info);
+            select.replaceChildren(new Option("No image", ""));
+            items.forEach(addImage);
+            if (current && !items.some((item) => item.id === current)) {
+                select.add(new Option(current + " (missing)", current));
+            }
+            select.value = current;
+            refreshPreview();
+        };
+        select.addEventListener("change", function (this: HTMLSelectElement) { setBackground(this.value); });
+        draft.syncActions = syncActions;
+        draft.receive = (item, revision) => {
+            if (!helpers.isCurrentDraft() || !cardBackgroundSupported(b)) return;
+            if (field.isConnected && !Array.from(select.options as HTMLOptionsCollection).some(option => option.value === item.id))
+                addImage(item);
+            if (revision === draft.revision) setBackground(item.id);
+        };
+        uploadBtn.addEventListener("click", () => upload.click());
+        upload.addEventListener("change", () => {
+            if (!cardImages.info().available || draft.pending || deleting) return;
+            const file = upload.files && upload.files[0];
+            if (!file) return;
+            const revision = draft.revision;
+            draft.pending = cardImages.upload(file).then((item) => {
+                draft.receive?.(item, revision);
+                return true;
+            }).catch((error) => {
+                if (helpers.isCurrentDraft()) showBanner(error?.message || "Could not upload image.", "error");
+                return false;
+            }).finally(() => {
+                upload.value = "";
+                delete draft.pending;
+                draft.syncActions?.();
+            });
+            syncActions();
+        });
+        // A deletion clears references across the entire panel. Keep Save
+        // blocked even if the editor is rebuilt before the device replies.
+        const trackDeletion = (pending: Promise<boolean>) => {
+            deleting = true;
+            helpers.onImageDeletion(true);
+            syncActions();
+            const finished = () => {
+                deleting = false;
+                helpers.onImageDeletion(false);
+                if (field.isConnected) syncActions();
+            };
+            void pending.then(finished, finished);
+        };
+        if (cardImages.pendingDeletion) trackDeletion(cardImages.pendingDeletion);
+        deleteBtn.addEventListener("click", () => {
+            if (!cardImages.info().available || draft.pending || deleting) return;
+            const id = selectedImage();
+            if (!id) return;
+            const used = cardImages.countUsage(id);
+            if (used && !window.confirm("This image is used by " + used + " card" + (used === 1 ? "" : "s") + ". Delete it anyway?"))
+                return;
+            const pending = cardImages.deleteSafely(id);
+            trackDeletion(pending);
+            void pending.then(
+                () => showBanner("Image deleted.", "success"),
+                error => showBanner(error?.message || "Could not delete image.", "error"),
+            );
+        });
+        // Ordinary edits never need the library. Populate it on first use,
+        // then refresh just the draft label and icon when reopening the tab.
+        const load = async () => {
+            if (loading) return;
+            if (loaded) return refreshPreview();
+            loading = true;
+            let items: readonly CardImageItem[];
+            try {
+                items = await cardImages.list();
+                loaded = true;
+            } catch {
+                items = [];
+            } finally {
+                loading = false;
+            }
+            if (field.isConnected) fillSelect(items);
+        };
+        syncActions();
+        panel.appendChild(field);
+        return { field, load, pendingUpload: () => draft.pending, clear: () => {
+            if (selectedImage()) setBackground("");
+            else draft.revision++;
+        } };
+    }
     function cardSensorPreviewHtml(this: any, b?: any, helpers?: any, value?: any, unit?: any, extraClass?: any, valueClass?: any) {
         var className: any = "sp-sensor-preview" + (extraClass ? " " + extraClass : "") +
             (cardLargeNumbersActiveForCardSize(b, helpers) ? " sp-sensor-preview-large" : "");
@@ -653,7 +833,7 @@ export function createControlsFieldsFeature(
         syncCardLargeNumbersToggle, renderCardEntityField, renderCardTextField,
         renderCardNumberField, renderCardIconPicker, renderCardOptionToggle,
         renderCardIconPair, renderCardActiveColorToggle, renderBasicCardFields,
-        renderCardSegmentControl, cardSensorPreviewHtml, cardBadgeLabelHtml,
+        renderCardSegmentControl, renderCardBackgroundControl, cardSensorPreviewHtml, cardBadgeLabelHtml,
         cardIconHtml, cardIconSlug, cardBadgePreview, condField, createRangeSlider,
     };
 }

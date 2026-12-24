@@ -158,6 +158,8 @@ class EspControlApp {
  public:
   using NativeConfigurationRuntime = NativeRuntime;
   Core core_;
+  struct Assets { void loop() {} void stop() {} } card_assets_;
+  bool native_configuration_applied_{false};
   Endpoint home_assistant_endpoint_;
   std::unique_ptr<NativeRuntime> native_configuration_runtime_;
   ApplicationSceneRuntime* application_scene_{nullptr};

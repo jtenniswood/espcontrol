@@ -46,6 +46,8 @@ class PageRendererPort {
   virtual void unbind(size_t shell,PageBindingToken retired) = 0;
   virtual void bind(size_t shell,const PageStore &,const PageCellLayout &,
                     PageBackStyleView,PageBindingToken) = 0;
+  // Reconcile shared resources once all old and new shells are known.
+  virtual void finish_bind() {}
   virtual void update(size_t shell,PageBindingToken) = 0;
   // Incremental updates may reuse an existing layout. Navigation and
   // explicit refreshes always take the full update path.
@@ -93,7 +95,7 @@ class PageRendererRuntime final : public PageRuntimeResources {
     // A replacement owns prepared resources while the display is covered, but
     // must not attach new view/image bindings until the existing suspension
     // ends. resume() will allocate the next binding generation.
-    if(suspended_) {active_page_=target;refresh_=true;}
+    if(suspended_) {active_page_=target;refresh_=true;port_.finish_bind();}
     else bind_view(target,binding);
   }
   void retire_active() override {
@@ -288,6 +290,7 @@ class PageRendererRuntime final : public PageRuntimeResources {
       bindings_[shell]={active_store_.generation(),generation,page,cell.card,static_cast<uint16_t>(shell),cell.back};
       port_.bind(shell,active_store_,cell,layout.back,bindings_[shell]);++memory_.shell_binds;
     }
+    port_.finish_bind();
   }
   const DeviceUiLimits &limits_;PageArenaAllocator &allocator_;PageRendererPort &port_;
   void *active_arena_{nullptr},*staged_arena_{nullptr};size_t active_bytes_{0},staged_bytes_{0};

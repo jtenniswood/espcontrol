@@ -11,6 +11,7 @@
 
 #include "configuration_service.h"
 #include "panel_config_service_validator.h"
+#include "panel_config_asset_references.h"
 
 namespace {
 
@@ -916,6 +917,96 @@ bool transient_service_buffers_release_and_fail_before_publication() {
          buffers.live == 0 && buffers.peak == 1;
 }
 
+bool image_reference_transform_preserves_shared_graph_strings() {
+  using Kind = PanelConfigV2Kind;
+  std::array<uint8_t, 1024> document{};
+  std::array<uint64_t, 20> workspace{};
+  PanelConfigV2Writer writer(document.data(), document.size());
+  PanelConfigV2Record profile;
+  profile.text = "panel-native";
+  PanelConfigV2Record root;
+  root.kind = Kind::PAGE;
+  root.first = root.second = PANEL_CONFIG_V2_NO_ID;
+  PanelConfigV2Record shared;
+  shared.kind = Kind::STRING;
+  shared.id = 12;
+  shared.text = "bg_image=asset-123,confirm_on";
+  PanelConfigV2Record card;
+  card.kind = Kind::CARD;
+  card.id = card.second = 1;
+  const auto label = static_cast<size_t>(PanelConfigV2Field::LABEL);
+  const auto options = static_cast<size_t>(PanelConfigV2Field::OPTIONS);
+  card.field_mask = (1u << label) | (1u << options);
+  card.fields[label] = card.fields[options] = shared.id;
+  size_t size = 0;
+  bool referenced = false;
+  if (writer.begin() != PanelConfigStatus::OK ||
+      writer.append(profile) != PanelConfigStatus::OK ||
+      writer.append(root) != PanelConfigStatus::OK ||
+      writer.append(shared) != PanelConfigStatus::OK ||
+      writer.append(card) != PanelConfigStatus::OK ||
+      writer.finish(workspace.data(), sizeof(workspace), &size) != PanelConfigStatus::OK ||
+      !espcontrol::panel_config_references_asset(document.data(), size, "asset-123", referenced) ||
+      !referenced ||
+      !espcontrol::clear_panel_config_asset_references(document.data(), size, document.size(), "asset-123") ||
+      !espcontrol::panel_config_references_asset(document.data(), size, "asset-123", referenced) ||
+      referenced) return false;
+  PanelConfigV2Reader reader(document.data(), size);
+  return reader.validate(workspace.data(), sizeof(workspace)) == PanelConfigStatus::OK &&
+      reader.record(Kind::CARD, 1, &card) &&
+      reader.string(card.fields[label]) == shared.text &&
+      reader.string(card.fields[options]) == "confirm_on";
+}
+
+bool image_reference_transform_preserves_native_configuration() {
+  for (auto mode : {LegacyConfigurationMode::DUAL_WRITE, LegacyConfigurationMode::READ_IMPORT_ONLY}) {
+    MemoryBackend backend(2048);
+    ConfigurationStore store(backend);
+    FakeLegacy legacy;
+    legacy.value = bytes("stale-legacy-document");
+    FakeRuntime runtime;
+    PanelConfigDocumentValidator validator;
+    ConfigurationService service(store, legacy, &validator, nullptr, 0, mode);
+    service.set_runtime_adapter(&runtime);
+    std::array<uint8_t, 1024> document{};
+    PanelConfigWriter writer(document.data(), document.size());
+    const auto profile = bytes("panel-native");
+    const auto button = bytes("light.kitchen;Latest name;;;;;light;;bg_image=asset-123,confirm_on");
+    const auto subpage = bytes("1,2|light.a:A:::::light::bg_image=asset-123|switch.b:B:::::switch::bg_image=other");
+    const auto key = bytes("button_on_color");
+    const auto value = bytes("FF0000");
+    size_t size = 0;
+    if (writer.begin() != PanelConfigStatus::OK ||
+        writer.append_device_profile(profile.data(), profile.size()) != PanelConfigStatus::OK ||
+        writer.append_button(1, button.data(), button.size()) != PanelConfigStatus::OK ||
+        writer.append_subpage(1, subpage.data(), subpage.size()) != PanelConfigStatus::OK ||
+        writer.append_setting(key.data(), key.size(), value.data(), value.size()) != PanelConfigStatus::OK ||
+        writer.finish(&size) != PanelConfigStatus::OK) return false;
+    const auto initial = service.save_current(document.data(), size);
+    if (!initial.ok()) return false;
+    auto transform = [](void *, uint8_t *data, size_t &length) {
+      return espcontrol::clear_panel_config_asset_references(data, length, "asset-123");
+    };
+    backend.fail_writes(true);
+    if (service.transform_current(document.data(), document.size(), transform, nullptr).durable()) return false;
+    auto loaded = service.load(document.data(), document.size());
+    bool referenced = false;
+    if (!loaded.ok() || !espcontrol::panel_config_references_asset(document.data(), loaded.document_size, "asset-123", referenced) || !referenced) return false;
+    backend.fail_writes(false);
+    const auto result = service.transform_current(document.data(), document.size(), transform, nullptr);
+    if (!result.ok() || result.generation != initial.generation + 1 || legacy.load_calls != 0) return false;
+    loaded = service.load(document.data(), document.size());
+    if (!loaded.ok() || !espcontrol::panel_config_references_asset(document.data(), loaded.document_size, "asset-123", referenced) || referenced) return false;
+    if (!espcontrol::panel_config_references_asset(document.data(), loaded.document_size, "other", referenced) || !referenced) return false;
+    const std::string saved(reinterpret_cast<const char *>(document.data()), loaded.document_size);
+    if (saved.find("Latest name") == std::string::npos || saved.find("confirm_on") == std::string::npos ||
+        saved.find("FF0000") == std::string::npos || runtime.applied.size() != loaded.document_size) return false;
+    if (service.save_if_generation(initial.generation, 1, document.data(), loaded.document_size).status != ServiceStatus::GENERATION_CONFLICT) return false;
+    if (mode == LegacyConfigurationMode::READ_IMPORT_ONLY && legacy.mirror_calls != 0) return false;
+  }
+  return true;
+}
+
 }  // namespace
 
 bool compatibility_retry_cannot_import_or_race_a_new_save() {
@@ -954,6 +1045,8 @@ int main() {
       compatibility_publication_is_separate_from_runtime_activation() &&
       import_only_still_publishes_live_compatibility_values() &&
       compatibility_edits_use_prepared_runtime_transaction() &&
+      image_reference_transform_preserves_native_configuration() &&
+      image_reference_transform_preserves_shared_graph_strings() &&
       legacy_is_imported_once() &&
       partial_migration_refreshes_the_native_shadow() &&
       failed_legacy_mirror_keeps_the_native_save_durable() &&

@@ -101,6 +101,15 @@ class ArtworkImage : public PollingComponent,
   bool request_owned_update(ImageResultObserver &observer, uint64_t request,
                             const std::string &url, int max_source_dim = 0);
   void release_owner(ImageResultObserver &observer);
+  /** Decode an already-open local stream without routing it through HTTP. */
+  bool request_update_container(std::shared_ptr<http_request::HttpContainer> container,
+                                const std::string &source_key);
+  /** Load a complete device-native RGB565 frame into uninitialized staging storage.
+   * The loader must return true only after writing every byte. Failed or partial
+   * reads must return false and leave the previous frame on display.
+   */
+  bool request_update_rgb565_frame(const std::string &source_key, int width, int height,
+                                   const std::function<bool(uint8_t *, size_t)> &loader);
   /** Stop any in-flight download/decode while keeping the last completed image buffer available. */
   void cancel_update();
   const std::string &get_url() const { return this->url_; }
@@ -184,7 +193,10 @@ class ArtworkImage : public PollingComponent,
   int get_content_offset_x() const { return this->buffer_offset_x_; }
   int get_content_offset_y() const { return this->buffer_offset_y_; }
   ImageResizeMode get_resize_mode() const { return this->resize_mode_; }
+  bool is_direct_container_stream() const { return this->direct_container_stream_; }
   image::ImageType image_type() const { return this->type_; }
+  const uint8_t *get_buffer_data() const { return this->buffer_; }
+  size_t get_active_buffer_size() const { return this->get_buffer_size_(); }
   bool has_image() const {
     return this->data_start_ != nullptr && this->buffer_width_ > 0 &&
            this->buffer_height_ > 0;
@@ -215,6 +227,7 @@ class ArtworkImage : public PollingComponent,
   }
   void queue_pending_update_(const std::string &url);
   bool start_service_update_(uint32_t generation);
+  void prepare_transfer_();
   void start_update_();
   void complete_service_request_();
   void cancel_service_request_();
@@ -241,9 +254,10 @@ class ArtworkImage : public PollingComponent,
    *
    * @param width
    * @param height
+   * @param initialize Clear the staging area and fill margins unless a full-frame load will overwrite it.
    * @return 0 if no memory could be allocated, the size of the new buffer otherwise.
    */
-  size_t resize_(int width, int height);
+  size_t resize_(int width, int height, bool initialize = true);
   size_t get_decode_buffer_size_() const { return get_buffer_size_(this->decode_buffer_width_, this->decode_buffer_height_); }
   void initialize_decode_buffer_();
   void fill_fit_background_();
@@ -293,6 +307,7 @@ class ArtworkImage : public PollingComponent,
   void draw_pixel_to_buffer_(uint8_t *buffer, int width, int x, int y, Color color);
 
   void end_connection_();
+  void start_download_();
 
   CallbackManager<void(bool)> download_finished_callback_{};
   CallbackManager<void()> download_error_callback_{};
@@ -351,6 +366,7 @@ class ArtworkImage : public PollingComponent,
    */
   bool is_big_endian_;
   bool allow_insecure_local_urls_;
+  bool direct_container_stream_{false};
   bool hardware_acceleration_enabled_{true};
   /**
    * Actual width of the current image. If fixed_width_ is specified,
@@ -413,6 +429,7 @@ class ArtworkImage : public PollingComponent,
                                                                                 size_t output_rows);
   friend void ImageDecoder::draw(int x, int y, int w, int h, const Color &color);
   friend void ImageDecoder::draw_rgb565_block(int x, int y, int w, int h, const uint8_t *data);
+  friend void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes, const uint8_t *data);
   friend void ImageDecoder::draw_rgb565_frame(int width, int height, size_t stride_bytes,
                                               const uint8_t *data);
   friend class ImageService;

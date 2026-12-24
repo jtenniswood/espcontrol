@@ -33,7 +33,7 @@ import type { ScreenRotationFeature } from "./screen_rotation_state";
 import type { ControlsShellFeature } from "./controls_shell";
 import type { GridFeature } from "./grid";
 import type { ButtonSettingsSelectionFeature } from "./button_settings_selection";
-
+import { cardBackgroundImage, cardBackgroundSupported, cardImageUrl } from "./config_option_core";
 export interface PreviewRenderDependencies {
     readonly updateClockBarItemUi: () => void;
     readonly document: Document;
@@ -294,6 +294,14 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
                 btn.style.setProperty("--card-text-color", cardOffColor || contrastBackground !== color
                     ? cardPreviewTextColor(contrastBackground) : "#" + previewColors.textPrimary);
             }
+            const backgroundImage = cardBackgroundSupported(b) ? cardBackgroundImage(b) : "";
+            if (backgroundImage) {
+                btn.classList.add("sp-btn-has-bg");
+                btn.style.setProperty("--card-text-color", "#fff");
+                btn.style.backgroundImage = "url('" + cardImageUrl(backgroundImage) + "')";
+                btn.style.backgroundSize = "cover";
+                btn.style.backgroundPosition = "center";
+            }
             var badgeIcon: any = b.sensor ? "gauge" : "swap-horizontal";
             var sensorBadge: any = hasWhenOn
                 ? '<span class="sp-sensor-badge mdi mdi-' + badgeIcon + '"></span>'
@@ -328,7 +336,11 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             appendResizeHandle(btn);
             mount(btn);
             if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
-                applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
+                // Only the filled portion uses the slider colour. The rest
+                // sits on the picture regardless of the saved solid colour.
+                const baseText = backgroundImage ? "#FFFFFF" :
+                    cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary;
+                applySliderPreviewTextContrast(btn, baseText, sliderFillColor);
             }
             if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
         }

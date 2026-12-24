@@ -45,6 +45,15 @@ struct PageBasicWidgets {
   lv_obj_t *button{nullptr},*icon{nullptr},*label{nullptr},*sensor_container{nullptr},*value{nullptr},*unit{nullptr},*fill{nullptr},*forecast{nullptr},*slider{nullptr};
   lv_obj_t *subpage_chevron{nullptr};
 };
+class PageCardBackgroundPort {
+ public:
+  virtual bool bind_card_background(const PageBasicWidgets &, const PageStore &, const CardDefinition &) = 0;
+  virtual void clear_card_background(const PageBasicWidgets &) = 0;
+  virtual void finish_card_backgrounds() = 0;
+ protected:
+  ~PageCardBackgroundPort() = default;
+};
+
 struct PageBasicTheme {
   uint64_t revision{0};
   uint32_t surface{0x212121},sensor_surface{0x212121},active{0xFF8C00},text{0xFFFFFF};
@@ -925,9 +934,15 @@ class PageBasicLvglPort final:public PageRendererPort {
     // PageRendererRuntime has invalidated/unbound old shells before this call.
     detach_text();release(active_);active_=staged_;staged_={};store_=store;
   }
+  void set_card_background_port(PageCardBackgroundPort *port) { background_port_ = port; }
+  void finish_bind() override {
+    if (background_port_) background_port_->finish_card_backgrounds();
+  }
   void retire_active()override {
     if(!active_.arena)return;
     for (auto& shell : shells_) {
+      if (shell.background_bound) background_port_->clear_card_background(widgets_[shell.index]);
+      shell.background_bound = false;
       clear_cover(shell);
       cancel_position_gesture(shell);
       shell.token = {};
@@ -943,6 +958,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.dragging = false;
       shell.pending_target = -1;
     }
+    finish_bind();
     detach_text();for(const auto &w:widgets_){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);}
     release(active_);store_={};
     dirty_.reset();
@@ -952,6 +968,8 @@ class PageBasicLvglPort final:public PageRendererPort {
   void unbind(size_t index,PageBindingToken)override {
     if(index>=Slots)return;
     auto &s=shells_[index];
+    if (s.background_bound) background_port_->clear_card_background(widgets_[index]);
+    s.background_bound = false;
     clear_cover(s);
     const bool feedback=s.definition&&s.definition->definition.push_feedback;
     cancel_position_gesture(s);
@@ -977,7 +995,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     // Hidden static text only refers to this port's reusable buffers or
     // firmware glyphs; keep it attached until rebind or arena retirement.
   }
-  void bind(size_t index,const PageStore &,const PageCellLayout &cell,PageBackStyleView back,PageBindingToken token)override {
+  void bind(size_t index,const PageStore &store,const PageCellLayout &cell,PageBackStyleView back,PageBindingToken token)override {
     if(index>=Slots||!active_.arena||(!cell.back&&cell.card>=active_.cards))return;
     auto &s=shells_[index];const auto &w=widgets_[index];
     s.stacked_reading = false;
@@ -1141,6 +1159,16 @@ class PageBasicLvglPort final:public PageRendererPort {
           s.definition->definition.kind == BasicCardKind::MEDIA_COVER_ART ||
           s.definition->definition.kind == BasicCardKind::MEDIA_CONTROL));
     if(clickable)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, true);else espcontrol::lvgl_flags::set<LV_OBJ_FLAG_CLICKABLE>(w.button, false);
+    if (background_port_ && !cell.back) {
+      if (const auto *card = store.card(cell.card))
+        s.background_bound = background_port_->bind_card_background(w, store, *card);
+      // The native contrast callback already draws the shadow and splits its
+      // foreground at the fill edge. Leave other labels on the generic path.
+      if (s.background_bound && w.fill && uses_slider_contrast(s)) {
+        for (auto* label : {w.icon, w.label, w.value, w.unit})
+          lv_obj_remove_event_cb(label, card_background_text_event_cb);
+      }
+    }
     // Do not read the new state graph here: its activation may follow ours.
   }
   void redraw_frame(PageBindingToken token) {
@@ -1878,6 +1906,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if (lv_label_get_long_mode(label) != layout.mode) lv_label_set_long_mode(label, layout.mode);
   }
   struct Shell {
+    bool background_bound{false};
     PageBasicLvglPort* port{nullptr};
     LabelLayout icon_layout, label_layout;
     lv_align_t sensor_align{LV_ALIGN_DEFAULT};
@@ -1960,13 +1989,15 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_set_style_pad_left(label, padding, LV_PART_MAIN);
     if (std::strcmp(lv_label_get_text(label), glyph) != 0) lv_label_set_text_static(label, glyph);
   }
+  static bool uses_slider_contrast(const Shell& shell) {
+    if (!shell.definition) return false;
+    const auto kind = shell.definition->definition.kind;
+    return kind == BasicCardKind::COVER || kind == BasicCardKind::PERCENT_SLIDER ||
+           kind == BasicCardKind::NUMBER_SLIDER || kind == BasicCardKind::LIGHT_TEMPERATURE;
+  }
   static void contrast_event(lv_event_t* event) {
     auto* shell = static_cast<Shell*>(lv_event_get_user_data(event));
-    if (!shell || !shell->definition) return;
-    const auto kind=shell->definition->definition.kind;
-    if (kind != BasicCardKind::COVER && kind != BasicCardKind::PERCENT_SLIDER &&
-        kind != BasicCardKind::NUMBER_SLIDER && kind != BasicCardKind::LIGHT_TEMPERATURE)
-      return;
+    if (!shell || !uses_slider_contrast(*shell)) return;
     auto* fill = shell->port->widgets_[shell->index].fill;
     if (pointer_preview(*shell)) {
       const auto area = preview_area(*shell);
@@ -3561,6 +3592,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   PageArenaAllocator &allocator_;PageEntityStateRuntime &state_;std::array<PageBasicWidgets,Slots>widgets_;
   PageViewGeometry geometry_;
   const PageBasicTheme& theme_;
+  PageCardBackgroundPort *background_port_{nullptr};
   PageBasicActions actions_;
   bool scene_maintained_{false};
   PageForecastRuntime* forecasts_{nullptr};
