@@ -467,7 +467,7 @@ void prepared_transition() {
   f.tick();
   assert(f.requests.starts == 2);
   f.environment.allowed = true;
-  f.tick(300);
+  f.tick(1);
   assert(f.requests.starts == 3 && f.requests.ticket == 42);
   f.requests.deliveries[0].reply();
   f.origin.active = false;
@@ -476,6 +476,15 @@ void prepared_transition() {
   assert(f.requests.starts == 3);
   f.tick(375);
   assert(f.requests.starts == 4 && !f.requests.ticket);
+  f.requests.deliveries[0].reply();
+  f.origin.active = true;
+  f.send("media_content_id", "track:3");
+  f.tick();
+  f.tick(75);
+  assert(f.requests.starts == 4);  // Still waiting for a local URL.
+  ArtworkImage::prepared_track = media::media_content_identity_fingerprint("track:3");
+  f.tick(1);
+  assert(f.requests.starts == 5 && f.requests.ticket == 42);
   ArtworkImage::prepared_track = 0;
 }
 #endif

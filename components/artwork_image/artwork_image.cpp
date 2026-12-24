@@ -1059,16 +1059,19 @@ void ArtworkImage::observe_cover_track(std::string_view player, uint64_t track) 
 
 // Only bypass metadata settling for pixels already available to this view.
 // Probing must not change the active view or invalidate another request.
-bool ArtworkImage::prepared_cover_matches(std::string_view player, uint64_t track, int width, int height, bool cover) {
+uint64_t ArtworkImage::prepared_cover_track(std::string_view player, int width, int height, bool cover) {
   const auto *src = prefetch_worker_owner;
   const auto &hint = next_cover.staged;
-  return src && src->decode_buffer_ && hint.track == track && hint.player == player && hint.valid(millis()) &&
-         src->decode_buffer_width_ == width && src->decode_buffer_height_ == height &&
-         (src->resize_mode_ == ImageResizeMode::COVER) == cover;
+  if (!src || !src->decode_buffer_ || hint.player != player || !hint.valid(millis()) ||
+      src->decode_buffer_width_ != width || src->decode_buffer_height_ != height ||
+      (src->resize_mode_ == ImageResizeMode::COVER) != cover)
+    return 0;
+  return hint.track;
 }
 
 bool ArtworkImage::prepared_cover_matches(std::string_view player, uint64_t track) const {
-  return prepared_cover_matches(player, track, fixed_width_, fixed_height_, resize_mode_ == ImageResizeMode::COVER);
+  return track && track == prepared_cover_track(player, fixed_width_, fixed_height_,
+                                                 resize_mode_ == ImageResizeMode::COVER);
 }
 
 bool ArtworkImage::just_applied_cover(uint64_t track) const {
@@ -1096,7 +1099,7 @@ uint32_t ArtworkImage::cover_ticket(std::string_view player, uint64_t track, int
   }
   if (!same_view || track != p.staged.track) return 0;
   if (src->p4_pipeline_pending_) src->consume_p4_pipeline_result_();
-  return prepared_cover_matches(player, track, width, height, cover) ? p.generation : 0;
+  return prepared_cover_track(player, width, height, cover) == track ? p.generation : 0;
 }
 
 void ArtworkImage::prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url) {

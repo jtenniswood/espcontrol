@@ -122,7 +122,7 @@ class ArtworkImage : public PollingComponent,
   void service_cover_hint();
   void prefetch_cover(const std::string &player, uint64_t current, uint64_t track, const std::string &url);
   static void observe_cover_track(std::string_view player, uint64_t track);
-  static bool prepared_cover_matches(std::string_view player, uint64_t track, int width, int height, bool cover);
+  static uint64_t prepared_cover_track(std::string_view player, int width, int height, bool cover);
   bool prepared_cover_matches(std::string_view player, uint64_t track) const;
   bool just_applied_cover(uint64_t track) const;
   static uint32_t cover_ticket(std::string_view player, uint64_t track, int width, int height, bool cover);

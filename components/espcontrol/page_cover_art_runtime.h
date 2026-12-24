@@ -268,28 +268,26 @@ class PageCoverArtRuntime final : public PageEntityObserver {
       record.dirty = record.forced = record.waiting = true;
       record.deadline = now;
     }
-    if (!record.dirty) return;
-    bool prepared = false;
+    if (!record.dirty || (record.waiting && !due(now, record.deadline))) return;
 #ifdef USE_ESPCONTROL_NEXT_COVER
     using esphome::artwork_image::ArtworkImage;
     const auto track_id = [&]() {
       const auto track = attribute(card, route.entity, "media_content_id", true);
       return media::media_content_identity_fingerprint(track.data(), track.size());
     };
+    // A JPEG may finish during either metadata wait. Only look up and
+    // hash the track early when this view actually has pixels waiting.
+    const auto ready = ArtworkImage::prepared_cover_track(route.entity, record.options.width,
+                                                           record.options.height, record.options.cover);
+    const bool prepared = ready && images_.image_screen_active(slot) && ready == track_id();
+#else
+    constexpr bool prepared = false;
 #endif
     if (!record.waiting) {
-#ifdef USE_ESPCONTROL_NEXT_COVER
-      // A ready frame needs neither the metadata debounce nor the optional
-      // local URL. Still validate the source, token and request budget below.
-      prepared = images_.image_screen_active(slot) &&
-                 ArtworkImage::prepared_cover_matches(route.entity, track_id(), record.options.width,
-                                                      record.options.height, record.options.cover);
-#endif
       record.waiting = true;
       record.deadline = now + (prepared ? 0 : 75);
       if (!prepared) return;
     }
-    if (!due(now, record.deadline)) return;
     const auto remote_raw = state_.read_attribute(card, route.entity, "entity_picture");
     if (remote_raw.status != PageEntityStatus::AVAILABLE) {
       // A picture report, route change, reconnect or refresh will wake this binding.

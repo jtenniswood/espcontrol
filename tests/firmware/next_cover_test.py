@@ -96,7 +96,7 @@ class ArtworkImage { public:
  void yield_cover_prefetch_();
  void prefetch_cover(const std::string &,uint64_t,uint64_t,const std::string &);
  static void observe_cover_track(std::string_view,uint64_t);
- static bool prepared_cover_matches(std::string_view,uint64_t,int,int,bool);
+ static uint64_t prepared_cover_track(std::string_view,int,int,bool);
  bool prepared_cover_matches(std::string_view,uint64_t) const;
  bool just_applied_cover(uint64_t) const;
  static uint32_t cover_ticket(std::string_view,uint64_t,int,int,bool);
@@ -139,10 +139,11 @@ int main() {
  ready(&pixels);
  donor.prefetch_cover(player,1,2,url);tick();
  assert(donor.requests==2 && donor.decode_buffer_==&pixels);
+ assert(!display.prepared_cover_matches(player,0));
  assert(display.prepared_cover_matches(player,2) && !display.just_applied_cover(2));
  assert(!display.prepared_cover_matches(player,1) && !display.prepared_cover_matches("media_player.other",2));
- assert(!display.prepared_cover_matches(player,2,321,320,false));
- assert(!display.prepared_cover_matches(player,2,320,320,true));
+ assert(!display.prepared_cover_track(player,321,320,false));
+ assert(!display.prepared_cover_track(player,320,320,true));
  assert(next_cover.visible_track==1 && next_cover.visible_player==player);
  assert(!display.cover_ticket("media_player.other",2,320,320,false));
  assert(!display.cover_ticket(player,2,800,800,false));

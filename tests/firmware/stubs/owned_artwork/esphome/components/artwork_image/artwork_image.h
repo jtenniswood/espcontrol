@@ -25,11 +25,11 @@ class ArtworkImage {
 #ifdef USE_ESPCONTROL_NEXT_COVER
   static inline uint64_t prepared_track{0};
   static void observe_cover_track(std::string_view, uint64_t) {}
-  static bool prepared_cover_matches(std::string_view player, uint64_t track, int w, int h, bool cover) {
-    return track && track == prepared_track && player == "media_player.primary" && w == 200 && h == 100 && cover;
+  static uint64_t prepared_cover_track(std::string_view player, int w, int h, bool cover) {
+    return player == "media_player.primary" && w == 200 && h == 100 && cover ? prepared_track : 0;
   }
   static uint32_t cover_ticket(std::string_view player, uint64_t track, int w, int h, bool cover) {
-    return prepared_cover_matches(player, track, w, h, cover) ? 42 : 0;
+    return track && track == prepared_cover_track(player, w, h, cover) ? 42 : 0;
   }
 #endif
   ImageResultChannel channel;
