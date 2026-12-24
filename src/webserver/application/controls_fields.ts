@@ -554,6 +554,15 @@ export function createControlsFieldsFeature(
             markCardPrimaryField(control.segment.parentNode, segment.primary === true ? "type" : segment.primary);
         return control;
     }
+    // Source changes rebuild the editor but keep the same draft button. Route
+    // completion to its latest picker and keep later colour/image choices.
+    interface BackgroundDraft {
+        revision: number;
+        pending?: Promise<boolean>;
+        receive?: (item: CardImageItem, revision: number) => void;
+        syncActions?: () => void;
+    }
+    const backgroundDrafts = new WeakMap<object, BackgroundDraft>();
     function renderCardBackgroundControl(this: any, panel?: any, b?: any, helpers?: any) {
         if (!cardBackgroundSupported(b))
             return null;
@@ -590,10 +599,11 @@ export function createControlsFieldsFeature(
         const selectedImage = () => cardBackgroundImage(b);
         let loading = false;
         let loaded = false;
-        let uploading = false;
-        let selectionRevision = 0;
+        const draft: BackgroundDraft = backgroundDrafts.get(b) ?? { revision: 0 };
+        backgroundDrafts.set(b, draft);
         let deleting = false;
         const syncActions = () => {
+            const uploading = !!draft.pending;
             const available = loaded && cardImages.info().available;
             select.disabled = !available || deleting;
             uploadBtn.hidden = !available || uploading || deleting;
@@ -612,7 +622,7 @@ export function createControlsFieldsFeature(
         };
         const setBackground = (value: unknown) => {
             if (!cardImages.info().available && normalizeCardBackgroundImageId(value)) return;
-            selectionRevision++;
+            draft.revision++;
             setCardBackgroundImage(b, normalizeCardBackgroundImageId(value));
             helpers.saveField("options", b.options);
             select.value = selectedImage();
@@ -634,31 +644,31 @@ export function createControlsFieldsFeature(
             refreshPreview();
         };
         select.addEventListener("change", function (this: HTMLSelectElement) { setBackground(this.value); });
+        draft.syncActions = syncActions;
+        draft.receive = (item, revision) => {
+            if (!helpers.isCurrentDraft() || !cardBackgroundSupported(b)) return;
+            if (field.isConnected && !Array.from(select.options as HTMLOptionsCollection).some(option => option.value === item.id))
+                addImage(item);
+            if (revision === draft.revision) setBackground(item.id);
+        };
         uploadBtn.addEventListener("click", () => upload.click());
         upload.addEventListener("change", () => {
-            if (!cardImages.info().available || uploading || deleting) return;
+            if (!cardImages.info().available || draft.pending || deleting) return;
             const file = upload.files && upload.files[0];
             if (!file) return;
-            uploading = true;
-            syncActions();
-            const revision = selectionRevision;
-            const pending = cardImages.upload(file).then((item) => {
-                // Upload returns the saved item. Reload the invalidated library
-                // on next open so Save never waits for a second request.
-                if (field.isConnected) {
-                    addImage(item);
-                    if (revision === selectionRevision) setBackground(item.id);
-                }
+            const revision = draft.revision;
+            draft.pending = cardImages.upload(file).then((item) => {
+                draft.receive?.(item, revision);
                 return true;
             }).catch((error) => {
-                showBanner(error?.message || "Could not upload image.", "error");
+                if (helpers.isCurrentDraft()) showBanner(error?.message || "Could not upload image.", "error");
                 return false;
             }).finally(() => {
                 upload.value = "";
-                uploading = false;
-                syncActions();
+                delete draft.pending;
+                draft.syncActions?.();
             });
-            helpers.trackUpload?.(pending);
+            syncActions();
         });
         // A deletion clears references across the entire panel. Keep Save
         // blocked even if the editor is rebuilt before the device replies.
@@ -675,7 +685,7 @@ export function createControlsFieldsFeature(
         };
         if (cardImages.pendingDeletion) trackDeletion(cardImages.pendingDeletion);
         deleteBtn.addEventListener("click", () => {
-            if (!cardImages.info().available || uploading || deleting) return;
+            if (!cardImages.info().available || draft.pending || deleting) return;
             const id = selectedImage();
             if (!id) return;
             const used = cardImages.countUsage(id);
@@ -707,9 +717,9 @@ export function createControlsFieldsFeature(
         };
         syncActions();
         panel.appendChild(field);
-        return { field, load, clear: () => {
+        return { field, load, pendingUpload: () => draft.pending, clear: () => {
             if (selectedImage()) setBackground("");
-            else selectionRevision++;
+            else draft.revision++;
         } };
     }
     function cardSensorPreviewHtml(this: any, b?: any, helpers?: any, value?: any, unit?: any, extraClass?: any, valueClass?: any) {

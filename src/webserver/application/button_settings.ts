@@ -70,7 +70,6 @@ export function createButtonSettingsFeature(
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
 ): ButtonSettingsFeature {
-    const pendingBackgroundUploads = new WeakMap<object, Promise<boolean>>();
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
     const els = runtime.els;
@@ -1208,12 +1207,7 @@ export function createButtonSettingsFeature(
                 onImageDeletion(deleting: boolean) {
                     saveBtn.disabled = deleting;
                 },
-                trackUpload(upload: Promise<boolean>) {
-                    pendingBackgroundUploads.set(b, upload);
-                    void upload.finally(() => {
-                        if (pendingBackgroundUploads.get(b) === upload) pendingBackgroundUploads.delete(b);
-                    });
-                },
+                isCurrentDraft: () => state.settingsDraft?.button === b,
                 onBackgroundChange() {
                     showBackgroundMode(cardBackgroundImage(b) ? "image" : "colour");
                 },
@@ -1281,7 +1275,7 @@ export function createButtonSettingsFeature(
         saveBtn.addEventListener("click", async function (this: any) {
             if (saveBtn.disabled)
                 return;
-            const upload = pendingBackgroundUploads.get(b);
+            const upload = imageControls?.pendingUpload();
             if (upload) {
                 saveBtn.disabled = true;
                 const uploaded = await upload;

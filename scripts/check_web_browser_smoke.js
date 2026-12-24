@@ -12013,7 +12013,10 @@ async function assertCardBackgroundTabs(browser, testCase) {
     const fields = ["light.kitchen", "Kitchen", "Lightbulb", "Lightbulb", "", "", "", "",
       "bg_image=test-image,card_off_color=3F51B5"];
     if (subpage) nativeState.document.subpages[3] = "B,1|" + fields.join(":");
-    else nativeState.document.buttons[1] = fields.join(";");
+    else {
+      nativeState.document.buttons[1] = fields.join(";");
+      nativeState.document.buttons[2] = "sensor.room;Room;Auto;Auto;sensor.room;;sensor;0";
+    }
     const saved = () => subpage ? nativeState.document.subpages[3] : nativeState.document.buttons[1];
     try {
       await installRoutes(context, testCase.slug, { nativeState });
@@ -12033,7 +12036,8 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await context.route("**/api/card-images", async route => {
         if (route.request().method() === "POST") {
           await new Promise(resolve => { releaseUpload = resolve; });
-          const item = { id: "slow-upload", name: "New background", size: route.request().postDataBuffer().length };
+          const id = library.some(item => item.id === "slow-upload") ? "rebuilt-upload" : "slow-upload";
+          const item = { id, name: "New background", size: route.request().postDataBuffer().length };
           library.push(item);
           await route.fulfill({ contentType: "application/json", body: JSON.stringify(item) });
           return;
@@ -12196,6 +12200,35 @@ async function assertCardBackgroundTabs(browser, testCase) {
       await page.waitForSelector('.sp-settings-overlay.sp-visible', { state: "hidden" });
       assert(!saved().includes("test-image"), "Save cannot restore the deleted background");
       if (!subpage) {
+        // Changing Source recreates the controls while keeping this sensor draft.
+        await page.locator('.sp-main [data-slot="2"]').click({ button: "right" });
+        await page.locator(".sp-ctx-menu").getByText("Edit Card", { exact: true }).click();
+        await page.getByRole("button", { name: "Background", exact: true }).click();
+        await image.click();
+        const originalField = await images.elementHandle();
+        releaseUpload = undefined;
+        await images.getByRole("button", { name: "Upload", exact: true }).waitFor();
+        await images.locator('input[type="file"]').setInputFiles({
+          name: "sensor.png", mimeType: "image/png", buffer: await page.screenshot(),
+        });
+        await waitForNativeState(nativeState, () => !!releaseUpload, "sensor upload started");
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Local Sensor", exact: true }).click();
+        assert(!await originalField.evaluate(field => field.isConnected));
+        await originalField.dispose();
+        await page.getByRole("button", { name: "Background", exact: true }).click();
+        await image.click();
+        releaseUpload();
+        await images.locator('option[value="rebuilt-upload"]').waitFor({ state: "attached", timeout: 5000 });
+        assert.strictEqual(await images.getByRole("combobox").inputValue(), "rebuilt-upload");
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.getByRole("button", { name: "Home Assistant", exact: true }).click();
+        await page.getByRole("button", { name: "Card Settings", exact: true }).click();
+        await page.locator("#sp-inp-sensor").fill("sensor.room");
+        await save.click();
+        await waitForNativeState(nativeState, () => nativeState.document.buttons[2].includes("rebuilt-upload"),
+          "the saved sensor uses the upload that finished after an editor rebuild");
+
         await page.route("**/api/card-images", route => {
           listRequests++;
           return route.fulfill({ status: 404, body: "Not found" });
