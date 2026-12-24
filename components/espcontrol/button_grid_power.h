@@ -495,7 +495,7 @@ inline lv_obj_t *power_flow_label(lv_obj_t *parent, const lv_font_t *font) {
 }
 inline bool power_flow_create_nodes(PowerFlowNodes &ui, lv_obj_t *parent,
                                       PowerCardCtx *ctx, const lv_font_t *label_font) {
-  const char *icons[] = {"Solar Power", "Home", "Transmission Tower", "Battery"};
+  const char *icons[] = {"Sun", "Home", "Transmission Tower", "Battery"};
   const auto *icon_font = display_icon_font(ctx->display);
   if (!icon_font) return false;
   const auto container = [](lv_obj_t *parent) {

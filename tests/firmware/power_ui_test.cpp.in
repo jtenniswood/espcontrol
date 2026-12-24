@@ -396,6 +396,7 @@ int main() {
       assert(std::abs(ui.nodes[2]->y*2+ui.nodes[2]->h-ui.area->y*2-ui.area->h)<=1);
     }
 
+    assert(ui.icons[0]->text==find_icon("Sun"));
     const int live_objects=objects;
     for(int update=0;update<8;++update)power_flow_update(card);
     assert(objects==live_objects);
