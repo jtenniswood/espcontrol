@@ -22,30 +22,6 @@ inline bool subpage_btn_same_definition(const SubpageBtn &left,
          left.options == right.options;
 }
 
-inline std::vector<std::string> split_subpage_fields(const std::string &value, char delim) {
-  std::vector<std::string> out;
-  size_t start = 0;
-  while (start <= value.length()) {
-    size_t end = value.find(delim, start);
-    if (end == std::string::npos) end = value.length();
-    out.push_back(value.substr(start, end - start));
-    start = end + 1;
-  }
-  return out;
-}
-
-inline std::string compact_subpage_type(const std::string &code) {
-  return card_runtime_subpage_type_from_code(code);
-}
-
-inline std::string decode_compact_subpage_field(const std::string &value) {
-  return decode_compact_field(value);
-}
-
-inline std::string decode_compact_subpage_field(const std::string &value, size_t start, size_t len) {
-  return decode_compact_field(value, start, len);
-}
-
 // Both encodings differ only in how they store the nine fields. Apply the
 // home-card rules once, before a child is used by the grid or PageStore.
 inline SubpageBtn normalize_subpage_btn(SubpageBtn button) {
@@ -56,47 +32,61 @@ inline ParsedCfg parsed_cfg_from_subpage_btn(const SubpageBtn &button) {
   return button;
 }
 
-// Parse "order|entity:label:icon:...|entity:label:..." into subpage buttons.
-inline std::vector<SubpageBtn> parse_subpage_config(const std::string &sp_cfg) {
-  std::vector<SubpageBtn> btns;
-  if (sp_cfg.empty()) return btns;
+// One pipe introduces one child, even if the slot is empty or retained
+// beyond the visible grid. Encoded pipes are still %7C at this point.
+inline size_t subpage_button_count(std::string_view config) {
+  return std::count(config.begin(), config.end(), '|');
+}
 
-  bool compact = sp_cfg[0] == '~';
-  std::vector<std::string> pipes = split_subpage_fields(compact ? sp_cfg.substr(1) : sp_cfg, '|');
-  if (pipes.size() < 2) return btns;
+inline SubpageBtn parse_subpage_button(std::string_view row, bool compact) {
+  const char separator = compact ? ',' : ':';
+  auto field = [&]() {
+    const size_t end = row.find(separator);
+    const auto value = row.substr(0, end);
+    row.remove_prefix(end == std::string_view::npos ? row.size() : end + 1);
+    return value;
+  };
+  auto next = [&]() {
+    const auto value = field();
+    return compact ? decode_compact_field(value) : std::string(value);
+  };
 
-  for (size_t pi = 1; pi < pipes.size(); pi++) {
-    if (compact) {
-      std::vector<std::string> flds = split_subpage_fields(pipes[pi], ',');
-      std::string tp = flds.size() > 0 ? compact_subpage_type(flds[0]) : "";
-      std::string e = flds.size() > 1 ? decode_compact_subpage_field(flds[1]) : "";
-      std::string l = flds.size() > 2 ? decode_compact_subpage_field(flds[2]) : "";
-      std::string ic = flds.size() > 3 ? decode_compact_subpage_field(flds[3]) : "Auto";
-      if (ic.empty()) ic = "Auto";
-      std::string io = flds.size() > 4 ? decode_compact_subpage_field(flds[4]) : "Auto";
-      if (io.empty()) io = "Auto";
-      std::string sn = flds.size() > 5 ? decode_compact_subpage_field(flds[5]) : "";
-      std::string un = flds.size() > 6 ? decode_compact_subpage_field(flds[6]) : "";
-      std::string pr = flds.size() > 7 ? decode_compact_subpage_field(flds[7]) : "";
-      std::string op = flds.size() > 8 ? decode_compact_subpage_field(flds[8]) : "";
-      btns.push_back(normalize_subpage_btn({e, l, ic, io, sn, un, tp, pr, op}));
-      continue;
-    }
-    std::vector<std::string> flds = split_subpage_fields(pipes[pi], ':');
-    std::string e = flds.size() > 0 ? flds[0] : "";
-    std::string l = flds.size() > 1 ? flds[1] : "";
-    std::string ic = flds.size() > 2 ? flds[2] : "Auto";
-    if (ic.empty()) ic = "Auto";
-    std::string io = flds.size() > 3 ? flds[3] : "Auto";
-    if (io.empty()) io = "Auto";
-    std::string sn = flds.size() > 4 ? flds[4] : "";
-    std::string un = flds.size() > 5 ? flds[5] : "";
-    std::string tp = flds.size() > 6 ? flds[6] : "";
-    std::string pr = flds.size() > 7 ? flds[7] : "";
-    std::string op = flds.size() > 8 ? flds[8] : "";
-    btns.push_back(normalize_subpage_btn({e, l, ic, io, sn, un, tp, pr, op}));
+  // Compact rows start with a type code. Legacy rows store the type
+  // after the unit. Decode individual fields only after finding boundaries.
+  SubpageBtn button;
+  if (compact) button.type = card_runtime_subpage_type_from_code(std::string(field()));
+  button.entity = next();
+  button.label = next();
+  button.icon = next();
+  button.icon_on = next();
+  if (button.icon.empty()) button.icon = "Auto";
+  if (button.icon_on.empty()) button.icon_on = "Auto";
+  button.sensor = next();
+  button.unit = next();
+  if (!compact) button.type = next();
+  button.precision = next();
+  button.options = next();
+  return normalize_subpage_btn(std::move(button));
+}
+
+template<typename Visitor>
+inline void visit_subpage_buttons(std::string_view config, Visitor visit) {
+  const bool compact = !config.empty() && config.front() == '~';
+  size_t pipe = config.find('|');
+  while (pipe != std::string_view::npos) {
+    config.remove_prefix(pipe + 1);
+    pipe = config.find('|');
+    visit(parse_subpage_button(config.substr(0, pipe), compact));
   }
-  return btns;
+}
+
+inline std::vector<SubpageBtn> parse_subpage_config(std::string_view config) {
+  std::vector<SubpageBtn> buttons;
+  buttons.reserve(subpage_button_count(config));
+  visit_subpage_buttons(config, [&](SubpageBtn button) {
+    buttons.push_back(std::move(button));
+  });
+  return buttons;
 }
 
 // Extract the order string (everything before the first pipe) from subpage config
@@ -136,7 +126,7 @@ inline std::string get_subpage_back_custom_label(const std::string &order_str) {
         if (label_start != std::string::npos) {
           size_t label_end = order_str.find(':', label_start);
           if (label_end == std::string::npos || label_end > cm) label_end = cm;
-          std::string label = decode_compact_subpage_field(order_str, label_start, label_end - label_start);
+          std::string label = decode_compact_field(order_str, label_start, label_end - label_start);
           return label.empty() ? std::string{} : label;
         }
         return std::string{};

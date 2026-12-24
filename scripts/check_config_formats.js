@@ -3333,6 +3333,19 @@ assertSubpageRoundTrip(hooks, "numeric controls subpage", {
   ],
 }, true);
 
+const mixedPage = {
+  order: ["B", "1", "2", "3"],
+  buttons: [
+    buttonShape({ entity: "switch.desk", label: "Desk" }),
+    buttonShape({ sensor: "sensor.office", label: "Room|A:B,C", type: "sensor", precision: "text", options: "escaped_newlines" }),
+    buttonShape({ entity: "weather.home", label: "Outside", type: "weather", options: "supporting_information=temperature_humidity" }),
+  ],
+};
+const mixedBefore = JSON.stringify(mixedPage);
+const mixedEncoded = assertSubpageRoundTrip(hooks, "mixed compact subpage with default icons", mixedPage, true);
+assert.strictEqual(JSON.stringify(mixedPage), mixedBefore, "choosing an encoding preserves the source cards");
+assert.strictEqual(hooks.serializeSubpageConfig(hooks.parseSubpageConfig(mixedEncoded)), mixedEncoded);
+
 const backOnlySubpageEncoded = assertSubpageRoundTrip(hooks, "back-only subpage", {
   order: ["B"],
   buttons: [],

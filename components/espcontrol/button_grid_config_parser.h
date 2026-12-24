@@ -278,7 +278,7 @@ inline std::string options_without_card_colors(const std::string &options) {
   while (start < options.size()) {
     size_t end = options.find(',', start);
     if (end == std::string::npos) end = options.size();
-    const std::string token = options.substr(start, end - start);
+    const auto token = std::string_view(options).substr(start, end - start);
     if (token.compare(0, 14, "card_on_color=") != 0 &&
         token.compare(0, 15, "card_off_color=") != 0 &&
         token.compare(0, 18, "card_active_color=") != 0) {
@@ -1752,8 +1752,16 @@ inline std::string normalize_saved_config_subpage_options(
 
 inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const auto original_options = p.options;
-  const std::string card_colors = card_color_options_normalized(p.options);
-  p.options = options_without_card_colors(p.options);
+  std::string card_colors;
+  // Most cards have no colour overrides. Leave their option buffer in place
+  // unless there are colour tokens or empty separators to clean up.
+  if (!p.options.empty()) {
+    const bool colors = p.options.find("card_") != std::string::npos;
+    if (colors) card_colors = card_color_options_normalized(p.options);
+    if (colors || p.options.front() == ',' || p.options.back() == ',' ||
+        p.options.find(",,") != std::string::npos)
+      p.options = options_without_card_colors(p.options);
+  }
   migrate_saved_config_action_legacy(p);
   const bool was_legacy_text_sensor = p.type == "text_sensor";
   migrate_saved_config_sensor_legacy(p);
@@ -1846,7 +1854,7 @@ inline ParsedCfg parse_cfg(const std::string &cfg) {
     p.type      = f.size() > 6 ? decode_compact_field(f[6]) : "";
     p.precision = f.size() > 7 ? decode_compact_field(f[7]) : "";
     p.options   = f.size() > 8 ? decode_compact_field(f[8]) : "";
-    return normalize_parsed_cfg(p);
+    return normalize_parsed_cfg(std::move(p));
   }
   p.entity    = cfg_field(cfg, 0);
   p.label     = cfg_field(cfg, 1);
@@ -1857,7 +1865,7 @@ inline ParsedCfg parse_cfg(const std::string &cfg) {
   p.type      = cfg_field(cfg, 6);
   p.precision = cfg_field(cfg, 7);
   p.options   = cfg_field(cfg, 8);
-  return normalize_parsed_cfg(p);
+  return normalize_parsed_cfg(std::move(p));
 }
 
 inline bool cfg_option_enabled(const std::string &options, const char *name) {

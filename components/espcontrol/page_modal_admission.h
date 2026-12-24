@@ -50,6 +50,12 @@ inline std::string_view encoded_option(std::string_view options, std::string_vie
   return {};
 }
 
+// Use the same classification for image capacity and state observers.
+inline bool subpage_uses_image(std::string_view options) {
+  const auto kind = encoded_option(options, "subpage_kind");
+  return kind == "image" || (kind == "weather" && option_token(options, CARD_CONTRACT_OPTION_NAME_WEATHER_RADAR));
+}
+
 // PageStore supplies normalized option values for the runtime and modal.
 inline bool daily_forecast(std::string_view type, std::string_view precision, std::string_view options) {
   return type == "weather_forecast" ||

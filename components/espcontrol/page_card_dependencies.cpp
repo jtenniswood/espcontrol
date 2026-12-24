@@ -13,8 +13,7 @@ namespace espcontrol::pages {
 namespace {
 using Driver = card_runtime::CardDriverId;
 using Type = card_runtime::CardTypeId;
-ParsedCfg configuration(const PageStore &store, const CardDefinition &card) {
-  ParsedCfg result;
+void configuration(const PageStore &store, const CardDefinition &card, ParsedCfg &result) {
   result.entity = store.field(card, CardField::ENTITY);
   result.label = store.field(card, CardField::LABEL);
   result.icon = store.field(card, CardField::ICON);
@@ -24,7 +23,6 @@ ParsedCfg configuration(const PageStore &store, const CardDefinition &card) {
   result.type = store.field(card, CardField::TYPE);
   result.precision = store.field(card, CardField::PRECISION);
   result.options = store.field(card, CardField::OPTIONS);
-  return result;
 }
 bool starts(const std::string &value, const char *prefix) { return value.rfind(prefix, 0) == 0; }
 class CardEmitter {
@@ -290,7 +288,8 @@ uint16_t PageCardDependencies::observer_mask(const PageStore &store, CardId id) 
   const auto type = store.field(card, CardField::TYPE);
   const auto mode = store.field(card, CardField::SENSOR);
   if (type == "media") return MEDIA | ARTWORK;
-  if (type == "image" || (type == "subpage" && mode == "indicator")) return IMAGE;
+  if (type == "image" || (type == "subpage" &&
+      admission::subpage_uses_image(store.field(card, CardField::OPTIONS)))) return IMAGE;
   if (type == "fan_switch" || type == "fan_oscillate") return FAN;
   if (type == "cover" && mode == "toggle") return COVER;
   if (type == "slider" || type == "light_brightness" || type == "fan_speed" || type == "cover") {
@@ -306,15 +305,14 @@ uint16_t PageCardDependencies::observer_mask(const PageStore &store, CardId id) 
 }
 
 bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink &sink) const {
+  // Reuse the field buffers across cards. The sink consumes each declaration
+  // synchronously and never retains references to this temporary configuration.
+  ParsedCfg config;
   for (PageId page_id=0;page_id<store.page_count();++page_id) {
     const auto *page=store.page(page_id);
     if (page==nullptr || !page->navigable) continue;
-    ParsedCfg parent;
-    if (page_id!=0) {
-      const auto *owner=store.card(page->owner);
-      if (owner==nullptr) return false;
-      parent=configuration(store,*owner);
-    }
+    const auto *parent = page_id ? store.card(page->owner) : nullptr;
+    if (page_id && !parent) return false;
     bool aggregate=false;
     for(PageId ancestor=page_id;ancestor!=0;) {
       const auto *definition=store.page(ancestor);
@@ -327,12 +325,12 @@ bool PageCardDependencies::enumerate(const PageStore &store, PageDependencySink 
     for (const auto card_id : page->runtime_cards()) {
       const auto *card=store.card(card_id);
       if (card==nullptr) return false;
-      auto config=configuration(store,*card);
+      configuration(store, *card, config);
       if (page_id != 0 && config.type == "subpage" && card->target == NO_PAGE) return false;
       // Alarm children can inherit their target/options from the parent.
-      if (page_id!=0 && (config.type=="alarm" || config.type=="alarm_action")) {
-        if (config.entity.empty()) config.entity=parent.entity;
-        if (config.options.empty()) config.options=parent.options;
+      if (parent && (config.type=="alarm" || config.type=="alarm_action")) {
+        if (config.entity.empty()) config.entity=store.field(*parent, CardField::ENTITY);
+        if (config.options.empty()) config.options=store.field(*parent, CardField::OPTIONS);
       }
       const auto preview = subpage_card_preview_type(config.type, config.entity, config.sensor, config.options);
       if (!preview.empty() && preview != "climate") config.type = preview;

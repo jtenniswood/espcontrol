@@ -399,6 +399,19 @@ void profile(const DeviceUiLimits &limits) {
   Fixture folder_entity(limits,"light.room;Room;;;indicator;;subpage;;");assert(prepare_basic_card(folder_entity.store,0,definition));assert(definition.folder_mode==BasicFolderMode::ENTITY);
   assert(state.prepare(folder_entity.store));state.activate_prepared(folder_entity.store);subs.send("light.room","","on");assert(read_basic_card(definition,{17,0},state).on);
   subs.send("light.room","","unavailable");assert(!read_basic_card(definition,{17,0},state).on);
+  Fixture presence(limits,"binary_sensor.room;Room;;;indicator;;subpage;;subpage_kind=presence,supporting_information=status");
+  assert(prepare_basic_card(presence.store,0,definition) && definition.opens_subpage());
+  assert(state.prepare(presence.store));state.activate_prepared(presence.store);
+  for (const auto* report : {"on", "detected", "off", "unknown", "unavailable"}) {
+    subs.send("binary_sensor.room", "", report);
+    const auto count = allocations;
+    value = read_basic_card(definition, {17,0}, state);
+    const auto raw = std::string_view(report);
+    const bool active = raw == "on" || raw == "detected";
+    assert(value.on == active && value.label == "Room");
+    assert(value.supporting_text() == (active ? "Detected" : raw == "off" ? "Clear" : "Unavailable"));
+    assert(allocations == count);
+  }
   Fixture folder_climate(limits,"climate.room;Room;;;indicator;;subpage;;subpage_kind=climate");assert(prepare_basic_card(folder_climate.store,0,definition));assert(definition.folder_mode==BasicFolderMode::CLIMATE);
   assert(state.prepare(folder_climate.store));state.activate_prepared(folder_climate.store);subs.send("climate.room","","heat");assert(!read_basic_card(definition,{17,0},state).on);
   for(const auto working:{"heating","cooling","drying","fan"}){subs.send("climate.room","hvac_action",working);assert(read_basic_card(definition,{17,0},state).on);}

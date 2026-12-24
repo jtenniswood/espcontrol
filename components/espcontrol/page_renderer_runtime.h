@@ -231,9 +231,7 @@ class PageRendererRuntime final : public PageRuntimeResources {
           const auto* card=store.card(layout[cell].card);
           const auto type=store.field(*card,CardField::TYPE);
           if(type=="subpage") {
-            const auto options=store.field(*card,CardField::OPTIONS);
-            const auto kind=admission::encoded_option(options,"subpage_kind");
-            if(kind!="image" && !(kind=="weather" && admission::option_token(options,"weather_radar")))continue;
+            if(!admission::subpage_uses_image(store.field(*card,CardField::OPTIONS)))continue;
           } else if(type!="image" && !(type=="media"&&store.field(*card,CardField::SENSOR)=="cover_art"))continue;
           bool repeated=false;
           for(size_t previous=0;previous<cell;++previous)

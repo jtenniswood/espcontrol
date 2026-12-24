@@ -930,22 +930,25 @@ export function createConfigCodecFeature(
         return false;
     }
     function serializeSubpageConfig(this: any, sp?: any) {
-        var order: any = subpageSerializedOrder(sp);
-        var legacy: any = legacySubpageConfigSafe(sp) ? serializeLegacySubpageConfig(sp) : "";
-        var compact: any = serializeCompactSubpageConfig(sp);
-        return EspControlModel.chooseSerializedSubpageConfig(order, sp && sp.buttons ? sp.buttons.length : 0, legacy, compact);
-    }
-    function subpageLegacyButtonFields(this: any, b?: any) {
-        var fields: any = buttonConfigFields(b || {});
-        if (fields.length > 1 && fields[fields.length - 1] === "Auto") {
+        const order = subpageSerializedOrder(sp);
+        const legacyRows: string[][] = [];
+        const compactRows: string[][] = [];
+        for (const button of sp?.buttons || []) {
+            // Both formats use the same normalized fields. Build compact first
+            // because trimming legacy defaults changes the field array in place.
+            const fields: string[] = buttonConfigFields(button || {});
+            compactRows.push(compactSubpageFields(fields));
             while (fields.length > 1 && (fields[fields.length - 1] === "Auto" || !fields[fields.length - 1]))
                 fields.pop();
+            legacyRows.push(fields);
         }
-        return fields;
+        const legacy = EspControlModel.legacySubpageFieldsSafe(legacyRows)
+            ? EspControlModel.serializeLegacySubpageConfig(order, legacyRows) : "";
+        const compact = EspControlModel.serializeCompactSubpageConfig(order, compactRows);
+        return EspControlModel.chooseSerializedSubpageConfig(order, legacyRows.length, legacy, compact);
     }
-    function subpageCompactButtonFields(this: any, b?: any) {
-        var fields: any = buttonConfigFields(b || {});
-        var compact: any = [
+    function compactSubpageFields(fields: readonly string[]): string[] {
+        const compact = [
             subpageTypeCode(fields[6] || ""),
             encodeSubpageField(fields[0]),
             encodeSubpageField(fields[1]),
@@ -959,20 +962,6 @@ export function createConfigCodecFeature(
         while (compact.length > 1 && !compact[compact.length - 1])
             compact.pop();
         return compact;
-    }
-    function legacySubpageConfigSafe(this: any, sp?: any) {
-        var fields: any = ((sp && sp.buttons) || []).map(subpageLegacyButtonFields);
-        return EspControlModel.legacySubpageFieldsSafe(fields);
-    }
-    function serializeLegacySubpageConfig(this: any, sp?: any) {
-        if (!sp)
-            return "";
-        return EspControlModel.serializeLegacySubpageConfig(subpageSerializedOrder(sp), ((sp && sp.buttons) || []).map(subpageLegacyButtonFields));
-    }
-    function serializeCompactSubpageConfig(this: any, sp?: any) {
-        if (!sp || !sp.buttons || sp.buttons.length === 0)
-            return "";
-        return EspControlModel.serializeCompactSubpageConfig(subpageSerializedOrder(sp), sp.buttons.map(subpageCompactButtonFields));
     }
     function applySubpageRaw(this: any, slot?: any) {
         var raw: any = state.subpageRaw[slot];
@@ -1147,11 +1136,6 @@ export function createConfigCodecFeature(
         subpageConfigHasLegacySliderDirection,
         subpageConfigNeedsMigration,
         serializeSubpageConfig,
-        subpageLegacyButtonFields,
-        subpageCompactButtonFields,
-        legacySubpageConfigSafe,
-        serializeLegacySubpageConfig,
-        serializeCompactSubpageConfig,
         applySubpageRaw,
         getSubpage,
         buildSubpageGrid,

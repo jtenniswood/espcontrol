@@ -631,6 +631,10 @@ bool prepare_basic_card(const PageStore& store, CardId id, BasicCardDefinition& 
       if(out.entity.empty())out.folder_mode=BasicFolderMode::CHILDREN;
       else {
         const auto kind=normalize_subpage_kind(cfg_option_value(options,"subpage_kind"));
+        if (kind == "presence") {
+          out.presence = true;
+          out.show_status = out.supporting_information == BasicSupportingInformation::STATUS;
+        }
         if (out.supporting_information == BasicSupportingInformation::BATTERY &&
             !copy(robot_battery_entity(options), out.time_unit)) return false;
         if (kind == "cover" && precision == "position") {
@@ -1675,9 +1679,8 @@ static BasicCardState read_basic_card_base(
       result.fill_percent=available(primary)&&(equal_state(primary.value,"closed")||equal_state(primary.value,"closing"))?100:0;
     }
   }
-  if (card.kind == BasicCardKind::STATUS) {
-    const bool known = available(primary) && !equal_state(primary.value, {}) &&
-        !equal_state(primary.value, "unknown") && !equal_state(primary.value, "unavailable");
+  if (card.kind == BasicCardKind::STATUS || card.presence) {
+    const bool known = available(primary) && !equal_state(primary.value, {});
     if (card.presence && known) result.on |= equal_state(primary.value, "detected");
     if (card.show_status) {
       const char* key = !known ? "Unavailable" : card.presence ? (result.on ? "Detected" : "Clear")
@@ -1687,9 +1690,10 @@ static BasicCardState read_basic_card_base(
     }
   }
   if(action_number)result.on=false;
-  if(card.kind==BasicCardKind::FOLDER) {
-    result.on=card.folder_mode==BasicFolderMode::ENTITY||card.folder_mode==BasicFolderMode::CLIMATE||card.folder_mode==BasicFolderMode::MOWER?
-      read_basic_indicator(handle,card.entity,state,card.folder_mode):false;
+  // Entity folders already have the same primary state as a regular card.
+  if (card.kind == BasicCardKind::FOLDER && card.folder_mode != BasicFolderMode::ENTITY) {
+    result.on = (card.folder_mode == BasicFolderMode::CLIMATE || card.folder_mode == BasicFolderMode::MOWER) &&
+                read_basic_indicator(handle, card.entity, state, card.folder_mode);
   }
   if(!action&&result.label.empty()&&!source.empty()) {
     const auto friendly=find(state,handle,source,"friendly_name");
@@ -1768,8 +1772,10 @@ static BasicCardState read_basic_card_base(
       std::snprintf(result.number, sizeof(result.number), "--");
     return result;
   }
-  const auto number=action_number||card.kind==BasicCardKind::NUMBER||folder_number?primary:find(state,handle,card.sensor);
-  if((action_number||folder_number||card.kind==BasicCardKind::NUMBER || (card.kind==BasicCardKind::TOGGLE&&!card.sensor.empty()))&&available(number)) {
+  const bool primary_number = action_number || folder_number || card.kind == BasicCardKind::NUMBER;
+  const bool toggle_number = card.kind == BasicCardKind::TOGGLE && !card.sensor.empty();
+  const auto number = toggle_number ? find(state, handle, card.sensor) : primary;
+  if ((primary_number || toggle_number) && available(number)) {
     // Packed cache views have no trailing NUL. Never pass their data() directly
     // to strtof, and reject oversized input instead of reading its neighbour.
     char text[HA_TEXT_SENSOR_STATE_MAX_LEN+1];
@@ -1934,6 +1940,7 @@ void apply_card_supporting_information(BasicCardState& result, const BasicCardDe
     const auto source = kind == BasicCardKind::TOGGLE || kind == BasicCardKind::ACTION ? card.entity : card.sensor;
     stable_title(source, kind == BasicCardKind::FOLDER ? "Subpage" : kind == BasicCardKind::ACTION ? "Action" : "Sensor");
   } else if (kind == BasicCardKind::FOLDER && (detail == Detail::STATE || detail == Detail::STATUS)) {
+    if (card.presence) return;  // Already formatted with the regular presence card.
     const auto primary = find(state, handle, card.entity);
     if (card.folder_mode == BasicFolderMode::ALARM && !result.formatted_label) {
       result.sublabel = result.label;
