@@ -749,7 +749,7 @@ function composeApplicationContext(): ApplicationContext {
     cardEditorDraft, cardEditorValidation, cardEditorSave,
     configurationPersistence, cards, imageConfigurationOptions,
     confirmationOptions, configurationCodec, layout, runtime, entityState,
-    shell, requestApi, grid, iconPicker, selection, preview, interactions, fields, entityCatalog,
+    shell, requestApi, grid, iconPicker, selection, preview, interactions, fields, entityCatalog, clipboard.addCards,
   );
   const configEvents = createAppConfigEventsFeature(configurationPersistence, configurationCodec, layout, renderQueue);
   const nativePages = createNativePageEditorFeature({ native: nativePanelConfig, codec: configurationCodec, layout, runtime,

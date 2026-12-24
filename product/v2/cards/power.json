@@ -8,6 +8,8 @@
     {"name": "grid_entity", "label": "Grid power", "kind": "text", "defaultValue": "", "omitDefault": true},
     {"name": "battery_entity", "label": "Battery power", "kind": "text", "defaultValue": "", "omitDefault": true},
     {"name": "battery_soc_entity", "label": "Battery SOC", "kind": "text", "defaultValue": "", "omitDefault": true},
+    {"name": "energy_entity", "label": "Energy dashboard", "kind": "text", "defaultValue": "", "omitDefault": true},
+    {"name": "summary", "label": "Summary", "kind": "text", "defaultValue": "", "omitDefault": true},
     {"name": "invert_grid", "label": "Invert Grid power sign", "kind": "flag", "omitDefault": true},
     {"name": "invert_battery", "label": "Invert Battery power sign", "kind": "flag", "omitDefault": true},
     {"name": "exclude_solar", "label": "Exclude Solar component", "kind": "flag", "omitDefault": true},
@@ -27,7 +29,7 @@
       "options": {"policy": "hook", "hook": "normalize_power_options"}
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "invert_grid", "invert_battery", "exclude_solar", "exclude_grid", "exclude_battery"],
+    "canonicalOptionOrder": ["solar_entity", "grid_entity", "battery_entity", "battery_soc_entity", "energy_entity", "summary", "invert_grid", "invert_battery", "exclude_solar", "exclude_grid", "exclude_battery"],
     "optionHook": "normalize_power_options"
   },
   "default": {

@@ -96,3 +96,59 @@ export function powerDraft(matches: ReturnType<typeof suggestFlow>): EnergyDraft
 export function sensorDraft(reading: EnergyReading): EnergyDraft {
     return { type: "sensor", label: reading.name, sensor: reading.id, unit: reading.unit };
 }
+
+export interface EnergyChoice {
+    id: string;
+    value: string;
+    detail: string;
+    draft: EnergyDraft;
+}
+
+/** Match firmware v1. Ignore incomplete, non-numeric and unsupported frames. */
+export function dashboardChoices(payload: unknown): EnergyChoice[] {
+    if (!payload || typeof payload !== "object") return [];
+    const data = payload as Record<string, unknown>;
+    const entity = data.entity_id;
+    if (typeof entity !== "string" || !validPowerEntity(entity) || entity.trim() !== entity) return [];
+    const read = (name: string, n: number) => {
+        const frame = data[name];
+        const parts = typeof frame === "string" && frame.length <= 255 ? frame.split(",") : [];
+        return parts.shift() === "1" && parts.length === n ? parts : [];
+    };
+    const decimal = (value?: string) => value && /^-?\d+(?:\.\d+)?$/.test(value) &&
+        Math.abs(Number(value)) < 1e8 ? Number(value) : null;
+    const [solar, home, grid, battery, level, mask] = read("energy_live",6).map(decimal);
+    const today = read("energy_today",10).map(decimal);
+    const [currency, ...money] = read("energy_cost",5);
+    const [buy, credit, yesterday] = [money[0], money[1], money[3]].map(decimal);
+    const choices: EnergyChoice[] = [];
+    function add(id: string, label: string, value: string, detail: string) {
+        choices.push({ id, value, detail, draft: { type: "power", label,
+            options: "energy_entity=" + entity + ",summary=" + id } });
+    }
+    const watts = (v: number) => Math.abs(v) < 1000 ? Math.round(Math.abs(v)) + " W" :
+        Number((Math.abs(v)/1000).toFixed(2)) + " kW";
+    const direction = (v: number, positive: string, negative: string) =>
+        Math.abs(v) <= 1 ? "Idle" : v > 0 ? positive : negative;
+    if (mask && Number.isInteger(mask) && mask <= 15) {
+        if ((mask & 2) && home != null && home >= 0) add("home", "Home", watts(home), "Consumption now");
+        if ((mask & 1) && solar != null && solar >= 0) add("solar","Solar",watts(solar),
+            today[1] != null ? today[1].toFixed(1) + " kWh today" : "Generation now");
+        if ((mask & 4) && grid != null) add("grid","Grid",watts(grid),direction(grid,"Importing","Exporting"));
+        if (mask & 8) {
+            const status = battery == null ? "Battery level" : direction(battery,"Discharging","Charging");
+            if (level != null && level >= 0 && level <= 100)
+                add("battery","Battery",Math.round(level) + "%",status + (battery == null ? "" : " · " + watts(battery)));
+            else if (battery != null) add("battery","Battery",watts(battery),status);
+        }
+    }
+    if (buy != null && credit != null && currency && /^[A-Z]{3}$/.test(currency))
+        add("cost","Energy cost",(buy-credit).toFixed(2) + " " + currency,
+            yesterday == null ? "Net today" : "Yesterday · " + yesterday.toFixed(2));
+    const [self, low, water, gas] = today.slice(6);
+    if (self != null && self >= 0 && self <= 100) add("self","Self-sufficiency",Math.round(self) + "%","Today");
+    if (low != null && low >= 0) add("carbon","Low-carbon",low.toFixed(2) + " kWh","Grid imports today");
+    if (water != null && water >= 0) add("water","Water",Math.round(water) + " L","Today");
+    if (gas != null && gas >= 0) add("gas","Gas",gas.toFixed(2) + " m³","Today");
+    return choices;
+}

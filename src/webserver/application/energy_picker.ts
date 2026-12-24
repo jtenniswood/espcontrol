@@ -1,4 +1,4 @@
-import { energyReading, flowRoles, powerDraft, sensorDraft, suggestFlow } from "../model/energy_discovery";
+import { dashboardChoices, energyReading, flowRoles, powerDraft, sensorDraft, suggestFlow } from "../model/energy_discovery";
 import type { EnergyDraft, EnergyReading, EnergySource } from "../model/energy_discovery";
 import type { HomeAssistantEntityRecord } from "../model/entity_catalog";
 import type { EntityCatalogClient } from "./entity_catalog";
@@ -26,7 +26,8 @@ function action(label: string, click: () => void, className = "sp-secondary-btn"
 }
 
 export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalog: EntityCatalogClient,
-    back: () => void, choose: (draft: EnergyDraft) => void) {
+    back: () => void, choose: (draft: EnergyDraft) => void,
+    addCards: (drafts: EnergyDraft[]) => Promise<void>, spaces: number) {
     const entry = action("Discover energy cards", () => {
         title.textContent = "Energy cards";
         const cancel = new AbortController();
@@ -39,7 +40,7 @@ export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalo
         });
         observer.observe(overlay, { attributes: true, attributeFilter: ["class"] });
         observer.observe(panel.parentElement!, { childList: true });
-        const previous = action("All cards", back, "sp-energy-back");
+        const previous = action("All cards", () => { cancel.abort(); back(); }, "sp-energy-back");
         previous.setAttribute("aria-label", "All cards");
         previous.prepend(mdiIcon("chevron-left"));
         const status = document.createElement("div");
@@ -148,22 +149,76 @@ export function energyPickerEntry(panel: HTMLElement, title: HTMLElement, catalo
                 if (focus >= 0) list.querySelectorAll("button")[focus]?.focus({ preventScroll: true });
             }
         }
-        status.textContent = "Looking for Home Assistant sensors…";
-        // Only suggest a combined card once all pages have been checked for duplicates.
-        catalog.search("", ["sensor"], { signal: cancel.signal, onPage: addPage }).then(records => {
+        function browseMeters() {
+            status.textContent = "Looking for Home Assistant sensors…";
+            // Only suggest a combined card once all pages have been checked for duplicates.
+            catalog.search("", ["sensor"], { signal: cancel.signal, onPage: addPage }).then(records => {
+                if (cancel.signal.aborted) return;
+                addPage(records.slice(scanned));
+                if (readings.size) {
+                    status.remove();
+                    renderFlow();
+                    renderFilters();
+                } else {
+                    status.textContent = "No compatible sensors found. Choose All cards to set up a card manually.";
+                }
+            }).catch(() => {
+                if (cancel.signal.aborted) return;
+                status.textContent = "Couldn’t finish reading Home Assistant sensors. Check the connection or use All cards.";
+            });
+        }
+
+        async function discover() {
+            status.textContent = "Reading the Home Assistant Energy dashboard…";
+            const snapshot = await catalog.energyDashboard?.(cancel.signal).catch(() => null);
             if (cancel.signal.aborted) return;
-            addPage(records.slice(scanned));
-            if (readings.size) {
-                status.remove();
-                renderFlow();
-                renderFilters();
-            } else {
-                status.textContent = "No compatible sensors found. Choose All cards to set up a card manually.";
+            const choices = dashboardChoices(snapshot);
+            if (!choices.length) return browseMeters();
+            const selected = new Set<string>();
+            const tiles = document.createElement("div");
+            tiles.className = "sp-energy-summaries";
+            const hint = textSpan("", "sp-energy-note");
+            hint.setAttribute("role","status");
+            const add = action("Add cards", () => {
+                add.disabled = true;
+                previous.disabled = true;
+                hint.textContent = "Adding cards…";
+                addCards(choices.filter(choice => selected.has(choice.id)).map(choice => choice.draft))
+                    .catch(error => {
+                        previous.disabled = false;
+                        add.disabled = false;
+                        hint.textContent = error.message || "Could not save the cards.";
+                    });
+            }, "sp-action-btn sp-save-btn sp-energy-action");
+            const update = () => {
+                const n = selected.size;
+                add.disabled = !n || n > spaces;
+                add.textContent = n ? "Add " + n + (n === 1 ? " card" : " cards") : "Add cards";
+                hint.textContent = n > spaces ? "Only " + spaces + " spaces available. Select fewer cards." :
+                    spaces + " empty spaces · Existing cards stay in place";
+            };
+            for (const choice of choices) {
+                const tile = action("", () => {
+                    if (!selected.delete(choice.id)) selected.add(choice.id);
+                    tile.setAttribute("aria-pressed", String(selected.has(choice.id)));
+                    update();
+                }, "sp-energy-choice sp-energy-" + choice.id);
+                tile.setAttribute("aria-pressed", "false");
+                tile.append(textSpan(choice.draft.label,"sp-energy-title"),
+                    textSpan(choice.value,"sp-energy-value"), textSpan(choice.detail,"sp-energy-detail"));
+                tiles.append(tile);
             }
-        }).catch(() => {
-            if (cancel.signal.aborted) return;
-            status.textContent = "Couldn’t finish reading Home Assistant sensors. Check the connection or use All cards.";
-        });
+            update();
+            status.textContent = "Choose summaries from your Energy dashboard. Tap any saved card to see the full dashboard.";
+            const footer = document.createElement("div");
+            footer.className = "sp-energy-footer";
+            footer.append(hint,add);
+            flow.append(tiles,action("Browse individual meters", () => {
+                flow.replaceChildren();
+                browseMeters();
+            },"sp-secondary-btn sp-energy-action"),footer);
+        }
+        void discover();
     }, "sp-secondary-btn sp-energy-action");
     entry.prepend(mdiIcon("flash"));
     return entry;

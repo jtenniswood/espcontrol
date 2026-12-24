@@ -95,7 +95,7 @@ inline FlowGeometry flow_geometry(int width, int height, FlowFamily family,
                                   double node_width = 138, double node_height = 108,
                                   double side_node_width = 0, bool refine_clearance = false,
                                   bool shared_envelopes = false, double render_scale = 0,
-                                  double minimum_side_width = 0) {
+                                  double minimum_side_width = 0, bool circular = false) {
   FlowGeometry out;
   const double cx = width / 2.0, cy = height / 2.0;
   const double margin = std::max(4.0, std::min(width, height) * .02);
@@ -107,7 +107,10 @@ inline FlowGeometry flow_geometry(int width, int height, FlowFamily family,
   out.scale = render_scale > 0 ? render_scale : flow_render_scale(width, height, family);
   double dx = std::max(0.0, cx - side_hw - margin);
   double dy = std::max(0.0, cy - hh - margin);
-  if (shared_envelopes) {
+  if (circular) {
+    out.envelope_width = out.envelope_height = 2 * hw;
+    if (shared_envelopes) dx = dy = out.radial_distance = std::min(dx, dy);
+  } else if (shared_envelopes) {
     // Width follows bounded native text; height follows the three-row stack.
     // Leave a 32 px elbow and an arrowhead-length tangent on BOTH axes with
     // one common radial distance. Do not spend caption width on empty height.

@@ -127,7 +127,7 @@ void power_profile(const DeviceUiLimits &limits) {
   const auto before = allocations;
   auto view = read_basic_card(card, {17,0}, state);
   assert(allocations == before && view.label == "House" && view.numeric);
-  assert(std::string_view(view.number) == "1750" && view.unit == "W");
+  assert(std::string_view(view.number) == "1.75" && view.unit == "kW");
   assert(view.supporting_text() == espcontrol_i18n("Exporting"));
   subscriptions.send("sensor.home", "unit_of_measurement", "kWh");
   view = read_basic_card(card, {17,0}, state);
@@ -137,6 +137,31 @@ void power_profile(const DeviceUiLimits &limits) {
 }
 void profile(const DeviceUiLimits &limits) {
   power_profile(limits);
+  struct Example { const char *summary, *number, *unit; };
+  for (auto example : {Example{"home","1.62","kW"}, {"solar","3.28","kW"}, {"grid","1.16","kW"},
+          {"battery","72","%"}, {"cost","1.47","GBP"}, {"self","94","%"}, {"carbon","0.76","kWh"},
+          {"water","277","L"}, {"gas","1.80","m³"}}) {
+    Fixture fixture(limits,std::string(";Energy;Auto;Auto;;;power;;energy_entity=sensor.energy,summary=")+example.summary);
+    TextPool pool;
+    BasicCardDefinition card;
+    assert(prepare_basic_card(fixture.store,0,card,&pool));
+    PageCardDependencies dependencies;
+    Arena arena;
+    Subscriptions subs;
+    PageEntityStateRuntime graph(dependencies,arena,subs,{16,16,1024});
+    assert(graph.prepare(fixture.store));
+    graph.activate_prepared(fixture.store);
+    assert(subs.bindings.size()==4);
+    subs.send("sensor.energy","energy_live","1,3280,1620,-1160,-500,72,15");
+    subs.send("sensor.energy","energy_today","1,13,34.7,0.7,15.1,10.5,3.2,94,0.76,277,1.8");
+    subs.send("sensor.energy","energy_cost","1,GBP,2.40,0.93,1.80,1.96");
+    const auto before=allocations;
+    auto result=read_basic_card(card,{17,0},graph);
+    assert(allocations==before);
+    assert(std::string_view(result.number)==example.number && result.unit==example.unit);
+    ++subs.generation;
+    assert(std::string_view(read_basic_card(card,{17,0},graph).number)=="--");
+  }
   static_assert(sizeof(BasicCardDefinition) <= 280);
   for (const auto& spec : std::array<std::pair<const char*, bool>, 17>{
            {{"switch.test;;;;;;;;", true},

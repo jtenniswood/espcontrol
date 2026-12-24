@@ -5077,6 +5077,20 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "omitDefault": true
       },
       {
+        "name": "energy_entity",
+        "label": "Energy dashboard",
+        "kind": "text",
+        "defaultValue": "",
+        "omitDefault": true
+      },
+      {
+        "name": "summary",
+        "label": "Summary",
+        "kind": "text",
+        "defaultValue": "",
+        "omitDefault": true
+      },
+      {
         "name": "invert_grid",
         "label": "Invert Grid power sign",
         "kind": "flag",
@@ -5155,6 +5169,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
         "grid_entity",
         "battery_entity",
         "battery_soc_entity",
+        "energy_entity",
+        "summary",
         "invert_grid",
         "invert_battery",
         "exclude_solar",
@@ -5930,6 +5946,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "cover_position": "cover_position",
   "cover_tabs": "cover_tabs",
   "date_time_mode": "date_time_mode",
+  "energy_entity": "energy_entity",
   "escaped_newlines": "escaped_newlines",
   "exclude_battery": "exclude_battery",
   "exclude_grid": "exclude_grid",
@@ -5994,6 +6011,7 @@ export const CARD_CONTRACT_OPTION_NAMES: Readonly<Record<string, string>> = {
   "state_precision": "state_precision",
   "state_unit": "state_unit",
   "subpage_kind": "subpage_kind",
+  "summary": "summary",
   "supporting_information": "supporting_information",
   "temperature_source": "temperature_source",
   "temperature_step": "temperature_step",

@@ -100,7 +100,7 @@ struct BasicCardDefinition {
   union {
     weather::View forecast_view{weather::View::DAILY};
     BasicWeatherOptions weather;
-    struct { uint8_t installed; bool invert_grid, invert_battery; } power;
+    struct { uint8_t installed; bool invert_grid, invert_battery; uint8_t summary; } power;
     PagePercentSliderKind percent_slider;
     BasicAccessOptions access;
     cleaning::Options cleaning;

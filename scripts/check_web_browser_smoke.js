@@ -7683,10 +7683,18 @@ async function assertEnergyDiscovery(browser, testCase) {
         sensor("solar_today", "Solar today", "kWh", "energy"), sensor("water", "Water today", "L", "water"),
         sensor("low_carbon", "Low-carbon energy", "Wh", "energy")],
     ];
-    let fail = false;
+    let fail = false, integrated = false;
     await context.route("**/api/v1/ha/entities/search?*", route => {
       const params = new URL(route.request().url()).searchParams;
       if (fail) return route.fulfill({ status: 503, json: { error: "unavailable" } });
+      if (integrated && params.get("field") === "energy_dashboard")
+        return route.fulfill({ json: { status: "pending", request_id: 9 } });
+      if (params.get("request_id") === "9") return route.fulfill({ json: {
+        protocol_version: 1, entities: [], next_cursor: null, energy: {
+          entity_id: "sensor.panel_energy_dashboard", energy_live: "1,3280,1620,-1160,-500,72,15",
+          energy_today: "1,13,34.7,0.768,15.1,10.5,3.2,94,0.762,277,1.82", energy_cost: "1,GBP,2.40,0.93,1.80,1.96",
+        },
+      } });
       if (!params.has("request_id"))
         return route.fulfill({ json: { status: "pending", request_id: params.get("cursor") === "4" ? 2 : 1 } });
       const index = Number(params.get("request_id")) - 1;
@@ -7745,6 +7753,29 @@ async function assertEnergyDiscovery(browser, testCase) {
     await save.click();
     await page.locator(".sp-settings-overlay").waitFor({ state: "hidden" });
     assert(written().some(record => record.value.split(";").slice(4, 7).join(";") === "sensor.water;L;sensor"), JSON.stringify(written()));
+    integrated = true;
+    await add.click();
+    await discover.click();
+    const cards = page.locator(".sp-energy-choice");
+    await cards.first().waitFor();
+    assert.equal(await cards.count(), 9);
+    const before = written().length;
+    await cards.nth(1).click();
+    await cards.nth(3).click();
+    assert.equal(written().length, before);
+    assert.match(await cards.nth(1).innerText(), /3.28 kW/);
+    assert.match(await cards.nth(3).innerText(), /Charging/);
+    if (process.env.ESPCONTROL_POWER_SCREENSHOTS)
+      await page.locator(".sp-settings-modal").screenshot({ path: path.join(process.env.ESPCONTROL_POWER_SCREENSHOTS, "summaries-" + testCase.slug + ".png") });
+    await page.getByRole("button", { name: "Add 2 cards", exact: true }).click();
+    await page.locator(".sp-settings-overlay").waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.querySelectorAll(".sp-main .sp-power-card").length === 3);
+    const deadline = Date.now() + 4000;
+    while (written().length < before+2 && Date.now() < deadline)
+      await new Promise(resolve => setTimeout(resolve, 50));
+    for (const summary of ["solar","battery"])
+      assert(written().slice(before).some(record => record.value.includes("energy_entity=sensor.panel_energy_dashboard,summary="+summary)),
+        JSON.stringify(written().slice(before)));
     console.log("Energy discovery passed: " + testCase.slug);
   } finally { await context.close(); }
 }

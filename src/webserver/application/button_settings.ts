@@ -1,3 +1,4 @@
+import type { PreviewClipboardFeature } from "./preview_clipboard";
 import { energyPickerEntry } from "./energy_picker";
 import type { EntityCatalogClient } from "./entity_catalog";
 import type { EnergyDraft } from "../model/energy_discovery";
@@ -73,6 +74,7 @@ export function createButtonSettingsFeature(
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
     catalog?: EntityCatalogClient,
+    addCards?: PreviewClipboardFeature["addCards"],
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -806,7 +808,22 @@ export function createButtonSettingsFeature(
                     }, preset => {
                         if (panel.isConnected && state.settingsDraft && state.settingsDraft.key === draftKey && !state.settingsDraft.typeSelected)
                             selectCardType(preset.type, preset);
-                    }));
+                    }, async presets => {
+                        const draft = state.settingsDraft;
+                        const pos = draft?.pos ?? -1;
+                        if (!panel.isConnected || draft?.key !== draftKey || draft?.typeSelected ||
+                            !addCards || state.editingSubpage !== location.homeSlot || pos < 0 || ctx().grid[pos] !== 0)
+                            throw new Error("The selected space has changed. Select an empty space and try again.");
+                        const cards = presets.map(preset => {
+                            const card = Object.assign(emptyButtonConfig(), preset, { icon: "Auto", icon_on: "Auto" });
+                            normalizeButtonConfig(card);
+                            return card;
+                        });
+                        const result = await addCards(cards, pos, c.isSub);
+                        if (!result.ok) throw new Error(result.error || "Could not add the selected cards.");
+                        if (state.settingsDraft?.key === draftKey) closeSettings();
+                        showBanner(cards.length === 1 ? "Energy card added." : cards.length + " energy cards added.", "success");
+                    }, c.grid.slice(0,c.maxSlots).filter((id: number) => id === 0).length));
                 }
                 panel.appendChild(renderCardTypeList(typeOpts));
                 container.appendChild(panel);

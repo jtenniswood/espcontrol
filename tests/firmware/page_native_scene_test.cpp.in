@@ -2856,8 +2856,8 @@ void power_card_modal_routing() {
   coordinator.report("sensor.net", "", "1250");
   coordinator.report("sensor.net", "unit_of_measurement", "W");
   h.scene->loop();
-  assert(std::string_view(lv_label_get_text(card.value)) == "1250");
-  assert(std::string_view(lv_label_get_text(card.unit)) == "W");
+  assert(std::string_view(lv_label_get_text(card.value)) == "1.25");
+  assert(std::string_view(lv_label_get_text(card.unit)) == "kW");
   assert(!lv_obj_has_flag(card.sensor_container, LV_OBJ_FLAG_HIDDEN));
   assert(lv_obj_has_flag(card.button, LV_OBJ_FLAG_CLICKABLE));
   auto &modal = PageNativeModalBank::instance->runtime();
