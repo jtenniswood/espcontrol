@@ -13,7 +13,7 @@ SOURCE = ROOT / "common" / "addon" / "backlight_schedule.yaml"
 FADE_SOURCE = ROOT / "common" / "addon" / "backlight.yaml"
 
 
-def check_theme_entity_wiring(source: str) -> None:
+def check_entity_wiring(source: str) -> None:
     """Keep HA and web writes on the same restored ESPHome entities."""
     class Loader(yaml.SafeLoader):
         pass
@@ -23,6 +23,10 @@ def check_theme_entity_wiring(source: str) -> None:
 
     def entity(section: str, entity_id: str) -> dict:
         return next(item for item in package[section] if item.get("id") == entity_id)
+
+    wake = entity("number", "schedule_wake_brightness")
+    assert (wake["min_value"], wake["max_value"], wake["step"]) == (1, 100, 1)
+    assert wake["initial_value"] == 10 and wake["restore_value"] is True
 
     for entity_id in ("screen_theme_mode", "screen_theme_auto_method"):
         item = entity("select", entity_id)
@@ -102,6 +106,8 @@ def check_recovery(source: str) -> None:
     # Exercise the actual YAML write/skip logic with the real display controller
     # and fade sampler, while replacing ESPHome's light with a host test double.
     script = source.index("  - id: backlight_apply_brightness")
+    wake_start = source.index("pct = id(schedule_wake_brightness).state;", script)
+    wake_end = source.index("} else if", wake_start)
     start = source.index("          float target = pct / 100.0f;", script)
     end = source.index("\n\n", start)
     fade_source = FADE_SOURCE.read_text(encoding="utf-8")
@@ -110,6 +116,9 @@ def check_recovery(source: str) -> None:
     fade_end = fade_source.index("      - while:", fade_start)
     with tempfile.TemporaryDirectory(prefix="backlight-recovery-") as directory:
         output = Path(directory)
+        (output / "backlight_wake_brightness.inc").write_text(
+            source[wake_start:wake_end], encoding="utf-8"
+        )
         (output / "backlight_force_off.inc").write_text(
             force_off_adapter(fade_source), encoding="utf-8"
         )
@@ -212,7 +221,7 @@ def main() -> None:
     )
 
     print("backlight schedule startup guard: ok")
-    check_theme_entity_wiring(text)
+    check_entity_wiring(text)
     check_recovery(text)
     check_clock_switches_without_fade()
 
