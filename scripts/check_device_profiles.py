@@ -295,7 +295,12 @@ def local_sdkconfig_options(path: Path, stack: tuple[Path, ...] = ()) -> dict:
 
 
 def test_native_panel_config_bindings(slug: str, profile: dict, device: str) -> None:
-    espcontrol = (yaml.load(device, _EsphomeLoader) or {}).get("espcontrol")
+    config = yaml.load(device, _EsphomeLoader) or {}
+    assert any(
+        {"espcontrol", "card_image_store"}.issubset(source.get("components", []))
+        for source in config.get("external_components", [])
+    ), f"{slug}: load card_image_store alongside espcontrol for uploaded backgrounds"
+    espcontrol = config.get("espcontrol")
     assert isinstance(espcontrol, dict), f"{slug}: device.yaml is missing its espcontrol block"
     panel_config = espcontrol.get("panel_config")
     assert isinstance(panel_config, dict), (
