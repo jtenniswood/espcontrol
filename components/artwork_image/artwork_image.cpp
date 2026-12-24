@@ -943,11 +943,16 @@ std::string ArtworkImage::request_update_url(const std::string& url, int max_sou
 
 bool ArtworkImage::request_update_container(std::shared_ptr<http_request::HttpContainer> container,
                                             const std::string &source_key) {
-  if (container == nullptr || source_key.empty() || this->is_busy_()) return false;
-  this->last_http_status_ = 0;
-  this->last_error_was_ha_media_proxy_ = false;
+  if (container == nullptr || source_key.empty() || this->is_busy_() || this->result_channel_.claimed())
+    return false;
+  // Local streams bypass the HTTP queue but use the same completion and
+  // cancellation guards. Arm them before start_download_ can fail inline.
+  ++this->service_generation_;
+  this->service_active_ = true;
   this->url_ = source_key;
   this->direct_container_stream_ = true;
+  this->prepare_transfer_();
+  this->response_ready_ms_ = this->request_started_ms_;
   this->downloader_ = std::move(container);
   this->log_state_("local-stream-start");
   this->start_download_();
@@ -1013,10 +1018,11 @@ bool ArtworkImage::start_service_update_(uint32_t generation) {
   return true;
 }
 
-void ArtworkImage::start_update_() {
+void ArtworkImage::prepare_transfer_() {
   this->pause_animation_for_refresh_();
   this->max_download_buffer_size_ = ABSOLUTE_MAX_DOWNLOAD_BUFFER_SIZE;
-  this->transfer_stamp_ = TransferObserver::instance().begin(this->url_, this->service_generation_);
+  this->transfer_stamp_ = this->direct_container_stream_ ? TransferStamp{} :
+      TransferObserver::instance().begin(this->url_, this->service_generation_);
   this->transfer_failure_ = TransferFailure::CONTENT;
   this->last_http_status_ = 0;
   this->last_error_was_ha_media_proxy_ = false;
@@ -1027,6 +1033,10 @@ void ArtworkImage::start_update_() {
   this->first_byte_ms_ = 0;
   this->transfer_complete_ms_ = 0;
   this->decode_started_ms_ = 0;
+}
+
+void ArtworkImage::start_update_() {
+  this->prepare_transfer_();
   ESP_LOGI(TAG, "Updating image %s", sanitize_artwork_url_for_log(this->url_).c_str());
   ESP_LOGD(TAG, "Artwork URL source: %s", classify_artwork_url_for_log(this->url_));
   this->log_state_("request-start");
@@ -2352,19 +2362,25 @@ void ArtworkImage::notify_result_(bool success, bool cached) {
 
 void ArtworkImage::complete_service_request_() {
   if (!this->service_active_) return;
+  const bool local = this->direct_container_stream_;
+  this->direct_container_stream_ = false;
+  this->service_active_ = false;
   if (this->update_pending_ && !this->pending_url_.empty()) {
     this->url_ = this->pending_url_;
     this->pending_url_.clear();
     this->update_pending_ = false;
     this->service_generation_++;
     this->service_pending_ = true;
-    this->service_active_ = false;
     ESP_LOGI(TAG, "Re-queued latest artwork update");
-    ImageService::instance().complete_and_request(this, this->service_generation_, this->request_priority_);
+    if (local) {
+      // The local decoder never owned the shared HTTP slot.
+      ImageService::instance().request(this, this->service_generation_, this->request_priority_);
+    } else {
+      ImageService::instance().complete_and_request(this, this->service_generation_, this->request_priority_);
+    }
     return;
   }
-  this->service_active_ = false;
-  ImageService::instance().complete(this);
+  if (!local) ImageService::instance().complete(this);
 }
 
 void ArtworkImage::cancel_service_request_() {
@@ -2373,7 +2389,8 @@ void ArtworkImage::cancel_service_request_() {
   ++this->service_generation_;
   this->service_pending_ = false;
   this->service_active_ = false;
-  ImageService::instance().cancel(this);
+  if (!this->direct_container_stream_) ImageService::instance().cancel(this);
+  this->direct_container_stream_ = false;
 }
 
 void ArtworkImage::queue_pending_update_(const std::string& url) {

@@ -223,6 +223,7 @@ class ArtworkImage : public PollingComponent,
   }
   void queue_pending_update_(const std::string &url);
   bool start_service_update_(uint32_t generation);
+  void prepare_transfer_();
   void start_update_();
   void complete_service_request_();
   void cancel_service_request_();
