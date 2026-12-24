@@ -3,7 +3,7 @@ import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { previewThemeCss } from "../state/preview_theme";
 
 export function createWebStyles(dragAnimation: boolean): string {
-    const imageTextShadow = "text-shadow:0 1px rgba(0,0,0,.5),-1px 0 rgba(0,0,0,.3),1px 0 rgba(0,0,0,.3)";
+    const imageTextShadow = "text-shadow:0 1px rgba(0,0,0,.68),-1px 0 rgba(0,0,0,.54),1px 0 rgba(0,0,0,.54)";
     return ":root{" +
         "--bg:#1b1b1f;--surface:#202127;--surface2:#2e2e32;--border:#3c3f44;" +
         "--text:#dfdfd6;--text2:#98989f;--text3:#6a6a71;--accent:#5c73e7;--accent-hover:#a8b1ff;" +

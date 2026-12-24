@@ -23,7 +23,7 @@ inline lv_draw_task_t *card_background_prepare_text_task(lv_draw_task_t *task) {
 
   auto shadow = foreground;
   shadow.color = lv_color_hex(0x000000);
-  shadow.opa = 77;
+  shadow.opa = 138;
   auto *layer = descriptor->base.layer;
   const auto clip = layer->_clip_area;
   const auto area = task->area;
@@ -44,7 +44,7 @@ inline lv_draw_task_t *card_background_prepare_text_task(lv_draw_task_t *task) {
   if (!tail->next) return task;
 
   descriptor->color = shadow.color;
-  descriptor->opa = 128;
+  descriptor->opa = 173;
   task->area = {area.x1, area.y1 + 1, area.x2, area.y2 + 1};
   task->_real_area = task->area;
   return tail->next;

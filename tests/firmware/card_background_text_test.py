@@ -155,7 +155,7 @@ void check_shadow(lv_obj_t *label){
  for(size_t i=0;i<3;++i){
   const auto &shadow=*tasks[i];
   assert(shadow.owned_text==label->text && shadow.descriptor.color==0);
-  assert(shadow.descriptor.opa==(i==0?128:77));
+  assert(shadow.descriptor.opa==(i==0?173:138));
   assert(shadow.area.x1==label->area.x1+offsets[i][0] && shadow.area.y1==label->area.y1+offsets[i][1]);
   assert(shadow._real_area.x2==shadow.area.x2 && shadow._real_area.y2==shadow.area.y2);
  }
@@ -220,7 +220,7 @@ source += r'''
   slider_bind_text_contrast(&label,&fill);enable(&owner);
   assert(label.events.size()==1); // No duplicate generic shadow callback.
   render(&label);
-  assert(tasks.size()>=4 && tasks[0]->descriptor.opa==128);
+  assert(tasks.size()>=4 && tasks[0]->descriptor.opa==173);
   for(int y=0;y<100;++y)for(int x=0;x<100;++x){
    int matches=0;
    const bool filled=x>=fill.area.x1 && x<=fill.area.x2 && y>=fill.area.y1 && y<=fill.area.y2;
