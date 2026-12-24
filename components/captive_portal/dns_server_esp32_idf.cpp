@@ -90,35 +90,51 @@ void DNSServer::stop() {
 }
 
 void DNSServer::process_next_request() {
-  // Process one request if socket is valid and data is available
-  if (this->socket_ == nullptr || !this->socket_->ready()) {
+  if (this->socket_ == nullptr || (!this->read_pending_ && !this->socket_->ready()))
     return;
-  }
-  struct sockaddr_in client_addr;
-  socklen_t client_addr_len = sizeof(client_addr);
 
-  // Receive DNS request using raw fd for recvfrom
-  int fd = this->socket_->get_fd();
-  if (fd < 0) {
+  const int fd = this->socket_->get_fd();
+  if (fd < 0)
     return;
-  }
 
-  ssize_t len = recvfrom(fd, this->buffer_, sizeof(this->buffer_), MSG_DONTWAIT, (struct sockaddr *) &client_addr,
-                         &client_addr_len);
-
-  if (len < 0) {
-    const int err = errno;
-    if (err != EAGAIN && err != EWOULDBLOCK && err != EINTR) {
-      ESP_LOGE(TAG, "recvfrom failed: %d", err);
+  // Serve a queued A/AAAA pair together without letting a burst of requests
+  // monopolize the main loop. Malformed packets count against the same budget.
+  static constexpr unsigned MAX_REQUESTS_PER_LOOP = 2;
+  for (unsigned i = 0; i < MAX_REQUESTS_PER_LOOP; ++i) {
+    struct sockaddr_in client_addr;
+    socklen_t client_addr_len = sizeof(client_addr);
+    const ssize_t len = recvfrom(fd, this->buffer_, sizeof(this->buffer_), MSG_DONTWAIT,
+                                 reinterpret_cast<sockaddr *>(&client_addr), &client_addr_len);
+    if (len < 0) {
+      const int err = errno;
+      this->read_pending_ = err == EINTR;
+      if (err != EAGAIN && err != EWOULDBLOCK && err != EINTR)
+        ESP_LOGE(TAG, "recvfrom failed: %d", err);
+      return;
     }
-    return;
+
+    ESP_LOGVV(TAG, "Received %zd bytes from %s:%d", len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port));
+    const size_t response_len = this->prepare_response_(len);
+    if (response_len == 0)
+      continue;
+
+    const ssize_t sent = this->socket_->sendto(this->buffer_, response_len, MSG_DONTWAIT,
+                                               reinterpret_cast<sockaddr *>(&client_addr), client_addr_len);
+    if (sent < 0) {
+      ESP_LOGV(TAG, "Send failed: %d", errno);
+    } else {
+      ESP_LOGV(TAG, "Sent %zd bytes", sent);
+    }
   }
+  // ESPHome's ready() may only signal new data. Retry directly next loop
+  // until recvfrom reports that the datagram queue has drained.
+  this->read_pending_ = true;
+}
 
-  ESP_LOGVV(TAG, "Received %d bytes from %s:%d", len, inet_ntoa(client_addr.sin_addr), ntohs(client_addr.sin_port));
-
-  if (len < static_cast<ssize_t>(sizeof(DNSHeader) + 1)) {
-    ESP_LOGV(TAG, "Request too short: %d", len);
-    return;
+size_t DNSServer::prepare_response_(size_t len) {
+  if (len < sizeof(DNSHeader) + 1) {
+    ESP_LOGV(TAG, "Request too short: %zu", len);
+    return 0;
   }
 
   // Parse DNS header
@@ -129,7 +145,7 @@ void DNSServer::process_next_request() {
   // Check if it's a standard query
   if ((flags & DNS_QR_FLAG) || (flags & DNS_OPCODE_MASK) || qd_count != 1) {
     ESP_LOGV(TAG, "Not a standard query: flags=0x%04X, qd_count=%d", flags, qd_count);
-    return;  // Not a standard query
+    return 0;  // Not a standard query
   }
 
   // Parse domain name (we don't actually care about it - redirect everything)
@@ -139,24 +155,24 @@ void DNSServer::process_next_request() {
   while (ptr < end && *ptr != 0) {
     uint8_t label_len = *ptr;
     if (label_len > 63) {  // Check for invalid label length
-      return;
+      return 0;
     }
     // Check if we have room for this label plus the length byte
     if (end - ptr <= label_len) {
-      return;  // Would overflow
+      return 0;  // Would overflow
     }
     ptr += label_len + 1;
   }
 
   // Check if we reached a proper null terminator
   if (ptr >= end || *ptr != 0) {
-    return;  // Name not terminated or truncated
+    return 0;  // Name not terminated or truncated
   }
   ptr++;  // Skip the null terminator
 
   // Check we have room for the question
   if (static_cast<size_t>(end - ptr) < sizeof(DNSQuestion)) {
-    return;  // Request truncated
+    return 0;  // Request truncated
   }
 
   // Parse DNS question
@@ -166,7 +182,7 @@ void DNSServer::process_next_request() {
 
   if (qclass != DNS_QCLASS_IN || (qtype != DNS_QTYPE_A && qtype != DNS_QTYPE_AAAA)) {
     ESP_LOGV(TAG, "Unsupported query: type=0x%04X, class=0x%04X", qtype, qclass);
-    return;
+    return 0;
   }
 
   // Dual-stack clients can wait for both lookups. The setup AP has only an
@@ -181,7 +197,7 @@ void DNSServer::process_next_request() {
   if (qtype == DNS_QTYPE_A) {
     if (response_len + sizeof(DNSAnswer) > sizeof(this->buffer_)) {
       ESP_LOGW(TAG, "Response too large");
-      return;
+      return 0;
     }
 
     auto *answer = reinterpret_cast<DNSAnswer *>(this->buffer_ + response_len);
@@ -195,14 +211,7 @@ void DNSServer::process_next_request() {
     response_len += sizeof(DNSAnswer);
   }
 
-  // Send response
-  ssize_t sent =
-      this->socket_->sendto(this->buffer_, response_len, 0, (struct sockaddr *) &client_addr, client_addr_len);
-  if (sent < 0) {
-    ESP_LOGV(TAG, "Send failed: %d", errno);
-  } else {
-    ESP_LOGV(TAG, "Sent %d bytes", sent);
-  }
+  return response_len;
 }
 
 }  // namespace esphome::captive_portal

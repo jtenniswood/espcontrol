@@ -11,6 +11,9 @@ This patch explicitly creates and binds an IPv4 socket for setup AP DNS. A queri
 return the hotspot address. AAAA queries receive an empty successful response
 so clients waiting for both lookups can proceed without a timeout. The responder
 clears counts for omitted authority/additional records when replying to EDNS queries.
+It answers up to two queued requests per loop so a paired A and AAAA lookup
+can finish together. Larger bursts resume on the next loop, even when the
+socket has no new readiness notification.
 
 `portal.html` was decoded from the gzip array in that version's `captive_index.h`;
 its original SHA-256 is
