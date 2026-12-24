@@ -1,4 +1,5 @@
 #include "configuration_main_loop.h"
+#include "page_scene_selection.h"
 
 namespace espcontrol::configuration {
 
@@ -58,6 +59,14 @@ ConfigurationMainLoop::Request ConfigurationMainLoop::submit(Request request,
   return completed;
 }
 
+const char *ConfigurationMainLoop::preview_card(const char *id) {
+  Request request;
+  request.operation = Operation::PREVIEW_CARD;
+  request.preview = id;
+  const auto result = submit(request, std::chrono::seconds(2));
+  return result.dispatch == ConfigurationDispatchStatus::COMPLETED ? result.preview : "not_ready";
+}
+
 bool ConfigurationMainLoop::process(ConfigurationService &service) {
   // Skip the mutex when idle. Only claim a request after rechecking under
   // the lock, since a waiting HTTP caller can time out or stop in between.
@@ -72,7 +81,10 @@ bool ConfigurationMainLoop::process(ConfigurationService &service) {
   changed_.notify_one();
   // Never hold the queue mutex while service/driver code runs. Reentrant
   // process(), stop() or an additional worker request must not deadlock it.
-  if (request.operation == Operation::LOAD)
+  if (request.operation == Operation::PREVIEW_CARD) {
+    auto *scene = application_scene_navigation();
+    request.preview = scene ? scene->set_card_sublabel(request.preview, "Test message", 10, true) : "not_ready";
+  } else if (request.operation == Operation::LOAD)
     request.loaded = service.load(request.output, request.size);
   else
     request.saved = service.save_if_generation(request.generation, request.version,

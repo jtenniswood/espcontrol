@@ -1,3 +1,4 @@
+import { syncCardIds } from "./model/card_identity";
 import { eventStreamEnabled } from "./api/panel_fetch";
 import { reviewBindingRepair } from "./application/binding_repair_review";
 import { reviewEspControlDraft } from "./application/espcontrol_mcp_review";
@@ -398,6 +399,7 @@ function composeApplicationContext(): ApplicationContext {
     showBanner: shell.showBanner,
     delay: (callback, milliseconds) => dom.schedule(callback, milliseconds),
     saved: document => {
+      syncCardIds(document, state.buttons, state.subpages);
       state.nativeHasNestedPages = panelPageDocumentDepth(document) > 1;
       state.nativePanelDocument = { ...document, buttons: { ...document.buttons }, subpages: { ...document.subpages }, settings: { ...document.settings } };
     },
@@ -748,6 +750,8 @@ function composeApplicationContext(): ApplicationContext {
     configurationPersistence, cards, imageConfigurationOptions,
     confirmationOptions, configurationCodec, layout, runtime, entityState,
     shell, requestApi, grid, iconPicker, selection, preview, interactions, fields,
+    () => identity.current()?.hostname, () => nativePanelConfig.client?.supportsCardMessages() ?? false,
+    () => nativePanelConfig.client?.supportsCardPreview() ?? false, dom.fetch,
   );
   const configEvents = createAppConfigEventsFeature(configurationPersistence, configurationCodec, layout, renderQueue);
   const nativePages = createNativePageEditorFeature({ native: nativePanelConfig, codec: configurationCodec, layout, runtime,

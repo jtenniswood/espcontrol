@@ -244,7 +244,7 @@ inline std::string normalize_card_color_value(std::string value) {
   return value;
 }
 
-inline std::string card_color_options_normalized(const std::string &options) {
+inline std::string shared_card_options_normalized(const std::string &options) {
   const std::string mode = cfg_option_value(options, "card_active_color");
   const bool explicit_mode = mode == "theme" || mode == "custom";
   const std::string on = normalize_card_color_value(cfg_option_value(options, "card_on_color"));
@@ -256,17 +256,23 @@ inline std::string card_color_options_normalized(const std::string &options) {
     out += "card_active_color=" + mode;
   }
   if (mode == "custom" && !on.empty()) out += ",card_on_color=" + on;
+  const auto key = cfg_option_value(options, "tid");
+  if (key.size() == 16 && key.find_first_not_of("0123456789abcdef") == std::string::npos) {
+    if (!out.empty()) out += ",";
+    out += "tid=" + key;
+  }
   return out;
 }
 
-inline std::string options_without_card_colors(const std::string &options) {
+inline std::string options_without_shared_card_fields(const std::string &options) {
   std::string out;
   size_t start = 0;
   while (start < options.size()) {
     size_t end = options.find(',', start);
     if (end == std::string::npos) end = options.size();
     const std::string token = options.substr(start, end - start);
-    if (token.compare(0, 14, "card_on_color=") != 0 &&
+    if (token.compare(0, 4, "tid=") != 0 &&
+        token.compare(0, 14, "card_on_color=") != 0 &&
         token.compare(0, 15, "card_off_color=") != 0 &&
         token.compare(0, 18, "card_active_color=") != 0) {
       if (!token.empty()) {
@@ -1709,8 +1715,8 @@ inline std::string normalize_saved_config_subpage_options(
 
 inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const auto original_options = p.options;
-  const std::string card_colors = card_color_options_normalized(p.options);
-  p.options = options_without_card_colors(p.options);
+  const std::string shared_options = shared_card_options_normalized(p.options);
+  p.options = options_without_shared_card_fields(p.options);
   migrate_saved_config_action_legacy(p);
   const bool was_legacy_text_sensor = p.type == "text_sensor";
   migrate_saved_config_sensor_legacy(p);
@@ -1783,9 +1789,9 @@ inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
                                 normalize_saved_config_sensor_fields,
                                 sensor_card_options_normalized);
   retain_additional_card_supporting_information(p.options, p.type, p.sensor, p.precision, original_options);
-  if (!card_colors.empty()) {
+  if (!shared_options.empty()) {
     if (!p.options.empty()) p.options += ",";
-    p.options += card_colors;
+    p.options += shared_options;
   }
   return p;
 }

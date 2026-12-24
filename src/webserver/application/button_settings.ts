@@ -1,3 +1,5 @@
+import { copyText } from "./clipboard_text";
+import { messageAction, newTapKey, supportsMessage, tapKey, withTapKey } from "../model/card_identity";
 import { additionalSupportingMode, additionalSupportingModes, renderAdditionalSupportingInformation, withSupportingMode } from "./card_supporting_information";
 import { state } from "../state/app_instance";
 import { subpageKind } from "./config_subpage_options";
@@ -68,6 +70,10 @@ export function createButtonSettingsFeature(
     preview: Pick<PreviewRenderFeature, "defaultTypeForPicker" | "pickerOptions" | "registryValue" | "render" | "renderDraft">,
     interactions: Pick<PreviewInteractionsFeature, "deleteSlot" | "emptyButtonConfig">,
     fields: ControlsFieldsFeature,
+    panelHostname: () => string | undefined,
+    messageSupport: () => boolean,
+    previewSupport: () => boolean,
+    panelFetch: typeof fetch,
 ): ButtonSettingsFeature {
     const { entityName, entityInput, entityValue } = entityState;
     const { isConfigLocked, createActionButton, showBanner } = shell;
@@ -245,6 +251,13 @@ export function createButtonSettingsFeature(
         let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
         const supportingType = b.type;
+        const canMessage = messageSupport() && (supportsMessage(b) ||
+            (isNewDraft && state.settingsDraft!.typeSelected && !b.type));
+        const identity = state.settingsDraft!.cardKey ||= tapKey(b.options) ||
+            (canMessage ? newTapKey() : "");
+        function retainIdentity() {
+            if (identity) b.options = withTapKey(b.options, identity);
+        }
         let addedInformation = additionalSupportingMode(b);
         function retainSupportingInformation() {
             if (b.type === supportingType && addedInformation)
@@ -1168,6 +1181,92 @@ export function createButtonSettingsFeature(
             };
         }
         groupedSettings = groupCardSettingsFields(panel, idPrefix);
+        if (identity && canMessage) {
+            const advanced = disclosureSection("Advanced", idPrefix + "advanced", false);
+            const id = idPrefix + "card-id";
+            const input = textInput(id, "card_" + identity, "");
+            input.readOnly = true;
+            const field = document.createElement("div");
+            field.className = "sp-field";
+            const copy = createActionButton("sp-action-btn", "Copy");
+            copy.addEventListener("click", async () => {
+                if (await copyText(document, input.value)) copy.textContent = "Copied";
+                else { input.focus(); input.select(); }
+            });
+            const yaml = createActionButton("sp-action-btn", "Copy action YAML");
+            yaml.addEventListener("click", async () => {
+                const host = panelHostname();
+                if (!host) return showBanner("Waiting for the display name. Please try again.", "error");
+                if (await copyText(document, messageAction(host, identity, b.label || b.entity || b.sensor || b.type))) yaml.textContent = "Copied";
+                else showBanner("Could not copy the action. See the setup guide.", "error");
+            });
+            const guide = document.createElement("a");
+            guide.href = "https://espcontrol.app/guides/card-messages";
+            guide.target = "_blank";
+            guide.rel = "noopener";
+            guide.textContent = "Sublabel setup guide";
+            field.append(fieldLabel("Card ID", id), input, copy, yaml, guide);
+            const saved = !isNewDraft && tapKey(liveButton?.options) === identity;
+            if (previewSupport()) {
+                const test = createActionButton("sp-action-btn", "Send test message");
+                const status = document.createElement("small");
+                status.setAttribute("role", "status");
+                test.disabled = !saved;
+                test.addEventListener("click", async () => {
+                    test.disabled = true;
+                    status.textContent = "Sending…";
+                    const controller = new AbortController();
+                    const timeout = setTimeout(() => controller.abort(), 8000);
+                    try {
+                        const response = await panelFetch("/api/v1/card-message/test", {
+                            method: "POST", credentials: "include", signal: controller.signal,
+                            headers: { "X-EspControl-Card": input.value },
+                        });
+                        if (response.status === 401 || response.status === 403) {
+                            status.textContent = "Sign in to the display and try again.";
+                            return;
+                        }
+                        if (response.status === 503) {
+                            status.textContent = "Display starting up. Try again shortly.";
+                            return;
+                        }
+                        if (!response.ok) throw new Error();
+                        const messages: Record<string, string> = {
+                            ok: "Sent “Test message” for 10 seconds. View the card on the display.",
+                            screen_hidden: "Wake or unlock the display and close any open controls, then try again.",
+                            card_hidden: "Open the page containing this card on the display, then try again.",
+                            message_active: "This card already has a message. Wait for it to end or clear it first.",
+                            storage_full: "All eight messages are in use. Clear one or wait for it to end.",
+                            unknown_card: "Card not found. Save the card and reopen it.",
+                            ambiguous_card: "Duplicate card ID. Save the layout and reopen the card.",
+                            unsupported_layout: "This layout has no sublabel. Choose another layout.",
+                        };
+                        status.textContent = messages[await response.text()] || "Display busy. Try again shortly.";
+                    } catch {
+                        status.textContent = controller.signal.aborted
+                            ? "No reply from the display. Check the card before trying again."
+                            : "Could not reach the display. Check the connection and retry.";
+                    } finally {
+                        clearTimeout(timeout);
+                        test.disabled = false;
+                    }
+                });
+                field.append(test, status);
+            }
+            if (!saved) {
+                const hint = document.createElement("small");
+                hint.textContent = "Save and reopen this card before testing or using its ID.";
+                field.appendChild(hint);
+            }
+            advanced.section.appendChild(field);
+            panel.appendChild(advanced.panel);
+        } else if (messageSupport() && b.type && !canMessage) {
+            const advanced = disclosureSection("Advanced", idPrefix + "advanced", false);
+            const hint = document.createElement("small");
+            hint.textContent = "This layout has no sublabel for Home Assistant messages.";
+            advanced.section.appendChild(hint);
+            panel.appendChild(advanced.panel);
+        }
         var saveRow: any = document.createElement("div");
         saveRow.className = "sp-btn-row sp-btn-row--save";
         if (!isNewDraft) {
@@ -1196,6 +1295,7 @@ export function createButtonSettingsFeature(
                 return;
             if (!validateImageCardLimit())
                 return;
+            retainIdentity();
             if (!validateConfigSize())
                 return;
             saveBtn.disabled = true;

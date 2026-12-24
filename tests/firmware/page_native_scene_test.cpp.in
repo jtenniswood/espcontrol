@@ -703,6 +703,76 @@ void buffered_grid_taps() {
   lv_timer_pause(refresh);
 }
 
+void card_message_lifecycle() {
+  Harness h;
+  const auto send = [&](const char *key, const char *text, int duration) -> std::string_view {
+    return h.scene->set_card_sublabel(key, text, duration);
+  };
+  const char *first = "switch.one;Toggle;Auto;Auto;;;;;tid=aaaaaaaaaaaaaaaa";
+  const char *child = "~B,1|,switch.child,Child,Auto,Auto,,,,tid=bbbbbbbbbbbbbbbb";
+  const char *order = "1,2,3,4,5,6,7,8,9";
+  const char *qr = ";QR;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open,tid=cccccccccccccccc";
+  h.apply(Document(h.limits, qr, order, first, child));
+  espcontrol::PanelPageChoices choices;
+  assert(h.scene->list_message_cards(0, choices));
+  assert(choices.pages.size() == 2);
+  assert(choices.pages[0].key == "card_aaaaaaaaaaaaaaaa");
+  assert(choices.pages[0].path.find("Home / Toggle") == 0);
+  assert(choices.pages[1].path.find("Child") != std::string::npos);
+  assert(send("card_cccccccccccccccc", "No", 0) == "unsupported_layout");
+  assert(send("card_dddddddddddddddd", "No", 0) == "unknown_card");
+  const auto preview = [&](const char *key) -> std::string_view {
+    return h.scene->set_card_sublabel(key, "Test message", 10, true);
+  };
+  assert(preview("card_bbbbbbbbbbbbbbbb") == "card_hidden");
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "ok");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "Test message");
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "message_active");
+  h.platform.screen_off = true;
+  h.platform.shown = false;
+  h.scene->loop();
+  assert(preview("card_aaaaaaaaaaaaaaaa") == "screen_hidden");
+  tick += 10001;
+  h.scene->loop();
+  h.platform.screen_off = false;
+  h.platform.shown = true;
+  h.scene->loop();
+  assert(lv_obj_has_flag(h.widgets[0].sensor_container, LV_OBJ_FLAG_HIDDEN));
+  assert(send("card_aaaaaaaaaaaaaaaa", "Hold", 0) == "ok");
+  h.scene->loop();
+  assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "Hold");
+  h.platform.screen_off = true;
+  h.platform.shown = false;
+  h.scene->loop();
+  locked = true;
+  assert(send("card_bbbbbbbbbbbbbbbb", "Brief", 1) == "ok");
+  api = false;
+  tick += 1001;
+  h.scene->loop();
+  assert(locked && h.platform.screen_off && !h.platform.shown && h.scene->active_page() == 0);
+  locked = false;
+  api = true;
+  h.platform.screen_off = false;
+  h.platform.shown = true;
+  h.scene->loop();
+  assert(h.scene->navigate("slot:2"));
+  h.scene->loop();
+  assert(h.scene->active_page() == 1);
+  assert(lv_obj_has_flag(h.widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN));
+  h.apply(Document(h.limits, qr, order, first, child), 18);
+  if (h.scene->active_page() != 0) {
+    assert(h.scene->home());
+    h.scene->loop();
+  }
+  assert(h.scene->active_page() == 0);
+  assert(std::string_view(lv_label_get_text(h.widgets[0].value)) == "Hold");
+  h.apply(Document(h.limits, qr, order, "switch.new;New;Auto;Auto;;;;;tid=dddddddddddddddd", child), 19);
+  assert(lv_obj_has_flag(h.widgets[0].sensor_container, LV_OBJ_FLAG_HIDDEN));
+  h.apply(Document(h.limits, qr, order, first, child), 20);
+  assert(lv_obj_has_flag(h.widgets[0].sensor_container, LV_OBJ_FLAG_HIDDEN));
+}
+
 void navigation_and_state() {
   Document doc(DEVICE_UI_PROFILES[8]); Harness h; h.apply(doc);
   assert(h.scene->active_page()==0 && h.platform.page==0);
@@ -2844,14 +2914,17 @@ int main(int argc,char** argv) {
   const bool maximum_p4=argc==2&&std::string_view(argv[1])=="--maximum-p4";
   const bool six=argc==2&&std::string_view(argv[1])=="--six-slot";
   const bool fifteen=argc==2&&std::string_view(argv[1])=="--fifteen-slot";
-  assert(argc==1||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
+  const bool messages=argc==2&&std::string_view(argv[1])=="--messages";
+  assert(argc==1||messages||maximum_p4||six||fifteen||nested||subpage_modes||light_sliders);
   lv_init();auto* display=lv_display_create(six?480:fifteen?1024:maximum_p4?1280:480,six?800:fifteen?600:maximum_p4?800:480);assert(display);
   lv_timer_pause(lv_display_get_refr_timer(display));
   alignas(LV_DRAW_BUF_ALIGN) static std::array<uint16_t,1280*32> pixels{};
   lv_display_set_buffers(display,pixels.data(),nullptr,sizeof(pixels),LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(display,[](lv_display_t* d,const lv_area_t*,uint8_t*) { lv_display_flush_ready(d); });
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
-  if(light_sliders) {
+  if(messages) {
+    card_message_lifecycle();
+  } else if(light_sliders) {
     slider_input();
     slider_background_hit_testing();
     light_slider_feedback();

@@ -39,6 +39,8 @@ class ConfigurationMainLoop {
       ConfigurationWriteSource source,
       std::chrono::milliseconds queue_timeout = std::chrono::seconds(5));
 
+  const char *preview_card(const char *id);
+
   // At most one transaction per iteration. Service preparation, durable commit,
   // runtime activation and compatibility mirroring all execute on this caller.
   bool process(ConfigurationService &service);
@@ -47,9 +49,10 @@ class ConfigurationMainLoop {
 
  private:
   enum class State : uint8_t { IDLE, QUEUED, RUNNING, DONE };
-  enum class Operation : uint8_t { LOAD, SAVE };
+  enum class Operation : uint8_t { LOAD, SAVE, PREVIEW_CARD };
   struct Request {
     Operation operation{Operation::LOAD};
+    const char *preview{nullptr};
     uint8_t *output{nullptr};
     const uint8_t *document{nullptr};
     size_t size{0};
