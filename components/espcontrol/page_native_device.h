@@ -256,19 +256,32 @@ private:
     card.sensor = store.field(definition, CardField::SENSOR);
     card.options = options;
     if (!card_background_configured_for_card(card) || !card_asset_service()) return false;
+    prepare_card_backgrounds();
+    auto slot = background_slot(widgets);
+    card_background::apply_image(slot, card);
+    return true;
+  }
+  void prepare_card_backgrounds() {
+    if (backgrounds_pending_) return;
+    card_background::prepare_native_page();
+    backgrounds_pending_ = true;
+  }
+  void clear_card_background(const PageBasicWidgets &widgets) override {
+    if (!card_asset_service()) return;
+    prepare_card_backgrounds();
+    auto slot = background_slot(widgets);
+    clear_card_background_image(slot);
+  }
+  void finish_card_backgrounds() override {
+    if (!backgrounds_pending_) return;
+    backgrounds_pending_ = false;
+    if (!card_asset_service()) return;
     GridConfig config{};
     config.card_background_images = background_images_;
     config.card_background_image_count = background_count_;
-    auto slot = background_slot(widgets);
-    lv_obj_update_layout(slot.btn);
-    card_background::activate_native_page(config, styles_.profile().grid);
-    apply_card_background_image(slot, card, config);
-    return true;
+    card_background::activate_page(config, styles_.profile().grid);
   }
-  void clear_card_background(const PageBasicWidgets &widgets) override {
-    auto slot = background_slot(widgets);
-    if (card_asset_service()) clear_card_background_image(slot);
-  }
+  bool backgrounds_pending_{false};
   esphome::artwork_image::ArtworkImage **background_images_{nullptr};
   int background_count_{0};
   static bool valid_source(const std::array<BtnSlot, Slots> &source) {

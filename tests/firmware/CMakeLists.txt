@@ -875,8 +875,14 @@ add_test(NAME local_sensor_lifetime_test COMMAND
   ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/local_sensor_lifetime_test.py)
 add_test(NAME card_colour_rendering_test COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/card_colour_rendering_test.py ${CMAKE_CXX_COMPILER})
-add_test(NAME card_background_lifecycle_test COMMAND ${Python3_EXECUTABLE}
-  ${CMAKE_CURRENT_SOURCE_DIR}/card_background_lifecycle_test.py ${CMAKE_CXX_COMPILER})
+# Compile the complete renderer against a checked LVGL and image-store boundary.
+configure_file(../../components/espcontrol/card_background_rendering.cpp card_background_rendering.cpp COPYONLY)
+add_executable(card_background_lifecycle_test card_background_lifecycle_test.cpp)
+target_compile_features(card_background_lifecycle_test PRIVATE cxx_std_17)
+target_compile_options(card_background_lifecycle_test PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_include_directories(card_background_lifecycle_test PRIVATE
+  ${CMAKE_CURRENT_BINARY_DIR} stubs/card_background ../../components/espcontrol)
+add_test(NAME card_background_lifecycle_test COMMAND card_background_lifecycle_test)
 add_test(NAME card_background_text_test COMMAND ${Python3_EXECUTABLE}
   ${CMAKE_CURRENT_SOURCE_DIR}/card_background_text_test.py ${CMAKE_CXX_COMPILER})
 

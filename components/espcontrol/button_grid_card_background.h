@@ -8,11 +8,11 @@ struct GridConfig;
 // Stable grid/YAML adapters; private rendering state and LVGL behavior live in
 // card_background_rendering.cpp. Shared limits still apply to every unit.
 namespace espcontrol::card_background {
-void apply_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid);
-void sync_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid);
+void apply_image(BtnSlot &slot, const ParsedCfg &config);
+void sync_image(BtnSlot &slot, const ParsedCfg &config);
 void clear_image(BtnSlot &slot);
 void activate_page(const GridConfig &grid, lv_obj_t *page);
-void activate_native_page(const GridConfig &grid, lv_obj_t *page);
+void prepare_native_page();
 bool configured_for_card(const ParsedCfg &config);
 void move_content_foreground(const BtnSlot &slot);
 void refresh_due();
@@ -20,11 +20,11 @@ void unregister_page(lv_obj_t *page);
 void reset_image_pool(const GridConfig &grid);
 }
 
-inline void apply_card_background_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid) {
-  return espcontrol::card_background::apply_image(slot, config, grid);
+inline void apply_card_background_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &) {
+  return espcontrol::card_background::apply_image(slot, config);
 }
-inline void sync_card_background_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &grid) {
-  return espcontrol::card_background::sync_image(slot, config, grid);
+inline void sync_card_background_image(BtnSlot &slot, const ParsedCfg &config, const GridConfig &) {
+  return espcontrol::card_background::sync_image(slot, config);
 }
 inline void clear_card_background_image(BtnSlot &slot) {
   return espcontrol::card_background::clear_image(slot);

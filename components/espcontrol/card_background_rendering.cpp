@@ -14,11 +14,14 @@ struct CardBackgroundImageCtx {
   esphome::artwork_image::ArtworkImage *image = nullptr;
   std::string url;
   bool callbacks_bound = false;
-  struct Binding {
-    lv_obj_t *btn = nullptr;
-    lv_obj_t *widget = nullptr;
-    bool active = false;
-  } bindings[CARD_BACKGROUND_IMAGE_MAX_BINDINGS];
+};
+
+// Only the visible grid owns decoded frames. Cards with the same picture
+// and dimensions share a decoder through these per-card bindings.
+struct CardBackgroundBinding {
+  lv_obj_t *btn;
+  lv_obj_t *widget;
+  CardBackgroundImageCtx *ctx;
 };
 
 struct CardBackgroundWidgetRef {
@@ -35,11 +38,17 @@ struct CardBackgroundRuntimeState {
   CardBackgroundImageCtx contexts[CARD_BACKGROUND_IMAGE_MAX_CONTEXTS];
   CardBackgroundController controller;
   std::vector<CardBackgroundWidgetRef> widget_refs;
+  std::vector<CardBackgroundBinding> bindings;
   lv_obj_t *active_page = nullptr;
   lv_timer_t *final_refresh_timer = nullptr;
   lv_timer_t *cache_write_timer = nullptr;
   lv_timer_t *next_download_timer = nullptr;
 };
+
+void card_background_detach_grid(CardBackgroundRuntimeState &runtime) {
+  for (const auto &binding : runtime.bindings) image_card_clear_widget_source(binding.widget);
+  runtime.bindings.clear();
+}
 
 void card_background_runtime_shutdown(CardBackgroundRuntimeState &runtime) {
   runtime.callback_lifetime.reset();
@@ -49,8 +58,8 @@ void card_background_runtime_shutdown(CardBackgroundRuntimeState &runtime) {
   runtime.final_refresh_timer = nullptr;
   runtime.cache_write_timer = nullptr;
   runtime.next_download_timer = nullptr;
+  card_background_detach_grid(runtime);
   for (auto &context : runtime.contexts) {
-    for (auto &binding : context.bindings) image_card_clear_widget_source(binding.widget);
     if (context.image) context.image->release();
     context.image = nullptr;
   }
@@ -119,9 +128,9 @@ bool card_background_text_on_image(lv_obj_t *object) {
   auto *assets = espcontrol::card_asset_service();
   const auto *runtime = assets
     ? assets->card_background_runtime_if_present<CardBackgroundRuntimeState>() : nullptr;
-  if (!runtime || runtime->widget_refs.empty()) return false;
+  if (!runtime || runtime->bindings.empty()) return false;
   for (auto *parent = object; parent; parent = lv_obj_get_parent(parent)) {
-    for (const auto &ref : runtime->widget_refs) {
+    for (const auto &ref : runtime->bindings) {
       if (ref.btn == parent && ref.widget &&
           !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(ref.widget)) return true;
     }
@@ -177,24 +186,11 @@ bool configured_for_card(const ParsedCfg &p) {
 }
 
 void card_background_position_widget(lv_obj_t *btn, lv_obj_t *widget) {
-  lv_coord_t width = 0;
-  lv_coord_t height = 0;
-  if (!image_card_position_widget(btn, widget, &width, &height)) return;
-  (void) width;
-  (void) height;
-  image_card_apply_tile_image_align(widget);
+  if (image_card_position_widget_after_layout(btn, widget)) image_card_apply_tile_image_align(widget);
 }
 
 CardBackgroundImageCtx *card_background_active_download_context() {
   return card_background_context_at(card_background_controller().active_download());
-}
-
-void card_background_set_widget_source_hidden(
-    lv_obj_t *widget, esphome::artwork_image::ArtworkImage *image) {
-  image_card_set_widget_source(widget, image);
-  // The shared image helper reveals its widget. Keep it hidden until its
-  // decoded image is ready and the page containing it is active.
-  if (widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, true);
 }
 
 void card_background_release_download_slot(CardBackgroundImageCtx *ctx);
@@ -290,12 +286,10 @@ void card_background_apply_downloaded(CardBackgroundImageCtx *ctx, bool cached) 
   card_background_controller().mark_ready(
     static_cast<size_t>(card_background_context_index(ctx)), cached);
   ESP_LOGI("card_background", "Applied card background image: %s", state.id.c_str());
-  for (auto &binding : ctx->bindings) {
-    if (!binding.active || !binding.widget) continue;
-    card_background_position_widget(binding.btn, binding.widget);
-    card_background_set_widget_source_hidden(binding.widget, ctx->image);
+  for (auto &binding : card_background_runtime().bindings) {
+    if (binding.ctx != ctx || !binding.widget) continue;
+    image_card_set_widget_source(binding.widget, ctx->image, false);
     lv_obj_move_background(binding.widget);
-    if (binding.btn) lv_obj_invalidate(binding.btn);
   }
   card_background_reveal_ready_widgets(ctx);
   notify_dashboard_content_changed();
@@ -360,21 +354,15 @@ bool card_background_reveal_ready_widgets(CardBackgroundImageCtx *changed) {
 
   bool revealed = false;
   auto &runtime = card_background_runtime();
-  // A completed decoder only affects its own bindings. A page becoming
-  // visible still needs to reveal all frames that are already ready.
-  const size_t first = changed ? static_cast<size_t>(card_background_context_index(changed)) : 0;
-  const size_t end = changed ? first + 1 : runtime.controller.capacity();
-  for (size_t i = first; i < end; ++i) {
-    const auto &state = runtime.controller.resource(i);
-    if (!state.active || !state.ready) continue;
-    for (const auto &binding : runtime.contexts[i].bindings) {
-      if (!binding.active || !binding.widget ||
-          !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(binding.widget) ||
-          !card_background_widget_on_page(binding.btn, page)) continue;
-      espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, false);
-      lv_obj_invalidate(binding.btn);
-      revealed = true;
-    }
+  for (const auto &binding : runtime.bindings) {
+    if (changed && binding.ctx != changed) continue;
+    const auto &state = runtime.controller.resource(binding.ctx - runtime.contexts);
+    if (!state.ready ||
+        !espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(binding.widget) ||
+        !card_background_widget_on_page(binding.btn, page)) continue;
+    espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, false);
+    lv_obj_invalidate(binding.btn);
+    revealed = true;
   }
   return revealed;
 }
@@ -394,8 +382,8 @@ void card_background_handle_download_error(CardBackgroundImageCtx *ctx) {
     ESP_LOGW("card_background", "Card background image download failed after %u retries: %s",
              CARD_BACKGROUND_IMAGE_MAX_RETRIES, state.id.c_str());
   }
-  for (auto &binding : ctx->bindings) {
-    if (!binding.active) continue;
+  for (auto &binding : card_background_runtime().bindings) {
+    if (binding.ctx != ctx) continue;
     if (binding.widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, true);
   }
 }
@@ -416,55 +404,46 @@ void card_background_bind_callbacks(CardBackgroundImageCtx *ctx) {
   });
 }
 
-std::string card_background_image_url(const std::string &id);
-
-void card_background_configure_target_size(CardBackgroundImageCtx *ctx,
-                                                  int width, int height) {
-  if (!ctx || !ctx->image) return;
-  auto &state = card_background_state(ctx);
-  state.width = width;
-  state.height = height;
-  ctx->image->set_target_size(width, height);
-  ctx->image->set_resize_mode(esphome::artwork_image::ImageResizeMode::COVER);
+// A page change can reuse a decoded image directly. Never keep a decoder
+// across a grid rebuild, a change of size, or replacement of the stored file.
+bool card_background_frame_current(CardBackgroundImageCtx &ctx, const ResourceState &state) {
+  if (!state.ready || !ctx.image || ctx.image->get_url() != ctx.url ||
+      ctx.image->get_fixed_width() != state.width || ctx.image->get_fixed_height() != state.height ||
+      !ctx.image->get_buffer_data() ||
+      ctx.image->get_active_buffer_size() != static_cast<size_t>(state.width) * state.height * 2)
+    return false;
+  auto *assets = card_asset_service();
+  esphome::card_image_store::CardImageInfo info;
+  return assets && assets->find(state.id, info) && info.crc32 == state.source_crc32;
 }
 
-bool card_background_context_has_active_bindings(CardBackgroundImageCtx *ctx) {
-  return ctx && card_background_controller().has_bindings(
-    static_cast<size_t>(card_background_context_index(ctx)));
-}
+void card_background_release_contexts(const GridConfig &cfg, const bool *keep = nullptr) {
+  auto &runtime = card_background_runtime();
+  for (auto *timer : {runtime.final_refresh_timer, runtime.cache_write_timer, runtime.next_download_timer}) {
+    if (timer) lv_timer_del(timer);
+  }
+  runtime.final_refresh_timer = runtime.cache_write_timer = runtime.next_download_timer = nullptr;
+  card_background_detach_grid(runtime);
 
-void card_background_release_contexts(const GridConfig &cfg) {
-  lv_timer_t *&refresh_timer = card_background_final_refresh_timer();
-  if (refresh_timer) {
-    lv_timer_del(refresh_timer);
-    refresh_timer = nullptr;
-  }
-  lv_timer_t *&cache_timer = card_background_cache_write_timer();
-  if (cache_timer) {
-    lv_timer_del(cache_timer);
-    cache_timer = nullptr;
-  }
-  lv_timer_t *&next_timer = card_background_next_download_timer();
-  if (next_timer) {
-    lv_timer_del(next_timer);
-    next_timer = nullptr;
-  }
-  CardBackgroundImageCtx *contexts = card_background_image_contexts();
-  int count = cfg.card_background_image_count;
-  if (count > CARD_BACKGROUND_IMAGE_MAX_CONTEXTS) count = CARD_BACKGROUND_IMAGE_MAX_CONTEXTS;
-  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
-    for (auto &binding : contexts[i].bindings) {
-      image_card_clear_widget_source(binding.widget);
-      binding.active = false;
-      binding.btn = nullptr;
-      binding.widget = nullptr;
-      card_background_controller().remove_binding(static_cast<size_t>(i));
+  const size_t count = bounded_grid_slots(cfg.card_background_image_count);
+  bool pending_write = false;
+  for (size_t i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; ++i) {
+    auto &ctx = runtime.contexts[i];
+    auto &state = runtime.controller.resource(i);
+    auto *image = i < count && cfg.card_background_images ? cfg.card_background_images[i] : nullptr;
+    if (keep && keep[i] && runtime.controller.capacity() == count && image == ctx.image &&
+        card_background_frame_current(ctx, state)) {
+      state.binding_count = 0;
+      pending_write |= state.cache_write_pending;
+      continue;
     }
-    contexts[i].url.clear();
-    contexts[i].image = i < count && cfg.card_background_images ? cfg.card_background_images[i] : nullptr;
-    if (contexts[i].image) contexts[i].image->release();
+    if (state.active && ctx.image) ctx.image->release();
+    runtime.controller.deactivate(i);
+    ctx.url.clear();
+    ctx.image = image;
   }
-  card_background_controller().reset(static_cast<size_t>(count));
+  if (runtime.controller.capacity() != count) runtime.controller.reset(count);
+  if (pending_write) card_background_schedule_cache_writes();
 }
 
 void reset_image_pool(const GridConfig &cfg) {
@@ -473,34 +452,14 @@ void reset_image_pool(const GridConfig &cfg) {
   card_background_widget_refs().clear();
 }
 
-CardBackgroundImageCtx *acquire_card_background_image_context(const GridConfig &cfg,
-                                                                     const std::string &id,
-                                                                     int target_width,
-                                                                     int target_height);
-
-CardBackgroundImageCtx::Binding *card_background_add_binding(CardBackgroundImageCtx *ctx,
-                                                                    lv_obj_t *btn,
-                                                                    lv_obj_t *widget);
-
-void card_background_sync_binding_image(CardBackgroundImageCtx *ctx,
-                                               CardBackgroundImageCtx::Binding *binding) {
-  if (!ctx || !ctx->image || !binding || !binding->widget) return;
-  const auto &state = card_background_state(ctx);
-  if (state.width <= 0 || state.height <= 0) return;
-  if (state.ready && ctx->image->get_url() == ctx->url) {
-    card_background_set_widget_source_hidden(binding->widget, ctx->image);
-    card_background_reveal_ready_widgets(ctx);
-  } else {
-    card_background_request_download(ctx);
-  }
-}
-
-void card_background_deactivate_if_unused(CardBackgroundImageCtx *ctx) {
-  if (!ctx || card_background_context_has_active_bindings(ctx)) return;
+void card_background_remove_binding(CardBackgroundImageCtx *ctx) {
+  const size_t index = static_cast<size_t>(card_background_context_index(ctx));
+  auto &controller = card_background_controller();
+  controller.remove_binding(index);
+  if (controller.has_bindings(index)) return;
   card_background_release_download_slot(ctx);
   ctx->url.clear();
-  card_background_controller().deactivate(
-    static_cast<size_t>(card_background_context_index(ctx)));
+  controller.deactivate(index);
   if (ctx->image) ctx->image->release();
 }
 
@@ -517,114 +476,97 @@ void refresh_due() {
   }
 }
 
-bool card_background_move_binding_to_size(CardBackgroundImageCtx *ctx,
-                                                 CardBackgroundImageCtx::Binding &binding,
-                                                 const GridConfig &cfg,
-                                                 int width, int height) {
-  if (!ctx || !binding.active || !binding.btn || !binding.widget) return false;
-  const auto &state = card_background_state(ctx);
-  CardBackgroundImageCtx *target = acquire_card_background_image_context(
-    cfg, state.id, width, height);
-  if (!target || target == ctx) return false;
+void card_background_detach_widget(lv_obj_t *widget) {
+  auto &bindings = card_background_runtime().bindings;
+  for (auto it = bindings.begin(); it != bindings.end(); ++it) {
+    if (it->widget != widget) continue;
+    // LVGL must forget the descriptor before the last owner frees the frame.
+    image_card_clear_widget_source(widget);
+    auto *ctx = it->ctx;
+    bindings.erase(it);
+    card_background_remove_binding(ctx);
+    return;
+  }
+}
 
-  CardBackgroundImageCtx::Binding *new_binding = card_background_add_binding(
-    target, binding.btn, binding.widget);
-  if (!new_binding) return false;
+CardBackgroundImageCtx *acquire_card_background_image_context(const std::string &id,
+                                                              int width, int height) {
+  auto &runtime = card_background_runtime();
+  const int index = runtime.controller.acquire(id, width, height);
+  if (index == CardBackgroundController::NO_RESOURCE) return nullptr;
+  auto &ctx = runtime.contexts[index];
+  if (!ctx.image) {
+    runtime.controller.deactivate(index);
+    return nullptr;
+  }
+  if (ctx.url.empty()) {
+    ctx.url = "card-image:" + id;
+    ctx.image->set_target_size(width, height);
+    ctx.image->set_resize_mode(esphome::artwork_image::ImageResizeMode::COVER);
+    card_background_bind_callbacks(&ctx);
+  }
+  return &ctx;
+}
 
-  // LVGL retains the decoded buffer pointer until the source is replaced.
-  // Detach it before the old context can release that buffer, including when
-  // the replacement image still needs to be downloaded.
-  image_card_clear_widget_source(binding.widget);
-  binding.active = false;
-  binding.btn = nullptr;
-  binding.widget = nullptr;
-  card_background_controller().remove_binding(
-    static_cast<size_t>(card_background_context_index(ctx)));
-  card_background_deactivate_if_unused(ctx);
-  card_background_sync_binding_image(target, new_binding);
+bool card_background_bind_widget(lv_obj_t *btn, lv_obj_t *widget, const std::string &id,
+                                 bool page_layout_ready = false) {
+  if (!page_layout_ready) lv_obj_update_layout(btn);
+  const int width = lv_obj_get_width(btn);
+  const int height = lv_obj_get_height(btn);
+  if (width <= 0 || height <= 0) return false;
+
+  auto &runtime = card_background_runtime();
+  auto &bindings = runtime.bindings;
+  CardBackgroundImageCtx *previous = nullptr;
+  for (const auto &binding : bindings) {
+    if (binding.widget == widget) {
+      previous = binding.ctx;
+      break;
+    }
+  }
+  if (previous && card_background_state(previous).matches(id, width, height)) {
+    card_background_position_widget(btn, widget);
+    if (previous->image->get_fixed_width() != width || previous->image->get_fixed_height() != height) {
+      // A layout reset can invalidate a shared decoder's target independently
+      // of the registered geometry. Detach all consumers before replacing it.
+      for (const auto &attached : bindings)
+        if (attached.ctx == previous) image_card_clear_widget_source(attached.widget);
+      card_background_release_download_slot(previous);
+      previous->image->release();
+      auto &state = card_background_state(previous);
+      state.ready = state.cache_write_pending = false;
+      previous->image->set_target_size(width, height);
+      card_background_request_download(previous);
+    }
+    return true;
+  }
+  if (!previous && bindings.size() >= CARD_BACKGROUND_IMAGE_MAX_BINDINGS) return false;
+
+  // Make room before acquiring a replacement on a full grid. A shared
+  // frame remains attached to its other cards when one card changes size.
+  if (previous && card_background_state(previous).binding_count == 1) {
+    card_background_detach_widget(widget);
+    previous = nullptr;
+  }
+  auto *ctx = acquire_card_background_image_context(id, width, height);
+  if (!ctx) {
+    ESP_LOGW("card_background", "No decoder available for card background image %s", id.c_str());
+    return false;
+  }
+  if (previous) card_background_detach_widget(widget);
+  if (bindings.capacity() == 0) bindings.reserve(CARD_BACKGROUND_IMAGE_MAX_BINDINGS);
+  bindings.push_back({btn, widget, ctx});
+  runtime.controller.add_binding(static_cast<size_t>(card_background_context_index(ctx)));
+  card_background_position_widget(btn, widget);
+  auto &state = card_background_state(ctx);
+  if (state.ready) {
+    image_card_set_widget_source(widget, ctx->image, false);
+    if (!page_layout_ready) card_background_reveal_ready_widgets(ctx);
+  } else if (!state.download_active && !state.download_queued && !state.failed &&
+             state.retry_deadline_ms == 0) {
+    card_background_request_download(ctx);
+  }
   return true;
-}
-
-void refresh_card_background_image(lv_obj_t *btn, const GridConfig &cfg) {
-  if (!btn) return;
-  CardBackgroundImageCtx *contexts = card_background_image_contexts();
-  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
-    CardBackgroundImageCtx *ctx = &contexts[i];
-    auto &state = card_background_state(ctx);
-    if (!state.active || !ctx->image) continue;
-    for (auto &binding : ctx->bindings) {
-      if (!binding.active || binding.btn != btn || !binding.widget) continue;
-      int previous_width = ctx->image->get_fixed_width();
-      int previous_height = ctx->image->get_fixed_height();
-      card_background_position_widget(binding.btn, binding.widget);
-      int width = lv_obj_get_width(btn);
-      int height = lv_obj_get_height(btn);
-      if (width <= 0 || height <= 0) return;
-      if (state.width != width || state.height != height) {
-        if (card_background_move_binding_to_size(ctx, binding, cfg, width, height)) {
-          refresh_card_background_image(btn, cfg);
-          return;
-        }
-        return;
-      }
-      ctx->image->set_target_size(width, height);
-      if ((previous_width != width || previous_height != height) && !ctx->url.empty()) {
-        for (auto &attached : ctx->bindings) {
-          if (attached.active) image_card_clear_widget_source(attached.widget);
-        }
-        ctx->image->release();
-        state.ready = false;
-        ctx->image->set_target_size(width, height);
-        card_background_request_download(ctx);
-      }
-      lv_obj_move_background(binding.widget);
-    }
-  }
-}
-
-CardBackgroundImageCtx *acquire_card_background_image_context(const GridConfig &cfg,
-                                                                     const std::string &id,
-                                                                     int target_width,
-                                                                     int target_height) {
-  CardBackgroundImageCtx *contexts = card_background_image_contexts();
-  int count = cfg.card_background_image_count;
-  if (count > CARD_BACKGROUND_IMAGE_MAX_CONTEXTS) count = CARD_BACKGROUND_IMAGE_MAX_CONTEXTS;
-  if (card_background_controller().capacity() != static_cast<size_t>(count)) {
-    card_background_controller().reset(static_cast<size_t>(count));
-  }
-  int index = card_background_controller().acquire(id, target_width, target_height);
-  if (index == CardBackgroundController::NO_RESOURCE || !contexts[index].image) return nullptr;
-  CardBackgroundImageCtx *ctx = &contexts[index];
-  ctx->url = card_background_image_url(id);
-  card_background_configure_target_size(ctx, target_width, target_height);
-  card_background_bind_callbacks(ctx);
-  return ctx;
-}
-
-CardBackgroundImageCtx::Binding *card_background_add_binding(CardBackgroundImageCtx *ctx,
-                                                                    lv_obj_t *btn,
-                                                                    lv_obj_t *widget) {
-  if (!ctx) return nullptr;
-  for (auto &binding : ctx->bindings) {
-    if (binding.active && binding.btn == btn && binding.widget == widget) {
-      return &binding;
-    }
-  }
-  for (auto &binding : ctx->bindings) {
-    if (!binding.active) {
-      binding.active = true;
-      binding.btn = btn;
-      binding.widget = widget;
-      card_background_controller().add_binding(
-        static_cast<size_t>(card_background_context_index(ctx)));
-      return &binding;
-    }
-  }
-  return nullptr;
-}
-
-std::string card_background_image_url(const std::string &id) {
-  return "card-image:" + id;
 }
 
 void card_background_register_widget(lv_obj_t *btn, lv_obj_t *widget,
@@ -661,107 +603,68 @@ bool card_background_widget_on_page(lv_obj_t *btn, lv_obj_t *page) {
 
 void unregister_page(lv_obj_t *page) {
   if (!page) return;
-  if (card_background_active_page() == page) {
-    card_background_active_page() = nullptr;
-    lv_timer_t *&refresh_timer = card_background_final_refresh_timer();
-    if (refresh_timer) {
-      lv_timer_del(refresh_timer);
-      refresh_timer = nullptr;
+  auto &runtime = card_background_runtime();
+  if (runtime.active_page == page) {
+    runtime.active_page = nullptr;
+    if (runtime.final_refresh_timer) {
+      lv_timer_del(runtime.final_refresh_timer);
+      runtime.final_refresh_timer = nullptr;
     }
+    while (!runtime.bindings.empty())
+      card_background_detach_widget(runtime.bindings.back().widget);
   }
-  CardBackgroundImageCtx *contexts = card_background_image_contexts();
-  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; i++) {
-    CardBackgroundImageCtx *ctx = &contexts[i];
-    for (auto &binding : ctx->bindings) {
-      if (!binding.active || !card_background_widget_on_page(binding.btn, page)) continue;
-      image_card_clear_widget_source(binding.widget);
-      binding.active = false;
-      binding.btn = nullptr;
-      binding.widget = nullptr;
-      card_background_controller().remove_binding(static_cast<size_t>(i));
-    }
-    card_background_deactivate_if_unused(ctx);
-  }
-  auto &refs = card_background_widget_refs();
+  auto &refs = runtime.widget_refs;
   refs.erase(
-    std::remove_if(
-      refs.begin(), refs.end(),
-      [page](const CardBackgroundWidgetRef &ref) {
-        return card_background_widget_on_page(ref.btn, page);
-      }),
-    refs.end());
+    std::remove_if(refs.begin(), refs.end(), [page](const CardBackgroundWidgetRef &ref) {
+      return card_background_widget_on_page(ref.btn, page);
+    }), refs.end());
 }
 
 void activate_page(const GridConfig &cfg, lv_obj_t *page) {
   if (!page) return;
-  int total_refs = 0;
-  int matched_refs = 0;
-  int activated_refs = 0;
-  for (const auto &ref : card_background_widget_refs()) {
-    if (card_background_widget_on_page(ref.btn, page)) matched_refs++;
-  }
-  if (matched_refs == 0) {
-    if (card_background_active_page() != page) {
-      card_background_release_contexts(cfg);
-      card_background_active_page() = page;
-    }
-    ESP_LOGD("card_background", "Tracking page=%p with no background image refs yet", page);
-    return;
-  }
-
-  const bool same_page = card_background_active_page() == page;
-  if (!same_page) {
-    card_background_release_contexts(cfg);
-    card_background_active_page() = page;
-  }
-  matched_refs = 0;
-  for (auto &ref : card_background_widget_refs()) {
-    total_refs++;
-    if (!same_page) image_card_clear_widget_source(ref.widget);
+  auto &runtime = card_background_runtime();
+  const bool switching = runtime.active_page != page;
+  // Resolve the page layout once. A card on a hidden page has no live
+  // binding, so switching only needs to detach the outgoing grid.
+  const CardBackgroundWidgetRef *visible[MAX_GRID_SLOTS];
+  size_t count = 0;
+  bool keep[MAX_GRID_SLOTS]{};
+  for (const auto &ref : runtime.widget_refs) {
     if (!card_background_widget_on_page(ref.btn, page)) continue;
-    matched_refs++;
-    lv_obj_update_layout(ref.btn);
-    int target_width = lv_obj_get_width(ref.btn);
-    int target_height = lv_obj_get_height(ref.btn);
-    ESP_LOGD("card_background", "Activating ref page=%p btn=%p id=%s size=%dx%d",
-             page, ref.btn, ref.id.c_str(), target_width, target_height);
-    if (target_width <= 0 || target_height <= 0) {
-      ESP_LOGD("card_background", "Waiting for card layout before activating background image: %s", ref.id.c_str());
-      continue;
+    if (count == 0) lv_obj_update_layout(page);
+    if (count == MAX_GRID_SLOTS) break;
+    visible[count++] = &ref;
+    if (switching) {
+      const int index = runtime.controller.find(ref.id, lv_obj_get_width(ref.btn),
+                                                lv_obj_get_height(ref.btn));
+      if (index != CardBackgroundController::NO_RESOURCE) keep[index] = true;
     }
-    CardBackgroundImageCtx *ctx = acquire_card_background_image_context(
-      cfg, ref.id, target_width, target_height);
-    if (!ctx) {
-      ESP_LOGW("card_background", "No downloader available for visible card background image %s", ref.id.c_str());
-      continue;
-    }
-    CardBackgroundImageCtx::Binding *binding = card_background_add_binding(ctx, ref.btn, ref.widget);
-    if (!binding) {
-      ESP_LOGW("card_background", "No card binding available for visible card background image %s", ref.id.c_str());
-      continue;
-    }
-    card_background_position_widget(binding->btn, binding->widget);
-    card_background_configure_target_size(ctx, target_width, target_height);
-    card_background_sync_binding_image(ctx, binding);
-    activated_refs++;
   }
-  ESP_LOGD("card_background", "Activated page=%p refs=%d matched=%d active=%d",
-           page, total_refs, matched_refs, activated_refs);
-  card_background_reveal_ready_widgets();
+  if (switching) {
+    card_background_release_contexts(cfg, keep);
+    runtime.active_page = page;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    const auto &ref = *visible[i];
+    card_background_bind_widget(ref.btn, ref.widget, ref.id, true);
+  }
+  if (count) card_background_reveal_ready_widgets();
 }
 
-void activate_native_page(const GridConfig &cfg, lv_obj_t *page) {
-  if (card_background_active_page() != page) activate_page(cfg, page);
+void prepare_native_page() {
+  // Native pages reuse the same screen and buttons. Detach the old LVGL
+  // descriptors before deleting their widgets, but keep frames until the
+  // replacement grid has registered all of its requested sizes.
+  auto &runtime = card_background_runtime();
+  if (!runtime.active_page) return;
+  runtime.active_page = nullptr;
+  card_background_detach_grid(runtime);
 }
 
-void apply_image(BtnSlot &s, const ParsedCfg &p,
-                                        const GridConfig &cfg) {
+void apply_image(BtnSlot &s, const ParsedCfg &p) {
   if (!s.btn || !card_background_supported_card(p)) return;
   std::string id = cfg_option_value(p.options, CARD_BACKGROUND_IMAGE_OPTION);
   if (!card_background_image_id_valid(id)) return;
-
-  int target_width = lv_obj_get_width(s.btn);
-  int target_height = lv_obj_get_height(s.btn);
 
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
   lv_obj_t *img = lv_image_create(s.btn);
@@ -789,59 +692,10 @@ void apply_image(BtnSlot &s, const ParsedCfg &p,
   card_background_register_widget(s.btn, img, id);
 
   lv_obj_t *active_page = card_background_active_page();
-  if (!active_page || !card_background_widget_on_page(s.btn, active_page)) {
-    card_background_position_widget(s.btn, img);
-    lv_obj_move_background(img);
-    move_content_foreground(s);
-    return;
-  }
-
-  if (target_width <= 0 || target_height <= 0) {
-    lv_obj_move_background(img);
-    move_content_foreground(s);
-    return;
-  }
-
-  CardBackgroundImageCtx *ctx = acquire_card_background_image_context(cfg, id, target_width, target_height);
-  if (!ctx) {
-    ESP_LOGW("card_background", "No downloader available for card background image %s", id.c_str());
-    card_background_position_widget(s.btn, img);
-    lv_obj_move_background(img);
-    move_content_foreground(s);
-    return;
-  }
-
-  CardBackgroundImageCtx::Binding *binding = card_background_add_binding(ctx, s.btn, img);
-  if (!binding) {
-    ESP_LOGW("card_background", "No card binding available for card background image %s", id.c_str());
-    card_background_unregister_widget(img);
-    lv_obj_del(img);
-    return;
-  }
-
-  card_background_position_widget(binding->btn, binding->widget);
-  card_background_configure_target_size(ctx, target_width, target_height);
-  card_background_sync_binding_image(ctx, binding);
+  if (card_background_widget_on_page(s.btn, active_page))
+    card_background_bind_widget(s.btn, img, id);
   lv_obj_move_background(img);
   move_content_foreground(s);
-}
-
-void card_background_detach_widget(lv_obj_t *widget) {
-  // LVGL retains the image descriptor until explicitly detached. The last
-  // binding can release it immediately, including during native page reuse.
-  image_card_clear_widget_source(widget);
-  auto *contexts = card_background_image_contexts();
-  for (int i = 0; i < CARD_BACKGROUND_IMAGE_MAX_CONTEXTS; ++i) {
-    auto *ctx = &contexts[i];
-    if (!card_background_state(ctx).active) continue;
-    for (auto &binding : ctx->bindings) {
-      if (!binding.active || binding.widget != widget) continue;
-      binding = {};
-      card_background_controller().remove_binding(static_cast<size_t>(i));
-      card_background_deactivate_if_unused(ctx);
-      break;
-    }
-  }
 }
 
 void card_background_remove_widget(BtnSlot &s, lv_obj_t *existing_widget) {
@@ -854,8 +708,7 @@ void card_background_remove_widget(BtnSlot &s, lv_obj_t *existing_widget) {
   card_background_unbind_text_tree(s.btn);
 }
 
-void sync_image(BtnSlot &s, const ParsedCfg &p,
-                                       const GridConfig &cfg) {
+void sync_image(BtnSlot &s, const ParsedCfg &p) {
   if (!s.btn) return;
   std::string desired_id = card_background_supported_card(p)
     ? cfg_option_value(p.options, CARD_BACKGROUND_IMAGE_OPTION) : "";
@@ -871,13 +724,14 @@ void sync_image(BtnSlot &s, const ParsedCfg &p,
     }
   }
   if (existing_widget && existing_id == desired_id) {
-    refresh_card_background_image(s.btn, cfg);
+    if (card_background_widget_on_page(s.btn, card_background_active_page()))
+      card_background_bind_widget(s.btn, existing_widget, desired_id);
     if (!desired_id.empty()) move_content_foreground(s);
     return;
   }
 
   if (existing_widget) card_background_remove_widget(s, existing_widget);
-  if (!desired_id.empty()) apply_image(s, p, cfg);
+  if (!desired_id.empty()) apply_image(s, p);
 }
 
 void clear_image(BtnSlot &s) {

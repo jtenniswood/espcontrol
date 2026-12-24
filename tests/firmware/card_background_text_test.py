@@ -101,9 +101,9 @@ void lv_draw_label(lv_layer_t *layer,const lv_draw_label_dsc_t *descriptor,const
 #include "card_background_text.h"
 namespace espcontrol::card_background {
 struct Ref {lv_obj_t *btn; lv_obj_t *widget;};
-struct CardBackgroundRuntimeState {std::vector<Ref> widget_refs;};
+struct CardBackgroundRuntimeState {std::vector<Ref> bindings;};
 CardBackgroundRuntimeState runtime;
-auto &refs=runtime.widget_refs;
+auto &refs=runtime.bindings;
 }
 namespace espcontrol {
 bool assets_live=true, runtime_live=true;

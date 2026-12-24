@@ -53,11 +53,17 @@ class Controller {
   ResourceState &resource(size_t index) { return resources_[index]; }
   const ResourceState &resource(size_t index) const { return resources_[index]; }
 
-  int acquire(const std::string &id, int width, int height) {
-    if (id.empty() || width <= 0 || height <= 0) return NO_RESOURCE;
+  int find(const std::string &id, int width, int height) const {
     for (size_t index = 0; index < capacity_; index++) {
       if (resources_[index].matches(id, width, height)) return static_cast<int>(index);
     }
+    return NO_RESOURCE;
+  }
+
+  int acquire(const std::string &id, int width, int height) {
+    if (id.empty() || width <= 0 || height <= 0) return NO_RESOURCE;
+    const int match = find(id, width, height);
+    if (match != NO_RESOURCE) return match;
     for (size_t index = 0; index < capacity_; index++) {
       if (resources_[index].active) continue;
       resources_[index] = {};

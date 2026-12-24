@@ -49,6 +49,7 @@ class PageCardBackgroundPort {
  public:
   virtual bool bind_card_background(const PageBasicWidgets &, const PageStore &, const CardDefinition &) = 0;
   virtual void clear_card_background(const PageBasicWidgets &) = 0;
+  virtual void finish_card_backgrounds() = 0;
  protected:
   ~PageCardBackgroundPort() = default;
 };
@@ -934,6 +935,9 @@ class PageBasicLvglPort final:public PageRendererPort {
     detach_text();release(active_);active_=staged_;staged_={};store_=store;
   }
   void set_card_background_port(PageCardBackgroundPort *port) { background_port_ = port; }
+  void finish_bind() override {
+    if (background_port_) background_port_->finish_card_backgrounds();
+  }
   void retire_active()override {
     if(!active_.arena)return;
     for (auto& shell : shells_) {
@@ -954,6 +958,7 @@ class PageBasicLvglPort final:public PageRendererPort {
       shell.dragging = false;
       shell.pending_target = -1;
     }
+    finish_bind();
     detach_text();for(const auto &w:widgets_){espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.button, true);if(w.forecast)espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(w.forecast, true);}
     release(active_);store_={};
     dirty_.reset();

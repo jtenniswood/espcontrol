@@ -402,15 +402,16 @@ inline uint32_t image_card_scale_for_size(lv_coord_t target_width, lv_coord_t ta
 }
 
 inline void image_card_set_widget_source(lv_obj_t *widget,
-                                         esphome::artwork_image::ArtworkImage *image) {
+                                         esphome::artwork_image::ArtworkImage *image,
+                                         bool reveal = true) {
   if (!widget || !image) return;
 #if ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 4, 0)
   lv_image_set_src(widget, image->get_lv_image_dsc());
 #else
   lv_img_set_src(widget, image->get_lv_img_dsc());
 #endif
-  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, false);
-  lv_obj_invalidate(widget);
+  espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(widget, !reveal);
+  if (reveal) lv_obj_invalidate(widget);
 }
 
 inline void image_card_clear_widget_source(lv_obj_t *widget) {
@@ -1222,11 +1223,10 @@ inline ImageCardCtx *acquire_image_card_context(const GridConfig &cfg,
   return selected;
 }
 
-inline bool image_card_position_widget(lv_obj_t *btn, lv_obj_t *widget,
-                                       lv_coord_t *target_width = nullptr,
-                                       lv_coord_t *target_height = nullptr) {
+inline bool image_card_position_widget_after_layout(lv_obj_t *btn, lv_obj_t *widget,
+                                                    lv_coord_t *target_width = nullptr,
+                                                    lv_coord_t *target_height = nullptr) {
   if (!btn || !widget) return false;
-  lv_obj_update_layout(btn);
   lv_coord_t width = lv_obj_get_width(btn);
   lv_coord_t height = lv_obj_get_height(btn);
   if (width <= 0 || height <= 0) return false;
@@ -1238,6 +1238,14 @@ inline bool image_card_position_widget(lv_obj_t *btn, lv_obj_t *widget,
   if (target_width) *target_width = width;
   if (target_height) *target_height = height;
   return true;
+}
+
+inline bool image_card_position_widget(lv_obj_t *btn, lv_obj_t *widget,
+                                       lv_coord_t *target_width = nullptr,
+                                       lv_coord_t *target_height = nullptr) {
+  if (!btn || !widget) return false;
+  lv_obj_update_layout(btn);
+  return image_card_position_widget_after_layout(btn, widget, target_width, target_height);
 }
 
 inline lv_obj_t *image_card_label_shadow(lv_obj_t *label, lv_obj_t *btn);
