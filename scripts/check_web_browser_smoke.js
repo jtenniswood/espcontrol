@@ -6852,14 +6852,21 @@ async function assertInlineCardNames(page, nativeState, label) {
   assert.strictEqual(await input.count(), 0, `${label}: modified clicks still select`);
   await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
   await title.click();
-  await input.fill("Subpage lamp");
+  // A literal "Auto" title must survive trimming the default icon fields.
+  await input.fill("Auto");
   await input.press("Enter");
-  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Subpage lamp"), `${label}: save subpage card name`);
+  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Auto") &&
+    !nativeState.document.subpages[3].includes("Kitchen"), `${label}: save subpage card name`);
   assert.strictEqual(nativeState.document.buttons[1], original, `${label}: subpage rename leaves main alone`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__eventSources?.length > 0);
+  await seedNativeDocument(page, nativeState);
+  await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+  assert.strictEqual(await title.textContent(), "Auto", "literal Auto survives a panel refresh");
   await title.click();
   await input.fill("Kitchen");
   await input.press("Enter");
-  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Kitchen") && !nativeState.document.subpages[3].includes("Subpage lamp"), `${label}: restore subpage name`);
+  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Kitchen"), `${label}: restore subpage name`);
   const back = page.locator('.sp-back-btn .sp-editable-title');
   await back.click();
   await input.fill("Return home");
@@ -9489,6 +9496,21 @@ async function assertWeatherSubpageEditor(browser) {
     await weather.waitFor({ state: "attached" });
     if (!await detail.isVisible()) await modal.getByRole("button", { name: "Card Settings", exact: true }).click();
   }
+  async function chooseReading(slot) {
+    // Check the change handler in one browser task so an unrelated panel
+    // refresh between Playwright calls cannot replace the comparison nodes.
+    const writes = nativeState.puts.length;
+    const preview = await detail.evaluate((select, slot) => {
+      const selector = '.sp-main [data-slot="' + slot + '"]';
+      const siblings = [...document.querySelectorAll(".sp-main [data-slot]")].filter(el => !el.matches(selector));
+      select.value = "temperature_humidity";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return { text: document.querySelector(selector).textContent, intact: siblings.length > 0 && siblings.every(el => el.isConnected) };
+    }, slot);
+    assert(preview.text.includes("21 °C / 65%"), "the draft shows both readings before Save");
+    assert(preview.intact, "only the edited card is redrawn");
+    assert.strictEqual(nativeState.puts.length, writes, "draft preview leaves panel storage untouched");
+  }
   async function save() {
     await modal.getByRole("button", { name: "Save", exact: true }).click();
     await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
@@ -9501,12 +9523,12 @@ async function assertWeatherSubpageEditor(browser) {
     const modes = await weather.locator("option").allTextContents();
     const details = await detail.locator("option").allTextContents();
     assert(details.includes("Temperature / Humidity"));
-    await detail.selectOption("temperature_humidity");
+    await chooseReading(1);
     await save();
     await edit(3);
     assert.deepStrictEqual(await weather.locator("option").allTextContents(), modes);
     assert.deepStrictEqual(await detail.locator("option").allTextContents(), details);
-    await detail.selectOption("temperature_humidity");
+    await chooseReading(3);
     await save();
     await waitForNativeState(nativeState, () => nativeState.document.buttons[3].includes("temperature_humidity"), "weather settings saved");
     await page.reload();
@@ -9519,7 +9541,7 @@ async function assertWeatherSubpageEditor(browser) {
     await edit(1);
     assert.deepStrictEqual(await weather.locator("option").allTextContents(), modes);
     assert.deepStrictEqual(await detail.locator("option").allTextContents(), details);
-    await detail.selectOption("temperature_humidity");
+    await chooseReading(1);
     await save();
     await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("temperature_humidity"), "child weather settings saved");
     await page.locator('.sp-back-btn .sp-back-hit').click();
@@ -11953,6 +11975,7 @@ async function assertEditableClockBar(browser, testCase) {
     if (process.env.ESPCONTROL_SUBPAGE_BACK_ONLY === "1" || process.env.ESPCONTROL_CARD_NAMES_ONLY === "1") {
       for (const testCase of ACTIVE_CASES) {
         const nativeState = nativeConfigState(testCase.slug);
+        if (process.env.ESPCONTROL_CARD_NAMES_ONLY === "1") nativeState.document.subpages[3] = "B,1|switch.boost:Kitchen";
         const context = await browser.newContext({ viewport: testCase.viewport });
         await installRoutes(context, testCase.slug, { nativeState });
         const page = await context.newPage();

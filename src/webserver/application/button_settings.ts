@@ -818,6 +818,7 @@ export function createButtonSettingsFeature(
             entityValue: entityValue,
             bindField: bindField,
             saveField: saveField,
+            renderDraft: preview.renderDraft,
             applyCardMetadataFields: applyCardMetadataFields,
             renderCardModeSelector: renderCardModeSelector,
             renderCardLargeNumbersToggle: renderCardLargeNumbersToggle,

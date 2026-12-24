@@ -3329,6 +3329,17 @@ assertSubpageMigration(hooks, "legacy mixed subpage migration", "1,B,2,3,4|weath
   ],
 });
 
+const autoLabel = buttonShape({ entity: "switch.boost", label: "Auto" });
+assertButtonRoundTrip(hooks, "literal Auto label on home", autoLabel, false);
+assertSubpageRoundTrip(hooks, "literal Auto label with default icons", {
+  order: ["B", "1"],
+  buttons: [autoLabel],
+}, false);
+assertSubpageRoundTrip(hooks, "literal Auto label with a compact sibling", {
+  order: ["B", "1", "2"],
+  buttons: [autoLabel, buttonShape({ entity: "switch.fan", label: "Fan | Boost" })],
+}, true);
+
 assertSubpageRoundTrip(hooks, "normal subpage", {
   order: ["1", "B", "2"],
   buttons: [

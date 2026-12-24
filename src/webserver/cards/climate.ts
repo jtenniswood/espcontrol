@@ -201,7 +201,6 @@ export function registerClimateCardTypes(
                     saved === number ? "status" : saved, mode => {
                         setClimateLabelDisplayMode(b, mode);
                         helpers.saveField("options", b.options);
-                        renderQueue.schedule();
                     });
             }
             syncSupportingInformation();

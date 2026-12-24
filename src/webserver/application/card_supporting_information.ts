@@ -73,7 +73,10 @@ export function renderSupportingInformationSelect(
 ) {
     const ordered = [...options].sort((left, right) => Number(right[1] === "Off") - Number(left[1] === "Off"));
     const control = helpers.selectField("Supporting Information", helpers.idPrefix + "supporting-information", ordered,
-        value, function (this: HTMLSelectElement) { changed(this.value); });
+        value, function (this: HTMLSelectElement) {
+            changed(this.value);
+            helpers.renderDraft?.();
+        });
     panel.appendChild(control.field);
 }
 

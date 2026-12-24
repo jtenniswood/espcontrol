@@ -4,7 +4,9 @@ export function trimConfigFields(fields: string[]): string[] {
 }
 
 export function encodeConfigField(value: string | number | boolean | null | undefined): string {
-  return String(value || "").replace(/[%,;|:]/g, (ch) => {
+  const text = String(value || "");
+  if (!/[%,;|:]/.test(text)) return text;
+  return text.replace(/[%,;|:]/g, (ch) => {
     const hex = ch.charCodeAt(0).toString(16).toUpperCase();
     return "%" + (hex.length < 2 ? "0" : "") + hex;
   });
@@ -12,6 +14,7 @@ export function encodeConfigField(value: string | number | boolean | null | unde
 
 export function decodeConfigField(value: string | number | boolean | null | undefined): string {
   const str = String(value || "");
+  if (!str.includes("%")) return str;
   // Decode complete UTF-8 runs so multi-byte sequences such as %C2%B0 become °.
   return str.replace(/(%[0-9a-fA-F]{2})+/g, (run) => {
     try {
@@ -28,8 +31,24 @@ export function legacyButtonConfigSafe(fields: readonly string[]): boolean {
   });
 }
 
+// A card can read many flags and values while rendering. Match complete
+// tokens in place so each lookup avoids allocating an array of all options.
+function optionStart(text: string, key: string, flag: boolean): number {
+  if (key.includes(",")) return -1;
+  for (let start = 0; start <= text.length;) {
+    const index = text.indexOf(key, start);
+    if (index < 0) break;
+    const end = index + key.length;
+    if ((index === 0 || text[index - 1] === ",") && (!flag || end === text.length || text[end] === ",")) {
+      return index;
+    }
+    start = index + 1;
+  }
+  return -1;
+}
+
 export function configOptionEnabled(options: unknown, name: string): boolean {
-  return String(options || "").split(",").some((part) => part === name);
+  return optionStart(String(options || ""), name, true) >= 0;
 }
 
 export function setConfigOption(options: unknown, name: string, enabled: boolean): string {
@@ -50,10 +69,12 @@ export function setConfigOption(options: unknown, name: string, enabled: boolean
 
 export function configOptionValue(options: unknown, name: string): string {
   const prefix = name + "=";
-  for (const part of String(options || "").split(",")) {
-    if (part.indexOf(prefix) === 0) return decodeConfigField(part.substring(prefix.length));
-  }
-  return "";
+  const text = String(options || "");
+  const index = optionStart(text, prefix, false);
+  if (index < 0) return "";
+  const start = index + prefix.length;
+  const end = text.indexOf(",", start);
+  return decodeConfigField(text.slice(start, end < 0 ? undefined : end));
 }
 
 export function setConfigOptionValue(options: unknown, name: string, value: unknown): string {
@@ -81,6 +102,7 @@ export function cardActiveColorMode(options: unknown): "matching" | "theme" | "c
 }
 
 export function normalizedCardColorOptions(options: unknown): string {
+  if (!String(options || "").includes("card_")) return "";
   const mode = cardActiveColorMode(options);
   const on = normalizedColor(configOptionValue(options, "card_on_color"));
   // Unmarked legacy active-only customisations still migrate to the card colour.
@@ -92,7 +114,9 @@ export function normalizedCardColorOptions(options: unknown): string {
 }
 
 export function withoutCardColorOptions(options: unknown): string {
-  return String(options || "").split(",").filter((part) =>
+  const text = String(options || "");
+  if (!text.includes("card_") && !text.startsWith(",") && !text.endsWith(",") && !text.includes(",,")) return text;
+  return text.split(",").filter((part) =>
     !CARD_COLOR_OPTIONS.some((name) => part.indexOf(name + "=") === 0),
   ).filter(Boolean).join(",");
 }
