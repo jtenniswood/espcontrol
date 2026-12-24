@@ -7813,10 +7813,10 @@ async function assertPowerDashboard(browser, testCase) {
     assert.equal(await power.locator(".sp-card-sublabel").textContent(), "Unavailable");
     assert.equal(await power.locator(".sp-power-chevron").count(), 0);
     for (const [mode, active, background, foreground] of [
-      ["Dark", "Light", "rgb(49, 49, 49)", "rgb(255, 255, 255)"],
-      ["Light", "Dark", "rgb(255, 255, 255)", "rgb(51, 51, 51)"],
-      ["Auto", "Light", "rgb(255, 255, 255)", "rgb(51, 51, 51)"],
-      ["Auto", "Dark", "rgb(49, 49, 49)", "rgb(255, 255, 255)"],
+      ["Dark", "Light", "rgb(33, 33, 33)", "rgb(255, 255, 255)"],
+      ["Light", "Dark", "rgb(245, 245, 245)", "rgb(51, 51, 51)"],
+      ["Auto", "Light", "rgb(245, 245, 245)", "rgb(51, 51, 51)"],
+      ["Auto", "Dark", "rgb(33, 33, 33)", "rgb(255, 255, 255)"],
     ]) {
       await page.evaluate(([mode, active]) => window.__seedEspState([
         { id: "select/Screen: Theme Mode", state: mode, value: mode, option: ["Dark", "Light", "Auto"] },
