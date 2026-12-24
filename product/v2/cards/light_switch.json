@@ -1,6 +1,7 @@
 {
   "options": [
-    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true}
+    {"name": "supporting_information", "label": "Supporting Information", "kind": "choice", "values": ["off", "status"], "defaultValue": "off", "omitDefault": true},
+    {"name": "light_hold", "label": "Long press action", "kind": "choice", "values": ["none", "controls", "power", "brightness", "temperature", "color"], "defaultValue": "none", "omitDefault": true}
   ],
   "label": "Lights",
   "allowInSubpage": true,
@@ -40,7 +41,7 @@
       }
     },
     "unknownOptions": "drop",
-    "canonicalOptionOrder": ["supporting_information"]
+    "canonicalOptionOrder": ["supporting_information", "light_hold"]
   },
   "default": {
     "entity": "",

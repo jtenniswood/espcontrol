@@ -16,6 +16,7 @@
 #include "button_grid_subpage_parser.h"
 #include "light_temperature_color.h"
 #include "page_card_dependencies.h"
+#include "page_card_commands.h"
 #include "panel_config_document.h"
 #include "weather_condition.h"
 
@@ -1142,6 +1143,15 @@ void control_profile(const DeviceUiLimits &limits) {
       assert(definition.icon == (std::string_view(icons) == "Home;Auto" ? "Home" : "Lightbulb Off"));
       assert(definition.icon_on == (std::string_view(icons) == "Auto;Star" ? "Star" : "Lightbulb"));
     }
+  }
+  for (const auto option : {"", "light_tap=toggle", "light_hold=unknown", "light_hold=none", "light_hold=controls", "light_hold=toggle", "light_hold=power"}) {
+    Fixture card(limits, std::string("light.room;;Auto;Auto;;;light_control;0;light_tabs=power,") + option);
+    assert(prepare_basic_card(card.store, 0, definition));
+    const std::string_view value(option);
+    const bool toggle = value == "light_hold=toggle";
+    assert(definition.has_light_hold() == (toggle || value == "light_hold=power" || value == "light_hold=controls"));
+    assert(PageCardCommands::classify(card.store, *card.store.card(0)) ==
+           (toggle ? PageCardCommandKind::TOGGLE : PageCardCommandKind::NONE));
   }
   Fixture light(limits,"light.room;;Auto;Auto;;;light_control;0;");assert(prepare_basic_card(light.store,0,definition));assert(definition.kind==BasicCardKind::LIGHT&&definition.icon=="Lightbulb Off"&&definition.icon_on=="Lightbulb");assert(state.prepare(light.store));state.activate_prepared(light.store);transport.send("light.room","","on");transport.send("light.room","friendly_name","Room lamp");auto value=read_basic_card(definition,{17,0},state);assert(value.on&&value.label=="Room lamp");transport.send("light.room","","unavailable");assert(!read_basic_card(definition,{17,0},state).on);
   Fixture cover(limits,"cover.room;;Auto;Auto;modal;;cover;0;");assert(prepare_basic_card(cover.store,0,definition));assert(definition.kind==BasicCardKind::COVER&&!definition.active_color&&definition.icon=="Blinds"&&definition.icon_on=="Blinds Open");assert(state.prepare(cover.store));state.activate_prepared(cover.store);

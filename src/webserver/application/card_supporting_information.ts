@@ -132,6 +132,11 @@ export function preserveAdditionalSupportingInformation(card: Partial<CardConfig
     const available = additionalSupportingModes(card);
     let rest = card.options || "";
     if (!available.length) return rest;
+    if (card.type === "light_switch") {
+        const hold = configOptionValue(rawOptions, "light_hold");
+        const allowed = cardContractOptionSpec(card.type, "light_hold")?.values ?? [];
+        rest = setConfigOptionValue(rest, "light_hold", hold !== "none" && allowed.includes(hold) ? hold : "");
+    }
     if (card.type === "vacuum" || card.type === "lawn_mower") {
         const battery = configOptionValue(rawOptions, "battery_entity").trim();
         if (/^sensor\.[a-z0-9_]+$/.test(battery)) rest = setConfigOptionValue(rest, "battery_entity", battery);

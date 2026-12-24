@@ -190,6 +190,66 @@ test("Action mode changes keep the colour while clearing obsolete mode options",
   }
 });
 
+test("All Controls keeps default taps and preserves tabs and colour when changed and reopened", () => {
+  const e = editor();
+  const previousDocument = global.document;
+  global.document = e.document;
+  try {
+    const options = "light_tabs=brightness%7Cpower,card_off_color=FFEC16";
+    const button = { type: "light_control", entity: "light.living_room", options: "light_tap=toggle," + options };
+    const panel = element();
+    e.helpers.renderCardIconPair = () => {};
+    const render = () => e.registry.definitions.light_control.renderSettings(panel, button, 1, e.helpers);
+    render();
+    assert.equal(e.inputs["test-light-tap"], undefined);
+    assert.equal(button.options, options);
+    const hold = e.inputs["test-light-hold"];
+    assert.equal(hold.value, "none");
+    assert.deepEqual(hold.options.map(entry => entry[0]), ["none", "toggle", "controls", "brightness", "power"]);
+    hold.value = "power";
+    hold.listeners.change();
+    assert.equal(e.saved.options, "light_hold=power," + options);
+    render();
+    assert.equal(e.inputs["test-light-hold"].value, "power");
+    const reopened = e.inputs["test-light-hold"];
+    const tabs = loadTypescriptTest("src/webserver/application/config_modal_tab_options.ts")
+      .createConfigModalTabOptionsFeature({ document: e.document, renderButtonSettings() {} });
+    const copy = { ...button };
+    tabs.setLightControlTabs(copy, ["brightness"]);
+    assert.equal(copy.options, "light_tabs=brightness,card_off_color=FFEC16");
+    for (const choice of ["controls", "toggle"]) {
+      reopened.value = choice;
+      reopened.listeners.change();
+      assert.equal(e.saved.options, "light_hold=" + choice + "," + options);
+      render();
+      assert.equal(e.inputs["test-light-hold"].value, choice);
+    }
+    reopened.value = "none";
+    reopened.listeners.change();
+    assert.equal(e.saved.options, options);
+  } finally {
+    global.document = previousDocument;
+  }
+});
+
+test("Light Switch offers controls and tabs without duplicating its toggle tap", () => {
+  const e = editor();
+  const button = { type: "light_switch", entity: "light.living_room", options: "supporting_information=status" };
+  const render = () => e.registry.definitions.light_switch.renderSettings(element(), button, 1, e.helpers);
+  render();
+  const hold = e.inputs["test-light-hold"];
+  assert.equal(hold.value, "none");
+  assert.deepEqual(hold.options.map(entry => entry[0]), ["none", "controls", "power", "brightness", "temperature", "color"]);
+  hold.value = "brightness";
+  hold.listeners.change();
+  assert.equal(e.saved.options, "supporting_information=status,light_hold=brightness");
+  render();
+  assert.equal(e.inputs["test-light-hold"].value, "brightness");
+  hold.value = "none";
+  hold.listeners.change();
+  assert.equal(e.saved.options, "supporting_information=status");
+});
+
 test("Light mode initializers retain the colour across every supported mode", () => {
   const types = ["light_control", "light_switch", "light_brightness", "light_temperature"];
   for (const from of types) for (const target of types) {

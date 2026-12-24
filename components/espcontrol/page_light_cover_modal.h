@@ -2,6 +2,7 @@
 
 // Include after the legacy light/cover UI helpers, as part of button_grid.h.
 #include "page_legacy_modal_port.h"
+#include "page_modal_admission.h"
 
 namespace espcontrol::pages {
 struct PageControlModalEnvironment {
@@ -10,6 +11,7 @@ struct PageControlModalEnvironment {
   const lv_font_t *option_title_font{nullptr},*option_value_font{nullptr},*option_menu_font{nullptr};
   const lv_font_t *card_icon_font{nullptr},*icon_font{nullptr};
   int width_compensation_percent{100};
+  bool light_held{false};
 };
 struct PageLightModalFamily {
   using Context=LightControlCtx;
@@ -18,11 +20,14 @@ struct PageLightModalFamily {
   static constexpr const char *tag="light panel setup";
   static LightModalLifetime &lifetime(){return light_modal_lifetime();}
   static bool matches(const PageStore &store,const CardDefinition &card) {
+    if (admission::light_switch_controls(store.field(card, CardField::TYPE), store.field(card, CardField::ENTITY),
+                                         store.field(card, CardField::OPTIONS))) return true;
     return espcontrol::cards::context_for(std::string(store.field(card,CardField::TYPE)),
       std::string(store.field(card,CardField::SENSOR))).runtime.driver==espcontrol::card_runtime::CardDriverId::LIGHT_CONTROL;
   }
   static bool initialize_context(Context &ctx,const ParsedCfg &config,const Environment &environment) {
     BtnSlot empty{};
+    ctx.light_held = environment.light_held;
     return create_light_control_context(empty,config,environment.accent_color,environment.number_font,
       environment.label_font,environment.icon_font,environment.width_compensation_percent,&ctx)==&ctx;
   }

@@ -326,7 +326,9 @@ export function registerSwitchCardTypes(
         },
         renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
             renderLightControlTypeField(panel, b, helpers);
-            helpers.renderBasicCardFields(panel, b, helpers, LIGHT_SWITCH_CARD_METADATA);
+            helpers.renderCardEntityField(panel, b, helpers, LIGHT_SWITCH_CARD_METADATA);
+            lightCards.renderHoldField(panel, b, helpers);
+            helpers.renderBasicCardFields(panel, b, helpers, LIGHT_SWITCH_CARD_METADATA, { entity: false });
         },
         renderPreview: function (this: any, b?: any, helpers?: any) {
             var label: any = b.label || b.entity || "Configure";

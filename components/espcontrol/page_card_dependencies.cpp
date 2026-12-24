@@ -98,6 +98,9 @@ class CardEmitter {
       return pair(config.entity) && pair(config.entity,"options") && friendly(config,config.entity);
     switch (context.runtime.driver) {
       case Driver::TOGGLE:
+        if (admission::light_switch_controls(config.type, config.entity, config.options))
+          return pair(config.entity) && attributes(config.entity,
+              {"brightness","color_temp_kelvin","supported_color_modes","friendly_name"}) && pair(config.sensor);
         return config.entity.empty() || (pair(config.entity) && friendly(config,config.entity) && pair(config.sensor));
       case Driver::ACTION: {
         const auto state = action_card_state_entity(config);

@@ -1041,7 +1041,7 @@ private:
       const auto type=active().field(card,CardField::TYPE);
       const auto configured=type=="alarm" || type=="alarm_action"
         ? PageAlarmStateRuntime::effective_entity(active(),id) : active().field(card,CardField::ENTITY);
-      if(configured!=entity)return false;
+      if(configured!=entity || type=="light_switch")return false;
       const auto kind=modals_.runtime().card_kind({active().generation(),id});
       return kind!=ControlModalKind::NONE && kind!=ControlModalKind::SWITCH_CONFIRMATION;
     });
@@ -1207,9 +1207,9 @@ private:
       commands_.cancel();
   }
   void open(PageBindingToken t,
-            ControlModalKind kind = ControlModalKind::NONE) {
+            ControlModalKind kind = ControlModalKind::NONE, bool light_held = false) {
     if (grid_valid(this, t) && modals_.runtime().request(t, kind)) {
-      origin_ = {modals_.runtime().pending_request(), t};
+      origin_ = {modals_.runtime().pending_request(), t, light_held};
       // A held finger must not operate the controls that appear underneath it.
       auto *pointer = lv_indev_active();
       if (pointer && lv_indev_get_type(pointer) == LV_INDEV_TYPE_POINTER &&
@@ -1278,6 +1278,7 @@ private:
     a.climate = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::CLIMATE);
     };
+    a.light_hold = [](void *o, PageBindingToken t) { self(o).open(t, ControlModalKind::LIGHT_CONTROL, true); };
     a.control = [](void *o, PageBindingToken t) { self(o).open(t); };
     a.forecast = [](void *o, PageBindingToken t) {
       self(o).open(t, ControlModalKind::WEATHER_FORECAST);
@@ -1387,7 +1388,15 @@ private:
                        Environment &e) { return self(o).resolve(t, c, e); }
     PAGE_NATIVE_RESOLVER(climate,
                          espcontrol::cards::ClimateControlDriverEnvironment);
-    PAGE_NATIVE_RESOLVER(light, PageControlModalEnvironment);
+    // Only a hold should choose a specific tab. Taps and remote opens
+    // of the same entity keep the configured tab order.
+    s.light.owner = this;
+    s.light.resolve = [](void *o, PageModalToken t, const ParsedCfg &c, PageControlModalEnvironment &e) {
+      auto &scene = self(o);
+      if (!scene.resolve(t, c, e)) return false;
+      e.light_held = scene.origin_.light_held && scene.origin_.opening == t.opening;
+      return true;
+    };
     PAGE_NATIVE_RESOLVER(cover, PageControlModalEnvironment);
     PAGE_NATIVE_RESOLVER(fan, PageFanControlModalEnvironment);
     PAGE_NATIVE_RESOLVER(fan_preset, PageFanControlModalEnvironment);
@@ -1488,6 +1497,7 @@ private:
   struct {
     uint64_t opening{0};
     PageBindingToken binding;
+    bool light_held{false};
   } origin_;
   GridDisplay grid_display_{GridDisplay::ACTIVE};
   uint64_t chrome_binding_{1};
