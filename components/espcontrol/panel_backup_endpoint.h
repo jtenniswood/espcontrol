@@ -8,6 +8,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <string_view>
 
 #include "esphome/components/json/json_util.h"
 #include "esphome/core/application.h"
@@ -172,10 +173,10 @@ class PanelBackupHandler final : public esphome::web_server_idf::AsyncWebHandler
     httpd_resp_set_hdr(raw, "Cache-Control", "no-store");
     std::string buffer;
     buffer.reserve(1024);
-    auto sink = [&](const std::string &part) {
+    auto sink = [&](std::string_view part) {
       for (size_t offset = 0; offset < part.size();) {
         const size_t count = std::min(size_t(1024) - buffer.size(), part.size() - offset);
-        buffer.append(part, offset, count);
+        buffer.append(part.data() + offset, count);
         offset += count;
         if (buffer.size() == 1024) {
           if (httpd_resp_send_chunk(raw, buffer.data(), buffer.size()) != ESP_OK) return false;

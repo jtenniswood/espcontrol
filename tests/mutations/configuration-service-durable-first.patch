@@ -1,14 +1,21 @@
 diff --git a/components/espcontrol/configuration_service.cpp b/components/espcontrol/configuration_service.cpp
 --- a/components/espcontrol/configuration_service.cpp
 +++ b/components/espcontrol/configuration_service.cpp
-@@ -166,9 +166,6 @@ ServiceSaveResult ConfigurationService::save(uint16_t document_version,
- 
-   const CommitResult committed =
-       commit_document(document_version, document, document_size);
+@@ -617,8 +617,4 @@
+         ? commit_document_if_generation(replacement.generation, document_version, document, document_size)
+         : commit_document(document_version, document, document_size);
 -  if (!committed.ok()) {
--    return {ServiceStatus::STORE_FAILED, committed.status, document_version,
+-    return {store_failure(committed.status), committed.status, document_version,
 -            committed.generation, document_size};
 -  }
-+  (void) committed;
-   if (!legacy_.mirror(document_version, document, document_size)) {
-     return {ServiceStatus::LEGACY_MIRROR_FAILED, committed.status,
+   const bool applied = prepared.activate(committed.generation);
+   select_compatibility_generation(committed.generation);
+@@ -692,8 +688,4 @@
+             document_version, committed.generation, document_size};
+   }
+-  if (!committed.ok()) {
+-    return {store_failure(committed.status), committed.status, document_version,
+-            committed.generation, document_size};
+-  }
+   const bool applied = prepared.activate(committed.generation);
+   select_compatibility_generation(committed.generation);

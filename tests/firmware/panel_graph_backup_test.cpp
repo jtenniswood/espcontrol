@@ -60,7 +60,98 @@ Bytes flat_backup_fixture(const DeviceUiLimits& limits) {
   return result;
 }
 
+// Stored child records may extend past the last addressable folder slot.
+// A backup must preserve them, even when wire IDs sort in reverse slot order.
+void retained_children() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  auto rows = authored_nested(limits);
+  Row child = *std::find_if(rows.begin(), rows.end(), [](const Row& row) {
+    return row.kind == K::CARD && row.id == 60010;
+  });
+  for (uint16_t slot = 2; slot <= PANEL_CONFIG_MAX_SLOT_COUNT + 1; ++slot) {
+    child.id = 50000 - slot;
+    child.second = slot;
+    child.fields[1] = 74;
+    rows.push_back(child);
+  }
+  const auto document = wire(rows);
+  espcontrol::backup::PanelGraphBackupView view(document.data(), document.size());
+  size_t needed = 0;
+  assert(view.workspace_bytes(&needed) == PanelConfigStatus::OK);
+  Arena scratch((needed + 7) / 8);
+  assert(view.prepare(scratch.data(), needed, limits.slot_count, limits.device_profile) == PanelConfigStatus::OK);
+  std::string result;
+  auto sink = [&](const std::string& part) { result += part; return true; };
+  assert(view.write("{}", "{}", "", "", sink));
+  const auto first = result.find("Nested Leaf");
+  assert(first != std::string::npos && first < result.find("温度"));
+  size_t retained = 0;
+  for (auto pos = first; (pos = result.find("温度", pos)) != std::string::npos; ++pos) ++retained;
+  // One additional label is on the owning first-level card.
+  assert(retained == PANEL_CONFIG_MAX_SLOT_COUNT + 1);
+}
+
+void child_index_validation() {
+  const auto& limits = DEVICE_UI_PROFILES[8];
+  auto rows = authored_nested(limits);
+  auto second = rows[4];
+  second.id = 100;
+  second.second = 2;
+  second.fields[6] = 75;
+  rows.push_back(second);
+  auto document = wire(rows);
+  PanelConfigV2Reader reader(document.data(), document.size());
+  const auto layout = reader.measure();
+  const auto needed = layout.page_index_bytes();
+  assert(layout.child_cards == 3 && needed == layout.index_bytes + 3 * sizeof(uint16_t));
+  Arena index((needed + 7) / 8);
+  Row row;
+  assert(reader.validate_pages(index.data(), needed) == PanelConfigStatus::OK);
+  const auto first = reader.first_child(63000);
+  assert(reader.child(first, 63000, &row) && row.id == 62000);
+  assert(reader.child(first + 1, 63000, &row) && row.id == 100);
+  assert(!reader.child(first + 2, 63000, &row));
+  assert(!reader.child(reader.first_child(10), 10, &row));
+  assert(reader.record(K::CARD, 100, &row) && row.second == 2);
+  assert(reader.validate_pages(index.data(), needed - 1) == PanelConfigStatus::BUFFER_TOO_SMALL);
+  assert(!reader.child_count() && !reader.record_count() && !reader.child(first, 63000, &row));
+  assert(reader.validate(index.data(), layout.index_bytes) == PanelConfigStatus::OK);
+  assert(!reader.child_count() && reader.record(K::CARD, 62000, &row));
+
+  // The test writer reverses the input, so the added child is first on wire.
+  // Duplicate and missing slots must both fail before the response starts.
+  for (uint16_t slot : {1, 3}) {
+    auto invalid = document;
+    assert(invalid[PANEL_CONFIG_HEADER_SIZE] == uint8_t(K::CARD));
+    panel_config_v2_detail::put16(invalid.data() + PANEL_CONFIG_HEADER_SIZE + 7, slot);
+    espcontrol::backup::PanelGraphBackupView view(invalid.data(), invalid.size());
+    assert(view.prepare(index.data(), needed, limits.slot_count, limits.device_profile) ==
+           PanelConfigStatus::INVALID_DOCUMENT);
+    auto sink = [](std::string_view) { assert(false); return false; };
+    assert(!view.write("{}", "{}", "", "", sink));
+  }
+}
+
+void escaped_spans() {
+  for (size_t length : {0u, 1u, 1023u, 1024u, 1025u, 2048u}) {
+    const std::string prefix(length, 'x');
+    const std::string value = prefix + "\"\\\n" + char(0) + "温度🌡️";
+    std::string result;
+    auto append = [&](std::string_view part) {
+      assert(!part.empty() && part.size() <= 1024);
+      if (length && result == "\"") assert(part.data() == value.data());
+      result.append(part);
+      return true;
+    };
+    assert(espcontrol::backup::write_backup_json_string(value, append));
+    assert(result == "\"" + prefix + "\\\"\\\\\\u000a\\u0000温度🌡️\"");
+  }
+}
+
 int main(int argc, char** argv) {
+  child_index_validation();
+  escaped_spans();
+  retained_children();
   const auto& selected = DEVICE_UI_PROFILES[8];
   const std::string argument = argc == 2 ? argv[1] : "";
   const bool flat = argument == "--flat-native" || argument == "--flat-fixture";

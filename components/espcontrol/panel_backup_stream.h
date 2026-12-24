@@ -4,32 +4,48 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <type_traits>
 
 namespace espcontrol::backup {
-inline constexpr const char* BACKUP_CARD_FIELDS[] = {
-    "entity", "label", "icon", "icon_on", "sensor", "unit", "type", "precision", "options"};
+inline constexpr const char* BACKUP_CARD_KEYS[] = {
+    "\"entity\":", ",\"label\":", ",\"icon\":", ",\"icon_on\":", ",\"sensor\":",
+    ",\"unit\":", ",\"type\":", ",\"precision\":", ",\"options\":"};
+
+// The HTTP sink consumes borrowed spans immediately. Keep support for callers
+// that take owning strings, with the same 1 KiB maximum per emitted span.
+template<typename Sink>
+bool write_backup_span(std::string_view text, Sink& sink) {
+  if constexpr (std::is_invocable_r_v<bool, Sink&, std::string_view>)
+    return sink(text);
+  else
+    return sink(std::string(text));
+}
 
 template<typename Sink>
 bool write_backup_json_string(std::string_view value, Sink& sink) {
+  if (value.empty()) return sink("\"\"");
   if (!sink("\"")) return false;
   constexpr char HEX[] = "0123456789abcdef";
-  std::string chunk;
-  chunk.reserve(1024);
-  for (const unsigned char byte : value) {
-    const size_t count = byte < 0x20 ? 6 : (byte == '"' || byte == '\\') ? 2 : 1;
-    if (chunk.size() + count > 1024) {
-      if (!sink(chunk)) return false;
-      chunk.clear();
+  size_t start = 0;
+  for (size_t i = 0; i < value.size(); ++i) {
+    const unsigned char byte = value[i];
+    if (byte >= 0x20 && byte != '"' && byte != '\\') {
+      if (i + 1 - start == 1024) {
+        if (!write_backup_span(value.substr(start, 1024), sink)) return false;
+        start = i + 1;
+      }
+      continue;
     }
+    if (i > start && !write_backup_span(value.substr(start, i - start), sink)) return false;
     if (byte < 0x20) {
-      chunk += "\\u00";
-      chunk += HEX[byte >> 4]; chunk += HEX[byte & 15];
-    } else {
-      if (count == 2) chunk += '\\';
-      chunk += static_cast<char>(byte);
+      const char escape[] = {'\\', 'u', '0', '0', HEX[byte >> 4], HEX[byte & 15]};
+      if (!write_backup_span({escape, sizeof(escape)}, sink)) return false;
+    } else if (!sink(byte == '"' ? "\\\"" : "\\\\")) {
+      return false;
     }
+    start = i + 1;
   }
-  return (chunk.empty() || sink(chunk)) && sink("\"");
+  return (start == value.size() || write_backup_span(value.substr(start), sink)) && sink("\"");
 }
 
 // Emit the original document without retaining an expanded base64 copy.

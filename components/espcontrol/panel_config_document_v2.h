@@ -14,7 +14,7 @@
 namespace espcontrol::configuration {
 
 // Wire identities are scoped by record kind. They are never arena offsets or
-// PageStore indices. Version 1 remains the durable/default representation.
+// PageStore indices. The release policy selects the durable representation.
 constexpr uint16_t PANEL_CONFIG_DOCUMENT_VERSION_2 = 2;
 constexpr uint16_t PANEL_CONFIG_V2_NO_ID = UINT16_MAX;
 constexpr uint8_t PANEL_CONFIG_V2_MAX_DEPTH = 2;
@@ -106,49 +106,65 @@ class PanelConfigV2Reader {
     if (!bytes || panel_config_v2_detail::overlap(data_, size_, bytes, sizeof(*bytes)) ||
         panel_config_v2_detail::overlap(this, sizeof(*this), bytes, sizeof(*bytes)))
       return PanelConfigStatus::INVALID_ARGUMENT;
-    *bytes = 0;
-    if (!header()) return PanelConfigStatus::INVALID_DOCUMENT;
+    *bytes = measure().index_bytes;
+    return *bytes ? PanelConfigStatus::OK : PanelConfigStatus::INVALID_DOCUMENT;
+  }
+
+  struct Layout {
+    size_t index_bytes{0};
+    size_t pages{0};
+    size_t child_cards{0};
+    size_t string_bytes{0};
+    uint16_t last_root_slot{0};
+    bool has_raw_cards{false};
+    bool has_nested_pages{false};
+
+    size_t page_index_bytes() const { return index_bytes + child_cards * sizeof(uint16_t); }
+  };
+
+  // Count records during the existing sizing pass. A zero index size signals
+  // malformed input. Validation still checks the complete graph before use.
+  Layout measure() const {
+    if (!header()) return {};
+    Layout layout;
     size_t offset = PANEL_CONFIG_HEADER_SIZE;
     for (size_t n = 0; n < count(); ++n) {
       PanelConfigV2Record record;
-      size_t next = 0;
-      if (!decode(offset, &record, &next)) return PanelConfigStatus::INVALID_DOCUMENT;
-      offset = next;
+      if (!decode(offset, &record, &offset)) return {};
+      if (record.kind == Kind::PAGE) {
+        ++layout.pages;
+        if (record.id && record.first) layout.has_nested_pages = true;
+      }
+      if (record.kind == Kind::STRING) layout.string_bytes += record.text.size() + sizeof(uint32_t);
+      if (record.kind == Kind::CARD) {
+        if (record.first) ++layout.child_cards;
+        else layout.last_root_slot = std::max(layout.last_root_slot, record.second);
+        if (record.flags == PANEL_CONFIG_V2_RAW_SOURCE) layout.has_raw_cards = true;
+      }
     }
-    if (offset != size_) return PanelConfigStatus::INVALID_DOCUMENT;
-    *bytes = size_t(count()) * sizeof(Entry);
-    return PanelConfigStatus::OK;
+    if (offset != size_) return {};
+    layout.index_bytes = size_t(count()) * sizeof(Entry);
+    return layout;
   }
 
   PanelConfigStatus validate(void *workspace, size_t capacity) {
-    valid_ = false;
-    index_ = nullptr;
-    if (!header()) return PanelConfigStatus::INVALID_DOCUMENT;
-    const size_t required = size_t(count()) * sizeof(Entry);
-    if (!workspace || capacity < required) return PanelConfigStatus::BUFFER_TOO_SMALL;
-    if (reinterpret_cast<uintptr_t>(workspace) % alignof(Entry) ||
-        panel_config_v2_detail::overlap(data_, size_, workspace, required) ||
-        panel_config_v2_detail::overlap(this, sizeof(*this), workspace, required))
-      return PanelConfigStatus::INVALID_ARGUMENT;
-    auto *index = static_cast<Entry *>(workspace);
-    size_t offset = PANEL_CONFIG_HEADER_SIZE;
-    for (size_t n = 0; n < count(); ++n) {
-      PanelConfigV2Record r;
-      size_t next = 0;
-      if (!decode(offset, &r, &next)) return PanelConfigStatus::INVALID_DOCUMENT;
-      new (index + n) Entry{uint32_t(offset), r.id, r.kind, 0};
-      offset = next;
-    }
-    if (offset != size_) return PanelConfigStatus::INVALID_DOCUMENT;
-    std::sort(index, index + count(), panel_config_v2_detail::ordered);
-    for (size_t i = 1; i < count(); ++i)
-      if (index[i].kind == index[i - 1].kind && index[i].id == index[i - 1].id)
-        return PanelConfigStatus::INVALID_DOCUMENT;
-    index_ = index;
-    // Lookup is available privately while structural relationships are checked.
-    if (!relationships()) { index_ = nullptr; return PanelConfigStatus::INVALID_DOCUMENT; }
-    valid_ = true;
-    return PanelConfigStatus::OK;
+    return validate_impl(workspace, capacity, false);
+  }
+
+  // Layouts share a second, compact view of child records in page/slot order.
+  // Unlike general wire validation, this requires consecutive child slots and
+  // addressable Home slots. The caller supplies Layout::page_index_bytes().
+  PanelConfigStatus validate_pages(void *workspace, size_t capacity) {
+    return validate_impl(workspace, capacity, true);
+  }
+  size_t child_count() const { return valid_ ? child_count_ : 0; }
+  size_t first_child(uint16_t page) const {
+    if (!child_count()) return 0;
+    return std::lower_bound(children_, children_ + child_count_, page,
+        [this](uint16_t ordinal, uint16_t id) { return position(index_[ordinal]).first < id; }) - children_;
+  }
+  bool child(size_t n, uint16_t page, PanelConfigV2Record *out) const {
+    return n < child_count() && position(index_[children_[n]]).first == page && record(children_[n], out);
   }
 
   size_t record_count() const { return valid_ ? count() : 0; }
@@ -171,6 +187,69 @@ class PanelConfigV2Reader {
   using Kind = PanelConfigV2Kind;
   static constexpr uint16_t FIELD_MASK = (uint16_t{1} << PANEL_CONFIG_V2_FIELD_COUNT) - 1;
   uint16_t count() const { return panel_config_v2_detail::u16(data_ + 12); }
+
+  PanelConfigStatus validate_impl(void *workspace, size_t capacity, bool index_children) {
+    valid_ = false;
+    children_ = nullptr;
+    child_count_ = 0;
+    index_ = nullptr;
+    if (!header()) return PanelConfigStatus::INVALID_DOCUMENT;
+    const size_t required = size_t(count()) * sizeof(Entry);
+    if (!workspace || capacity < required) return PanelConfigStatus::BUFFER_TOO_SMALL;
+    const size_t checked = index_children ? capacity : required;
+    if (reinterpret_cast<uintptr_t>(workspace) % alignof(Entry) ||
+        panel_config_v2_detail::overlap(data_, size_, workspace, checked) ||
+        panel_config_v2_detail::overlap(this, sizeof(*this), workspace, checked))
+      return PanelConfigStatus::INVALID_ARGUMENT;
+    auto *index = static_cast<Entry *>(workspace);
+    size_t offset = PANEL_CONFIG_HEADER_SIZE;
+    for (size_t n = 0; n < count(); ++n) {
+      PanelConfigV2Record r;
+      size_t next = 0;
+      if (!decode(offset, &r, &next)) return PanelConfigStatus::INVALID_DOCUMENT;
+      new (index + n) Entry{uint32_t(offset), r.id, r.kind, 0};
+      offset = next;
+    }
+    if (offset != size_) return PanelConfigStatus::INVALID_DOCUMENT;
+    std::sort(index, index + count(), panel_config_v2_detail::ordered);
+    for (size_t i = 1; i < count(); ++i)
+      if (index[i].kind == index[i - 1].kind && index[i].id == index[i - 1].id)
+        return PanelConfigStatus::INVALID_DOCUMENT;
+    if (index_children) {
+      auto *tail = static_cast<uint8_t *>(workspace) + required;
+      children_ = reinterpret_cast<uint16_t *>(tail);
+      const size_t available = (capacity - required) / sizeof(uint16_t);
+      const auto status = index_cards(index, available);
+      if (status != PanelConfigStatus::OK) return status;
+    }
+    index_ = index;
+    // Lookup is available privately while structural relationships are checked.
+    if (!relationships()) { index_ = nullptr; return PanelConfigStatus::INVALID_DOCUMENT; }
+    valid_ = true;
+    return PanelConfigStatus::OK;
+  }
+
+  PanelConfigStatus index_cards(const Entry *index, size_t available) {
+    // Home slots can have gaps. Detect duplicate owners without sorting or
+    // retaining another lookup table. Children use the remaining workspace.
+    static_assert(PANEL_CONFIG_MAX_SLOT_COUNT <= 32);
+    uint32_t roots = 0;
+    for (size_t i = 0; i < count(); ++i) {
+      if (index[i].kind != Kind::CARD) continue;
+      const auto [page, slot] = position(index[i]);
+      if (page) {
+        if (child_count_ >= available) return PanelConfigStatus::BUFFER_TOO_SMALL;
+        new (children_ + child_count_++) uint16_t(static_cast<uint16_t>(i));
+      } else {
+        if (slot > PANEL_CONFIG_MAX_SLOT_COUNT) return PanelConfigStatus::INVALID_DOCUMENT;
+        const uint32_t bit = uint32_t{1} << (slot - 1);
+        if (roots & bit) return PanelConfigStatus::INVALID_DOCUMENT;
+        roots |= bit;
+      }
+    }
+    return PanelConfigStatus::OK;
+  }
+
   bool header() const {
     using namespace panel_config_v2_detail;
     return data_ && size_ >= PANEL_CONFIG_HEADER_SIZE &&
@@ -240,20 +319,22 @@ class PanelConfigV2Reader {
     }
     return true;
   }
-  bool find(Kind kind, uint16_t id, PanelConfigV2Record *out) const {
-    if (!index_ || !out) return false;
+  const Entry *lookup(Kind kind, uint16_t id) const {
+    if (!index_) return nullptr;
     const Entry key{0, id, kind, 0};
     const auto *entry = std::lower_bound(index_, index_ + count(), key, panel_config_v2_detail::ordered);
-    return entry != index_ + count() && entry->kind == kind && entry->id == id &&
-        decode(entry->offset, out, nullptr, false);
+    return entry != index_ + count() && entry->kind == kind && entry->id == id ? entry : nullptr;
+  }
+  bool find(Kind kind, uint16_t id, PanelConfigV2Record *out) const {
+    const auto *entry = lookup(kind, id);
+    return entry && out && decode(entry->offset, out, nullptr, false);
   }
   std::string_view text(uint16_t id) const {
     PanelConfigV2Record r;
     return id && find(Kind::STRING, id, &r) ? r.text : std::string_view{};
   }
   bool has(Kind kind, uint16_t id) const {
-    PanelConfigV2Record r;
-    return find(kind, id, &r);
+    return lookup(kind, id) != nullptr;
   }
   bool optional_string(uint16_t id) const { return !id || has(Kind::STRING, id); }
   std::pair<Entry *, Entry *> range(Kind kind) {
@@ -262,6 +343,35 @@ class PanelConfigV2Reader {
     auto *last = first;
     while (last != index_ + count() && last->kind == kind) ++last;
     return {first, last};
+  }
+  // Every indexed card has already passed decode(), including its nonzero slot.
+  std::pair<uint16_t, uint16_t> position(const Entry &card) const {
+    const auto *p = data_ + card.offset + 5;
+    return {panel_config_v2_detail::u16(p), panel_config_v2_detail::u16(p + 2)};
+  }
+  bool validate_positions() {
+    if (children_) {
+      // Sort ordinals once. Keep the ID index intact for navigation lookups.
+      std::sort(children_, children_ + child_count_, [this](uint16_t a, uint16_t b) {
+        return position(index_[a]) < position(index_[b]);
+      });
+      uint16_t page = 0, slot = 0;
+      for (size_t i = 0; i < child_count_; ++i) {
+        const auto [parent, number] = position(index_[children_[i]]);
+        if (parent != page) { page = parent; slot = 0; }
+        if (number != ++slot) return false;
+      }
+      return true;
+    }
+    // Wire-only readers need no extra workspace and can accept sparse slots.
+    const auto cards = range(Kind::CARD);
+    std::sort(cards.first, cards.second, [this](const Entry &a, const Entry &b) {
+      return position(a) < position(b);
+    });
+    for (auto *p = cards.first; p != cards.second; ++p)
+      if (p != cards.first && position(*p) == position(*(p - 1))) return false;
+    std::sort(cards.first, cards.second, panel_config_v2_detail::ordered);
+    return true;
   }
   bool relationships() {
     PanelConfigV2Record root, profile;
@@ -319,18 +429,7 @@ class PanelConfigV2Reader {
           panel_config_v2_detail::u16(data_ + (p - 1)->offset + 7)) unique = false;
     std::sort(pages.first, pages.second, panel_config_v2_detail::ordered);
     if (!unique) return false;
-    const auto cards = range(Kind::CARD);
-    std::sort(cards.first, cards.second, [this](const Entry &a, const Entry &b) {
-      const auto *x = data_ + a.offset + 5, *y = data_ + b.offset + 5;
-      const auto xp = panel_config_v2_detail::u16(x), yp = panel_config_v2_detail::u16(y);
-      return xp != yp ? xp < yp : panel_config_v2_detail::u16(x + 2) < panel_config_v2_detail::u16(y + 2);
-    });
-    for (auto *p = cards.first; p != cards.second; ++p) {
-      if (p != cards.first && std::memcmp(data_ + p->offset + 5, data_ + (p - 1)->offset + 5, 4) == 0)
-        unique = false;
-    }
-    std::sort(cards.first, cards.second, panel_config_v2_detail::ordered);
-    if (!unique) return false;
+    if (!validate_positions()) return false;
     // Setting identities are key text, not dictionary IDs: aliases must not
     // smuggle a second value for the same key through a different string ID.
     const auto settings = range(Kind::SETTING);
@@ -346,6 +445,8 @@ class PanelConfigV2Reader {
   const uint8_t *data_;
   size_t size_;
   Entry *index_{nullptr};
+  uint16_t *children_{nullptr};
+  size_t child_count_{0};
   bool valid_{false};
 };
 

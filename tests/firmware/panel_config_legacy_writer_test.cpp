@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "panel_config_legacy_adapter.h"
-#include "panel_config_service_validator.h"
+#include "panel_config_test_policies.h"
 #include "panel_config_compatibility_view.h"
 #include "nested_page_fixture.h"
 #include "durable_format_fixture.h"
@@ -70,26 +70,7 @@ struct Runtime : ConfigurationRuntimeAdapter {
     version = format; active.assign(data, data + size); ++activations; return true;
   }
 };
-// Exercise the next policy through the real validator, without enabling it in
-// the production release contract or weakening replacement admission.
-struct FutureWriter : ConfigurationDocumentValidator {
-  PanelConfigDocumentValidator content{allocate, release};
-  bool supports_version(uint16_t v) const override { return content.supports_version(v); }
-  uint16_t write_version() const override { return 2; }
-  bool supports_write_version(uint16_t v) const override { return v == 1 || v == 2; }
-  bool checks_replacements(uint16_t v) const override { return content.checks_replacements(v); }
-  bool replacement_needs_document(uint16_t current, uint16_t incoming) const override { return content.replacement_needs_document(current, incoming); }
-  ServiceStatus replacement_status(uint16_t current, const uint8_t* data, size_t size, uint16_t incoming) const override { return content.replacement_status(current, data, size, incoming); }
-  bool validate(uint16_t v, const uint8_t* data, size_t size) const override { return content.validate(v, data, size); }
-  ServiceStatus validation_status(uint16_t v, const uint8_t* data, size_t size) const override { return content.validation_status(v, data, size); }
-};
-// Select the future v2 storage format while retaining the real product's
-// declared depth-one write validation and depth-two reader.
-struct FlatFutureWriter : FutureWriter {
-  ServiceStatus write_validation_status(uint16_t version, const uint8_t* data, size_t size) const override {
-    return content.write_validation_status(version, data, size);
-  }
-};
+using espcontrol::configuration::test::DepthOnePanelConfigPolicy;
 struct Fixture {
   Backend backend;
   ConfigurationStore store{backend};
@@ -97,11 +78,11 @@ struct Fixture {
   PanelConfigTextBindings bindings;
   PanelConfigLegacyAdapter legacy{bindings, allocate, release};
   Runtime runtime;
-  PanelConfigDocumentValidator stable{allocate, release};
-  FutureWriter future;
+  DepthOnePanelConfigPolicy<1> stable{allocate, release};
+  PanelConfigDocumentValidator writer{allocate, release};
   ConfigurationService service;
   explicit Fixture(const DeviceUiLimits& limits, bool next = true)
-      : service(store, legacy, next ? static_cast<const ConfigurationDocumentValidator*>(&future) : &stable,
+      : service(store, legacy, next ? static_cast<const ConfigurationDocumentValidator*>(&writer) : &stable,
                 nullptr, 0, next ? LegacyConfigurationMode::READ_IMPORT_ONLY : LegacyConfigurationMode::DUAL_WRITE) {
     bindings.set_device_profile(limits.device_profile);
     bindings.set_button_order(&order);
@@ -209,7 +190,7 @@ void large_legacy_bootstrap(size_t roots, size_t slot_capacity) {
   auto expected = records(original, 1);
   expected[std::to_string(int(PanelConfigRecordType::SETTING)) + ":0:button_on_color"] = "AABBCC";
   assert(records(read(f), 1) == expected && f.runtime.version == 1);
-  ConfigurationService reboot(f.store, f.legacy, &f.future, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
+  ConfigurationService reboot(f.store, f.legacy, &f.writer, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
   reboot.set_buffer_allocator(allocate, release); reboot.set_runtime_adapter(&f.runtime);
   const auto booted = reboot.load_and_apply_runtime(output.data(), output.size());
   assert(booted.ok() && booted.document_version == 1 && booted.generation == edited.generation);
@@ -270,7 +251,7 @@ void preserve_flat_native(const DeviceUiLimits& limits) {
   // A fresh service instance reads the native snapshot; it must not import
   // stale preferences or rewrite native IDs/order during boot.
   f.order.state = "stale"; f.color.state = "stale"; f.button.state = "stale";
-  ConfigurationService reboot(f.store, f.legacy, &f.future, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
+  ConfigurationService reboot(f.store, f.legacy, &f.writer, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
   reboot.set_buffer_allocator(allocate, release);
   reboot.set_runtime_adapter(&f.runtime);
   const auto writes_after = f.backend.writes;
@@ -422,7 +403,7 @@ void native_global_publication(const DeviceUiLimits& limits) {
   assert(f.service.retry_compatibility(output.data(), output.size()).ok());
   assert(f.backend.writes == writes && read(f) == original);
   f.order.state = "stale"; f.color.state = "stale";
-  ConfigurationService reboot(f.store, f.legacy, &f.future, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
+  ConfigurationService reboot(f.store, f.legacy, &f.writer, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
   reboot.set_buffer_allocator(allocate, release);
   reboot.set_runtime_adapter(&f.runtime);
   const auto boot = reboot.load_and_apply_runtime(output.data(), output.size());
@@ -446,7 +427,7 @@ void native_global_publication(const DeviceUiLimits& limits) {
   assert(f.order.writes == 0 && f.color.writes == 0 && f.button.writes == 0 && child.writes == 0);
   // Releases still promising a complete downgrade mirror continue to reject
   // this layout before any durable publication.
-  ConfigurationService dual(f.store, f.legacy, &f.future);
+  ConfigurationService dual(f.store, f.legacy, &f.writer);
   dual.set_runtime_adapter(&f.runtime);
   dual.set_buffer_allocator(allocate, release);
   assert(dual.save(2, recolored.data(), recolored.size()).status == ServiceStatus::CAPACITY_EXCEEDED);
@@ -524,7 +505,7 @@ void flat_writer_preserves_nested_reading(const DeviceUiLimits& limits) {
   const auto nested = wire(nested_globals(limits));
   assert(f.service.save(2, nested.data(), nested.size()).ok());
   const auto writes = f.backend.writes;
-  FlatFutureWriter policy;
+  DepthOnePanelConfigPolicy<2> policy{allocate, release};
   ConfigurationService service(f.store, f.legacy, &policy, nullptr, 0, LegacyConfigurationMode::READ_IMPORT_ONLY);
   service.set_buffer_allocator(allocate, release);
   service.set_runtime_adapter(&f.runtime);

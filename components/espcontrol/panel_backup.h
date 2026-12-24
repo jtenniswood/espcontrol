@@ -40,7 +40,7 @@ bool write_card(std::string_view value, Sink &sink) {
     std::string field(value.substr(start, end - start));
     if (compact) field = decode_compact_field(field);
     if (field.empty() && (index == 2 || index == 3)) field = "Auto";
-    if (!sink(std::string(index ? ",\"" : "\"") + BACKUP_CARD_FIELDS[index] + "\":") ||
+    if (!sink(BACKUP_CARD_KEYS[index]) ||
         !write_backup_json_string(field, sink))
       return false;
     start = end < value.size() ? end + 1 : value.size();
