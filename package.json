@@ -79,7 +79,7 @@
   },
   "overrides": {
     "esp-web-tools": {
-      "esptool-js": "0.7.1"
+      "esptool-js": "0.8.0"
     }
   }
 }
