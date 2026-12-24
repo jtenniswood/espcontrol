@@ -6514,6 +6514,7 @@ async function assertNightScheduleSensorControls(page, posts, label) {
   const actions = card.locator("#sp-set-schedule-actions");
   const actionSelect = card.locator("#sp-set-schedule-mode");
   const wakeTimeout = card.locator("#sp-set-schedule-wake-timeout");
+  const wakeBrightness = card.locator("#sp-set-schedule-wake-brightness");
   const dimmedBrightness = card.locator("#sp-set-schedule-dimmed-brightness");
   const clockBrightness = card.locator("#sp-set-schedule-clock-brightness");
   const clockTextColor = card.locator("#sp-set-schedule-clock-text-color");
@@ -6558,6 +6559,17 @@ async function assertNightScheduleSensorControls(page, posts, label) {
     `${label}: Time mode should leave space before the night action controls`,
   );
   assert(await wakeTimeout.isVisible(), `${label}: Screen Off should show wake controls`);
+  before = posts.length;
+  await wakeBrightness.press("Home");
+  await waitForPost(
+    posts,
+    { domain: "number", name: "screen__schedule_wake_brightness", action: "set", value: "1" },
+    `${label}: Night Schedule saves 1% wake brightness`,
+    before,
+  );
+  assert.strictEqual(await wakeBrightness.inputValue(), "1");
+  await wakeBrightness.press("ArrowRight");
+  assert.strictEqual(await wakeBrightness.inputValue(), "2", `${label}: wake brightness changes in 1% steps`);
   assert.strictEqual(
     await dimmedBrightness.isVisible(),
     false,

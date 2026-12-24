@@ -1134,6 +1134,18 @@ autoTimeSensor.precision = "";
 autoTimeSensor.options = hooks.normalizeSensorOptions(autoTimeSensor.options, autoTimeSensor.precision);
 assert.strictEqual(autoTimeSensor.options, "", "switching away from Time removes the time unit");
 
+const multilineSensor = hooks.parseButtonConfig(";;;;sensor.message;;sensor;text;escaped_newlines");
+assert.strictEqual(multilineSensor.options, "escaped_newlines", "text sensors preserve the escaped line break option");
+assertButtonRoundTrip(hooks, "text sensor with escaped line breaks", multilineSensor, false);
+assert.deepStrictEqual(Array.from(sensorOptionByName.escaped_newlines.supportedWhen.precision), ["text"]);
+for (const precision of ["", "0", "icon", "time"]) {
+  assert.strictEqual(
+    hooks.normalizeSensorOptions(multilineSensor.options, precision),
+    "",
+    `switching to sensor precision "${precision}" removes the escaped line break option`
+  );
+}
+
 const stateLabelSensor = hooks.parseButtonConfig(";;;;sensor.bin_level;;sensor;text;state_labels,state_input=high,state_output=Please%20empty,state_input_2=low,state_output_2=Full");
 assert.strictEqual(hooks.sensorStateLabelsEnabled(stateLabelSensor), true, "sensor text state labels enabled");
 assert.strictEqual(hooks.sensorStateInput(stateLabelSensor), "high", "sensor state input is decoded");
