@@ -7719,7 +7719,10 @@ async function assertEnergyDiscovery(browser, testCase) {
     await installFakeEventSource(page);
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`);
     await page.waitForFunction(() => window.__eventSources?.length > 0);
-    await page.evaluate(events => window.__seedEspState(events), seededEvents().concat({ id: "text-button_order", state: "" }));
+    // Start with an empty layout. The legacy climate fixture otherwise posts a
+    // delayed migration, which can be mistaken for a save during discovery.
+    await page.evaluate(events => window.__seedEspState(events),
+      nativeDocumentEvents({ settings: {}, buttons: {}, subpages: {} }));
     const add = page.locator(".sp-main .sp-empty-cell").first();
     const discover = page.getByRole("button", { name: "Discover energy cards" });
     const save = page.locator(".sp-settings-modal .sp-save-btn");
