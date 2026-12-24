@@ -195,6 +195,7 @@ function imageItem(value: unknown, normalizeId: (value: unknown) => string): Car
 export function createCardImagesFeature(dependencies: CardImagesFeatureDependencies): CardImagesFeature {
   const api = createCardImageApi(dependencies.fetch, dependencies.imageUrl);
   let loaded = false;
+  let storageChecked = false;
   let generation = 0;
   let pendingList: Promise<CardImageItem[]> | null = null;
   let images: CardImageItem[] = [];
@@ -211,11 +212,16 @@ export function createCardImagesFeature(dependencies: CardImagesFeatureDependenc
     maxBytes: 0,
   };
 
-  const invalidate = (): void => {
+  const invalidateItems = (): void => {
     generation++;
     pendingList = null;
     loaded = false;
     images = [];
+  };
+
+  const invalidate = (): void => {
+    invalidateItems();
+    storageChecked = false;
   };
 
   const list = async (force = false): Promise<CardImageItem[]> => {
@@ -251,6 +257,7 @@ export function createCardImagesFeature(dependencies: CardImagesFeatureDependenc
         maxBytes: integer(payload?.max_bytes),
       };
       loaded = true;
+      storageChecked = true;
       return images.slice();
     })();
     pendingList = request;
@@ -265,7 +272,9 @@ export function createCardImagesFeature(dependencies: CardImagesFeatureDependenc
     }
     const item = imageItem(await response.json(), dependencies.normalizeId);
     if (!item) throw new Error(fallback);
-    invalidate();
+    // A mutation makes the list stale, but does not change storage support.
+    // A restore can upload and rename many images in one transaction.
+    invalidateItems();
     return item;
   };
 
@@ -277,7 +286,8 @@ export function createCardImagesFeature(dependencies: CardImagesFeatureDependenc
     api.upload(bytes, restoreSession).then((response) => decodeUploadResponse(response, failureMessage)));
 
   const requireStorage = async (): Promise<void> => {
-    await list();
+    if (pendingList) await pendingList;
+    else if (!storageChecked) await list();
     if (libraryInfo.requiresUsbFlash) throw new CardImageStorageUnavailableError();
     if (!libraryInfo.available) throw new Error("Could not access card image storage. Reload the page and try again.");
   };
@@ -320,7 +330,7 @@ export function createCardImagesFeature(dependencies: CardImagesFeatureDependenc
         const message = await response.text();
         throw new Error(message || "Could not delete image.");
       }
-      invalidate();
+      invalidateItems();
     },
     async readBytes(value) {
       const id = dependencies.normalizeId(value);

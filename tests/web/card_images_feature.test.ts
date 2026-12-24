@@ -176,6 +176,45 @@ export async function runCardImagesFeatureTests(): Promise<void> {
   await emptyProvider.createRestore(manifestEntries([])).stage();
   equal(emptyRequests, 0, "image-free restore does not query storage");
 
+  let reads = 0, writes = 0, renames = 0;
+  const batch = providerFor(async (url, request) => {
+    if (!request?.method) {
+      reads++;
+      return response({ json: { available: true, images: [] } });
+    }
+    if (url.endsWith("/rename")) {
+      renames++;
+      return response({ json: { id: "new-" + renames, name: "Photo " + renames } });
+    }
+    return response({ json: { id: "new-" + (++writes), size: 4 } });
+  });
+  const photos = Array.from({ length: 20 }, (_, i) => ({ id: "old-" + i, name: "Photo " + i }));
+  const batchRestore = batch.provider.createRestore(manifestEntries(photos));
+  await batchRestore.stage();
+  await batchRestore.commit();
+  deepEqual([reads, writes, renames], [1, 20, 20], "bulk restore checks storage just once");
+  await batch.feature.list();
+  equal(reads, 2, "next library read still refreshes the changed list");
+  batch.feature.invalidate();
+  await batch.feature.uploadBytes(jpeg);
+  equal(reads, 3, "a reset requires a fresh storage check");
+
+  let refreshStorage!: (value: CardImageHttpResponse) => void;
+  let unexpectedWrites = 0, refreshing = false;
+  const changing = featureFor(async (_url, request) => {
+    if (request?.method) unexpectedWrites++;
+    if (refreshing && !request?.method) return new Promise(resolve => { refreshStorage = resolve; });
+    return response({ json: { available: true } });
+  });
+  await changing.list();
+  refreshing = true;
+  const checkingStorage = changing.list(true);
+  const blockedUpload = changing.uploadBytes(jpeg).then(() => false, () => true);
+  refreshStorage(response({ json: { available: false, requires_usb_flash: true } }));
+  await checkingStorage;
+  equal(await blockedUpload, true, "a concurrent storage check can block an upload");
+  equal(unexpectedWrites, 0, "refresh results take precedence over a cached storage check");
+
   const existingRequests: string[] = [];
   const existingRenameBodies: string[] = [];
   const existingProvider = providerFor(async (url, request) => {

@@ -57,6 +57,16 @@ export function createSettingsImageLibraryFeature(
       }
 
       function render(items: readonly CardImageItem[]) {
+        // Picture IDs are immutable. Keep decoded thumbnails when names or
+        // usage counts change, but allow a failed image to load again.
+        const thumbnails = new Map<string, HTMLImageElement>();
+        for (const row of Array.from(list.children)) {
+          const thumbnail = row.querySelector("img");
+          if (thumbnail && (!thumbnail.complete || thumbnail.naturalWidth)) {
+            thumbnails.set((row as HTMLElement).dataset.imageId!, thumbnail);
+          }
+        }
+        const counts = images.usageCounts();
         list.replaceChildren();
         imageActions = [];
         const info = images.info();
@@ -72,10 +82,14 @@ export function createSettingsImageLibraryFeature(
           row.dataset.imageId = image.id;
           const info = document.createElement("div");
           info.className = "sp-image-library-info";
-          const thumbnail = document.createElement("img");
-          thumbnail.src = cardImageUrl(image.id);
-          thumbnail.alt = "";
-          thumbnail.loading = "lazy";
+          let thumbnail = thumbnails.get(image.id);
+          if (!thumbnail) {
+            thumbnail = document.createElement("img");
+            thumbnail.alt = "";
+            thumbnail.loading = "lazy";
+            thumbnail.decoding = "async";
+            thumbnail.src = cardImageUrl(image.id);
+          }
           const details = document.createElement("div");
           details.className = "sp-image-library-details";
           const name = document.createElement("div");
@@ -84,7 +98,7 @@ export function createSettingsImageLibraryFeature(
           name.title = name.textContent;
           const usage = document.createElement("div");
           usage.className = "sp-image-library-usage";
-          const count = images.countUsage(image.id);
+          const count = counts.get(image.id) || 0;
           usage.textContent = count ? `Used by ${count} card${count === 1 ? "" : "s"}` : "Not used by any cards";
           details.append(name, usage);
           const actions = document.createElement("div");

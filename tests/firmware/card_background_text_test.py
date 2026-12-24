@@ -147,15 +147,15 @@ void render(lv_obj_t *label){
  emit(label,LV_EVENT_DRAW_TASK_ADDED,tasks.front().get());
 }
 void check_shadow(lv_obj_t *label){
- render(label);assert(tasks.size()==6);
+ render(label);assert(tasks.size()==4);
  const auto &foreground=*tasks.back();
  assert(foreground.owned_text==label->text);
  assert(foreground.descriptor.color==0xFFFFFF && foreground.descriptor.opa==LV_OPA_COVER);
- const int offsets[][2]={{1,2},{-1,2},{3,2},{1,0},{1,4}};
- for(size_t i=0;i<5;++i){
+ const int offsets[][2]={{0,1},{-1,0},{1,0}};
+ for(size_t i=0;i<3;++i){
   const auto &shadow=*tasks[i];
   assert(shadow.owned_text==label->text && shadow.descriptor.color==0);
-  assert(shadow.descriptor.opa==(i==0?128:41));
+  assert(shadow.descriptor.opa==(i==0?128:77));
   assert(shadow.area.x1==label->area.x1+offsets[i][0] && shadow.area.y1==label->area.y1+offsets[i][1]);
   assert(shadow._real_area.x2==shadow.area.x2 && shadow._real_area.y2==shadow.area.y2);
  }
@@ -220,11 +220,11 @@ source += r'''
   slider_bind_text_contrast(&label,&fill);enable(&owner);
   assert(label.events.size()==1); // No duplicate generic shadow callback.
   render(&label);
-  assert(tasks.size()>=6 && tasks[0]->descriptor.opa==128);
+  assert(tasks.size()>=4 && tasks[0]->descriptor.opa==128);
   for(int y=0;y<100;++y)for(int x=0;x<100;++x){
    int matches=0;
    const bool filled=x>=fill.area.x1 && x<=fill.area.x2 && y>=fill.area.y1 && y<=fill.area.y2;
-   for(size_t i=5;i<tasks.size();++i){const auto &t=*tasks[i];const auto &c=t.clip_area;
+   for(size_t i=3;i<tasks.size();++i){const auto &t=*tasks[i];const auto &c=t.clip_area;
     if(x>=c.x1 && x<=c.x2 && y>=c.y1 && y<=c.y2){
      ++matches;assert(t.descriptor.opa==LV_OPA_COVER && t.descriptor.color==(filled?0u:0xFFFFFFu));
     }

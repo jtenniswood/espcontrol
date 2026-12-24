@@ -1,4 +1,5 @@
 import { optimizeCardImage } from "./card_image_optimizer";
+import type { CardConfig } from "../contracts/types";
 import { state } from "../state/app_instance";
 import type { ApplicationLayoutState } from "./application_context";
 import type { ApplicationApiFeature } from "./api";
@@ -29,7 +30,10 @@ export interface CardImageServiceDependencies {
 }
 
 export function createCardImageService(dependencies: CardImageServiceDependencies) {
-  const targetSize = 200;
+  // Keep the small panels' decode footprint. Larger panels benefit from
+  // more source pixels for wide cards and artwork with lettering.
+  const { displayWidth = 0, displayHeight = 0 } = dependencies.layout.config;
+  const targetSize = Math.max(displayWidth, displayHeight) > 480 ? 256 : 200;
   const uploadMaxBytes = 45 * 1024;
   const minimumQuality = 0.42;
   const maxActiveBackgrounds = Math.max(
@@ -53,16 +57,17 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
     setImageId: (button, id) => { setCardBackgroundImage(button, id); },
   });
 
-  const countUsage = (value: unknown): number => {
-    const id = normalizeCardBackgroundImageId(value);
-    if (!id) return 0;
-    let count = 0;
-    const countButtons = (buttons: readonly any[] = []) => {
-      buttons.forEach((button) => { if (cardBackgroundImage(button) === id) count++; });
+  const usageCounts = (): ReadonlyMap<string, number> => {
+    const counts = new Map<string, number>();
+    const countButtons = (buttons: readonly CardConfig[] = []) => {
+      buttons.forEach((button) => {
+        const id = cardBackgroundImage(button);
+        if (id) counts.set(id, (counts.get(id) || 0) + 1);
+      });
     };
     countButtons(state.buttons);
-    Object.values(state.subpages || {}).forEach((subpage: any) => countButtons(subpage?.buttons));
-    return count;
+    Object.values(state.subpages || {}).forEach(subpage => countButtons(subpage?.buttons));
+    return counts;
   };
 
   const rerender = () => {
@@ -102,7 +107,8 @@ export function createCardImageService(dependencies: CardImageServiceDependencie
     maxActiveBackgrounds,
     list: (force?: boolean) => cardImages.list(!!force),
     info: () => cardImages.info(),
-    countUsage,
+    usageCounts,
+    countUsage: (value: unknown) => usageCounts().get(normalizeCardBackgroundImageId(value)) || 0,
     resize: (file: Blob) => cardImages.resize(file),
     upload: (file: Blob) => cardImages.upload(file),
     rename: (id: unknown, name: unknown) => cardImages.rename(id, name),

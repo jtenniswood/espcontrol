@@ -1,69 +1,62 @@
 import type { CardImageOptimizationOptions, OptimizedCardImage } from "../features/card_images";
 
-export const optimizeCardImage = (file: Blob, options: CardImageOptimizationOptions): Promise<OptimizedCardImage> => new Promise((resolve, reject) => {
-    if (!file?.type || !file.type.startsWith("image/")) {
-      reject(new Error("Choose an image file."));
-      return;
+async function encodeJpeg(canvas: HTMLCanvasElement, quality: number): Promise<Blob> {
+  if (canvas.toBlob) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error("Could not optimize that image."));
+      }, "image/jpeg", quality);
+    });
+  }
+  const data = canvas.toDataURL("image/jpeg", quality);
+  const raw = atob(data.substring(data.indexOf(",") + 1));
+  const bytes = new Uint8Array(raw.length);
+  for (let index = 0; index < raw.length; index++) bytes[index] = raw.charCodeAt(index);
+  return new Blob([bytes], { type: "image/jpeg" });
+}
+
+export async function optimizeCardImage(
+  file: Blob, { targetSize, maxBytes, minimumQuality }: CardImageOptimizationOptions,
+): Promise<OptimizedCardImage> {
+  if (!file?.type?.startsWith("image/")) throw new Error("Choose an image file.");
+  const source = new Image();
+  const objectUrl = URL.createObjectURL(file);
+  const canvas = document.createElement("canvas");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      source.onload = () => resolve();
+      source.onerror = () => reject(new Error("Could not read that image."));
+      source.src = objectUrl;
+    });
+    const side = Math.min(source.naturalWidth, source.naturalHeight);
+    if (!side) throw new Error("Could not read that image.");
+    // Crop the source before scaling. Keep the smaller decode size for
+    // low-resolution originals where upscaling would add no detail.
+    const size = side < targetSize ? Math.min(200, targetSize) : targetSize;
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not optimize that image.");
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = "high";
+    context.drawImage(source, (source.naturalWidth - side) / 2, (source.naturalHeight - side) / 2,
+      side, side, 0, 0, size, size);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  // Preserve fine artwork and lettering when the first encode fits. Each
+  // retry uses the original canvas so JPEG artefacts never accumulate.
+  for (let quality = 0.88; ; quality = Math.max(minimumQuality, quality - 0.08)) {
+    const blob = await encodeJpeg(canvas, quality);
+    if (!blob.size || blob.type !== "image/jpeg") throw new Error("Could not optimize that image.");
+    if (blob.size <= maxBytes) {
+      return Object.assign(blob, {
+        optimizedWidth: canvas.width,
+        optimizedHeight: canvas.height,
+        optimizedQuality: quality,
+      });
     }
-    const targetSize = options.targetSize;
-    const maxBytes = options.maxBytes;
-    const minQuality = options.minimumQuality;
-    const source = new Image();
-    const objectUrl = URL.createObjectURL(file);
-    source.onload = (): void => {
-      URL.revokeObjectURL(objectUrl);
-      const canvas = document.createElement("canvas");
-      canvas.width = targetSize;
-      canvas.height = targetSize;
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("Could not optimize that image."));
-        return;
-      }
-      context.imageSmoothingEnabled = true;
-      context.imageSmoothingQuality = "high";
-      const scale = Math.max(targetSize / source.naturalWidth, targetSize / source.naturalHeight);
-      const width = source.naturalWidth * scale;
-      const height = source.naturalHeight * scale;
-      context.drawImage(source, (targetSize - width) / 2, (targetSize - height) / 2, width, height);
-      const finish = (blob: Blob | null, quality: number): void => {
-        if (!blob || blob.size > maxBytes) {
-          reject(new Error("Image is still too large after browser optimization."));
-          return;
-        }
-        resolve(Object.assign(blob, {
-          optimizedWidth: targetSize,
-          optimizedHeight: targetSize,
-          optimizedQuality: quality,
-        }));
-      };
-      const encode = (quality: number): void => {
-        if (canvas.toBlob) {
-          canvas.toBlob((blob) => {
-            if (blob && blob.size > maxBytes && quality > minQuality) {
-              encode(Math.max(minQuality, quality - 0.08));
-            } else {
-              finish(blob, quality);
-            }
-          }, "image/jpeg", quality);
-          return;
-        }
-        const data = canvas.toDataURL("image/jpeg", quality);
-        const raw = atob(data.substring(data.indexOf(",") + 1));
-        const bytes = new Uint8Array(raw.length);
-        for (let index = 0; index < raw.length; index++) bytes[index] = raw.charCodeAt(index);
-        const blob = new Blob([bytes], { type: "image/jpeg" });
-        if (blob.size > maxBytes && quality > minQuality) {
-          encode(Math.max(minQuality, quality - 0.08));
-        } else {
-          finish(blob, quality);
-        }
-      };
-      encode(0.78);
-    };
-    source.onerror = (): void => {
-      URL.revokeObjectURL(objectUrl);
-      reject(new Error("Could not read that image."));
-    };
-    source.src = objectUrl;
-  });
+    if (quality <= minimumQuality) throw new Error("Image is still too large after browser optimization.");
+  }
+}

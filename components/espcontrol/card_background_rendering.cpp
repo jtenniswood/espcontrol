@@ -198,7 +198,7 @@ void card_background_set_widget_source_hidden(
 }
 
 void card_background_release_download_slot(CardBackgroundImageCtx *ctx);
-bool card_background_reveal_ready_widgets();
+bool card_background_reveal_ready_widgets(CardBackgroundImageCtx *changed = nullptr);
 void card_background_handle_download_error(CardBackgroundImageCtx *ctx);
 void card_background_schedule_cache_writes();
 void card_background_schedule_next_download(CardBackgroundImageCtx *finished_ctx);
@@ -297,7 +297,7 @@ void card_background_apply_downloaded(CardBackgroundImageCtx *ctx, bool cached) 
     lv_obj_move_background(binding.widget);
     if (binding.btn) lv_obj_invalidate(binding.btn);
   }
-  card_background_reveal_ready_widgets();
+  card_background_reveal_ready_widgets(ctx);
   notify_dashboard_content_changed();
   // Release the decoder through a short asynchronous handoff. This gives LVGL
   // a frame to paint the completed card without blocking on a forced refresh.
@@ -337,15 +337,13 @@ void card_background_schedule_cache_writes() {
   }, 75, nullptr);
 }
 
-bool card_background_reveal_ready_widgets() {
+bool card_background_reveal_ready_widgets(CardBackgroundImageCtx *changed) {
   lv_obj_t *page = card_background_active_page();
   if (!page) return false;
   if (lv_scr_act() != page) {
     lv_timer_t *&refresh_timer = card_background_final_refresh_timer();
     if (!refresh_timer) {
-      refresh_timer = lv_timer_create([](lv_timer_t *timer) {
-        lv_timer_del(timer);
-        card_background_final_refresh_timer() = nullptr;
+      refresh_timer = lv_timer_create([](lv_timer_t *) {
         card_background_reveal_ready_widgets();
       }, 50, nullptr);
     }
@@ -356,11 +354,17 @@ bool card_background_reveal_ready_widgets() {
   if (refresh_timer) {
     lv_timer_del(refresh_timer);
     refresh_timer = nullptr;
+    // Other images may have finished while the new page was hidden.
+    changed = nullptr;
   }
 
   bool revealed = false;
   auto &runtime = card_background_runtime();
-  for (size_t i = 0; i < runtime.controller.capacity(); ++i) {
+  // A completed decoder only affects its own bindings. A page becoming
+  // visible still needs to reveal all frames that are already ready.
+  const size_t first = changed ? static_cast<size_t>(card_background_context_index(changed)) : 0;
+  const size_t end = changed ? first + 1 : runtime.controller.capacity();
+  for (size_t i = first; i < end; ++i) {
     const auto &state = runtime.controller.resource(i);
     if (!state.active || !state.ready) continue;
     for (const auto &binding : runtime.contexts[i].bindings) {
@@ -394,7 +398,6 @@ void card_background_handle_download_error(CardBackgroundImageCtx *ctx) {
     if (!binding.active) continue;
     if (binding.widget) espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(binding.widget, true);
   }
-  card_background_reveal_ready_widgets();
 }
 
 void card_background_bind_callbacks(CardBackgroundImageCtx *ctx) {
@@ -486,7 +489,7 @@ void card_background_sync_binding_image(CardBackgroundImageCtx *ctx,
   if (state.width <= 0 || state.height <= 0) return;
   if (state.ready && ctx->image->get_url() == ctx->url) {
     card_background_set_widget_source_hidden(binding->widget, ctx->image);
-    card_background_reveal_ready_widgets();
+    card_background_reveal_ready_widgets(ctx);
   } else {
     card_background_request_download(ctx);
   }

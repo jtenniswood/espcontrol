@@ -3,6 +3,7 @@ import { WEB_UI_COLORS } from "../state/ui_tokens";
 import { previewThemeCss } from "../state/preview_theme";
 
 export function createWebStyles(dragAnimation: boolean): string {
+    const imageTextShadow = "text-shadow:0 1px rgba(0,0,0,.5),-1px 0 rgba(0,0,0,.3),1px 0 rgba(0,0,0,.3)";
     return ":root{" +
         "--bg:#1b1b1f;--surface:#202127;--surface2:#2e2e32;--border:#3c3f44;" +
         "--text:#dfdfd6;--text2:#98989f;--text3:#6a6a71;--accent:#5c73e7;--accent-hover:#a8b1ff;" +
@@ -124,8 +125,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-btn-has-bg .sp-btn-icon,.sp-btn-has-bg .sp-btn-label,.sp-btn-has-bg .sp-sensor-badge,.sp-btn-has-bg .sp-subpage-badge," +
         ".sp-btn-has-bg .sp-sensor-preview,.sp-btn-has-bg .sp-sensor-unit,.sp-btn-has-bg .sp-media-now-title,.sp-btn-has-bg .sp-media-now-artist," +
         ".sp-btn-has-bg .sp-weather-days,.sp-btn-has-bg .sp-weather-temperature-high,.sp-btn-has-bg .sp-weather-wind-speed,.sp-btn-has-bg .sp-rainfall-value{" +
-        "color:#fff;opacity:1;text-shadow:1px 2px rgba(0,0,0,.5),-1px 2px rgba(0,0,0,.16)," +
-        "3px 2px rgba(0,0,0,.16),1px 0 rgba(0,0,0,.16),1px 4px rgba(0,0,0,.16)}" +
+        "color:#fff;opacity:1;" + imageTextShadow + "}" +
         ".mdi.mdi-none{display:none!important}" +
         ".sp-btn:has(>.sp-btn-icon.mdi-none) .sp-btn-label{max-height:100%}" +
         ".sp-btn-icon{position:absolute;left:var(--btn-pad);top:var(--btn-pad);" +
@@ -485,7 +485,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         "display:flex;flex-direction:column;justify-content:space-between;padding:14px}" +
         ".sp-card-bg-preview-empty{background:linear-gradient(135deg,var(--surface2),var(--surface))}" +
         ".sp-card-bg-preview-icon,.sp-card-bg-preview-title{position:relative;z-index:1;color:#fff;" +
-        "filter:drop-shadow(0 2px 3px rgba(0,0,0,.72)) drop-shadow(0 0 8px rgba(0,0,0,.35))}" +
+        imageTextShadow + "}" +
         ".sp-card-bg-preview-icon{font-size:34px;line-height:1}" +
         ".sp-card-bg-preview-title{font-size:1rem;line-height:1.2;font-weight:500;display:-webkit-box;" +
         "-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-word}" +

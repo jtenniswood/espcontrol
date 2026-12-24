@@ -36,21 +36,41 @@ struct CardBackgroundImageCtx {
  struct Binding {lv_obj_t *btn=nullptr,*widget=nullptr;bool active=false;} bindings[CARD_BACKGROUND_IMAGE_MAX_BINDINGS];
 };
 struct State {bool active=true,ready=true;std::string id="image";int width=80,height=80;};
-struct Controller {int removals=0;void remove_binding(size_t){++removals;}} controller;
+State states[2];
+struct Controller {
+ int removals=0, visits=0;
+ void remove_binding(size_t){++removals;}
+ size_t capacity()const{return 2;}
+ const State& resource(size_t i){++visits;return states[i];}
+};
 struct GridConfig {};
-struct lv_timer_t {};
-void lv_timer_del(lv_timer_t *) {}
+struct lv_timer_t { void (*tick)(lv_timer_t *); } transition;
+int timers=0;
+lv_timer_t *lv_timer_create(void (*tick)(lv_timer_t *),int,void *){++timers;transition.tick=tick;return &transition;}
+void lv_timer_del(lv_timer_t *) {--timers;}
 struct CardBackgroundRuntimeState {
  std::shared_ptr<uint8_t> callback_lifetime=std::make_shared<uint8_t>(0);
+ Controller controller;
  CardBackgroundImageCtx contexts[2];
  lv_timer_t *final_refresh_timer=nullptr,*cache_write_timer=nullptr,*next_download_timer=nullptr;
 } runtime;
-State states[2];
+lv_obj_t *active_page=nullptr,*visible_page=nullptr;
+lv_obj_t *card_background_active_page(){return active_page;}
+lv_obj_t *lv_scr_act(){return visible_page;}
+lv_timer_t *&card_background_final_refresh_timer(){return runtime.final_refresh_timer;}
+bool card_background_widget_on_page(lv_obj_t *btn,lv_obj_t *page){return btn==page;}
+void lv_obj_invalidate(lv_obj_t *){}
+constexpr int LV_OBJ_FLAG_HIDDEN=8;
+namespace espcontrol::lvgl_flags {
+ template<int> bool is_set(lv_obj_t *obj){return obj->hidden;}
+ template<int> void set(lv_obj_t *obj,bool value){obj->hidden=value;}
+}
+inline bool card_background_reveal_ready_widgets(CardBackgroundImageCtx *changed=nullptr);
 CardBackgroundRuntimeState &card_background_runtime(){return runtime;}
 CardBackgroundImageCtx *card_background_image_contexts(){return runtime.contexts;}
 int card_background_context_index(CardBackgroundImageCtx *ctx){return ctx-runtime.contexts;}
 State &card_background_state(CardBackgroundImageCtx *ctx){return states[card_background_context_index(ctx)];}
-Controller &card_background_controller(){return controller;}
+Controller &card_background_controller(){return runtime.controller;}
 CardBackgroundImageCtx *target=nullptr;
 CardBackgroundImageCtx *acquire_card_background_image_context(const GridConfig &,const std::string &,int,int){return target;}
 CardBackgroundImageCtx::Binding *card_background_add_binding(CardBackgroundImageCtx *ctx,lv_obj_t *btn,lv_obj_t *widget){
@@ -72,12 +92,31 @@ void card_background_handle_download_error(CardBackgroundImageCtx *){++failed;}
 '''
 text = (root / 'components/espcontrol/card_background_rendering.cpp').read_text()
 text = re.sub(r'^(bool|void) (card_background_|refresh_card_background_image)', r'inline \1 \2', text, flags=re.M)
-for name in ('card_background_detach_widget', 'card_background_runtime_shutdown', 'card_background_bind_callbacks', 'card_background_move_binding_to_size', 'refresh_card_background_image'):
+for name in ('card_background_detach_widget', 'card_background_runtime_shutdown', 'card_background_bind_callbacks', 'card_background_move_binding_to_size', 'refresh_card_background_image', 'card_background_reveal_ready_widgets'):
     line, code = definition(text, name)
     source += f'\n#line {line} "card_background_rendering.cpp"\n{code}\n'
 source += r'''
 int main(){
  GridConfig config;
+ {
+  lv_obj_t page,other,left,right,shared,offscreen;
+  active_page=visible_page=&page;
+  left.hidden=right.hidden=shared.hidden=offscreen.hidden=true;
+  runtime.contexts[0].bindings[0]={&page,&left,true};
+  runtime.contexts[0].bindings[1]={&page,&shared,true};
+  runtime.contexts[1].bindings[0]={&page,&right,true};
+  runtime.contexts[1].bindings[1]={&other,&offscreen,true};
+  assert(card_background_reveal_ready_widgets(&runtime.contexts[0]));
+  assert(runtime.controller.visits==1 && !left.hidden && !shared.hidden && right.hidden);
+  visible_page=&other;left.hidden=true;
+  assert(!card_background_reveal_ready_widgets(&runtime.contexts[1]));
+  transition.tick(&transition);transition.tick(&transition);
+  assert(timers==1 && left.hidden && right.hidden);
+  visible_page=&page;
+  assert(card_background_reveal_ready_widgets(&runtime.contexts[0]));
+  assert(!left.hidden && !right.hidden && offscreen.hidden && timers==0);
+  assert(runtime.controller.visits==3);
+ }
  {
   runtime=CardBackgroundRuntimeState{};states[0]=State{};states[1].active=false;
   Image image;lv_obj_t first,second,left,right;

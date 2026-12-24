@@ -11726,6 +11726,7 @@ async function assertImageLibrarySettings(browser, testCase) {
   const nativeState = nativeConfigState(testCase.slug);
   nativeState.document.buttons[1] = "light.kitchen;Kitchen;Auto;Auto;;;;;bg_image=library-image";
   let images = [{ id: "library-image", name: "Living room", size: 1024 }];
+  let uploadedJpeg;
   let mode = "ready";
   let renameFails = false;
   let holdRename = false;
@@ -11753,7 +11754,8 @@ async function assertImageLibrarySettings(browser, testCase) {
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
       } else if (method === "POST") {
         assert.strictEqual(request.headers()['content-type'], 'image/jpeg');
-        assert(request.postDataBuffer().length > 0);
+        uploadedJpeg = request.postDataBuffer();
+        assert(uploadedJpeg.length > 0 && uploadedJpeg.length <= 45 * 1024);
         const image = { id: "uploaded-image", name: "uploaded-image", size: request.postDataBuffer().length };
         images.push(image);
         await route.fulfill({ contentType: "application/json", body: JSON.stringify(image) });
@@ -11804,6 +11806,7 @@ async function assertImageLibrarySettings(browser, testCase) {
 
     await row.scrollIntoViewIfNeeded();
     await row.locator('img').evaluate(image => image.decode());
+    const decodedThumbnail = await row.locator('img').elementHandle();
     const originalName = await row.locator('.sp-image-library-name').textContent();
     await row.locator('.sp-image-library-name').evaluate(el => { el.textContent = '00000000-1111-4222-8333-444444444444'; });
     const bounds = () => row.evaluate(el => {
@@ -11897,10 +11900,23 @@ async function assertImageLibrarySettings(browser, testCase) {
     await row.waitFor({ state: 'visible' });
     assert(await row.getByRole('button', { name: 'Rename', exact: true }).evaluate(el => document.activeElement === el), 'save restores focus to the refreshed row');
     assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'renaming keeps the card reference stable');
+    assert(await row.locator('img').evaluate((image, original) => image === original && image.complete, decodedThumbnail),
+      'renaming preserves the decoded thumbnail');
     await library.locator('input[type="file"]').setInputFiles({
       name: 'test.png', mimeType: 'image/png', buffer: await page.screenshot(),
     });
     await library.getByRole('group', { name: 'uploaded-image', exact: true }).waitFor({ state: 'visible' });
+    const size = Math.max(...readManifest().devices[testCase.slug].public.resolution.split(' x ').map(Number)) > 480 ? 256 : 200;
+    const dimensions = await page.evaluate(async url => {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return [image.naturalWidth, image.naturalHeight];
+    }, 'data:image/jpeg;base64,' + uploadedJpeg.toString('base64'));
+    assert.deepStrictEqual(dimensions, [size, size], 'uploaded JPEG matches the display profile');
+    assert(await row.locator('img').evaluate((image, original) => image === original, decodedThumbnail),
+      'upload keeps existing decoded thumbnails');
+    await decodedThumbnail.dispose();
     assert(nativeState.document.buttons[1].includes('bg_image=library-image'), 'library uploads do not reassign existing cards');
     await row.getByRole('button', { name: 'Delete image', exact: true }).waitFor({ state: 'visible' });
     page.once('dialog', dialog => dialog.dismiss());
@@ -12123,7 +12139,7 @@ async function assertAllImageCardText(browser, testCase) {
               assert.strictEqual(style.color, 'rgb(255, 255, 255)', item.name + ' ' + style.className);
               assert.strictEqual(style.opacity, '1', item.name + ' ' + style.className);
               const shadowLayers = style.shadow.match(/rgba?\(/g) || [];
-              assert.strictEqual(shadowLayers.length, 5, item.name + ' ' + style.className);
+              assert.strictEqual(shadowLayers.length, 3, item.name + ' ' + style.className);
             } else assert.strictEqual(style.shadow, 'none', item.name + ' preserves solid-card styling');
           }
         }

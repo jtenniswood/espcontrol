@@ -27,9 +27,10 @@ describe("browserless application contracts", () => {
   const { createConfigConfirmationOptionsFeature } = loadTypescriptTest("src/webserver/application/config_confirmation_options.ts");
 
   test("plans clipboard transfers", () => {
-  runClipboardFeatureTests();
-  runCardImagesFeatureTests();
+    runClipboardFeatureTests();
   });
+
+  test("uploads and restores card images", runCardImagesFeatureTests);
 
   test("owns browser composition and compatibility layout state", () => {
     runApplicationContextTests();
