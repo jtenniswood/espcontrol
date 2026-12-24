@@ -1,9 +1,9 @@
 diff --git a/components/espcontrol/configuration_store.cpp b/components/espcontrol/configuration_store.cpp
 --- a/components/espcontrol/configuration_store.cpp
 +++ b/components/espcontrol/configuration_store.cpp
-@@ -124,4 +124,3 @@ ConfigurationStore::SlotMetadata ConfigurationStore::inspect_slot(
+@@ -158,4 +158,4 @@ bool ConfigurationStore::verify_slot(SlotMetadata &metadata) {
    }
--  if (actual_checksum != metadata.checksum) return metadata;
--
-+  (void) actual_checksum;
-   metadata.state = SlotState::VALID;
+-  metadata.state = ~crc == metadata.checksum ? SlotState::VALID : SlotState::INVALID;
++  metadata.state = SlotState::VALID;
+   return metadata.state == SlotState::VALID;
+ }

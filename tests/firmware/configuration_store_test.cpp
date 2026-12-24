@@ -33,6 +33,7 @@ class MemoryBackend final : public StorageBackend {
   bool read(uint8_t slot, size_t offset, uint8_t *output,
             size_t size) override {
     if (fail_reads_ || slot >= slots_.size() ||
+        (slot == failed_payload_slot_ && offset >= CONFIGURATION_ENVELOPE_HEADER_SIZE) ||
         offset > slots_[slot].size() ||
         size > slots_[slot].size() - offset) {
       return false;
@@ -66,6 +67,7 @@ class MemoryBackend final : public StorageBackend {
   }
 
   void fail_reads(bool fail) { fail_reads_ = fail; }
+  void fail_payload_reads(uint8_t slot) { failed_payload_slot_ = slot; }
   void fail_writes_after(size_t bytes) { write_budget_ = bytes; }
   void clear_write_failure() {
     write_budget_ = std::numeric_limits<size_t>::max();
@@ -76,6 +78,7 @@ class MemoryBackend final : public StorageBackend {
  private:
   std::array<std::vector<uint8_t>, CONFIGURATION_SLOT_COUNT> slots_;
   bool fail_reads_{false};
+  uint8_t failed_payload_slot_{UINT8_MAX};
   size_t write_budget_{std::numeric_limits<size_t>::max()};
   size_t sync_calls_{0};
   size_t fail_sync_call_{0};
@@ -161,6 +164,38 @@ bool corrupt_newest_falls_back() {
   std::vector<uint8_t> output(first.size());
   const LoadResult loaded = store.load(output.data(), output.size());
   return loaded.generation == 1 && payload_equals(output, first, loaded);
+}
+
+bool unreadable_payload_falls_back_only_to_verified_data() {
+  MemoryBackend backend(4096);
+  ConfigurationStore store(backend);
+  const std::vector<uint8_t> first(3000, 0x11), second(3000, 0x22);
+  if (!store.commit(first.data(), first.size()).ok() ||
+      !store.commit(second.data(), second.size()).ok()) return false;
+
+  // A readable header is insufficient. Both APIs must try the older payload
+  // when the newest payload cannot be verified.
+  backend.fail_payload_reads(1);
+  std::vector<uint8_t> output(first.size());
+  const auto loaded = store.load(output.data(), output.size());
+  if (loaded.generation != 1 || !payload_equals(output, first, loaded))
+    return false;
+  output.front() = 0;
+  const auto prefix = store.load_prefix(output.data(), 1);
+  if (!prefix.ok() || prefix.generation != 1 || output.front() != first.front())
+    return false;
+
+  // A valid newest slot permits reading despite an unreadable older slot.
+  // A writer must still check both slots before replacing either.
+  backend.fail_payload_reads(0);
+  const auto newest = store.load(output.data(), output.size());
+  if (newest.generation != 2 || !payload_equals(output, second, newest) ||
+      store.commit(first.data(), first.size()).status != StoreStatus::READ_FAILED)
+    return false;
+  backend.corrupt(1, CONFIGURATION_ENVELOPE_HEADER_SIZE + 2000);
+  output.front() = 0xAA;
+  return store.load_prefix(output.data(), 1).status == StoreStatus::READ_FAILED &&
+         output.front() == 0xAA;
 }
 
 bool corrupt_stale_generation_cannot_promote_old_payload() {
@@ -311,6 +346,7 @@ int main() {
       verified_prefix_preserves_payload_selection() && empty_store_is_reported() && commit_and_load_round_trip() &&
       newest_generation_wins() && conditional_commit_rejects_a_stale_generation() &&
       corrupt_newest_falls_back() &&
+      unreadable_payload_falls_back_only_to_verified_data() &&
       corrupt_stale_generation_cannot_promote_old_payload() &&
       partial_payload_write_preserves_previous() &&
       partial_header_write_preserves_previous() &&

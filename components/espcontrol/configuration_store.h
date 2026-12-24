@@ -92,20 +92,21 @@ class ConfigurationStore {
   size_t maximum_payload_size() const;
 
  private:
-  enum class SlotState : uint8_t { VALID, INVALID, IO_ERROR };
+  enum class SlotState : uint8_t { UNVERIFIED, VALID, INVALID, IO_ERROR };
 
   struct SlotMetadata {
     SlotState state{SlotState::INVALID};
+    uint8_t slot{UINT8_MAX};
     uint32_t generation{0};
     uint32_t checksum{0};
+    uint32_t header_crc{0};
     size_t payload_size{0};
-    uint8_t slot{UINT8_MAX};
   };
 
   LoadResult load_internal(uint8_t *output, size_t capacity, bool prefix);
+  SlotMetadata read_slot_header(uint8_t slot);
+  bool verify_slot(SlotMetadata &metadata);
   SlotMetadata inspect_slot(uint8_t slot);
-  bool checksum_slot_payload(uint8_t slot, const uint8_t *header,
-                             size_t payload_size, uint32_t *checksum);
   CommitResult commit_internal(bool enforce_generation,
                                uint32_t expected_generation,
                                const uint8_t *payload, size_t payload_size);

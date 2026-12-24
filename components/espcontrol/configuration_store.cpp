@@ -107,29 +107,7 @@ bool ConfigurationStore::generation_is_newer(uint32_t candidate,
   return static_cast<int32_t>(candidate - reference) > 0;
 }
 
-bool ConfigurationStore::checksum_slot_payload(uint8_t slot,
-                                               const uint8_t *header,
-                                               size_t payload_size,
-                                               uint32_t *result) {
-  std::array<uint8_t, CONFIGURATION_IO_WINDOW_BYTES> buffer{};
-  uint32_t crc = checksum_update(
-      0xFFFFFFFFU, header + VERSION_OFFSET,
-      CHECKSUM_OFFSET - VERSION_OFFSET);
-  size_t offset = 0;
-  while (offset < payload_size) {
-    const size_t chunk = std::min(buffer.size(), payload_size - offset);
-    if (!backend_.read(slot, CONFIGURATION_ENVELOPE_HEADER_SIZE + offset,
-                       buffer.data(), chunk)) {
-      return false;
-    }
-    crc = checksum_update(crc, buffer.data(), chunk);
-    offset += chunk;
-  }
-  *result = ~crc;
-  return true;
-}
-
-ConfigurationStore::SlotMetadata ConfigurationStore::inspect_slot(
+ConfigurationStore::SlotMetadata ConfigurationStore::read_slot_header(
     uint8_t slot) {
   SlotMetadata metadata;
   metadata.slot = slot;
@@ -157,15 +135,34 @@ ConfigurationStore::SlotMetadata ConfigurationStore::inspect_slot(
   metadata.checksum = read_u32(header.data() + CHECKSUM_OFFSET);
   if (metadata.payload_size > maximum_payload_size()) return metadata;
 
-  uint32_t actual_checksum = 0;
-  if (!checksum_slot_payload(slot, header.data(), metadata.payload_size,
-                             &actual_checksum)) {
-    metadata.state = SlotState::IO_ERROR;
-    return metadata;
-  }
-  if (actual_checksum != metadata.checksum) return metadata;
+  metadata.header_crc = checksum_update(0xFFFFFFFFU, header.data() + VERSION_OFFSET,
+                                        CHECKSUM_OFFSET - VERSION_OFFSET);
+  metadata.state = SlotState::UNVERIFIED;
+  return metadata;
+}
 
-  metadata.state = SlotState::VALID;
+bool ConfigurationStore::verify_slot(SlotMetadata &metadata) {
+  if (metadata.state != SlotState::UNVERIFIED) return false;
+  std::array<uint8_t, CONFIGURATION_IO_WINDOW_BYTES> buffer{};
+  uint32_t crc = metadata.header_crc;
+  size_t offset = 0;
+  while (offset < metadata.payload_size) {
+    const size_t chunk = std::min(buffer.size(), metadata.payload_size - offset);
+    if (!backend_.read(metadata.slot, CONFIGURATION_ENVELOPE_HEADER_SIZE + offset,
+                       buffer.data(), chunk)) {
+      metadata.state = SlotState::IO_ERROR;
+      return false;
+    }
+    crc = checksum_update(crc, buffer.data(), chunk);
+    offset += chunk;
+  }
+  metadata.state = ~crc == metadata.checksum ? SlotState::VALID : SlotState::INVALID;
+  return metadata.state == SlotState::VALID;
+}
+
+ConfigurationStore::SlotMetadata ConfigurationStore::inspect_slot(uint8_t slot) {
+  auto metadata = read_slot_header(slot);
+  verify_slot(metadata);
   return metadata;
 }
 
@@ -183,17 +180,18 @@ LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capa
   StorageOperation operation(backend_);
   if (!operation.ready())
     return {operation.failure()};
-  const SlotMetadata first = inspect_slot(0);
-  const SlotMetadata second = inspect_slot(1);
+  // The header generation only sets the verification order. Check the full
+  // payload even for a prefix read, falling back on corruption or read errors.
+  // Commits still inspect both slots before choosing which one to overwrite.
+  auto first = read_slot_header(0);
+  auto second = read_slot_header(1);
+  if (generation_is_newer(second.generation, first.generation))
+    std::swap(first, second);
 
   const SlotMetadata *selected = nullptr;
-  if (first.state == SlotState::VALID && second.state == SlotState::VALID) {
-    selected = generation_is_newer(second.generation, first.generation)
-                   ? &second
-                   : &first;
-  } else if (first.state == SlotState::VALID) {
+  if (verify_slot(first)) {
     selected = &first;
-  } else if (second.state == SlotState::VALID) {
+  } else if (verify_slot(second)) {
     selected = &second;
   }
 
