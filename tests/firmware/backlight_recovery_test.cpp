@@ -95,10 +95,24 @@ struct Fixture {
     // Extracted from backlight_apply_brightness, not a copy of its policy.
 #include "backlight_brightness_adapter.inc"
   }
+
+  void wake_at(float brightness) {
+    struct { float state; } schedule_wake_brightness{brightness};
+    float pct;
+#include "backlight_wake_brightness.inc"
+    apply_brightness(pct);
+  }
 };
 
 int main() {
   using namespace espcontrol;
+  // A temporary night wake must honour the full slider range, including 1–9%.
+  for (int pct = 1; pct <= 100; ++pct) {
+    Fixture fixture;
+    fixture.force_off();
+    fixture.wake_at(pct);
+    CHECK(fixture.display_backlight.physical_level == pct / 100.0f);
+  }
   // Both immediate scheduled sleep and automatic fade-to-black must publish
   // OFF once, preserve the remembered brightness, and publish ON on wake.
   for (bool fade_out : {false, true}) {
