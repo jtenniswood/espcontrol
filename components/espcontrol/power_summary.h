@@ -14,7 +14,7 @@ inline uint8_t summary_index(std::string_view key) {
 inline uint32_t accent(uint8_t index, bool dark) {
   constexpr uint32_t night[] = {0xFFB74D,0xB9AAFF,0x72B9FF,0x5FD4BD,0xFF98B9,0x95DA80,0x95DA80,0x55D5EF,0xFF956E};
   constexpr uint32_t day[] = {0xAB5900,0x6647BC,0x226DAE,0x007764,0xAE3563,0x397327,0x397327,0x00758A,0xAE4019};
-  return (dark ? night : day)[index < 9 ? index : HOME];
+  return (dark ? night : day)[index < 9 ? index : static_cast<uint8_t>(HOME)];
 }
 
 inline const char *format_watts(Reading r, char *text, size_t size) {
