@@ -166,6 +166,31 @@ bool corrupt_newest_falls_back() {
   return loaded.generation == 1 && payload_equals(output, first, loaded);
 }
 
+bool scratch_load_honors_capacity_and_retries_a_shorter_winner() {
+  MemoryBackend backend(4096);
+  ConfigurationStore store(backend);
+  const std::vector<uint8_t> first(1025, 0x11), second(3000, 0x22);
+  if (!store.commit(first.data(), first.size()).ok() ||
+      !store.commit(second.data(), second.size()).ok()) return false;
+  std::vector<uint8_t> scratch(second.size() + 1, 0xAA);
+  const auto small = store.load_into_scratch(scratch.data(), first.size());
+  if (small.status != StoreStatus::BUFFER_TOO_SMALL || small.generation != 2 ||
+      small.payload_size != second.size() || scratch[first.size()] != 0xAA ||
+      store.load_into_scratch(nullptr, second.size()).status != StoreStatus::INVALID_ARGUMENT)
+    return false;
+
+  // The bad last byte must disqualify the entire newer value even if it
+  // does not fit. A failed larger candidate must not leak into the winner.
+  backend.corrupt(1, CONFIGURATION_ENVELOPE_HEADER_SIZE + second.size() - 1);
+  for (size_t capacity : {first.size(), second.size()}) {
+    std::fill(scratch.begin(), scratch.end(), 0xAA);
+    const auto loaded = store.load_into_scratch(scratch.data(), capacity);
+    if (!payload_equals(scratch, first, loaded) || loaded.generation != 1 ||
+        scratch[capacity] != 0xAA) return false;
+  }
+  return true;
+}
+
 bool unreadable_payload_falls_back_only_to_verified_data() {
   MemoryBackend backend(4096);
   ConfigurationStore store(backend);
@@ -346,6 +371,7 @@ int main() {
       verified_prefix_preserves_payload_selection() && empty_store_is_reported() && commit_and_load_round_trip() &&
       newest_generation_wins() && conditional_commit_rejects_a_stale_generation() &&
       corrupt_newest_falls_back() &&
+      scratch_load_honors_capacity_and_retries_a_shorter_winner() &&
       unreadable_payload_falls_back_only_to_verified_data() &&
       corrupt_stale_generation_cannot_promote_old_payload() &&
       partial_payload_write_preserves_previous() &&

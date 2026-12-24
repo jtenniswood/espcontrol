@@ -141,19 +141,20 @@ ConfigurationStore::SlotMetadata ConfigurationStore::read_slot_header(
   return metadata;
 }
 
-bool ConfigurationStore::verify_slot(SlotMetadata &metadata) {
+bool ConfigurationStore::verify_slot(SlotMetadata &metadata, uint8_t *scratch) {
   if (metadata.state != SlotState::UNVERIFIED) return false;
   std::array<uint8_t, CONFIGURATION_IO_WINDOW_BYTES> buffer{};
   uint32_t crc = metadata.header_crc;
   size_t offset = 0;
   while (offset < metadata.payload_size) {
     const size_t chunk = std::min(buffer.size(), metadata.payload_size - offset);
+    auto *window = scratch ? scratch + offset : buffer.data();
     if (!backend_.read(metadata.slot, CONFIGURATION_ENVELOPE_HEADER_SIZE + offset,
-                       buffer.data(), chunk)) {
+                       window, chunk)) {
       metadata.state = SlotState::IO_ERROR;
       return false;
     }
-    crc = checksum_update(crc, buffer.data(), chunk);
+    crc = checksum_update(crc, window, chunk);
     offset += chunk;
   }
   metadata.state = ~crc == metadata.checksum ? SlotState::VALID : SlotState::INVALID;
@@ -168,14 +169,18 @@ ConfigurationStore::SlotMetadata ConfigurationStore::inspect_slot(uint8_t slot) 
 
 LoadResult ConfigurationStore::load(uint8_t *output,
                                     size_t output_capacity) {
-  return load_internal(output, output_capacity, false);
+  return load_internal(output, output_capacity, LoadMode::FULL);
+}
+
+LoadResult ConfigurationStore::load_into_scratch(uint8_t *scratch, size_t capacity) {
+  return load_internal(scratch, capacity, LoadMode::SCRATCH);
 }
 
 LoadResult ConfigurationStore::load_prefix(uint8_t *output, size_t capacity) {
-  return load_internal(output, capacity, true);
+  return load_internal(output, capacity, LoadMode::PREFIX);
 }
 
-LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capacity, bool prefix) {
+LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capacity, LoadMode mode) {
   CommitLockGuard lock(commit_lock_);
   StorageOperation operation(backend_);
   if (!operation.ready())
@@ -188,10 +193,16 @@ LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capa
   if (generation_is_newer(second.generation, first.generation))
     std::swap(first, second);
 
+  // An oversized candidate still needs checking. A valid one must report its
+  // required size, while an invalid one may have a smaller, valid fallback.
+  const auto verify = [&](SlotMetadata &slot) {
+    const bool fits = mode == LoadMode::SCRATCH && slot.payload_size <= output_capacity;
+    return verify_slot(slot, fits ? output : nullptr);
+  };
   const SlotMetadata *selected = nullptr;
-  if (verify_slot(first)) {
+  if (verify(first)) {
     selected = &first;
-  } else if (verify_slot(second)) {
+  } else if (verify(second)) {
     selected = &second;
   }
 
@@ -201,15 +212,18 @@ LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capa
     return {read_failed ? StoreStatus::READ_FAILED : StoreStatus::EMPTY};
   }
 
-  if (!prefix && selected->payload_size > output_capacity) {
+  if (mode != LoadMode::PREFIX && selected->payload_size > output_capacity) {
     return {StoreStatus::BUFFER_TOO_SMALL, selected->generation,
             selected->payload_size, selected->slot};
   }
-  const size_t copied = prefix ? std::min(selected->payload_size, output_capacity) : selected->payload_size;
+  const size_t copied = std::min(selected->payload_size, output_capacity);
   if (copied > 0 && output == nullptr) {
     return {StoreStatus::INVALID_ARGUMENT, selected->generation,
             selected->payload_size, selected->slot};
   }
+  const LoadResult loaded{StoreStatus::OK, selected->generation,
+                          selected->payload_size, selected->slot};
+  if (mode == LoadMode::SCRATCH) return loaded;
   for (size_t offset = 0; offset < copied;) {
     const size_t size = std::min(CONFIGURATION_IO_WINDOW_BYTES,
                                  copied - offset);
@@ -221,8 +235,7 @@ LoadResult ConfigurationStore::load_internal(uint8_t *output, size_t output_capa
     offset += size;
   }
 
-  return {StoreStatus::OK, selected->generation, selected->payload_size,
-          selected->slot};
+  return loaded;
 }
 
 CommitResult ConfigurationStore::commit(const uint8_t *payload,

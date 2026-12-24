@@ -413,6 +413,11 @@ void bounded_partition_read_transactions() {
     assert(full.ok() && full.generation == generation);
     assert(output == payload);
     const auto full_reads = fixture::read_calls;
+    std::fill(output.begin(), output.end(), 0);
+    fixture::read_calls = 0;
+    const auto staged = store.load_into_scratch(output.data(), output.size());
+    assert(staged.ok() && staged.generation == generation && output == payload);
+    const auto staging_reads = fixture::read_calls;
     fixture::read_calls = 0;
     std::array<uint8_t, 8> prefix{};
     const auto loaded = store.load_prefix(prefix.data(), prefix.size());
@@ -421,11 +426,12 @@ void bounded_partition_read_transactions() {
     assert(std::equal(prefix.begin(), prefix.end(), payload.begin()));
     assert(allocations == before && live_bytes == 0);
     // Each range reads a marker and its data. Read both headers, then verify
-    // 40 windows and copy 40 windows (one for a prefix) from the winner.
+    // 40 windows from the winner. Private staging needs no second pass.
     std::cout << "40KiB slot " << unsigned(loaded.slot) << " flash reads: "
-              << full_reads << " full, " << fixture::read_calls << " prefix"
+              << full_reads << " full, " << staging_reads << " staged, "
+              << fixture::read_calls << " prefix"
               << std::endl;
-    assert(full_reads <= 164 && fixture::read_calls <= 86);
+    assert(full_reads <= 164 && staging_reads <= 84 && fixture::read_calls <= 86);
   }
 }
 } // namespace
