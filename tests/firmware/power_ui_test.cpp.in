@@ -396,6 +396,8 @@ int main() {
     assert(ui.soc->mode==LV_LABEL_LONG_CLIP);
     assert(ui.values[3]->text=="-500 W"); // normalized polarity is visible as well as caption
     assert(ui.details[3]->text=="Charging");
+    assert(ui.detail_rows[0]->flags & LV_OBJ_FLAG_HIDDEN);
+    assert(ui.detail_rows[1]->flags & LV_OBJ_FLAG_HIDDEN);
     // Hardware regression: labels must not inherit dashboard/diagram/area draw
     // frames. Assert the actual production parent chain and resolved bounds.
     lv_area_t path_bounds;lv_obj_get_coords(ui.area,&path_bounds);
