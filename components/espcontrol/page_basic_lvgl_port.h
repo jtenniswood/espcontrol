@@ -1218,6 +1218,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     if(s.cell.back){value.label=s.back.custom_label.empty()?theme_.back_label:s.back.custom_label;definition.custom_off=s.back.custom_color;definition.off_color=s.back.background_color;}
     else {
       definition = s.definition->definition;
+      if (definition.kind == BasicCardKind::POWER) definition.power.compact = s.cell.column_span == 1;
       value = read_basic_card(
           definition, {token.configuration, token.card}, state_, s.cell.column_span > 1 ? 2 : 1,
           theme_.temperature_unit, theme_.translate, media_, local_, relay_, fan_status_, percent_slider_,

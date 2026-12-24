@@ -2844,6 +2844,48 @@ void maximum_climate_cache_replacements() {
   }
 }
 
+void shared_power_summaries() {
+  const auto &profile = DEVICE_UI_PROFILES[8];
+  Document doc(profile);
+  PanelConfigWriter writer(doc.bytes.data(),doc.bytes.size());
+  assert(writer.begin()==PanelConfigStatus::OK);
+  assert(writer.append_device_profile(reinterpret_cast<const uint8_t*>(profile.device_profile),std::strlen(profile.device_profile))==PanelConfigStatus::OK);
+  const char *ids[] = {"home","solar","grid","battery","cost","self","carbon","water","gas"};
+  const char *labels[] = {"Home","Solar","Grid","Battery","Energy cost","Self-sufficiency","Low-carbon","Water","Gas"};
+  for(int i=0;i<9;++i) {
+    const std::string row=std::string(";")+labels[i]+";Auto;Auto;;;power;;energy_entity=sensor.panel_energy_dashboard,summary="+ids[i];
+    assert(writer.append_button(i+1,reinterpret_cast<const uint8_t*>(row.data()),row.size())==PanelConfigStatus::OK);
+  }
+  const std::string order="1,2,3,4,5,6,7,8,9";
+  assert(writer.append_setting(reinterpret_cast<const uint8_t*>("button_order"),12,reinterpret_cast<const uint8_t*>(order.data()),order.size())==PanelConfigStatus::OK);
+  assert(writer.finish(&doc.size)==PanelConfigStatus::OK);
+  Harness h(false,true);
+  h.apply(doc);
+  const auto channels = coordinator.entries.size();
+  const auto count = objects(h.root);
+  coordinator.report("sensor.panel_energy_dashboard","energy_live","1,3280,1620,-1160,-500,72,15");
+  coordinator.report("sensor.panel_energy_dashboard","energy_today","1,13.5,34.7,0.768,15.1,10.5,3.2,94,0.762,277,1.82");
+  coordinator.report("sensor.panel_energy_dashboard","energy_week","1,21.2,18.5,14,23,16,32,19,12.5,16.7,16.4,9,24.5,13.5,34.7");
+  coordinator.report("sensor.panel_energy_dashboard","energy_cost","1,GBP,2.40,0.93,1.80,1.96");
+  h.scene->loop();
+  h.scene->loop();
+  assert(channels == 4);
+  const char *numbers[] = {"1.62","3.28","1.16","72","1.47","94","0.76","277","1.82"};
+  const char *units[] = {"kW","kW","kW","%","GBP","%","kWh","L","m³"};
+  for (size_t i=0; i<9; ++i) {
+    auto &widget = h.widgets[i];
+    assert(std::string_view(lv_label_get_text(widget.value)) == numbers[i]);
+    assert(std::string_view(lv_label_get_text(widget.unit)) == units[i]);
+    click(widget.button);
+    h.scene->loop();
+    assert(PageNativeModalBank::instance->runtime().token().kind==ControlModalKind::POWER_FLOW);
+    static_cast<ApplicationSceneNavigation &>(*h.scene).close_modal();
+    h.scene->loop();
+    h.scene->loop();
+    assert(coordinator.entries.size()==channels && objects(h.root)==count);
+  }
+}
+
 void power_card_modal_routing() {
   Document doc(DEVICE_UI_PROFILES[8], "sensor.home;Home;Auto;Auto;;;power;;grid_entity=sensor.net,exclude_solar,exclude_battery");
   Harness h;
@@ -2892,6 +2934,7 @@ int main(int argc,char** argv) {
   native_dispatch_safe=[] { return lv_is_initialized() && !page_lvgl_dispatching() && !modal_callback_dispatching(); };
   if(power) {
     power_card_modal_routing();
+    shared_power_summaries();
   } else if(light_sliders) {
     slider_input();
     slider_background_hit_testing();
