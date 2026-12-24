@@ -159,6 +159,10 @@ void profile(const DeviceUiLimits &limits) {
     auto result=read_basic_card(card,{17,0},graph);
     assert(allocations==before);
     assert(std::string_view(result.number)==example.number && result.unit==example.unit);
+    subs.send("sensor.energy","energy_live","1,,,,,,15");
+    auto daily=read_basic_card(card,{17,0},graph);
+    if (std::string_view(example.summary)=="home") assert(daily.unit=="kWh" && std::string_view(daily.number)=="13.00");
+    if (std::string_view(example.summary)=="grid") assert(daily.unit=="kWh" && daily.supporting_text()=="Imported today");
     ++subs.generation;
     assert(std::string_view(read_basic_card(card,{17,0},graph).number)=="--");
   }
