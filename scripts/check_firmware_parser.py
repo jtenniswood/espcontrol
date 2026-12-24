@@ -126,7 +126,6 @@ constexpr int LV_PART_MAIN = 0;
 constexpr int LV_STATE_CHECKED = 1;
 constexpr int LV_STATE_PRESSED = 2;
 constexpr int LV_STATE_DEFAULT = 0;
-constexpr int LV_STATE_DISABLED = 4;
 constexpr int LV_LABEL_LONG_WRAP = 0;
 constexpr int LV_LABEL_LONG_CLIP = 1;
 constexpr int LV_TEXT_ALIGN_LEFT = 0;
@@ -140,15 +139,21 @@ constexpr int LV_ALIGN_BOTTOM_LEFT = 0;
 [[maybe_unused]] constexpr int LV_ALIGN_BOTTOM_RIGHT = 1;
 constexpr int LV_GRID_ALIGN_START = 0;
 constexpr int LV_GRID_ALIGN_STRETCH = 1;
-constexpr int LV_OPA_COVER = 255;
-constexpr int LV_OPA_50 = 128;
-constexpr int LV_OBJ_FLAG_CLICKABLE = 1;
 constexpr int LV_OBJ_FLAG_HIDDEN = 2;
 constexpr int LV_OBJ_FLAG_USER_2 = 4;
 constexpr int LV_GRAD_DIR_HOR = 1;
 inline int lv_color_hex(uint32_t value) { return static_cast<int>(value); }
 inline int lv_pct(int value) { return value; }
 inline lv_obj_t *lv_scr_act() { return lv_active_screen; }
+// backlight.h includes the clock overlay helper. Only the native LVGL
+// tests draw it, so the standalone parser needs declarations only.
+struct lv_area_t;
+enum class lv_result_t : uint8_t;
+lv_obj_t *lv_screen_active();
+lv_disp_t *lv_obj_get_display(const lv_obj_t *);
+uint32_t lv_obj_get_child_count(const lv_obj_t *);
+lv_result_t lv_obj_invalidate(const lv_obj_t *);
+lv_result_t lv_inv_area(lv_disp_t *, const lv_area_t *);
 inline void lv_obj_set_style_transform_scale_x(lv_obj_t *obj, int scale, int) {
   if (obj) obj->transform_scale_x = scale;
 }
@@ -1114,6 +1119,10 @@ def main() -> int:
         shutil.copy2(CLOCK_BAR_HEADER, tmp_path / "clock_bar.h")
         shutil.copy2(CLOCK_BAR_HEADER.with_name("p4_dashboard_wake.h"), tmp_path / "p4_dashboard_wake.h")
         shutil.copy2(BACKLIGHT_HEADER, tmp_path / "backlight.h")
+        shutil.copy2(BACKLIGHT_HEADER.with_name("clock_screen_cover.h"), tmp_path / "clock_screen_cover.h")
+        refresh_stub = tmp_path / "src" / "core" / "lv_refr_private.h"
+        refresh_stub.parent.mkdir(parents=True, exist_ok=True)
+        refresh_stub.write_text("#pragma once\n", encoding="utf-8")
         shutil.copy2(BACKLIGHT_HEADER.with_name("photo_metadata.h"), tmp_path / "photo_metadata.h")
         shutil.copy2(BACKLIGHT_FADE_HEADER, tmp_path / "backlight_fade.h")
         shutil.copy2(DISPLAY_MODE_CONTROLLER_HEADER, tmp_path / "display_mode_controller.h")
