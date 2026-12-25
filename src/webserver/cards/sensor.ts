@@ -1,5 +1,5 @@
 import { subpageSensorPrecision } from "../application/config_subpage_options";
-import { configOptionEnabled, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
+import { configOptionEnabled, configOptionValue, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
 import type { CardConfig } from "../contracts/types";
 import { renderGraphSettings } from "../application/sensor_graph";
 import { sensorGraphPreview } from "../application/sensor_graph_preview";
@@ -42,6 +42,9 @@ export function registerSensorCardTypes(
         sensorStateOutput2,
         setSensorStateTranslations,
     } = sensorOptions;
+    function refreshGraphPreview(card: CardConfig, helpers: { renderDraft(): void }) {
+        if (configOptionValue(card.options, "sensor_graph")) helpers.renderDraft();
+    }
     // Read-only sensor card: displays either numeric data or a text state.
     var SENSOR_CARD_METADATA: any = {
         source: {
@@ -83,6 +86,7 @@ export function registerSensorCardTypes(
         largeNumbers: {
             label: "Large Sensor Numbers",
             idSuffix: "large-sensor-numbers",
+            onChange: refreshGraphPreview,
             supported: function (this: any, b?: any) {
                 return !sensorCardIsLocal(b) && b.precision !== "icon" && b.precision !== "text" && b.precision !== "time";
             },
@@ -176,6 +180,7 @@ export function registerSensorCardTypes(
             var precisionField: any = helpers.precisionField(helpers.idPrefix + "precision", !isTextMode ? (b.precision || "0") : "0", function (this: any) {
                 b.precision = this.value === "0" && !subpage ? "" : this.value;
                 helpers.saveField("precision", b.precision);
+                refreshGraphPreview(b, helpers);
             });
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);

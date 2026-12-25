@@ -9899,8 +9899,8 @@ async function assertSensorGraphs(browser, slug = "guition-esp32-p4-jc1060p470-v
     assert.strictEqual(line.latest, 1);
     assert.deepStrictEqual(line.axes, ["-100", "200", "500", "-24h", "0h"]);
     assert.strictEqual(line.value, "290", "Reading matches the graph endpoint");
-    const edit = async () => {
-      await card.click();
+    const edit = async (target = card) => {
+      await target.click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
       await page.getByRole("button", { name: "Card Settings", exact: true }).click();
     };
@@ -9953,6 +9953,14 @@ async function assertSensorGraphs(browser, slug = "guition-esp32-p4-jc1060p470-v
     await save.click();
     await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("sensor_graph"),
       "Text mode drops numeric graph settings");
+    await edit(large);
+    assert.strictEqual(await large.locator(".sp-sensor-preview-large").count(), 1);
+    await page.locator("#sp-inp-large-sensor-numbers + .sp-toggle-track").click();
+    assert.strictEqual(await large.locator(".sp-sensor-preview-large").count(), 0);
+    await page.locator("#sp-inp-precision").selectOption("2");
+    assert.strictEqual(await large.locator(".sp-sensor-value").textContent(), "290.00");
+    await large.locator(".sp-graph-axes").getByText("200.00", { exact: true }).waitFor();
+    await save.click();
     await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
     await page.waitForSelector(".sp-clockbar-subpage-title");
     await card.locator(".sp-graph-series").waitFor();
