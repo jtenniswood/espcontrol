@@ -313,7 +313,6 @@ export function registerSensorCardTypes(
                     timeUnitField.select.value = sensorTimeUnit(b);
                 if (!persist)
                     return;
-                if (displayMode !== "numeric") clearGraph();
                 var transition: any = sensorCardModeController().selectDisplayMode(b, displayMode);
                 if (subpage) {
                     b.options = setConfigOptionValue(b.options, "subpage_kind", "sensor");
@@ -358,6 +357,7 @@ export function registerSensorCardTypes(
                     precisionSelect.value = "0";
                 }
                 transition.fields.forEach(function (field: any) { helpers.saveField(field, b[field]); });
+                if (displayMode !== "numeric") clearGraph();
                 activeColorToggle.input.checked = sensorActiveColorEnabled(b);
             }
             if (subpage) {
@@ -405,7 +405,8 @@ export function registerSensorCardTypes(
             var sampleVal: any = sample == null ? graph?.value ?? (0).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
             return {
-                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit) + (graph?.html ?? ""),
+                iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit),
+                graph,
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },

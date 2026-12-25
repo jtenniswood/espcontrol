@@ -1,17 +1,18 @@
 import { configOptionValue } from "./config_primitives";
+import { sensorThresholdColorsSupported, sensorThresholdNumber } from "./sensor_threshold_colors";
 
-export function validGraphRange(low: string, high: string): boolean {
-    const number = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
-    const a = Math.fround(Number(low)), b = Math.fround(Number(high));
-    return number.test(low) && number.test(high) && Number.isFinite(a) && Number.isFinite(b) && a < b;
+// Match the firmware's bounded float parser, including values that round to the same float.
+export function graphBound(value: string): number {
+    return value.length <= 256 ? sensorThresholdNumber(value) : NaN;
 }
 
 export function normalizedSensorGraph(options: unknown, precision: string): string {
-    if (["text", "icon", "time"].includes(precision)) return "";
+    if (!sensorThresholdColorsSupported(precision)) return "";
     const raw = configOptionValue(options, "sensor_graph");
+    if (!raw) return "";
     const fields = raw.split("/");
     const [hours = "", style = "", color = "", low = "", high = ""] = fields;
     if (fields.length !== 5 || !["1", "6", "24"].includes(hours) || !["line", "bars"].includes(style) ||
-        (color && !/^[0-9a-f]{6}$/i.test(color)) || ((low || high) && !validGraphRange(low, high))) return "";
+        (color && !/^[0-9a-f]{6}$/i.test(color)) || ((low || high) && !(graphBound(low) < graphBound(high)))) return "";
     return raw;
 }

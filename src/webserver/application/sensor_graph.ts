@@ -1,55 +1,88 @@
+import { createColorSwatches } from "../components/color_swatches";
 import { setConfigOptionValue } from "../model/config_primitives";
-import { normalizedSensorGraph, validGraphRange } from "../model/sensor_graph";
+import { graphBound, normalizedSensorGraph } from "../model/sensor_graph";
 import type { CardConfig } from "../contracts/types";
 
 export function renderGraphSettings(panel: HTMLElement, card: CardConfig, helpers: any) {
     const [span, style, rgb, low, high] = normalizedSensorGraph(card.options, card.precision).split("/");
     const id = helpers.idPrefix + "sensor-graph-";
-    function choice(label: string, key: string, options: string[][], value: string): HTMLSelectElement {
-        const field = helpers.selectField(label, id + key, options, value, save);
-        panel.appendChild(field.field);
+    const settings = document.createElement("div");
+    const bounds = document.createElement("div");
+    function choice(parent: HTMLElement, label: string, key: string, options: string[][], value: string): HTMLSelectElement {
+        const field = helpers.selectField(label, id + key, options, value, () => {
+            sync();
+            save();
+        });
+        parent.appendChild(field.field);
         return field.select;
     }
-    function input(label: string, key: string, type: string, value: string): HTMLInputElement {
+    function bound(label: string, key: string, value: string): HTMLInputElement {
         const el = document.createElement("input");
         el.className = "sp-input";
-        el.type = type;
-        if (type === "number") el.step = "any";
+        el.type = "number";
+        el.step = "any";
         el.id = id + key;
+        // Saved numbers may use a leading + or trailing decimal point, both
+        // valid on the panel but rejected by HTML number inputs.
         el.value = value;
-        panel.appendChild(helpers.fieldWithControl(label, el.id, el));
+        if (value && !el.value) el.value = String(Number(value));
+        bounds.appendChild(helpers.fieldWithControl(label, el.id, el));
         el.addEventListener("input", save);
         return el;
     }
-    const mode = choice("Graph", "style", [["", "Off"], ["line", "Line"], ["bars", "Bars"]], style || "");
-    const hours = choice("Time span", "hours", [["1", "1 hour"], ["6", "6 hours"], ["24", "24 hours"]], span || "6");
-    const colour = choice("Graph colour", "colour", [["", "Automatic"], ["custom", "Custom"]], rgb ? "custom" : "");
-    const ink = input("Custom colour", "rgb", "color", "#" + (rgb || "53e0d5"));
-    const scale = choice("Graph scale", "axis-range", [["", "Automatic"], ["fixed", "Fixed"]], low ? "fixed" : "");
-    const lower = input("Minimum", "min", "number", low || "");
-    const upper = input("Maximum", "max", "number", high || "");
-    const fixed = () => !!mode.value && !!scale.value && !["icon", "text", "time"].includes(card.precision);
-    helpers.requireField(lower, "Enter a minimum.", fixed, () => lower.value !== "");
-    helpers.requireField(upper, "Enter a maximum greater than the minimum.", fixed,
-        () => validGraphRange(lower.value, upper.value));
+    const mode = choice(panel, "Graph", "style", [["", "Off"], ["line", "Line"], ["bars", "Bars"]], style || "");
+    panel.appendChild(settings);
+    const note = document.createElement("div");
+    note.className = "sp-setting-note";
+    note.textContent = "The preview uses sample readings. To load Home Assistant history, install the EspControl integration.";
+    settings.appendChild(note);
+    const hours = choice(settings, "Time span", "hours", [["1", "1 hour"], ["6", "6 hours"], ["24", "24 hours"]], span || "6");
+    const colour = choice(settings, "Graph colour", "colour", [["", "Automatic"], ["custom", "Custom"]], rgb ? "custom" : "");
+    let ink = rgb || "53e0d5";
+    const palette = document.createElement("div");
+    settings.appendChild(palette);
+    const scale = choice(settings, "Graph scale", "axis-range", [["", "Automatic"], ["fixed", "Fixed"]], low ? "fixed" : "");
+    settings.appendChild(bounds);
+    const lower = bound("Minimum", "min", low || "");
+    const upper = bound("Maximum", "max", high || "");
+    const fixed = () => !!mode.value && !!scale.value && panel.classList.contains("sp-visible");
+    const validLower = () => Number.isFinite(graphBound(lower.value));
+    const validUpper = () => Number.isFinite(graphBound(upper.value)) &&
+        (!validLower() || graphBound(lower.value) < graphBound(upper.value));
+    helpers.requireField(lower, "Enter a valid minimum.", fixed, validLower);
+    helpers.requireField(upper, "Enter a maximum greater than the minimum.", fixed, validUpper);
     function sync() {
-        for (const field of [hours, colour, ink, scale, lower, upper]) {
-            const show = !!mode.value && (field !== ink || !!colour.value) &&
-                (field !== lower && field !== upper || fixed());
-            field.closest<HTMLElement>(".sp-field")!.style.display = show ? "" : "none";
+        settings.hidden = !mode.value;
+        palette.hidden = !colour.value;
+        bounds.hidden = !scale.value;
+        if (mode.value && colour.value && !palette.firstChild) {
+            const swatches = createColorSwatches(ink, hex => {
+                ink = hex;
+                save();
+            }, "Custom graph colour");
+            palette.appendChild(helpers.fieldWithControl("Custom graph colour", undefined, swatches));
+        }
+        if (!mode.value || !scale.value) {
+            helpers.clearFieldError(lower);
+            helpers.clearFieldError(upper);
         }
     }
     function save() {
-        sync();
-        if (fixed() && !validGraphRange(lower.value, upper.value)) return;
-        const value = mode.value ? [hours.value, mode.value, colour.value ? ink.value.slice(1) : "",
+        if (fixed()) {
+            if (validUpper()) helpers.clearFieldError(upper);
+            if (!validLower() || !validUpper()) return;
+        }
+        const value = mode.value ? [hours.value, mode.value, colour.value ? ink : "",
             fixed() ? lower.value : "", fixed() ? upper.value : ""].join("/") : "";
         card.options = setConfigOptionValue(card.options, "sensor_graph", value);
         helpers.saveField("options", card.options);
+        helpers.renderDraft();
     }
     sync();
     return () => {
+        if (!mode.value) return;
         mode.value = "";
         sync();
+        helpers.renderDraft();
     };
 }

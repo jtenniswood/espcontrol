@@ -9871,12 +9871,12 @@ async function assertWeatherReadingEditors(browser) {
   }
 }
 
-async function assertSensorGraphs(browser) {
-  const slug = "guition-esp32-p4-jc1060p470-v2";
+async function assertSensorGraphs(browser, slug = "guition-esp32-p4-jc1060p470-v2") {
   const nativeState = nativeConfigState(slug);
   nativeState.document.buttons[1] = ";Power;Auto;Auto;sensor.total_power;W;sensor;1;card_off_color=202D42";
   nativeState.document.buttons[2] = ";Rack;Auto;Auto;sensor.rack_power;W;sensor;0;sensor_graph=24/line/53e0d5/-100/500";
-  nativeState.document.settings.button_order = "1,2b";
+  nativeState.document.settings.button_order = "1,2b,3";
+  nativeState.document.subpages[3] = "~B,1b|S,,Output,Auto,Auto,sensor.power,W,1,supporting_information=reading%2Csensor_graph=6/line///";
   const context = await browser.newContext({ viewport: { width: 1280, height: 940 } });
   try {
     await installRoutes(context, slug, { nativeState });
@@ -9887,13 +9887,18 @@ async function assertSensorGraphs(browser) {
     await seedNativeDocument(page, nativeState);
     const card = page.locator('.sp-main [data-slot="1"]');
     const large = page.locator('.sp-main [data-slot="2"]');
-    const line = large.locator(".sp-graph-series");
-    await line.waitFor();
-    assert.strictEqual(await line.getAttribute("stroke"), "#53e0d5");
-    assert.strictEqual((await line.getAttribute("d")).match(/M/g).length, 2, "The line breaks over missing samples");
-    assert.strictEqual(await large.locator(".sp-graph-latest").count(), 1);
-    assert.deepStrictEqual(await large.locator(".sp-graph-axes text").allTextContents(), ["-100", "200", "500", "-24h", "0h"]);
-    assert.strictEqual(await large.locator(".sp-sensor-value").textContent(), "290", "Reading matches the graph endpoint");
+    // Inspect one rendered frame, even if startup events replace the grid.
+    const line = await large.locator(".sp-graph-series").evaluate(path => ({
+      stroke: path.getAttribute("stroke"), d: path.getAttribute("d"),
+      latest: path.ownerSVGElement.querySelectorAll(".sp-graph-latest").length,
+      axes: [...path.ownerSVGElement.querySelectorAll(".sp-graph-axes text")].map(node => node.textContent),
+      value: path.closest(".sp-btn").querySelector(".sp-sensor-value").textContent,
+    }));
+    assert.strictEqual(line.stroke, "#53e0d5");
+    assert.strictEqual(line.d.match(/M/g).length, 2, "The line breaks over missing samples");
+    assert.strictEqual(line.latest, 1);
+    assert.deepStrictEqual(line.axes, ["-100", "200", "500", "-24h", "0h"]);
+    assert.strictEqual(line.value, "290", "Reading matches the graph endpoint");
     const edit = async () => {
       await card.click();
       await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -9906,12 +9911,25 @@ async function assertSensorGraphs(browser) {
     assert(!(await graph("hours").isVisible()));
     await graph("style").selectOption("bars");
     await graph("hours").selectOption("1");
+    await graph("colour").selectOption("custom");
+    await page.getByRole("group", { name: "Custom graph colour" })
+      .getByRole("button", { name: "Set colour to purple", exact: true }).click();
+    await card.locator('.sp-graph-series[stroke="#8F28AB"]').waitFor();
+    assert(!nativeState.document.buttons[1].includes("sensor_graph"), "Draft only changes the preview");
+    await graph("colour").selectOption("");
     await graph("axis-range").selectOption("fixed");
+    await graph("min").fill("-1e39");
+    await graph("max").fill("500");
+    await save.click();
+    assert.strictEqual(await graph("min").getAttribute("aria-invalid"), "true", "Reject values outside the panel's float range");
     await graph("min").fill("-100");
     await graph("max").fill("-200");
     await save.click();
-    assert(await graph("max").isVisible());
+    assert.strictEqual(await graph("max").getAttribute("aria-invalid"), "true");
     assert(!nativeState.document.buttons[1].includes("sensor_graph"));
+    await graph("min").fill("-300");
+    assert.strictEqual(await graph("max").getAttribute("aria-invalid"), null, "Correcting the minimum clears the range error");
+    await graph("min").fill("-100");
     await graph("max").fill("500");
     await save.click();
     await waitForNativeState(nativeState, () => nativeState.document.buttons[1].includes("sensor_graph=1/bars//-100/500"),
@@ -9931,10 +9949,20 @@ async function assertSensorGraphs(browser) {
     assert.strictEqual(await graph("min").inputValue(), "-100");
     await page.locator("#sp-inp-sensor-type").selectOption("text");
     assert(!(await graph("style").isVisible()));
+    assert.strictEqual(await card.locator(".sp-graph-preview").count(), 0, "Text mode clears the draft graph");
     await save.click();
     await waitForNativeState(nativeState, () => !nativeState.document.buttons[1].includes("sensor_graph"),
       "Text mode drops numeric graph settings");
-    console.log("Numeric sensor graph settings, validation, preview and mode transition passed.");
+    await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+    await page.waitForSelector(".sp-clockbar-subpage-title");
+    await card.locator(".sp-graph-series").waitFor();
+    assert.strictEqual(await card.locator(".sp-card-sublabel").textContent(), "26.0 W",
+      "The subpage's stacked reading matches the graph endpoint");
+    const [icon, plot, caption] = await Promise.all([".sp-btn-icon", ".sp-graph-preview", ".sp-card-label-stack"]
+      .map(selector => card.locator(selector).boundingBox()));
+    assert(icon && plot && caption && icon.y + icon.height <= plot.y && plot.y + plot.height <= caption.y,
+      "The graph fits between the icon and the stacked reading");
+    console.log(`Sensor graph settings, validation, previews and subpage readings passed on ${slug}.`);
   } finally { await context.close(); }
 }
 
@@ -11901,6 +11929,7 @@ async function assertEditableClockBar(browser, testCase) {
     }
     if (process.env.ESPCONTROL_SENSOR_THRESHOLDS_ONLY === "1") {
       await assertSensorGraphs(browser);
+      await assertSensorGraphs(browser, "guition-esp32-p4-jc8012p4a1-v3");
       await assertSensorThresholdColours(browser);
       await assertAdvancedSensorColours(browser);
       await assertExtendedSensorColours(browser);

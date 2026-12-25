@@ -311,7 +311,8 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             var labelHtml: any = previewHtmlValue(typePreview, "labelHtml", '<span class="sp-btn-label">' + escHtml(label) + '</span>');
             var iconHtml: any = previewHtmlValue(typePreview, "iconHtml", '<span class="sp-btn-icon mdi mdi-' + iconName + '"></span>');
             const supportingMode = additionalSupportingMode(b);
-            const detail = additionalSupportingSample(b, supportingMode);
+            const graph = typePreview?.graph;
+            const detail = additionalSupportingSample(b, supportingMode, graph?.value);
             if (detail && !image) {
                 labelHtml = '<span class="sp-btn-label-row sp-card-label-stack"><span class="sp-btn-label">' +
                     escHtml(weather ? "Cloudy" : label) + '</span><span class="sp-card-sublabel sp-card-sublabel-line">' +
@@ -331,6 +332,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             btn.innerHTML =
                 sensorBadge +
                     iconHtml +
+                    (graph?.html ?? "") +
                     labelHtml;
             // Offer renaming only when the preview displays a name that can be saved.
             if (cardContractCard(b.type)?.normalization?.fields.label.policy !== "clear" &&
@@ -342,7 +344,7 @@ export function createPreviewRenderFeature(dependencies: PreviewRenderDependenci
             if (["light_brightness", "fan_speed", "cover", "slider", "light_temperature"].indexOf(b.type) !== -1) {
                 applySliderPreviewTextContrast(btn, cardOffColor ? cardPreviewTextColor(cardOffColor) : "#" + previewColors.textPrimary, sliderFillColor);
             }
-            graphLayout.observe(btn);
+            if (graph) graphLayout.observe(btn, graph);
             if (btn.classList.contains("sp-weather-daily-card")) weatherLayout.observe(btn);
         }
         else {

@@ -7,13 +7,17 @@ import type { DeviceConfig } from "../state/types";
 // resolution. The editor uses sample data, independent of panel history.
 const sampleTrend = [.27, .23, .34, .26, .52, .78, .59, .48, .31, null, null, .52, .61, .56, .68, .65];
 
-function sampleGraph(graph: string) {
+export function sensorGraphPreview(card: CardConfig, size: number) {
+    const graph = normalizedSensorGraph(card.options, card.precision);
+    if (!graph) return null;
+    const precision = Math.min(2, Math.max(0, Number.parseInt(card.precision, 10) || 0));
+    const axes = sizeColSpan(size) >= 2 && sizeRowSpan(size) >= 2;
     const [hours, shape, color, lower, upper] = graph.split("/");
     const bars = shape === "bars";
     const intervals = hours === "1" ? 60 : 72;
     const fixed = lower !== "";
-    const low = fixed ? Math.fround(Number(lower)) : bars ? -20 : 0;
-    const high = fixed ? Math.fround(Number(upper)) : bars ? 20 : 40;
+    let low = fixed ? Math.fround(Number(lower)) : bars ? -20 : 0;
+    let high = fixed ? Math.fround(Number(upper)) : bars ? 20 : 40;
     const samples = Array.from({ length: intervals + 1 }, (_, i) => {
         const index = i * (sampleTrend.length - 1) / intervals;
         const at = Math.floor(index);
@@ -22,25 +26,6 @@ function sampleGraph(graph: string) {
         const fraction = from + (to - from) * (index - at);
         return Math.fround(low + fraction * (high - low));
     });
-    return { hours, bars, color: color ? "#" + color : "currentColor", intervals, samples, fixed, low, high };
-}
-
-export function sensorGraphPreview(card: CardConfig, size: number) {
-    const graph = normalizedSensorGraph(card.options, card.precision);
-    if (!graph) return null;
-    const { samples } = sampleGraph(graph);
-    const precision = Math.min(2, Math.max(0, Number.parseInt(card.precision, 10) || 0));
-    const axes = sizeColSpan(size) >= 2 && sizeRowSpan(size) >= 2;
-    return {
-        value: samples[samples.length - 1]!.toFixed(precision),
-        html: `<span class="sp-graph-preview" data-graph="${graph}" data-precision="${precision}" data-axes="${axes}" aria-hidden="true"><svg></svg></span>`,
-    };
-}
-
-function drawPreview(svg: SVGSVGElement, graph: string, width: number, height: number, fontSize: number, precision: number) {
-    const parsed = sampleGraph(graph);
-    const { hours, bars, color, intervals, samples, fixed } = parsed;
-    let { low, high } = parsed;
     if (!fixed) {
         const values = samples.filter(value => value !== null);
         if (bars) values.push(0);
@@ -50,7 +35,17 @@ function drawPreview(svg: SVGSVGElement, graph: string, width: number, height: n
         low = mid - half;
         high = mid + half;
     }
+    return {
+        hours, bars, color: color ? "#" + color : "currentColor", intervals, samples, low, high, precision, axes,
+        value: samples[intervals]!.toFixed(precision),
+        html: '<span class="sp-graph-preview" aria-hidden="true"><svg></svg></span>',
+    };
+}
 
+type GraphPreview = NonNullable<ReturnType<typeof sensorGraphPreview>>;
+
+function drawPreview(svg: SVGSVGElement, graph: GraphPreview, width: number, height: number, fontSize: number) {
+    const { hours, bars, color, intervals, samples, low, high, precision } = graph;
     const stroke = height > 80 ? 3 : 2;
     let left = stroke, right = width - stroke - 1;
     let top = stroke + 1, bottom = height - stroke - 2;
@@ -118,36 +113,42 @@ export function createSensorGraphPreviewLayout(
     isPortraitRotation: () => boolean,
 ) {
     const view = document.defaultView;
-    function draw(element: HTMLElement) {
-        if (!view || !element.isConnected) return;
+    const previews = new WeakMap<Element, GraphPreview>();
+    function draw(element: Element, bounds: DOMRectReadOnly) {
+        const graph = previews.get(element);
+        if (!graph || !view || !element.isConnected) return;
         const svg = element.querySelector("svg")!;
         const pixels = isPortraitRotation() ? config.displayHeight : config.displayWidth;
         const screen = element.closest<HTMLElement>(".sp-screen");
         const scale = screen && pixels ? screen.clientWidth / pixels : 1;
         if (scale <= 0) return;
-        const width = Math.floor(element.clientWidth / scale);
-        const height = Math.floor(element.clientHeight / scale) - 3;
+        const width = Math.floor(bounds.width / scale);
+        const height = Math.floor(bounds.height / scale) - 3;
         if (width < 36 || height < 14) {
             svg.replaceChildren();
             return;
         }
-        const fontSize = element.dataset.axes === "true" ? parseFloat(view.getComputedStyle(element).fontSize) / scale : 0;
-        drawPreview(svg, element.dataset.graph!, width, height, fontSize, Number(element.dataset.precision));
+        const fontSize = graph.axes ? parseFloat(view.getComputedStyle(element).fontSize) / scale : 0;
+        drawPreview(svg, graph, width, height, fontSize);
     }
     const Observer = view && (view as Window & typeof globalThis).ResizeObserver;
-    const observer = Observer ? new Observer(entries => {
-        for (const entry of entries) draw(entry.target as HTMLElement);
-    }) : null;
+    let observer: ResizeObserver | null = null;
     const graphElement = (card: HTMLElement) => card.querySelector<HTMLElement>(".sp-graph-preview");
     return {
-        observe(card: HTMLElement) {
+        observe(card: HTMLElement, graph: GraphPreview) {
             const element = graphElement(card);
             if (!element) return;
-            draw(element);
-            observer?.observe(element);
+            previews.set(element, graph);
+            if (!Observer) return draw(element, element.getBoundingClientRect());
+            // The first observation runs after grid layout. Drawing synchronously
+            // here would force a layout and duplicate the SVG for every card.
+            observer ??= new Observer(entries => {
+                for (const entry of entries) draw(entry.target, entry.contentRect);
+            });
+            observer.observe(element);
         },
         unobserve(card: HTMLElement) {
-            const element = graphElement(card);
+            const element = observer && graphElement(card);
             if (element) observer?.unobserve(element);
         },
         disconnect() {

@@ -60,7 +60,8 @@ export function normalizeSensorOptions(this: any, options?: any, precision?: any
         cardContractOptionSupportedFor("sensor", SENSOR_ACTIVE_COLOR_OPTION, { precision: precision })) {
         out = setConfigOption(out, SENSOR_ACTIVE_COLOR_OPTION, true);
     }
-    out = setConfigOptionValue(out, "sensor_graph", normalizedSensorGraph(options, precision));
+    const graph = normalizedSensorGraph(options, precision);
+    if (graph) out = setConfigOptionValue(out, "sensor_graph", graph);
     out = normalizeSensorColorOptions(options, precision, out);
     if (precision === "text" && configOptionEnabled(options, SENSOR_STATE_LABELS_OPTION)) {
         out = setConfigOption(out, SENSOR_STATE_LABELS_OPTION, true);
