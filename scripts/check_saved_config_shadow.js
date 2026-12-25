@@ -89,6 +89,14 @@ function shadowCases() {
     input: ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=6/bars//5/5",
     expected: shape({ label: "Power", sensor: "sensor.power", unit: "W", type: "sensor", precision: "1" }),
   }, {
+    name: "reject graph bounds that coincide at panel precision",
+    input: ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/line//16777216/16777217",
+    expected: shape({ label: "Power", sensor: "sensor.power", unit: "W", type: "sensor", precision: "1" }),
+  }, {
+    name: "reject graph bounds longer than the panel's number buffer",
+    input: `;Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=24/bars//${"0".repeat(257)}/1`,
+    expected: shape({ label: "Power", sensor: "sensor.power", unit: "W", type: "sensor", precision: "1" }),
+  }, {
     name: "text sensor trims padded state translations",
     input: "sensor.x;State;Auto;Auto;sensor.x;;sensor;text;state_labels,state_input=%20on%20,state_output=%20On%20,state_input_2=%20off%20,state_output_2=%20Off%20",
     expected: {

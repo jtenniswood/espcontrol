@@ -1134,6 +1134,8 @@ def main() -> int:
         shutil.copy2(DISPLAY_TEXT_HEADER, tmp_path / "display_text.h")
         shutil.copy2(CLOCK_BAR_HEADER.with_name("lvgl_object_flags.h"), tmp_path / "lvgl_object_flags.h")
         (tmp_path / "lvgl.h").write_text("#define LVGL_VERSION_MINOR 5\n", encoding="utf-8")
+        # Backlight includes this device-only LVGL overlay alongside the clock.
+        (tmp_path / "clock_screen_cover.h").write_text("#pragma once\n", encoding="utf-8")
         lvgl_stub = tmp_path / "esphome" / "components" / "lvgl" / "lvgl_esphome.h"
         lvgl_stub.parent.mkdir(parents=True, exist_ok=True)
         lvgl_stub.write_text("", encoding="utf-8")

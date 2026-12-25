@@ -2671,6 +2671,7 @@ def gen_saved_config_shadow_ts(data):
         "      if (trimmed) out.push(name + \"=\" + encodeOptionValue(trimmed));\n"
         "    }\n"
         "  }\n"
+        "  if (config.precision === \"text\" && optionPresent(source, \"escaped_newlines\")) out.push(\"escaped_newlines\");\n"
         "  if (config.precision === \"time\") { const timeUnit = optionValue(source, \"time_unit\"); if ([\"seconds\", \"minutes\", \"hours\", \"days\"].indexOf(timeUnit) >= 0) out.push(\"time_unit=\" + timeUnit); }\n"
         "  config.options = out.join(\",\"); return config;\n"
         "}\n"
@@ -2850,6 +2851,7 @@ def gen_saved_config_shadow_h(data):
         "    if (!input_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_input_2\", input_2_trimmed);\n",
         "    if (!output_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_output_2\", output_2_trimmed);\n",
         "  }\n",
+        "  if (config.precision == \"text\" && cfg_option_token_present(source, \"escaped_newlines\")) saved_config_shadow_append_option(out, \"escaped_newlines\");\n",
         "  if (config.precision == \"time\") { const std::string time_unit = cfg_option_value(source, \"time_unit\"); if (time_unit == \"seconds\" || time_unit == \"minutes\" || time_unit == \"hours\" || time_unit == \"days\") saved_config_shadow_append_option(out, \"time_unit\", time_unit); }\n",
         "  config.options = out; return true;\n}\n\n",
         "template<typename Config>\ninline bool normalize_saved_config_action_shadow(Config &config) {\n",

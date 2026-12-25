@@ -405,6 +405,7 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
       if (trimmed) out.push(name + "=" + encodeOptionValue(trimmed));
     }
   }
+  if (config.precision === "text" && optionPresent(source, "escaped_newlines")) out.push("escaped_newlines");
   if (config.precision === "time") { const timeUnit = optionValue(source, "time_unit"); if (["seconds", "minutes", "hours", "days"].indexOf(timeUnit) >= 0) out.push("time_unit=" + timeUnit); }
   config.options = out.join(","); return config;
 }
