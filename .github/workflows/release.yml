@@ -448,6 +448,12 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
         run: python3 scripts/release_changelog.py "${RELEASE_TAG}" --output dist/release-notes.md
 
+      - name: Include the ESPHome build version in release notes
+        run: |
+          version=$(sed -n 's/^ESPHOME_VERSION=//p' .github/esphome.env)
+          test -n "$version"
+          printf '\nBuilt with ESPHome `%s`. Use this version to reproduce the build in Device Builder.\n' "$version" >> dist/release-notes.md
+
       - name: Record release source provenance
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
