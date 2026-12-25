@@ -7972,8 +7972,8 @@ static void sensor_graph_partial_refresh() {
   lv_obj_invalidate(screen);
 }
 
+template <size_t slots>
 static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, bool stacked) {
-  constexpr size_t slots = 15;
   std::string config = ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/";
   config += bars ? "bars/00FF00//" : "line/00FF00//";
   if (stacked) config += ",supporting_information=reading";
@@ -8106,11 +8106,16 @@ int main() {
     if (filter && std::strcmp(filter, limits.device_profile) != 0) continue;
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
     if (!family || std::strcmp(family, "sensor_graph") == 0) {
-      if (limits.slot_count == 15) {
-        sensor_graph_partial_refresh();
-        for (bool stacked : {false, true}) {
-          sensor_graph_pixels(limits, false, stacked);
-          sensor_graph_pixels(limits, true, stacked);
+      sensor_graph_partial_refresh();
+      for (bool stacked : {false, true}) {
+        for (bool bars : {false, true}) {
+          switch (limits.slot_count) {
+            case 6: sensor_graph_pixels<6>(limits, bars, stacked); break;
+            case 9: sensor_graph_pixels<9>(limits, bars, stacked); break;
+            case 15: sensor_graph_pixels<15>(limits, bars, stacked); break;
+            case 20: sensor_graph_pixels<20>(limits, bars, stacked); break;
+            default: assert(false);
+          }
         }
       }
       if (family) continue;
