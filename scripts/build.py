@@ -2571,6 +2571,7 @@ def gen_saved_config_shadow_ts(data):
         "// =============================================================================\n"
         "import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from \"../contracts/types\";\n"
         "import { normalizeMediaControlTabs } from \"../model/media_control_tabs\";\n"
+        "import { normalizedSensorGraph } from \"../model/sensor_graph\";\n"
         "import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from \"../model/sensor_threshold_colors\";\n"
         "\n"
         f"export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNormalizationSpec>> = {json.dumps(policies, indent=2)};\n"
@@ -2657,6 +2658,7 @@ def gen_saved_config_shadow_ts(data):
         "    else if (optionPresent(source, \"large_numbers\")) out.push(\"large_numbers\");\n"
         "  }\n"
         "  if (config.precision !== \"time\" && optionPresent(source, \"active_color\")) out.push(\"active_color\");\n"
+        "  const graph = normalizedSensorGraph(source, config.precision);\n  if (graph) out.push(\"sensor_graph=\" + graph);\n"
         "  const colorOptions = normalizeSensorColorOptions(source, config.precision, \"\");\n"
         "  if (colorOptions) out.push(colorOptions);\n"
         "  if (config.precision === \"text\" && optionPresent(source, \"state_labels\")) {\n"
@@ -2669,6 +2671,7 @@ def gen_saved_config_shadow_ts(data):
         "      if (trimmed) out.push(name + \"=\" + encodeOptionValue(trimmed));\n"
         "    }\n"
         "  }\n"
+        "  if (config.precision === \"text\" && optionPresent(source, \"escaped_newlines\")) out.push(\"escaped_newlines\");\n"
         "  if (config.precision === \"time\") { const timeUnit = optionValue(source, \"time_unit\"); if ([\"seconds\", \"minutes\", \"hours\", \"days\"].indexOf(timeUnit) >= 0) out.push(\"time_unit=\" + timeUnit); }\n"
         "  config.options = out.join(\",\"); return config;\n"
         "}\n"
@@ -2834,6 +2837,7 @@ def gen_saved_config_shadow_h(data):
         "  const std::string source = config.options; std::string out;\n",
         "  if (config.precision != \"icon\" && config.precision != \"text\" && config.precision != \"time\") append_large_numbers_option(out, source);\n",
         "  if (config.precision != \"time\" && cfg_option_token_present(source, \"active_color\")) saved_config_shadow_append_option(out, \"active_color\");\n",
+        "  append_sensor_graph(out, source, config.precision);\n",
         "  append_sensor_color_options(out, source, config.precision);\n",
         "  if (config.precision == \"text\" && cfg_option_token_present(source, \"state_labels\")) {\n",
         "    saved_config_shadow_append_option(out, \"state_labels\"); std::string input = cfg_option_value(source, \"state_input\"); std::string output = cfg_option_value(source, \"state_output\");\n",
@@ -2847,6 +2851,7 @@ def gen_saved_config_shadow_h(data):
         "    if (!input_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_input_2\", input_2_trimmed);\n",
         "    if (!output_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_output_2\", output_2_trimmed);\n",
         "  }\n",
+        "  if (config.precision == \"text\" && cfg_option_token_present(source, \"escaped_newlines\")) saved_config_shadow_append_option(out, \"escaped_newlines\");\n",
         "  if (config.precision == \"time\") { const std::string time_unit = cfg_option_value(source, \"time_unit\"); if (time_unit == \"seconds\" || time_unit == \"minutes\" || time_unit == \"hours\" || time_unit == \"days\") saved_config_shadow_append_option(out, \"time_unit\", time_unit); }\n",
         "  config.options = out; return true;\n}\n\n",
         "template<typename Config>\ninline bool normalize_saved_config_action_shadow(Config &config) {\n",

@@ -299,6 +299,13 @@ struct Styles : PageNativeSceneStyles {
   bool resolve(const PageStore&,PageLocalModalOrigin p,PageModalToken,PageNetworkStatusEnvironment&) const override { page=p.page; return true; }
 };
 struct Platform : PageNativeScenePlatform {
+  std::vector<unsigned> history_windows;
+  uint32_t history_connection() const override { return 1; }
+  bool request_history(std::string_view sensor, unsigned hours) override {
+    assert(sensor == "sensor.power");
+    history_windows.push_back(hours);
+    return true;
+  }
   std::array<std::string_view,64> metadata_entities{};
   size_t metadata_calls{0};
   void refresh_camera_metadata(std::string_view entity) override {
@@ -853,6 +860,40 @@ void clock_covers_dashboard_until_wake() {
   cover.restore();
   assert(espcontrol::lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(screen));
   espcontrol::lvgl_flags::set<LV_OBJ_FLAG_HIDDEN>(screen, false);
+}
+
+void sensor_history_requests() {
+  Harness h;
+  const Document doc(Harness::limits,
+      ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/bars///",
+      "1,2,3,4,5,6,7,8,9", ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/line///",
+      "~B,1|S,,Power,Auto,Auto,sensor.power,W,1,sensor_graph=6/line///");
+  h.apply(doc);
+  // Line and Bars on the same timeline share a request. The hidden page
+  // needs its own window. Neither depends on a live reading.
+  lv_tick_inc(2500);
+  h.scene->loop();
+  assert(h.platform.history_windows == std::vector<unsigned>{1});
+  lv_tick_inc(1000);
+  h.scene->loop();
+  lv_tick_inc(1000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6}));
+  const auto now = std::time(nullptr);
+  const auto payload = "9,12" + std::string(58, ',');
+  assert(!h.scene->sensor_history("sensor.power", 1, "invalid", payload));
+  assert(!h.scene->sensor_history("sensor.power", 1, std::to_string(now - 60), payload));
+  assert(!h.scene->sensor_history("sensor.power", 1, std::to_string(now + 60), payload));
+  assert(h.scene->sensor_history("sensor.power", 1, std::to_string(now), payload));
+  assert(h.scene->sensor_history("sensor.power", 6, std::to_string(now), payload + std::string(12, ',')));
+  assert(h.scene->reconfigure({6, 2}, h.theme));
+  h.scene->loop();
+  lv_tick_inc(3000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6}));
+  lv_tick_inc(300000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6, 1}));
 }
 
 void dimmed_cards_update_with_input_blocked() {
@@ -2953,6 +2994,7 @@ int main(int argc,char** argv) {
     buffered_grid_taps<s3_profile>();
     switch_press_routing();
     clock_covers_dashboard_until_wake();
+    sensor_history_requests();
     dimmed_cards_update_with_input_blocked();
     text_sensor_uses_card_height();
     hidden_state_does_not_redraw_home<s3_profile>();

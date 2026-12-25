@@ -5,6 +5,7 @@
 // =============================================================================
 import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from "../contracts/types";
 import { normalizeMediaControlTabs } from "../model/media_control_tabs";
+import { normalizedSensorGraph } from "../model/sensor_graph";
 import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from "../model/sensor_threshold_colors";
 
 export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNormalizationSpec>> = {
@@ -110,6 +111,7 @@ export const SAVED_CONFIG_SHADOW_PILOT_POLICIES: Readonly<Record<string, CardNor
       "escaped_newlines",
       "time_unit",
       "active_color",
+      "sensor_graph",
       "threshold_colors",
       "color_rules",
       "state_labels",
@@ -389,6 +391,8 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
     else if (optionPresent(source, "large_numbers")) out.push("large_numbers");
   }
   if (config.precision !== "time" && optionPresent(source, "active_color")) out.push("active_color");
+  const graph = normalizedSensorGraph(source, config.precision);
+  if (graph) out.push("sensor_graph=" + graph);
   const colorOptions = normalizeSensorColorOptions(source, config.precision, "");
   if (colorOptions) out.push(colorOptions);
   if (config.precision === "text" && optionPresent(source, "state_labels")) {
@@ -401,6 +405,7 @@ export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): Ca
       if (trimmed) out.push(name + "=" + encodeOptionValue(trimmed));
     }
   }
+  if (config.precision === "text" && optionPresent(source, "escaped_newlines")) out.push("escaped_newlines");
   if (config.precision === "time") { const timeUnit = optionValue(source, "time_unit"); if (["seconds", "minutes", "hours", "days"].indexOf(timeUnit) >= 0) out.push("time_unit=" + timeUnit); }
   config.options = out.join(","); return config;
 }

@@ -1,6 +1,8 @@
 import { subpageSensorPrecision } from "../application/config_subpage_options";
-import { configOptionEnabled, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
+import { configOptionEnabled, configOptionValue, setConfigOption, setConfigOptionValue } from "../model/config_primitives";
 import type { CardConfig } from "../contracts/types";
+import { renderGraphSettings } from "../application/sensor_graph";
+import { sensorGraphPreview } from "../application/sensor_graph_preview";
 import { state } from "../state/app_instance";
 import { CARD_SIZE_SINGLE, sizeColSpan } from "../model/grid";
 import {
@@ -40,6 +42,9 @@ export function registerSensorCardTypes(
         sensorStateOutput2,
         setSensorStateTranslations,
     } = sensorOptions;
+    function refreshGraphPreview(card: CardConfig, helpers: { renderDraft(): void }) {
+        if (configOptionValue(card.options, "sensor_graph")) helpers.renderDraft();
+    }
     // Read-only sensor card: displays either numeric data or a text state.
     var SENSOR_CARD_METADATA: any = {
         source: {
@@ -81,6 +86,7 @@ export function registerSensorCardTypes(
         largeNumbers: {
             label: "Large Sensor Numbers",
             idSuffix: "large-sensor-numbers",
+            onChange: refreshGraphPreview,
             supported: function (this: any, b?: any) {
                 return !sensorCardIsLocal(b) && b.precision !== "icon" && b.precision !== "text" && b.precision !== "time";
             },
@@ -178,6 +184,7 @@ export function registerSensorCardTypes(
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);
             helpers.renderCardLargeNumbersToggle(numericSection, b, helpers, SENSOR_CARD_METADATA);
+            const clearGraph = renderGraphSettings(numericSection, b, helpers);
             panel.appendChild(numericSection);
             var timeSection: any = condField();
             helpers.renderCardTextField(timeSection, b, helpers, {
@@ -354,6 +361,7 @@ export function registerSensorCardTypes(
                     precisionSelect.value = "0";
                 }
                 transition.fields.forEach(function (field: any) { helpers.saveField(field, b[field]); });
+                if (displayMode !== "numeric") clearGraph();
                 activeColorToggle.input.checked = sensorActiveColorEnabled(b);
             }
             if (subpage) {
@@ -397,10 +405,12 @@ export function registerSensorCardTypes(
             var unit: any = b.unit || "";
             var prec: any = parseInt(b.precision || "0", 10) || 0;
             const sample = helpers?.sensorSampleValue;
-            var sampleVal: any = sample == null ? (0).toFixed(prec)
+            const graph = sample == null ? sensorGraphPreview(b, helpers?.cardSize || CARD_SIZE_SINGLE) : null;
+            var sampleVal: any = sample == null ? graph?.value ?? (0).toFixed(prec)
                 : String(sample).trim() && Number.isFinite(Number(sample)) ? Number(sample).toFixed(prec) : "—";
             return {
                 iconHtml: cardSensorPreviewHtml(b, helpers, sampleVal, unit),
+                graph,
                 labelHtml: cardBadgeLabelHtml(helpers, label, SENSOR_CARD_METADATA.preview.numericBadge),
             };
         },

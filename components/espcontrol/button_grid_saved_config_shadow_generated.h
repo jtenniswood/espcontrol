@@ -121,6 +121,7 @@ inline bool normalize_saved_config_sensor_shadow(Config &config) {
   const std::string source = config.options; std::string out;
   if (config.precision != "icon" && config.precision != "text" && config.precision != "time") append_large_numbers_option(out, source);
   if (config.precision != "time" && cfg_option_token_present(source, "active_color")) saved_config_shadow_append_option(out, "active_color");
+  append_sensor_graph(out, source, config.precision);
   append_sensor_color_options(out, source, config.precision);
   if (config.precision == "text" && cfg_option_token_present(source, "state_labels")) {
     saved_config_shadow_append_option(out, "state_labels"); std::string input = cfg_option_value(source, "state_input"); std::string output = cfg_option_value(source, "state_output");
@@ -134,6 +135,7 @@ inline bool normalize_saved_config_sensor_shadow(Config &config) {
     if (!input_2_trimmed.empty()) saved_config_shadow_append_option(out, "state_input_2", input_2_trimmed);
     if (!output_2_trimmed.empty()) saved_config_shadow_append_option(out, "state_output_2", output_2_trimmed);
   }
+  if (config.precision == "text" && cfg_option_token_present(source, "escaped_newlines")) saved_config_shadow_append_option(out, "escaped_newlines");
   if (config.precision == "time") { const std::string time_unit = cfg_option_value(source, "time_unit"); if (time_unit == "seconds" || time_unit == "minutes" || time_unit == "hours" || time_unit == "days") saved_config_shadow_append_option(out, "time_unit", time_unit); }
   config.options = out; return true;
 }
