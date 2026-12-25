@@ -9875,7 +9875,8 @@ async function assertSensorGraphs(browser, slug = "guition-esp32-p4-jc1060p470-v
   const nativeState = nativeConfigState(slug);
   nativeState.document.buttons[1] = ";Power;Auto;Auto;sensor.total_power;W;sensor;1;card_off_color=202D42";
   nativeState.document.buttons[2] = ";Rack;Auto;Auto;sensor.rack_power;W;sensor;0;sensor_graph=24/line/53e0d5/-100/500";
-  nativeState.document.settings.button_order = "1,2b,3";
+  nativeState.document.buttons[3] = ";Output;Gauge;Auto;sensor.power;W;subpage;1;subpage_kind=sensor,supporting_information=reading,sensor_graph=6/line///";
+  nativeState.document.settings.button_order = "1,2b,3b";
   nativeState.document.subpages[3] = "~B,1b|S,,Output,Auto,Auto,sensor.power,W,1,supporting_information=reading%2Csensor_graph=6/line///";
   const context = await browser.newContext({ viewport: { width: 1280, height: 940 } });
   try {
@@ -9961,15 +9962,20 @@ async function assertSensorGraphs(browser, slug = "guition-esp32-p4-jc1060p470-v
     assert.strictEqual(await large.locator(".sp-sensor-value").textContent(), "290.00");
     await large.locator(".sp-graph-axes").getByText("200.00", { exact: true }).waitFor();
     await save.click();
-    await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+    async function checkStackedGraph(target) {
+      await target.locator(".sp-graph-series").waitFor();
+      assert.strictEqual(await target.locator(".sp-card-sublabel").textContent(), "26.0 W",
+        "The stacked reading matches the graph endpoint");
+      const [icon, plot, caption] = await Promise.all([".sp-btn-icon", ".sp-graph-preview", ".sp-card-label-stack"]
+        .map(selector => target.locator(selector).boundingBox()));
+      assert(icon && plot && caption && icon.y + icon.height <= plot.y && plot.y + plot.height <= caption.y,
+        "The graph fits between the icon and the stacked reading");
+    }
+    const launcher = page.locator('.sp-main [data-slot="3"]');
+    await checkStackedGraph(launcher);
+    await launcher.locator(".sp-subpage-badge").click();
     await page.waitForSelector(".sp-clockbar-subpage-title");
-    await card.locator(".sp-graph-series").waitFor();
-    assert.strictEqual(await card.locator(".sp-card-sublabel").textContent(), "26.0 W",
-      "The subpage's stacked reading matches the graph endpoint");
-    const [icon, plot, caption] = await Promise.all([".sp-btn-icon", ".sp-graph-preview", ".sp-card-label-stack"]
-      .map(selector => card.locator(selector).boundingBox()));
-    assert(icon && plot && caption && icon.y + icon.height <= plot.y && plot.y + plot.height <= caption.y,
-      "The graph fits between the icon and the stacked reading");
+    await checkStackedGraph(card);
     console.log(`Sensor graph settings, validation, previews and subpage readings passed on ${slug}.`);
   } finally { await context.close(); }
 }

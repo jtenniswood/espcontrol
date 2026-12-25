@@ -7972,9 +7972,14 @@ static void sensor_graph_partial_refresh() {
   lv_obj_invalidate(screen);
 }
 
+enum class GraphLayout { NUMBER, READING, SUBPAGE_READING };
+
 template <size_t slots>
-static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, bool stacked) {
-  std::string config = ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/";
+static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, GraphLayout layout) {
+  const bool stacked = layout != GraphLayout::NUMBER;
+  std::string config = layout == GraphLayout::SUBPAGE_READING
+                           ? ";Power;Auto;Auto;sensor.power;W;subpage;1;subpage_kind=sensor,sensor_graph=1/"
+                           : ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/";
   config += bars ? "bars/00FF00//" : "line/00FF00//";
   if (stacked) config += ",supporting_information=reading";
   Fixture fixture(limits, config);
@@ -8115,13 +8120,13 @@ int main() {
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
     if (!family || std::strcmp(family, "sensor_graph") == 0) {
       sensor_graph_partial_refresh();
-      for (bool stacked : {false, true}) {
+      for (auto layout : {GraphLayout::NUMBER, GraphLayout::READING, GraphLayout::SUBPAGE_READING}) {
         for (bool bars : {false, true}) {
           switch (limits.slot_count) {
-            case 6: sensor_graph_pixels<6>(limits, bars, stacked); break;
-            case 9: sensor_graph_pixels<9>(limits, bars, stacked); break;
-            case 15: sensor_graph_pixels<15>(limits, bars, stacked); break;
-            case 20: sensor_graph_pixels<20>(limits, bars, stacked); break;
+            case 6: sensor_graph_pixels<6>(limits, bars, layout); break;
+            case 9: sensor_graph_pixels<9>(limits, bars, layout); break;
+            case 15: sensor_graph_pixels<15>(limits, bars, layout); break;
+            case 20: sensor_graph_pixels<20>(limits, bars, layout); break;
             default: assert(false);
           }
         }

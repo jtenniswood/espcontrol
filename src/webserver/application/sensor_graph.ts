@@ -83,6 +83,5 @@ export function renderGraphSettings(panel: HTMLElement, card: CardConfig, helper
         if (!mode.value) return;
         mode.value = "";
         sync();
-        helpers.renderDraft();
     };
 }

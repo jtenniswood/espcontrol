@@ -138,7 +138,7 @@ export function createWebStyles(dragAnimation: boolean): string {
         ".sp-graph-preview{flex:1 1 0;min-height:0;position:relative;pointer-events:none;overflow:hidden;font-size:var(--btn-small-text,12px)}" +
         ".sp-graph-preview svg{position:absolute;inset:0;width:100%;height:100%}" +
         ".sp-sensor-preview{display:flex;align-items:baseline;gap:.18em;color:var(--card-text-color,var(--preview-text-primary))}" +
-        ".sp-climate-temp-card>.sp-sensor-preview,.sp-climate-icon-card>.sp-btn-icon,.sp-cover-preview>.sp-btn-icon,.sp-btn:has(>.sp-card-label-stack)>.sp-btn-icon{position:relative;inset:auto;flex:none}" +
+        ".sp-climate-temp-card>.sp-sensor-preview,.sp-climate-icon-card>.sp-btn-icon,.sp-cover-preview>.sp-btn-icon,.sp-btn:has(>.sp-card-label-stack,>.sp-graph-preview)>.sp-btn-icon{position:relative;inset:auto;flex:none}" +
         ".sp-climate-temp-card .sp-btn-label-row{margin-top:auto}" +
         ".sp-btn:has(>.sp-card-label-stack)>.sp-sensor-preview{flex:none}" +
         ".sp-sensor-preview-large .sp-sensor-value{font-size:var(--sensor-value-large);font-weight:300}" +

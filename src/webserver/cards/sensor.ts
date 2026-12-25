@@ -180,7 +180,6 @@ export function registerSensorCardTypes(
             var precisionField: any = helpers.precisionField(helpers.idPrefix + "precision", !isTextMode ? (b.precision || "0") : "0", function (this: any) {
                 b.precision = this.value === "0" && !subpage ? "" : this.value;
                 helpers.saveField("precision", b.precision);
-                refreshGraphPreview(b, helpers);
             });
             var precisionSelect: any = precisionField.select;
             numericSection.appendChild(precisionField.field);
