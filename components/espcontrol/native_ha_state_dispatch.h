@@ -11,6 +11,14 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/version.h"
 
+// Both subscription management and dispatch include this header. Keep the
+// same month boundaries as sdk_compatibility.py even outside Device Builder.
+static_assert((ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 10, 1) &&
+               ESPHOME_VERSION_CODE < VERSION_CODE(2026, 11, 0)) ||
+              (ESPHOME_VERSION_CODE >= VERSION_CODE(2026, 11, 1) &&
+               ESPHOME_VERSION_CODE < VERSION_CODE(2027, 1, 0)),
+              "Review native HA subscriptions and dispatch for this ESPHome version");
+
 namespace espcontrol::ha::native_lookup {
 using Row = NativeHaSubscriptionIndex<>::Row;
 using Allocator = esphome::RAMAllocator<Row>;

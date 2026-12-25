@@ -13,15 +13,6 @@
 #include <type_traits>
 using NativeConnection = esphome::api::APIConnection;
 using NativeStateMessage = esphome::api::HomeAssistantStateResponse;
-static_assert(ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 1) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 10, 2) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 1) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 2) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 11, 3) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 0) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 1) ||
-                  ESPHOME_VERSION_CODE == VERSION_CODE(2026, 12, 2),
-              "Audit native HA state dispatch for the new ESPHome version");
 static_assert(std::is_same<decltype(&NativeConnection::on_home_assistant_state_response),
                           void (NativeConnection::*)(const NativeStateMessage &)>::value,
               "Native HA handler signature changed");
@@ -32,6 +23,9 @@ extern "C" void __real__ZN7esphome3api13APIConnection32on_home_assistant_state_r
 // own records. EspControl never has to mutate their private storage.
 using NativeServer = esphome::api::APIServer;
 using espcontrol::ha::native_lookup::Subscription;
+static_assert(std::is_same_v<decltype(&NativeServer::get_state_sub),
+                             const Subscription *(NativeServer::*)(size_t) const>,
+              "Native HA subscription enumerator signature changed");
 extern "C" const Subscription *__real__ZNK7esphome3api9APIServer13get_state_subEj(const NativeServer *, size_t);
 
 namespace espcontrol::ha::native_lookup {
