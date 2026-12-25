@@ -3419,8 +3419,8 @@ class PageBasicLvglPort final:public PageRendererPort {
       lv_obj_get_content_coords(w.button, &box);
       // Live Reading places the icon above the plot and the digits under
       // the title. Ordinary numeric cards place the digits at the top.
-      for (const auto* child : {w.sensor_container, w.label, w.icon}) {
-        if (lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)) continue;
+      for (auto* child : {w.sensor_container, w.label, w.icon}) {
+        if (lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(child)) continue;
         lv_area_t bounds;
         lv_obj_get_coords(child, &bounds);
         lv_obj_get_transformed_area(child, &bounds, LV_OBJ_POINT_TRANSFORM_FLAG_NONE);

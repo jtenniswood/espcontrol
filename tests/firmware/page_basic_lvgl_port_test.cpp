@@ -7972,10 +7972,12 @@ static void sensor_graph_partial_refresh() {
   lv_obj_invalidate(screen);
 }
 
-static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars) {
+static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, bool stacked) {
   constexpr size_t slots = 15;
-  Fixture fixture(limits, bars ? std::string_view(";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/bars/00FF00//")
-                               : std::string_view(";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/line/00FF00//"));
+  std::string config = ";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/";
+  config += bars ? "bars/00FF00//" : "line/00FF00//";
+  if (stacked) config += ",supporting_information=reading";
+  Fixture fixture(limits, config);
   Arena arena;
   Subscriptions subscriptions;
   PageCardDependencies dependencies;
@@ -8017,16 +8019,41 @@ static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars) {
         return true;
       }
     } history;
-    subscriptions.send("sensor.power", "", "14");
+    // At startup a sensor may have history before its first live report.
+    subscriptions.send("sensor.power", "", "unavailable");
     port.sample_graphs(false);
     port.request_graphs(history);
     lv_tick_inc(2500);
     port.request_graphs(history);
     assert(history.requests == 1);
-    const auto payload = std::string(59, ',') + "9";
+    const auto payload = "7,8,9" + std::string(57, ',');
     assert(!port.merge_graphs("sensor.other", 1, payload));
     assert(!port.merge_graphs("sensor.power", 6, payload));
     assert(port.merge_graphs("sensor.power", 1, payload));
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    const auto& w = widgets[0];
+    auto* top = stacked ? w.icon : w.sensor_container;
+    assert(!lvgl_flags::is_set<LV_OBJ_FLAG_HIDDEN>(top));
+    lv_area_t top_area, title;
+    lv_obj_get_coords(top, &top_area);
+    lv_obj_get_coords(w.label, &title);
+    if (stacked) assert(std::string_view(lv_label_get_text(w.value)) == "--");
+    size_t plotted = 0;
+    for (size_t i = 0; i < framebuffer.size(); ++i) {
+      if (framebuffer[i] != 0x07e0) continue;
+      const int y = static_cast<int>(i / 480);
+      assert(y > top_area.y2 && y < title.y1);
+      ++plotted;
+    }
+    assert(plotted > 30);
+    // A successful replay must not enqueue another screen refresh.
+    const auto allocations = lv_allocations;
+    assert(port.merge_graphs("sensor.power", 1, payload));
+    lv_refr_now(lv_display_get_default());
+    assert(lv_allocations == allocations);
+    lv_tick_inc(500);
     history.generation++;
     port.request_graphs(history);
     lv_tick_inc(2500);
@@ -8081,8 +8108,10 @@ int main() {
     if (!family || std::strcmp(family, "sensor_graph") == 0) {
       if (limits.slot_count == 15) {
         sensor_graph_partial_refresh();
-        sensor_graph_pixels(limits, false);
-        sensor_graph_pixels(limits, true);
+        for (bool stacked : {false, true}) {
+          sensor_graph_pixels(limits, false, stacked);
+          sensor_graph_pixels(limits, true, stacked);
+        }
       }
       if (family) continue;
     }
