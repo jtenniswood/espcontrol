@@ -8068,8 +8068,16 @@ static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars, bool st
     lv_obj_update_layout(page);
     lv_refr_now(lv_display_get_default());
     assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) > 30);
-    // A report within the same clock tick must also update the plotted value.
+    // Rebuilding the view without a new configuration retains local samples.
     const auto before = std::count(framebuffer.begin(), framebuffer.end(), 0x07e0);
+    assert(renderer.prepare(fixture.store));
+    renderer.activate_prepared(fixture.store);
+    port.sample_graphs(true);
+    renderer.update_visible();
+    lv_obj_update_layout(page);
+    lv_refr_now(lv_display_get_default());
+    assert(std::count(framebuffer.begin(), framebuffer.end(), 0x07e0) == before);
+    // A report within the same clock tick must also update the plotted value.
     subscriptions.send("sensor.power", "", "500");
     port.sample_graphs(true);
     renderer.update_visible();

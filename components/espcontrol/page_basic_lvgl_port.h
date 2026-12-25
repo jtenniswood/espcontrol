@@ -954,6 +954,13 @@ class PageBasicLvglPort final:public PageRendererPort {
   void discard_prepared()override{release(staged_);}
   void activate_prepared(const PageStore &store)override {
     if(!staged_.arena)return;
+    // Rotation and theme changes rebuild the view over the same immutable
+    // store. Keep local history and the request schedule, even without HA.
+    if (active_.graph_count && active_.graph_count == staged_.graph_count &&
+        store_.generation() == store.generation() && store_.source_document() == store.source_document()) {
+      std::copy_n(active_.graphs, active_.graph_count, staged_.graphs);
+      staged_.sampling = active_.sampling;
+    }
     // PageRendererRuntime has invalidated/unbound old shells before this call.
     detach_text();release(active_);active_=staged_;staged_={};store_=store;
   }
@@ -1646,32 +1653,33 @@ class PageBasicLvglPort final:public PageRendererPort {
   template<typename Platform> void request_graphs(Platform& platform) {
     auto& a = active_;
     if (!a.graph_count) return;
+    auto& timing = a.sampling;
     const auto now = lv_tick_get();
     // Checking for a subscribed HA client need not run on every display frame.
-    if (a.history_poll && now - a.history_poll < 500) return;
-    a.history_poll = now;
+    if (timing.history_poll && now - timing.history_poll < 500) return;
+    timing.history_poll = now;
     const auto connection = platform.history_connection();
-    if (connection != a.history_connection) {
-      a.history_connection = connection;
-      a.history_cursor = 0;
-      a.history_tick = now;
-      a.history_wait = 2500;
+    if (connection != timing.history_connection) {
+      timing.history_connection = connection;
+      timing.history_cursor = 0;
+      timing.history_tick = now;
+      timing.history_wait = 2500;
     }
-    if (!connection || now - a.history_tick < a.history_wait) return;
-    a.history_tick = now;
-    a.history_wait = 1000;
-    auto& graph = a.graphs[a.history_cursor];
+    if (!connection || now - timing.history_tick < timing.history_wait) return;
+    timing.history_tick = now;
+    timing.history_wait = 1000;
+    auto& graph = a.graphs[timing.history_cursor];
     const auto sensor = prepared(a)[graph.card].definition.sensor;
     if (!platform.request_history(sensor, graph.settings.hours)) {
-      a.history_wait = 5000;
+      timing.history_wait = 5000;
       return;
     }
     do {
-      ++a.history_cursor;
-    } while (a.history_cursor < a.graph_count && a.graphs[a.history_cursor].shared_request);
-    if (a.history_cursor == a.graph_count) {
-      a.history_cursor = 0;
-      a.history_wait = 300000;
+      ++timing.history_cursor;
+    } while (timing.history_cursor < a.graph_count && a.graphs[timing.history_cursor].shared_request);
+    if (timing.history_cursor == a.graph_count) {
+      timing.history_cursor = 0;
+      timing.history_wait = 300000;
     }
   }
 
@@ -1698,18 +1706,19 @@ class PageBasicLvglPort final:public PageRendererPort {
   void sample_graphs(bool visible) {
     auto& a = active_;
     if (!a.graph_count) return;
+    auto& timing = a.sampling;
     const auto now = lv_tick_get();
-    const auto previous = a.graph_revision;
+    const auto previous = timing.graph_revision;
     const auto revision = state_.revision();
     // All intervals are multiples of one minute, starting on the same tick.
     // Advance quiet graphs from the cached endpoint without rereading HA.
     constexpr uint32_t minute = 60000;
     const bool first = !a.graphs[0].started;
-    if (first) a.last_sample = now;
-    const uint32_t elapsed = now - a.last_sample;
+    if (first) timing.last_sample = now;
+    const uint32_t elapsed = now - timing.last_sample;
     if (!first && elapsed < minute && revision == previous) return;
-    a.last_sample += elapsed / minute * minute;
-    a.graph_revision = revision;
+    timing.last_sample += elapsed / minute * minute;
+    timing.graph_revision = revision;
     for (size_t i = 0; i < a.graph_count; ++i) {
       auto& graph = a.graphs[i];
       const auto card = static_cast<CardId>(graph.card);
@@ -1929,10 +1938,12 @@ class PageBasicLvglPort final:public PageRendererPort {
     CleaningGlyphs* cleaning{nullptr};
     SensorGraph* graphs{nullptr};
     size_t graph_count{};
-    uint32_t last_sample{};
-    uint64_t graph_revision{};
-    size_t history_cursor{};
-    uint32_t history_connection{}, history_poll{}, history_tick{}, history_wait{};
+    struct {
+      uint32_t last_sample{};
+      uint64_t graph_revision{};
+      size_t history_cursor{};
+      uint32_t history_connection{}, history_poll{}, history_tick{}, history_wait{};
+    } sampling{};
     AlarmGlyphs* alarm{nullptr};
   };
   struct LabelLayout {

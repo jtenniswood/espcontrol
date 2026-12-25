@@ -886,6 +886,11 @@ void sensor_history_requests() {
   assert(!h.scene->sensor_history("sensor.power", 1, std::to_string(now + 60), payload));
   assert(h.scene->sensor_history("sensor.power", 1, std::to_string(now), payload));
   assert(h.scene->sensor_history("sensor.power", 6, std::to_string(now), payload + std::string(12, ',')));
+  assert(h.scene->reconfigure({6, 2}, h.theme));
+  h.scene->loop();
+  lv_tick_inc(3000);
+  h.scene->loop();
+  assert((h.platform.history_windows == std::vector<unsigned>{1, 6}));
   lv_tick_inc(300000);
   h.scene->loop();
   assert((h.platform.history_windows == std::vector<unsigned>{1, 6, 1}));
