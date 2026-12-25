@@ -96,11 +96,12 @@ public:
     return ha_api_state_connected() ? ha_read_coordinator().connection_generation() : 0;
   }
   bool request_history(std::string_view sensor, unsigned hours) override {
+    // Avoid spending the first refresh on a reply we cannot timestamp yet.
+    if (std::time(nullptr) < 1577836800) return false;
     esphome::api::HomeassistantActionRequest event;
     if (!ha_action_begin(event, "esphome.espcontrol_sensor_history", true, 2)) return false;
-    const std::string name(sensor), window = std::to_string(hours);
-    ha_action_add_data(event, "sensor_id", name.c_str());
-    ha_action_add_data(event, "hours", window.c_str());
+    ha_action_add_data(event, "sensor_id", sensor);
+    ha_action_add_data(event, "hours", hours == 1 ? "1" : hours == 6 ? "6" : "24");
     return ha_action_send(event);
   }
   void refresh_camera_metadata(std::string_view entity) override {

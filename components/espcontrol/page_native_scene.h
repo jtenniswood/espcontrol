@@ -690,7 +690,8 @@ public:
     for (char c : stamp) when = when * 10 + (c - '0');
     const auto age = static_cast<int64_t>(std::time(nullptr)) - when;
     if (age < -10 || age > 30) return false;
-    return view_.merge_graphs(entity, hours, csv);
+    return view_.merge_graphs(entity, hours, csv, age > 0 ? static_cast<uint32_t>(age) * 1000 : 0,
+                              grid_renders_cards(grid_display_));
   }
   bool can_open_subpage(std::string_view label) const override {
     return remote_allowed() && folder_target(label) != NO_PAGE;

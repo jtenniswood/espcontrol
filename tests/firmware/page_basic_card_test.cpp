@@ -2426,19 +2426,101 @@ static void sensor_graph_history() {
   assert(g.range(lo, hi, 0) && lo <= -5 && hi >= 0);
   g.update(60000, 32);
   const auto csv = std::string(",2.5,,0,-4") + std::string(55, ',');
-  assert(g.merge_history(csv));
+  bool changed = false;
+  assert(g.merge_history(csv, changed) && changed);
   assert(g.used == 5 && g.live == 32 && g.point(1) == -5 && g.point(2) == 2.5f);
   assert(std::isnan(g.point(3)) && g.point(4) == 0 && g.point(5) == -4);
-  assert(!g.merge_history("1,2") && !g.merge_history(csv + ","));
-  assert(!g.merge_history("1,nan" + std::string(58, ',')) && g.point(1) == -5);
+  assert(g.merge_history(csv, changed) && !changed);
+  assert(!g.merge_history("1,2", changed) && !g.merge_history(csv + ",", changed));
+  assert(!g.merge_history("1,nan" + std::string(58, ','), changed) && g.point(1) == -5);
   g.update(120000, 41);
   assert(g.point(1) == 32 && g.point(3) == 2.5f && g.point(6) == -4);
-  assert(g.merge_history(std::string(59, ',') + "15") && g.point(60) == 15);
+  assert(g.merge_history(std::string(59, ',') + "15", changed) && changed && g.point(60) == 15);
   assert(g.point(1) == 32 && g.live == 41);
+}
+
+static void sensor_graph_unavailable() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("24/line//0/50");
+  const uint32_t start = UINT32_MAX - 500;
+  assert(g.due(start) && !g.update(start, NAN) && g.started);
+  assert(!g.due(start + g.period() - 1) && g.due(start + g.period()));
+  assert(!g.update(start + g.period(), NAN) && !g.used);
+  double lo, hi;
+  assert(!g.range(lo, hi, 1));
+
+  bool changed = false;
+  const auto csv = std::string("23,,27") + std::string(69, ',');
+  assert(g.merge_history(csv, changed) && changed);
+  assert(g.range(lo, hi, 1) && lo == 0 && hi == 50);
+  assert(std::isnan(g.live) && g.point(1) == 23 && std::isnan(g.point(2)) && g.point(3) == 27);
+  assert(g.update(start + 2 * g.period(), 25));
+  assert(g.live == 25 && std::isnan(g.point(1)) && g.point(2) == 23 && g.point(4) == 27);
+
+  // A reply can arrive even before the first scene maintenance tick.
+  g = {};
+  g.settings = parse_sensor_graph("24/line///");
+  assert(g.merge_history(csv, changed) && changed && !g.started);
+  assert(!g.update(start, NAN) && g.started && g.point(1) == 23);
+  assert(g.range(lo, hi, 1) && lo < 23 && hi > 27);
+}
+
+static void sensor_graph_late_history() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("1/line///");
+  g.update(0, 41);
+  g.update(g.period(), 42);
+  bool changed = false;
+  // The last field has aged out. Validate the whole payload before writing.
+  const auto csv = std::string("39,38") + std::string(58, ',');
+  assert(!g.merge_history(csv + "bad", changed, 1) && !changed && g.used == 1);
+  assert(g.merge_history(csv + "99", changed, 1) && changed && g.used == 3);
+  assert(g.live == 42 && g.point(1) == 41 && g.point(2) == 39 && g.point(3) == 38);
+  assert(g.merge_history(csv + "99", changed, 1) && !changed);
+  assert(!g.merge_history(csv, changed, g.intervals()) && !changed);
+  g = {};
+  g.settings = parse_sensor_graph("1/line///");
+  g.update(0, NAN);
+  assert(g.merge_history(csv, changed, 1) && changed && std::isnan(g.point(1)));
+  assert(g.point(2) == 39 && g.point(3) == 38);
+}
+
+static void sensor_graph_steady_readings() {
+  SensorGraph g;
+  g.settings = parse_sensor_graph("6/line///");
+  g.update(0, 23);
+  std::string csv = "2.3e1";
+  for (unsigned i = 1; i < g.intervals(); ++i) csv += ",2.3e1";
+  const auto before = allocations;
+  bool changed = false;
+  assert(g.merge_history(csv, changed) && changed);
+  for (unsigned i = 1; i <= 100; ++i) {
+    assert(!g.update(i * g.period(), 23));
+    assert(g.merge_history(csv, changed) && !changed);
+  }
+  assert(allocations == before && g.used == 72 && g.point(72) == 23 && g.start == 100 * g.period());
+  assert(g.update(101 * g.period(), 24) && g.point(1) == 23);
+  assert(g.update(102 * g.period(), 24) && g.point(1) == 24 && g.point(2) == 23);
+  // A gap between equal readings still interrupts a steady line.
+  assert(g.update(104 * g.period(), 24) && std::isnan(g.point(1)) && g.point(2) == 24);
+  for (const auto* invalid : {" 1", "0x1", "1.2.3", "1e99", "12345678901234567890"})
+    assert(!g.merge_history(invalid + std::string(71, ','), changed) && !changed && std::isnan(g.point(1)));
+
+  // Constant large sensor readings must still produce a drawable range.
+  for (const float value : {std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest()}) {
+    g = {};
+    g.settings = parse_sensor_graph("1/line///");
+    g.update(0, value);
+    double lo, hi;
+    assert(g.range(lo, hi, 2) && std::isfinite(lo) && std::isfinite(hi) && lo < value && hi > value);
+  }
 }
 
 int main() {
   sensor_graph_history();
+  sensor_graph_unavailable();
+  sensor_graph_late_history();
+  sensor_graph_steady_readings();
   supporting_option_lookup();
   display_text();
   temperature_colors();

@@ -7942,6 +7942,36 @@ void on_pattern_profile(const DeviceUiLimits& limits) {
   std::printf("%s: on-state patterns, corrected colours, plain/Back reuse, 1000 bounded navigation cycles\n", limits.device_profile);
 }
 
+static void sensor_graph_partial_refresh() {
+  struct Trace {
+    SensorGraph graph;
+    size_t allocations = 0;
+  } trace;
+  trace.graph.settings.hours = 24;
+  for (unsigned i = 0; i <= 72; ++i)
+    trace.graph.update(i * trace.graph.period(), i == 36 ? NAN : 5.f);
+  const auto paint = [](lv_event_t *event) {
+    auto& trace = *static_cast<Trace*>(lv_event_get_user_data(event));
+    const auto before = lv_allocations;
+    draw_sensor_graph(lv_event_get_layer(event), trace.graph, {20, 48, 458, 208}, 1, nullptr,
+                      lv_color_white(), lv_color_hex(0x00ff00));
+    trace.allocations += lv_allocations - before;
+  };
+  auto* screen = lv_screen_active();
+  lv_obj_add_event_cb(screen, paint, LV_EVENT_DRAW_MAIN, &trace);
+  lv_obj_invalidate(screen);
+  lv_refr_now(lv_display_get_default());
+  lv_obj_remove_event_cb_with_user_data(screen, paint, &trace);
+  // Both sides of the 32-row buffer boundary must show the line and the gap.
+  for (int y : {127, 128}) {
+    assert(framebuffer[y * 480 + 100] == 0x07e0 && framebuffer[y * 480 + 400] == 0x07e0);
+    assert(framebuffer[y * 480 + 239] != 0x07e0);
+  }
+  // Two flat runs plus a dot should cost less than one draw task per interval.
+  assert(trace.allocations < trace.graph.used);
+  lv_obj_invalidate(screen);
+}
+
 static void sensor_graph_pixels(const DeviceUiLimits& limits, bool bars) {
   constexpr size_t slots = 15;
   Fixture fixture(limits, bars ? std::string_view(";Power;Auto;Auto;sensor.power;W;sensor;1;sensor_graph=1/bars/00FF00//")
@@ -8050,6 +8080,7 @@ int main() {
     const char* family = std::getenv("ESPCONTROL_TEST_FAMILY");
     if (!family || std::strcmp(family, "sensor_graph") == 0) {
       if (limits.slot_count == 15) {
+        sensor_graph_partial_refresh();
         sensor_graph_pixels(limits, false);
         sensor_graph_pixels(limits, true);
       }
