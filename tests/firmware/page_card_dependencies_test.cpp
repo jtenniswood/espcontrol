@@ -171,6 +171,27 @@ void complex_and_external_sources() {
   assert(declarations("cover.gate;Open;Auto;Auto;open;;gate;;")==std::set<std::string>{"cover.gate/"});
   assert(declarations("lock.front;Lock;Auto;Auto;lock;;lock;;").empty());
 }
+void subpage_image_observers() {
+  Document doc(DEVICE_UI_PROFILES[0]);
+  doc.button(1, "weather.home;Outside;;;indicator;;subpage;;subpage_kind=weather,supporting_information=temperature_humidity");
+  doc.button(2, "light.room;Light;;;indicator;;subpage;;subpage_kind=lights,supporting_information=brightness");
+  doc.button(3, "camera.front;Door;;;indicator;;subpage;;subpage_kind=image");
+  doc.button(4, "camera.radar;Radar;;;indicator;;subpage;;subpage_kind=weather,weather_radar");
+  doc.child(1, "~B,1|image,camera.office,Office,Auto,Auto,,,,");
+  const auto store = doc.finish();
+  PageCardDependencies dependencies;
+  assert(dependencies.observer_mask(store, 0) == 0);
+  assert(dependencies.observer_mask(store, 1) == 0);
+  assert(dependencies.observer_mask(store, 2) == page_observers::IMAGE);
+  assert(dependencies.observer_mask(store, 3) == page_observers::IMAGE);
+  assert(dependencies.observer_mask(store, store.page(1)->first_card) == page_observers::IMAGE);
+  Sink sink;
+  assert(dependencies.enumerate(store, sink));
+  assert((sink.pairs(0) == std::set<std::string>{"weather.home/", "weather.home/temperature",
+      "weather.home/temperature_unit", "weather.home/humidity"}));
+  assert((sink.pairs(1) == std::set<std::string>{"light.room/", "light.room/brightness"}));
+  assert(sink.pairs(3).count("camera.radar/entity_picture"));
+}
 void folder_and_hidden_state() {
   assert((declarations("climate.room;Room;Home;Auto;indicator;;subpage;;subpage_kind=climate")==
       std::set<std::string>{"climate.room/","climate.room/hvac_action"}));
@@ -324,5 +345,5 @@ int main() {
   actions_and_numeric_controls();
   complex_and_external_sources();
   assert(declarations("calendar.room;Family Calendar;Auto;Auto;;;family_calendar;;calendar_view=day").empty());
-  folder_and_hidden_state();fixtures_and_failure_propagation();maximum_live_sensor_dependencies();
+  subpage_image_observers();folder_and_hidden_state();fixtures_and_failure_propagation();maximum_live_sensor_dependencies();
 }

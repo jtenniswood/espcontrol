@@ -879,9 +879,9 @@ def check_root(root: Path) -> list[str]:
         normalize_subpage = function_body(
             subpages_header.read_text(encoding="utf-8"), "normalize_subpage_btn"
         ) or ""
-        if 'b.sensor != "speaker_group"' not in normalize_subpage:
+        if "normalize_parsed_cfg(" not in normalize_subpage:
             failures.append(
-                f"components/espcontrol/{SUBPAGES_HEADER}: preserve speaker-group media cards on subpages"
+                f"components/espcontrol/{SUBPAGES_HEADER}: use shared card normalization on subpages"
             )
     navigation_driver_header = root / "components" / "espcontrol" / NAVIGATION_DRIVER_HEADER
     if navigation_driver_header.exists():

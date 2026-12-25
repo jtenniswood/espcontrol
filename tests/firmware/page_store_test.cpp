@@ -240,6 +240,31 @@ void authored_golden_corpus() {
   }
 }
 
+void empty_and_encoded_slots() {
+  const auto &limits = DEVICE_UI_PROFILES[0];
+  Document doc(limits);
+  doc.button(1, ";Room;;;;;subpage");
+  doc.subpage(1, "~B,1,2,3,4||S,,A%7CB%2CC%3AD,,,sensor.room,,text,escaped_newlines|,switch.test,Test|");
+  doc.button(2, ";Legacy;;;;;subpage");
+  doc.subpage(2, "B,1,2,3|switch.one:First||switch.three:Third");
+  doc.finish();
+  Arena arena{};
+  PageStore store;
+  assert(PageStore::stage_v1(doc.buffer.data(), doc.size, limits, 1,
+      arena.data(), sizeof(arena), &store) == PageStoreStatus::OK);
+  const auto *page = store.page(1);
+  assert(page->card_count == 4);
+  assert(store.field(*store.card(page->first_card), CardField::ICON) == "Auto");
+  const auto *sensor = store.card(page->first_card + 1);
+  assert(store.field(*sensor, CardField::LABEL) == "A|B,C:D");
+  assert(store.field(*sensor, CardField::OPTIONS) == "escaped_newlines");
+  assert(store.field(*store.card(page->first_card + 2), CardField::ENTITY) == "switch.test");
+  assert(store.field(*store.card(page->first_card + 3), CardField::ENTITY).empty());
+  page = store.page(2);
+  assert(page->card_count == 3);
+  assert(store.field(*store.card(page->first_card + 2), CardField::LABEL) == "Third");
+}
+
 void maximum_distinct_entities() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     Document doc(limits);
@@ -288,5 +313,6 @@ int main() {
   card_type_corpus();
   byte_limits_and_exhaustion();
   authored_golden_corpus();
+  empty_and_encoded_slots();
   maximum_distinct_entities();
 }

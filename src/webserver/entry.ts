@@ -162,7 +162,7 @@ function registerCards(context: ApplicationContext) {
     renderPreview: () => context.controllers.preview.renderDraft(),
     renderButtonSettings: (force?: boolean) => context.controllers.buttonSettings.render(force),
   };
-  const coverLikeCards = createCoverLikeCardRegistration(registry, context.controllers.renderQueue, fields, cardUi);
+  const coverLikeCards = createCoverLikeCardRegistration(registry, fields, cardUi);
   registerActionCardTypes(registry, context.configuration.confirmationOptions, context.controllers.entityState, fields, cardUi);
   registerAlarmCardTypes(registry, context.configuration.accessClimateAlarm, context.controllers.renderQueue, fields, cardUi);
   registerTimerCardTypes(registry, fields);
@@ -667,6 +667,8 @@ function composeApplicationContext(): ApplicationContext {
   const nativeTransfers = createNativePageTransfersFeature({
     native: nativePanelConfig, editor: () => nativePages, layout, api: requestApi, grid, shell,
     validate: (entries, target, moving) => {
+      if (target && entries.some(entry => entry.button.type === "subpage"))
+        throw new Error("Subpage cards can only be placed on the home screen.");
       let images = 0;
       const checkCard = (button: CardConfig, inSubpage: boolean) => {
         const definition = cards.definitions[button.type || ""];

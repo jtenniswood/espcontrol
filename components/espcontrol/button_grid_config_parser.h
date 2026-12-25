@@ -191,6 +191,17 @@ inline std::string additional_card_supporting_information(
     std::string_view type, std::string_view sensor, std::string_view precision, const std::string &options) {
   const auto mode = cfg_option_value(options, "supporting_information");
   if (mode.empty()) return "";
+  if (type == "subpage") {
+    const auto kind = cfg_option_value(options, "subpage_kind");
+    if (kind == "weather") type = cfg_option_token_present(options, WEATHER_RADAR_OPTION) ? "image" : "weather";
+    if (kind == "image") type = "image";
+    if (kind == "lights" && (mode == "brightness" || mode == "temperature" || mode == "power")) return mode;
+    if (kind == "media" && mode == "state") return mode;
+    if ((kind == "vacuum" || kind == "lawn_mower") && mode == "battery") return mode;
+    if (kind == "cover" && precision != "position" && (mode == "tilt" || mode == "position" || mode == "status")) return mode;
+    if (mode == "status" && (kind == "switch" || kind == "presence" || kind == "lock" ||
+        kind == "garage" || kind == "gate" || kind == "alarm" || kind == "vacuum" || kind == "lawn_mower")) return mode;
+  }
   if (mode == "reading" &&
       ((type.empty() && !sensor.empty()) ||
        (type == "action" && !cfg_option_value(options, "state_entity").empty()) ||
@@ -207,7 +218,7 @@ inline std::string additional_card_supporting_information(
       (mode == "group" && type == "media" && sensor == "speaker_group") ||
       (mode == "track_title" && type == "media" && sensor == "position") ||
       ((mode == "age" || mode == "image_age") && type == "image") ||
-      ((mode == "temperature" || mode == "apparent_temperature" || mode == "humidity") &&
+      ((mode == "temperature" || mode == "apparent_temperature" || mode == "humidity" || mode == "temperature_humidity") &&
        type == "weather" && precision.empty()) ||
       (mode == "battery" && (type == "vacuum" || type == "lawn_mower"))) return mode;
   const bool cover_button = type == "cover" && (sensor == "toggle" || sensor == "open" ||
@@ -226,7 +237,9 @@ inline void retain_additional_card_supporting_information(
     std::string &options, std::string_view type, std::string_view sensor, std::string_view precision,
     const std::string &original) {
   const auto mode = additional_card_supporting_information(type, sensor, precision, original);
-  if ((type == "vacuum" || type == "lawn_mower") && robot_battery_entity(options).empty()) {
+  const auto preset = type == "subpage" ? cfg_option_value(options, "subpage_kind") : "";
+  if ((type == "vacuum" || type == "lawn_mower" || preset == "vacuum" || preset == "lawn_mower") &&
+      robot_battery_entity(options).empty()) {
     const auto battery = robot_battery_entity(original);
     if (!battery.empty()) options += (options.empty() ? "" : ",") + std::string("battery_entity=") + battery;
   }
@@ -265,7 +278,7 @@ inline std::string options_without_card_colors(const std::string &options) {
   while (start < options.size()) {
     size_t end = options.find(',', start);
     if (end == std::string::npos) end = options.size();
-    const std::string token = options.substr(start, end - start);
+    const auto token = std::string_view(options).substr(start, end - start);
     if (token.compare(0, 14, "card_on_color=") != 0 &&
         token.compare(0, 15, "card_off_color=") != 0 &&
         token.compare(0, 18, "card_active_color=") != 0) {
@@ -1220,6 +1233,8 @@ inline std::string_view subpage_card_preview_type(std::string_view type, std::st
                                                  std::string_view sensor, const std::string &options) {
   if (type != "subpage") return {};
   const auto kind = cfg_option_value(options, "subpage_kind");
+  if (kind == "weather") return cfg_option_token_present(options, WEATHER_RADAR_OPTION) ? "image" : "weather";
+  if (kind == "image" && (entity.substr(0, 7) == "camera." || entity.substr(0, 6) == "image.")) return "image";
   if (kind == "sensor" && !sensor.empty() && sensor != "indicator") return "sensor";
   if (kind == "climate" && !entity.empty() &&
       (!cfg_option_value(options, LABEL_DISPLAY_OPTION).empty() ||
@@ -1242,7 +1257,10 @@ inline std::string subpage_card_options_normalized(const std::string &options,
     const auto label = cfg_option_value(options, LABEL_DISPLAY_OPTION);
     const auto number = cfg_option_value(options, NUMBER_DISPLAY_OPTION);
     if (normalize_climate_label_display(label) == label && label != "off") out += ",label_display=" + label;
-    if (normalize_climate_number_display(number) == number && number != "icon") out += ",number_display=" + number;
+    if (normalize_climate_number_display(number) == number && number != "icon") {
+      out += ",number_display=" + number;
+      append_large_numbers_option(out, options);
+    }
     return out;
   }
   if (!sensor.empty() && sensor != "indicator" && precision != "text" &&
@@ -1579,6 +1597,12 @@ inline void normalize_saved_config_security_fields(ParsedCfg &p) {
     return;
   }
   if (!alarm_action_mode_valid(p.sensor)) p.sensor = "away";
+  const char *label_key = p.sensor == "home" ? "arm_home"
+      : p.sensor == "night" ? "arm_night"
+      : p.sensor == "vacation" ? "arm_vacation"
+      : p.sensor == "disarm" ? "disarm" : "arm_away";
+  if (p.label.empty() || p.label == espcontrol_i18n_key_en(label_key))
+    p.label = espcontrol_i18n_key(label_key);
   if (p.icon.empty() || p.icon == "Auto" || alarm_action_legacy_icon_name(p.sensor, p.icon)) {
     p.icon = alarm_action_icon_name(p.sensor);
   }
@@ -1684,7 +1708,9 @@ inline void normalize_saved_config_subpage_fields(CardConfig &p) {
     p.label = espcontrol_i18n_key(label_key);
   }
   if (p.icon.empty() || p.icon == "Auto") p.icon = saved_config_subpage_default_icon(kind);
-  if (kind != "sensor" || p.precision != "icon") p.icon_on = "Auto";
+  const bool paired = p.sensor == "indicator" && (kind == "switch" || kind == "lights" ||
+      kind == "presence" || kind == "climate" || kind == "garage" || kind == "gate" || kind == "lock");
+  if (!paired && (kind != "sensor" || p.precision != "icon")) p.icon_on = "Auto";
   if (kind == "sensor") {
     if (p.sensor.empty() || p.sensor == "indicator") {
       p.sensor = p.entity;
@@ -1697,20 +1723,45 @@ inline void normalize_saved_config_subpage_fields(CardConfig &p) {
     p.entity.clear();
     return;
   }
+  if (kind == "weather") {
+    normalize_saved_config_weather_fields(p, false);
+    if (!weather_wind_uses_sensors(p)) p.sensor = "indicator";
+    else if (p.sensor == "indicator") p.sensor.clear();
+    if (p.precision != "rainfall") p.unit.clear();
+    return;
+  }
   p.sensor = "indicator";
   p.unit.clear();
-  if (kind != "cover" || p.precision != "position") p.precision.clear();
+  if (!(kind == "cover" && p.precision == "position") &&
+      !(kind == "climate" && p.precision == "1")) p.precision.clear();
 }
 
 inline std::string normalize_saved_config_subpage_options(
     const std::string &options, const ParsedCfg &p) {
+  const auto kind = cfg_option_value(options, "subpage_kind");
+  if (kind == "weather" || kind == "image") {
+    const bool image = kind == "image" || cfg_option_token_present(options, WEATHER_RADAR_OPTION);
+    auto display = image ? image_card_options_normalized(options, p.entity)
+                         : weather_card_options_normalized(options, p);
+    if (kind == "image" && !cfg_option_token_present(display, IMAGE_LABEL_OPTION))
+      append_config_token(display, cfg_option_value(options, IMAGE_LABEL_OPTION) == "off" ? "image_label=off" : "image_label");
+    return "subpage_kind=" + kind + (display.empty() ? "" : "," + display);
+  }
   return subpage_card_options_normalized(options, p.sensor, p.precision);
 }
 
 inline ParsedCfg normalize_parsed_cfg(ParsedCfg p) {
   const auto original_options = p.options;
-  const std::string card_colors = card_color_options_normalized(p.options);
-  p.options = options_without_card_colors(p.options);
+  std::string card_colors;
+  // Most cards have no colour overrides. Leave their option buffer in place
+  // unless there are colour tokens or empty separators to clean up.
+  if (!p.options.empty()) {
+    const bool colors = p.options.find("card_") != std::string::npos;
+    if (colors) card_colors = card_color_options_normalized(p.options);
+    if (colors || p.options.front() == ',' || p.options.back() == ',' ||
+        p.options.find(",,") != std::string::npos)
+      p.options = options_without_card_colors(p.options);
+  }
   migrate_saved_config_action_legacy(p);
   const bool was_legacy_text_sensor = p.type == "text_sensor";
   migrate_saved_config_sensor_legacy(p);
@@ -1803,7 +1854,7 @@ inline ParsedCfg parse_cfg(const std::string &cfg) {
     p.type      = f.size() > 6 ? decode_compact_field(f[6]) : "";
     p.precision = f.size() > 7 ? decode_compact_field(f[7]) : "";
     p.options   = f.size() > 8 ? decode_compact_field(f[8]) : "";
-    return normalize_parsed_cfg(p);
+    return normalize_parsed_cfg(std::move(p));
   }
   p.entity    = cfg_field(cfg, 0);
   p.label     = cfg_field(cfg, 1);
@@ -1814,7 +1865,7 @@ inline ParsedCfg parse_cfg(const std::string &cfg) {
   p.type      = cfg_field(cfg, 6);
   p.precision = cfg_field(cfg, 7);
   p.options   = cfg_field(cfg, 8);
-  return normalize_parsed_cfg(p);
+  return normalize_parsed_cfg(std::move(p));
 }
 
 inline bool cfg_option_enabled(const std::string &options, const char *name) {

@@ -1669,6 +1669,13 @@ for (const [type, entity, sensor, unit, mode, otherOptions] of [
   ["lawn_mower", "lawn_mower.yard", "status", "", "off", ""],
   ["timer", "timer.office", "", "3", "finishes_at", ""],
   ["weather", "weather.home", "", "", "humidity", ""],
+  ["weather", "weather.home", "", "", "temperature_humidity", ""],
+  ["subpage", "weather.home", "indicator", "", "temperature_humidity", "subpage_kind=weather"],
+  ["subpage", "light.office", "indicator", "", "brightness", "subpage_kind=lights"],
+  ["subpage", "vacuum.office", "indicator", "", "battery", "subpage_kind=vacuum,battery_entity=sensor.battery"],
+  ["subpage", "cover.office", "indicator", "", "tilt", "subpage_kind=cover"],
+  ["subpage", "media_player.office", "indicator", "", "state", "subpage_kind=media"],
+  ["subpage", "camera.office", "indicator", "", "age", "subpage_kind=image,image_label,image_modal_refresh_mode=periodic"],
   ["media", "media_player.office", "position", "", "track_title", ""],
   ["image", "image.driveway", "", "", "image_age", "image_label"],
   ["fan_control", "fan.office", "", "", "preset", "fan_tabs=power"],
@@ -3322,6 +3329,17 @@ assertSubpageMigration(hooks, "legacy mixed subpage migration", "1,B,2,3,4|weath
   ],
 });
 
+const autoLabel = buttonShape({ entity: "switch.boost", label: "Auto" });
+assertButtonRoundTrip(hooks, "literal Auto label on home", autoLabel, false);
+assertSubpageRoundTrip(hooks, "literal Auto label with default icons", {
+  order: ["B", "1"],
+  buttons: [autoLabel],
+}, false);
+assertSubpageRoundTrip(hooks, "literal Auto label with a compact sibling", {
+  order: ["B", "1", "2"],
+  buttons: [autoLabel, buttonShape({ entity: "switch.fan", label: "Fan | Boost" })],
+}, true);
+
 assertSubpageRoundTrip(hooks, "normal subpage", {
   order: ["1", "B", "2"],
   buttons: [
@@ -3337,6 +3355,19 @@ assertSubpageRoundTrip(hooks, "numeric controls subpage", {
     buttonShape({ entity: "input_number.test_level", label: "Test", sensor: "input_number.set_value", unit: "2.5", type: "action" }),
   ],
 }, true);
+
+const mixedPage = {
+  order: ["B", "1", "2", "3"],
+  buttons: [
+    buttonShape({ entity: "switch.desk", label: "Desk" }),
+    buttonShape({ sensor: "sensor.office", label: "Room|A:B,C", type: "sensor", precision: "text", options: "escaped_newlines" }),
+    buttonShape({ entity: "weather.home", label: "Outside", type: "weather", options: "supporting_information=temperature_humidity" }),
+  ],
+};
+const mixedBefore = JSON.stringify(mixedPage);
+const mixedEncoded = assertSubpageRoundTrip(hooks, "mixed compact subpage with default icons", mixedPage, true);
+assert.strictEqual(JSON.stringify(mixedPage), mixedBefore, "choosing an encoding preserves the source cards");
+assert.strictEqual(hooks.serializeSubpageConfig(hooks.parseSubpageConfig(mixedEncoded)), mixedEncoded);
 
 const backOnlySubpageEncoded = assertSubpageRoundTrip(hooks, "back-only subpage", {
   order: ["B"],

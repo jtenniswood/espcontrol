@@ -25,7 +25,7 @@ inline size_t format_sensor_text(char *output,size_t capacity,std::string_view i
     if(ch=='\r'||ch=='\n') {
       if(ch=='\r'&&offset+1<input.size()&&input[offset+1]=='\n'){++offset;continue;}
       if(used&&output[used-1]==' ')--used;
-      if(used&&output[used-1]!='\n'&&!append('\n'))break;
+      if(used&&(escaped_newlines||output[used-1]!='\n')&&!append('\n'))break;
       cap_next=true;last_space=false;++offset;continue;
     }
     if(ch=='-'&&used&&output[used-1]!='\n'&&output[used-1]!=' ') {

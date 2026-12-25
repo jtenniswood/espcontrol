@@ -6852,14 +6852,21 @@ async function assertInlineCardNames(page, nativeState, label) {
   assert.strictEqual(await input.count(), 0, `${label}: modified clicks still select`);
   await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
   await title.click();
-  await input.fill("Subpage lamp");
+  // A literal "Auto" title must survive trimming the default icon fields.
+  await input.fill("Auto");
   await input.press("Enter");
-  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Subpage lamp"), `${label}: save subpage card name`);
+  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Auto") &&
+    !nativeState.document.subpages[3].includes("Kitchen"), `${label}: save subpage card name`);
   assert.strictEqual(nativeState.document.buttons[1], original, `${label}: subpage rename leaves main alone`);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__eventSources?.length > 0);
+  await seedNativeDocument(page, nativeState);
+  await page.locator('.sp-main [data-slot="3"] .sp-subpage-badge').click();
+  assert.strictEqual(await title.textContent(), "Auto", "literal Auto survives a panel refresh");
   await title.click();
   await input.fill("Kitchen");
   await input.press("Enter");
-  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Kitchen") && !nativeState.document.subpages[3].includes("Subpage lamp"), `${label}: restore subpage name`);
+  await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("Kitchen"), `${label}: restore subpage name`);
   const back = page.locator('.sp-back-btn .sp-editable-title');
   await back.click();
   await input.fill("Return home");
@@ -9470,6 +9477,99 @@ async function assertSubpageChevronSetting(browser) {
   }
 }
 
+async function assertWeatherSubpageEditor(browser) {
+  const slug = "guition-esp32-p4-jc1060p470";
+  const nativeState = nativeConfigState(slug);
+  nativeState.document.buttons[1] = "weather.home;;;;;;weather";
+  nativeState.document.buttons[3] = "weather.home;Weather;;;indicator;;subpage;;subpage_kind=weather";
+  nativeState.document.subpages[3] = "B,1|weather.home::::::weather";
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await installRoutes(context, slug, { nativeState });
+  const page = await context.newPage();
+  await installFakeEventSource(page);
+  const modal = page.locator(".sp-settings-modal");
+  const weather = modal.locator('select[id$="-weather-display"]');
+  const detail = modal.locator('select[id$="-supporting-information"]');
+  async function edit(slot) {
+    await page.locator(`.sp-main [data-slot="${slot}"]`).click();
+    await page.getByRole("button", { name: "Edit", exact: true }).click();
+    await weather.waitFor({ state: "attached" });
+    if (!await detail.isVisible()) await modal.getByRole("button", { name: "Card Settings", exact: true }).click();
+  }
+  async function chooseReading(slot) {
+    // Check the change handler in one browser task so an unrelated panel
+    // refresh between Playwright calls cannot replace the comparison nodes.
+    const writes = nativeState.puts.length;
+    const preview = await detail.evaluate((select, slot) => {
+      const selector = '.sp-main [data-slot="' + slot + '"]';
+      const siblings = [...document.querySelectorAll(".sp-main [data-slot]")].filter(el => !el.matches(selector));
+      select.value = "temperature_humidity";
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+      return { text: document.querySelector(selector).textContent, intact: siblings.length > 0 && siblings.every(el => el.isConnected) };
+    }, slot);
+    assert(preview.text.includes("21 °C / 65%"), "the draft shows both readings before Save");
+    assert(preview.intact, "only the edited card is redrawn");
+    assert.strictEqual(nativeState.puts.length, writes, "draft preview leaves panel storage untouched");
+  }
+  async function save() {
+    await modal.getByRole("button", { name: "Save", exact: true }).click();
+    await page.waitForSelector(".sp-settings-overlay.sp-visible", { state: "hidden" });
+  }
+  try {
+    await page.goto(`http://espcontrol.test/${slug}?events=1`);
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    await edit(1);
+    const modes = await weather.locator("option").allTextContents();
+    const details = await detail.locator("option").allTextContents();
+    assert(details.includes("Temperature / Humidity"));
+    await chooseReading(1);
+    await save();
+    await edit(3);
+    assert.deepStrictEqual(await weather.locator("option").allTextContents(), modes);
+    assert.deepStrictEqual(await detail.locator("option").allTextContents(), details);
+    await chooseReading(3);
+    await save();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[3].includes("temperature_humidity"), "weather settings saved");
+    await page.reload();
+    await page.waitForFunction(() => window.__eventSources?.length > 0);
+    await seedNativeDocument(page, nativeState);
+    const folder = page.locator('.sp-main [data-slot="3"]');
+    assert((await folder.textContent()).includes("21 °C / 65%"));
+    await folder.locator(".sp-subpage-badge").click();
+    await page.waitForSelector(".sp-back-btn");
+    await edit(1);
+    assert.deepStrictEqual(await weather.locator("option").allTextContents(), modes);
+    assert.deepStrictEqual(await detail.locator("option").allTextContents(), details);
+    await chooseReading(1);
+    await save();
+    await waitForNativeState(nativeState, () => nativeState.document.subpages[3].includes("temperature_humidity"), "child weather settings saved");
+    await page.locator('.sp-back-btn .sp-back-hit').click();
+    await edit(3);
+    assert.strictEqual(await detail.inputValue(), "temperature_humidity");
+    await weather.selectOption("forecast");
+    const period = modal.locator('select[id$="-weather-period"]');
+    if (!await period.isVisible()) await modal.getByRole("button", { name: "Card Settings", exact: true }).click();
+    await period.selectOption("daily");
+    await save();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[3].includes("daily"), "forecast saved");
+    assert(!nativeState.document.buttons[3].includes("temperature_humidity"));
+    await folder.locator(".sp-subpage-badge").click();
+    await page.waitForSelector(".sp-back-btn");
+    assert((await page.locator('.sp-main [data-slot="1"]').textContent()).includes("21 °C / 65%"));
+    await page.locator('.sp-back-btn .sp-back-hit').click();
+    await edit(3);
+    await weather.selectOption("radar");
+    await modal.locator('input[id$="-entity"]').first().fill("camera.radar");
+    await save();
+    await waitForNativeState(nativeState, () => nativeState.document.buttons[3].includes("weather_radar"), "radar saved");
+    assert(nativeState.document.buttons[3].includes("subpage_kind"));
+    assert(nativeState.document.subpages[3].includes("temperature_humidity"));
+    await folder.locator(".sp-subpage-badge").click();
+    await page.waitForSelector(".sp-back-btn");
+  } finally { await context.close(); }
+}
+
 async function assertSensorSubpageEditor(browser) {
   const slug = "guition-esp32-p4-jc1060p470";
   const nativeState = nativeConfigState(slug);
@@ -10302,7 +10402,7 @@ async function assertNestedPageEditor(browser, testCase) {
   const { slug } = testCase;
   const nativeState = { ...nativeConfigState(slug), documentVersions: [1,2], readDepth: 2, writeDepth: 2, durableVersion: 2,
     document: { deviceProfile: slug, buttons: {1:";Root;;;;;subpage"},
-      subpages: {1:"~B,1|G,,Child",33:"~B=Parent%20Page:ABCDEF,1|,light.leaf,Leaf"}, settings:{button_order:"1",future:"opaque 🌡️"} } };
+      subpages: {1:"~B,1,2|G,,Child|G,,Created",34:"~B",33:"~B=Parent%20Page:ABCDEF,1|,light.leaf,Leaf"}, settings:{button_order:"1",future:"opaque 🌡️"} } };
   const context = await browser.newContext({ viewport: testCase.viewport });
   await installRoutes(context, slug, { nativeState });
   const page = await context.newPage(); await installFakeEventSource(page);
@@ -10340,13 +10440,11 @@ async function assertNestedPageEditor(browser, testCase) {
     await page.locator('.sp-back-btn .sp-back-hit').click();
     await page.waitForFunction(() => document.querySelector('.sp-clockbar-subpage-title')?.textContent === "Root");
     await page.locator('.sp-main .sp-empty-cell').first().click();
-    await page.getByRole("button", {name:"Subpage card type",exact:true}).click();
-    if (!await page.getByLabel("Label", {exact:true}).isVisible())
-      await page.getByRole("button", {name:"Card Settings",exact:true}).click();
-    await page.getByLabel("Label", {exact:true}).fill("Created");
-    await page.getByRole("button", {name:"Save",exact:true}).click();
+    await page.getByRole("button", {name:"Switch card type",exact:true}).waitFor();
+    assert.strictEqual(await page.getByRole("button", {name:"Subpage card type",exact:true}).count(), 0);
+    await page.keyboard.press("Escape");
     await page.waitForSelector('.sp-settings-overlay.sp-visible', {state:"detached"});
-    assert(nativeState.puts.length === 1 && Object.hasOwn(nativeState.document.subpages,34), "creating a child folder persists its explicit empty nested target");
+    assert.strictEqual(nativeState.puts.length, 0, "the picker preserves existing nested targets");
     await page.locator('.sp-main [data-slot="2"] .sp-subpage-badge').click();
     await page.waitForFunction(() => document.querySelector('.sp-clockbar-subpage-title')?.textContent === "Created");
     await page.locator('.sp-main .sp-empty-cell').first().click();
@@ -10386,18 +10484,10 @@ async function assertNestedPageEditor(browser, testCase) {
       await page.locator(".sp-ctx-menu").getByText(action,{exact:true}).click();
     };
     const beforeTransfer = JSON.stringify(nativeState.document), putsBeforeTransfer = nativeState.puts.length;
-    nativeState.rejectNextStatus = 422;
     await contextAction(1,"Duplicate");
-    await page.waitForFunction(() => document.querySelector('.sp-banner.sp-error')?.textContent.includes("No transfer was applied"));
-    assert.strictEqual(JSON.stringify(nativeState.document),beforeTransfer,"rejected folder transfer changes neither server data nor the editor");
-    assert.strictEqual(await page.locator('.sp-main [data-slot="3"]').count(),0);
-    await contextAction(1,"Duplicate");
-    await page.waitForFunction(() => document.querySelector('.sp-main [data-slot="3"]')?.textContent.includes("Child"));
-    assert.strictEqual(nativeState.puts.length,putsBeforeTransfer+1,"retry duplicates the entire folder with one successful native PUT");
-    assert.strictEqual(nativeState.document.subpages[35],nativeState.document.subpages[33],"duplicate remaps the complete saved child page");
-    await contextAction(3,"Delete");
-    await waitForNativeState(nativeState,()=>!Object.hasOwn(nativeState.document.subpages,35),"whole duplicate subtree deleted");
-    await page.waitForSelector('.sp-main [data-slot="3"]',{state:"detached"});
+    await page.waitForFunction(() => document.querySelector('.sp-banner.sp-error')?.textContent.includes("home screen"));
+    assert.strictEqual(JSON.stringify(nativeState.document),beforeTransfer,"cannot create nested folders by duplicating");
+    assert.strictEqual(nativeState.puts.length,putsBeforeTransfer);
     const beforeCut = nativeState.puts.length, movedRaw = nativeState.document.subpages[33];
     await contextAction(1,"Cut");
     await page.waitForFunction(() => document.querySelector('.sp-main')?.getAttribute('aria-disabled') === "false");
@@ -10448,7 +10538,7 @@ async function assertNestedPageEditor(browser, testCase) {
     nativeState.document.buttons[1]=";Reconnected Root;;;;;subpage";
     await page.evaluate(() => {const source=window.__eventSources.at(-1);source.dispatch("error",{});source.dispatch("open",{});});
     await page.waitForFunction(() => document.querySelector('.sp-main [data-slot="1"]')?.textContent.includes("Reconnected Root"));
-    console.log(`${slug}: nested graph load, creation/reload, parent Back, atomic copy/move/delete with rejected-save retry, versioned code round-trip and reconnect passed`);
+    console.log(`${slug}: existing nested graph load, editing/reload, parent Back, nested duplicate rejection and move home, versioned code round-trip and reconnect passed`);
   } catch(error) {
     fs.mkdirSync(FAILURE_DIR,{recursive:true});await page.screenshot({path:path.join(FAILURE_DIR,`nested-failure-${slug}.png`)});throw error;
   } finally { await context.close(); }
@@ -10478,35 +10568,31 @@ async function assertRetainedNativeCardTransfers(browser,testCase) {
     await page.waitForFunction(()=>document.querySelector('.sp-main')?.getAttribute('aria-disabled')==="false");
     await page.locator('.sp-main .sp-empty-cell').first().click({button:"right"});
     await page.locator('.sp-ctx-menu').getByText("Paste",{exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('.sp-main [data-slot="2"]')?.textContent.includes("Retained"));
-  };
-  const deleteCopy=async()=>{
-    await action(2,"Delete");await page.locator('.sp-main [data-slot="2"]').waitFor({state:"detached"});
-    assert(!Object.hasOwn(nativeState.document.subpages,34));
+    await page.waitForFunction(()=>document.querySelector('.sp-banner.sp-error')?.textContent.includes("home screen"));
   };
   try {
     await page.goto(`http://espcontrol.test/${testCase.slug}?events=1`,{waitUntil:"domcontentloaded"});await enter();
     await action(slot,"Copy");await paste();
-    assert.strictEqual(nativeState.document.subpages[34],leaf,"copy preserves the retained folder subtree");
+    assert.strictEqual(nativeState.puts.length,0,"nested paste does not create a folder");
     assert.strictEqual(nativeState.document.subpages[child],leaf);
-    await deleteCopy();
-    await action(slot,"Duplicate");
+    await action(slot,"Cut");
+    await page.waitForFunction(()=>document.querySelector('.sp-main')?.getAttribute('aria-disabled')==="false");
+    await page.locator('.sp-back-btn .sp-back-hit').click();
+    await page.waitForFunction(()=>!document.querySelector('.sp-clockbar-subpage-title'));
+    await page.locator('.sp-main .sp-empty-cell').first().click({button:"right"});
+    await page.locator('.sp-ctx-menu').getByText("Paste",{exact:true}).click();
     await page.waitForFunction(()=>document.querySelector('.sp-main [data-slot="2"]')?.textContent.includes("Retained"));
-    assert.strictEqual(nativeState.document.subpages[34],leaf,"duplicate uses the displayed card identity");
-    await deleteCopy();
-    await action(slot,"Cut");await paste();
-    assert(!Object.hasOwn(nativeState.document.subpages,child),"move removes the old retained owner only when committed");
-    assert.strictEqual(nativeState.document.subpages[34],leaf);
-    await page.locator(`.sp-main [data-slot="${slot}"]`).waitFor({state:"detached"});
-    assert.strictEqual(nativeState.puts.length,5,"copy/duplicate cleanup and the move each commit atomically");
+    assert(!Object.hasOwn(nativeState.document.subpages,child),"moving a legacy folder home removes the old owner");
+    assert.strictEqual(nativeState.document.subpages[2],leaf);
+    assert.strictEqual(nativeState.puts.length,1);
     nativeState.document=structuredClone(initial);nativeState.generation+=1;
     await page.reload({waitUntil:"domcontentloaded"});await enter();
     await action(slot,"Delete");await page.locator(`.sp-main [data-slot="${slot}"]`).waitFor({state:"detached"});
     assert(!Object.hasOwn(nativeState.document.subpages,child),"delete removes the retained folder subtree");
     assert.strictEqual(nativeState.document.subpages[1].split("|")[1],tokens[0],"inactive raw sibling survives transfers");
     assert.strictEqual(nativeState.document.settings.future,initial.settings.future);
-    assert.strictEqual(nativeState.puts.length,6);
-    console.log(`${testCase.slug}: displayed retained card${slot} copy/duplicate/cut/delete and subtree preservation passed`);
+    assert.strictEqual(nativeState.puts.length,2);
+    console.log(`${testCase.slug}: displayed retained card${slot} nested paste rejection, move home and delete passed`);
   } catch(error) {
     fs.mkdirSync(FAILURE_DIR,{recursive:true});
     await page.screenshot({path:path.join(FAILURE_DIR,`retained-transfers-${testCase.slug}.png`)}).catch(()=>{});
@@ -11815,9 +11901,11 @@ async function assertEditableClockBar(browser, testCase) {
       await assertRainfallEditor(browser);
       return;
     }
+    if (process.env.ESPCONTROL_WEATHER_SUBPAGE_ONLY === "1") return await assertWeatherSubpageEditor(browser);
     await assertGpioRelaySettings(browser);
     await assertSubpageChevronSetting(browser);
     await assertSensorSubpageEditor(browser);
+    await assertWeatherSubpageEditor(browser);
     if (process.env.ESPCONTROL_SENSOR_SUBPAGE_ONLY === "1") return;
     await assertWindSensorEditor(browser);
     if (process.env.ESPCONTROL_WIND_ONLY === "1") return;
@@ -11887,6 +11975,7 @@ async function assertEditableClockBar(browser, testCase) {
     if (process.env.ESPCONTROL_SUBPAGE_BACK_ONLY === "1" || process.env.ESPCONTROL_CARD_NAMES_ONLY === "1") {
       for (const testCase of ACTIVE_CASES) {
         const nativeState = nativeConfigState(testCase.slug);
+        if (process.env.ESPCONTROL_CARD_NAMES_ONLY === "1") nativeState.document.subpages[3] = "B,1|switch.boost:Kitchen";
         const context = await browser.newContext({ viewport: testCase.viewport });
         await installRoutes(context, testCase.slug, { nativeState });
         const page = await context.newPage();

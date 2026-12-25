@@ -37,6 +37,9 @@ import {
         { value: "sensor", label: "Sensor", preset: { label: "Sensor", icon: "Gauge", entityDomains: ["sensor", "binary_sensor", "text_sensor"], placeholder: "e.g. sensor.open_windows" } },
         { value: "image", label: "Camera/Image", preset: { label: "Camera", icon: "Camera", entityDomains: ["camera", "image"], placeholder: "e.g. camera.front_door" } },
     ];
+    export function subpageHasOnIcon(kind: string): boolean {
+        return ["switch", "lights", "presence", "climate", "garage", "gate", "lock"].includes(kind);
+    }
     function subpageKindOptions(this: any) {
         return SUBPAGE_KIND_PRESET_DEFINITIONS.map(function (this: any, definition?: any) {
             return [definition.value, definition.label];
@@ -78,14 +81,25 @@ import {
             return;
         const kind = subpageKind(b);
         var defaults: any = subpagePresetDefaults(kind);
-        if (!defaults)
+        if (!defaults) {
+            if (forceDisplayDefaults) {
+                b.options = preserveCardColorOptions(b.options, "");
+                b.precision = b.sensor = b.unit = b.entity = "";
+            }
             return;
-        if (forceDisplayDefaults) b.options = preserveCardColorOptions(b.options, "subpage_kind=" + kind);
+        }
+        if (forceDisplayDefaults) {
+            b.options = preserveCardColorOptions(b.options, "subpage_kind=" + kind + (kind === "image" ? ",image_label" : ""));
+            b.precision = "";
+            b.unit = "";
+            b.sensor = "";
+        }
         if (forceDisplayDefaults || !b.label)
             b.label = defaults.label;
         if (forceDisplayDefaults || !b.icon || b.icon === "Auto")
             b.icon = defaults.icon;
-        if (forceDisplayDefaults || kind !== "sensor" || b.precision !== "icon") b.icon_on = "Auto";
+        const paired = b.sensor === "indicator" && subpageHasOnIcon(kind);
+        if (forceDisplayDefaults || (!paired && (kind !== "sensor" || b.precision !== "icon"))) b.icon_on = "Auto";
         if (kind === "sensor") {
             if (!b.sensor || b.sensor === "indicator") {
                 // A type change can inherit another preset's entity. Saved Sensor
@@ -97,9 +111,17 @@ import {
             b.entity = "";
             return;
         }
+        if (kind === "weather") {
+            if (b.precision !== "wind" || configOptionValue(b.options, "wind_source") !== "sensors")
+                b.sensor = "indicator";
+            else if (b.sensor === "indicator") b.sensor = "";
+            if (b.precision !== "rainfall") b.unit = "";
+            return;
+        }
         b.sensor = "indicator";
         b.unit = "";
-        if (forceDisplayDefaults || kind !== "cover" || b.precision !== "position") b.precision = "";
+        if (!(kind === "cover" && b.precision === "position") &&
+            !(kind === "climate" && b.precision === "1")) b.precision = "";
     }
     function normalizeSubpageOptions(this: any, options?: any, sensor?: any, precision?: any) {
         var out: any = "";
@@ -114,7 +136,10 @@ import {
             const number = subpageClimateDisplayMode(options, "number_display");
             const label = subpageClimateDisplayMode(options, "label_display");
             if (label !== "off") out = setConfigOptionValue(out, "label_display", label);
-            if (number !== "icon") out = setConfigOptionValue(out, "number_display", number);
+            if (number !== "icon") {
+                out = setConfigOptionValue(out, "number_display", number);
+                out = copyLargeNumbersOption(out, options);
+            }
         }
         if (!kind && sensor && sensor !== "indicator" && precision !== "text" &&
             (configOptionEnabled(options, SENSOR_LARGE_NUMBERS_OPTION) || largeNumbersExplicitlyDisabled(options))) {
