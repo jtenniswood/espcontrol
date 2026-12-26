@@ -104,6 +104,8 @@ struct Transport final : PageMediaTransport {
 struct Origin final : PageImageOrigin {
   Transport& transport;
   explicit Origin(Transport& value) : transport(value) {}
+  bool active{true};
+  bool screen_active(PageBindingToken token) const override { return active && valid(token); }
   uint32_t configuration{17};
   bool valid(PageBindingToken token) const override {
     return token.configuration == configuration && token.binding;
@@ -143,11 +145,15 @@ struct Requests final : PageImageRequests {
   std::array<Delivery, 6> deliveries{};
   std::string url;
   size_t starts{0}, cancels{0}, releases{0};
+  uint32_t ticket{0};
   bool accept{true};
   std::function<void()> during;
   bool start(size_t slot, uint64_t request, std::string_view source, PageImageOptions options, void* owner,
              Receive receive) override {
     assert(options.cover && options.retain_completed);
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    ticket = options.cover_ticket;
+#endif
     url = source;
     ++starts;
     deliveries[slot] = {owner, receive, slot, request};
@@ -427,7 +433,66 @@ void explicit_cover_refresh() {
   assert(f.requests.starts == starts + 2);
 }
 
+#ifdef USE_ESPCONTROL_NEXT_COVER
+void prepared_transition() {
+  using esphome::artwork_image::ArtworkImage;
+  ArtworkImage::prepared_track = media::media_content_identity_fingerprint("track:2");
+  Fixture<2> f(DEVICE_UI_PROFILES[8]);
+  f.send("", "playing");
+  f.send("media_content_id", "track:1");
+  f.send("entity_picture", "/art");
+  assert(f.bind(f.token()) == 0);
+  f.tick();
+  f.tick(374);
+  assert(f.requests.starts == 0);  // Wrong track, no local URL.
+  f.tick(1);
+  assert(f.requests.starts == 1 && !f.requests.ticket);
+  f.requests.deliveries[0].reply();
+
+  f.send("media_content_id", "track:2");
+  f.tick();
+  assert(f.requests.starts == 2 && f.requests.ticket == 42);
+  f.requests.deliveries[0].reply();
+  f.send("media_title", "Late title");
+  f.tick();
+  f.tick(400);
+  assert(f.requests.starts == 2);
+
+  f.send("entity_picture", "/api/image_proxy/image.cover");
+  f.tick();
+  f.tick(1000);
+  assert(f.requests.starts == 2);  // A hit cannot bypass authentication.
+  f.environment.allowed = false;
+  f.send("access_token", "ok");
+  f.tick();
+  assert(f.requests.starts == 2);
+  f.environment.allowed = true;
+  f.tick(1);
+  assert(f.requests.starts == 3 && f.requests.ticket == 42);
+  f.requests.deliveries[0].reply();
+  f.origin.active = false;
+  f.send("entity_picture", "/other");
+  f.tick();
+  assert(f.requests.starts == 3);
+  f.tick(375);
+  assert(f.requests.starts == 4 && !f.requests.ticket);
+  f.requests.deliveries[0].reply();
+  f.origin.active = true;
+  f.send("media_content_id", "track:3");
+  f.tick();
+  f.tick(75);
+  assert(f.requests.starts == 4);  // Still waiting for a local URL.
+  ArtworkImage::prepared_track = media::media_content_identity_fingerprint("track:3");
+  f.tick(1);
+  assert(f.requests.starts == 5 && f.requests.ticket == 42);
+  ArtworkImage::prepared_track = 0;
+}
+#endif
+
 int main() {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  prepared_transition();
+#endif
   {
     Fixture<2> f(DEVICE_UI_PROFILES[8], true);
     f.send("", "playing");

@@ -1,6 +1,10 @@
 #pragma once
 
 #include "image_decoder.h"
+#ifdef USE_ESPCONTROL_NEXT_COVER
+#include <atomic>
+#include "image_pipeline_policy.h"
+#endif
 #include "esphome/core/defines.h"
 #ifdef USE_ARTWORK_IMAGE_JPEG_SUPPORT
 // libjpeg's boolean macros change feature checks in ESP-IDF Bluetooth headers.
@@ -15,6 +19,33 @@
 
 namespace esphome {
 namespace artwork_image {
+
+#if defined(USE_ESPCONTROL_NEXT_COVER) && defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
+struct P4JpegTarget {
+  int width{0};
+  int height{0};
+  bool cover{false};
+  bool big_endian{false};
+  bool enabled{false};
+
+  bool operator==(const P4JpegTarget &) const = default;
+};
+
+struct P4DecodedJpeg {
+  uint8_t *data{nullptr};
+  size_t size{0};
+  ImageResizeGeometry geometry{};
+  uint32_t started_ms{0};
+
+  P4DecodedJpeg() = default;
+  P4DecodedJpeg(const P4DecodedJpeg &) = delete;
+  P4DecodedJpeg &operator=(const P4DecodedJpeg &) = delete;
+  ~P4DecodedJpeg();
+};
+
+void decode_p4_jpeg_in_background(const uint8_t *data, size_t size, const P4JpegTarget &target,
+                                  const std::atomic<bool> &cancelled, P4DecodedJpeg &decoded);
+#endif
 
 struct JpegErrorMgr {
   jpeg_error_mgr pub;
