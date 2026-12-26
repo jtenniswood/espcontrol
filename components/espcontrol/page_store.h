@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -107,12 +108,16 @@ class PageStore {
   const CardDefinition *card(ConfigurationHandle handle) const {
     return handle.generation == generation_ ? card(handle.index) : nullptr;
   }
+  PageId runtime_page(CardId id) const {
+    if (id >= card_count_) return NO_PAGE;
+    const auto *owner = id < pages_[0].card_count ? pages_ : owner_page(id);
+    return owner->includes_runtime_card(id) ? static_cast<PageId>(owner - pages_) : NO_PAGE;
+  }
   const CardDefinition *runtime_card(CardId id) const {
     if (id >= card_count_) return nullptr;
-    for (PageId page = 0; page < page_count_; ++page) {
-      const auto &definition = pages_[page];
-      if (definition.includes_runtime_card(id)) return cards_ + id;
-    }
+    // Most layouts have no retained off-grid cards. Check the page mask
+    // only when visibility could be sparse.
+    if (id < visible_prefix_ || owner_page(id)->includes_runtime_card(id)) return cards_ + id;
     return nullptr;
   }
   const CardDefinition *runtime_card(ConfigurationHandle handle) const {
@@ -145,6 +150,13 @@ class PageStore {
   const PageStoreMemory &memory() const { return memory_; }
 
  private:
+  // Both formats append cards in page order. Empty pages share the next
+  // page's start, so take the last start at or before this valid card ID.
+  const PageDefinition *owner_page(CardId id) const {
+    return std::upper_bound(pages_ + 1, pages_ + page_count_, id,
+        [](CardId card, const PageDefinition &page) { return card < page.first_card; }) - 1;
+  }
+
   friend class PageStoreBuilder;
   friend class PageStoreRuntime;
   const uint8_t *arena_{nullptr};
@@ -156,6 +168,7 @@ class PageStore {
   uint16_t page_count_{0};
   uint16_t card_count_{0};
   uint16_t source_version_{1};
+  uint16_t visible_prefix_{0};
   size_t strings_begin_{0};
   PageStoreMemory memory_{};
 };

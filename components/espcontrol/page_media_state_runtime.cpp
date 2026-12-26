@@ -18,12 +18,7 @@ constexpr uint16_t CONTENT_BITS = (1u << 0) | TITLE_BIT | ARTIST_BIT;
 std::string_view configured_entity(const PageStore& store, CardId card) {
   const auto* definition = store.runtime_card(card);
   if (!definition || store.field(*definition, CardField::TYPE) != "media") return {};
-  for (PageId id = 0; id < store.page_count(); ++id) {
-    const auto* page = store.page(id);
-    if (page->includes_runtime_card(card))
-      return page->navigable ? store.field(*definition, CardField::ENTITY) : std::string_view{};
-  }
-  return {};
+  return store.field(*definition, CardField::ENTITY);
 }
 uint8_t requirements(const PageStore& store, CardId card) {
   const auto* definition = store.runtime_card(card);

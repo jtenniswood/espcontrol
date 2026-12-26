@@ -9,36 +9,22 @@
 namespace espcontrol::pages {
 namespace {
 std::string_view inherited_field(const PageStore& store, CardId id, CardField field) {
-  const auto* card = store.runtime_card(id);
-  if (!card) return {};
-  auto value = store.field(*card, field);
-  if (!value.empty()) return value;
-  for (PageId p = 1; p < store.page_count(); ++p) {
-    const auto* page = store.page(p);
-    if (page->includes_runtime_card(id)) {
-      const auto* parent = store.card(page->owner);
-      return parent ? store.field(*parent, field) : std::string_view{};
-    }
-  }
-  return {};
-}
-bool navigable(const PageStore& store, CardId id) {
-  for (PageId p = 0; p < store.page_count(); ++p) {
-    const auto* page = store.page(p);
-    if (page->includes_runtime_card(id)) return page->navigable;
-  }
-  return false;
+  const auto page = store.runtime_page(id);
+  if (page == NO_PAGE) return {};
+  const auto value = store.field(*store.card(id), field);
+  if (!value.empty() || page == 0) return value;
+  const auto* parent = store.card(store.page(page)->owner);
+  return parent ? store.field(*parent, field) : std::string_view{};
 }
 template <typename Emit>
 bool keys(const PageStore& store, Emit emit) {
   for (CardId id = 0; id < store.card_count(); ++id) {
-    if (!navigable(store, id)) continue;
     const auto kind = PageAlarmStateRuntime::classify(store, id);
     if (kind == PageAlarmSourceKind::NONE) continue;
     const auto key = PageAlarmStateRuntime::effective_entity(store, id);
     bool duplicate = false;
     for (CardId previous = 0; previous < id; ++previous)
-      if (navigable(store, previous) && PageAlarmStateRuntime::classify(store, previous) == kind &&
+      if (PageAlarmStateRuntime::classify(store, previous) == kind &&
           PageAlarmStateRuntime::effective_entity(store, previous) == key) {
         duplicate = true;
         break;
@@ -49,12 +35,12 @@ bool keys(const PageStore& store, Emit emit) {
 }
 }  // namespace
 PageAlarmSourceKind PageAlarmStateRuntime::classify(const PageStore& store, CardId id) {
-  const auto* card = store.runtime_card(id);
-  if (!card || effective_entity(store, id).empty()) return PageAlarmSourceKind::NONE;
+  const auto* card = store.card(id);
+  if (!card) return PageAlarmSourceKind::NONE;
   const auto type = store.field(*card, CardField::TYPE);
-  return type == "alarm"          ? PageAlarmSourceKind::CONTROL
-         : type == "alarm_action" ? PageAlarmSourceKind::ACTION
-                                  : PageAlarmSourceKind::NONE;
+  if ((type != "alarm" && type != "alarm_action") || effective_entity(store, id).empty())
+    return PageAlarmSourceKind::NONE;
+  return type == "alarm" ? PageAlarmSourceKind::CONTROL : PageAlarmSourceKind::ACTION;
 }
 std::string_view PageAlarmStateRuntime::effective_entity(const PageStore& store, CardId id) {
   return inherited_field(store, id, CardField::ENTITY);
@@ -135,7 +121,6 @@ bool PageAlarmStateRuntime::prepare(const PageStore& store) {
   });
   if (count)
     for (CardId id = 0; id < store.card_count(); ++id) {
-      if (!navigable(store, id)) continue;
       const auto kind = classify(store, id);
       if (kind == PageAlarmSourceKind::NONE) continue;
       const auto key = effective_entity(store, id);

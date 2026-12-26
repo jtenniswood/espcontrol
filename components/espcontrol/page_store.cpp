@@ -195,6 +195,10 @@ class PageStoreBuilder {
       }
     }
     page.runtime_card_count = __builtin_popcount(page.runtime_card_mask);
+    // Root slots are contiguous even when an orientation hides the tail.
+    // Extend through fully visible pages only until the first gap.
+    if (root || (page.first_card == store_.visible_prefix_ && page.runtime_card_count == page.card_count))
+      store_.visible_prefix_ += page.runtime_card_count;
   }
   static bool normalize_v2(PanelConfigV2Reader &reader,const PanelConfigV2Record &card,
                           bool child,bool compact,V2StageState &state,ParsedCfg *parsed) {

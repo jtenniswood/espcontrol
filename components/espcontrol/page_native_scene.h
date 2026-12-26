@@ -1362,15 +1362,7 @@ private:
   }
   PageId source_page(PageModalToken token) const {
     const auto &store = active();
-    if (token.configuration != store.generation() ||
-        !store.runtime_card({token.configuration, token.card}))
-      return NO_PAGE;
-    for (PageId p = 0; p < store.page_count(); ++p) {
-      const auto *page = store.page(p);
-      if (page->includes_runtime_card(token.card))
-        return p;
-    }
-    return NO_PAGE;
+    return token.configuration == store.generation() ? store.runtime_page(token.card) : NO_PAGE;
   }
   template <class Environment>
   bool resolve(PageModalToken token, const ParsedCfg &config,
