@@ -109,9 +109,26 @@ source += r'''
 using namespace esphome::artwork_image;
 struct Decoder : ImageDecoder {
  using ImageDecoder::ImageDecoder;
+ size_t workspace_bytes() const { return resample_workspace_size_; }
  int decode(uint8_t *, size_t) override { return 0; }
 };
 int main() {
+ // The fitted height decides whether interpolation needs a previous row.
+ // The viewport can be taller during reduction and shorter during enlargement.
+ {
+   ArtworkImage image;
+   Decoder decoder(&image);
+   image.fixed_width_ = image.fixed_height_ = 480;
+   assert(decoder.set_size(640, 360) && decoder.prepare_filtered_resize(640, 360));
+   assert(image.decode_content_height_ == 272 && decoder.workspace_bytes() == 8640);
+   image.resize_mode_ = ImageResizeMode::COVER;
+   image.fixed_height_ = 240;
+   assert(decoder.set_size(320, 320) && decoder.prepare_filtered_resize(320, 320));
+   assert(image.decode_content_height_ == 480 && decoder.workspace_bytes() == 11520);
+   assert(allocations == 1);
+ }
+ assert(allocations == 0);
+
  // Start with dirty staging storage. Every content byte must be cleared,
  // including the first and last row when the letterbox bands are uneven.
  for (int bytes : {2, 3}) {

@@ -94,14 +94,17 @@ struct ResampleAxis32 {
 };
 
 // Consumes source rows in order, so software JPEG decoding needs no full-size
-// intermediate image. Workspace is two horizontal rows plus one accumulator,
-// proportional to the visible target width (about 17 KiB at 480 pixels).
+// intermediate image. Only vertical interpolation between distinct source
+// rows needs a second filtered row alongside the accumulator.
 class ScanlineResampler {
  public:
   enum class RowResult { MORE, DONE, ERROR };
-  static size_t workspace_size(int visible_width) {
-    return visible_width > 0 ? static_cast<size_t>(visible_width) * 3 *
-                                  (sizeof(uint64_t) + 2 * sizeof(uint16_t)) : 0;
+  static size_t workspace_size(int visible_width, int source_height, int content_height) {
+    if (visible_width <= 0 || source_height <= 0 || content_height <= 0) return 0;
+    const size_t rows = needs_previous_row_(source_height, content_height) ? 2 : 1;
+    const size_t bytes_per_column = 3 * (sum_size_(source_height, content_height) + rows * sizeof(uint16_t));
+    if (static_cast<size_t>(visible_width) > SIZE_MAX / bytes_per_column) return 0;
+    return static_cast<size_t>(visible_width) * bytes_per_column;
   }
 
   bool configure(int source_width, int source_height, int content_width, int content_height,
@@ -113,8 +116,9 @@ class ScanlineResampler {
     x1_ = std::min<int64_t>(target_width, static_cast<int64_t>(offset_x) + content_width);
     y_ = std::max(0, offset_y);
     y1_ = std::min<int64_t>(target_height, static_cast<int64_t>(offset_y) + content_height);
-    if (x1_ <= x0_ || y1_ <= y_ || !workspace ||
-        workspace_bytes < workspace_size(x1_ - x0_)) return false;
+    if (x1_ <= x0_ || y1_ <= y_ || !workspace) return false;
+    const size_t needed = workspace_size(x1_ - x0_, source_height, content_height);
+    if (!needed || workspace_bytes < needed) return false;
     source_width_ = source_width;
     source_height_ = source_height;
     content_width_ = content_width;
@@ -122,10 +126,12 @@ class ScanlineResampler {
     offset_x_ = offset_x;
     offset_y_ = offset_y;
     channels_ = static_cast<size_t>(x1_ - x0_) * 3;
-    sum_ = static_cast<uint64_t *>(workspace);
-    rows_[0] = reinterpret_cast<uint16_t *>(sum_ + channels_);
-    rows_[1] = rows_[0] + channels_;
-    std::memset(sum_, 0, channels_ * sizeof(uint64_t));
+    sum_ = workspace;
+    const size_t sum_bytes = channels_ * sum_size_(source_height, content_height);
+    rows_[0] = reinterpret_cast<uint16_t *>(static_cast<uint8_t *>(workspace) + sum_bytes);
+    // During reduction the accumulator holds all contributions from earlier rows.
+    rows_[1] = needs_previous_row_(source_height, content_height) ? rows_[0] + channels_ : rows_[0];
+    std::memset(sum_, 0, sum_bytes);
     accumulated_ = false;
     horizontal_axes_ = nullptr;
     next_source_y_ = 0;
@@ -177,6 +183,19 @@ class ScanlineResampler {
   }
 
  private:
+  // Each 8.8 channel is <= 255 * 256. Even including half a divisor for
+  // rounding, a total vertical weight <= 65535 fits in a 32-bit accumulator.
+  // Horizontal arithmetic and extreme fitted heights keep their wide path.
+  static size_t sum_size_(int source_height, int content_height) {
+    const bool compact = source_height >= content_height ? source_height <= UINT16_MAX
+                                                         : content_height <= UINT16_MAX / 2;
+    return compact ? sizeof(uint32_t) : sizeof(uint64_t);
+  }
+
+  static bool needs_previous_row_(int source_height, int content_height) {
+    return source_height > 1 && content_height > source_height;
+  }
+
   template<typename Sum> ARTWORK_RESAMPLE_INLINE Sum divide_(Sum value, Sum divisor, const ResampleDivider32 &cached) const {
     if constexpr (std::is_same_v<Sum, uint32_t>) return cached.divide(value);
     else return value / divisor;
@@ -186,9 +205,15 @@ class ScanlineResampler {
                                              size_t output_rows) {
     if (!sum_ || source_y != next_source_y_ || source_y >= source_height_) return RowResult::ERROR;
     if (y_ >= y1_) { ++next_source_y_; return RowResult::DONE; }
-    auto *sum = sum_;
-    const auto accumulate = [this, sum](const uint16_t *row, Sum weight) {
-      for (size_t i = 0; i < channels_; i++) sum[i] += static_cast<Sum>(row[i]) * weight;
+    // The native path is bounded to 16384 pixels, so its storage choice is
+    // compile-time constant. The wide path selects once per row, not per pixel.
+    const bool compact = std::is_same_v<Sum, uint32_t> || sum_size_(source_height_, content_height_) == sizeof(uint32_t);
+    const auto accumulate = [&](const uint16_t *row, Sum weight) {
+      const auto add = [&](auto *sum) {
+        for (size_t i = 0; i < channels_; i++) sum[i] += static_cast<Sum>(row[i]) * weight;
+      };
+      if (compact) add(static_cast<uint32_t *>(sum_));
+      else add(static_cast<uint64_t *>(sum_));
     };
     auto vertical = Axis::at(source_height_, content_height_, y_ - offset_y_);
     if (source_y < vertical.first) { ++next_source_y_; return RowResult::DONE; }
@@ -226,14 +251,18 @@ class ScanlineResampler {
       accumulated_ = true;
       if (source_y < vertical.last) break;
       const Sum divisor = static_cast<Sum>(vertical.total) * 256;
-      for (int x = x0_; x < x1_; x++) {
-        const size_t index = static_cast<size_t>(x - x0_) * 3;
-        emit(x, y_, ResampleColor{
-            static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index]) + divisor / 2, divisor, vertical_divider_)),
-            static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index + 1]) + divisor / 2, divisor, vertical_divider_)),
-            static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index + 2]) + divisor / 2, divisor, vertical_divider_))});
-      }
-      std::memset(sum, 0, channels_ * sizeof(uint64_t));
+      const auto emit_row = [&](auto *sum) {
+        for (int x = x0_; x < x1_; x++) {
+          const size_t index = static_cast<size_t>(x - x0_) * 3;
+          emit(x, y_, ResampleColor{
+              static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index]) + divisor / 2, divisor, vertical_divider_)),
+              static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index + 1]) + divisor / 2, divisor, vertical_divider_)),
+              static_cast<uint8_t>(divide_(static_cast<Sum>(sum[index + 2]) + divisor / 2, divisor, vertical_divider_))});
+        }
+        std::memset(sum, 0, channels_ * sizeof(*sum));
+      };
+      if (compact) emit_row(static_cast<uint32_t *>(sum_));
+      else emit_row(static_cast<uint64_t *>(sum_));
       accumulated_ = false;
       y_++;
       if (y_ < y1_) {
@@ -249,7 +278,7 @@ class ScanlineResampler {
   int source_width_{0}, source_height_{0}, content_width_{0}, content_height_{0};
   int offset_x_{0}, offset_y_{0}, x0_{0}, x1_{0}, y_{0}, y1_{0}, next_source_y_{0};
   size_t channels_{0};
-  uint64_t *sum_{nullptr};
+  void *sum_{nullptr};
   const ResampleAxis32 *horizontal_axes_{nullptr};
   ResampleDivider32 horizontal_divider_, vertical_divider_;
   uint16_t *rows_[2]{nullptr, nullptr};
