@@ -403,18 +403,36 @@ void bounded_partition_read_transactions() {
   std::vector<uint8_t> payload(store.maximum_payload_size(), 0xA5);
   const auto before = allocations;
   assert(store.commit(payload.data(), payload.size()).ok());
-  payload.front() = 0x5A;
-  payload.back() = 0x42;
-  assert(store.commit(payload.data(), payload.size()).ok());
-  fixture::read_calls = 0;
   std::vector<uint8_t> output(payload.size());
-  assert(store.load(output.data(), output.size()).generation == 2);
-  assert(output == payload && allocations == before && live_bytes == 0);
-  // A raw-flash call costs far more than a RAM copy. Inspect both full slots
-  // and load the winner within a bounded transaction budget, without slot RAM.
-  std::cout << "40KiB slot load flash reads: " << fixture::read_calls
-            << std::endl;
-  assert(fixture::read_calls <= 256);
+  for (uint32_t generation : {2u, 3u}) {
+    payload.front() = static_cast<uint8_t>(generation);
+    payload.back() = 0x42;
+    assert(store.commit(payload.data(), payload.size()).ok());
+    fixture::read_calls = 0;
+    const auto full = store.load(output.data(), output.size());
+    assert(full.ok() && full.generation == generation);
+    assert(output == payload);
+    const auto full_reads = fixture::read_calls;
+    std::fill(output.begin(), output.end(), 0);
+    fixture::read_calls = 0;
+    const auto staged = store.load_into_scratch(output.data(), output.size());
+    assert(staged.ok() && staged.generation == generation && output == payload);
+    const auto staging_reads = fixture::read_calls;
+    fixture::read_calls = 0;
+    std::array<uint8_t, 8> prefix{};
+    const auto loaded = store.load_prefix(prefix.data(), prefix.size());
+    assert(loaded.ok() && loaded.generation == generation &&
+           loaded.payload_size == payload.size());
+    assert(std::equal(prefix.begin(), prefix.end(), payload.begin()));
+    assert(allocations == before && live_bytes == 0);
+    // Each range reads a marker and its data. Read both headers, then verify
+    // 40 windows from the winner. Private staging needs no second pass.
+    std::cout << "40KiB slot " << unsigned(loaded.slot) << " flash reads: "
+              << full_reads << " full, " << staging_reads << " staged, "
+              << fixture::read_calls << " prefix"
+              << std::endl;
+    assert(full_reads <= 164 && staging_reads <= 84 && fixture::read_calls <= 86);
+  }
 }
 } // namespace
 

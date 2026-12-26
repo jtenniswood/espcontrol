@@ -25,6 +25,7 @@ class MemoryBackend final : public StorageBackend {
   size_t slot_capacity() const override { return slots_[0].size(); }
   bool read(uint8_t slot, size_t offset, uint8_t *output,
             size_t size) override {
+    if (offset >= CONFIGURATION_ENVELOPE_HEADER_SIZE) ++payload_reads;
     if (slot >= slots_.size() || offset > slots_[slot].size() ||
         size > slots_[slot].size() - offset) {
       return false;
@@ -48,6 +49,7 @@ class MemoryBackend final : public StorageBackend {
   void fail_sync(StoreStatus value) { fail_sync_ = true; sync_failure_ = value; }
   void allow_sync() { fail_sync_ = false; }
   void fail_writes(bool value) { fail_writes_ = value; }
+  size_t payload_reads{0};
   size_t write_calls{0};
 
 private:
@@ -326,12 +328,36 @@ bool stored_document_can_be_applied_to_the_runtime_atomically() {
   }
 
   std::array<uint8_t, 64> output{};
+  backend.payload_reads = 0;
   const ServiceLoadResult loaded =
       service.load_and_apply_runtime(output.data(), output.size());
-  return loaded.ok() && loaded.generation == 1 && runtime.apply_calls == 2 &&
+  return loaded.ok() && backend.payload_reads == 1 &&
+         loaded.generation == 1 && runtime.apply_calls == 2 &&
          runtime.applied_version == CURRENT_CONFIGURATION_DOCUMENT_VERSION &&
          runtime.applied == expected &&
          std::equal(expected.begin(), expected.end(), output.begin());
+}
+
+bool failed_verification_leaves_the_destination_untouched() {
+  MemoryBackend backend(256);
+  ConfigurationStore store(backend);
+  FakeLegacy legacy;
+  ConfigurationService service(store, legacy, nullptr, nullptr, 0,
+                               LegacyConfigurationMode::NATIVE_ONLY);
+  const auto document = bytes("corrupt me");
+  if (!service.save_current(document.data(), document.size()).ok()) return false;
+  const uint8_t damaged = 0;
+  if (!backend.write(0, CONFIGURATION_ENVELOPE_HEADER_SIZE, &damaged, 1)) return false;
+
+  std::array<uint8_t, 256> output{};
+  output.fill(0xAA);
+  const auto original = output;
+  if (service.load(output.data(), output.size()).status != ServiceStatus::EMPTY ||
+      output != original) return false;
+  // A caller can lend its destination as scratch for in-place restoration.
+  service.set_scratch_buffer(output.data(), output.size());
+  return service.load(output.data(), output.size()).status == ServiceStatus::EMPTY &&
+         output == original;
 }
 
 bool runtime_is_updated_even_if_the_legacy_mirror_fails() {
@@ -962,6 +988,7 @@ int main() {
       successful_save_dual_writes() &&
       successful_save_updates_the_native_runtime() &&
       stored_document_can_be_applied_to_the_runtime_atomically() &&
+      failed_verification_leaves_the_destination_untouched() &&
       runtime_is_updated_even_if_the_legacy_mirror_fails() &&
       read_import_only_preserves_upgrade_import_without_legacy_writes() &&
       native_only_ignores_legacy_storage_and_preserves_native_rollback() &&
