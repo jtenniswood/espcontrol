@@ -59,6 +59,7 @@ enum class CardTypeId : uint8_t {
   WEATHER_FORECAST,
   FLIGHTS,
   GPIO_RELAY,
+  WASTE_COLLECTION,
   UNKNOWN,
 };
 
@@ -107,6 +108,7 @@ enum class CardDriverId : uint8_t {
   WIFI_QR,
   TIMER,
   FLIGHTS,
+  WASTE_COLLECTION,
   UNKNOWN,
 };
 
@@ -178,6 +180,7 @@ inline CardTypeId card_type_id(const std::string &type) {
   if (type == "weather_forecast") return CardTypeId::WEATHER_FORECAST;
   if (type == "flights") return CardTypeId::FLIGHTS;
   if (type == "gpio_relay") return CardTypeId::GPIO_RELAY;
+  if (type == "waste_collection") return CardTypeId::WASTE_COLLECTION;
   return CardTypeId::UNKNOWN;
 }
 
@@ -229,6 +232,7 @@ inline CardRuntimeSpec card_runtime_spec(CardTypeId type) {
     case CardTypeId::WEATHER_FORECAST: return {type, CardDriverId::WEATHER, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     case CardTypeId::FLIGHTS: return {type, CardDriverId::FLIGHTS, static_cast<uint16_t>(CAPABILITY_INFORMATION_ONLY | CAPABILITY_SUBSCRIPTIONS | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     case CardTypeId::GPIO_RELAY: return {type, CardDriverId::INTERNAL, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_SUBPAGE)};
+    case CardTypeId::WASTE_COLLECTION: return {type, CardDriverId::WASTE_COLLECTION, static_cast<uint16_t>(CAPABILITY_SUBSCRIPTIONS | CAPABILITY_ACTIONS | CAPABILITY_MODAL | CAPABILITY_RUNTIME_ALLOCATION | CAPABILITY_SUBPAGE)};
     default: return {};
   }
 }
@@ -649,6 +653,7 @@ inline const char *card_contract_card_label(const std::string &type) {
   if (type == "wifi_qr_card") return "QR Card";
   if (type == "weather_forecast") return "Weather Forecast";
   if (type == "flights") return "Flights";
+  if (type == "waste_collection") return "Waste Collection";
   if (type == "gpio_relay") return "GPIO Relay";
   return type.empty() ? "Switch" : type.c_str();
 }
@@ -699,6 +704,7 @@ inline bool card_contract_allow_in_subpage(const std::string &type) {
   if (type == "wifi_qr_card") return true;
   if (type == "weather_forecast") return true;
   if (type == "flights") return true;
+  if (type == "waste_collection") return true;
   if (type == "gpio_relay") return true;
   return false;
 }
@@ -749,6 +755,7 @@ inline const char *card_contract_default_icon_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Travel";
+  if (type == "waste_collection") return "Trash Can";
   if (type == "gpio_relay") return "Lightbulb Outline";
   return "Auto";
 }
@@ -799,6 +806,7 @@ inline const char *card_contract_default_icon_on_name(const std::string &type) {
   if (type == "wifi_qr_card") return "Auto";
   if (type == "weather_forecast") return "Auto";
   if (type == "flights") return "Auto";
+  if (type == "waste_collection") return "Auto";
   if (type == "gpio_relay") return "Lightbulb";
   return "Auto";
 }
@@ -876,6 +884,7 @@ inline const char *card_contract_subpage_type_code(const std::string &type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "waste_collection") return "WC";
   if (type == "gpio_relay") return "GR";
   return type.c_str();
 }
@@ -922,6 +931,7 @@ inline std::string card_contract_subpage_type_from_code(const std::string &code)
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "WC") return "waste_collection";
   if (code == "GR") return "gpio_relay";
   return code;
 }
@@ -968,6 +978,7 @@ inline std::string_view card_contract_subpage_code_view(std::string_view type) {
   if (type == "internal") return "I";
   if (type == "subpage") return "G";
   if (type == "flights") return "FL";
+  if (type == "waste_collection") return "WC";
   if (type == "gpio_relay") return "GR";
   return type;
 }
@@ -1014,6 +1025,7 @@ inline std::string_view card_contract_subpage_type_view(std::string_view code) {
   if (code == "I") return "internal";
   if (code == "G") return "subpage";
   if (code == "FL") return "flights";
+  if (code == "WC") return "waste_collection";
   if (code == "GR") return "gpio_relay";
   return code;
 }

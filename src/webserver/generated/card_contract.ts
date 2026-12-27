@@ -4968,6 +4968,61 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
       "options": ""
     }
   },
+  "waste_collection": {
+    "label": "Waste Collection",
+    "allowInSubpage": true,
+    "domains": [
+      "sensor"
+    ],
+    "options": [],
+    "normalization": {
+      "fields": {
+        "entity": {
+          "policy": "keep"
+        },
+        "label": {
+          "policy": "clear"
+        },
+        "icon": {
+          "policy": "default_if_empty",
+          "value": "Trash Can"
+        },
+        "icon_on": {
+          "policy": "default",
+          "value": "Auto"
+        },
+        "sensor": {
+          "policy": "clear"
+        },
+        "unit": {
+          "policy": "clear"
+        },
+        "type": {
+          "policy": "default",
+          "value": "waste_collection"
+        },
+        "precision": {
+          "policy": "clear"
+        },
+        "options": {
+          "policy": "keep"
+        }
+      },
+      "unknownOptions": "drop",
+      "canonicalOptionOrder": []
+    },
+    "default": {
+      "entity": "",
+      "label": "",
+      "icon": "Trash Can",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "waste_collection",
+      "precision": "",
+      "options": ""
+    }
+  },
   "gpio_relay": {
     "label": "GPIO Relay",
     "allowInSubpage": true,
@@ -5620,6 +5675,18 @@ export const CARD_RUNTIME_SPECS: Readonly<Record<string, CardRuntimeSpec>> = {
       "runtimeAllocation": false,
       "subpage": true
     }
+  },
+  "waste_collection": {
+    "driver": "waste_collection",
+    "capabilities": {
+      "informationOnly": false,
+      "subscriptions": true,
+      "actions": true,
+      "numericControl": false,
+      "modal": true,
+      "runtimeAllocation": true,
+      "subpage": true
+    }
   }
 };
 export const CARD_CONTRACT_MIGRATION_ALIASES: Readonly<Record<string, Partial<CardConfig>>> = {
@@ -5696,6 +5763,7 @@ export const CARD_CONTRACT_SUBPAGE_TYPE_CODES: Readonly<Record<string, string>> 
   "internal": "I",
   "subpage": "G",
   "flights": "FL",
+  "waste_collection": "WC",
   "gpio_relay": "GR"
 };
 export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string>> = {
@@ -5740,6 +5808,7 @@ export const CARD_CONTRACT_SUBPAGE_TYPES_BY_CODE: Readonly<Record<string, string
   "I": "internal",
   "G": "subpage",
   "FL": "flights",
+  "WC": "waste_collection",
   "GR": "gpio_relay"
 };
 export const CARD_CONTRACT_LARGE_NUMBERS: Readonly<Record<string, LargeNumbersRule>> = {

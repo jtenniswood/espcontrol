@@ -60,6 +60,36 @@
     }
   },
   {
+    "name": "waste_collection: default",
+    "input": "~sensor.mullabfuhr,,Trash%20Can,Auto,,,waste_collection,,",
+    "expected": {
+      "entity": "sensor.mullabfuhr",
+      "label": "",
+      "icon": "Trash Can",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "waste_collection",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
+    "name": "waste_collection: custom icon",
+    "input": "~sensor.mullabfuhr,,Recycle,Auto,,,waste_collection,,",
+    "expected": {
+      "entity": "sensor.mullabfuhr",
+      "label": "",
+      "icon": "Recycle",
+      "icon_on": "Auto",
+      "sensor": "",
+      "unit": "",
+      "type": "waste_collection",
+      "precision": "",
+      "options": ""
+    }
+  },
+  {
     "name": "timer: countdown",
     "input": "~timer.example,,Auto,Auto,,3,timer,,",
     "expected": {

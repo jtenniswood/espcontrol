@@ -130,6 +130,70 @@
       }
     },
     {
+      "name": "waste_collection: default",
+      "sourceKind": "contract",
+      "sourceType": "waste_collection",
+      "mode": "default",
+      "canonicalType": "waste_collection",
+      "web": {
+        "registration": "waste_collection",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "7318960d6312c27a"
+        }
+      },
+      "firmware": {
+        "family": "WASTE_COLLECTION"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "waste_collection"
+      }
+    },
+    {
+      "name": "waste_collection: custom icon",
+      "sourceKind": "contract",
+      "sourceType": "waste_collection",
+      "mode": "custom icon",
+      "canonicalType": "waste_collection",
+      "web": {
+        "registration": "waste_collection",
+        "picker": {
+          "main": true,
+          "subpage": true,
+          "infoOnly": false
+        },
+        "preview": {
+          "available": true,
+          "fingerprint": "e700ab2f1bb0761c"
+        }
+      },
+      "firmware": {
+        "family": "WASTE_COLLECTION"
+      },
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "waste_collection"
+      }
+    },
+    {
       "name": "timer: countdown",
       "sourceKind": "contract",
       "sourceType": "timer",
@@ -2750,7 +2814,7 @@
         "registration": "subpage",
         "picker": {
           "main": true,
-          "subpage": true,
+          "subpage": false,
           "infoOnly": false
         },
         "preview": {

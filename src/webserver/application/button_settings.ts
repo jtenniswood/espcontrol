@@ -933,7 +933,7 @@ export function createButtonSettingsFeature(
                     saveField("options", b.options);
                     preview.renderDraft();
                 }, hasConditionalColourSettings ? "Colours" : "Custom Colours");
-            if (b.type !== "flights") {
+            if (b.type !== "flights" && b.type !== "waste_collection") {
                 var activeColorField = document.createElement("div");
                 activeColorField.className = "sp-field";
                 activeColorField.appendChild(fieldLabel("Active state colour", idPrefix + "active-colour"));

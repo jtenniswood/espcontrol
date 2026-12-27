@@ -3,7 +3,7 @@
   "lifecycleVocabulary": {
     "subscriptions": ["none", "state", "attributes", "local", "time", "action_response", "http"],
     "actions": ["none", "home_assistant_service", "local", "http", "navigation", "modal"],
-    "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather"]
+    "modalOwners": ["none", "alarm", "climate", "cover", "image", "media", "wifi_qr", "weather", "waste_collection"]
   },
   "types": {
     "flights": {
@@ -48,6 +48,37 @@
             "entity": "sensor.espcontrol_flights_exited",
             "icon": "Airplane",
             "options": "area=exited,units=imperial,title_source=sensor,icon_source=custom"
+          }
+        }
+      ]
+    },
+    "waste_collection": {
+      "classification": "canonical",
+      "canonicalType": "waste_collection",
+      "webRegistration": "waste_collection",
+      "firmwareFamily": "WASTE_COLLECTION",
+      "lifecycle": {
+        "subscriptions": [
+          "state",
+          "attributes"
+        ],
+        "actions": [
+          "modal"
+        ],
+        "modalOwner": "waste_collection"
+      },
+      "modes": [
+        {
+          "name": "default",
+          "config": {
+            "entity": "sensor.mullabfuhr"
+          }
+        },
+        {
+          "name": "custom icon",
+          "config": {
+            "entity": "sensor.mullabfuhr",
+            "icon": "Recycle"
           }
         }
       ]

@@ -329,6 +329,8 @@ inline void grid_prepare_timer_visual_reset(lv_obj_t *owner);
 inline void grid_prepare_flights_visual_reset(lv_obj_t *owner);
 #include "button_grid_timer_driver.h"
 #include "button_grid_flights_driver.h"
+inline void grid_prepare_waste_visual_reset(lv_obj_t *owner);
+#include "button_grid_waste_driver.h"
 #include "button_grid_date_time_driver.h"
 #include "button_grid_sensor_driver.h"
 #include "button_grid_weather_driver.h"
@@ -624,6 +626,7 @@ inline void setup_card_visual(BtnSlot &s, const ParsedCfg &p,
   const auto family = context.family;
   grid_prepare_timer_visual_reset(s.btn);
   grid_prepare_flights_visual_reset(s.btn);
+  grid_prepare_waste_visual_reset(s.btn);
   espcontrol::cards::status_entity_driver_cleanup(s, p, context);
   espcontrol::cards::date_time_driver_cleanup(s, p, context);
   espcontrol::cards::sensor_driver_cleanup(s, p, context);
@@ -672,6 +675,10 @@ inline void setup_card_visual(BtnSlot &s, const ParsedCfg &p,
 
   if (espcontrol::cards::timer_driver_setup_visual(s, p, context)) return;
   if (espcontrol::cards::flights_driver_setup_visual(s, p, context)) {
+    espcontrol::cards::sensor_driver_apply_background(s, palette);
+    return;
+  }
+  if (espcontrol::cards::waste_driver_setup_visual(s, p, context)) {
     espcontrol::cards::sensor_driver_apply_background(s, palette);
     return;
   }
@@ -1174,6 +1181,7 @@ inline bool grid_card_uses_sensor_surface(
     case Driver::STATUS_ENTITY:
     case Driver::WEATHER:
     case Driver::FLIGHTS:
+    case Driver::WASTE_COLLECTION:
     case Driver::DATE_TIME:
       return true;
     case Driver::IMAGE:
@@ -1545,6 +1553,19 @@ inline void grid_prepare_flights_visual_reset(lv_obj_t *owner) {
         allocation.deleter == grid_delete_runtime_ptr<FlightsCardCtx>) {
       auto *flights = static_cast<FlightsCardCtx *>(allocation.ptr);
       flights->detach();
+    }
+  }
+}
+
+inline void grid_prepare_waste_visual_reset(lv_obj_t *owner) {
+  for (const auto &allocation : grid_runtime_allocations()) {
+    if (allocation.owner == owner &&
+        allocation.deleter == grid_delete_runtime_ptr<WasteCardCtx>) {
+      static_cast<WasteCardCtx *>(allocation.ptr)->detach();
+      lv_obj_clear_state(owner, LV_STATE_CHECKED);
+      lv_obj_set_style_border_width(owner, 0,
+        static_cast<lv_style_selector_t>(LV_PART_MAIN) |
+        static_cast<lv_style_selector_t>(LV_STATE_CHECKED));
     }
   }
 }
@@ -2139,6 +2160,8 @@ inline void grid_phase2(
           s, p, context, media_environment)) continue;
     if (espcontrol::cards::timer_driver_bind_data(s, p, context)) continue;
     if (espcontrol::cards::flights_driver_bind_data(s, p, context)) continue;
+    if (espcontrol::cards::waste_driver_bind_data(
+          s, p, context, card_palette, display)) continue;
     if (bind_basic_sensor_card(s, p, context, card_palette, col_span)) continue;
     espcontrol::cards::ToggleDriverState toggle_state;
     toggle_state.has_sensor = &has_sensor[idx - 1];
@@ -2390,6 +2413,8 @@ inline void grid_phase2(
             })) continue;
       if (espcontrol::cards::flights_driver_bind_data(
             sub_slot, sb_cfg, context)) continue;
+      if (espcontrol::cards::waste_driver_bind_subpage(
+            sub_slot, sb_cfg, context, card_palette, display)) continue;
       if (bind_basic_sensor_card(sub_slot, sb_cfg, context, card_palette, cs)) continue;
       espcontrol::cards::BasicActionSubpageEnvironment action_environment;
       action_environment.grid_config = &cfg;
