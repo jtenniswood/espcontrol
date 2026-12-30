@@ -2750,7 +2750,7 @@
         "registration": "subpage",
         "picker": {
           "main": true,
-          "subpage": true,
+          "subpage": false,
           "infoOnly": false
         },
         "preview": {
