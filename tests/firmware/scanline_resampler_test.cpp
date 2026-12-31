@@ -11,9 +11,14 @@ static std::vector<ResampleColor> resize(const std::vector<ResampleColor> &sourc
                                        int sw, int sh, int cw, int ch,
                                        int tw, int th, int ox = 0, int oy = 0, bool fast = false, bool cached = false, bool bounded = false) {
   std::vector<ResampleColor> result(tw * th, {7, 11, 13});
-  std::vector<uint64_t> memory((ScanlineResampler::workspace_size(tw) + 7) / 8);
+  const int visible_width = std::min(tw, ox + cw) - std::max(0, ox);
+  const size_t bytes = ScanlineResampler::workspace_size(visible_width, sh, ch);
+  // Exercise the exact allocation, including cropped frames and odd widths.
+  std::vector<uint64_t> memory((bytes + 7) / 8 + 1, UINT64_MAX);
   ScanlineResampler scaler;
-  assert(scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), memory.size() * 8));
+  assert(bytes > 0);
+  assert(!scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), bytes - 1));
+  assert(scaler.configure(sw, sh, cw, ch, tw, th, ox, oy, memory.data(), bytes));
   std::vector<ResampleAxis32> axes(tw);
   if (cached && scaler.fast_dimensions_supported())
     assert(scaler.cache_horizontal_axes(axes.data(), axes.size()));
@@ -43,6 +48,8 @@ static std::vector<ResampleColor> resize(const std::vector<ResampleColor> &sourc
       assert(fast ? scaler.push_row_fast(y, read, emit) : scaler.push_row(y, read, emit));
     }
   }
+  const auto *guard = reinterpret_cast<const uint8_t *>(memory.data()) + bytes;
+  for (size_t i = 0; i < sizeof(uint64_t); ++i) assert(guard[i] == 0xff);
   return result;
 }
 
@@ -58,6 +65,25 @@ static double weight(int s, int d, int i, int j) {
 }
 
 int main() {
+  assert(ScanlineResampler::workspace_size(480, 640, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 480, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 1, 480) == 8640);
+  assert(ScanlineResampler::workspace_size(480, 240, 480) == 11520);
+  assert(ScanlineResampler::workspace_size(0, 240, 480) == 0);
+
+  // Full brightness exercises the largest weighted sums, both sides of
+  // the compact accumulator limit, and the large-dimension fallback.
+  for (int sh : {65535, 65536, 70000}) {
+    assert(ScanlineResampler::workspace_size(1, sh, 1) == (sh <= 65535 ? 18u : 30u));
+    const auto white = resize(std::vector<ResampleColor>(sh, {255, 255, 255}), 1, sh, 1, 1, 1, 1);
+    assert(white[0].r == 255 && white[0].g == 255 && white[0].b == 255);
+  }
+  for (int ch : {32767, 32768, 35000}) {
+    assert(ScanlineResampler::workspace_size(1, 2, ch) == (ch <= 32767 ? 24u : 36u));
+    const auto white = resize({{255,255,255}, {255,255,255}}, 1, 2, 1, ch, 1, ch, 0, 0, true, false, true);
+    for (const auto &color : white) assert(color.r == 255 && color.g == 255 && color.b == 255);
+  }
+
   // Exhaust common normalization divisors and adversarial full-width inputs.
   ResampleDivider32 divider;
   assert(!divider.configure(0));

@@ -29,7 +29,7 @@ bool ImageDecoder::prepare_filtered_resize(int width, int height) {
   const int content_height = this->image_->decode_content_height_;
   const int start_x = std::max(0, this->x_offset_);
   const int end_x = std::min(this->image_->decode_buffer_width_, this->x_offset_ + content_width);
-  const size_t needed = ScanlineResampler::workspace_size(end_x - start_x);
+  const size_t needed = ScanlineResampler::workspace_size(end_x - start_x, height, content_height);
   if (!this->resample_workspace_ || this->resample_workspace_size_ < needed) {
     this->release_filtered_resize();
     this->resample_workspace_size_ = needed;
