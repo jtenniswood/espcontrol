@@ -192,6 +192,19 @@ def main(argv: list[str] | None = None) -> int:
     if failed:
         return 1
 
+    # PR CI runs this script but not the release-only product-model-v2 task,
+    # so check legacy/Product Model equivalence here as well. Without it, a
+    # card option added to a Product Model source but not the legacy contract
+    # only fails the nightly release preflight.
+    from check_product_model_v2 import assert_equivalence
+    from product_model_v2 import ProductModelV2Error
+
+    try:
+        assert_equivalence()
+    except (AssertionError, ProductModelV2Error, KeyError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+
     print("Product schema sources passed validation.")
     return 0
 

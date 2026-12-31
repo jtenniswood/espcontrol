@@ -134,6 +134,8 @@ export function createSettingsScheduleSectionFeature(codec: Pick<ConfigCodecFeat
         els.setScheduleWakeTimeout = wakeTimeoutSelect;
         var wakeBrightnessSlider: any = createRangeSlider("When Woken, Screen Brightness", state.scheduleWakeBrightness, postScreenScheduleWakeBrightness);
         wakeBrightnessSlider.range.id = "sp-set-schedule-wake-brightness";
+        wakeBrightnessSlider.range.min = "1";
+        wakeBrightnessSlider.range.step = "1";
         wakeBrightnessSlider.range.addEventListener("change", function (this: any) {
             applyScreenScheduleControllerState(_screenScheduleController.setWakeBrightness(screenScheduleControllerState(), this.value));
             syncScreenScheduleUi();

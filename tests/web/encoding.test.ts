@@ -54,6 +54,15 @@ export function runEncodingTests(): void {
   equal(legacyButtonConfigSafe(["light.kitchen", "Kitchen"]), true, "plain cards use legacy encoding");
   equal(legacyButtonConfigSafe(["light.kitchen", "Kitchen;Main"]), false, "delimiter-bearing cards use compact encoding");
 
+  const mixed = "not_title=old,message=title=ignored,title=First%2C%20second,title=last,flag_long,other_flag";
+  equal(configOptionValue(mixed, "title"), "First, second", "read the first exact key and decode only its value");
+  equal(configOptionValue("title=,title=second", "title"), "", "an empty first value wins");
+  equal(configOptionValue("note=a=b", "note"), "a=b", "additional equals signs belong to the value");
+  equal(configOptionValue("one,two=yes", "one,two"), "", "keys cannot span tokens");
+  equal(configOptionEnabled(mixed, "flag"), false, "partial flag names are ignored");
+  equal(configOptionEnabled("a,flag_long,flag,b", "flag"), true, "find a flag after a longer flag name");
+  equal(configOptionEnabled("message=flag,flag=1", "flag"), false, "keys and values are not flags");
+
   let options = setConfigOption("active_color", "confirm_on", true);
   equal(configOptionEnabled(options, "confirm_on"), true, "flag options can be enabled");
   options = setConfigOptionValue(options, "confirm_message", "Run, now?");

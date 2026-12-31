@@ -9,7 +9,6 @@ import {
     cardContractPickerKey,
 } from "../generated/card_contract";
 import type { CardRegistry, CardUiServices } from "../application/card_registry";
-import type { ButtonSettingsRenderQueueFeature } from "../application/button_settings_render_queue";
 import type { ControlsFieldsFeature } from "../application/controls_fields";
 import {
     SWITCH_CONFIRM_DEFAULT_NO,
@@ -21,7 +20,7 @@ export interface CoverLikeCardRegistration {
     register(config: any): void;
 }
 
-export function createCoverLikeCardRegistration(registry: CardRegistry, renderQueue: ButtonSettingsRenderQueueFeature, fields: ControlsFieldsFeature, cardUi: CardUiServices): CoverLikeCardRegistration {
+export function createCoverLikeCardRegistration(registry: CardRegistry, fields: ControlsFieldsFeature, cardUi: CardUiServices): CoverLikeCardRegistration {
     const { renderButtonSettings } = cardUi;
     const { cardBadgePreview, condField } = fields;
     function coverLikeModeValues(this: any, cardType?: any, optionName?: any, fallbackModes?: any) {
@@ -170,7 +169,6 @@ export function createCoverLikeCardRegistration(registry: CardRegistry, renderQu
                     [["label", "Off"], ["status", "Status"]], config.labelDisplayMode(b), value => {
                         config.setLabelDisplayMode(b, value);
                         helpers.saveField("options", b.options);
-                        renderQueue.schedule();
                     });
                 panel.appendChild(labelControl.field);
                 helpers.renderCardEntityField(panel, b, helpers, metadata);

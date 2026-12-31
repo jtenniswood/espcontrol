@@ -980,6 +980,7 @@ class PageBasicLvglPort final:public PageRendererPort {
   void bind(size_t index,const PageStore &,const PageCellLayout &cell,PageBackStyleView back,PageBindingToken token)override {
     if(index>=Slots||!active_.arena||(!cell.back&&cell.card>=active_.cards))return;
     auto &s=shells_[index];const auto &w=widgets_[index];
+    s.active_child = NO_CARD;
     s.stacked_reading = false;
     s.bound_title = false;
     s.numeric_sublabel = false;
@@ -1221,25 +1222,9 @@ class PageBasicLvglPort final:public PageRendererPort {
           definition.kind == BasicCardKind::SCREEN_LOCK && actions_.screen_locked(actions_.owner));
       if(group_card(s))group_feedback(s,value);
       if (timer_card(s)) timer_feedback(s, value);
-      if(definition.folder_mode==BasicFolderMode::CHILDREN) {
-        for(size_t child=0;child<s.definition->summary_count&&!value.on;++child) {
-          const auto id=s.definition->summary[child];
-          const auto& child_definition = prepared(active_)[id].definition;
-          value.on =
-              child_definition.kind == BasicCardKind::LOCAL_RELAY && relay_
-                  ? relay_->on(token.configuration, child_definition.entity)
-                  : read_basic_indicator(
-                        {token.configuration, id},
-                        (child_definition.kind == BasicCardKind::ACCESS ||
-                         child_definition.kind == BasicCardKind::ALARM)
-                            ? child_definition.entity
-                            : basic_folder_child_indicator(store_, id),
-                        state_,
-                        child_definition.kind == BasicCardKind::TIMER ? BasicFolderMode::TIMER
-                        : child_definition.kind == BasicCardKind::CLEANING && child_definition.cleaning.mower
-                            ? BasicFolderMode::MOWER
-                            : BasicFolderMode::ENTITY);
-        }
+      if (definition.folder_mode == BasicFolderMode::CHILDREN) {
+        s.active_child = active_summary_child(s);
+        value.on = s.active_child != NO_CARD;
       }
       if(definition.kind==BasicCardKind::FOLDER&&definition.folder_mode==BasicFolderMode::NUMBER&&value.label.empty())value.label=theme_.folder_label;
       if(definition.kind==BasicCardKind::EMPTY&&value.label.empty())value.label=theme_.empty_label;
@@ -1728,17 +1713,10 @@ class PageBasicLvglPort final:public PageRendererPort {
         dirty_[shell.index] = true;
         continue;
       }
-      // Folder indicators read their descendants' HA channels and local relays.
       const bool relays = kinds & bit(Kind::LOCAL_RELAY);
-      if (state == seen_state_ && !relays) continue;
-      for (size_t child = 0; child < shell.definition->summary_count; ++child) {
-        const auto id = shell.definition->summary[child];
-        if ((relays && prepared(active_)[id].definition.kind == Kind::LOCAL_RELAY) ||
-            (state != seen_state_ && state_.changed_since({card.generation, id}, seen_state_))) {
-          dirty_[shell.index] = true;
-          break;
-        }
-      }
+      if (shell.definition->summary_count && (state != seen_state_ || relays) &&
+          summary_changed(shell, state != seen_state_, relays))
+        dirty_[shell.index] = true;
     }
     seen_theme_ = theme_.revision;
     seen_state_ = state;
@@ -1884,7 +1862,7 @@ class PageBasicLvglPort final:public PageRendererPort {
     lv_coord_t sensor_x{0}, sensor_y{0}, sensor_width{0}, value_width{0};
     lv_coord_t unit_bottom_padding{0}, sensor_column_gap{0};
     lv_coord_t title_max_height{0}, value_max_height{0};
-    bool stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
+    bool painted{false}, stacked_reading{false}, bound_title{false}, numeric_sublabel{false};
     lv_label_long_mode_t value_mode{LV_LABEL_LONG_WRAP};
     const lv_font_t *value_font{nullptr}, *unit_font{nullptr};
     size_t index{0};
@@ -1893,7 +1871,8 @@ class PageBasicLvglPort final:public PageRendererPort {
     PageBackStyleView back;
     Prepared* definition{nullptr};
     char *label{nullptr}, *unit{nullptr}, *number{nullptr};
-    bool painted{false};
+    // One currently active descendant is sufficient to keep the folder lit.
+    mutable CardId active_child{NO_CARD};
     uint8_t fill_percent{0}, contrast_callbacks{0};
     bool forecast_callback{false}, slider_callback{false}, slider_guard_callback{false}, dragging{false};
     // A pointer press ends pending feedback before reusing its storage.
@@ -1929,6 +1908,41 @@ class PageBasicLvglPort final:public PageRendererPort {
     uint32_t background{0}, foreground{0};
     const lv_font_t* painted_font{nullptr};
   };
+  bool summary_child_on(const Shell &shell, CardId id) const {
+    // Eligibility and inherited entities were resolved during preparation.
+    const auto &child = prepared(active_)[id].definition;
+    const auto generation = shell.token.configuration;
+    if (child.kind == BasicCardKind::LOCAL_RELAY)
+      return relay_ && relay_->on(generation, child.entity);
+    const auto mode = child.kind == BasicCardKind::TIMER ? BasicFolderMode::TIMER
+                    : child.kind == BasicCardKind::CLEANING && child.cleaning.mower ? BasicFolderMode::MOWER
+                    : BasicFolderMode::ENTITY;
+    return read_basic_indicator({generation, id}, child.entity, state_, mode);
+  }
+  CardId active_summary_child(const Shell &shell, CardId exclude = NO_CARD) const {
+    for (size_t i = 0; i < shell.definition->summary_count; ++i) {
+      const auto id = shell.definition->summary[i];
+      if (id != exclude && summary_child_on(shell, id)) return id;
+    }
+    return NO_CARD;
+  }
+  bool summary_changed(const Shell &shell, bool reports, bool relays) const {
+    const auto changed = [&](CardId id) {
+      return prepared(active_)[id].definition.kind == BasicCardKind::LOCAL_RELAY
+          ? relays : reports && state_.changed_since({shell.token.configuration, id}, seen_state_);
+    };
+    if (shell.active_child != NO_CARD) {
+      if (!changed(shell.active_child) || summary_child_on(shell, shell.active_child)) return false;
+      // Other children may have turned on while the indicator was lit.
+      shell.active_child = active_summary_child(shell, shell.active_child);
+      return shell.active_child == NO_CARD;
+    }
+    for (size_t i = 0; i < shell.definition->summary_count; ++i) {
+      const auto id = shell.definition->summary[i];
+      if (changed(id) && summary_child_on(shell, id)) return true;
+    }
+    return false;
+  }
   static bool same(PageBindingToken a,PageBindingToken b){return a.binding!=0&&a.configuration==b.configuration&&a.binding==b.binding&&a.page==b.page&&a.card==b.card&&a.shell==b.shell&&a.back==b.back;}
   static Prepared *prepared(const Arena &arena){return static_cast<Prepared *>(arena.arena);}
   void release(Arena &arena){if(arena.arena)allocator_.release(arena.arena,arena.bytes);arena={};}

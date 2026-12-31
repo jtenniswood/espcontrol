@@ -169,6 +169,30 @@ void compatibility_and_failures() {
   assert(store.generation() == 1);
 }
 
+void subpage_sizing_preserves_empty_and_escaped_fields() {
+  const auto &limits = DEVICE_UI_PROFILES[8];
+  Document doc(limits);
+  for (uint8_t i = 1; i <= 4; ++i)
+    doc.button(i, ";Folder;Auto;Auto;;;subpage;;");
+  doc.subpage(1, "~B,1,2,3||S,sensor.one,One%7CTwo,Auto,Auto,,,,|");
+  doc.subpage(2, "B,1,2,3|light.one:First:Auto:Auto:::::||");
+  doc.subpage(3, "~B");
+  // The last folder has no saved subpage record.
+  doc.finish();
+  Arena arena{};
+  PageStore store;
+  assert(PageStore::stage_v1(doc.buffer.data(), doc.size, limits, 1,
+      arena.data(), sizeof(arena), &store) == PageStoreStatus::OK);
+  assert(store.page_count() == 5 && store.card_count() == size_t{limits.slot_count} + 6);
+  const auto *compact = store.page(1);
+  const auto *legacy = store.page(2);
+  assert(compact->card_count == 3 && legacy->card_count == 3);
+  assert(legacy->first_card == compact->first_card + 3);
+  assert(store.field(*store.card(compact->first_card + 1), CardField::LABEL) == "One|Two");
+  assert(store.field(*store.card(legacy->first_card), CardField::LABEL) == "First");
+  assert(store.page(3)->card_count == 0 && store.page(4)->card_count == 0);
+}
+
 void card_type_corpus() {
   const auto &limits = DEVICE_UI_PROFILES[8];
   for (size_t i = 0; i < limits.card_type_count; ++i) {
@@ -240,6 +264,31 @@ void authored_golden_corpus() {
   }
 }
 
+void empty_and_encoded_slots() {
+  const auto &limits = DEVICE_UI_PROFILES[0];
+  Document doc(limits);
+  doc.button(1, ";Room;;;;;subpage");
+  doc.subpage(1, "~B,1,2,3,4||S,,A%7CB%2CC%3AD,,,sensor.room,,text,escaped_newlines|,switch.test,Test|");
+  doc.button(2, ";Legacy;;;;;subpage");
+  doc.subpage(2, "B,1,2,3|switch.one:First||switch.three:Third");
+  doc.finish();
+  Arena arena{};
+  PageStore store;
+  assert(PageStore::stage_v1(doc.buffer.data(), doc.size, limits, 1,
+      arena.data(), sizeof(arena), &store) == PageStoreStatus::OK);
+  const auto *page = store.page(1);
+  assert(page->card_count == 4);
+  assert(store.field(*store.card(page->first_card), CardField::ICON) == "Auto");
+  const auto *sensor = store.card(page->first_card + 1);
+  assert(store.field(*sensor, CardField::LABEL) == "A|B,C:D");
+  assert(store.field(*sensor, CardField::OPTIONS) == "escaped_newlines");
+  assert(store.field(*store.card(page->first_card + 2), CardField::ENTITY) == "switch.test");
+  assert(store.field(*store.card(page->first_card + 3), CardField::ENTITY).empty());
+  page = store.page(2);
+  assert(page->card_count == 3);
+  assert(store.field(*store.card(page->first_card + 2), CardField::LABEL) == "Third");
+}
+
 void maximum_distinct_entities() {
   for (const auto &limits : DEVICE_UI_PROFILES) {
     Document doc(limits);
@@ -285,8 +334,10 @@ void maximum_distinct_entities() {
 int main() {
   for (const auto &limits : DEVICE_UI_PROFILES) profile_corpus(limits);
   compatibility_and_failures();
+  subpage_sizing_preserves_empty_and_escaped_fields();
   card_type_corpus();
   byte_limits_and_exhaustion();
   authored_golden_corpus();
+  empty_and_encoded_slots();
   maximum_distinct_entities();
 }
