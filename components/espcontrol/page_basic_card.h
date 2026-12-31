@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sensor_graph.h"
+
 #include "alarm_card_view.h"
 #include "cleaning_card_policy.h"
 #include "clock_card_view.h"
@@ -150,8 +152,9 @@ class BasicCardTextSink {
 // require their implementation. Fields borrow PageStore; decoded strings borrow
 // the supplied sink and must remain alive until this generation retires.
 bool basic_card_is_forecast(const PageStore &,CardId);
+float sensor_graph_value(const PageEntityValue&);
 bool prepare_basic_card(const PageStore&, CardId, BasicCardDefinition&, BasicCardTextSink* text = nullptr,
-                        PageLocalRelayRuntime* relay = nullptr);
+                        PageLocalRelayRuntime* relay = nullptr, GraphSettings* graph = nullptr);
 struct PageCoverCommandSnapshot {
   int features{0};
   bool known{false}, supported{false}, tilt{false};

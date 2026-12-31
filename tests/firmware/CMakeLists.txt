@@ -2003,6 +2003,8 @@ if(ESPCONTROL_LVGL_SOURCE_DIR)
   target_include_directories(page_basic_lvgl_port_test PRIVATE stubs ../../components/espcontrol ${CMAKE_CURRENT_BINARY_DIR})
   target_link_libraries(page_basic_lvgl_port_test PRIVATE lvgl::lvgl)
   add_test(NAME page_basic_lvgl_port_test COMMAND page_basic_lvgl_port_test)
+  add_test(NAME page_sensor_graph_test COMMAND ${CMAKE_COMMAND} -E env
+    ESPCONTROL_TEST_FAMILY=sensor_graph $<TARGET_FILE:page_basic_lvgl_port_test>)
   add_test(NAME page_nested_folder_lvgl_test COMMAND ${CMAKE_COMMAND} -E env
     ESPCONTROL_TEST_FAMILY=nested_folders $<TARGET_FILE:page_basic_lvgl_port_test>)
   add_executable(page_cover_art_frame_test page_cover_art_frame_test.cpp)

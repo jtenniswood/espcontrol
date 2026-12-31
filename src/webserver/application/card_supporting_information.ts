@@ -186,7 +186,7 @@ const samples: Record<string, string> = {
     apparent_temperature: "19 °C", humidity: "65%", temperature_humidity: "21 °C / 65%", track_title: "Track title",
 };
 
-export function additionalSupportingSample(card: Partial<CardConfig>, mode: string): string {
+export function additionalSupportingSample(card: Partial<CardConfig>, mode: string, reading = "42"): string {
     if (!mode || mode === "off") return "";
     if (card.type === "subpage") {
         const kind = configOptionValue(card.options, "subpage_kind");
@@ -196,7 +196,7 @@ export function additionalSupportingSample(card: Partial<CardConfig>, mode: stri
     if (mode === "reading") {
         const precision = card.type === "action" ? configOptionValue(card.options, "state_precision") : card.precision;
         const unit = card.type === "action" ? configOptionValue(card.options, "state_unit") : card.unit;
-        return precision === "text" || precision === "icon" ? "Active" : "42" + (unit ? " " + unit : "");
+        return precision === "text" || precision === "icon" ? "Active" : reading + (unit ? " " + unit : "");
     }
     if (mode === "status") {
         switch (card.type === "subpage" ? configOptionValue(card.options, "subpage_kind") : card.type) {
