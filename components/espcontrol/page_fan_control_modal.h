@@ -59,10 +59,11 @@ struct PageFanControlModalFamily {
     return !state.pulling && !state.rebuild;
   }
   static bool can_open(Context* ctx, State& state) {
-    // A usable primary always has the legacy Power fallback. Offline primary
-    // admission requires a configured, usable Light tab. No per-frame parsing.
-    return fan_modal_context_current(ctx) &&
-           (ctx->available || (fan_light_supported(ctx) && state.configured.contains(FanControlTab::LIGHT)));
+    if (!fan_modal_context_current(ctx)) return false;
+    // With an available fan, any supported control can serve as a fallback tab.
+    if (fan_light_supported(ctx) && (ctx->available || state.configured.contains(FanControlTab::LIGHT))) return true;
+    return fan_power_supported(ctx) || fan_speed_supported(ctx) || fan_preset_supported(ctx) ||
+           fan_oscillation_supported(ctx) || fan_direction_supported(ctx);
   }
   static void open(Context* ctx) {
     fan_control_open_modal(ctx);
