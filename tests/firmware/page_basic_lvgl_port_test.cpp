@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "forecast_reference.h"
+#include "i18n_generated.h"
 #include "now_playing_reference.h"
 #include "page_card_dependencies.h"
 #include "nested_page_fixture.h"
@@ -7041,7 +7042,7 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
           "switch.guest;Tile;Auto;Auto;;;wifi_qr_card;;ssid64=R3Vlc3Q,security=open,card_off_color=336699",
           "switch.guest;Connect;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open,wifi_tabs=qr|guest",
           "switch.guest;Invalid;Auto;Auto;;;wifi_qr_card;;ssid64=bad,security=WPA",
-          "light.room;Lamp;Auto;Auto;;;;",
+          "switch.guest;;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open",
           ";Custom;Auto;Auto;;;wifi_qr;;ssid64=R3Vlc3Q,security=open"};
       for (size_t i = 0; i < 6; ++i)
         assert(writer.append_button(i + 1, reinterpret_cast<const uint8_t*>(cards[i].data()),
@@ -7121,9 +7122,10 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
   }
   PageBasicTheme theme;
   theme.sensor_font = theme.icon_font = theme.label_font = &lv_font_montserrat_14;
-  theme.translate = [](const char* key) -> const char* {
-    return !std::strcmp(key, "Connect") ? "CONNECT" : key;
-  };
+  // Both the legacy "Connect" label and an empty label use the generated label_connect key.
+  const auto previous_language = espcontrol_language_code();
+  set_espcontrol_language("de");
+  theme.translate = espcontrol_i18n;
   auto callbacks = actions.callbacks();
   callbacks.wifi_qr = Actions<Slots>::action;
   const auto make_port = [&](PageBasicActions cb, PageQrTileView* tiles) {
@@ -7197,8 +7199,11 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
     assert(lv_obj_has_flag(widgets[1].sensor_container, LV_OBJ_FLAG_HIDDEN) &&
            !lv_obj_has_flag(widgets[1].forecast, LV_OBJ_FLAG_HIDDEN));
     assert(!qrs.snapshot(3, renderer.binding(3)).ready);
-    assert(!std::strcmp(lv_label_get_text(widgets[2].label), "CONNECT") &&
-           !std::strcmp(lv_label_get_text(widgets[5].label), "Custom"));
+    for (size_t slot : {2, 4, 5})
+      assert(!lv_obj_has_flag(widgets[slot].label, LV_OBJ_FLAG_HIDDEN));
+    assert(!std::strcmp(lv_label_get_text(widgets[2].label), "Verbinden"));
+    assert(!std::strcmp(lv_label_get_text(widgets[4].label), "Verbinden"));
+    assert(!std::strcmp(lv_label_get_text(widgets[5].label), "Custom"));
     assert(!lv_obj_has_flag(widgets[2].icon, LV_OBJ_FLAG_HIDDEN) &&
            lv_obj_has_flag(widgets[2].forecast, LV_OBJ_FLAG_HIDDEN));
     for (auto selection : {LV_STATE_DEFAULT, LV_STATE_PRESSED, LV_STATE_CHECKED,
@@ -7303,6 +7308,7 @@ void qr_tile_profile(const DeviceUiLimits& limits) {
   }
   assert(qrs.shutdown() && arena.live == 0);
   lv_obj_delete(page);
+  set_espcontrol_language(previous_language);
   std::printf(
       "%s: QR cards/buttons: 1000 navigation cycles, guarded modal taps, white/compact/spanning layout and "
       "stable resources\n",
