@@ -13,10 +13,15 @@
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
+#ifdef USE_ESPCONTROL_NEXT_COVER
+#include <mutex>
+#include <utility>
+#endif
 
 #include "artwork_image.h"
 #include "image_pipeline_policy.h"
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
+#include <atomic>
 #include "p4_jpeg_layout.h"
 #include "driver/ppa.h"
 #endif
@@ -203,59 +208,88 @@ int HOT JpegDecoder::decode(uint8_t *buffer, size_t size) {
 }
 
 #if defined(USE_ESP_IDF) && defined(CONFIG_IDF_TARGET_ESP32P4)
-int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
-  if (!p4_jpeg_hardware_target_supported(
-        this->image_->image_type() == image::ImageType::IMAGE_TYPE_RGB565)) {
-    return 0;
-  }
+struct P4JpegFrame {
+  jpeg_decode_picture_info_t info{};
+  const uint8_t *data{nullptr};
+  int width{0};
+  int height{0};
+  size_t stride{0};
+  uint32_t started_ms{0};
+  bool ppa_scaled{false};
+};
+
+// Match the fitted content, including any rounding, rather than the canvas.
+static int p4_direct_resize_step(int width, int height, const ImageResizeGeometry &geometry) {
+  if (width == geometry.content_width && height == geometry.content_height) return 1;
+  if (width == 2 * geometry.content_width && height == 2 * geometry.content_height) return 2;
+  return 0;
+}
+
+static bool decode_p4_frame(const uint8_t *buffer, size_t size, int target_width, int target_height,
+                            bool cover, bool big_endian, int pixel_bytes, size_t reserve_bytes,
+                            P4JpegWorkspace &workspace, P4JpegFrame &frame,
+                            const std::atomic<bool> *prefetch_cancelled = nullptr) {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  // Foreground and speculative decodes share the hardware. A busy engine
+  // leaves foreground artwork eligible for the regular scanline decoder.
+  static std::mutex hardware_mutex;
+  const std::unique_lock lock(hardware_mutex, std::try_to_lock);
+  if (!lock.owns_lock()) return false;
+#endif
   jpeg_decoder_handle_t decoder = p4_jpeg_decoder();
   if (decoder == nullptr) {
-    return 0;
+    return false;
   }
 
-  jpeg_decode_picture_info_t info{};
+  auto &info = frame.info;
   if (jpeg_decoder_get_info(buffer, size, &info) != ESP_OK || info.width == 0 || info.height == 0 ||
       info.sample_method == JPEG_DOWN_SAMPLING_GRAY) {
-    return 0;
+    return false;
   }
 
   const auto layout = p4::jpeg_layout(info);
-  if (!layout.bytes) return 0;
+  if (!layout.bytes) return false;
   const uint32_t padded_width = layout.stride;
   const uint64_t requested_output_size = layout.bytes;
-  const int target_width = this->image_->get_fixed_width();
-  const int target_height = this->image_->get_fixed_height();
   const bool fixed_target = target_width > 0 && target_height > 0;
   const uint64_t target_pixels = fixed_target ? static_cast<uint64_t>(target_width) * target_height
                                               : static_cast<uint64_t>(info.width) * info.height;
-  const bool scale_cover = fixed_target && this->image_->get_resize_mode() == ImageResizeMode::COVER &&
-                           (target_width != static_cast<int>(info.width) ||
-                            target_height != static_cast<int>(info.height));
+  const bool needs_resize = fixed_target && (target_width != static_cast<int>(info.width) ||
+                                              target_height != static_cast<int>(info.height));
+  const bool scale_cover = needs_resize && cover;
 
   // The downloaded bytes and current visible frame are already outside free
   // PSRAM. Budget the DMA input copy, padded source, optional PPA surface and
   // new display frame before committing to a full-resolution hardware decode.
-  const uint64_t display_bytes = target_pixels * (this->image_->get_bpp() / 8);
+  const uint64_t display_bytes = target_pixels * pixel_bytes;
   const uint64_t scaled_bytes = scale_cover ? (target_pixels * 2 + 63) / 64 * 64 : 0;
-  const uint64_t required = size + requested_output_size + scaled_bytes + display_bytes +
-                            IMAGE_PIPELINE_PSRAM_HEADROOM_BYTES;
+  uint64_t required = size + requested_output_size + scaled_bytes + display_bytes + reserve_bytes;
+  if (prefetch_cancelled) {
+    // The worker hands off the decoder or scaler surface directly. The DMA
+    // input, PPA output and CPU fallback never overlap with each other.
+    const auto geometry = image_resize_geometry(info.width, info.height, target_width, target_height, cover);
+    const size_t scratch = p4_direct_resize_step(info.width, info.height, geometry)
+        ? 0 : ScanlineResampler::workspace_size(std::min(target_width, geometry.content_width));
+    const uint64_t fallback_bytes = needs_resize ? display_bytes + scratch : 0;
+    required = requested_output_size + std::max({uint64_t{size}, scaled_bytes, fallback_bytes}) + reserve_bytes;
+  }
   multi_heap_info_t psram{};
   heap_caps_get_info(&psram, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
   if (required > psram.total_free_bytes ||
       std::max({uint64_t{size}, requested_output_size, scaled_bytes, display_bytes}) > psram.largest_free_block) {
     ESP_LOGD(TAG, "Using software JPEG for %ux%u source and %dx%d target under PSRAM pressure",
              static_cast<unsigned>(info.width), static_cast<unsigned>(info.height), target_width, target_height);
-    return 0;
+    return false;
   }
 
-  P4JpegWorkspace workspace;
   if (!p4_ensure_jpeg_buffer(workspace.input, workspace.input_capacity, size,
                              JPEG_DEC_ALLOC_INPUT_BUFFER) ||
       !p4_ensure_jpeg_buffer(workspace.output, workspace.output_capacity, layout.bytes,
                              JPEG_DEC_ALLOC_OUTPUT_BUFFER)) {
     ESP_LOGW(TAG, "ESP32-P4 JPEG workspace allocation failed; using software decoder");
-    return 0;
+    return false;
   }
+  if (prefetch_cancelled && prefetch_cancelled->load(std::memory_order_relaxed)) return false;
   memcpy(workspace.input, buffer, size);
 
   jpeg_decode_cfg_t decode_config{};
@@ -263,12 +297,12 @@ int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
   // ESP-IDF uses the RGB/BGR enum to select RGB565 byte order: RGB produces
   // big-endian pixels and BGR produces little-endian pixels. Match the target
   // image buffer because draw_rgb565_frame() copies the packed bytes directly.
-  decode_config.rgb_order = this->image_->is_big_endian() ? JPEG_DEC_RGB_ELEMENT_ORDER_RGB
-                                                           : JPEG_DEC_RGB_ELEMENT_ORDER_BGR;
+  decode_config.rgb_order = big_endian ? JPEG_DEC_RGB_ELEMENT_ORDER_RGB : JPEG_DEC_RGB_ELEMENT_ORDER_BGR;
   decode_config.conv_std = JPEG_YUV_RGB_CONV_STD_BT601;
 
   uint32_t output_size = 0;
-  uint32_t started_at = millis();
+  if (prefetch_cancelled && prefetch_cancelled->load(std::memory_order_relaxed)) return false;
+  frame.started_ms = millis();
   esp_err_t err = jpeg_decoder_process(decoder, &decode_config, workspace.input, size,
                                        workspace.output, workspace.output_capacity, &output_size);
   if (err != ESP_OK || output_size != layout.bytes) {
@@ -278,50 +312,174 @@ int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
       ESP_LOGW(TAG, "ESP32-P4 JPEG decode error=%d output=%u expected=%zu; using software decoder", err,
                static_cast<unsigned>(output_size), layout.bytes);
     }
-    return 0;
+    return false;
   }
 
   // The blocking decoder has finished reading its DMA copy of the JPEG.
   free(workspace.input);
   workspace.input = nullptr;
 
-  bool ppa_scaled = false;
+  if (prefetch_cancelled && prefetch_cancelled->load(std::memory_order_relaxed)) return false;
+  frame.ppa_scaled = false;
   if (scale_cover) {
-    ppa_scaled = p4_scale_rgb565(workspace.output, padded_width, info.width, info.height,
-                                 target_width, target_height, workspace.scaled,
-                                 workspace.scaled_capacity);
+    frame.ppa_scaled = p4_scale_rgb565(workspace.output, padded_width, info.width, info.height,
+                                      target_width, target_height, workspace.scaled,
+                                      workspace.scaled_capacity);
   }
-  if (ppa_scaled) {
-    // The blocking scaler finished with the full-resolution frame. Keep only
-    // the scaled pixels while allocating and populating the display buffer.
+  if (frame.ppa_scaled) {
     free(workspace.output);
     workspace.output = nullptr;
-    if (!this->set_size(target_width, target_height)) {
-      return DECODE_ERROR_OUT_OF_MEMORY;
-    }
-    this->draw_rgb565_frame(target_width, target_height,
-                            static_cast<size_t>(target_width) * 2, workspace.scaled);
   } else {
-    // A failed scale may already have allocated its destination.
     heap_caps_free(workspace.scaled);
     workspace.scaled = nullptr;
-    if (!this->set_size(info.width, info.height)) {
-      return DECODE_ERROR_OUT_OF_MEMORY;
-    }
-    this->draw_rgb565_frame(info.width, info.height,
-                            static_cast<size_t>(padded_width) * 2, workspace.output);
   }
+  frame.width = frame.ppa_scaled ? target_width : info.width;
+  frame.height = frame.ppa_scaled ? target_height : info.height;
+  frame.stride = static_cast<size_t>(frame.ppa_scaled ? target_width : padded_width) * 2;
+  frame.data = frame.ppa_scaled ? workspace.scaled : workspace.output;
+  return true;
+}
 
-  if (this->has_failed()) {
-    return DECODE_ERROR_OUT_OF_MEMORY;
+int JpegDecoder::decode_hardware_(uint8_t *buffer, size_t size) {
+  if (!p4_jpeg_hardware_target_supported(
+        this->image_->image_type() == image::ImageType::IMAGE_TYPE_RGB565)) {
+    return 0;
   }
+  P4JpegWorkspace workspace;
+  P4JpegFrame frame;
+  if (!decode_p4_frame(buffer, size, this->image_->get_fixed_width(), this->image_->get_fixed_height(),
+                       this->image_->get_resize_mode() == ImageResizeMode::COVER,
+                       this->image_->is_big_endian(), this->image_->get_bpp() / 8,
+                       IMAGE_PIPELINE_PSRAM_HEADROOM_BYTES, workspace, frame)) return 0;
+  if (!this->set_size(frame.width, frame.height)) return DECODE_ERROR_OUT_OF_MEMORY;
+  this->draw_rgb565_frame(frame.width, frame.height, frame.stride, frame.data);
+  if (this->has_failed()) return DECODE_ERROR_OUT_OF_MEMORY;
   this->decoded_bytes_ = size;
   ESP_LOGI(TAG, "ESP32-P4 hardware JPEG decoded %lux%lu in %lu ms (PPA scale: %s)",
-           static_cast<unsigned long>(info.width), static_cast<unsigned long>(info.height),
-           static_cast<unsigned long>(millis() - started_at),
-           ppa_scaled ? "yes" : "no");
+           static_cast<unsigned long>(frame.info.width), static_cast<unsigned long>(frame.info.height),
+           static_cast<unsigned long>(millis() - frame.started_ms), frame.ppa_scaled ? "yes" : "no");
   return static_cast<int>(size);
 }
+
+#ifdef USE_ESPCONTROL_NEXT_COVER
+P4DecodedJpeg::~P4DecodedJpeg() {
+  if (this->data) RAMAllocator<uint8_t>{}.deallocate(this->data, this->size);
+}
+
+#if defined(__GNUC__) && !defined(__clang__)
+__attribute__((optimize("O3")))
+#endif
+static bool resize_p4_frame(const P4JpegFrame &frame, const ImageResizeGeometry &geometry, bool big_endian,
+                            const std::atomic<bool> &cancelled, uint8_t *pixels) {
+  const size_t row_bytes = static_cast<size_t>(geometry.width) * 2;
+  const int left = std::max(0, geometry.offset_x);
+  const int right = std::min(geometry.width, geometry.offset_x + geometry.content_width);
+  const auto read = [big_endian](const uint8_t *src) {
+    const uint16_t pixel = big_endian ? (src[0] << 8) | src[1] : src[0] | (src[1] << 8);
+    const uint8_t r = (pixel >> 11) & 31, g = (pixel >> 5) & 63, b = pixel & 31;
+    return ResampleColor{static_cast<uint8_t>((r << 3) | (r >> 2)),
+                         static_cast<uint8_t>((g << 2) | (g >> 4)),
+                         static_cast<uint8_t>((b << 3) | (b >> 2))};
+  };
+  const auto write = [big_endian](uint8_t *dst, ResampleColor color) {
+    const uint16_t pixel = display::ColorUtil::color_to_565(Color(color.r, color.g, color.b, 0xFF));
+    dst[0] = big_endian ? pixel >> 8 : pixel;
+    dst[1] = big_endian ? pixel : pixel >> 8;
+  };
+
+  const int step = p4_direct_resize_step(frame.width, frame.height, geometry);
+  if (step) {
+    const int top = std::max(0, geometry.offset_y);
+    const int bottom = std::min(geometry.height, geometry.offset_y + geometry.content_height);
+    for (int y = top; y < bottom; ++y) {
+      if (cancelled.load(std::memory_order_relaxed)) return false;
+      const auto *src = frame.data + (y - geometry.offset_y) * step * frame.stride +
+                        (left - geometry.offset_x) * step * 2;
+      auto *dst = pixels + y * row_bytes + left * 2;
+      if (step == 1) {
+        memcpy(dst, src, (right - left) * 2);
+        continue;
+      }
+      // At 2:1 each horizontal pair is exact in the scanline filter's
+      // 8.8 format. Average the four expanded channels with one final round.
+      for (int x = left; x < right; ++x, src += 4, dst += 2) {
+        const auto a = read(src), b = read(src + 2);
+        const auto c = read(src + frame.stride), d = read(src + frame.stride + 2);
+        write(dst, {static_cast<uint8_t>((a.r + b.r + c.r + d.r + 2) / 4),
+                    static_cast<uint8_t>((a.g + b.g + c.g + d.g + 2) / 4),
+                    static_cast<uint8_t>((a.b + b.b + c.b + d.b + 2) / 4)});
+      }
+    }
+    return true;
+  }
+
+  ScanlineResampler resampler;
+  const size_t workspace_size = ScanlineResampler::workspace_size(right - left);
+  RAMAllocator<uint8_t> allocator{RAMAllocator<uint8_t>::ALLOC_EXTERNAL};
+  uint8_t *workspace = allocator.allocate(workspace_size);
+  if (!workspace) return false;
+  bool success = resampler.configure(frame.width, frame.height, geometry.content_width, geometry.content_height,
+                                     geometry.width, geometry.height, geometry.offset_x, geometry.offset_y,
+                                     workspace, workspace_size);
+  for (int y = 0; success && y < frame.height; ++y) {
+    if (cancelled.load(std::memory_order_relaxed)) {
+      success = false;
+      break;
+    }
+    const uint8_t *row = frame.data + y * frame.stride;
+    success = resampler.push_row_fast(y, [&](int x) { return read(row + x * 2); },
+                                     [&](int x, int y, ResampleColor color) {
+      write(pixels + y * row_bytes + x * 2, color);
+    });
+  }
+  allocator.deallocate(workspace, workspace_size);
+  return success;
+}
+
+void decode_p4_jpeg_in_background(const uint8_t *data, size_t size, const P4JpegTarget &target,
+                                  const std::atomic<bool> &cancelled, P4DecodedJpeg &decoded) {
+  if (!target.enabled || size < 12 || size > MAX_JPEG_DOWNLOAD_SIZE || data[0] != 0xFF || data[1] != 0xD8 ||
+      cancelled.load(std::memory_order_relaxed)) return;
+  P4JpegWorkspace workspace;
+  P4JpegFrame frame;
+  if (!decode_p4_frame(data, size, target.width, target.height, target.cover, target.big_endian, 2,
+                       IMAGE_PIPELINE_NEXT_COVER_PSRAM_HEADROOM_BYTES, workspace, frame, &cancelled))
+    return;
+
+  if (cancelled.load(std::memory_order_relaxed)) return;
+  const auto geometry = image_resize_geometry(frame.width, frame.height, target.width, target.height, target.cover);
+  const uint64_t output_bytes = static_cast<uint64_t>(geometry.width) * geometry.height * 2;
+  if (output_bytes == 0 || output_bytes > INT_MAX) return;
+  const size_t output_size = static_cast<size_t>(output_bytes);
+  if (frame.width == geometry.width && frame.height == geometry.height) {
+    // Both IDF buffers are free-compatible with ESPHome's RAMAllocator.
+    // A padded MCU row can be compacted toward the start of the same buffer.
+    auto &pixels = frame.ppa_scaled ? workspace.scaled : workspace.output;
+    const size_t row_bytes = static_cast<size_t>(geometry.width) * 2;
+    if (frame.stride != row_bytes) {
+      for (int y = 1; y < frame.height; ++y) {
+        if (cancelled.load(std::memory_order_relaxed)) return;
+        memmove(pixels + y * row_bytes, pixels + y * frame.stride, row_bytes);
+      }
+    }
+    decoded.data = std::exchange(pixels, nullptr);
+  } else {
+    RAMAllocator<uint8_t> allocator{RAMAllocator<uint8_t>::ALLOC_EXTERNAL};
+    uint8_t *pixels = allocator.allocate(output_size);
+    if (!pixels) return;
+    if (!resize_p4_frame(frame, geometry, target.big_endian, cancelled, pixels)) {
+      allocator.deallocate(pixels, output_size);
+      return;
+    }
+    decoded.data = pixels;
+  }
+  decoded.size = output_size;
+  decoded.geometry = geometry;
+  decoded.started_ms = frame.started_ms;
+  ESP_LOGD(TAG, "Prepared ESP32-P4 next cover %dx%d in %lu ms", geometry.width, geometry.height,
+           static_cast<unsigned long>(millis() - frame.started_ms));
+}
+#endif
 #endif
 
 int JpegDecoder::start_decode_(uint8_t *buffer, size_t size) {

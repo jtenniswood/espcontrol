@@ -33,6 +33,10 @@ inline std::string decode_url_param(const std::string &value) {
   return decoded;
 }
 
+// A queue often exposes a tiny list thumbnail. Only preloading may ask the
+// provider for a larger rendition. Ordinary requests retain their size cap.
+enum class ArtworkSizePolicy { CAP, MATCH_VIEW };
+
 /// Rewrite known CDN artwork URLs to cap the requested resolution and
 /// force a decodable format (JPEG).
 ///
@@ -43,7 +47,8 @@ inline std::string decode_url_param(const std::string &value) {
 /// The HA media_player_proxy serves whatever format the integration provides,
 /// so Apple Music CDN URLs are fetched directly as concrete JPEGs where
 /// possible. URLs that don't match a known pattern are returned unchanged.
-inline std::string cap_apple_artwork_url(const std::string &url, int max_dim) {
+inline std::string cap_apple_artwork_url(const std::string &url, int max_dim,
+                                         ArtworkSizePolicy policy = ArtworkSizePolicy::CAP) {
   std::string dim = std::to_string(max_dim) + "x" + std::to_string(max_dim);
 
   // Apple Music via HA proxy: extract CDN URL from cache= parameter,
@@ -101,24 +106,20 @@ inline std::string cap_apple_artwork_url(const std::string &url, int max_dim) {
   if (slash_pos == std::string::npos)
     return url;
 
-  std::string w_str = url.substr(slash_pos + 1, x_pos - slash_pos - 1);
-  std::string h_str = url.substr(x_pos + 1, bb_pos - x_pos - 1);
-
-  if (w_str.empty() || h_str.empty())
+  // Queue hints can contain arbitrary dimensions. Parse both in place so
+  // an out-of-range number leaves the URL unchanged without throwing.
+  const auto parse_dimension = [&url](size_t first, size_t last, int &value) {
+    if (first == last || url[first] == '-') return false;
+    const auto parsed = std::from_chars(url.data() + first, url.data() + last, value);
+    return parsed.ec == std::errc{} && parsed.ptr == url.data() + last;
+  };
+  int w = 0, h = 0;
+  if (!parse_dimension(slash_pos + 1, x_pos, w) || !parse_dimension(x_pos + 1, bb_pos, h))
     return url;
-  for (char c : w_str) {
-    if (c < '0' || c > '9') return url;
-  }
-  for (char c : h_str) {
-    if (c < '0' || c > '9') return url;
-  }
-
-  int w = std::stoi(w_str);
-  int h = std::stoi(h_str);
 
   std::string ext = url.substr(bb_pos + 3);
   for (char &c : ext) c = static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
-  if (w <= max_dim && h <= max_dim && (ext == "jpg" || ext == "jpeg"))
+  if (policy == ArtworkSizePolicy::CAP && w <= max_dim && h <= max_dim && (ext == "jpg" || ext == "jpeg"))
     return url;
 
   return url.substr(0, slash_pos + 1) + dim + "bb.jpg";
@@ -139,7 +140,8 @@ inline bool subsonic_cover_parameter(std::string_view key) {
          key == "c" || key == "f" || key == "apiKey";
 }
 
-inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
+inline std::string cap_artwork_url(const std::string &url, int max_dim = 600,
+                                   ArtworkSizePolicy policy = ArtworkSizePolicy::CAP) {
   if (max_dim <= 0) return url;
   const std::string_view full(url);
   const auto end = full.find('#');
@@ -159,7 +161,20 @@ inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
   const auto rest = path.rfind("/rest/");
   const bool subsonic = rest != path.npos && (path.substr(rest) == "/rest/getCoverArt" ||
                                                path.substr(rest) == "/rest/getCoverArt.view");
-  if (!id_proxy && !legacy_proxy && !subsonic) return cap_apple_artwork_url(url, max_dim);
+  if (!id_proxy && !legacy_proxy && !subsonic) {
+    if (policy == ArtworkSizePolicy::MATCH_VIEW) {
+      // Only rewrite plain Apple CDN paths. Keep signed URLs, HA proxies
+      // and unrelated hosts with Apple-like filenames byte-for-byte.
+      if (scheme == location.npos || slash == location.npos || query != request.npos || end != full.npos)
+        return url;
+      const auto host = location.substr(scheme + 3, slash - scheme - 3);
+      constexpr std::string_view suffix = ".mzstatic.com";
+      if (host != "mzstatic.com" &&
+          (host.size() <= suffix.size() || host.substr(host.size() - suffix.size()) != suffix))
+        return url;
+    }
+    return cap_apple_artwork_url(url, max_dim, policy);
+  }
 
   const int target = id_proxy ? music_assistant_thumbnail_size(max_dim) : max_dim;
   if (!target) return url;
@@ -180,7 +195,7 @@ inline std::string cap_artwork_url(const std::string &url, int max_dim = 600) {
       const auto parsed = std::from_chars(value.data(), value.data() + value.size(), current);
       if (size_start != request.npos || parsed.ec != std::errc{} ||
           parsed.ptr != value.data() + value.size() || current < 0 ||
-          (current > 0 && current <= target)) return url;
+          current == target || (policy == ArtworkSizePolicy::CAP && current > 0 && current < target)) return url;
       size_start = pos + eq + 1;
       size_length = value.size();
     } else if ((legacy_proxy && key == "path") || (subsonic && key == "id")) {

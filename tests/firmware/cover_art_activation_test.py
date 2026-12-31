@@ -59,7 +59,7 @@ def generate(root):
                     duration = str(int(value.removesuffix("ms").removesuffix("s")) *
                                    (1 if value.endswith("ms") else 1000))
                 else:
-                    duration = f"([]() {{ {cpp(value)} }})()"
+                    duration = f"([]() {{\n{cpp(value)}\n}})()"
                 setups.append(f"auto *{name} = make_delay({owner}, {duration});")
                 output.append(name)
                 continue
@@ -143,10 +143,12 @@ def main():
         source = Path(temp) / "activation.cpp"
         binary = Path(temp) / "activation"
         source.write_text(harness)
-        subprocess.run([args.compiler, "-std=c++17", "-I", str(Path(__file__).parent), "-O0", "-g", "-Wall", "-Wextra", "-Werror",
-                        "-I", str(ROOT / "tests/firmware/stubs"), "-I", str(args.root / "components/espcontrol"),
-                        "-I", str(args.root / "components/artwork_image"), str(source), "-o", str(binary)], check=True)
-        subprocess.run([str(binary), "baseline" if args.baseline else "fixed"], check=True)
+        command = [args.compiler, "-std=c++17", "-I", str(Path(__file__).parent), "-O0", "-g", "-Wall", "-Wextra", "-Werror",
+                   "-I", str(ROOT / "tests/firmware/stubs"), "-I", str(args.root / "components/espcontrol"),
+                   "-I", str(args.root / "components/artwork_image"), str(source), "-o", str(binary)]
+        for flags in ([[]] if args.baseline else [[], ["-DUSE_ESPCONTROL_NEXT_COVER"]]):
+            subprocess.run(command + flags, check=True)
+            subprocess.run([str(binary), "baseline" if args.baseline else "fixed"], check=True)
     if args.mutations:
         original = (args.root / "common/device/screen_cover_art.yaml").read_text()
         cases = {

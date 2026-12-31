@@ -234,6 +234,18 @@ struct RuntimeState {
   bool download_active() const { return !active_download_source_url.empty() && !effective_download_url.empty(); }
   bool current_image_loaded() const { return image_available && !source_url.empty() && source_url == loaded_url; }
   bool needs_download() const { return !source_url.empty() && (!image_available || refresh_needed || source_url != loaded_url); }
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  // A content-ID change clears all three fields. Only their first restoration
+  // can belong to the prepared cover. Later edits are real refresh triggers.
+  enum TrackField : uint8_t { TITLE = 1, ARTIST = 2, ALBUM = 4 };
+  uint8_t restoring_fields{0};
+  void expect_track_metadata() { restoring_fields = TITLE | ARTIST | ALBUM; }
+  bool metadata_needs_refresh(TrackField field, bool just_applied) {
+    const bool restoring = (restoring_fields & field) != 0;
+    restoring_fields &= ~field;
+    return !restoring || !just_applied || !current_image_loaded() || refresh_needed || download_active();
+  }
+#endif
   void select_source(const std::string &url) {
     if (url == source_url) return;
     source_url = url; refresh_needed = !url.empty(); retry_url.clear(); retry_count = 0;
@@ -258,6 +270,9 @@ struct RuntimeState {
   }
   bool begin_retry() { if (!can_retry()) return false; ++retry_count; return true; }
   void clear_image() {
+#ifdef USE_ESPCONTROL_NEXT_COVER
+    restoring_fields = 0;
+#endif
     sources.clear();
     artwork_refresh.reset();
     source_url.clear(); effective_download_url.clear(); active_download_source_url.clear(); loaded_url.clear();

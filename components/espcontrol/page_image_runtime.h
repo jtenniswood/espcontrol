@@ -16,6 +16,9 @@ struct PageImageOptions {
   bool cover{true}, retain_completed{false};
   PageImagePriority priority{PageImagePriority::COVER_ART};
   uint16_t max_source_dimension{0};
+#ifdef USE_ESPCONTROL_NEXT_COVER
+  uint32_t cover_ticket{0};
+#endif
 };
 struct PageImageSnapshot {
   bool ready{false}, pending{false}, failed{false}, cached{false}, resource_failure{false};
