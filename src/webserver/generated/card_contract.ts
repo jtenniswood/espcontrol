@@ -4260,7 +4260,8 @@ export const CARD_CONTRACT_CARDS: Readonly<Record<string, CardTypeSpec>> = {
           "off",
           "temperature",
           "apparent_temperature",
-          "humidity"
+          "humidity",
+          "temperature_humidity"
         ],
         "defaultValue": "off",
         "omitDefault": true

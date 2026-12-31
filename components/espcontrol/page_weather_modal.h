@@ -51,7 +51,7 @@ class PageWeatherModalPort final : public PageModalPort {
     if (!card) return ControlModalKind::NONE;
     const auto type = store.field(*card, CardField::TYPE),
                precision = store.field(*card, CardField::PRECISION);
-    if (!card_runtime_weather_forecast_supported() ||
+    if (type == "subpage" || !card_runtime_weather_forecast_supported() ||
         !admission::daily_forecast(type, precision, store.field(*card, CardField::OPTIONS)))
       return ControlModalKind::NONE;
     PageForecastSnapshot snapshot;

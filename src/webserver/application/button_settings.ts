@@ -245,9 +245,10 @@ export function createButtonSettingsFeature(
         let syncSupportingInformation: (() => void) | undefined;
         let syncConditionalPrecision: (() => void) | undefined;
         const supportingType = b.type;
+        const supportingPreset = subpageKind(b);
         let addedInformation = additionalSupportingMode(b);
         function retainSupportingInformation() {
-            if (b.type === supportingType && addedInformation)
+            if (b.type === supportingType && addedInformation && (b.type !== "subpage" || subpageKind(b) === supportingPreset))
                 b.options = withSupportingMode(b.options || "", additionalSupportingModes(b), addedInformation);
         }
         function markDraftDirty(this: any) {
@@ -454,7 +455,7 @@ export function createButtonSettingsFeature(
             if (!state.settingsDraft || state.settingsDraft.key !== draftKey)
                 return Promise.resolve(false);
             var draft: any = state.settingsDraft;
-            if (draft.button.type === "subpage" && !codec.canCreateSubpage(c.isSub ? state.editingSubpage : null)) {
+            if (draft.button.type === "subpage" && liveButton?.type !== "subpage" && !codec.canCreateSubpage(c.isSub ? state.editingSubpage : null)) {
                 showBanner("Subpages are not available at this level on this firmware.", "error");
                 return Promise.resolve(false);
             }
@@ -780,7 +781,7 @@ export function createButtonSettingsFeature(
             });
         }
         var isNewDraftWithoutType: any = isNewDraft && !state.settingsDraft?.typeSelected;
-        const editorType = isWeatherRadarCard(b) ? "weather" : b.type || "";
+        const editorType = b.type === "image" && isWeatherRadarCard(b) ? "weather" : b.type || "";
         var rawTypeDef: any = isNewDraftWithoutType ? null : (cardRegistry.definitions[editorType] || cardRegistry.definitions[""]);
         var typeDef: any = rawTypeDef;
         {
@@ -817,6 +818,7 @@ export function createButtonSettingsFeature(
             entityValue: entityValue,
             bindField: bindField,
             saveField: saveField,
+            renderDraft: preview.renderDraft,
             applyCardMetadataFields: applyCardMetadataFields,
             renderCardModeSelector: renderCardModeSelector,
             renderCardLargeNumbersToggle: renderCardLargeNumbersToggle,

@@ -142,7 +142,7 @@ ConfigurationService::ReplacementAdmission ConfigurationService::admit_replaceme
   ConfigurationBuffer current(allocate_, release_);
   auto *bytes = current.allocate(prefix.payload_size);
   if (!bytes) { admission.status = ServiceStatus::ALLOCATION_FAILED; return admission; }
-  const auto loaded = store_.load(bytes, prefix.payload_size);
+  const auto loaded = store_.load_into_scratch(bytes, prefix.payload_size);
   if ((loaded.ok() || loaded.status == StoreStatus::BUFFER_TOO_SMALL || loaded.status == StoreStatus::EMPTY) &&
       loaded.generation != prefix.generation) {
     admission.status = ServiceStatus::GENERATION_CONFLICT;
@@ -307,7 +307,11 @@ ServiceLoadResult ConfigurationService::load_unlocked(uint8_t *output,
   uint8_t *encoded = encoded_buffer(encoded_capacity, &fallback);
   if (encoded == nullptr)
     return {ServiceStatus::ALLOCATION_FAILED, StoreStatus::ALLOCATION_FAILED};
-  const LoadResult stored = store_.load(encoded, encoded_capacity);
+  // Only private staging can be overwritten before a checksum succeeds.
+  // A borrowed buffer may alias the caller's destination.
+  const auto stored = encoded == scratch_buffer_
+      ? store_.load(encoded, encoded_capacity)
+      : store_.load_into_scratch(encoded, encoded_capacity);
   if (stored.ok()) {
     if (stored.payload_size < CONFIGURATION_DOCUMENT_HEADER_SIZE ||
         read_u32(encoded + DOCUMENT_MAGIC_OFFSET) != DOCUMENT_MAGIC ||
