@@ -180,7 +180,8 @@ inline bool fan_feature_supported(FanCardCtx *ctx, int feature, bool fallback) {
 }
 
 inline bool fan_power_supported(FanCardCtx *ctx) {
-  return ctx && ctx->available;
+  return fan_feature_supported(ctx, FAN_FEATURE_TURN_ON, true) &&
+         fan_feature_supported(ctx, FAN_FEATURE_TURN_OFF, true);
 }
 
 inline bool fan_speed_supported(FanCardCtx *ctx) {

@@ -411,7 +411,11 @@ void test_tab_policy() {
       for (const bool light : {false, true}) {
         ctx.available = available;
         ctx.light_available = light;
-        assert(PageFanControlModalFamily::can_open(&ctx, state) == fan_control_can_open_modal(&ctx));
+        for (const int features : {-1, 0, 1, 16, 32, 48, 63}) {
+          ctx.supported_features_known = features >= 0;
+          ctx.supported_features = features;
+          assert(PageFanControlModalFamily::can_open(&ctx, state) == fan_control_can_open_modal(&ctx));
+        }
       }
   }
 }
@@ -504,6 +508,17 @@ void test_controls() {
     assert(last_service == "fan.set_percentage" && last_value == "60" && ui.active->percentage == 87);
     runtime.loop();
     const auto sent = sends;
+    // A fan without power actions keeps its speed controls, even if it
+    // advertises just one of the two power actions.
+    for (const auto* features : {"1", "17", "33"}) {
+      t.send("fan.room", "supported_features", features);
+      runtime.loop();
+      assert(ui.active && ui.tab == FanControlTab::SPEED);
+      assert(!fan_control_tab_visible(ui.active, FanControlTab::POWER));
+      assert(fan_control_tab_visible(ui.active, FanControlTab::SPEED));
+      press(ui.power_on_btn);
+      assert(sends == sent);
+    }
     t.send("fan.room", "supported_features", "0");
     {
       espcontrol::ModalCallbackDispatchScope dispatch;
