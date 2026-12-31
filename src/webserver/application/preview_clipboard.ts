@@ -176,7 +176,7 @@ export function createPreviewClipboardFeature(
             throw cardTransferError("This controller does not support the " +
                 cardTransferTypeLabel(type) + " card type.");
         }
-        if (inSubpage && type === "subpage" && !dependencies.nativeTransfers?.available()) {
+        if (inSubpage && type === "subpage") {
             throw cardTransferError("Subpage cards cannot be placed inside another subpage.");
         }
         if (inSubpage && !buttonTypeRegistryValue(typeDef, "allowInSubpage", false)) {
@@ -316,7 +316,7 @@ export function createPreviewClipboardFeature(
                 entry.subpageConfig = transfer.page_tree.configuration;
             }
             if (transfer.subpage) {
-                if (targetIsSubpage && !dependencies.nativeTransfers?.available()) {
+                if (targetIsSubpage) {
                     throw cardTransferError("Subpage cards can only be pasted onto the home screen.");
                 }
                 var parsed: any = EspControlModel.parseStructuredSubpageConfig(transfer.subpage);

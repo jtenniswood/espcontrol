@@ -65,7 +65,8 @@ export function registerWeatherCardTypes(
                     ? (weatherCardIsForecastMode(b) ? b.precision : "today") : this.value;
                 const radar = this.value === "radar";
                 if (radar || isWeatherRadarCard(b)) {
-                    b.type = radar ? "image" : "weather";
+                    const folder = b.type === "subpage";
+                    if (!folder) b.type = radar ? "image" : "weather";
                     b.entity = "";
                     b.label = "";
                     b.icon = "Auto";
@@ -74,7 +75,8 @@ export function registerWeatherCardTypes(
                     b.unit = "";
                     b.precision = radar ? "" : precision;
                     const options = radar ? setConfigOption("image_modal_mode=fit", WEATHER_RADAR_OPTION, true) : "";
-                    b.options = preserveCardColorOptions(b.options, options);
+                    b.options = preserveCardColorOptions(b.options, folder
+                        ? setConfigOptionValue(options, "subpage_kind", "weather") : options);
                     helpers.saveField("type", b.type);
                     renderButtonSettings();
                     return;
@@ -133,7 +135,8 @@ export function registerWeatherCardTypes(
             b.precision = normalizeWeatherCardMode(b.precision);
         },
         renderSettings: function (this: any, panel?: any, b?: any, slot?: any, helpers?: any) {
-            const typeField = helpers.renderCardModeSelector(panel, b, helpers, WEATHER_CARD_METADATA);
+            const typeField = helpers.renderCardModeSelector(panel, b, helpers, b.type === "subpage"
+                ? { mode: { ...WEATHER_CARD_METADATA.mode, label: "Weather Type" } } : WEATHER_CARD_METADATA);
             if (isWeatherRadarCard(b)) {
                 renderImageSettings(panel, b, helpers);
                 return;

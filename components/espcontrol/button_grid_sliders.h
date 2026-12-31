@@ -279,6 +279,7 @@ struct LightControlCtx {
   uint32_t temperature_released = 0;
   bool brightness_pending = false;
   bool temperature_pending = false;
+  bool has_reported_kelvin = false;
   bool dragging_slider = false;
   bool dragging_temp_slider = false;
 };
@@ -567,7 +568,13 @@ inline void light_control_slider_input(lv_event_t *event) {
   const bool sent = temperature
     ? send_light_temp_action(ctx->entity_id, 100 - pct, ctx->kelvin_min, ctx->kelvin_max)
     : send_slider_action(ctx->entity_id, pct);
-  if (!sent && ui.active == ctx && light_modal_context_current(ctx)) restore();
+  if (ui.active != ctx || !light_modal_context_current(ctx)) return;
+  if (!sent) {
+    restore();
+  } else if (temperature && !ctx->has_reported_kelvin) {
+    // Home Assistant can convert Kelvin to RGB without ever reporting a temperature.
+    ctx->current_kelvin = light_control_pct_to_kelvin(ctx, pct);
+  }
 }
 
 inline void light_control_style_tab(lv_obj_t *btn, bool active, uint32_t accent_color) {
@@ -1049,6 +1056,7 @@ inline void subscribe_light_control_state(LightControlCtx *ctx) {
         if (s.empty()) return;
         int kelvin = atoi(s.c_str());
         if (kelvin <= 0) return;
+        ctx->has_reported_kelvin = true;
         ctx->current_kelvin = kelvin;
         light_control_set_temp_modal_value(ctx, kelvin);
       })

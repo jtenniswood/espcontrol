@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 
 // Shared by the saved-card parser, HTTP backup export and icon lookup.
 inline int hex_digit(char c) {
@@ -69,7 +70,7 @@ inline bool valid_utf8_bytes(const std::string &value) {
   return true;
 }
 
-inline std::string decode_compact_field(const std::string &value, size_t start, size_t len) {
+inline std::string decode_compact_field(std::string_view value, size_t start, size_t len) {
   if (start > value.size()) return "";
   size_t end = start + len;
   if (end < start || end > value.size()) end = value.size();
@@ -88,7 +89,7 @@ inline std::string decode_compact_field(const std::string &value, size_t start, 
       }
       if (run_end > i) {
         if (valid_utf8_bytes(decoded)) out += decoded;
-        else out.append(value, i, run_end - i);
+        else out.append(value.data() + i, run_end - i);
         i = run_end;
         continue;
       }
@@ -99,6 +100,6 @@ inline std::string decode_compact_field(const std::string &value, size_t start, 
   return out;
 }
 
-inline std::string decode_compact_field(const std::string &value) {
+inline std::string decode_compact_field(std::string_view value) {
   return decode_compact_field(value, 0, value.size());
 }

@@ -1,6 +1,6 @@
 import type { CardConfig } from "../contracts/types";
 import { coverCommandMode } from "./config_cover_contract";
-import { configOptionValue, setConfigOptionValue } from "../model/config_primitives";
+import { configOptionEnabled, configOptionValue, setConfigOptionValue } from "../model/config_primitives";
 import { cardContractOptionSpec } from "./config_option_core";
 
 const option = "supporting_information";
@@ -25,6 +25,7 @@ const labels: Record<string, string> = {
     track_title: "Track title",
     apparent_temperature: "Feels like",
     humidity: "Humidity",
+    temperature_humidity: "Temperature / Humidity",
     title: "Direction as title",
     source: "Source",
     player: "Destination Player",
@@ -40,13 +41,15 @@ const modes = {
     value: ["show", "off"],
     status: ["off", "status"],
     cover: ["off", "status", "position"],
+    coverDisplay: ["off", "status", "position", "tilt"],
+    lighting: ["off", "brightness", "temperature", "power"],
     direction: ["title", "off", "status"],
     robotStatus: ["status", "off", "battery"],
     robotAction: ["off", "status", "battery"],
     playlist: ["off", "source", "player", "media_type"],
     position: ["off", "state", "track_title"],
     speakers: ["off", "group"],
-    weather: ["off", "temperature", "apparent_temperature", "humidity"],
+    weather: ["off", "temperature", "apparent_temperature", "humidity", "temperature_humidity"],
     image: ["off", "age", "image_age"],
     camera: ["off", "age"],
 } as const;
@@ -70,7 +73,10 @@ export function renderSupportingInformationSelect(
 ) {
     const ordered = [...options].sort((left, right) => Number(right[1] === "Off") - Number(left[1] === "Off"));
     const control = helpers.selectField("Supporting Information", helpers.idPrefix + "supporting-information", ordered,
-        value, function (this: HTMLSelectElement) { changed(this.value); });
+        value, function (this: HTMLSelectElement) {
+            changed(this.value);
+            helpers.renderDraft?.();
+        });
     panel.appendChild(control.field);
 }
 
@@ -92,7 +98,17 @@ export function additionalSupportingModes(card: Partial<CardConfig>): readonly s
         case "action":
             if (mode === "input_select.select_option" || mode === "select.select_option") return modes.value;
             return configOptionValue(card.options, "state_entity") ? modes.reading : modes.none;
-        case "subpage": return mode && mode !== "indicator" ? modes.reading : modes.none;
+        case "subpage": {
+            const kind = configOptionValue(card.options, "subpage_kind");
+            if (kind === "lights") return modes.lighting;
+            if (kind === "media") return modalMediaModes;
+            if (kind === "vacuum" || kind === "lawn_mower") return modes.robotAction;
+            if (kind === "cover") return card.precision === "position" ? modes.none : modes.coverDisplay;
+            if (["switch", "presence", "lock", "garage", "gate", "alarm"].includes(kind)) return modes.status;
+            if (kind === "weather" || kind === "image")
+                return additionalSupportingModes({ ...card, type: kind === "weather" && !configOptionEnabled(card.options, "weather_radar") ? "weather" : "image" });
+            return mode && mode !== "indicator" ? modes.reading : modes.none;
+        }
         case "sensor": case "local_sensor": return modes.reading;
         case "cover": return mode === "toggle" || coverCommandMode(mode) ? modes.cover : modes.none;
         case "fan_direction": return modes.direction;
@@ -132,7 +148,8 @@ export function preserveAdditionalSupportingInformation(card: Partial<CardConfig
     const available = additionalSupportingModes(card);
     let rest = card.options || "";
     if (!available.length) return rest;
-    if (card.type === "vacuum" || card.type === "lawn_mower") {
+    const type = card.type === "subpage" ? configOptionValue(card.options, "subpage_kind") : card.type;
+    if (type === "vacuum" || type === "lawn_mower") {
         const battery = configOptionValue(rawOptions, "battery_entity").trim();
         if (/^sensor\.[a-z0-9_]+$/.test(battery)) rest = setConfigOptionValue(rest, "battery_entity", battery);
     }
@@ -143,7 +160,7 @@ export function renderAdditionalSupportingInformation(
     panel: HTMLElement, card: CardConfig, helpers: any, available: readonly string[], changed: (mode: string) => void,
 ) {
     renderSupportingInformationSelect(panel, helpers,
-        available.map(mode => [mode, additionalSupportingLabel(card.type, mode)]),
+        available.map(mode => [mode, additionalSupportingLabel(card.type === "subpage" ? configOptionValue(card.options, "subpage_kind") : card.type, mode)]),
         additionalSupportingMode(card, available), changed);
 }
 
@@ -160,25 +177,31 @@ function additionalSupportingLabel(type: string, mode: string): string {
         "": "Active reading", action: "State entity reading", subpage: "State entity reading",
         sensor: "Sensor reading", local_sensor: "Local reading",
     } as Record<string, string>)[type] ?? "Live reading";
-    return mode === "temperature" ? "Temperature" : labels[mode] ?? mode;
+    return mode === "temperature" && type !== "lights" ? "Temperature" : labels[mode] ?? mode;
 }
 
 const samples: Record<string, string> = {
-    state: "Playing", group: "3 speakers", position: "40% open", tilt: "25% tilt",
+    brightness: "75%", power: "On", state: "Playing", group: "3 speakers", position: "40% open", tilt: "25% tilt",
     battery: "85%", temperature: "21 °C", age: "15 s", image_age: "3 min",
-    apparent_temperature: "19 °C", humidity: "65%", track_title: "Track title",
+    apparent_temperature: "19 °C", humidity: "65%", temperature_humidity: "21 °C / 65%", track_title: "Track title",
 };
 
 export function additionalSupportingSample(card: Partial<CardConfig>, mode: string): string {
     if (!mode || mode === "off") return "";
+    if (card.type === "subpage") {
+        const kind = configOptionValue(card.options, "subpage_kind");
+        if (kind === "lights" && mode === "temperature") return "3000 K";
+        if (kind === "alarm" && mode === "status") return "Disarmed";
+    }
     if (mode === "reading") {
         const precision = card.type === "action" ? configOptionValue(card.options, "state_precision") : card.precision;
         const unit = card.type === "action" ? configOptionValue(card.options, "state_unit") : card.unit;
         return precision === "text" || precision === "icon" ? "Active" : "42" + (unit ? " " + unit : "");
     }
     if (mode === "status") {
-        switch (card.type) {
-            case "cover": return "Closing";
+        switch (card.type === "subpage" ? configOptionValue(card.options, "subpage_kind") : card.type) {
+            case "cover": case "garage": case "gate": return "Closing";
+            case "presence": return "Detected";
             case "alarm_action": return "Disarmed";
             case "lock": return "Locked";
             case "fan_direction": return "Reverse";
