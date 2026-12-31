@@ -2570,6 +2570,8 @@ def gen_saved_config_shadow_ts(data):
         "// Test-only shadow code: production normalization does not call this module.\n"
         "// =============================================================================\n"
         "import type { CardConfig, CardNormalizationSpec, MigrationActionSpec, NormalizationCondition } from \"../contracts/types\";\n"
+        "import { preserveAdditionalSupportingInformation } from \"../application/card_supporting_information\";\n"
+        "import { preserveCardColorOptions } from \"../model/config_primitives\";\n"
         "import { normalizeMediaControlTabs } from \"../model/media_control_tabs\";\n"
         "import { normalizeCardColorRulesOption, normalizeSensorColorOptions } from \"../model/sensor_threshold_colors\";\n"
         "\n"
@@ -2642,15 +2644,21 @@ def gen_saved_config_shadow_ts(data):
         "export function normalizeSavedConfigSensorShadow(input: Partial<CardConfig>): CardConfig | null {\n"
         "  const config = shaped(input);\n"
         "  if (config.type === \"text_sensor\") { config.type = \"sensor\"; config.precision = \"text\"; config.entity = \"\"; config.label = \"\"; config.unit = \"\"; config.icon_on = \"Auto\"; }\n"
-        "  if (config.type === \"local_sensor\") { config.type = \"sensor\"; config.sensor = \"local\"; config.icon_on = \"Auto\"; config.options = \"\"; }\n"
+        "  if (config.type === \"local_sensor\") { config.type = \"sensor\"; config.sensor = \"local\"; }\n"
         "  if (config.type !== \"sensor\") return null;\n"
-        "  if (config.sensor !== \"local\" && config.precision === \"time\") { config.unit = \"\"; config.icon = \"Auto\"; config.icon_on = \"Auto\"; }\n"
         "  if (config.sensor === \"local\") {\n"
         "    config.icon_on = \"Auto\"; config.options = \"\";\n"
         "    if ([\"text\", \"1\", \"2\"].indexOf(config.precision) < 0) config.precision = \"\";\n"
-        "    if (config.precision !== \"text\" && (!config.icon || config.icon === \"Auto\")) config.icon = \"Auto\";\n"
-        "    return config;\n"
+        "  } else {\n"
+        "    if (config.precision === \"time\") { config.unit = \"\"; config.icon = \"Auto\"; config.icon_on = \"Auto\"; }\n"
+        "    config.options = sensorShadowOptions(config);\n"
         "  }\n"
+        "  const options = preserveAdditionalSupportingInformation(config, input.options);\n"
+        "  config.options = preserveCardColorOptions(input.options, options);\n"
+        "  return config;\n"
+        "}\n"
+        "\n"
+        "function sensorShadowOptions(config: CardConfig): string {\n"
         "  const source = config.options; const out: string[] = [];\n"
         "  if (config.precision !== \"icon\" && config.precision !== \"text\" && config.precision !== \"time\") {\n"
         "    if (optionValue(source, \"large_numbers\") === \"off\") out.push(\"large_numbers=off\");\n"
@@ -2669,8 +2677,9 @@ def gen_saved_config_shadow_ts(data):
         "      if (trimmed) out.push(name + \"=\" + encodeOptionValue(trimmed));\n"
         "    }\n"
         "  }\n"
+        "  if (config.precision === \"text\" && optionPresent(source, \"escaped_newlines\")) out.push(\"escaped_newlines\");\n"
         "  if (config.precision === \"time\") { const timeUnit = optionValue(source, \"time_unit\"); if ([\"seconds\", \"minutes\", \"hours\", \"days\"].indexOf(timeUnit) >= 0) out.push(\"time_unit=\" + timeUnit); }\n"
-        "  config.options = out.join(\",\"); return config;\n"
+        "  return out.join(\",\");\n"
         "}\n"
         "\n"
         "export function normalizeSavedConfigActionShadow(input: Partial<CardConfig>): CardConfig | null {\n"
@@ -2823,15 +2832,8 @@ def gen_saved_config_shadow_h(data):
         "  size_t end = value.size(); while (end > begin && (value[end - 1] == ' ' || value[end - 1] == '\\t' || value[end - 1] == '\\r' || value[end - 1] == '\\n')) --end;\n",
         "  return value.substr(begin, end - begin);\n",
         "}\n\n",
-        "template<typename Config>\ninline bool normalize_saved_config_sensor_shadow(Config &config) {\n",
-        "  if (config.type == \"text_sensor\") { config.type = \"sensor\"; config.precision = \"text\"; config.entity.clear(); config.label.clear(); config.unit.clear(); config.icon_on = \"Auto\"; if (config.icon.empty()) config.icon = \"Auto\"; }\n",
-        "  if (config.type == \"local_sensor\") { config.type = \"sensor\"; config.sensor = \"local\"; config.icon_on = \"Auto\"; config.options.clear(); }\n",
-        "  if (config.type != \"sensor\") return false;\n",
-        "  if (config.icon.empty()) config.icon = \"Auto\";\n",
-        "  if (config.icon_on.empty()) config.icon_on = \"Auto\";\n",
-        "  if (config.sensor != \"local\" && config.precision == \"time\") { config.unit.clear(); config.icon = \"Auto\"; config.icon_on = \"Auto\"; }\n",
-        "  if (config.sensor == \"local\") { config.icon_on = \"Auto\"; config.options.clear(); if (config.precision != \"text\" && config.precision != \"1\" && config.precision != \"2\") config.precision.clear(); if (config.precision != \"text\" && (config.icon.empty() || config.icon == \"Auto\")) config.icon = \"Auto\"; return true; }\n",
-        "  const std::string source = config.options; std::string out;\n",
+        "template<typename Config>\ninline std::string saved_config_shadow_sensor_options(const Config &config) {\n",
+        "  const std::string &source = config.options; std::string out;\n",
         "  if (config.precision != \"icon\" && config.precision != \"text\" && config.precision != \"time\") append_large_numbers_option(out, source);\n",
         "  if (config.precision != \"time\" && cfg_option_token_present(source, \"active_color\")) saved_config_shadow_append_option(out, \"active_color\");\n",
         "  append_sensor_color_options(out, source, config.precision);\n",
@@ -2847,8 +2849,28 @@ def gen_saved_config_shadow_h(data):
         "    if (!input_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_input_2\", input_2_trimmed);\n",
         "    if (!output_2_trimmed.empty()) saved_config_shadow_append_option(out, \"state_output_2\", output_2_trimmed);\n",
         "  }\n",
+        "  if (config.precision == \"text\" && cfg_option_token_present(source, \"escaped_newlines\")) saved_config_shadow_append_option(out, \"escaped_newlines\");\n",
         "  if (config.precision == \"time\") { const std::string time_unit = cfg_option_value(source, \"time_unit\"); if (time_unit == \"seconds\" || time_unit == \"minutes\" || time_unit == \"hours\" || time_unit == \"days\") saved_config_shadow_append_option(out, \"time_unit\", time_unit); }\n",
-        "  config.options = out; return true;\n}\n\n",
+        "  return out;\n}\n\n",
+        "template<typename Config>\ninline bool normalize_saved_config_sensor_shadow(Config &config) {\n",
+        "  if (config.type == \"text_sensor\") { config.type = \"sensor\"; config.precision = \"text\"; config.entity.clear(); config.label.clear(); config.unit.clear(); config.icon_on = \"Auto\"; }\n",
+        "  if (config.type == \"local_sensor\") { config.type = \"sensor\"; config.sensor = \"local\"; }\n",
+        "  if (config.type != \"sensor\") return false;\n",
+        "  if (config.icon.empty()) config.icon = \"Auto\";\n",
+        "  if (config.icon_on.empty()) config.icon_on = \"Auto\";\n",
+        "  std::string out;\n",
+        "  if (config.sensor == \"local\") {\n",
+        "    config.icon_on = \"Auto\";\n",
+        "    if (config.precision != \"text\" && config.precision != \"1\" && config.precision != \"2\") config.precision.clear();\n",
+        "  } else {\n",
+        "    if (config.precision == \"time\") { config.unit.clear(); config.icon = \"Auto\"; config.icon_on = \"Auto\"; }\n",
+        "    out = saved_config_shadow_sensor_options(config);\n",
+        "  }\n",
+        "  retain_additional_card_supporting_information(out, config.type, config.sensor, config.precision, config.options);\n",
+        "  const auto colors = card_color_options_normalized(config.options);\n",
+        "  if (!colors.empty()) { if (!out.empty()) out += ','; out += colors; }\n",
+        "  config.options.swap(out);\n",
+        "  return true;\n}\n\n",
         "template<typename Config>\ninline bool normalize_saved_config_action_shadow(Config &config) {\n",
         "  if (config.type == \"local\") { config.type = \"action\"; config.sensor = \"local\"; }\n",
         "  if (config.type == \"option_select\") { config.type = \"action\"; config.sensor = \"input_select.select_option\"; }\n",
